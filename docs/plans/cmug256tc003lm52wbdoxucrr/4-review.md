@@ -361,3 +361,138 @@ The owner returned CHANGES_REQUESTED with no text. §8.2 reads that as agreement
 - §25 declarations hold on every pinned path incl. crippled-then-critical; roster constants `_MIN_ROSTER_SIZE`, `_EXCLUDED_FROM_GENERIC_DAMAGE_FLOW`, the explosion `_MIN_ROSTER` and `_drivers_of` exist.
 - Task graph: no cycles; t3 → t4 serialises the enum; brain/scene edits serialised t8 → t13; complexity and model labels reasonable now t3 is medium.
 - Scope: every §9 / §10 / §21–26 / §40 / §41 item has a task and a row; exclusions listed with owners and reasons.
+
+---
+
+VERDICT: APPROVED
+
+# Plan review, round 4
+
+Independent reviewer subagent, 2026-11-29. It read revision 4 of `3-plan.md` in full, plus `tasks.json` (t1 to t15), rounds 1 to 3 above, the Phase 12 block of `DECISIONS.md` and
+`CLAUDE.md`. It re-checked each round-3 answer and each number that revision 4 added against the code on `agent/auto-dev` (`f414b3d`): `enemy_mover.gd`, `turret_mount.gd`,
+`turret_mount_builder.gd`, `modular_hull.gd`, `assault_corridor_constraint.gd`, `arena_camera.gd` and `sector_hub.gd`. It did not run the gate.
+
+All eight round-3 findings are resolved. The ram rework (jets-rate LINE_UP, the 5.5 s cap sized from the config, abort and retry, a held heading) is sound, and its numbers
+recompute. The new findings are minor.
+
+Two of them, Q1 and Q2, are real defects in the t10 text. A row the plan already specifies would catch each one (t10 row 6 and row 8(a)), and each fix is one line. They do not
+warrant a fifth review round. **Fold both fixes into §2.10 before t10 starts**, or have the t10 agent apply them and log them under `### Phase 12, built in t10`.
+
+## Round-3 findings
+
+| # | Status | Evidence |
+|---|---|---|
+| P1 | **Resolved** | See the breakdown below the table. |
+| P2 | **Resolved** | See the breakdown below the table. |
+| P3 | **Resolved (documented)** | §2.7.3 `:424-431` and §6 `:889` record the limit; t7's acceptance makes `ENEMY.md` state it; `DECISIONS.md` lists it under *Deferred*. The view-top figures hold for the camera's ±30 px dead zone and 380 px pan (`arena_camera.gd:43`, `:118-142`): 650 − 360 − 30 = 260, and 542 − 360 − 30 = 152. |
+| P4 | **Resolved** | t4's `planSections` include `2.3`, and §2.4 `:226-231` repeats every head rule `test_ph8_sprites.gd` enforces. |
+| P5 | **Resolved** | t8, t10 and t11 list `2.6.1`, and their rows name `spawn` / `hand_tick` / `kill_part` / `ladder`. |
+| P6 | **Resolved** | See the breakdown below the table. |
+| P7 | **Resolved** | See the breakdown below the table. |
+| P8 | **Resolved** | 700 + 300 = 1000 < 1120, so the time cap does not bind. The row asserts both caps unbound and names the hull centre. The Assault case is 200 + 150 below a lower leg at y 400, which leaves the bow far inside y 1148. |
+
+**P1 in detail.**
+- **Rates.** 90° turn times recompute from the config: Open Space 0.35 × 2.5 → 1.80 s; dead side 0.40 × 2.5 → 1.57 s; live side 0.125 × 2.5 → 5.03 s. Assault 0.9 × 2.5 → 0.70 s; dead side 0.95 × 2.5 → 0.66 s; live side 0.40 × 2.5 → 1.57 s.
+- **Cap.** 5.03 + 0.25 = 5.28 ≤ 5.5, and the Assault figure is 1.82 s.
+- **Mover headroom.** The fastest brain rate, 2.375 rad/s, is under the mover's `max_turn_rate` 2.5. `enemy_mover.gd:267-270` clamps only above it, so row 5's first-0.5 s measurement sees the brain's rate exactly. Even the fastest case needs 82° / 2.375 = 0.60 s, so the 0.5 s window is clean, and the same figure makes the 0.5 s-cap abort row (row 10) valid.
+- **Abort and retry.** These are defined (`ram_aborts()`, no lane, no damage swap, no cooldown charge).
+- **Charge direction.** `charge_dir` is the frozen heading, and CHARGE keeps `face_toward` on it. `mover.boost()` replaces the desired velocity, so the listing drift request is ignored while boosting (`enemy_mover.gd:221-226`).
+
+**P2 in detail.**
+- **Geometry.** `_target_in_arc()` and the range check use the mount's own pivot and muzzle (`turret_mount.gd:362-367`, `_wants_telegraph`), and the rest bearing is relative to the parent's global rotation. With the mover's `rotation = heading.angle() − PI/2`, local +x is (h.y, −h.x), which is port, as the plan states.
+- **Window figures.** They recompute: f − 196 ≤ √(1100² − 700²) = 848.5 gives d ≈ 1257 at 39.5°; f − 196 ≥ 700 / tan 55° = 490 gives d ≈ 980, so tangent-steering ends at 1000; the closing speed v·f/d runs from 100 to 86 px/s, giving ≈ 2.6–2.8 s. The Assault figures are 110° / 0.75 rad/s = 2.56 s of a 4.19 s U-turn.
+
+**P6 in detail.**
+- **Convention.** `sector_hub.gd:134-135` is `Vector2.RIGHT.rotated(deg) * r`.
+- **Distances.** At 4800 / 145° the anchor (−3932, 2753) is 2331 px from the Gunship (−2402, 995). At 5200 / 145° the anchor (−4260, 2983) is 2721 px away, and by symmetry 5200 / 125° is 2721 px from the Tender (−995, 2402).
+
+**P7 in detail.**
+- **Allotments.** They sum to 18.4 s: 225.2 + 18.4 = 243.6, which is 6.6 s over 237; the 8 s floor gives 235.6 s; t2 to t7 add 8.8 s, reaching 234.0 s.
+- **The `opts.bare` lever.** `build_mounts()` skips a part with no `MountSlots` (`modular_hull.gd:82-84`), so the lever needs no code change.
+- **t8's own 2.8 s.** A rough tick count supports it:
+  - row 1 is ≈ 9,600 ticks with one live part;
+  - rows 5, 6 and 11 are ≈ 14,400 ticks with every mount live;
+  - at the fortress's ≈ 106 µs per tick that is ≈ 2 s, plus the spawn build cost.
+- **Margin.** This is tight but inside the 1.5× escalation (4.2 s).
+- **Remaining gap.** See Q3.
+
+## New findings
+
+### Q1 (minor): t10's edge limit and charge distance ignore 0.72 s of WIND_UP travel, so row 6's lowest-player boundary fails as written
+
+- **Checked:** `3-plan.md:595-606`, `:614`, `:635-638`; `assault_corridor_constraint.gd:36-45` and `:51-56`.
+- **The cause.** WIND_UP runs at `speed × 0.3` for the whole 1.2 s. The line freezes after 40 % of it, and `dist` and `edge_limit` are "computed once when the line freezes" from the hull centre at that tick. The hull then keeps moving along the frozen heading for the remaining 0.72 s.
+  - In Assault `critical` with both engines alive, that is 90 × 1.15 × 0.3 × 0.72 ≈ 22 px.
+  - CHARGE's boost then travels the full `charge_length` from the CHARGE-start position.
+- **The failure.** Take the lowest player (row 6), where `edge_limit` binds.
+  - On a straight-down dive the bow ends ≈ 22 px past the 16 px-shrunk edge, which is ≈ 6 px outside `projectile_world_rect()` (y 1164).
+  - So both "corners inside the rect on every tick" and "bow stops ≥ `assault_ram_edge_margin` inside" fail.
+  - The corridor filter does not help: the hull centre at y ≈ 950 is inside its visible rect (y ≤ 1100), so it passes the velocity unchanged.
+  - Neither pre-approved lever (overshoot 150 → 100, 50° → 40°) changes `edge_limit`, so an agent following the text literally has no listed way out.
+- **Open Space.** The extra ≈ 30 px only lengthens the overshoot, so row 2's "≥ 250" still holds.
+- **Two smaller gaps in the same paragraph.**
+  - It does not say what the heading does between the freeze and CHARGE (held? yaw bias in `listing`?).
+  - The lane's length "= `charge_length`" is undefined before the freeze.
+- **Fix (pick one, state it in §2.10):**
+  - (a) Compute `dist` (from `charge_point`) and `edge_limit` on the CHARGE-entry tick from the hull's position then, keeping `charge_dir` and `charge_point` frozen.
+  - (b) Hold the hull still (speed 0) from the freeze to CHARGE.
+- **In either case, also state that** from the freeze on the heading is held at `charge_dir` with no turn and no yaw bias, and that before the freeze the lane is drawn at a provisional length.
+- **Task:** t10.
+
+### Q2 (minor): A missile-rack telegraph that began before LINE_UP still launches its fan inside LINE_UP, so t10 row 8(a) fails
+
+- **Checked:** `3-plan.md:579-581`, `:487-488`, `:640-641`; `turret_mount.gd:111`, `:120-125`, `:278-283`.
+- **The gap.** The ram may start LINE_UP when `live_own_rockets() == 0`. Gate rule 1 refuses the rack only at the TRACK → TELEGRAPH step, which is the only place `telegraph_gate` is asked. A mount already in TELEGRAPH drops back to TRACK only when `can_fire` falls, and nothing lowers the rack's `host_can_fire` in LINE_UP (engaged includes LINE_UP).
+- **The failure.** The rack's 0.5 s TELEGRAPH with no rocket yet live is exactly the window in which LINE_UP may start. When it does, five armed-to-be rockets launch during LINE_UP, ahead of a hull about to charge.
+  - Row 8(a)'s 60 s stress ("on no tick of LINE_UP / WIND_UP / CHARGE is `live_own_rockets() > 0`") will catch it.
+  - It also breaks the guarantee §2.10 and `DECISIONS.md` state ("the charging hull never meets one of its own armed rockets").
+- **Fix:** add "and the missile rack is not committed (no mount of `missile_rack` in TELEGRAPH)" to LINE_UP's start condition. The alternative is for the brain to pass `host_can_fire` false to the rack from LINE_UP to the end of CHARGE, which drops a live telegraph back to TRACK.
+- **Task:** t10 (the gate itself is t8's and needs no change).
+
+### Q3 (minor): t1's escalation threshold disagrees between the plan and the task
+
+- **Checked:** `3-plan.md:764-767`; `tasks.json` t1.
+- **The conflict.** §2.15's acceptance asks for ≥ 8 s, but its fallback still reads "If the inventory is exhausted **below 7 s** … ESCALATE", a remnant of revision 3. t1's acceptance criteria say "below 8 s".
+- **Effect.** Between 7 and 8 s, §2.15 gives the t1 agent neither a pass nor an escalation.
+- **Fix:** change §2.15's "below 7 s" to "below 8 s".
+- **Task:** t1.
+
+### Q4 (minor, risk text only): the live-side abort loop also silences most of the boss's offence
+
+- **Checked:** `3-plan.md:388`, `:509`, `:585`, `:592-594`, `:870-872`.
+- **The loop.** In `listing` + `critical`, an Open Space player who keeps to the live side makes every LINE_UP run the full 5.5 s cap, then abort, then wait 2 s in HUNT, then repeat. That is ≈ 73 % of the time in LINE_UP.
+- **What is silent.** Throughout LINE_UP:
+  - `jets_active()` reads true, and the commanded 0.3125 rad/s exceeds `broadside_fire_turn_cap` 0.30, so both broadsides hold;
+  - gate rule 1 refuses the rack.
+  - Only the tube can fire.
+- **What §5 says.** §5 calls the abort itself intended counterplay, but does not mention this duty cycle.
+- **Behaviour note.** `turn_asym` turns the short way. Against a stationary player, the long way round on the fast dead side would reach any bearing within ≈ 4.8 s. The worst case is ≈ 86° on the live side, where the two ways tie. That choice would change row 5's per-side setup, so it is not a drop-in change.
+- **Fix:** add the duty-cycle consequence to §5 and `ENEMY.md`. Optionally pre-approve a lever: charge `ram_cooldown` after two consecutive aborts, or lengthen `ram_retry_delay`.
+- **Task:** t10.
+
+### Q5 (minor): no row pins the mover's `max_turn_rate` above the fastest commanded rate
+
+- **Checked:** `3-plan.md:58`, `:285`, `:583-587`; `enemy_mover.gd:267-270`.
+- **The margin.** The fastest rate the brain commands is the Assault dead-side LINE_UP: (0.9 + 0.05) × 2.5 = 2.375 rad/s. The mover caps rotation at 2.5, a 5 % margin.
+- **The risk.** §5's own lever (a future `ram_line_up_turn_factor`) or any raise of `assault_turn_rate` or `jets_turn_factor` would let the mover clip the facing silently. Row 5 would then fail on a 5 % tolerance with no pointer to the cause, and row 2's "nose within 1° of `charge_dir`" could fail too.
+- **Fix:** add a config row in t7, extended in t10:
+  `Mover.max_turn_rate ≥ (max(turn_rate, assault_turn_rate) + one_engine_yaw_bias) × jets_turn_factor`, with the values read from the instantiated scene.
+- **Tasks:** t7, t10.
+
+## Checked and fine this round
+
+- **Ram arithmetic and setups.**
+  - **Fairness.** 1.2 × 0.6 = 0.72 ≥ 0.59 holds.
+  - **Row 5's Assault setup.** Heading right with the player below is a starboard turn (starboard = (−h.y, h.x) = down); heading left is a port turn. So both sides are covered by real stadium headings.
+  - **Row 10's abort** needs a player whose clamped aim is about 90° off. In Assault that means "below a hull on a leg", not beside it, where the 50° clamp leaves only about 42° to turn. Row 5 already defines that placement.
+  - **Row 8(b).** It has a not-vacuous overlap check and a pre-approved fallback.
+- **Torpedo arc.** At 110° the launch can cross the hull's own bow corner. That is harmless: the torpedo's `ContactBlast` is player-hostile, its proximity mask is 128 and its `HurtBox` mask 96. Row 1's alive control (600 px dead ahead) and row 11's stress still place the player in the arc. On the approach, the rack (pivot at +110, `fire_range` 900) is out of range until d < ≈ 980, so the tube gets the approach window first.
+- **Gate behaviour.** It is asked only on TRACK → TELEGRAPH (`turret_mount.gd:278-283`), and TELEGRAPH drops on `can_fire` (arc included, `:111`). This is consistent with the stated ripple and one-salvo commitment rules.
+- **Hub.**
+  - Every lever keeps the new neighbour row satisfiable.
+  - The leash lever gives a 2200 px reach.
+  - The earlier draws (`sector_hub.gd:110-132`) are untouched by an appended draw 22.
+- **Text consistency.** The owner summary, §2.16, §4, §5, §8.3 and the Phase 12 block of `DECISIONS.md` agree with revision 4: 5.5 s cap, abort and retry, 110°, 18.4 s, the 8 s floor and 235.6 s. The only exception is Q3.
+- **Task metadata.** Every `planSections` entry in `tasks.json` maps to a real heading in `3-plan.md`. Dependencies have no cycles, and the brain and scene edits stay serialised t7 → t8 → t9 → t10 → t11 → t12 → t13. Complexity and effort labels are reasonable: t10 is medium at high effort with ten rows, at the upper edge but splitting it would separate the cycle from its own rows.
+- **Scope.** It is unchanged from round 3: every IDEAS §9 / §10 / §21–26 / §40 / §41 item has a task and a row, and the exclusions are listed with owners and reasons.
+- **Owner's text-less requests.** The plan now asks the owner directly what the second text-less CHANGES_REQUESTED meant (owner summary, choice 10) instead of only assuming. That is the right handling.
