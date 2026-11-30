@@ -358,7 +358,7 @@ under `assault/` / `open_space/` holding a `BossPhaseDriver` (none until the Spa
 Defenders launch from specific parts, so destroying a part changes what the player fights next (IDEAS §10, §26).
 
 - **`ReinforcementBay`** (Node2D `Bay`, a child of the launching `EnemyModule`; optional `Marker2D` `Mouth`): data only. `bay_id`,
-  `Trigger { PERIODIC, ON_SECTOR_LOSS, ON_PHASE }` (append-only), `payload_scene` / `assault_payload_scene` (null = the first), `count` 2,
+  `Trigger { PERIODIC, ON_SECTOR_LOSS, ON_PHASE, ON_OWN_DESTROYED }` (append-only; ON_OWN_DESTROYED, Phase 12 t2: an activated bay whose own part is destroyed runs one door cycle on the wreck, launches `count` once from its `Mouth`, then dies; one chance, no retry), `payload_scene` / `assault_payload_scene` (null = the first), `count` 2,
   `assault_count` / `assault_period` (−1 = `count` / `period`; `count_for(assault)`, `period_for(assault)`), `period` 12.0 / `first_delay` 3.0 (PERIODIC), `active_from_phase` (empty = from the start), `watch_ids` (ON_SECTOR_LOSS), `on_phase`,
   `door_seconds` 0.8, `open_hold_seconds` 0.0, `opens_part` (the part hittable only while its doors are open), `assault_launch_limit` −1, `config_overrides` (`{}`: config fields written on each escort's private config copy before it enters the tree, the WaveManager spawn-override idiom; never the shared `.tres`).
   `part()`, `mouth_position()`, `launch_direction()` (host centre → mouth).
@@ -367,9 +367,9 @@ Defenders launch from specific parts, so destroying a part changes what the play
   in its queue and closes open doors). Door cycle CLOSED → OPENING (`door_seconds`, part `Light` CHARGING, `opens_part` → vulnerable) →
   LAUNCH → OPEN (`open_hold_seconds`) → CLOSED (light back to the state it had at OPENING). A bay whose part is destroyed is dead (queue
   dropped, a launch mid-OPENING never comes out). Cap: `min(count, live_cap − live_count())`; no room → skipped and counted. Assault →
-  `assault_payload_scene` and `assault_launch_limit`. `surge(bay_id, count) -> int` (the count queued, 0 for a dead or unknown bay), `activated_bay_ids()` (sorted; a dead bay stays), `escorts()` (the escort container's live `BaseEnemy`s, the one
+  `assault_payload_scene` and `assault_launch_limit`. `surge(bay_id, count) -> int` (the count queued, 0 for a dead or unknown bay or a breaching one), `activated_bay_ids()` (sorted; a dead bay stays), `escorts()` (the escort container's live `BaseEnemy`s, the one
   source of truth), `scuttle_all()` (`health.set_health(0)` on each), `live_count()`, `bay_ids()`, `launches()`, `skipped()`, `pending()`,
-  `door_open()`, `door()`, `is_dead()`; signals `launched(bay_id, escorts)`, `door_changed(bay_id, open)`. Each escort: seeded
+  `door_open()`, `door()`, `is_breaching()` (true from an ON_OWN_DESTROYED part's loss until its one launch ran or was refused), `is_dead()` (false while breaching); signals `launched(bay_id, escorts)`, `door_changed(bay_id, open)`. Each escort: seeded
   (`Brain.rng_seed`, non-zero), `start_engaged`, one `SquadController` per payload scene for the object's life, spread at the mouth, collision
   exceptions both ways, added to the escort container, owner group, `mover.boost` outward, `EventBus.boss_escort_spawned(escort, boss)`.
   **Never writes `counts_toward_wave_clear` / `counts_as_escape`** and never emits `enemy_spawned_orphan`.

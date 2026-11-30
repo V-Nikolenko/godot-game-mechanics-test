@@ -3,7 +3,8 @@
 ## (default: the bay's own origin).
 ##
 ## Pure data and geometry: what to launch, when, and through which doors. `BossReinforcements` reads every bay of its host and runs them; the
-## bay holds no clock. A bay whose part is destroyed is dead for good (IDEAS §26: destroying a module changes what the player fights next).
+## bay holds no clock. A bay whose part is destroyed is dead for good, unless its trigger is ON_OWN_DESTROYED
+## (IDEAS §26: destroying a module changes what the player fights next).
 ##
 ## Tests: tests/integration/test_boss_reinforcements.gd.
 class_name ReinforcementBay
@@ -13,7 +14,10 @@ extends Node2D
 ##   PERIODIC        a launch every `period`, the first `first_delay` after the bay becomes active.
 ##   ON_SECTOR_LOSS  each destroyed part among `watch_ids` queues one launch.
 ##   ON_PHASE        entering the boss phase `on_phase` queues one launch.
-enum Trigger { PERIODIC, ON_SECTOR_LOSS, ON_PHASE }
+##   ON_OWN_DESTROYED  the bay's own part being destroyed (once the bay is active) runs one door cycle on the wreck and launches once from the
+##                   `Mouth`, then the bay is dead for good. One chance: a launch the cap or the Assault limit refuses is not retried. (Phase 12
+##                   §2.2: an opt-in exception to "a bay stops with its part"; every other trigger still dies with its part.)
+enum Trigger { PERIODIC, ON_SECTOR_LOSS, ON_PHASE, ON_OWN_DESTROYED }
 
 ## Unique within the host (`BossReinforcements` keys every query on it).
 @export var bay_id: StringName = &""

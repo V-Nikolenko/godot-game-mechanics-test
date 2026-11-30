@@ -536,3 +536,168 @@ func test_escort_wave_flags_are_the_configs_own() -> void:
 		var cfg: ShipConfig = e.get(&"config")
 		assert_eq(e.counts_toward_wave_clear, cfg.counts_toward_wave_clear, "%s: counts_toward_wave_clear untouched" % e.name)
 		assert_eq(e.counts_as_escape, cfg.counts_as_escape, "%s: counts_as_escape untouched" % e.name)
+
+
+# ── Rows 12-20: ON_OWN_DESTROYED (Phase 12 §2.2, built in t2) ───────────────────────────────────
+# A deliberate, opt-in change to the Ph11 convention "a bay stops with its part": the bay runs one door cycle on the wreck, launches once from its
+# `Mouth`, then dies for good. One chance, no retry. Every other trigger is the rows above, unchanged.
+
+const OWN := ReinforcementBay.Trigger.ON_OWN_DESTROYED
+
+
+func _breach_host(parent: Node, extra: Dictionary = {}, at: Vector2 = HOST_AT_OPEN) -> BaseEnemy:
+	var props := {trigger = OWN, door_seconds = 0.5, count = 2}
+	props.merge(extra, true)
+	return _host(parent, {SECTOR: props}, at)
+
+
+func test_a_breach_launches_count_escorts_at_the_wrecks_mouth_then_the_bay_is_dead() -> void:
+	for mode in MODES:
+		var h = _world(mode)
+		var host := _breach_host(h.root, {}, HOST_AT_OPEN if mode == "open_space" else HOST_AT_ASSAULT)
+		var r := _rig(host)
+		var announced: Array = []
+		var on_escort := func(escort: Node, boss: Node) -> void: announced.append([escort, boss])
+		EventBus.boss_escort_spawned.connect(on_escort)
+		var clock: Array[int] = [0]
+		var log := _launch_log(r, clock)
+		_run(r, 1.0)
+		assert_eq(r.launches(SECTOR), 0, "%s: nothing launches while the part lives" % mode)
+		_part(host, "Sector").destroy()
+		assert_true(r.is_breaching(SECTOR), "%s: the loss starts a breach" % mode)
+		assert_false(r.is_dead(SECTOR), "%s: a breaching bay is not dead" % mode)
+		_run(r, 0.4)
+		assert_eq(r.launches(SECTOR), 0, "%s: the doors take door_seconds" % mode)
+		assert_true(r.is_breaching(SECTOR), mode)
+		_run(r, 0.2)
+		EventBus.boss_escort_spawned.disconnect(on_escort)
+		assert_eq(r.launches(SECTOR), 1, "%s: one launch" % mode)
+		assert_eq(log.size(), 1, mode)
+		var escorts := r.escorts()
+		assert_eq(escorts.size(), 2, "%s: count escorts" % mode)
+		assert_eq(announced.size(), 2, "%s: each announced on boss_escort_spawned" % mode)
+		var mouth := (host.get_node("Modules/Sector/Bay") as ReinforcementBay).mouth_position()
+		for e: Node2D in escorts:
+			assert_lt(e.global_position.distance_to(mouth), 2.0 * BossReinforcements.ESCORT_SPACING, "%s: out of the wreck's mouth" % mode)
+		assert_true(r.is_dead(SECTOR), "%s: dead for good after the launch" % mode)
+		assert_false(r.is_breaching(SECTOR), "%s: no longer breaching" % mode)
+		r.surge(SECTOR, 2)
+		_run(r, 2.0)
+		assert_eq(r.launches(SECTOR), 1, "%s: never launches again" % mode)
+
+
+func test_the_wreck_light_is_charging_while_the_doors_open_and_off_after() -> void:
+	var h = _world("open_space")
+	var host := _breach_host(h.root, {open_hold_seconds = 0.3})
+	var r := _rig(host)
+	var light := _light(host, "Sector")
+	_part(host, "Sector").destroy()
+	assert_eq(light.get_state(), StateLight.State.OFF, "precondition: the wreck's light is out")
+	_run(r, 0.25)
+	assert_eq(r.door(SECTOR), BossReinforcements.Door.OPENING, "precondition: mid-OPENING")
+	assert_eq(light.get_state(), StateLight.State.CHARGING, "CHARGING during OPENING")
+	_run(r, 0.4)
+	assert_eq(r.door(SECTOR), BossReinforcements.Door.OPEN, "precondition: held open")
+	assert_false(r.is_dead(SECTOR), "still breaching while the doors are held open")
+	_run(r, 0.4)
+	assert_eq(r.door(SECTOR), BossReinforcements.Door.CLOSED)
+	assert_eq(light.get_state(), StateLight.State.OFF, "OFF after the doors close")
+	assert_true(r.is_dead(SECTOR))
+
+
+func test_a_breach_with_no_room_under_the_cap_launches_nothing_and_the_bay_dies() -> void:
+	var h = _world("open_space")
+	var host := _breach_host(h.root)
+	var r := _rig(host, 2)
+	r.surge(HANGAR, 2)
+	_run(r, 1.0)
+	assert_eq(r.live_count(), 2, "precondition: at the cap")
+	_part(host, "Sector").destroy()
+	_run(r, 1.0)
+	assert_eq(r.live_count(), 2, "nothing more launched")
+	assert_eq(r.launches(SECTOR), 0)
+	assert_eq(r.skipped(SECTOR), 1, "the refused breach is counted")
+	assert_true(r.is_dead(SECTOR), "one chance, no retry")
+	assert_false(r.is_breaching(SECTOR))
+
+
+func test_a_breach_past_the_assault_limit_launches_nothing_and_the_bay_dies() -> void:
+	var h = _world("assault")
+	var host := _breach_host(h.root, {assault_launch_limit = 0}, HOST_AT_ASSAULT)
+	var r := _rig(host)
+	_part(host, "Sector").destroy()
+	_run(r, 1.5)
+	assert_eq(r.launches(SECTOR), 0, "the Assault limit is reached")
+	assert_eq(r.live_count(), 0)
+	assert_true(r.is_dead(SECTOR), "dead, no retry")
+	assert_false(r.is_breaching(SECTOR))
+
+
+func test_an_emp_hold_mid_opening_delays_the_breach_until_active_returns() -> void:
+	var h = _world("open_space")
+	var host := _breach_host(h.root)
+	var r := _rig(host)
+	_part(host, "Sector").destroy()
+	_run(r, 0.25)
+	assert_eq(r.door(SECTOR), BossReinforcements.Door.OPENING, "precondition: mid-OPENING")
+	_run(r, 2.0, false)
+	assert_eq(r.launches(SECTOR), 0, "held while inactive")
+	assert_true(r.is_breaching(SECTOR), "the breach survives the hold")
+	assert_false(r.is_dead(SECTOR))
+	assert_false(r.door_open(SECTOR), "the doors closed under the hold")
+	_run(r, 0.6)
+	assert_eq(r.launches(SECTOR), 1, "launches once active again")
+	assert_eq(r.live_count(), 2)
+	assert_true(r.is_dead(SECTOR))
+
+
+func test_a_host_that_stops_ticking_mid_breach_never_launches() -> void:
+	var h = _world("open_space")
+	var host := _breach_host(h.root)
+	var r := _rig(host)
+	_part(host, "Sector").destroy()
+	_run(r, 0.25)
+	# The host's death: it stops ticking its rig (and scuttles), so a queued breach has nobody to launch it.
+	r.scuttle_all()
+	assert_eq(r.launches(SECTOR), 0, "nothing ever launches")
+	assert_eq(r.live_count(), 0)
+	assert_null(EscortContainer.of(host), "no escort container was needed")
+
+
+func test_a_non_breach_trigger_is_killed_in_the_same_call_as_before() -> void:
+	var h = _world("open_space")
+	var host := _host(h.root, {SECTOR: {door_seconds = 0.5}})
+	var r := _rig(host)
+	_part(host, "WatchA").destroy()
+	assert_eq(r.pending(SECTOR), 1, "precondition: a queued launch")
+	_part(host, "Sector").destroy()
+	assert_true(r.is_dead(SECTOR), "dead in the same call")
+	assert_false(r.is_breaching(SECTOR), "never breaching")
+	assert_eq(r.pending(SECTOR), 0)
+	_run(r, 2.0)
+	assert_eq(r.launches(SECTOR), 0)
+
+
+func test_surge_on_a_breaching_bay_returns_zero() -> void:
+	var h = _world("open_space")
+	var host := _breach_host(h.root)
+	var r := _rig(host)
+	_part(host, "Sector").destroy()
+	assert_eq(r.surge(SECTOR, 3), 0, "a breaching bay takes no surge")
+	assert_eq(r.pending(SECTOR), 1, "and queues nothing: only the breach itself waits")
+	_run(r, 1.0)
+	assert_eq(r.live_count(), 2, "only the breach's own count came out")
+
+
+func test_a_breach_before_the_bays_phase_is_dropped_and_the_bay_dies() -> void:
+	var h = _world("open_space")
+	var host := _breach_host(h.root, {active_from_phase = &"later"})
+	var driver := _driver(host)
+	var r := _rig(host, 20, driver)
+	_part(host, "Sector").destroy()
+	assert_true(r.is_dead(SECTOR), "a loss before activation is dropped")
+	assert_false(r.is_breaching(SECTOR))
+	_part(host, "Other").destroy()
+	assert_eq(driver.current_id(), &"later", "precondition: the phase is reached afterwards")
+	_run(r, 2.0)
+	assert_eq(r.launches(SECTOR), 0, "and nothing launches later")
