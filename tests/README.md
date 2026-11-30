@@ -435,6 +435,24 @@ widening a bound, never by removing an assertion):**
    helper keyed by its inputs) and every test asserts on the shared log.
 3. **Drop per-tick bookkeeping no assertion reads.** In a 3000-tick × 168-layout loop a per-tick `get_node()` or an
    Object-keyed `Dictionary` is measurable.
+4. **Make the code under test cheaper, bit-identically** (Phase 12 t1, Ph12 owner choice 8; the Phase 8 t1 route, written
+   down). When the slow files are CPU-bound in production code (the 168-layout fighter sweep, the `before_all()` exit
+   probes), a production change may win the time **only if it computes exactly what it computed before for every real
+   caller**, and it needs both of these proofs, recorded below and in `DECISIONS.md`:
+   - **(a) printed figures.** Capture the whole suite's output on a clean `git archive HEAD` copy (twice: the lines that
+     already differ between those two runs are real-clock lines, judged against their bounds instead) and on the changed tree
+     **before any clock change**; every other `gut.p` line must be byte-identical.
+   - **(b) a throw-away differential run with three controls.** Apply the same per-tick instrumentation to two `/tmp`
+     copies of the project (old and new production code; never add it to `/workspaces/tests`, so no `.uid` or stray test
+     reaches the integrity gates): hash every state field the change could touch, **including the ones motion does not
+     show** (a burst opening, the rounds fired), into one SHA-256 per layout / probe key. Run each traced file **alone** and
+     **pin the idle delta** with `godot --headless --fixed-fps N` (a hand-ticked `move_and_slide()` moves by the idle delta,
+     so two ordinary runs of the *same* tree differ: 0.133333 / 0.135851 / 0.145833 s were seen; `--fixed-fps 60` gives
+     0.016667 s and `--fixed-fps 8` 0.1225 s, both exactly repeatable). Then: **A/A** (each tree against itself: identical,
+     or the comparison is void), **A/B** (old against new: 0 mismatches), and a **negative control** (a deliberate
+     perturbation that must show mismatches; the useful one is a perturbation the suite's own asserts miss).
+   A cache must never go stale inside a hand-ticked loop: key it on node / input identity, never on a frame counter.
+   **Not a lever:** `application/run/low_processor_mode_sleep_usec` / `override.cfg` (a behaviour change, Phase 10 t1).
 
 **Before / after (2026-10-15, dev container, warm import cache, `scripts/gate-time.sh`):**
 
@@ -702,6 +720,91 @@ t13 1.0 · t14 2.5 · t15 0 = 22.6 s; the phase ends ≤ 235.0 s, and a task tha
 | Ph11 t10 Level 1: the fortress replaces the station (`station_assault` 240 s; `test_level1_fortress_section.gd`: a 1x wall-clock section replay, `death_duration` 0.2, its timeout row overriding the section to 2.0 s on its own built copy; the persistent-ordnance allowlist rows in `test_engagement_deadline.gd`) | 4.5 s | 222.856 (t9 close, not re-measured) → 226.915 s (two `scripts/gate-time.sh` runs, 226.999 / 226.831; 3202 → 3208 tests, 112983 asserts, both green, no leak lines, output ≈ 449 – 453 KB), **+4.06 s, inside the allotment** | The replay is ≈ 3 s of wall clock (row a ≈ 1.5 s: spawn, 0.5 s wait, the kill and the advance, which waits out the final blast particles 0.5 s + the 0.2 s settle; row b ≈ 2.2 s: the 2.0 s timeout and the settle); the allowlist rows instantiate Heavy Gunship, Space Fortress, Missile Corvette and the other cloud_descent ships in an Assault world (`test_engagement_deadline.gd` 5.0 → 6.3 s). `test_station_assault_section.gd` is unchanged at about 4.1 s (its timeout rows wait on the director). |
 | Ph11 t13 Hub placement (Space Fortress draw 21; three new rows in `test_sector_hub_patrol.gd`, every hard count moved by one) | 0.5 s | 226.442 (clean `git stash` of this task, one `scripts/gate-time.sh` run on today's machine; the t12 figure was taken on a quicker one) → 227.372 s (→ 3211 tests; green, output ≈ 449 KB) | **≈ +0.9 s, one run each, inside 1.5× the allotment and run noise.** `test_sector_hub_patrol.gd` 69 → 72 tests, the file ≈ 2.4 s; the new rows hand-tick nothing. |
 | Ph11 t11 Retire the space station (folder, `WaveBuilder.space_station()`, three PNGs and the station test files deleted; `test_boss_death_sequence.gd` / `test_fortress_incoming_damage_paths.gd` re-pointed at the fortress; roster / transparency / isolation / bullet-lifetime / deadline rows re-expressed) | ≤ 0 s | 227.340 s (two `scripts/gate-time.sh` runs on a clean copy of HEAD, 227.200 / 227.479; 3211 tests) → 225.215 s (two runs, 225.896 / 224.533; 3144 tests, 112596 asserts, both green, output ≈ 414 KB; `scripts/check-test-leaks.sh` clean; `/agent/verify.sh` GATE PASS at 228.32 s with the docs pass running beside it) | **−2.13 s.** The station's own files (`test_space_station.gd`, the laser-phase / gunnery / reinforcement suites and their 8× physics rows) left the suite; the two re-pointed files (23 tests, both harnesses for the damage paths) cost less than the files they replace. |
+
+**Phase 12 (Dreadnought) — t1 gate room (2026-11-30, `scripts/gate-time.sh`).** Phase 11 closed at GUT ≈ 225.2 s and the Phase 12 plan (§2.15) allots 18.4 s, so
+t1 had to free ≥ 8 s (target 10 s) first. **GUT `Time` 225.198 / 224.444 s (mean 224.82) → 210.597 / 211.565 s (mean 211.08)**, **−13.74 s** (two
+`gate-time.sh` runs each way; 3144 tests, 181 scripts and 112596 asserts unchanged; both after-runs green, output 416563 / 418656 bytes; `scripts/check-test-leaks.sh`
+clean, its own run 210.558 s). No tick count, duration, sample grid, start set or bound was changed and no assertion was touched. Two levers: **rule 4** (new, above) for the first
+time as a written rule, and **rule 1** on 13 tick-paced files.
+
+| File | Before (8×, HEAD) | After | Means |
+|---|---|---|---|
+| `test_fighter_squad.gd` | 45.0 s | 39.0 s | rule 4: the 168-layout sweep is the fighters' own tick (brain ≈ 40.8 → 34 µs) |
+| `test_missile_corvette.gd` | 4.23 s | 2.43 s | rule 1: the railed row and the two level-1 slice replays |
+| `test_twin_laser_drones.gd` | 1.72 s | 1.16 s | rule 1: the wreck row |
+| `test_fortress_incoming_damage_paths.gd` | 1.12 s | 0.58 s | rule 1: all eight rows |
+| `test_sniper.gd` | 3.34 s | 2.87 s | rule 1: the live wreck row (its AIM cap kept at 6720 ticks) |
+| `test_space_fortress.gd` | 4.12 s | 3.65 s | rule 1: rows 2 and 3 |
+| `test_minefield.gd` | 1.23 s | 0.78 s | rule 1 |
+| `test_fortress_weapons.gd` | 4.11 s | 3.71 s | rule 1: the spoke / ring row |
+| `test_laser_tender.gd` | 1.93 s | 1.57 s | rule 1: the real-physics row |
+| `test_armor_query.gd` | 0.66 s | 0.31 s | rule 1 |
+| `test_fighter.gd` | 2.56 s | 2.24 s | rule 1: the live wreck row |
+| `test_mine_layer.gd` | 4.00 s | 3.69 s | rule 1: `_SPEEDUP` (the slices were already 16×) |
+| `test_sector_hub_patrol.gd` | 2.03 s | 1.76 s | rule 1: the two hub-ordnance rows |
+| `test_turret_group.gd` | 0.35 s | 0.31 s | rule 1: the bullet row |
+| outside any testcase (`before_all()` probes) | ≈ 26.9 s | ≈ 25.8 s | rule 4: `EnemyWorld` and `TargetInfo.player()` are in every probe tick |
+
+"Before" is the mean summed testcase time of two plain full runs of a clean `git archive HEAD` copy on the same day (225.154 / 225.618 s GUT `Time`), "after"
+the mean of the two `gate-time.sh` runs. One plain full run of the rule-4 tree **before any clock change** read 217.649 s, so rule 4 alone is ≈ 7.7 s of the
+total (`test_fighter_squad.gd` 45.0 → 38.9 s, the probes ≈ 1 s) and rule 1 the rest.
+
+**Rule 4: what changed.** A profile of the sweep's own tick (16 layouts, 109 551 fighter ticks) put the brain at 40.8 µs of a ≈ 45 µs fighter tick, with
+`SquadController._prune()` called 9.1 times per tick (a validity scan over the board on every read that never found anything), `_try_open_burst()` reading the
+board before its cheap `open` test, and the give-way recomputing the same distances and tracks. Four changes, the brain 40.8 → ≈ 34 µs: `SquadController` scans only
+while a member that joined from outside a scene tree is on the board (its class doc states the two conditions the in-tree rule rests on); the four `EnemyWorld`
+getters look the provider up once; `TargetInfo.player()` reads `get_first_node_in_group()`; `FighterBrain` samples a mate's slide chain in one
+`predicted_track()` call, reads `squad_priority()` once, measures each mate's current distance once for all six speed steps, and tests `open` before REAR.
+Details and the contract later code keeps: `DECISIONS.md` → *Phase 12, built in t1*. **Follow-up:** the outside-the-tree prune path has no permanent
+row (it had none in HEAD either; this task could not add one, as the counts had to stay unchanged): add "a member joined outside the tree and then freed is
+dropped on the next read, and the remaining roles are reassigned" to `tests/unit/test_squad_controller.gd`.
+
+**Rule 4: the proof.** (a) Printed figures: the whole suite's 540 `gut.p` lines on the HEAD copy twice and on the rule-4 tree once (8× clocks): the two HEAD runs
+differ on 41 real-clock lines; the rule-4 tree differs from both on 9 more, all real-clock replay rows (a WaveManager spawn shifted by an idle frame: bomber budget
+replay 4.83 → 4.78 s, the fire-density shot counts 110 → 105 / 126 → 123 with the peaks unchanged, the lit heavy / carrier replays' spawn times by 0.02 – 0.04 s),
+every one inside its unchanged bound; **every hand-ticked figure is byte-identical** — open_space 84 layouts, worst separation 69.3 px, worst distance to the player
+109.3 px, 0 held; assault 84 layouts, 67.4 px, 121.9 px, 7 held; the probes' worst exits (bomber 7.98 s / 606 runs, Mine Layer 7.53 / 2166, Missile Corvette
+8.72 / 2166, ram 3.72 / 606, sniper 5.40 / 606, Support Ship 4.58 / 2166, twin drone 5.37 / 1083, tender 3.82 / 2166, Hacker 5.67 / 2166, Heavy Gunship
+9.03 / 2166, fighter 5.20 s over 404 starts). (b) Differential, `test_fighter_squad.gd` alone under `--fixed-fps 60` and `--fixed-fps 8`: 168 layouts (186 346 ticks)
+and 22 `_run()` traces, **A/A 0 and A/B 0 at both rates**; negative control (the REAR test removed) 42 layouts + 1 trace changed and 2 tests red; the round-2
+reviewer's second negative control (the slide chain's leading 0.0 dropped) left all 17 tests green but changed 107 layouts and the printed separations
+(69.3 → 67.1, 67.4 → 68.1 px), which is why (a) and (b) are both required. The probes (15 keys, 18 470 runs, 3 290 078 ticks) and two `SquadController`
+boundary rows matched old / new in every run. Before `--fixed-fps` an ordinary pair of runs of the *same* tree differed on 168 of 168 sweep digests (idle delta
+0.133333 / 0.135851 / 0.145833 s), which is why rule 4 pins it.
+
+**Rule 1: what converted, and what stays at 8×.** Audit per file before converting: (0) every use of the constant other than the three `Engine` assignments keeps
+its tick count (only `test_sniper.gd`'s AIM wait cap, now written `60 * 8 * 14` = 6720 ticks); (1) no scaled row compares a time against a tolerance tighter than
+an idle frame, **and no idle-time timer decides a scaled row's outcome** (widened in this task, below); (2) no expectation derived from
+`Engine.physics_ticks_per_second` without the saved value; (3) no awaited `LevelDirector` wall-clock wait; (4) each file's assert count identical (13 files, alone,
+twice: identical to the 8× capture). Robustness of the final 13: 10 rounds alone 130 / 130 green, 6 rounds against twelve busy loops on 8 cores 78 / 78 green. After the clock change (both
+`gate-time.sh` runs) the 388 figure lines that were byte-identical in all three earlier captures are byte-identical again; the 50 that move between runs are
+real-clock lines of passing rows (for the converted files: the tender's Attack B separation errors, its dock time and the corvette slices' spawn time, all of
+which already moved between the two HEAD runs), and no file's assert count changed.
+**Stay at 8×:**
+- `test_hijack_pulse.gd` (Ph10 t1 left it there; its real-physics blast row needs the player's idle-frame i-frame `Timer`);
+- `test_seeking_ordnance.gd` — red 2 of 3 rounds under load at 16× (`test_the_real_player_takes_only_the_blast`, "one charge spent"): an idle frame at 16× may
+  hold up to 128 physics steps (2.13 game s), so the first blast, the 60-frame wait and the second blast fit in one idle frame and the i-frame `Timer` never moves;
+- `test_level1_drone_exit.gd` — red once in 10 plain rounds at 16× (one drone left at 10.00 s): `WaveManager`'s spawn timers run on idle frames and a 2.13 s idle
+  frame is more than its 1.5 s margin (at 8× the cap is 64 steps, 1.07 s). It also went red 3 of 3 under eight busy loops **at 8×**, HEAD's behaviour, unchanged;
+- `test_enemy_beams.gd` `COVER_SPEEDUP` (red in both trial runs), `test_laser_fence.gd` (red in one of two), `test_level1_fighter_exit.gd` (rule 1 above), and the
+  files worth < 0.1 s (`test_emp_blast_module.gd`, `test_enemy_emp.gd`, `test_jamming_structure.gd`).
+**The rule this adds to rule 1:** a row whose outcome rests on an idle-time timer (the player's i-frames, `WaveManager` delays, anything on `_process`) takes 16× only
+if its margin covers a 128-step idle frame (2.13 game s); otherwise it stays at 8× (64 steps, 1.07 s).
+Ph10 t1's trial listed eight of these files as "no faster" at 16×; five of them are byte-identical to what it measured (`test_missile_corvette.gd` among them),
+yet this task measured 0.04 – 1.8 s each (the table; alone, `test_missile_corvette.gd` 5.77 → 4.01 s), so the difference is in the measurement, which Ph10 did not
+record per file.
+
+**Where the rest of the time is (for the next recovery).** `test_fighter_squad.gd` ≈ 39 s (the sweep, now ≈ 34 µs of brain per fighter tick; the remaining big
+items are REPOSITION's `_derive_pass` and the give-way's track sampling, both pure GDScript arithmetic); the `before_all()` probes ≈ 26 s (≈ 7 – 11 µs per
+hand-ticked step, near the floor of a GDScript brain plus `move_and_slide()`); `test_level1_fighter_fire_density.gd` ≈ 18 s (CPU-bound at 16×).
+
+**Phase 12 per-task allotments** (plan §2.15; new GUT seconds): t2 0.5 · t3 0.4 · t4 0.8 · t5 0.6 · t6 4.5 · t7 2.0 · t8 2.8 · t9 0.8 · t10 1.7 · t11 1.0 ·
+t12 2.5 · t13 0.3 · t14 0.5 · t15 0 = 18.4 s. **Projection: 225.2 + 18.4 − 13.74 = 229.9 s**, 7.1 s under the 237 s escalation line (240 s ceiling).
+Same noise rule as Phase 10: compare two-run means; escalate past a 237 s two-run mean or 1.5× an allotment. Record each task's before / after pair here.
+
+| Task | Allotment | GUT before → after | Note |
+|---|---|---|---|
+| Ph12 t1 gate room | frees ≥ 8 s (target 10 s) | 224.82 → 211.08 s (two-run means; 3144 tests, 112596 asserts unchanged) | the tables above: −13.74 s, rule 4 (four bit-identical production changes) + rule 1 on 13 files |
 
 **Phase 5 helpers.** `tests/helpers/rocket_launcher_fixture.gd` (a launcher with pools for every rocket kind),
 `tests/helpers/level1_slice_replay.gd` (replays one window of a level-1 section through a real `WaveManager`, stops on a condition

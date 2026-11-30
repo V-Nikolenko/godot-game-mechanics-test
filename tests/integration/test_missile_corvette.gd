@@ -8,7 +8,7 @@
 ## The fight (HOLD_ARC / TELEGRAPH / SALVO) is t8.
 ##
 ## Hand-stepped with a fixed delta (`set_physics_process(false)`), never a `Timer`, except the one railed row, which
-## is real physics on the 8x clock (the pattern `test_bomber.gd` uses), restored in `after_each`.
+## is real physics on the 16x clock (the pattern `test_bomber.gd` uses), restored in `after_each`.
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
@@ -30,7 +30,7 @@ const ROCKET_FIELDS: Array[StringName] = [
 	&"max_time", &"max_distance",
 ]
 
-const _SPEEDUP := 8
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 var _saved_time_scale: float = 1.0
 var _saved_ticks: int = 60
 var _saved_max_steps: int = 8
@@ -268,7 +268,7 @@ func test_a_rocket_in_flight_survives_its_corvette_dying() -> void:
 	assert_false(rocket.is_queued_for_deletion(), "and not queued for deletion")
 
 
-# ── Real physics, 8x: a corvette on a rail never hits itself ─────────────────────────────────────
+# ── Real physics, 16x: a corvette on a rail never hits itself ─────────────────────────────────────
 
 func _scale_clock() -> void:
 	if _clock_scaled:
@@ -1262,7 +1262,7 @@ func test_returning_never_interrupts_a_telegraph_or_a_salvo(started_in: int = us
 #
 # Every corvette level 1 places reaches TELEGRAPH and fires a salvo while its Assault budget still has time left. Each
 # placed spawn replays only `rel - 1 s .. rel + engage_seconds + 2 s` of its own section through a real `WaveManager`
-# at the 8x clock (`tests/helpers/level1_slice_replay.gd`), among the real traffic of that moment, and stops as soon as
+# at the 16x clock (`tests/helpers/level1_slice_replay.gd`), among the real traffic of that moment, and stops as soon as
 # the salvo has left (or the budget has run out). A budget counts from the corvette's first tick, so the replayed
 # traffic before the window does not change it.
 

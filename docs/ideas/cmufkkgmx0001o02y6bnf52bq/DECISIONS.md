@@ -4641,3 +4641,47 @@ Plan: `docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md` (revision 4, answering pl
 | Carrier / Heavy Gunship on the boss machinery (they may reuse `ON_OWN_DESTROYED`, per-part gates and multi-track ladders) | Ph18 | |
 | Encounters with the Dreadnought, escort leash beyond the cap | Ph13 / Ph14 | |
 | Difficulty tiers; boss HUD, per-part score, audio | Ph16 / Ph17 | |
+
+### Phase 12, built in t1 (gate room) (2026-11-30)
+Task plan `docs/plans/cmwxe0edr01c5qs2ya66ro2em/3-plan.md` (round 2 `VERDICT: APPROVED`, `4-review.md`).
+- **GUT `Time` 225.198 / 224.444 s (mean 224.82) → 210.597 / 211.565 s (mean 211.08), −13.74 s** (two `scripts/gate-time.sh` runs each way; floor 8 s, target 10 s).** Tests (3144) and asserts (112596) are unchanged; no tick count, duration, grid, start set or bound was changed and no assertion
+  was touched. `scripts/check-test-leaks.sh` is clean. Phase projection: 225.2 + 18.4 − 13.74 = **229.9 s** (7.1 s under 237 s).
+- **Rule 4 is now written down** (`tests/README.md` → *Gate time*, rule 4): a bit-identical production speed-up, proven by (a) byte-identical printed figures
+  of a clean HEAD copy (run twice) and of the changed tree before any clock change, and (b) a throw-away differential in `/tmp` copies with **A/A, A/B and a
+  negative control**, each traced file run alone with the **idle delta pinned by `godot --fixed-fps N`** (a hand-ticked `move_and_slide()` moves by the idle delta,
+  so two plain runs of one tree differ; this is what made the first full-suite differential of this task look like a mismatch).
+- **Four production changes (rule 4), all bit-identical for every caller:**
+  - `SquadController` (`global/enemy_ai/squad_controller.gd`): `_prune()` scans only while a member that joined from **outside** a scene tree is on the board
+    (`_outside`, set by `join()`, cleared by `leave()` and the scan). **Contract later boards keep:** a member that joins inside a tree is dropped by its own
+    `tree_exiting -> leave()` before it can go stale. That rests on two things no project code does: blocking the member's signals (`set_block_signals(true)`)
+    before it is freed, and disconnecting the `tree_exiting -> leave` connection `join()` makes; a caller that needs either joins from outside the tree or calls
+    `leave()` itself. (Every shipped member, `Fighter` / `GatlingInterceptor` / `SwarmDrone`, joins from `_ready()`; the scan ran ≈ 9 times per fighter tick and
+    never found anything.)
+  - `EnemyWorld.projectile_world_rect()` / `cull_rect()` / `view_rect()` / `movement_constraint()` look the provider up once (was `has_*()` then `arena()` again).
+  - `TargetInfo.player()` reads `get_first_node_in_group(&"player")` (same `nodes[0]`, no array built).
+  - `FighterBrain`: `_slide_aside()` samples a mate's chain with one `predicted_track(_SLIDE_CHAIN_TIMES)` (= `[0.0] + _SLIDE_TIMES`) instead of
+    `predicted_position(0.0)` plus `predicted_track(_SLIDE_TIMES)`; `_slow_for_mates()` reads `squad_priority()` once and measures each yielded-to mate's current
+    distance once (`_closest_on_horizon(nows, their_tracks, k)`, a private signature); `_try_open_burst()` runs the cheap `open` test before the REAR test.
+    **That reorder is identical only because of the `SquadController` contract above** (with an outside-the-tree member present and freed, the prune the skipped
+    `_role()` would have run could move into another member's tick).
+- **Proof.** Printed figures: 540 `gut.p` lines per full run; the two HEAD runs differ on 41 real-clock lines, and the A1–A4 tree differs from both on 9 more, all
+  real-clock replay rows (spawn times shifting by an idle frame, inside their bounds); every hand-ticked figure is identical (the sweep's 69.3 / 109.3 px / 0 held and
+  67.4 / 121.9 px / 7 held, every probe's worst exit and run count). Differential (`test_fighter_squad.gd` alone, `--fixed-fps 60` and `--fixed-fps 8`, per tick
+  position, velocity, rotation, phase, pass state, hold / loiter / deadline, the board's window, burst / telegraph / leg / weapon state and the rounds in each pool):
+  168 layouts (186 346 ticks) + 22 `_run()` traces, A/A 0 and A/B 0 at both rates; negative control (the REAR test removed) 42 layouts (all `open_space` W5) + 1
+  trace, 2 tests red. The round-2 reviewer's second negative control, which the suite's asserts miss: the chain's leading 0.0 dropped left all 17 tests green but
+  changed 107 / 168 sweep digests, 3 / 22 traces and the printed separations (69.3 → 67.1, 67.4 → 68.1 px); `nows.append(0.0)` changed 163 / 168 and 19 / 22. Probes:
+  15 probe keys, 18 470 runs, 3 290 078 ticks and the two `SquadController` boundary rows (an outside member freed is pruned on the next read with the same roles; an
+  in-tree board still drops freed members) identical old / new, alone and in the suite.
+- **Rule 1:** 13 files 8× → 16× (`test_missile_corvette.gd`, `test_fortress_incoming_damage_paths.gd`, `test_minefield.gd`, `test_twin_laser_drones.gd`, `test_sniper.gd`
+  live row, `test_space_fortress.gd`, `test_armor_query.gd`, `test_laser_tender.gd`, `test_fortress_weapons.gd`, `test_sector_hub_patrol.gd`, `test_fighter.gd` live row,
+  `test_mine_layer.gd`, `test_turret_group.gd`); `test_sniper.gd`'s AIM wait cap is written as its tick count, `60 * 8 * 14` (6720 ticks), so it does not double with
+  the clock. **Stay at 8×, found by this task:** `test_hijack_pulse.gd` (its blast row needs the player's idle-frame i-frame `Timer`, round-2 review),
+  `test_seeking_ordnance.gd` (red 2 of 3 rounds under load at 16×: `test_the_real_player_takes_only_the_blast` "one charge spent", the same i-frame `Timer`: one 16×
+  idle frame can hold 128 physics steps, 2.13 game s, so both blasts land before the timer moves) and `test_level1_drone_exit.gd` (red once in 10 plain rounds:
+  `WaveManager`'s spawn timers run on idle frames, and a 2.13 s idle frame exceeds its 1.5 s margin to the 10.0 s timeout). **Rule for later tasks:** a row whose
+  outcome depends on an idle-time timer (the player's i-frames, `WaveManager` delays) stays at 8× unless its margin covers 128 steps (2.13 game s).
+  `test_level1_drone_exit.gd` also went red 3 of 3 under eight busy loops **at 8×** (HEAD's behaviour, not changed here).
+- **Follow-up (not done here: test and assert counts had to stay unchanged):** a permanent row in `tests/unit/test_squad_controller.gd`, "a member joined outside
+  the tree and then freed is dropped on the next read, and the remaining roles are reassigned". The outside-member prune path is now dead in production and was
+  untested in HEAD too (every fixture joins in the tree); only this task's throw-away boundary run covers it.

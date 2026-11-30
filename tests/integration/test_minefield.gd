@@ -3,7 +3,7 @@
 ##
 ## Pattern geometry, the ready-order boundary of an AUTHORED field, "every placed mine is ALL, placed, registered
 ## and alive after 60 s" in a field that holds `mine.tscn` mines (authored `mine_life` 8.0), drifting mines staying on
-## their leash, the beacon, the field freeing itself, and - in BOTH modes on the 8x clock - a player stub and an
+## their leash, the beacon, the field freeing itself, and - in BOTH modes on the 16x clock - a player stub and an
 ## avoidance-0 fixture being set off and damaged while an avoidance-0.8 fixture is not. Assault drift is hand-ticked.
 ##
 ## Hand-ticked rows disable the field's processing (its mines inherit that) and tick the field and its mines at a
@@ -22,7 +22,7 @@ const FIXTURE_HURT_RADIUS := 14.0
 const CROSS_SPEED := 240.0
 const ASSAULT_DRIFT := 60.0
 
-const _SPEEDUP := 8
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 var _saved_time_scale: float = 1.0
 var _saved_ticks: int = 60
 var _saved_max_steps: int = 8
@@ -507,7 +507,7 @@ func test_in_open_space_the_field_is_still() -> void:
 
 
 # ---------------------------------------------------------------------------------------------
-# Both modes, real physics (8x): who sets a field off
+# Both modes, real physics (16x): who sets a field off
 # ---------------------------------------------------------------------------------------------
 
 ## One run per mode. Field "stub" is driven through by a player stub, field "zero" by an avoidance-0 fixture, and field

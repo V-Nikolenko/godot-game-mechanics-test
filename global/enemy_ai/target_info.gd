@@ -25,10 +25,10 @@ var facing: Vector2 = Vector2.ZERO
 static func player(tree: SceneTree) -> TargetInfo:
 	if tree == null:
 		return TargetInfo.new()
-	var players := tree.get_nodes_in_group(&"player")
-	if players.is_empty():
+	var first := tree.get_first_node_in_group(&"player")
+	if first == null:
 		return TargetInfo.new()
-	return TargetInfo.of(players[0] as Node2D)
+	return TargetInfo.of(first as Node2D)
 
 
 ## A snapshot of any Node2D. velocity is read when node is a CharacterBody2D, else ZERO.

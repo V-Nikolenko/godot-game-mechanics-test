@@ -4,7 +4,7 @@
 ## Rows run in both harnesses (`tests/helpers/enemy_ai_harness.gd`) unless the name says `assault_` / `open_space_`. They are hand-ticked: each tick
 ## calls drone A's `_physics_process(DT)`, then drone B's (A leads, as on real physics, where A is added first), puts each at `before + velocity * DT`
 ## (off a physics frame `move_and_slide()` uses the frame delta), then moves the stub by its velocity. The stub is the harness player given a 14 px
-## `HurtBox` (no physics layers: the beam's scan reads shapes, not physics). The wreck row runs on real physics at the 8x clock (a body has to stop on
+## `HurtBox` (no physics layers: the beam's scan reads shapes, not physics). The wreck row runs on real physics at the 16x clock (a body has to stop on
 ## a body). Numbers are read from `twin_laser_drone_config.tres` (preloaded, read only) and `twin_beam.tscn` (`EnemyBeamScenes`), never typed.
 extends GutTest
 
@@ -31,7 +31,7 @@ const STUB_RADIUS := 14.0
 const FIXTURE_HP := 100
 ## Two ticks of slack on a summed-delta bound (the plan's `_TICK_SLACK`).
 const TICK_SLACK := 2.0 / 60.0
-const _SPEEDUP := 8
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 
 const FORM := TwinLaserPair.Phase.FORM
 const TELEGRAPH := TwinLaserPair.Phase.TELEGRAPH
@@ -925,7 +925,7 @@ func test_assault_a_pair_whose_budget_expires_in_form_disengages_without_telegra
 	assert_false(telegraphed[0], "without ever telegraphing")
 
 
-# ── Real physics (8x) ───────────────────────────────────────────────────────────────────────────────────────────────
+# ── Real physics (16x)───────────────────────────────────────────────────────────────────────────────────────────────
 
 ## "Bait into terrain": a wreck placed in front of drone B when the rig telegraphs stops B's boosted body; the beam strains and collapses with both
 ## drones alive. Read at the collapse (review B3): B stopped short, in the gap to the wreck, and A leads it by at least the lag at which

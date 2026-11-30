@@ -20,7 +20,7 @@ const ArmoredHomingFixture := preload("res://tests/helpers/armored_homing_fixtur
 
 const ORIGIN := Vector2(400.0, 300.0)
 
-const _SPEEDUP := 8
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 
 var _container: Node2D
 var _saved_time_scale: float = 1.0
@@ -39,7 +39,7 @@ func after_each() -> void:
 	_restore_clock()
 
 
-## 8x clock (tests/README.md -> "Gate time"): `Engine.time_scale`, `physics_ticks_per_second` and
+## 16x clock (tests/README.md -> "Gate time"): `Engine.time_scale`, `physics_ticks_per_second` and
 ## `max_physics_steps_per_frame` scale together, so a physics tick stays 1/60 game-second and every
 ## `_frames(n)` below is still n ticks of game time.
 func _scale_clock() -> void:

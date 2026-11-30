@@ -2,7 +2,7 @@
 ## (docs/plans/cmug256so0031m52wbxomst72/3-plan.md §2.5; Phase 11 t5, task plan docs/plans/cmwt4y3hg00soqs2ybvglujbs/3-plan.md, whose rows 1-11 the
 ## section headers follow). Intent tests, every behaviour row in both harnesses (IDEAS §40).
 ##
-## A. Projectile / beam / nova rows (2, 3) run on real physics at the 8x clock (`_scale_clock()`: ticks per second scaled, the step stays 1/60 s) with the
+## A. Projectile / beam / nova rows (2, 3) run on real physics at the 16x clock (`_scale_clock()`: ticks per second scaled, the step stays 1/60 s) with the
 ##    fortress's own physics off (no brain, no mover), so a shot meets the authored geometry exactly. A bullet is fired with a `range_px` that ends its
 ##    flight just past its target, so "flew on" (expired at its range) and "consumed" (expired on a hit) are told apart.
 ## B. The rest is hand-driven: scripted `destroy()` calls and damage emits, a frame awaited where an unlock is deferred.
@@ -40,7 +40,7 @@ const NORTH := [&"battery_artillery", &"battery_missiles", &"hangar"]
 const SOUTH := [&"battery_spread", &"battery_pulse", &"battery_sweep"]
 ## The §25 keys (t5 vulnerable and visuals, t6 movement, t7 the battery fields of attacks, t16 the rest of attacks and arena, t8 reinforcements: all six).
 const BUILT_KEYS := {Change.VULNERABLE: &"vulnerable", Change.VISUALS: &"visuals", Change.MOVEMENT: &"movement", Change.ATTACKS: &"attacks", Change.ARENA: &"arena", Change.REINFORCEMENTS: &"reinforcements"}
-const _SPEEDUP := 8  # tests/README.md -> Gate time rule 1
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 
 var _roots: Array[Node] = []
 var _saved_time_scale: float = 1.0
@@ -292,7 +292,7 @@ func test_the_ring_hull_and_its_nine_parts_as_authored(mode: String = use_parame
 	assert_gt(_reach(moved, _part(moved, &"battery_sweep")), HULL_RADIUS, "%s: boundary: a part at r 170 pokes out" % mode)
 
 
-# ══ 2. Armour and lanes (real physics, 8x) ══════════════════════════════════════════════════════
+# ══ 2. Armour and lanes (real physics, 16x) ═════════════════════════════════════════════════════
 
 func test_bare_hull_deflects_and_a_battery_lane_meets_the_bubble_first(mode: String = use_parameters(MODES)) -> void:
 	_scale_clock()
@@ -327,7 +327,7 @@ func test_bare_hull_deflects_and_a_battery_lane_meets_the_bubble_first(mode: Str
 	assert_eq(_hp(core), SHIPPED.core_health, "%s: the core behind the lane never takes anything" % mode)
 
 
-# ══ 3. Locked parts (real physics, 8x) ══════════════════════════════════════════════════════════
+# ══ 3. Locked parts (real physics, 16x) ═════════════════════════════════════════════════════════
 
 func test_locked_core_generators_and_hangar_ignore_bullets_beam_and_nova(mode: String = use_parameters(MODES)) -> void:
 	_scale_clock()

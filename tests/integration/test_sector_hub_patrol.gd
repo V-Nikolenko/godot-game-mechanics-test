@@ -60,7 +60,7 @@ const FORTRESS_CONFIG: SpaceFortressConfig = preload(
 const FORTRESS_BODY_RADIUS := 176.0
 
 const DT := 1.0 / 60.0
-const _SPEEDUP := 8
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 const PATROL_SEED := 20260928
 
 var _player_spawn: Vector2 = Vector2.ZERO
@@ -778,7 +778,7 @@ func test_a_hub_bombers_mine_lands_in_the_enemy_container() -> void:
 
 
 ## Plan §2.15 (t14): a mine the hub's Mine Layer lays lands in `EnemyContainer` (pool -> ship -> container) and stays
-## there in real physics at 8x. The engaged layer is hand-ticked until its own cycle lays one; the container, the
+## there in real physics at 16x. The engaged layer is hand-ticked until its own cycle lays one; the container, the
 ## persistence rule (no fizzle in Open Space) and registration are then read after real frames.
 func test_a_hub_mine_layers_mine_lands_in_the_enemy_container() -> void:
 	var built := _spawn_hub(PATROL_SEED, -1, Vector2.ZERO, true)
@@ -815,7 +815,7 @@ func test_a_hub_mine_layers_mine_lands_in_the_enemy_container() -> void:
 
 
 ## Plan §2.17: a hub corvette's rocket is parented to `EnemyContainer` (pool -> ship -> container) in real physics at
-## 8x, with the player held in front of its nose so its own cycle fires.
+## 16x, with the player held in front of its nose so its own cycle fires.
 func test_a_hub_corvettes_rocket_lands_in_the_enemy_container() -> void:
 	var built := _spawn_hub(PATROL_SEED, -1, Vector2.ZERO, true)
 	var container: Node2D = built.container

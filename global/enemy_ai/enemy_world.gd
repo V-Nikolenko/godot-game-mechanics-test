@@ -31,9 +31,10 @@ static func has_projectile_world_rect(tree: SceneTree) -> bool:
 
 ## The Assault corridor's projectile world bounds, or an empty Rect2() with no provider.
 static func projectile_world_rect(tree: SceneTree) -> Rect2:
-	if not has_projectile_world_rect(tree):
+	var provider := arena(tree)
+	if provider == null or not provider.has_method("projectile_world_rect"):
 		return Rect2()
-	return arena(tree).projectile_world_rect()
+	return provider.projectile_world_rect()
 
 
 ## True when there is a provider that answers enemy_cull_rect().
@@ -44,9 +45,10 @@ static func has_cull_rect(tree: SceneTree) -> bool:
 
 ## The Razor Drone's legacy off-screen cull rect, or an empty Rect2() with no provider.
 static func cull_rect(tree: SceneTree) -> Rect2:
-	if not has_cull_rect(tree):
+	var provider := arena(tree)
+	if provider == null or not provider.has_method("enemy_cull_rect"):
 		return Rect2()
-	return arena(tree).enemy_cull_rect()
+	return provider.enemy_cull_rect()
 
 
 ## True when there is a provider that answers enemy_view_rect().
@@ -57,9 +59,10 @@ static func has_view_rect(tree: SceneTree) -> bool:
 
 ## The rect the Assault camera shows right now, or an empty Rect2() with no provider.
 static func view_rect(tree: SceneTree) -> Rect2:
-	if not has_view_rect(tree):
+	var provider := arena(tree)
+	if provider == null or not provider.has_method("enemy_view_rect"):
 		return Rect2()
-	return arena(tree).enemy_view_rect()
+	return provider.enemy_view_rect()
 
 
 ## True when there is a provider that answers enemy_movement_constraint(). False for a provider
@@ -72,6 +75,7 @@ static func has_movement_constraint(tree: SceneTree) -> bool:
 ## A fresh MovementConstraint from the provider, or null with no provider, or with a provider
 ## that does not yet implement enemy_movement_constraint().
 static func movement_constraint(tree: SceneTree) -> Object:
-	if not has_movement_constraint(tree):
+	var provider := arena(tree)
+	if provider == null or not provider.has_method("enemy_movement_constraint"):
 		return null
-	return arena(tree).enemy_movement_constraint()
+	return provider.enemy_movement_constraint()

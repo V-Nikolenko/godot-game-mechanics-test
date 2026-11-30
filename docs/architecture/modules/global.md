@@ -517,7 +517,9 @@ there is no clock and no `_process`.
   [assault.md](assault.md) → *Enemy AI in Assault*). `attack_window_open` is set by the current
   LEAD entering its committed state so FLANKs know to start their own wind-up, and is cleared
   automatically whenever `_reassign()` changes who holds LEAD — not just on a clean end-of-burst.
-- **Membership is weak** (`is_instance_valid`, pruned on every read) and **members hold the only
+- **Membership is weak** (a member that joins inside a tree is dropped by its own `tree_exiting`; while one that
+  joined from outside any tree is on the board, every read also prunes `!is_instance_valid` entries — Ph12 t1, a
+  bit-identical speed-up; the class doc names the two things that rule rests on) and **members hold the only
   strong reference to the board** — `join()` connects `member.tree_exiting -> leave(member)`, but
   that connection does not itself keep a `RefCounted` alive in this Godot version, so the board
   dies once every member drops its own reference. A caller that wants to keep a board across
