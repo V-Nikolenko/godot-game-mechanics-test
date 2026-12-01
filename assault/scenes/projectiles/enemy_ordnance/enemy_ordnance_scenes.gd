@@ -11,6 +11,11 @@ const PURSUIT_BOMB: PackedScene = \
 		preload("res://assault/scenes/projectiles/enemy_ordnance/pursuit_bomb.tscn")
 
 
+## The Dreadnought's energy torpedo (Phase 12 t4): a second PURSUIT_BOMB scene, so it is a named const and not in `scene_for()` (keyed by `Kind`).
+const ENERGY_TORPEDO: PackedScene = \
+		preload("res://assault/scenes/projectiles/enemy_ordnance/energy_torpedo.tscn")
+
+
 static func scene_for(kind: EnemyOrdnance.Kind) -> PackedScene:
 	match kind:
 		EnemyOrdnance.Kind.MINE:

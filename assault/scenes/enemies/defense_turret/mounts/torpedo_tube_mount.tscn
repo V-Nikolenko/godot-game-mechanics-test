@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://assault/scenes/enemies/defense_turret/mounts/torpedo_tube_mount.gd" id="1_ttm"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/turret_head_torpedo_tube.png" id="head_tex"]
+
+[node name="TorpedoTubeMount" type="Node2D"]
+script = ExtResource("1_ttm")
+charge_seconds = 1.0
+launch_speed = 160.0
+turn_rate = 1.2
+fire_range = 1100.0
+lead_blend = 0.6
+fire_cone_deg = 10.0
+scan_arc_deg = 90.0
+scan_speed = 0.3
+cooldown_seconds = 7.0
+
+[node name="Muzzle" type="Marker2D" parent="."]
+position = Vector2(32, 0)
+
+[node name="Head" type="Sprite2D" parent="."]
+show_behind_parent = true
+rotation = -1.5707964
+texture = ExtResource("head_tex")
+centered = false
+offset = Vector2(-20, -8)

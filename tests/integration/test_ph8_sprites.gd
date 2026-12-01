@@ -33,6 +33,7 @@ const HEADS := {
 	TurretMount.Variant.SPREAD_CANNON: "turret_head_spread_cannon.png",
 	TurretMount.Variant.RAPID_PULSE: "turret_head_rapid_pulse.png",
 	TurretMount.Variant.MISSILE_FAN: "turret_head_missile_fan.png",
+	TurretMount.Variant.TORPEDO_TUBE: "turret_head_torpedo_tube.png",
 }
 
 ## Host scene -> [the sprite node's name, its texture, the texture's size].
