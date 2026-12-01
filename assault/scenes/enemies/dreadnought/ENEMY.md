@@ -1,8 +1,8 @@
 # Dreadnought — the hunting boss you dismantle in any order you like
 
 **Role:** Phase 12's boss, the Space Fortress's opposite: a large warship that hunts the player on long arcs instead of holding a point. **Never call it a
-"station"** in code, nodes or docs: Open Space already has "Fortuna Space Station" (a `MissionTrigger`). Not placed in a level or the hub yet (t14 adds the hub;
-level placement is Phase 15).
+"station"** in code, nodes or docs: Open Space already has "Fortuna Space Station" (a `MissionTrigger`). Placed in the Open Space hub (t14, see *Hub placement*); level
+placement is Phase 15.
 **Fantasy / threat:** an armoured 208 × 448 hull carrying eight breakable modules. The player chooses what to break first (weapons, engines, the shield
 generator or the core) with no menu and no weak-point prompt: every part is vulnerable from the start, and the core and engines are only bubbled while the
 generator lives.
@@ -14,7 +14,8 @@ ram (t10), §2.11 bays (t11), §2.12 density (t12), §2.13 art (t13), §2.14 hub
 roster gate); t7 the movement (the Open Space hunt, jets, leash and return, engine loss, the Assault stadium; task plan `docs/plans/cmwxe0eec01ctqs2ydguzy9tj/3-plan.md`);
 t8 the weapons (broadsides, missile fan, torpedo tube, the per-part gate, the extreme-weapons cuts; task plan `docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md`);
 t9 the engine wake (see *Engine wake*); t10 the critical ram; t11 the breach bays (see *Interceptors from a wrecked weapon*).
-**Not yet:** its own art (t13: the sprites are Carrier / fortress placeholders), hub placement (t14).
+t14 the hub placement (see *Hub placement*).
+**Not yet:** its own art (t13: the sprites are Carrier / fortress placeholders).
 
 ---
 
@@ -284,6 +285,16 @@ window, committed WEAPON parts ≤ 2 (3 in `critical` / `crippled`) on every tic
 critical 1.10 (6), critical + crippled 3.30 /s (11). The plan's sanity figures (≈ 2.2 /s hunting, ≈ 4 /s critical + crippled) are the continuous-fire case; in the loop the
 40° broadside arcs are open only in the leg windows and the hull's turns hold them, so a 10 s window sees one volley and one fan (a 60 s diagnostic run of the hunting
 loop gives 1.37 /s over all four weapons: rack every 6.5 s, one broadside volley per ≈ 23 s, the tube three times). All margins are ≥ 3× on the peak, ≥ 4× on the mean.
+
+## Hub placement (t14, plan §2.14)
+
+`open_space/scenes/levels/sector_hub.gd` appends **draw 22** after the fortress (every earlier seed unchanged): `dreadnought_ring_radius` 4800, `dreadnought_anchor_bearing_deg` 135,
+anchor about (-3394, 3394), the far south-west. `patrol_anchor` and `rng_seed` are set before `add_child()`; it idles on `AnchorIdle` (not `start_engaged`) in `EnemyContainer`, and its
+escorts land in its own `<name>Escorts` container, created on the first launch (frame 0 adds no child). Its reach is `hunt_leash_radius` 1400 + `perceive_radius` 1100 = 2500 px, the
+footprint `test_sector_hub_patrol.gd::_patrol_groups()` uses (nearest interactable clears it by 1483 px); the Heavy Gunship and Laser Tender anchors are about 2596 px away, and a new row
+asserts every other patrol anchor lies outside that reach, so a player fighting at a neighbour's anchor cannot be noticed by it. **A chase can still drag it into a neighbour's fight**
+(once engaged it follows the player up to `lose_radius` 1800 / its leash): an emergent mixed fight, intended; who owns an encounter is Ph13 / Ph14. Pre-approved levers, none needed:
+ring 4800-5200, `hunt_leash_radius` 1400 -> 1100, then a bearing of 135 ± 10 degrees only with a ring of at least 5200.
 
 ## Brain (`DreadnoughtBrain`)
 
