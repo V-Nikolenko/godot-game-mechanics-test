@@ -15,6 +15,8 @@
 [ext_resource type="Script" path="res://global/boss/boss_phase.gd" id="14_dn"]
 [ext_resource type="Script" path="res://global/boss/boss_death_sequence.gd" id="15_dn"]
 [ext_resource type="Script" path="res://assault/scenes/enemies/defense_turret/turret_mount_slot.gd" id="16_dn"]
+[ext_resource type="Script" path="res://global/boss/reinforcement_bay.gd" id="17_dn"]
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor.tscn" id="18_dn"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/hull.png" id="art_hull"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/gun.png" id="art_gun"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/gun_wreck.png" id="art_gun_wreck"]
@@ -525,3 +527,59 @@ variant = 6
 rest_bearing_deg = 180.0
 traverse_deg_override = 40.0
 pool_period_factor = 0.45
+
+[node name="Bay" type="Node2D" parent="Modules/TorpedoTube"]
+script = ExtResource("17_dn")
+bay_id = &"torpedo_tube"
+trigger = 3
+payload_scene = ExtResource("18_dn")
+assault_payload_scene = ExtResource("18_dn")
+count = 2
+assault_count = 2
+door_seconds = 0.8
+open_hold_seconds = 0.6
+
+[node name="Mouth" type="Marker2D" parent="Modules/TorpedoTube/Bay"]
+position = Vector2(0, 54)
+
+[node name="Bay" type="Node2D" parent="Modules/MissileRack"]
+script = ExtResource("17_dn")
+bay_id = &"missile_rack"
+trigger = 3
+payload_scene = ExtResource("18_dn")
+assault_payload_scene = ExtResource("18_dn")
+count = 2
+assault_count = 2
+door_seconds = 0.8
+open_hold_seconds = 0.6
+
+[node name="Mouth" type="Marker2D" parent="Modules/MissileRack/Bay"]
+position = Vector2(130, 0)
+
+[node name="Bay" type="Node2D" parent="Modules/BroadsidePort"]
+script = ExtResource("17_dn")
+bay_id = &"broadside_port"
+trigger = 3
+payload_scene = ExtResource("18_dn")
+assault_payload_scene = ExtResource("18_dn")
+count = 2
+assault_count = 2
+door_seconds = 0.8
+open_hold_seconds = 0.6
+
+[node name="Mouth" type="Marker2D" parent="Modules/BroadsidePort/Bay"]
+position = Vector2(48, 0)
+
+[node name="Bay" type="Node2D" parent="Modules/BroadsideStarboard"]
+script = ExtResource("17_dn")
+bay_id = &"broadside_starboard"
+trigger = 3
+payload_scene = ExtResource("18_dn")
+assault_payload_scene = ExtResource("18_dn")
+count = 2
+assault_count = 2
+door_seconds = 0.8
+open_hold_seconds = 0.6
+
+[node name="Mouth" type="Marker2D" parent="Modules/BroadsideStarboard/Bay"]
+position = Vector2(-48, 0)

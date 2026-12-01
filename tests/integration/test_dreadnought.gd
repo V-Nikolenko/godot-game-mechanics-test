@@ -448,7 +448,8 @@ func test_each_phase_entry_shows_its_declared_changes_on_every_path(mode: String
 	var keys := s.keys().map(func(k: StringName) -> String: return String(k))
 	keys.sort()
 	assert_eq(keys, ["arena", "attacks", "movement", "reinforcements", "visuals", "vulnerable"], "%s: six keys" % mode)
-	assert_eq([s[&"vulnerable"], s[&"reinforcements"], s[&"visuals"]], [[], [[], 0], [0, &"off", &"off", false]], "%s: the start state" % mode)
+	assert_eq([s[&"vulnerable"], s[&"reinforcements"], s[&"visuals"]], [[], [[&"broadside_port", &"broadside_starboard", &"missile_rack", &"torpedo_tube"], 0], [0, &"off", &"off", false]], "%s: the start state" % mode)
+	# t11: the four weapon bays are active from the start (no phase gate), so the constant `reinforcements` key lists them; no phase ever changes it.
 
 	# P1: port engine, starboard engine, then the core (critical on a crippled hull: t7 raises the observed changes there to two).
 	var p1: Dreadnought = await _walk(h, mode, "P1", [&"engine_port", &"engine_starboard", core], Vector2(640.0, 360.0))

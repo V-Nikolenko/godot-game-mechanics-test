@@ -13,9 +13,8 @@ ram (t10), §2.11 bays (t11), §2.12 density (t12), §2.13 art (t13), §2.14 hub
 **Built so far:** t6 the shell (hull, parts, the generator's bubble, both phase tracks with their visual consequences, death, EMP, homing, the test fixture, every
 roster gate); t7 the movement (the Open Space hunt, jets, leash and return, engine loss, the Assault stadium; task plan `docs/plans/cmwxe0eec01ctqs2ydguzy9tj/3-plan.md`);
 t8 the weapons (broadsides, missile fan, torpedo tube, the per-part gate, the extreme-weapons cuts; task plan `docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md`);
-t9 the engine wake (see *Engine wake*).
-**Not yet:** ram (t10), bays and
-interceptors (t11), its own art (t13: the sprites are Carrier / fortress placeholders), hub placement (t14).
+t9 the engine wake (see *Engine wake*); t10 the critical ram; t11 the breach bays (see *Interceptors from a wrecked weapon*).
+**Not yet:** its own art (t13: the sprites are Carrier / fortress placeholders), hub placement (t14).
 
 ---
 
@@ -261,6 +260,19 @@ Corvette's cycle: HUNT → LINE_UP → WIND_UP → CHARGE → RECOVER → HUNT. 
   `ram_line_frozen()`, `ram_lane()`. Fairness: the frozen lane (`wind_up × (1 − track_fraction)` = 0.72 s) outlasts (104 + the player's hurt radius) / its
   `cruise_speed()` + 0.25 s for both player scenes. The ram's own torpedo is overtaken by the charge and hurts nothing (real-physics row).
 
+## Interceptors from a wrecked weapon (t11, plan §2.11)
+
+Each WEAPON part carries a `Bay` (`ReinforcementBay`, trigger `ON_OWN_DESTROYED`, `bay_id` = the part id) with a `Mouth` outside the 208 × 448 hull rectangle on that part's
+side: torpedo tube (0, +250) ahead of the bow, missile rack (+130, +110) off the port side, broadsides (±132, +20) abeam. When the part is destroyed the bay breaches once:
+the wreck's `Light` goes CHARGING for `door_seconds` 0.8, then 2 Gatling Interceptors (`gatling_interceptor.tscn`, Open Space and Assault alike) come out of the `Mouth`, the
+doors stay open 0.6 s, the light returns to OFF and the bay is dead for good (one chance, no retry). The shield generator, engines and core have no bay. Caps: 6 live
+escorts in Open Space, 4 in Assault (`escort_cap_open_space` / `escort_cap_assault`), so four weapons killed in one second leave at most the cap alive and the refused
+breaches counted in `skipped()`. The brain ticks `BossReinforcements` while engaged; `on_emp_started()` holds it (a breach caught mid-OPENING resumes after the window,
+from the start of the door time); the core's death scuttles the live escorts and, because the suspended brain no longer ticks, a breach still queued launches nothing.
+Escorts sit in `<name>Escorts`, in the owner group (the wake never burns them), and are announced on `EventBus.boss_escort_spawned` (scored by the Ph11 path, never
+`enemy_spawned_orphan`). The measured first round of a launched Assault pair needs no `config_overrides` (inside the 3 s rule). Gate:
+`tests/integration/test_dreadnought_reinforcements.gd`.
+
 ## Brain (`DreadnoughtBrain`)
 
 `enum Phase { IDLE, NOTICING, RETURNING, ENTER, HUNT, LINE_UP, WIND_UP, CHARGE, RECOVER, HOLD }` (append-only; engaged = HUNT … HOLD). `phase` is a **field**
@@ -295,6 +307,7 @@ lights `space_fortress/thruster.png`; overlay `space_fortress/critical_overlay.p
   part, a layer-1 Dreadnought still passes it) and the layer-1 boundary body — the fortress file's mirror.
 - Roster / invariant gates: contact damage, contact-hitbox geometry, hurtbox geometry, base enemy, config isolation, boss phase rules (two drivers), explosion
   placement, plus every automatic sweep.
+- `tests/integration/test_dreadnought_reinforcements.gd` (t11, both harnesses, brain-ticked through `hand_tick`): the four bays as authored (trigger, payload, counts, door times, Mouths outside the hull; none on the generator / engines / core), each weapon's death launching 2 Gatling Interceptors at its own Mouth after 0.8 s, the light CHARGING through the breach and OFF after, the cap (4 weapons in 1 s), nothing launched during the death sequence, the core killed mid-breach (scuttle, no launch), an EMP holding a breach, `boss_escort_spawned` and the score path, the owner group, and (Assault, 16×) a launched pair's first round inside 3 s.
 - `tests/integration/test_dreadnought_wake.gd` (t9, both harnesses, hand-ticked, bare): puffs every 48 px behind each live engine on its own trail, none inside
   the hull rectangle, none in IDLE / RETURNING / ENTER / HOLD, `listing` one engine's worth at radius, damage radius and life × 1.3, `crippled` none, no container
   -> none and no error (skips counted), the owner group exempt and the player burned for 5, the hull losing no HP, the `wake_max_live` cap, the `arena` snapshot.
