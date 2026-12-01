@@ -63,6 +63,22 @@ const ROCKET_CLEARANCE := 8.0
 const LIGHTS_OFF := &"off"
 const CORE_LIGHT_BLINK := &"blink"
 const EMERGENCY_STROBE := &"strobe"
+## The chunks a destroyed part throws off (t13): purely visual `DreadnoughtChunk`s, one per part, none for the core (its death is the boss's).
+const CHUNK_SCENE: PackedScene = preload("res://assault/scenes/enemies/dreadnought/dreadnought_chunk.tscn")
+const CHUNK_ART := {
+	TORPEDO_TUBE: preload("res://assault/assets/sprites/enemies/dreadnought/chunk_weapon.png"),
+	MISSILE_RACK: preload("res://assault/assets/sprites/enemies/dreadnought/chunk_weapon.png"),
+	BROADSIDE_PORT: preload("res://assault/assets/sprites/enemies/dreadnought/chunk_weapon.png"),
+	BROADSIDE_STARBOARD: preload("res://assault/assets/sprites/enemies/dreadnought/chunk_weapon.png"),
+	SHIELD_GENERATOR: preload("res://assault/assets/sprites/enemies/dreadnought/chunk_generator.png"),
+	ENGINE_PORT: preload("res://assault/assets/sprites/enemies/dreadnought/chunk_engine.png"),
+	ENGINE_STARBOARD: preload("res://assault/assets/sprites/enemies/dreadnought/chunk_engine.png"),
+}
+const CHUNK_SPEED_MIN := 60.0
+const CHUNK_SPEED_MAX := 90.0
+const CHUNK_SPIN_MAX := 3.0
+## Mixed into the brain's seed so the chunks' rng is reproducible without drawing from (and so shifting) the brain's own sequence.
+const CHUNK_SEED_SALT := 0x5eed13
 
 ## Seconds the wreck stays in the tree after the core's death, copied from `config.death_sequence_duration`. Public: the override point (a test
 ## shortens it after `_ready()`). 0 frees in the same call, like `BaseEnemy`.
@@ -84,6 +100,7 @@ var _critical_overlay: bool = false
 var _blink_left: float = 0.0
 var _blink_lit: bool = false
 var _strobe_left: float = 0.0
+var _chunk_rng := RandomNumberGenerator.new()
 
 @onready var _brain_node: DreadnoughtBrain = $Brain
 @onready var _hull: ModularHull = $ModularHull
@@ -129,6 +146,13 @@ func _ready() -> void:
 	var core := part(CORE)
 	if core != null:
 		core.destroyed.connect(_on_core_destroyed)
+	if _brain_node.rng_seed != 0:
+		_chunk_rng.seed = _brain_node.rng_seed ^ CHUNK_SEED_SALT
+	else:
+		_chunk_rng.randomize()
+	# After the core handler: by the time the core's own chunk would be thrown the boss is already dying, so it throws none.
+	for p in _hull.modules():
+		p.destroyed.connect(_on_part_destroyed)
 	_driver.phase_entered.connect(_on_phase_entered.bind(TRACK_HULL))
 	_engine_driver.phase_entered.connect(_on_phase_entered.bind(TRACK_ENGINES))
 	_driver.bind(_hull, health)
@@ -475,3 +499,34 @@ func _parts(ids: Array[StringName]) -> Array[EnemyModule]:
 		if p != null:
 			out.append(p)
 	return out
+
+
+# ── Wreckage (t13) ───────────────────────────────────────────────────────────────────────────────
+
+## A part became a wreck: an engine's plume goes out with it, and (unless the boss is dying) the part throws off one chunk. Both are visual only.
+func _on_part_destroyed(p: EnemyModule) -> void:
+	var plume := p.get_node_or_null(^"Plume")
+	if plume != null:
+		plume.queue_free()
+	if _dying or not CHUNK_ART.has(p.module_id):
+		return
+	var outward := p.global_position - global_position
+	if outward.length_squared() < 1.0:
+		outward = Vector2.DOWN
+	var velocity := outward.normalized() * _chunk_rng.randf_range(CHUNK_SPEED_MIN, CHUNK_SPEED_MAX)
+	var spin := _chunk_rng.randf_range(-CHUNK_SPIN_MAX, CHUNK_SPIN_MAX)
+	if absf(spin) < 0.5:
+		spin = 0.5
+	# Deferred, and built there: a part dies inside a physics flush, and a boss freed before the call runs must leave nothing behind.
+	_throw_chunk.call_deferred(CHUNK_ART[p.module_id], p.global_position, velocity, spin)
+
+
+func _throw_chunk(texture: Texture2D, at: Vector2, velocity: Vector2, spin: float) -> void:
+	if not is_inside_tree():
+		return
+	var chunk := CHUNK_SCENE.instantiate() as DreadnoughtChunk
+	chunk.texture = texture
+	chunk.velocity = velocity
+	chunk.spin = spin
+	add_child(chunk)
+	chunk.global_position = at

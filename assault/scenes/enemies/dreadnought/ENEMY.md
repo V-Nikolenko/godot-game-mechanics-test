@@ -15,7 +15,7 @@ roster gate); t7 the movement (the Open Space hunt, jets, leash and return, engi
 t8 the weapons (broadsides, missile fan, torpedo tube, the per-part gate, the extreme-weapons cuts; task plan `docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md`);
 t9 the engine wake (see *Engine wake*); t10 the critical ram; t11 the breach bays (see *Interceptors from a wrecked weapon*).
 t14 the hub placement (see *Hub placement*).
-**Not yet:** its own art (t13: the sprites are Carrier / fortress placeholders).
+t13 the art (see *Art*).
 
 ---
 
@@ -227,7 +227,7 @@ Dreadnought's owner group (`set_owner_group`: it burns the player and other enem
 no container, or `wake_max_live` 40 of its own puffs alive, the slot is skipped and counted (`wakes_skipped()`; `wakes_spawned()` counts the laid ones). The
 puffs live in world space (Assault: they stay put while the camera pans) and spawn behind the stern, outside the hull rectangle. `arena_snapshot()` =
 `[wake_enabled, wake_radius_factor, wake_life_factor]`, written in `on_boss_phase()` only (`listing` and `crippled` declare ARENA). The engine `Plume` sprite
-is t13's. Risk lever if the hazard count costs gate time: `wake_spacing` 48 → 64.
+is t13's (see *Art*). Risk lever if the hazard count costs gate time: `wake_spacing` 48 → 64.
 
 ## The critical ram (t10, plan §2.10)
 
@@ -308,11 +308,26 @@ by the root after `build_mounts()`), `live_own_rockets()`, `live_own_torpedoes()
 `tick()` runs the movement, then the weapons, then the wake, then
 the bays. It only requests (`request_velocity`, `face_toward`); it never writes velocity or rotation (a mount writes only its own rotation).
 
-## Placeholder art (t13 replaces it)
+## Art (t13, plan §2.13)
 
-Hull `carrier/hull.png` scaled to 208 × 448; tube and broadsides `carrier/gun(_wreck).png`; rack `space_fortress/battery_missiles(_wreck).png`; generator
-`space_fortress/generator_closed` / `generator_wreck`; core `carrier/core_plated` / `core_wreck`; engines `carrier/engine(_wreck).png`; list smoke and emergency
-lights `space_fortress/thruster.png`; overlay `space_fortress/critical_overlay.png`.
+`assault/assets/sprites/enemies/dreadnought/`, every texture at scale 1 and exactly the size of its frozen hurtbox, strictly top-down, nose down (local +y is image
+down, port is image right), one palette (ink / dark navy / maroon accents / cool blue edge light; wrecks are charred greys with ember pixels), each under 90 % opaque.
+**Hand-drawn through the PixelLab workbench** (`pixelart_workbench draw`, the Ph10 t9 / Ph11 t9 route), not generated: a drawn sprite is exactly as large as its
+hurtbox and the hull's sockets are exact.
+- `dreadnought_hull.png` 208 × 448: tapered bow, broad stern, an **empty (fully transparent) socket under every part**, so a wreck stump that covers less than its
+  intact art lets the silhouette shrink. About 56 % opaque.
+- Per part an intact and a `_wreck` stump (`torpedo_tube`, `missile_rack`, `broadside` ×2 mirrored with `flip_h` on the starboard side, `shield_generator`, `core`,
+  `engine` ×2 likewise); every stump covers under 75 % of its intact art. Mount heads are not drawn here (each mount variant owns its head).
+- `engine_plume.png` 24 × 40 on a `Plume` `Sprite2D` **child of each engine part** (`show_behind_parent`, at (0, −50)); a wrecked engine frees its plume
+  (`Dreadnought._on_part_destroyed`). `list_smoke.png` 32 × 48 on `ListSmoke/Port` and `/Starboard` (drawn trailing away from the bow, no rotation),
+  `critical_overlay.png` 208 × 448 (`CriticalOverlay/Overlay`, scale 1, translucent cracks and scorch). The `EmergencyLights` still use the fortress `thruster.png`.
+- **`DreadnoughtChunk`** (`dreadnought_chunk.gd` / `.tscn`, a `Sprite2D` with `top_level`): when a part is destroyed (never while dying, so never for the core)
+  the root adds ONE as its own **child**, deferred (`_throw_chunk.call_deferred(...)`, built in the deferred call so a boss freed first leaves nothing), at the part's
+  global position, flung outward from the hull centre at 60–90 px/s with a spin, decelerating (40 px/s²), fading over its last 1.0 s and freeing itself at
+  `lifetime` 2.5 s from its own `_process` clock. No collision object, no hazard registration, no group, no damage. Its speed and spin come from a separate
+  `RandomNumberGenerator` seeded `rng_seed ^ CHUNK_SEED_SALT`, so losing a part never shifts the brain's own draw sequence. Three chunk textures: `chunk_weapon.png`,
+  `chunk_generator.png`, `chunk_engine.png`.
+- Gate `tests/integration/test_dreadnought_sprites.gd`; the transparency sweep covers the scene's textures too.
 
 ## Tests
 
@@ -326,6 +341,8 @@ lights `space_fortress/thruster.png`; overlay `space_fortress/critical_overlay.p
   switch, the forced listing side, jets, lose / leash / `start_engaged`, the Assault ENTER and two stadium laps (bands, alternating sides, hull corners in the
   projectile rect), the listing loop shift and the isolated end-turn overshoot (with a control), config invariants.
 - `tests/integration/test_dreadnought_ram.gd` (t10): the cycle in order, the freeze, the nose within 1° on every CHARGE tick and the overshoot, contact damage 25 / 35, no ram without an engine or before `critical`, the LINE_UP rates per side against the config formula, the six Assault dive positions inside the projectile rect, the fairness inequality, own fire (rocket-free cycle, the charge overtaking its torpedo), the §25 `ram_enabled` row, the cap and the abort.
+- `tests/integration/test_dreadnought_sprites.gd` (t13): every file's size / corners / opacity, the hull's empty sockets, hull and parts wired at scale 1 at hurtbox size, each part's smaller stump, plumes (children of the engines, freed with a wrecked engine), the smoke and overlay by phase, one deferred chunk per destroyed part (none for the core or while dying, harmless, self-freeing), no Carrier / fortress art left.
+- `tests/integration/test_dreadnought_sprites.gd` (t13): every file's size / corners / opacity, the hull's empty sockets, hull and parts wired at scale 1 at hurtbox size, each part's smaller stump, plumes (children of the engines, freed with a wrecked engine), the smoke and overlay by phase, one deferred chunk per destroyed part (none for the core or while dying, harmless, self-freeing), no Carrier / fortress art left.
 - `tests/integration/test_dreadnought_density.gd` (t12): the measured Assault density in six phase states × five player positions against the frozen Ph11 bounds (see *Measured Assault density*).
 - `tests/integration/test_dreadnought_incoming_damage_paths.gd`: homing rocket, warhead, asteroid (refused and on a bare part), mining laser (not blocked, burns a
   part, a layer-1 Dreadnought still passes it) and the layer-1 boundary body — the fortress file's mirror.

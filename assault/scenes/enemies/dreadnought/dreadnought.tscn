@@ -17,19 +17,23 @@
 [ext_resource type="Script" path="res://assault/scenes/enemies/defense_turret/turret_mount_slot.gd" id="16_dn"]
 [ext_resource type="Script" path="res://global/boss/reinforcement_bay.gd" id="17_dn"]
 [ext_resource type="PackedScene" path="res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor.tscn" id="18_dn"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/hull.png" id="art_hull"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/gun.png" id="art_gun"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/gun_wreck.png" id="art_gun_wreck"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/space_fortress/battery_missiles.png" id="art_rack"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/space_fortress/battery_missiles_wreck.png" id="art_rack_wreck"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/space_fortress/generator_closed.png" id="art_generator"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/space_fortress/generator_wreck.png" id="art_generator_wreck"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/core_plated.png" id="art_core"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/core_wreck.png" id="art_core_wreck"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/engine.png" id="art_engine"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/engine_wreck.png" id="art_engine_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/dreadnought_hull.png" id="art_hull"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/torpedo_tube.png" id="art_tube"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/torpedo_tube_wreck.png" id="art_tube_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/missile_rack.png" id="art_rack"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/missile_rack_wreck.png" id="art_rack_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/shield_generator.png" id="art_generator"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/shield_generator_wreck.png" id="art_generator_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/core.png" id="art_core"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/core_wreck.png" id="art_core_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/engine.png" id="art_engine"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/engine_wreck.png" id="art_engine_wreck"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/space_fortress/thruster.png" id="art_thruster"]
-[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/space_fortress/critical_overlay.png" id="art_critical_overlay"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/critical_overlay.png" id="art_critical_overlay"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/broadside.png" id="art_broadside"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/broadside_wreck.png" id="art_broadside_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/engine_plume.png" id="art_plume"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/list_smoke.png" id="art_smoke"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_dn"]
 resource_local_to_scene = true
@@ -136,7 +140,6 @@ script = ExtResource("2_dn")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_dn")
-scale = Vector2(1.0833334, 1.5555556)
 texture = ExtResource("art_hull")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
@@ -207,14 +210,12 @@ blast_spread_radius = 150.0
 [node name="Port" type="Sprite2D" parent="ListSmoke"]
 visible = false
 position = Vector2(56, -250)
-rotation = 3.1415927
-texture = ExtResource("art_thruster")
+texture = ExtResource("art_smoke")
 
 [node name="Starboard" type="Sprite2D" parent="ListSmoke"]
 visible = false
 position = Vector2(-56, -250)
-rotation = 3.1415927
-texture = ExtResource("art_thruster")
+texture = ExtResource("art_smoke")
 
 [node name="EmergencyLights" type="Node2D" parent="."]
 visible = false
@@ -232,7 +233,6 @@ texture = ExtResource("art_thruster")
 visible = false
 
 [node name="Overlay" type="Sprite2D" parent="CriticalOverlay"]
-scale = Vector2(0.5416667, 1.1666666)
 texture = ExtResource("art_critical_overlay")
 
 [node name="Modules" type="Node2D" parent="."]
@@ -244,12 +244,11 @@ module_id = &"torpedo_tube"
 role = 0
 max_health = 200
 starts_vulnerable = true
-intact_texture = ExtResource("art_gun")
-wreck_texture = ExtResource("art_gun_wreck")
+intact_texture = ExtResource("art_tube")
+wreck_texture = ExtResource("art_tube_wreck")
 
 [node name="Sprite" type="Sprite2D" parent="Modules/TorpedoTube"]
-scale = Vector2(0.8333333, 1)
-texture = ExtResource("art_gun")
+texture = ExtResource("art_tube")
 
 [node name="HurtBox" type="Area2D" parent="Modules/TorpedoTube"]
 collision_layer = 512
@@ -275,7 +274,6 @@ intact_texture = ExtResource("art_rack")
 wreck_texture = ExtResource("art_rack_wreck")
 
 [node name="Sprite" type="Sprite2D" parent="Modules/MissileRack"]
-scale = Vector2(1.2727273, 1.0909091)
 texture = ExtResource("art_rack")
 
 [node name="HurtBox" type="Area2D" parent="Modules/MissileRack"]
@@ -298,12 +296,11 @@ module_id = &"broadside_port"
 role = 0
 max_health = 260
 starts_vulnerable = true
-intact_texture = ExtResource("art_gun")
-wreck_texture = ExtResource("art_gun_wreck")
+intact_texture = ExtResource("art_broadside")
+wreck_texture = ExtResource("art_broadside_wreck")
 
 [node name="Sprite" type="Sprite2D" parent="Modules/BroadsidePort"]
-scale = Vector2(0.8333333, 3.6666667)
-texture = ExtResource("art_gun")
+texture = ExtResource("art_broadside")
 
 [node name="HurtBox" type="Area2D" parent="Modules/BroadsidePort"]
 collision_layer = 512
@@ -325,13 +322,12 @@ module_id = &"broadside_starboard"
 role = 0
 max_health = 260
 starts_vulnerable = true
-intact_texture = ExtResource("art_gun")
-wreck_texture = ExtResource("art_gun_wreck")
+intact_texture = ExtResource("art_broadside")
+wreck_texture = ExtResource("art_broadside_wreck")
 
 [node name="Sprite" type="Sprite2D" parent="Modules/BroadsideStarboard"]
-scale = Vector2(0.8333333, 3.6666667)
 flip_h = true
-texture = ExtResource("art_gun")
+texture = ExtResource("art_broadside")
 
 [node name="HurtBox" type="Area2D" parent="Modules/BroadsideStarboard"]
 collision_layer = 512
@@ -357,7 +353,6 @@ intact_texture = ExtResource("art_generator")
 wreck_texture = ExtResource("art_generator_wreck")
 
 [node name="Sprite" type="Sprite2D" parent="Modules/ShieldGenerator"]
-scale = Vector2(0.9230769, 0.9230769)
 texture = ExtResource("art_generator")
 
 [node name="HurtBox" type="Area2D" parent="Modules/ShieldGenerator"]
@@ -384,7 +379,6 @@ intact_texture = ExtResource("art_core")
 wreck_texture = ExtResource("art_core_wreck")
 
 [node name="Sprite" type="Sprite2D" parent="Modules/Core"]
-scale = Vector2(1.125, 1.125)
 texture = ExtResource("art_core")
 
 [node name="HurtBox" type="Area2D" parent="Modules/Core"]
@@ -411,8 +405,12 @@ intact_texture = ExtResource("art_engine")
 wreck_texture = ExtResource("art_engine_wreck")
 
 [node name="Sprite" type="Sprite2D" parent="Modules/EnginePort"]
-scale = Vector2(1.3333334, 1.3333334)
 texture = ExtResource("art_engine")
+
+[node name="Plume" type="Sprite2D" parent="Modules/EnginePort"]
+show_behind_parent = true
+position = Vector2(0, -50)
+texture = ExtResource("art_plume")
 
 [node name="HurtBox" type="Area2D" parent="Modules/EnginePort"]
 collision_layer = 512
@@ -438,9 +436,13 @@ intact_texture = ExtResource("art_engine")
 wreck_texture = ExtResource("art_engine_wreck")
 
 [node name="Sprite" type="Sprite2D" parent="Modules/EngineStarboard"]
-scale = Vector2(1.3333334, 1.3333334)
 flip_h = true
 texture = ExtResource("art_engine")
+
+[node name="Plume" type="Sprite2D" parent="Modules/EngineStarboard"]
+show_behind_parent = true
+position = Vector2(0, -50)
+texture = ExtResource("art_plume")
 
 [node name="HurtBox" type="Area2D" parent="Modules/EngineStarboard"]
 collision_layer = 512

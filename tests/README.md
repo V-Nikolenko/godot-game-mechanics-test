@@ -781,6 +781,8 @@ dropped on the next read, and the remaining roles are reassigned" to `tests/unit
 
 **Phase 12 t12 (Dreadnought density) — cost.** Allotment 2.5 s; added `test_dreadnought_density.gd` (1 test function, 144 asserts: 6 states × 5 positions × 660 hand ticks of the real, loud boss at 1/60 s; no real physics): the file alone reports GUT `Time` 2.73 s, about 0.4 s of it per-file start-up. Full gate (`verify.sh`, one run): 3288 tests, GUT `Time` 222.227 s (214.774 s at the t11 close; run-to-run noise on this machine is several seconds, so this is not a two-run mean). Density bounds all met with no lever (worst mean 3.30 /s, worst peak 11 per 2 s).
 
+**Phase 12 t13 (Dreadnought art) — cost.** Allotment 0.3 s; added `test_dreadnought_sprites.gd` (17 test functions, 504 asserts, no real physics, bare spawns, one shared read-only boss for the wiring rows): the file alone reports GUT `Time` 0.63 s, about 0.4 s of it per-file start-up. Full gate (`verify.sh`, one run): 3308 tests, GUT `Time` 222.538 s (222.227 s at the t12 close; run noise is several seconds, so not a two-run mean); GATE PASS.
+
 **Phase 12 t14 (Dreadnought hub placement) — cost.** Allotment 0.5 s; 3 new rows and the moved counts in `test_sector_hub_patrol.gd` (the file alone: GUT `Time` 2.44 s, 75 tests); the one extra hub spawn per row is the cost.
 
 **Rule 4: the proof.** (a) Printed figures: the whole suite's 540 `gut.p` lines on the HEAD copy twice and on the rule-4 tree once (8× clocks): the two HEAD runs
