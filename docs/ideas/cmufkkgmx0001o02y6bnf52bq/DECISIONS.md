@@ -4743,3 +4743,30 @@ Task plan `docs/plans/cmwxe0eec01ctqs2ydguzy9tj/3-plan.md` (review round 2 APPRO
   ≈ 440–840. With the camera-pan limit (§2.7.3) this is Ph15's, recorded in `dreadnought/ENEMY.md` → *Known Assault limits*.
 - Tests: `tests/integration/test_dreadnought_movement.gd` (14 functions, ≈ 1.0 s); `test_dreadnought.gd` `BUILT_KEYS` now has MOVEMENT (the crippled-then-critical
   path sees `movement` and `visuals` change) and pins the end-state movement snapshot of P1–P3.
+
+### Phase 12, built in t8 (Dreadnought weapons) (2026-12-01)
+Task plan `docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md` (review: round 1 CHANGES_REQUESTED, round 2 in `4-review.md`). Built as §2.8 describes; the points later
+tasks depend on:
+- **`DreadnoughtBrain.wire_mounts()`** replaces the root's inline gate loop (the root still calls `build_mounts()` first): per WEAPON part it binds each mount's
+  `telegraph_gate = attack_gate_for.bind(id)` and connects `phase_changed` (the ripple record) and `round_fired` (the own-ordnance record), and raises each
+  broadside mount's cooldown to `broadside_cooldown_seconds` (only upward). New public brain API: `live_own_rockets()`, `live_own_torpedoes()`,
+  `commanded_turn_rate()` (|heading turn this tick| / delta, yaw bias included), `cooldown_factor()`; `attacks_snapshot()` = `[cooldown factor, attack_cap(),
+  broadside_ripple_gap]`. Config group `Weapons`: `broadside_cooldown_seconds` 3.2, `broadside_ripple_gap` 0.25, `broadside_fire_turn_cap` 0.30,
+  `crippled_cooldown_factor` 0.6, `critical_cooldown_factor` 0.75, `ordnance_turn_grace` 1.0 (judgement, below).
+- **Gate rule 2 gained turn-taking (addition to the epic's rule; review round 1 M1).** As written, rule 2 let whichever of the rack and the tube fired first
+  keep the other silent for good once the cooldowns are cut (rack period 3.2 s < its rocket's 4 s life; tube 4.15 s < the torpedo's 10 s; and at shipped
+  cooldowns the tube's 8 s period starved the rack while the player stayed ahead). Now the one refused by rule 2 claims the turn while it keeps asking (each
+  tick it is ready), the other is refused meanwhile, and the claim ends when the claimant telegraphs or has not asked for `ordnance_turn_grace` (config,
+  1.0 s; review round 2 N1: with a one-tick claim a strafing or jinking player's lead point left the claimant's narrow cone for a few ticks and the
+  monopoly came back): they alternate, parked or moving. t10's ram
+  rule 1 sits before it (a claimant refused by rule 1 is not asking rule 2, so its claim lapses within the grace).
+- **Gate rule 1 reads the brain's own `phase` field** (WIND_UP / CHARGE refuse every part, LINE_UP the rack): t10 only has to drive those phases.
+- **The Assault in-view rule is per mount pivot** (`EnemyWorld.view_rect().has_point(mount.global_position)`), stricter than the fortress's hull-centre test:
+  the 448 px hull's centre can be in view with the bow tube outside. t12's density measure counts launches under this rule.
+- **`tests/helpers/dreadnought_fixture.gd` gained `opts.bare`** (the plan's pre-approved lever): every part's `MountSlots` is freed before `add_child()`. Used by
+  `test_dreadnought_movement.gd`'s `_spawn` only (eight quiet mounts aiming on every hand tick took that file from ≈ 1.0 s to 5.1 s; bare: 0.67 s). Weapon,
+  density, ram and bay rows never use it. A non-bare spawn now draws 16 more numbers from the brain's rng (two per mount in `setup()`) before `_start()`
+  draws the engaged side, so a seeded spawn's side differs from t6/t7's; every row reads `engaged_side()`.
+- `test_dreadnought.gd` row 4 (the 0.2 s timed death) flushes one frame first: the previous test's freed worlds, each Dreadnought now with ≈ 113 pooled rounds,
+  are deleted in the next frame, long enough to fire a 0.2 s timer. Hand-ticked weapon rows return rounds at `max_time` through the row's own live set,
+  erased on each round's own `expired` (never a second `expired` on a relaunched pooled round).

@@ -31,9 +31,9 @@ const PARTS := [
 ]
 const SHIELDED := [&"core", &"engine_port", &"engine_starboard"]
 const BARE := [&"torpedo_tube", &"missile_rack", &"broadside_port", &"broadside_starboard", &"shield_generator"]
-## The §25 keys whose snapshot fields are built so far: t6 `visuals`, t7 `movement` (t8 adds ATTACKS, t9 ARENA). `vulnerable` and `reinforcements` are constant
+## The §25 keys whose snapshot fields are built so far: t6 `visuals`, t7 `movement`, t8 `attacks` (t9 adds ARENA). `vulnerable` and `reinforcements` are constant
 ## (no phase changes them) and declared by no phase.
-const BUILT_KEYS := {Change.VISUALS: &"visuals", Change.MOVEMENT: &"movement"}
+const BUILT_KEYS := {Change.VISUALS: &"visuals", Change.MOVEMENT: &"movement", Change.ATTACKS: &"attacks"}
 const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced
 
 var _roots: Array[Node] = []
@@ -330,6 +330,9 @@ func test_every_part_can_be_hit_first_and_the_bubble_covers_core_and_engines(mod
 # ══ 4. Core death = the Dreadnought's death ═════════════════════════════════════════════════════
 
 func test_the_cores_death_is_the_dreadnoughts_with_a_timed_wreck(mode: String = use_parameters(MODES)) -> void:
+	# The previous test's worlds (each Dreadnought with its t8 mount pools) are deleted at the end of the next frame: flush that first, so the long frame
+	# it makes never lands inside the 0.2 s sequence below.
+	await _settle()
 	var h = _world(mode)
 	var d := _spawn(h)
 	d.death_duration = 0.2  # mid-sequence is checked two frames in, never by a timed wait one slow frame could overshoot
@@ -589,7 +592,8 @@ func test_the_builder_the_brain_shell_and_the_fixture() -> void:
 	assert_true(brain.attack_gate_for(&"broadside_port"), "the shipped gate is open while nothing is committed")
 	assert_false(brain.jets_active())
 	assert_eq(brain.movement_snapshot(), [1.0, 1.0, 1.0, 0.0, true, 0.0, false], "t7: the twin-engine movement fields")
-	assert_eq([brain.attacks_snapshot(), brain.arena_snapshot()], [[], []], "t8 / t9 fill them")
+	assert_eq(brain.attacks_snapshot(), [1.0, 2, SHIPPED.broadside_ripple_gap], "t8: the shipped cooldown factor, cap and ripple gap")
+	assert_eq(brain.arena_snapshot(), [], "t9 fills it")
 
 	var quiet := _spawn(h, {"pos": Vector2(640.0, -600.0)})
 	assert_eq([quiet.config.max_concurrent_attacks, quiet.config.critical_max_concurrent_attacks, quiet.config.escort_cap_open_space,
@@ -598,6 +602,16 @@ func test_the_builder_the_brain_shell_and_the_fixture() -> void:
 	var rammer := _spawn(h, {"pos": Vector2(640.0, 1800.0), "ram": true})
 	assert_almost_eq(rammer.config.ram_first_delay, SHIPPED.ram_first_delay, 0.0001, "ram: the shipped delay stays")
 	assert_eq(SHIPPED.max_concurrent_attacks, 2, "the shipped resource is untouched")
+	var pools := func(x: Dreadnought) -> int: return x.get_children().filter(func(c) -> bool: return c is BulletPool).size()
+	var mounts := func(x: Dreadnought) -> int:
+		var n := 0
+		for p in x.modular_hull().modules():
+			n += p.mounts().size()
+		return n
+	assert_eq([mounts.call(d), pools.call(d)], [8, 9], "t8: a default spawn builds the eight mounts and their nine pools")
+	var bare := _spawn(h, {"pos": Vector2(640.0, 3000.0), "bare": true})
+	assert_eq([mounts.call(bare), pools.call(bare)], [0, 0], "bare (movement rows only): no mount, no pool")
+	assert_eq(bare.modular_hull().modules().size(), 8, "bare: the eight parts stay")
 
 	var before: int = h.root.get_child_count()
 	assert_null(_spawn(h, {"props": {"no_such_field": 1}}), "an unknown config key is refused")

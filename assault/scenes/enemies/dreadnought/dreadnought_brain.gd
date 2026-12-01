@@ -23,6 +23,10 @@
 ## ENGINE LOSS IS A PATH PROPERTY (§2.7.2), written in `on_boss_phase()` only (`movement_snapshot()`, the §25 key): `listing` slows it, makes turns toward the
 ## live side slow and toward the dead side fast, yaws and crabs it toward the dead side, and forces the Open Space orbit toward the dead side; `crippled` stops it
 ## (HOLD: thrusters slew the engaged broadside, else the bow, onto the player); `critical` speeds it up (or the thrusters, once crippled).
+## WEAPONS (t8, plan §2.8; task plan docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md): the root builds the eight mounts and calls `wire_mounts()`, which
+## binds each to the per-part gate (`attack_gate_for`, five rules) and to the ripple and own-ordnance records. `_tick_weapons()` runs after the movement:
+## engaged only, never under EMP, sight on physics frames (the rack and the tube fire past cover), in Assault only from a mount whose OWN pivot is in view,
+## and broadsides held under jets or a commanded turn above `broadside_fire_turn_cap`. `crippled` / `critical` cut every live cooldown once each.
 ##
 ## Requests only (single-writer gate): this brain never writes the body's velocity or rotation.
 class_name DreadnoughtBrain
@@ -42,6 +46,10 @@ const PHASE_LISTING := &"listing"
 const PHASE_CRIPPLED := &"crippled"
 const BROADSIDE_PORT := &"broadside_port"
 const BROADSIDE_STARBOARD := &"broadside_starboard"
+const MISSILE_RACK := &"missile_rack"
+const TORPEDO_TUBE := &"torpedo_tube"
+## The four WEAPON parts, in the hull's tick order (module order: bow tube, rack, port side, starboard side).
+const WEAPON_PARTS: Array[StringName] = [TORPEDO_TUBE, MISSILE_RACK, BROADSIDE_PORT, BROADSIDE_STARBOARD]
 ## How far ahead of the hull the face point sits (px): only its direction matters, and a far point keeps the post-move facing error negligible.
 const FACE_REACH := 10000.0
 ## The project clock rule: a countdown is over at <= this.
@@ -96,6 +104,26 @@ var _ram_enabled: bool = false
 ## +1 port, -1 starboard, 0: the side the hull crabs toward (`listing` only).
 var _drift_side: int = 0
 
+## WEAPONS (t8, plan §2.8). The brain's own accumulated tick time: the ripple record's clock.
+var _clock: float = 0.0
+## Every WEAPON part's mounts in tick order (`wire_mounts()`), and each mount's part id.
+var _weapon_mounts: Array[TurretMount] = []
+var _mount_part: Dictionary = {}
+## Broadside part id -> `_clock` at a mount of that side's last TELEGRAPH entry (gate rule 3).
+var _last_telegraph: Dictionary = {}
+## The Dreadnought's own fan rockets / torpedoes in flight (sets: launched by `round_fired`, erased on `expired`; gate rule 2).
+var _own_rockets: Dictionary = {}
+var _own_torpedoes: Dictionary = {}
+## |the heading's turn this tick| / delta, rad/s (the yaw bias included): broadsides hold above `broadside_fire_turn_cap`.
+var _commanded_turn_rate: float = 0.0
+## Gate rule 2's turn-taking: the rack or the tube, refused for the other's ordnance, holds the turn while it asks again within `ordnance_turn_grace`.
+var _turn_claim: StringName = &""
+var _turn_claim_clock: float = -INF
+## The product of the cooldown cuts applied so far (1.0, 0.6, 0.75 or 0.45); each cut once (`_crippled_cut`, `_critical_cut`).
+var _cooldown_factor: float = 1.0
+var _crippled_cut: bool = false
+var _critical_cut: bool = false
+
 
 ## Hands the brain its host, its parts and its bays (called by the root in `_ready()`).
 func bind(host: Node2D, hull: ModularHull, reinforcements: BossReinforcements) -> void:
@@ -107,7 +135,10 @@ func bind(host: Node2D, hull: ModularHull, reinforcements: BossReinforcements) -
 func tick(delta: float) -> void:
 	if not _started:
 		_start()
+	var before := _heading
 	_tick_movement(delta)
+	_commanded_turn_rate = absf(before.angle_to(_heading)) / delta if delta > 0.0 else 0.0
+	_tick_weapons(delta)
 	if _reinforcements != null:
 		_reinforcements.tick(delta, is_engaged())
 
@@ -125,6 +156,7 @@ func on_boss_phase(track: StringName, phase_id: StringName) -> void:
 	elif track == TRACK_ENGINES and phase_id == PHASE_CRIPPLED:
 		_crippled_reached = true
 	_recompute_movement()
+	_set_attacks(track, phase_id)
 
 
 ## The last phase [param track] (`&"hull"` / `&"engines"`) entered, as this brain heard it (`&""` before the first).
@@ -138,10 +170,35 @@ func attack_cap() -> int:
 	return config.critical_max_concurrent_attacks if _critical_reached or _crippled_reached else config.max_concurrent_attacks
 
 
-## Every WEAPON mount's `telegraph_gate`, bound per part by the root (`attack_gate_for.bind(part_id)`; `TurretMount` calls it with no argument). True when
-## [param part_id] is already committed (a broadside side's second and third mount ride on its first) or fewer than `attack_cap()` parts are. t8 adds the
-## own-ordnance separation (fan rockets and torpedoes never in flight together).
+## Every WEAPON mount's `telegraph_gate`, bound per part by `wire_mounts()` (`attack_gate_for.bind(part_id)`; `TurretMount` calls it with no argument, only
+## on its TRACK -> TELEGRAPH step). The rules, in order (plan §2.8):
+## 1. the ram: nothing in WIND_UP or CHARGE, no fan in LINE_UP (no own rocket into the charging hull's path; t10 drives those phases);
+## 2. own-ordnance separation: the rack waits while the tube is committed or an own torpedo flies, the tube while the rack is committed or an own fan
+##    rocket flies (a fan rocket's HitBox sees its own torpedo's HurtBox and detonates on it; rows 11-12 of test_dreadnought_weapons.gd). TURN-TAKING
+##    (t8): the one refused here holds the turn while it keeps asking (it asks each tick it is ready; the claim survives `ordnance_turn_grace` without
+##    an ask, so a moving player's brief aim loss keeps it), and the other is refused meanwhile, so the two alternate.
+##    Without it, in `critical` + `crippled` (cooldowns x 0.45) the rack's 3.2 s period is shorter than its rocket's 4 s life and the tube's 4.15 s
+##    shorter than the torpedo's 10 s, and whichever fired first would keep the other silent for good;
+## 3. ripple: a broadside mount waits `broadside_ripple_gap` after its side's last TELEGRAPH entry (bow -> mid -> stern);
+## 4. a part already committed may go on (a broadside side counts once);
+## 5. else fewer than `attack_cap()` committed parts.
 func attack_gate_for(part_id: StringName) -> bool:
+	if phase == Phase.WIND_UP or phase == Phase.CHARGE:
+		return false
+	if phase == Phase.LINE_UP and part_id == MISSILE_RACK:
+		return false
+	if part_id == MISSILE_RACK or part_id == TORPEDO_TUBE:
+		var other := TORPEDO_TUBE if part_id == MISSILE_RACK else MISSILE_RACK
+		var claimed := _turn_claimed_by(other)
+		if claimed or _part_committed(other) or (live_own_torpedoes() if part_id == MISSILE_RACK else live_own_rockets()) > 0:
+			if not claimed:
+				_turn_claim = part_id
+				_turn_claim_clock = _clock
+			return false
+		if _turn_claim == part_id:
+			_turn_claim_clock = _clock  # still the claimant until it telegraphs (a later rule may refuse it this tick)
+	if _last_telegraph.has(part_id) and _clock - float(_last_telegraph[part_id]) < config.broadside_ripple_gap - CLOCK_EPS:
+		return false
 	if _part_committed(part_id):
 		return true
 	return committed_parts() < attack_cap()
@@ -203,9 +260,9 @@ func movement_snapshot() -> Array:
 	return [_speed_factor, _turn_factor_port, _turn_factor_starboard, _yaw_bias, _translation, _thruster_rate, _ram_enabled]
 
 
-## §25 `attacks` (t8 fills it).
+## §25 `attacks`: phase-driven fields only, `[cooldown_factor, attack cap, broadside_ripple_gap]` (the cuts and the cap move only in `on_boss_phase()`).
 func attacks_snapshot() -> Array:
-	return []
+	return [_cooldown_factor, attack_cap(), config.broadside_ripple_gap]
 
 
 ## §25 `arena` (t9 fills it: the wake).
@@ -237,6 +294,146 @@ func _scan_mounts() -> void:
 		for mount in part.mounts():
 			if is_instance_valid(mount):
 				mount.scan(0.0)
+
+
+# ── Weapons (t8, plan §2.8) ──────────────────────────────────────────────────────────────────────
+
+## Called once by the root right after `ModularHull.build_mounts()`: every mount of each WEAPON part gets the per-part gate, reports its TELEGRAPH entries
+## (the ripple record) and its launches (the own-ordnance record), all keyed by the same part id; each broadside mount's cooldown is raised to
+## `broadside_cooldown_seconds` (only upward: the build-time pools stay sufficient).
+func wire_mounts() -> void:
+	if _hull == null:
+		return
+	for id in WEAPON_PARTS:
+		for mount in _hull.mounts_of(id):
+			mount.telegraph_gate = attack_gate_for.bind(id)
+			mount.phase_changed.connect(_on_mount_phase.bind(id))
+			mount.round_fired.connect(_on_round_fired.bind(id))
+			if _is_broadside(id):
+				mount.cooldown_seconds = maxf(mount.cooldown_seconds, config.broadside_cooldown_seconds)
+			_weapon_mounts.append(mount)
+			_mount_part[mount] = id
+
+
+## The Dreadnought's own fan rockets in flight (launched, not yet `expired`).
+func live_own_rockets() -> int:
+	return _live(_own_rockets)
+
+
+## The Dreadnought's own torpedoes in flight.
+func live_own_torpedoes() -> int:
+	return _live(_own_torpedoes)
+
+
+## |the heading's turn in the last tick| / delta, rad/s: what the broadside hold compares with `broadside_fire_turn_cap`.
+func commanded_turn_rate() -> float:
+	return _commanded_turn_rate
+
+
+## The product of the cooldown cuts applied so far.
+func cooldown_factor() -> float:
+	return _cooldown_factor
+
+
+## The fortress's shape: not engaged or no target -> every mount scans; else each mount ticks with `can_fire` = no EMP, sight (on a physics frame; the rack
+## and the tube fire past cover), in Assault its OWN pivot inside the view (the hull is 448 px long: its centre in view says nothing about the bow tube), and
+## for a broadside no jets and no turn faster than `broadside_fire_turn_cap` (a telegraph then drops back to TRACK and a burst stops).
+func _tick_weapons(delta: float) -> void:
+	_clock += delta
+	if _weapon_mounts.is_empty() or actor == null:
+		return
+	var target := TargetInfo.player(get_tree())
+	if not (target.has_target and is_engaged()):
+		for mount in _weapon_mounts:
+			if is_instance_valid(mount):
+				mount.scan(delta)
+		return
+	var sees := true
+	if Engine.is_in_physics_frame():
+		sees = can_see_player()
+	var emp: bool = actor.emp_seconds_left() > 0.0 if actor.has_method(&"emp_seconds_left") else false
+	var tree := get_tree()
+	var check_view := assault and EnemyWorld.has_view_rect(tree)
+	var view := EnemyWorld.view_rect(tree) if check_view else Rect2()
+	var hold := jets_active() or _commanded_turn_rate > config.broadside_fire_turn_cap + CLOCK_EPS
+	for mount in _weapon_mounts:
+		if not is_instance_valid(mount):
+			continue
+		var ok := not emp and (sees or mount.fires_past_cover())
+		if ok and check_view and not view.has_point(mount.global_position):
+			ok = false
+		if ok and hold and _is_broadside(_mount_part[mount]):
+			ok = false
+		mount.tick(delta, target, ok)
+
+
+## `crippled` and `critical` each cut every live mount's cooldown once by their factor (0.45 together; every slot authors that as its `pool_period_factor`).
+func _set_attacks(track: StringName, phase_id: StringName) -> void:
+	if track == TRACK_ENGINES and phase_id == PHASE_CRIPPLED and not _crippled_cut:
+		_crippled_cut = true
+		_cut_cooldowns(config.crippled_cooldown_factor)
+	elif track == TRACK_HULL and phase_id == PHASE_CRITICAL and not _critical_cut:
+		_critical_cut = true
+		_cut_cooldowns(config.critical_cooldown_factor)
+
+
+func _cut_cooldowns(factor: float) -> void:
+	_cooldown_factor *= factor
+	if _hull == null:
+		return
+	for id in WEAPON_PARTS:
+		var part := _hull.module(id)
+		if part == null or part.is_destroyed():
+			continue
+		for mount in part.mounts():
+			if is_instance_valid(mount):
+				mount.cooldown_seconds *= factor
+
+
+func _on_mount_phase(new_phase: int, part_id: StringName) -> void:
+	if new_phase != TurretMount.Phase.TELEGRAPH:
+		return
+	if _is_broadside(part_id):
+		_last_telegraph[part_id] = _clock
+	elif part_id == _turn_claim:
+		_turn_claim = &""  # its turn is taken
+
+
+## True while [param part_id] holds gate rule 2's turn: it was refused for the other's ordnance and has asked again within `ordnance_turn_grace`
+## (a claimant asks only while aimed inside its narrow cone, and a moving player's lead point jumps out of it for a few ticks).
+func _turn_claimed_by(part_id: StringName) -> bool:
+	return _turn_claim == part_id and _clock - _turn_claim_clock <= config.ordnance_turn_grace + CLOCK_EPS
+
+
+func _on_round_fired(projectile: Node2D, part_id: StringName) -> void:
+	var record: Dictionary
+	if part_id == MISSILE_RACK:
+		record = _own_rockets
+	elif part_id == TORPEDO_TUBE:
+		record = _own_torpedoes
+	else:
+		return
+	record[projectile] = true
+	var on_end := _on_own_expired.bind(projectile)
+	if not projectile.is_connected(&"expired", on_end):
+		projectile.connect(&"expired", on_end, CONNECT_ONE_SHOT)
+
+
+func _on_own_expired(projectile: Node2D) -> void:
+	_own_rockets.erase(projectile)
+	_own_torpedoes.erase(projectile)
+
+
+## The size of [param record] after dropping freed instances (a pool freed with the hull takes its rounds with it).
+func _live(record: Dictionary) -> int:
+	for key in record.keys():
+		if not is_instance_valid(key):
+			record.erase(key)
+	return record.size()
+
+
+static func _is_broadside(part_id: StringName) -> bool:
+	return part_id == BROADSIDE_PORT or part_id == BROADSIDE_STARBOARD
 
 
 # ── Movement (t7, plan §2.7) ─────────────────────────────────────────────────────────────────────

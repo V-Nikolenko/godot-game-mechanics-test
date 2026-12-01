@@ -41,8 +41,12 @@ func _world(mode: String, player_pos: Vector2 = FAR):
 	return h
 
 
+## Every movement row spawns BARE (the fixture frees the mount slots; Ph12 t8's pre-approved gate-time lever, tests/README.md -> Gate time): these rows
+## assert nothing about weapons, and eight quiet mounts aiming on every hand tick cost ≈ 4 s of gate time here.
 func _spawn(h, opts: Dictionary = {}) -> Dreadnought:
-	return FIXTURE.spawn(h, opts)
+	var o := {"bare": true}
+	o.merge(opts, true)
+	return FIXTURE.spawn(h, o)
 
 
 ## The mode's engaged speed and turn rate, from the config (Open Space `cruise_speed` / `turn_rate`, Assault `assault_*`).

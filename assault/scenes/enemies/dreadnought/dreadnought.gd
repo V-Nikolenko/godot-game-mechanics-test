@@ -120,14 +120,11 @@ func _ready() -> void:
 	_brain_node.config = cfg
 	_brain_node.assault = _assault
 	_brain_node.bind(self, _hull, _reinforcements)
-	## The weapon mounts (t8): pools are root children, so rounds land in the Dreadnought's parent container. Each WEAPON part's mounts ask the brain's
-	## per-part gate (the Ph11 zero-argument `telegraph_gate`, bound to the part's id), so a broadside side counts once.
+	## The weapon mounts (t8): pools are root children, so rounds land in the Dreadnought's parent container. `wire_mounts()` binds each WEAPON part's
+	## mounts to the brain's per-part gate (the Ph11 zero-argument `telegraph_gate`, bound to the part's id, so a broadside side counts once) and to the
+	## ripple and own-ordnance records, all keyed by the same part id.
 	_hull.build_mounts(self, _brain_node.rng, _owner_group, Callable(), 0)
-	for p in _hull.modules():
-		if p.role != EnemyModule.Role.WEAPON:
-			continue
-		for mount in p.mounts():
-			mount.telegraph_gate = _brain_node.attack_gate_for.bind(p.module_id)
+	_brain_node.wire_mounts()
 
 	var core := part(CORE)
 	if core != null:

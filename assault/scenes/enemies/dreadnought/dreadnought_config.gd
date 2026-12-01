@@ -53,6 +53,24 @@ extends ShipConfig
 ## ... and once `critical` or `crippled` has been entered.
 @export var critical_max_concurrent_attacks: int = 3
 
+@export_group("Weapons")
+## Written on the six broadside mounts after the build, only ever UPWARD from the HEAVY_CANNON scene's own `cooldown_seconds` (a longer period keeps the
+## build-time pools sufficient; plan §2.8).
+@export var broadside_cooldown_seconds: float = 3.2
+## A broadside side's mounts enter TELEGRAPH at least this far apart (s): the bow -> mid -> stern ripple.
+@export var broadside_ripple_gap: float = 0.25
+## Broadsides hold fire while the brain's commanded turn exceeds this (rad/s): the lane tip at `fire_range` then moves at most 0.30 x 900 = 270 px/s,
+## <= 0.8 x the slower player's `cruise_speed()` (the fairness row).
+@export var broadside_fire_turn_cap: float = 0.30
+## `crippled` multiplies every live mount's cooldown by this once ...
+@export var crippled_cooldown_factor: float = 0.6
+## ... and `critical` by this once (0.45 together: every slot's `pool_period_factor`).
+@export var critical_cooldown_factor: float = 0.75
+## Gate rule 2's turn-taking: the rack or the tube refused for the other's ordnance keeps its claim on the next turn this long without asking again (s).
+## A claimant asks only while aimed inside its cone (±4 / ±5 degrees), which a jinking player's lead point leaves for a few ticks; bounded, so a claimant
+## whose target has left its arc frees the other within it.
+@export var ordnance_turn_grace: float = 1.0
+
 @export_group("Escorts")
 ## Live escort caps (Ph11 fortress caps) and the launch boost [fortress]. Read by `BossReinforcements` (bays arrive in t11).
 @export var escort_cap_open_space: int = 6

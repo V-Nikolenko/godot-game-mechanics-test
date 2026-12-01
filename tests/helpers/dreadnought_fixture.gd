@@ -12,6 +12,9 @@
 ##   seed     int         the brain's `rng_seed` (default 1201)
 ##   physics  bool        default false: the boss's own `_physics_process` is switched off (hand-driven rows; real-physics rows that meet the authored geometry).
 ##                        True leaves it running (rows that need the boss's own tick on real physics).
+##   bare     bool        default false: every part's `MountSlots` is freed before `add_child()`, so no mount or pool is built (Ph12 t8, the plan's pre-approved
+##                        gate-time lever, §2.6.1). ONLY for rows that assert nothing about weapons (the t7 movement rows); weapon, density, ram and bay rows
+##                        never use it. A bare spawn also draws a different rng sequence (the mounts' 16 setup draws are gone).
 ## An unknown config key is refused BEFORE anything is instantiated: `push_error` and null (nothing leaks; a renamed field fails loudly).
 ##
 ## `hand_tick(d, dt)`: the fortress pattern. A hand-ticked `move_and_slide()` moves by the idle delta, so the position is rewritten from the velocity.
@@ -42,6 +45,12 @@ static func spawn(h, opts: Dictionary = {}) -> Dreadnought:
 			push_error("dreadnought_fixture: DreadnoughtConfig has no field '%s'" % key)
 			return null
 	var d := SCENE.instantiate() as Dreadnought
+	if opts.get("bare", false):
+		for part in d.get_node("Modules").get_children():
+			var slots := part.get_node_or_null(^"MountSlots")
+			if slots != null:
+				part.remove_child(slots)
+				slots.free()
 	for key in writes:
 		d.config.set(key, writes[key])
 	var brain := d.get_node("Brain") as DreadnoughtBrain

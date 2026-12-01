@@ -11,8 +11,9 @@ Plan: `docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md` §2.1 (phase tracks) and 
 ram (t10), §2.11 bays (t11), §2.12 density (t12), §2.13 art (t13), §2.14 hub (t14). Task plan of the shell: `docs/plans/cmwxe0ee801cpqs2ygkhtpp09/3-plan.md`.
 
 **Built so far:** t6 the shell (hull, parts, the generator's bubble, both phase tracks with their visual consequences, death, EMP, homing, the test fixture, every
-roster gate); t7 the movement (the Open Space hunt, jets, leash and return, engine loss, the Assault stadium; task plan `docs/plans/cmwxe0eec01ctqs2ydguzy9tj/3-plan.md`).
-**Not yet:** weapons and mounts (t8), wake (t9), ram (t10), bays and
+roster gate); t7 the movement (the Open Space hunt, jets, leash and return, engine loss, the Assault stadium; task plan `docs/plans/cmwxe0eec01ctqs2ydguzy9tj/3-plan.md`);
+t8 the weapons (broadsides, missile fan, torpedo tube, the per-part gate, the extreme-weapons cuts; task plan `docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md`).
+**Not yet:** wake (t9), ram (t10), bays and
 interceptors (t11), its own art (t13: the sprites are Carrier / fortress placeholders), hub placement (t14).
 
 ---
@@ -89,7 +90,7 @@ Visuals (the shell's part):
 The brain's attack cap (`attack_cap()`): `max_concurrent_attacks` 2, `critical_max_concurrent_attacks` 3 once `critical` **or** `crippled` has been entered (a later
 entry on the other track never lowers it).
 
-**`phase_snapshot()`** (IDEAS §25 as a gate; phase-driven fields only): `movement` (t7, see *Movement*), `attacks` / `arena` are the brain's (`[]` until t8 / t9);
+**`phase_snapshot()`** (IDEAS §25 as a gate; phase-driven fields only): `movement` (t7, see *Movement*), `attacks` (t8, see *Weapons*), `arena` (`[]` until t9);
 `vulnerable` is always `[]` (no locks); `reinforcements` is `[activated bay ids, 0]` (constant); `visuals` is `[list smoke side, emergency lights mode,
 core light mode, critical overlay]` — the fields the handler set, never a live light.
 
@@ -153,15 +154,79 @@ the slow live-side end turns would overshoot the legs by ≈ 50 px.
 - **The spawn x.** The stadium is centred on the spawn x; the hull stays inside `EnemyWorld.projectile_world_rect()` at the leg ends only for a centre x of
   ≈ 440–840 (`.at(x, y)` x ≈ −100…100). Not clamped: Ph15 places it.
 
+## Weapons (t8, plan §2.8)
+
+`MountSlots` under the four WEAPON parts, built by `ModularHull.build_mounts()` in the root's `_ready()` (pools are root children, so rounds land in the
+Dreadnought's parent container), then wired by `DreadnoughtBrain.wire_mounts()`. A part's death UNPOWERS its mounts in the same call: **killing a weapon
+silences exactly that attack** (a dead broadside leaves its side safe). Every slot authors `pool_period_factor` 0.45 (= the two cuts below).
+
+| Part | Slots (tick order) | Mount | Arc (slot overrides, bearings local: 0 = port abeam, 90 = bow) | Tuning |
+|---|---|---|---|---|
+| `broadside_port` | `Bow` (part-local y +60), `Mid`, `Stern` (−60) | HEAVY_CANNON (Heavy Shell 220 px/s, 2 shells 0.35 s apart, 0.7 s charge, range 900) | 40° about port abeam (rest 0) | cooldown `broadside_cooldown_seconds` 3.2, written after the build, only upward from the scene's |
+| `broadside_starboard` | same | HEAVY_CANNON | 40° about starboard abeam (rest 180) | same |
+| `missile_rack` | `Slot0` | MISSILE_FAN (5 DUMB rockets over 40°, 0.5 s charge, cooldown 6.0, range 900) | 360 | scene |
+| `torpedo_tube` | `Slot0` | TORPEDO_TUBE (one energy torpedo, 1.0 s lock glow, cooldown 7.0, range 1100) | **110 (±55°) about the bow** (rest 90) | scene |
+
+**Broadsides (IDEAS §24).** A side ripples: with all three mounts ready the brain's tick order (bow → mid → stern) and the ripple rule give telegraph entries
+0, 0.25, 0.5 s and first shells at 0.70, 0.95, 1.20 s; **a side volley is 6 shells**, and a side counts once against the cap. The narrow arcs fire roughly
+abeam while the hull's own arc turn walks the lanes across the player. They **hold fire while the jets burn or while the brain's commanded turn exceeds
+`broadside_fire_turn_cap` 0.30 rad/s** (a telegraph drops back to TRACK, a burst stops): the hunting orbit commands ≈ 0.17 rad/s and the listing orbit
+≈ 0.14 (measured), so the orbit is the broadside's window; jets (0.875) and the Assault U-turns (0.75) are not. **Fairness:** the lane tip at range moves at
+most 0.30 × 900 = 270 px/s ≤ 0.8 × the slower player's `cruise_speed()` (fighter 360 → 288; Open Space ship 420 → 336).
+
+**The torpedo tube is a bow-chaser.** Its 110° arc is centred on the nose, and **every angle and range is measured from the tube's own pivot**, the
+`torpedo_tube` part at local (0, +196), 196 px ahead of the hull centre — not from the hull centre (`TurretMount` tests the arc and `fire_range` from the
+mount's global position). In a steady orbit the player is abeam (≈ 90° off the nose) and the tube is silent. It fires:
+- **Open Space, on the approach curve:** the brain steers for the tangent point of the 700 px loiter circle, so the player sits 700 px off the heading line,
+  `f = sqrt(d² − 700²)` ahead of the hull centre at hull distance `d`: from the tube `atan(700 / (f − 196))` off the nose and `sqrt(700² + (f − 196)²)` away.
+  In range (≤ 1100 from the tube) from d ≈ 1257 (39.5° off); inside ±55° down to d ≈ 980, but tangent steering ends at `loiter_radius + close_band` = 1000,
+  so the window is **d ≈ 1257 → ≈ 1000, ≈ 2.6 s** at the approach's ≈ 97 px/s closing speed: room for its 1.0 s lock.
+- whenever the player crosses ahead of the bow; during the ram's LINE_UP (t10); in `crippled` HOLD once no broadside lives (the thrusters then turn the bow on);
+  and in **Assault** through the left-end U-turn (heading left → down → right): the bow is within ±55° of a player below the leg end for ≈ 110° of the 180°
+  turn, ≈ 2.6 s of the ≈ 4.2 s U-turn.
+It fills the broadsides' silences, never a steady stream (7.0 s cooldown: ≤ 0.125 launches/s). The torpedo (§2.4) steers for 3 s, takes three Standard
+shots to defuse and lives ≤ 10 s.
+
+**The per-part gate** (`attack_gate_for(part_id)`, bound per mount as `attack_gate_for.bind(id)`; asked only on a mount's TRACK → TELEGRAPH step), in order:
+1. **Ram:** nothing in WIND_UP or CHARGE, no fan in LINE_UP (inert until t10 drives those phases).
+2. **Own ordnance apart in time:** the rack waits while the tube is committed or an own torpedo flies; the tube while the rack is committed or an own fan rocket
+   flies (`live_own_rockets()` / `live_own_torpedoes()`, counted from each mount's `round_fired` to the projectile's `expired`). Why: a fan rocket's HitBox
+   (32, mask 128 | 512) sees its own torpedo's HurtBox (512) and detonates on it for its 16 impact damage, and a rocket-side owner skip would not help (the
+   torpedo's HurtBox applies the hit on its own). **Turn-taking (t8):** the one refused here *claims the turn* while it keeps asking (every tick it is
+   ready); the other is refused meanwhile, and the claim ends when the claimant telegraphs or has not asked for `ordnance_turn_grace` 1.0 s (a claimant asks
+   only while aimed inside its ±4° / ±5° cone, which a jinking player's lead point leaves for a few ticks). So the two alternate, parked or moving. Without it, at
+   the cut cooldowns the rack's 3.2 s period is shorter than its rocket's 4 s life and the tube's 4.15 s shorter than the torpedo's 10 s, and whichever fired
+   first would keep the other silent for good.
+3. **Ripple:** a broadside mount waits `broadside_ripple_gap` 0.25 s after its side's last TELEGRAPH entry.
+4. **Already committed:** a part with a mount in TELEGRAPH or FIRE may go on (a side counts once).
+5. **Cap:** `committed_parts() < attack_cap()` (2; 3 once `critical` or `crippled`). The rack and the tube spend no tick in FIRE, so they are committed only
+   through their charges (0.5 s / 1.0 s).
+
+**When it fires** (`_tick_weapons`, after the movement each tick): only while engaged (HUNT … HOLD) with a player (else every mount scans: IDLE, NOTICING,
+RETURNING, ENTER); never under EMP; on a physics frame only with line of sight (the rack and the tube fire past cover); in **Assault only while the mount's
+own pivot is inside `EnemyWorld.view_rect()`** (stricter than the fortress's hull-centre test, which a 448 px hull needs: its centre can be in view with
+the bow tube outside).
+
+**Extreme weapons:** `crippled` multiplies every live mount's `cooldown_seconds` by `crippled_cooldown_factor` 0.6 once, `critical` by
+`critical_cooldown_factor` 0.75 once (0.45 together, either order; a wrecked part's mount is never cut; the mount scenes are never written), and the cap rises to
+3. `attacks_snapshot()` = `[cooldown factor, attack cap, broadside_ripple_gap]`.
+
+**Own fire never hits the Dreadnought** (static half; the moving half is t10's): the Heavy Shell's HitBox masks no 512; a DUMB rocket arms only beyond the
+root's `rocket_clear_radius()` (half the hull diagonal + 8 = 255 px, past every part's farthest corner); the torpedo's proximity masks only the player (128),
+its HurtBox (mask 96) never sees a part or the contact box, and its `ContactBlast` (256) is in no part's or the hull's hurtbox mask. The one own-on-own
+collision, a fan rocket on its own torpedo, is what gate rule 2 prevents.
+
 ## Brain (`DreadnoughtBrain`)
 
 `enum Phase { IDLE, NOTICING, RETURNING, ENTER, HUNT, LINE_UP, WIND_UP, CHARGE, RECOVER, HOLD }` (append-only; engaged = HUNT … HOLD). `phase` is a **field**
 (the epic plan's `phase()` method cannot coexist with it in GDScript, and the every-phase tow sweep writes it). Shell API: `bind(host, hull, reinforcements)`,
-`on_boss_phase(track, id)`, `boss_phase(track)`, `attack_cap()`, `attack_gate_for(part_id)` (bound per WEAPON mount by the root after `build_mounts()`: true when
-the part is already committed or fewer than `attack_cap()` parts are), `committed_parts()`, `silence()`, `on_emp_started()`, `is_engaged()`, `jets_active()`
+`on_boss_phase(track, id)`, `boss_phase(track)`, `attack_cap()`, `attack_gate_for(part_id)` (bound per WEAPON mount by `wire_mounts()`; the five rules under *Weapons*; t6 had
+only rules 4–5), `committed_parts()`, `silence()`, `on_emp_started()`, `is_engaged()`, `jets_active()`
 (true while the jets burn), `heading()` (the brain's heading once ticked, the rotation before), the three snapshot getters, `accepts_tow()` false; t7 adds `engaged_side()`, `stadium_centre_x()`, the static `turn_asym()` / `port_of()`, the `anchor_idle`
-field and the `turn_request` test seam (`TurnRequest { NONE, PORT, STARBOARD, STRAIGHT }`: a fixed full turn, or the heading held). `tick()` runs the movement, then
-the bays. It only requests (`request_velocity`, `face_toward`); it never writes velocity or rotation.
+field and the `turn_request` test seam (`TurnRequest { NONE, PORT, STARBOARD, STRAIGHT }`: a fixed full turn, or the heading held); t8 adds `wire_mounts()` (called once
+by the root after `build_mounts()`), `live_own_rockets()`, `live_own_torpedoes()`, `commanded_turn_rate()` and `cooldown_factor()`, and fills `attacks_snapshot()`.
+`tick()` runs the movement, then the weapons, then
+the bays. It only requests (`request_velocity`, `face_toward`); it never writes velocity or rotation (a mount writes only its own rotation).
 
 ## Placeholder art (t13 replaces it)
 
@@ -184,3 +249,10 @@ lights `space_fortress/thruster.png`; overlay `space_fortress/critical_overlay.p
   part, a layer-1 Dreadnought still passes it) and the layer-1 boundary body — the fortress file's mirror.
 - Roster / invariant gates: contact damage, contact-hitbox geometry, hurtbox geometry, base enemy, config isolation, boss phase rules (two drivers), explosion
   placement, plus every automatic sweep.
+- `tests/integration/test_dreadnought_weapons.gd` (t8): the eight mounts as built and bound per part; each weapon part fires while alive (control) and never
+  after it dies (both harnesses); the ripple (6 shells bow → mid → stern, mounts aimed with the cap shut first); the whole volley with the rack in TELEGRAPH and
+  the cap boundary; the fan; the cap over 60 s (2, then 3); the cooldown cuts (either order, once, a dead part untouched), the slots' factor and the broadside
+  cooldown; 30 s of worst-case fire with no pool dry; the jets and turn holds (0.31 / 0.29 boundary) and a telegraph dropping back; fairness; own fire static;
+  the `attacks` key per phase; rack / tube separation both orders, the shoot-down release, 60 s of alternation (parked, strafing, jinking; both harnesses)
+  and the claim lapsing within its grace; gate rule 1; the rocket
+  that does detonate on its own torpedo (real physics, 16×); the per-mount Assault view rule, ENTER and Open Space IDLE silence; the measured orbit firing.

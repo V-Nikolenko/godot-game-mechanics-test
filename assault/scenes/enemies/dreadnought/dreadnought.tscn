@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://global/boss/boss_phase_driver.gd" id="13_dn"]
 [ext_resource type="Script" path="res://global/boss/boss_phase.gd" id="14_dn"]
 [ext_resource type="Script" path="res://global/boss/boss_death_sequence.gd" id="15_dn"]
+[ext_resource type="Script" path="res://assault/scenes/enemies/defense_turret/turret_mount_slot.gd" id="16_dn"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/hull.png" id="art_hull"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/gun.png" id="art_gun"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/gun_wreck.png" id="art_gun_wreck"]
@@ -457,3 +458,70 @@ position = Vector2(0, -72)
 
 [node name="WakePoint" type="Marker2D" parent="Modules/EngineStarboard"]
 position = Vector2(0, -72)
+
+[node name="MountSlots" type="Node2D" parent="Modules/TorpedoTube"]
+
+[node name="Slot0" type="Marker2D" parent="Modules/TorpedoTube/MountSlots"]
+script = ExtResource("16_dn")
+variant = 10
+rest_bearing_deg = 90.0
+traverse_deg_override = 110.0
+pool_period_factor = 0.45
+
+[node name="MountSlots" type="Node2D" parent="Modules/MissileRack"]
+
+[node name="Slot0" type="Marker2D" parent="Modules/MissileRack/MountSlots"]
+script = ExtResource("16_dn")
+variant = 9
+rest_bearing_deg = 90.0
+pool_period_factor = 0.45
+
+[node name="MountSlots" type="Node2D" parent="Modules/BroadsidePort"]
+
+[node name="Bow" type="Marker2D" parent="Modules/BroadsidePort/MountSlots"]
+position = Vector2(0, 60)
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 0.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="Mid" type="Marker2D" parent="Modules/BroadsidePort/MountSlots"]
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 0.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="Stern" type="Marker2D" parent="Modules/BroadsidePort/MountSlots"]
+position = Vector2(0, -60)
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 0.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="MountSlots" type="Node2D" parent="Modules/BroadsideStarboard"]
+
+[node name="Bow" type="Marker2D" parent="Modules/BroadsideStarboard/MountSlots"]
+position = Vector2(0, 60)
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 180.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="Mid" type="Marker2D" parent="Modules/BroadsideStarboard/MountSlots"]
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 180.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="Stern" type="Marker2D" parent="Modules/BroadsideStarboard/MountSlots"]
+position = Vector2(0, -60)
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 180.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
