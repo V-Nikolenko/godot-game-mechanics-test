@@ -4770,3 +4770,10 @@ tasks depend on:
 - `test_dreadnought.gd` row 4 (the 0.2 s timed death) flushes one frame first: the previous test's freed worlds, each Dreadnought now with ≈ 113 pooled rounds,
   are deleted in the next frame, long enough to fire a 0.2 s timer. Hand-ticked weapon rows return rounds at `max_time` through the row's own live set,
   erased on each round's own `expired` (never a second `expired` on a relaunched pooled round).
+
+### Phase 12, built in t9 (Dreadnought engine wake) (2026-12-01)
+Built as plan §2.9 says; no departure later tasks depend on. For t10-t12: `DreadnoughtBrain._tick_wake()` runs after `_tick_weapons()` and before the bays; new
+public brain API `wakes_spawned()` / `wakes_skipped()`; `arena_snapshot()` = `[wake_enabled, wake_radius_factor, wake_life_factor]` (written in `on_boss_phase()`
+only); new flat config group `Wake` (`wake_spacing` 48, `wake_max_live` 40, `listing_wake_radius_factor` / `listing_wake_life_factor` 1.3). The `WakePoint` markers
+were already authored in the t6 scene. A skipped slot (no container, or the cap) is counted and its spacing is consumed, never retried. The wake is not read by
+the t12 density measure (it is a hazard, not a projectile). `arena` joined `BUILT_KEYS` in `test_dreadnought.gd`.

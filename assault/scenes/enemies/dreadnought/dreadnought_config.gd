@@ -144,3 +144,12 @@ extends ShipConfig
 ## Must be at least `assault_cruise_speed` / the end radius (0.75 rad/s; a config row).
 @export var assault_turn_rate: float = 0.9
 @export var assault_track_lookahead: float = 120.0
+
+@export_group("Wake")
+## The engine wake (plan §2.9, t9): each LIVE engine's `WakePoint` lays one `EngineWake` puff every this many px it travels while the hull is engaged ...
+@export var wake_spacing: float = 48.0
+## ... never more than this many of its own puffs alive at once (further ones are skipped and counted) ...
+@export var wake_max_live: int = 40
+## ... and a `listing` hull's surviving engine overburns: puff radius and life × these.
+@export var listing_wake_radius_factor: float = 1.3
+@export var listing_wake_life_factor: float = 1.3

@@ -1,6 +1,6 @@
 ## The Dreadnought's brain (docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md §2.6; Phase 12 t6 built this shell, task plan
 ## docs/plans/cmwxe0ee801cpqs2ygkhtpp09/3-plan.md). t7 adds the movement (the hunt on long arcs, jets, listing, crippled), t8 the weapons and the per-part gate's
-## own-ordnance separation, t9 the wake, t10 the ram, t11 the bays; each fills the hooks below without changing their names.
+## own-ordnance separation, t9 the wake (built), t10 the ram, t11 the bays; each fills the hooks below without changing their names.
 ##
 ## What the shell does: ticks the Dreadnought's `BossReinforcements` (held while not engaged), hears BOTH phase tracks through `on_boss_phase(track, phase_id)`
 ## (`&"hull"`: hunting -> critical; `&"engines"`: twin_engines -> listing -> crippled), keeps the per-part attack gate (`attack_gate_for()`: the cap counts
@@ -39,6 +39,9 @@ enum Phase { IDLE, NOTICING, RETURNING, ENTER, HUNT, LINE_UP, WIND_UP, CHARGE, R
 ## that way; STRAIGHT: hold the world heading captured on the request's first tick. HOLD reads it as the thruster target the same way.
 enum TurnRequest { NONE, PORT, STARBOARD, STRAIGHT }
 
+const WAKE_SCENE: PackedScene = preload("res://assault/scenes/hazards/engine_wake/engine_wake.tscn")
+const WAKE_POINT := ^"WakePoint"
+const ENGINES: Array[StringName] = [&"engine_port", &"engine_starboard"]
 const TRACK_HULL := &"hull"
 const TRACK_ENGINES := &"engines"
 const PHASE_CRITICAL := &"critical"
@@ -124,6 +127,18 @@ var _cooldown_factor: float = 1.0
 var _crippled_cut: bool = false
 var _critical_cut: bool = false
 
+## THE WAKE (t9, plan §2.9). `arena_snapshot()` fields, written in `on_boss_phase()` only: `crippled` turns the wake off, `listing` overburns the live engine.
+var _wake_enabled: bool = true
+var _wake_radius_factor: float = 1.0
+var _wake_life_factor: float = 1.0
+## Engine part id -> its `WakePoint`'s world position at the last wake tick, and the distance it has travelled since its last puff (px).
+var _wake_last: Dictionary = {}
+var _wake_travelled: Dictionary = {}
+## This ship's own puffs (spawned, not yet freed): `wake_max_live` counts these only.
+var _own_wakes: Array = []  # untyped: a freed puff must stay readable
+var _wakes_spawned: int = 0
+var _wakes_skipped: int = 0
+
 
 ## Hands the brain its host, its parts and its bays (called by the root in `_ready()`).
 func bind(host: Node2D, hull: ModularHull, reinforcements: BossReinforcements) -> void:
@@ -139,6 +154,7 @@ func tick(delta: float) -> void:
 	_tick_movement(delta)
 	_commanded_turn_rate = absf(before.angle_to(_heading)) / delta if delta > 0.0 else 0.0
 	_tick_weapons(delta)
+	_tick_wake()
 	if _reinforcements != null:
 		_reinforcements.tick(delta, is_engaged())
 
@@ -156,6 +172,7 @@ func on_boss_phase(track: StringName, phase_id: StringName) -> void:
 	elif track == TRACK_ENGINES and phase_id == PHASE_CRIPPLED:
 		_crippled_reached = true
 	_recompute_movement()
+	_recompute_arena()
 	_set_attacks(track, phase_id)
 
 
@@ -265,9 +282,18 @@ func attacks_snapshot() -> Array:
 	return [_cooldown_factor, attack_cap(), config.broadside_ripple_gap]
 
 
-## §25 `arena` (t9 fills it: the wake).
+## §25 `arena`: phase-driven fields only, `[wake_enabled, wake_radius_factor, wake_life_factor]` (written in `on_boss_phase()` only).
 func arena_snapshot() -> Array:
-	return []
+	return [_wake_enabled, _wake_radius_factor, _wake_life_factor]
+
+
+## Puffs laid so far, and the spacing slots skipped (no hazard container, or `wake_max_live` of its own puffs alive).
+func wakes_spawned() -> int:
+	return _wakes_spawned
+
+
+func wakes_skipped() -> int:
+	return _wakes_skipped
 
 
 func reinforcements() -> BossReinforcements:
@@ -434,6 +460,72 @@ func _live(record: Dictionary) -> int:
 
 static func _is_broadside(part_id: StringName) -> bool:
 	return part_id == BROADSIDE_PORT or part_id == BROADSIDE_STARBOARD
+
+
+# ── The engine wake (t9, plan §2.9) ──────────────────────────────────────────────────────────────
+
+## The arena fields from the phases heard so far: `crippled` has no wake, `listing` overburns the live engine's.
+func _recompute_arena() -> void:
+	var engines: StringName = _boss_phases.get(TRACK_ENGINES, &"")
+	_wake_enabled = engines != PHASE_CRIPPLED
+	var listing := engines == PHASE_LISTING
+	_wake_radius_factor = config.listing_wake_radius_factor if listing else 1.0
+	_wake_life_factor = config.listing_wake_life_factor if listing else 1.0
+
+
+## Engaged phases HUNT ... RECOVER only (never IDLE, NOTICING, RETURNING, ENTER or HOLD), each LIVE engine's `WakePoint` accumulates the distance it travels and lays
+## one `EngineWake` every `wake_spacing` px. A destroyed engine stops at once; leaving the wake phases drops the tracking, so a later HUNT starts a fresh spacing.
+func _tick_wake() -> void:
+	if _hull == null or not _wake_enabled or phase < Phase.HUNT or phase == Phase.HOLD:
+		_wake_last.clear()
+		_wake_travelled.clear()
+		return
+	for id in ENGINES:
+		var part := _hull.module(id)
+		var point: Node2D = part.get_node_or_null(WAKE_POINT) as Node2D if part != null else null
+		if point == null or part.is_destroyed():
+			_wake_last.erase(id)
+			_wake_travelled.erase(id)
+			continue
+		var at := point.global_position
+		var travelled: float = float(_wake_travelled.get(id, 0.0))
+		if _wake_last.has(id):
+			travelled += at.distance_to(_wake_last[id])
+		_wake_last[id] = at
+		while travelled >= config.wake_spacing:
+			travelled -= config.wake_spacing
+			_lay_wake(at)
+		_wake_travelled[id] = travelled
+
+
+## One puff at [param at], deferred into the hazard container (`spawn_into`); skipped, and counted, with no container or `wake_max_live` of its own alive.
+func _lay_wake(at: Vector2) -> void:
+	var container := Hazards.container(get_tree())
+	if container == null or _live_wakes() >= config.wake_max_live:
+		_wakes_skipped += 1
+		return
+	var puff := WAKE_SCENE.instantiate() as EngineWake
+	puff.set_owner_group(_owner_group())
+	puff.set_scale_factors(_wake_radius_factor, _wake_life_factor)
+	puff.spawn_into(container, at)
+	_own_wakes.append(puff)
+	_wakes_spawned += 1
+
+
+## Own puffs not yet freed (one waiting for its deferred attach counts).
+func _live_wakes() -> int:
+	var live: Array = []
+	for w: Variant in _own_wakes:
+		if is_instance_valid(w) and not w.is_queued_for_deletion():
+			live.append(w)
+	_own_wakes = live
+	return live.size()
+
+
+func _owner_group() -> StringName:
+	if _host != null and _host.has_method(&"owner_group"):
+		return _host.call(&"owner_group")
+	return &""
 
 
 # ── Movement (t7, plan §2.7) ─────────────────────────────────────────────────────────────────────

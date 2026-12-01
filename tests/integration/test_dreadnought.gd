@@ -31,9 +31,9 @@ const PARTS := [
 ]
 const SHIELDED := [&"core", &"engine_port", &"engine_starboard"]
 const BARE := [&"torpedo_tube", &"missile_rack", &"broadside_port", &"broadside_starboard", &"shield_generator"]
-## The §25 keys whose snapshot fields are built so far: t6 `visuals`, t7 `movement`, t8 `attacks` (t9 adds ARENA). `vulnerable` and `reinforcements` are constant
+## The §25 keys whose snapshot fields are built so far: t6 `visuals`, t7 `movement`, t8 `attacks`, t9 `arena`. `vulnerable` and `reinforcements` are constant
 ## (no phase changes them) and declared by no phase.
-const BUILT_KEYS := {Change.VISUALS: &"visuals", Change.MOVEMENT: &"movement", Change.ATTACKS: &"attacks"}
+const BUILT_KEYS := {Change.VISUALS: &"visuals", Change.MOVEMENT: &"movement", Change.ATTACKS: &"attacks", Change.ARENA: &"arena"}
 const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced
 
 var _roots: Array[Node] = []
@@ -593,7 +593,7 @@ func test_the_builder_the_brain_shell_and_the_fixture() -> void:
 	assert_false(brain.jets_active())
 	assert_eq(brain.movement_snapshot(), [1.0, 1.0, 1.0, 0.0, true, 0.0, false], "t7: the twin-engine movement fields")
 	assert_eq(brain.attacks_snapshot(), [1.0, 2, SHIPPED.broadside_ripple_gap], "t8: the shipped cooldown factor, cap and ripple gap")
-	assert_eq(brain.arena_snapshot(), [], "t9 fills it")
+	assert_eq(brain.arena_snapshot(), [true, 1.0, 1.0], "t9: the wake is on, unscaled")
 
 	var quiet := _spawn(h, {"pos": Vector2(640.0, -600.0)})
 	assert_eq([quiet.config.max_concurrent_attacks, quiet.config.critical_max_concurrent_attacks, quiet.config.escort_cap_open_space,

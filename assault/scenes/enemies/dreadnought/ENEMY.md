@@ -12,8 +12,9 @@ ram (t10), §2.11 bays (t11), §2.12 density (t12), §2.13 art (t13), §2.14 hub
 
 **Built so far:** t6 the shell (hull, parts, the generator's bubble, both phase tracks with their visual consequences, death, EMP, homing, the test fixture, every
 roster gate); t7 the movement (the Open Space hunt, jets, leash and return, engine loss, the Assault stadium; task plan `docs/plans/cmwxe0eec01ctqs2ydguzy9tj/3-plan.md`);
-t8 the weapons (broadsides, missile fan, torpedo tube, the per-part gate, the extreme-weapons cuts; task plan `docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md`).
-**Not yet:** wake (t9), ram (t10), bays and
+t8 the weapons (broadsides, missile fan, torpedo tube, the per-part gate, the extreme-weapons cuts; task plan `docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md`);
+t9 the engine wake (see *Engine wake*).
+**Not yet:** ram (t10), bays and
 interceptors (t11), its own art (t13: the sprites are Carrier / fortress placeholders), hub placement (t14).
 
 ---
@@ -49,7 +50,7 @@ inside the hull rectangle. HP comes from the config (written by the root over th
 | `EnginePort` | `engine_port` | ENGINE | (+56, −192) | 64 × 64 | 240 | yes |
 | `EngineStarboard` | `engine_starboard` | ENGINE | (−56, −192) | 64 × 64 | 240 | yes |
 
-Each engine has a `WakePoint` (`Marker2D`) at hull-local (±56, −264), outside the hull, for t9's puffs.
+Each engine has a `WakePoint` (`Marker2D`) at hull-local (±56, −264), outside the hull, for the engine wake (t9, see *Engine wake*).
 
 **The bubble** is one `ShieldSector` (`global/boss/shield_sector.gd`): generator `shield_generator`, protected core and both engines, from the config
 (`shield_capacity` 120, `shield_regen_delay` 3.0 s, `shield_regen_seconds` 4.0 s, `shield_reboot_seconds` 6.0 s, `shield_pad` 10 px over the part's half-diagonal).
@@ -90,7 +91,7 @@ Visuals (the shell's part):
 The brain's attack cap (`attack_cap()`): `max_concurrent_attacks` 2, `critical_max_concurrent_attacks` 3 once `critical` **or** `crippled` has been entered (a later
 entry on the other track never lowers it).
 
-**`phase_snapshot()`** (IDEAS §25 as a gate; phase-driven fields only): `movement` (t7, see *Movement*), `attacks` (t8, see *Weapons*), `arena` (`[]` until t9);
+**`phase_snapshot()`** (IDEAS §25 as a gate; phase-driven fields only): `movement` (t7, see *Movement*), `attacks` (t8, see *Weapons*), `arena` (t9, see *Engine wake*);
 `vulnerable` is always `[]` (no locks); `reinforcements` is `[activated bay ids, 0]` (constant); `visuals` is `[list smoke side, emergency lights mode,
 core light mode, critical overlay]` — the fields the handler set, never a live light.
 
@@ -216,6 +217,18 @@ root's `rocket_clear_radius()` (half the hull diagonal + 8 = 255 px, past every 
 its HurtBox (mask 96) never sees a part or the contact box, and its `ContactBlast` (256) is in no part's or the hull's hurtbox mask. The one own-on-own
 collision, a fan rocket on its own torpedo, is what gate rule 2 prevents.
 
+## Engine wake (t9, plan §2.9)
+
+Each live engine's `WakePoint` lays one `EngineWake` puff (`assault/scenes/hazards/engine_wake/`, [HAZARD.md](../../hazards/engine_wake/HAZARD.md)) every
+`wake_spacing` 48 px it travels, from `DreadnoughtBrain._tick_wake()`, in the engaged phases HUNT / LINE_UP / WIND_UP / CHARGE / RECOVER only (never IDLE, NOTICING,
+RETURNING, ENTER or HOLD; leaving them drops the spacing, so the next hunt starts afresh). A destroyed engine stops its own wake at once; `crippled` turns it
+off; `listing` overburns the survivor (`listing_wake_radius_factor` / `listing_wake_life_factor` 1.3: radius, damage radius and life). A puff takes the
+Dreadnought's owner group (`set_owner_group`: it burns the player and other enemies, never its own ships) and goes deferred into `Hazards.container()`; with
+no container, or `wake_max_live` 40 of its own puffs alive, the slot is skipped and counted (`wakes_skipped()`; `wakes_spawned()` counts the laid ones). The
+puffs live in world space (Assault: they stay put while the camera pans) and spawn behind the stern, outside the hull rectangle. `arena_snapshot()` =
+`[wake_enabled, wake_radius_factor, wake_life_factor]`, written in `on_boss_phase()` only (`listing` and `crippled` declare ARENA). The engine `Plume` sprite
+is t13's. Risk lever if the hazard count costs gate time: `wake_spacing` 48 → 64.
+
 ## Brain (`DreadnoughtBrain`)
 
 `enum Phase { IDLE, NOTICING, RETURNING, ENTER, HUNT, LINE_UP, WIND_UP, CHARGE, RECOVER, HOLD }` (append-only; engaged = HUNT … HOLD). `phase` is a **field**
@@ -224,8 +237,8 @@ collision, a fan rocket on its own torpedo, is what gate rule 2 prevents.
 only rules 4–5), `committed_parts()`, `silence()`, `on_emp_started()`, `is_engaged()`, `jets_active()`
 (true while the jets burn), `heading()` (the brain's heading once ticked, the rotation before), the three snapshot getters, `accepts_tow()` false; t7 adds `engaged_side()`, `stadium_centre_x()`, the static `turn_asym()` / `port_of()`, the `anchor_idle`
 field and the `turn_request` test seam (`TurnRequest { NONE, PORT, STARBOARD, STRAIGHT }`: a fixed full turn, or the heading held); t8 adds `wire_mounts()` (called once
-by the root after `build_mounts()`), `live_own_rockets()`, `live_own_torpedoes()`, `commanded_turn_rate()` and `cooldown_factor()`, and fills `attacks_snapshot()`.
-`tick()` runs the movement, then the weapons, then
+by the root after `build_mounts()`), `live_own_rockets()`, `live_own_torpedoes()`, `commanded_turn_rate()` and `cooldown_factor()`, and fills `attacks_snapshot()`; t9 adds `wakes_spawned()` / `wakes_skipped()` and fills `arena_snapshot()`.
+`tick()` runs the movement, then the weapons, then the wake, then
 the bays. It only requests (`request_velocity`, `face_toward`); it never writes velocity or rotation (a mount writes only its own rotation).
 
 ## Placeholder art (t13 replaces it)
@@ -249,6 +262,9 @@ lights `space_fortress/thruster.png`; overlay `space_fortress/critical_overlay.p
   part, a layer-1 Dreadnought still passes it) and the layer-1 boundary body — the fortress file's mirror.
 - Roster / invariant gates: contact damage, contact-hitbox geometry, hurtbox geometry, base enemy, config isolation, boss phase rules (two drivers), explosion
   placement, plus every automatic sweep.
+- `tests/integration/test_dreadnought_wake.gd` (t9, both harnesses, hand-ticked, bare): puffs every 48 px behind each live engine on its own trail, none inside
+  the hull rectangle, none in IDLE / RETURNING / ENTER / HOLD, `listing` one engine's worth at radius, damage radius and life × 1.3, `crippled` none, no container
+  -> none and no error (skips counted), the owner group exempt and the player burned for 5, the hull losing no HP, the `wake_max_live` cap, the `arena` snapshot.
 - `tests/integration/test_dreadnought_weapons.gd` (t8): the eight mounts as built and bound per part; each weapon part fires while alive (control) and never
   after it dies (both harnesses); the ripple (6 shells bow → mid → stern, mounts aimed with the cap shut first); the whole volley with the rack in TELEGRAPH and
   the cap boundary; the fan; the cap over 60 s (2, then 3); the cooldown cuts (either order, once, a dead part untouched), the slots' factor and the broadside
