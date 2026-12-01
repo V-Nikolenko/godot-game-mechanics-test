@@ -779,6 +779,8 @@ dropped on the next read, and the remaining roles are reassigned" to `tests/unit
 
 **Phase 12 t11 (Dreadnought bays) — cost.** Allotment 1.0 s; added `test_dreadnought_reinforcements.gd` (11 test functions, 330 asserts, hand-ticked at 1/60 s except the one real-physics Assault fire row at 16×): the file alone reports GUT `Time` 1.08 s, about 0.4 s of it per-file start-up. Full gate (`verify.sh`, one run): 3287 tests, GUT `Time` 214.774 s (218.372 s at the t10 close; run noise is larger than the file's cost); LEAK CHECK PASS.
 
+**Phase 12 t12 (Dreadnought density) — cost.** Allotment 2.5 s; added `test_dreadnought_density.gd` (1 test function, 144 asserts: 6 states × 5 positions × 660 hand ticks of the real, loud boss at 1/60 s; no real physics): the file alone reports GUT `Time` 2.73 s, about 0.4 s of it per-file start-up. Full gate (`verify.sh`, one run): 3288 tests, GUT `Time` 222.227 s (214.774 s at the t11 close; run-to-run noise on this machine is several seconds, so this is not a two-run mean). Density bounds all met with no lever (worst mean 3.30 /s, worst peak 11 per 2 s).
+
 **Rule 4: the proof.** (a) Printed figures: the whole suite's 540 `gut.p` lines on the HEAD copy twice and on the rule-4 tree once (8× clocks): the two HEAD runs
 differ on 41 real-clock lines; the rule-4 tree differs from both on 9 more, all real-clock replay rows (a WaveManager spawn shifted by an idle frame: bomber budget
 replay 4.83 → 4.78 s, the fire-density shot counts 110 → 105 / 126 → 123 with the peaks unchanged, the lit heavy / carrier replays' spawn times by 0.02 – 0.04 s),

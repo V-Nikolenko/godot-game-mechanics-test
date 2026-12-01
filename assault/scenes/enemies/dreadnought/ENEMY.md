@@ -273,6 +273,18 @@ Escorts sit in `<name>Escorts`, in the owner group (the wake never burns them), 
 `enemy_spawned_orphan`). The measured first round of a launched Assault pair needs no `config_overrides` (inside the 3 s rule). Gate:
 `tests/integration/test_dreadnought_reinforcements.gd`.
 
+## Measured Assault density (t12, plan §2.12)
+
+`tests/integration/test_dreadnought_density.gd` (Assault harness only, the Ph11 method): the real, loud boss (escort caps 0) hand-ticked at 1/60 s over the stadium from
+the upper leg, the player 250 px below the lower leg at five positions (below centre, left, right, under each leg end), 1 s settle + 10 s counted, in six states reached
+through `kill_part` / `ladder` (`hunting`, `listing` port-dead and starboard-dead, `crippled`, `critical`, `critical` + `crippled`). Every mount's `round_fired` is a launch;
+each round is returned to its pool at once, so a pool that reports empty is a real failure. Frozen Ph11 bounds, none widened: mean ≤ 13.3 /s, peak ≤ 30 per half-open 2 s
+window, committed WEAPON parts ≤ 2 (3 in `critical` / `crippled`) on every tick. **No lever was needed** (`broadside_cooldown_seconds`, `fan_count`,
+`crippled_cooldown_factor` are as shipped). Measured worst figures (mean over a 10 s window, peak per 2 s): hunting 1.10 /s (6), listing 1.10 (9), crippled 2.80 (11),
+critical 1.10 (6), critical + crippled 3.30 /s (11). The plan's sanity figures (≈ 2.2 /s hunting, ≈ 4 /s critical + crippled) are the continuous-fire case; in the loop the
+40° broadside arcs are open only in the leg windows and the hull's turns hold them, so a 10 s window sees one volley and one fan (a 60 s diagnostic run of the hunting
+loop gives 1.37 /s over all four weapons: rack every 6.5 s, one broadside volley per ≈ 23 s, the tube three times). All margins are ≥ 3× on the peak, ≥ 4× on the mean.
+
 ## Brain (`DreadnoughtBrain`)
 
 `enum Phase { IDLE, NOTICING, RETURNING, ENTER, HUNT, LINE_UP, WIND_UP, CHARGE, RECOVER, HOLD }` (append-only; engaged = HUNT … HOLD). `phase` is a **field**
@@ -303,6 +315,7 @@ lights `space_fortress/thruster.png`; overlay `space_fortress/critical_overlay.p
   switch, the forced listing side, jets, lose / leash / `start_engaged`, the Assault ENTER and two stadium laps (bands, alternating sides, hull corners in the
   projectile rect), the listing loop shift and the isolated end-turn overshoot (with a control), config invariants.
 - `tests/integration/test_dreadnought_ram.gd` (t10): the cycle in order, the freeze, the nose within 1° on every CHARGE tick and the overshoot, contact damage 25 / 35, no ram without an engine or before `critical`, the LINE_UP rates per side against the config formula, the six Assault dive positions inside the projectile rect, the fairness inequality, own fire (rocket-free cycle, the charge overtaking its torpedo), the §25 `ram_enabled` row, the cap and the abort.
+- `tests/integration/test_dreadnought_density.gd` (t12): the measured Assault density in six phase states × five player positions against the frozen Ph11 bounds (see *Measured Assault density*).
 - `tests/integration/test_dreadnought_incoming_damage_paths.gd`: homing rocket, warhead, asteroid (refused and on a bare part), mining laser (not blocked, burns a
   part, a layer-1 Dreadnought still passes it) and the layer-1 boundary body — the fortress file's mirror.
 - Roster / invariant gates: contact damage, contact-hitbox geometry, hurtbox geometry, base enemy, config isolation, boss phase rules (two drivers), explosion
