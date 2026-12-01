@@ -15,7 +15,7 @@ roster gate); t7 the movement (the Open Space hunt, jets, leash and return, engi
 t8 the weapons (broadsides, missile fan, torpedo tube, the per-part gate, the extreme-weapons cuts; task plan `docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md`);
 t9 the engine wake (see *Engine wake*); t10 the critical ram; t11 the breach bays (see *Interceptors from a wrecked weapon*).
 t14 the hub placement (see *Hub placement*).
-t13 the art (see *Art*).
+t13 the art (see *Art*); t15 the docs and the checklist (see *Design checklist*).
 
 ---
 
@@ -329,6 +329,28 @@ hurtbox and the hull's sockets are exact.
   `chunk_generator.png`, `chunk_engine.png`.
 - Gate `tests/integration/test_dreadnought_sprites.gd`; the transparency sweep covers the scene's textures too.
 
+## Design checklist (IDEAS §43, t15)
+
+| Question | Answer |
+|---|---|
+| Silhouette | a 208 × 448 tapered armoured slab with a bow tube, a rack, two long broadside flanks, a stern engine pair with plumes; each wrecked part leaves a smaller charred stump, so the outline shrinks as it is dismantled |
+| Preferred distance | a 700 px loiter circle (band 700 ± 150), one broadside abeam; weapons reach 900 (1100 for the torpedo) |
+| Movement signature | long arcs: it closes on a curve and orbits, never tracks head-on; 120 px/s at 0.35 rad/s (a 420 px/s player out-circles it); one engine lists it (lopsided radii ≈ 200 / 640 px), none stops it |
+| How it attacks | six-shell rippling broadsides, a 5-rocket missile fan, a slow torpedo, a burning wake, and a ram when critical |
+| Player behind it | the jets (turn rates × 2.5 for 1.5 s) swing the stern round; the stern is otherwise the engines' wake |
+| Player boosts away | it cannot catch a boost; beyond `lose_radius` 1800 for 4 s, or past the 1400 px leash, it returns home and goes cold |
+| Fights off-screen | in Open Space yes (no camera maths); in Assault every mount is silent while its own pivot is outside the view |
+| Retreat / reposition | the leash return in Open Space; the jets and the side switch (at most one per 6 s) reposition it; no retreat in Assault |
+| Distinct telegraphs | the mount charge glows, the torpedo's 1.0 s lock light, the ram's `RamLane` plus the engines' CHARGING light, the core blink in `critical`, the strobe in `crippled` |
+| Destroying it changes the encounter | yes, per part: a weapon silences its attack and launches interceptors, an engine changes the path, the generator drops the bubble, the core ends it |
+| Open Space without camera | yes: world space only, the hub's draw 22 |
+| Assault with movement constrained | a stadium loop in the resting view, no budget, no exit, a ram with an `edge_limit`; not placed in a level (Ph15), with the known limits above |
+| Sprite shows state | CHARGING / COMMIT part lights, list smoke on the dead side, emergency strobe, critical cracks, wreck stumps and chunks |
+| Armour / shields / weak points | an armoured hull (refuses all damage), a generator bubble on the core and engines, no locks and no weak-point prompt |
+| Works alone | yes (a boss) |
+| Better combined | the escorts it launches; in the hub a chase can drag it into a neighbour's fight (Ph13 / Ph14 own encounters) |
+| Deterministic tests | yes: seeded fixture, hand-ticked rows in both harnesses; **no play-testing was done**, every number marked *judgement* in the plan is a starting value |
+
 ## Tests
 
 - `tests/helpers/dreadnought_fixture.gd`: `spawn(h, opts)` (seeded, `start_engaged`, physics off unless `physics: true`; `quiet` by default — attack caps 0,
@@ -341,7 +363,6 @@ hurtbox and the hull's sockets are exact.
   switch, the forced listing side, jets, lose / leash / `start_engaged`, the Assault ENTER and two stadium laps (bands, alternating sides, hull corners in the
   projectile rect), the listing loop shift and the isolated end-turn overshoot (with a control), config invariants.
 - `tests/integration/test_dreadnought_ram.gd` (t10): the cycle in order, the freeze, the nose within 1° on every CHARGE tick and the overshoot, contact damage 25 / 35, no ram without an engine or before `critical`, the LINE_UP rates per side against the config formula, the six Assault dive positions inside the projectile rect, the fairness inequality, own fire (rocket-free cycle, the charge overtaking its torpedo), the §25 `ram_enabled` row, the cap and the abort.
-- `tests/integration/test_dreadnought_sprites.gd` (t13): every file's size / corners / opacity, the hull's empty sockets, hull and parts wired at scale 1 at hurtbox size, each part's smaller stump, plumes (children of the engines, freed with a wrecked engine), the smoke and overlay by phase, one deferred chunk per destroyed part (none for the core or while dying, harmless, self-freeing), no Carrier / fortress art left.
 - `tests/integration/test_dreadnought_sprites.gd` (t13): every file's size / corners / opacity, the hull's empty sockets, hull and parts wired at scale 1 at hurtbox size, each part's smaller stump, plumes (children of the engines, freed with a wrecked engine), the smoke and overlay by phase, one deferred chunk per destroyed part (none for the core or while dying, harmless, self-freeing), no Carrier / fortress art left.
 - `tests/integration/test_dreadnought_density.gd` (t12): the measured Assault density in six phase states × five player positions against the frozen Ph11 bounds (see *Measured Assault density*).
 - `tests/integration/test_dreadnought_incoming_damage_paths.gd`: homing rocket, warhead, asteroid (refused and on a bare part), mining laser (not blocked, burns a

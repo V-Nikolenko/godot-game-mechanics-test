@@ -720,11 +720,8 @@ hull). Pinned by `tests/integration/test_boss_death_sequence.gd`, `test_fortress
 player chooses the order: torpedo tube, missile rack and two broadsides (WEAPON), a shield generator whose one `ShieldSector` bubbles the core and both
 engines, the core (**its death is the Dreadnought's**) and two engines. The fortress's armour, laser, death and EMP rules carry over unchanged. Because
 the order is free it runs **two ordinary `BossPhaseDriver`s** on one host: `PhaseDriver` (hull: `hunting` → `critical` at core ≤ 35 %) and `EngineDriver`
-(engines: `twin_engines` → `listing` → `crippled`), each entry forwarded to `DreadnoughtBrain.on_boss_phase(track, phase_id)`. Phase 12 t6 built the shell
-and `tests/helpers/dreadnought_fixture.gd`, t7 the movement (`DreadnoughtBrain` keeps its own heading and turns it at per-side rates: the Open Space hunt
-round a 700 px loiter orbit with jets and a leash, engine loss as a path property, the Assault stadium loop; no weapons, wake, ram or bays yet; placeholder art); spawn with `b.dreadnought()` (not placed in a
-level). Behaviour, numbers and gates: [`dreadnought/ENEMY.md`](../../../assault/scenes/enemies/dreadnought/ENEMY.md); pinned by `test_dreadnought.gd`,
-`test_dreadnought_movement.gd` and `test_dreadnought_incoming_damage_paths.gd`.
+(engines: `twin_engines` → `listing` → `crippled`), each entry forwarded to `DreadnoughtBrain.on_boss_phase(track, phase_id)`. Built in tasks: t6 the shell and `tests/helpers/dreadnought_fixture.gd`; t7 the movement (`DreadnoughtBrain` keeps its own heading and turns it at per-side rates: the Open Space hunt round a 700 px loiter orbit with jets and a leash, engine loss as a path property, the Assault stadium loop); t8 the weapons (rippling six-shell broadsides, the `MISSILE_FAN` rack, the `TORPEDO_TUBE`, the per-part gate with own-ordnance turn-taking); t9 the `EngineWake` hazard behind each live engine; t10 the critical ram (`RamLane`); t11 two Gatling Interceptors bursting from each wrecked weapon (`ON_OWN_DESTROYED` bays); t12 the measured Assault density; t13 hand-drawn modular art with wreck stumps and visual `DreadnoughtChunk`s; t14 hub draw 22 (far south-west). Spawn with `b.dreadnought()`; **not placed in a level** (Phase 15), and nothing was play-tested. Behaviour, numbers and gates: [`dreadnought/ENEMY.md`](../../../assault/scenes/enemies/dreadnought/ENEMY.md); pinned by `test_dreadnought.gd`,
+`test_dreadnought_movement.gd`, `_weapons`, `_wake`, `_ram`, `_reinforcements`, `_density`, `_sprites` and `test_dreadnought_incoming_damage_paths.gd`.
 
 **`LevelSection.enemies_cleared_timeout`** is the safety net for `ENEMIES_CLEARED`: seconds to
 wait for `enemy_container` to empty before giving up. It defaults to `10.0` — the constant it

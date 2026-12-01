@@ -785,6 +785,8 @@ dropped on the next read, and the remaining roles are reassigned" to `tests/unit
 
 **Phase 12 t14 (Dreadnought hub placement) — cost.** Allotment 0.5 s; 3 new rows and the moved counts in `test_sector_hub_patrol.gd` (the file alone: GUT `Time` 2.44 s, 75 tests); the one extra hub spawn per row is the cost.
 
+**Phase 12 close (t15, docs only).** No code or test changed; one `verify.sh` run: 3308 tests, GUT `Time` 222.285 s (t1's mean 211.08 s + the phase's tasks ≈ +11 s, against the 18.4 s allotment and the 237 s escalation line; one run, not a two-run mean), GATE PASS. Rule 4 (a bit-identical, differentially proven production speed-up) is how the room was bought.
+
 **Rule 4: the proof.** (a) Printed figures: the whole suite's 540 `gut.p` lines on the HEAD copy twice and on the rule-4 tree once (8× clocks): the two HEAD runs
 differ on 41 real-clock lines; the rule-4 tree differs from both on 9 more, all real-clock replay rows (a WaveManager spawn shifted by an idle frame: bomber budget
 replay 4.83 → 4.78 s, the fire-density shot counts 110 → 105 / 126 → 123 with the peaks unchanged, the lit heavy / carrier replays' spawn times by 0.02 – 0.04 s),

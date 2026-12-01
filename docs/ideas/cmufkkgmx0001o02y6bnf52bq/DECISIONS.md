@@ -4790,3 +4790,27 @@ Built as plan §2.14 says, no deviations: draw 22 on a 4800 ring at 135° (about
 - **A wrecked engine frees its `Plume`** (the plan said the plume "dies with the engine"; a wreck stays in the tree, so `Dreadnought._on_part_destroyed` queue-frees it). No chunk for the core (its death is the boss's: `_dying` is already true when the signal reaches the handler).
 - **`EmergencyLights` keep the fortress `thruster.png`** (nothing in the plan asked for new art there). `ListSmoke` children lost their 180° rotation: the smoke art is drawn trailing away from the bow.
 - Geometry untouched: no shape, part position or `HomingPoint` changed; the only new nodes are the two `Plume`s. Docs close in t15.
+
+## Phase 12 - as built (2026-12-01)
+
+Epic `cmug256tc003lm52wbdoxucrr`; dossier `docs/epics-done/cmug256tc003lm52wbdoxucrr/`. **Nothing in this phase was play-tested**: every behaviour is verified by hand-ticked, measured and real-physics GUT rows in both harnesses, and every number the plan marks *judgement* is an untested starting value.
+
+**What was built.** The Dreadnought (`assault/scenes/enemies/dreadnought/`): an armoured 208 × 448 hull over eight parts, all vulnerable from the start (free order, no locks), two phase tracks on one host (hull `hunting` → `critical`, engines `twin_engines` → `listing` → `crippled`); an Open Space hunt on long arcs round a 700 px loiter circle with jets, a leash and a lose rule, engine loss as a *path* property, an Assault stadium loop; rippling six-shell broadsides, a 5-rocket missile fan and a torpedo behind a per-part gate with own-ordnance turn-taking; an engine-wake hazard; a critical ram with a lane; two Gatling Interceptors from each wrecked weapon; hand-drawn modular art with wreck stumps and visual chunks; hub draw 22. Shared pieces: `ReinforcementBay.Trigger.ON_OWN_DESTROYED`, `MISSILE_FAN` (9), `TORPEDO_TUBE` (10), `EnemyOrdnanceScenes.ENERGY_TORPEDO`, `EngineWake`, `HazardField.damage_exempt_group` / `Hazards.pulse_damage(..., exempt_group)`, and the gate room of t1 (rule 4).
+
+**Deviations from the plan (all in the per-task notes above).**
+- `DreadnoughtBrain.phase` is a field, not the planned `phase()` method (t6).
+- Gate rule 2 gained turn-taking (`ordnance_turn_grace` 1.0 s) so the rack and the tube alternate instead of one starving the other (t8).
+- `ram_line_up_cap` 5.5 → 6.5 s; the charge's `edge_limit` tests the hull's bounding circle, not the oriented corners; Assault RECOVER turns before it moves; the boost is a whole number of ticks (t10).
+- The listing overshoot row asserts the crab-on literal and isolates the turn asymmetry with `one_engine_drift` 0 (t7).
+- The detach chunk draws from its own rng seeded `rng_seed ^ CHUNK_SEED_SALT`, not the brain's (t13); a wrecked engine frees its `Plume`.
+- `EnemyMover.constraint_mode` is AUTO (the plan's shell copy of the fortress's NONE was corrected in t7); `EmergencyLights` keep the fortress `thruster.png`.
+- **Bay convention changed (owner choice 2):** a bay with `ON_OWN_DESTROYED` outlives its part's death by one door cycle; every other trigger still dies with its part.
+
+**Owner choices as built.** 4: no level placement (Ph15); 8: gate room by rule 4 (−13.74 s, GUT ≈ 222 s at the close against the 240 s ceiling); the hub ring stayed 4800 with no lever used; the density levers (`broadside_cooldown_seconds`, `fan_count`, `crippled_cooldown_factor`) were not needed (worst mean 3.3 /s against 13.3, worst peak 11 against 30).
+
+**Known limits and gaps left for later phases.**
+- **Ph15:** the Assault stadium is world-anchored: with a low player the camera pans down and the upper leg leaves the view (mounts then hold fire, roughly half the loop is a quiet climb); it fits the resting view only for a spawn centre x ≈ 440–840. No `ENEMIES_CLEARED` placement (the rack and tube pools persist, a third allowlisted exception to decide then).
+- **Ph13 / Ph14:** a chase can drag the hub Dreadnought into a neighbour's fight (anchors ≈ 2596 px apart, its reach 2500 px); intended and unowned until encounters exist.
+- **Ph17:** no boss or part HUD, per-part score or audio; the §43 checklist is answered in `dreadnought/ENEMY.md`, audit is theirs.
+- **Ph18 / Ph19:** enemy beams and rings do not damage parts, wrecks do not block LOS, no capital wreck (`wreck_chance` 0), the chunk is visual only, EMP does not drop the bubble.
+- **Follow-ups:** a permanent `SquadController` row for a member joined outside the tree then freed (t1); `ListSmoke`, `EmergencyLights` and the 16 × 16 chunk art were judged on stills, never in motion.

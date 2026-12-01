@@ -565,11 +565,10 @@ level cannot continue until the fortress is destroyed, and it patrols its own co
 [`space_fortress/ENEMY.md`](../../assault/scenes/enemies/space_fortress/ENEMY.md). It replaced the legacy two-phase **space station**
 mini-boss, retired with its tests in Phase 11 t11 (history: `docs/epics-done/station-mini-boss/`).
 
-A second boss entity is being built in Phase 12: `assault/scenes/enemies/dreadnought/` — the **Dreadnought**, a hunting boss with an armoured
+A second boss entity is Phase 12's: `assault/scenes/enemies/dreadnought/` — the **Dreadnought**, a hunting boss with an armoured
 208 × 448 hull over eight parts that are all vulnerable from the start (the player picks the order), a generator bubble on core and engines, and
 **two** phase tracks on one host (`PhaseDriver` hull `hunting` → `critical`, `EngineDriver` engines `twin_engines` → `listing` → `crippled`). Not
-placed yet; t6 built the shell, t7 the movement (an Open Space hunt on long arcs round a 700 px loiter orbit, a listing hull with one engine, a dead stop
-with none, an Assault stadium loop). See [`dreadnought/ENEMY.md`](../../assault/scenes/enemies/dreadnought/ENEMY.md).
+placed in a level (Phase 15); it hunts on long arcs (engine loss changes the path), fires broadsides, a missile fan and a torpedo (each silenced by its part's death), lays an engine-wake hazard, rams when critical, bursts interceptors from wrecked weapons, has hand-drawn modular art and patrols the Open Space hub (draw 22). Nothing in it was play-tested. See [`dreadnought/ENEMY.md`](../../assault/scenes/enemies/dreadnought/ENEMY.md).
 
 Its shared machinery lives in `global/boss/` so later bosses reuse it: `BossPhase` / `BossPhaseDriver` (the phase ladder and its "every
 phase changes two things" rule), `ShieldSector`, `ReinforcementBay` / `BossReinforcements` / `EscortContainer` (escorts launch from
