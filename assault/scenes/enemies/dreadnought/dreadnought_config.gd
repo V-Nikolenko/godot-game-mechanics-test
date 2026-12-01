@@ -79,8 +79,39 @@ extends ShipConfig
 @export var escort_boost_seconds: float = 0.4
 
 @export_group("Ram")
-## Seconds after `critical` before the first ram may line up (t10 reads it).
+## The critical ram (plan §2.10, t10), enabled in `critical` with at least one engine. Seconds after `critical` before the first ram may line up ...
 @export var ram_first_delay: float = 2.0
+## ... after a completed cycle (s), and after an aborted LINE_UP (s; an abort does not charge the cooldown).
+@export var ram_cooldown: float = 8.0
+@export var ram_retry_delay: float = 2.0
+## LINE_UP: the nose turns onto the aim at the side rates x `jets_turn_factor`, at speed x `ram_line_up_speed_factor`, and the wind-up starts on the first tick it is
+## within `ram_aim_tolerance_deg` of it. Not aimed after `ram_line_up_cap` s: abort (never a crooked charge). The cap is sized by a config row:
+## >= (PI / 2) / (the slowest LINE_UP rate) + 0.25 in each mode.
+@export var ram_line_up_speed_factor: float = 0.5
+@export var ram_aim_tolerance_deg: float = 8.0
+@export var ram_line_up_cap: float = 6.5
+## The aim point leads the player by `clamped_lead_time(distance, ram_speed, ram_lead_min, ram_lead_max)` s.
+@export var ram_lead_min: float = 0.15
+@export var ram_lead_max: float = 0.6
+## WIND_UP: speed x `ram_wind_up_speed_factor`, a lane drawn from the bow; the heading keeps turning onto the aim for the first `ram_track_fraction` of it, then
+## the line freezes (`charge_dir` = the heading at that tick). Fairness row: wind_up x (1 - track_fraction) >= (104 + the player's hurt radius) / its
+## `cruise_speed()` + 0.25.
+@export var ram_wind_up_seconds: float = 1.2
+@export var ram_track_fraction: float = 0.4
+@export var ram_wind_up_speed_factor: float = 0.3
+## CHARGE: a `mover.boost` of `ram_speed` px/s for the charge length `min(distance + overshoot, ram_speed x ram_max_time, edge_limit)`; contact damage `ram_damage`
+## during it only (the touch is `collision_damage`). Assault: `assault_ram_overshoot`, the charge direction within `assault_ram_max_from_vertical` degrees of
+## straight down, the hull kept `assault_ram_edge_margin` px inside `EnemyWorld.projectile_world_rect()`.
+@export var ram_speed: float = 560.0
+@export var ram_overshoot: float = 300.0
+@export var ram_max_time: float = 2.0
+@export var ram_damage: int = 35
+@export var assault_ram_overshoot: float = 150.0
+@export var assault_ram_max_from_vertical: float = 50.0
+@export var assault_ram_edge_margin: float = 16.0
+## RECOVER: the punish window, speed x `ram_recover_speed_factor`, a wide turn back to the hunt.
+@export var ram_recover_seconds: float = 2.0
+@export var ram_recover_speed_factor: float = 0.5
 
 @export_group("Movement")
 ## Open Space hunt (plan §2.7.1, t7). The nose always leads: the brain turns one heading at these rates and flies along it (a ship, not an orbit anchor).

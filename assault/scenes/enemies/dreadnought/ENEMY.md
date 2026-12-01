@@ -229,6 +229,38 @@ puffs live in world space (Assault: they stay put while the camera pans) and spa
 `[wake_enabled, wake_radius_factor, wake_life_factor]`, written in `on_boss_phase()` only (`listing` and `crippled` declare ARENA). The engine `Plume` sprite
 is t13's. Risk lever if the hazard count costs gate time: `wake_spacing` 48 → 64.
 
+## The critical ram (t10, plan §2.10)
+
+In `critical` with at least one engine (`ram_enabled`, `movement_snapshot()[6]`, written on `critical` entry and cleared on `crippled`) the brain runs the Ram
+Corvette's cycle: HUNT → LINE_UP → WIND_UP → CHARGE → RECOVER → HUNT. Never in `crippled` (both engines gone: HOLD, the cycle is cancelled at once).
+
+- **Start:** `ram_first_delay` 2.0 s after `critical` entry, `ram_cooldown` 8.0 s after a completed cycle, `ram_retry_delay` 2.0 s after an abort, **and** no own fan
+  rocket live and the rack not mid-charge (a rocket must never fly into the charging hull's path; gate rule 1 refuses the rack from LINE_UP to the end of CHARGE).
+- **LINE_UP:** the heading turns toward the aim (the player at `Steering.clamped_lead_time`, Assault clamped within `assault_ram_max_from_vertical` 50° of down) at the
+  **side rates × `jets_turn_factor` 2.5** (`listing`: ω_dead = rate + bias, ω_live = rate × `one_engine_live_turn` − bias, folded in, no separate bias turn), at speed
+  × `ram_line_up_speed_factor` 0.5. `jets_active()` reads true through it (the broadsides hold), without touching the HUNT jets' cooldown. It ends on the first tick
+  the nose is within `ram_aim_tolerance_deg` 8° of the aim. **`ram_line_up_cap` 6.5 s:** still not aimed → back to HUNT, `ram_aborts()` +1, no lane, no boost, damage
+  unchanged, retry after `ram_retry_delay` (the cooldown is not charged). The cap is 6.5, not the plan's 5.5: the hull crawls at half speed while it turns, so the
+  player abeam on a listing hull's *live* side needs 5.68 s measured (the plan sized it from the turn alone, 5.03 s); that long turn is still the way to deny the ram.
+- **WIND_UP** 1.2 s, speed × 0.3: a `RamLane` (`ram_lane.gd`, a child of the hull: a code-drawn rectangle the hull's 208 px beam wide, from the bow along the nose,
+  `charge_length` long) and the engines' lights CHARGING. For the first `ram_track_fraction` 0.4 the heading keeps turning onto the aim; then the line **freezes**:
+  `charge_dir` = the heading at that tick (Assault: clamped into the dive cone, the heading snaps onto it, ≤ 8°), `charge_point` = the aim's projection onto the line.
+  Moving the player afterwards changes nothing. The charge always runs along the nose; it never follows an aim the nose is not on.
+- **CHARGE:** `mover.boost(charge_dir, ram_speed 560, …)` to a fixed end point `freeze position + charge_dir × charge_length`, `charge_length` = min(distance +
+  `ram_overshoot` 300 (Assault `assault_ram_overshoot` 150), `ram_speed × ram_max_time` 2.0, Assault `edge_limit`); the boost is a whole number of ticks, so the
+  bow never passes the limit by a tick of travel. The brain holds the heading (`face_toward` along `charge_dir`): on every CHARGE tick the nose is within 1° of
+  `charge_dir`. Engines' lights COMMIT; **`contact_hit_box.damage` is `ram_damage` 35 during CHARGE only**, restored to `collision_damage` 25 on exit, EMP, death and HOLD.
+  The per-part gate opens nothing in WIND_UP / CHARGE.
+- **Assault edge limit:** `edge_limit()` stops the charge so the hull stays `assault_ram_edge_margin` 16 px inside `EnemyWorld.projectile_world_rect()`. It tests the hull's
+  **bounding circle** (half-diagonal 247 px), not the corners of the oriented rectangle: RECOVER turns the hull in place and the corners swing out to 247 px (a
+  straight-down hull is 224), which the plain 16 px corner margin let out of the rect by 3.5 px. In Assault RECOVER also turns before it moves (speed × the cosine of
+  the angle to the pursuit direction, never negative), so the swing happens where the charge stopped.
+- **RECOVER** `ram_recover_seconds` 2.0, speed × 0.5, the ordinary hunt guidance: the punish window. An EMP or the death cancels the cycle (`on_emp_started()`,
+  `silence()`); losing one engine mid-cycle keeps it.
+- API: `ram_aborts()`, `ram_charges()`, `ram_ready_in()`, `charge_dir()`, `charge_point()`, `charge_length()`, `edge_limit()`, `ram_aim_point()`,
+  `ram_line_frozen()`, `ram_lane()`. Fairness: the frozen lane (`wind_up × (1 − track_fraction)` = 0.72 s) outlasts (104 + the player's hurt radius) / its
+  `cruise_speed()` + 0.25 s for both player scenes. The ram's own torpedo is overtaken by the charge and hurts nothing (real-physics row).
+
 ## Brain (`DreadnoughtBrain`)
 
 `enum Phase { IDLE, NOTICING, RETURNING, ENTER, HUNT, LINE_UP, WIND_UP, CHARGE, RECOVER, HOLD }` (append-only; engaged = HUNT … HOLD). `phase` is a **field**
@@ -237,7 +269,7 @@ is t13's. Risk lever if the hazard count costs gate time: `wake_spacing` 48 → 
 only rules 4–5), `committed_parts()`, `silence()`, `on_emp_started()`, `is_engaged()`, `jets_active()`
 (true while the jets burn), `heading()` (the brain's heading once ticked, the rotation before), the three snapshot getters, `accepts_tow()` false; t7 adds `engaged_side()`, `stadium_centre_x()`, the static `turn_asym()` / `port_of()`, the `anchor_idle`
 field and the `turn_request` test seam (`TurnRequest { NONE, PORT, STARBOARD, STRAIGHT }`: a fixed full turn, or the heading held); t8 adds `wire_mounts()` (called once
-by the root after `build_mounts()`), `live_own_rockets()`, `live_own_torpedoes()`, `commanded_turn_rate()` and `cooldown_factor()`, and fills `attacks_snapshot()`; t9 adds `wakes_spawned()` / `wakes_skipped()` and fills `arena_snapshot()`.
+by the root after `build_mounts()`), `live_own_rockets()`, `live_own_torpedoes()`, `commanded_turn_rate()` and `cooldown_factor()`, and fills `attacks_snapshot()`; t9 adds `wakes_spawned()` / `wakes_skipped()` and fills `arena_snapshot()`; t10 adds the ram cycle (LINE_UP … RECOVER, the API under *The critical ram*) and `jets_active()` also reads true through LINE_UP.
 `tick()` runs the movement, then the weapons, then the wake, then
 the bays. It only requests (`request_velocity`, `face_toward`); it never writes velocity or rotation (a mount writes only its own rotation).
 
@@ -258,6 +290,7 @@ lights `space_fortress/thruster.png`; overlay `space_fortress/critical_overlay.p
   crab, both dead sides), crippled HOLD and thrusters (× critical), the Open Space approach on a curve, the 700 ± 150 orbit with the broadside abeam, the side
   switch, the forced listing side, jets, lose / leash / `start_engaged`, the Assault ENTER and two stadium laps (bands, alternating sides, hull corners in the
   projectile rect), the listing loop shift and the isolated end-turn overshoot (with a control), config invariants.
+- `tests/integration/test_dreadnought_ram.gd` (t10): the cycle in order, the freeze, the nose within 1° on every CHARGE tick and the overshoot, contact damage 25 / 35, no ram without an engine or before `critical`, the LINE_UP rates per side against the config formula, the six Assault dive positions inside the projectile rect, the fairness inequality, own fire (rocket-free cycle, the charge overtaking its torpedo), the §25 `ram_enabled` row, the cap and the abort.
 - `tests/integration/test_dreadnought_incoming_damage_paths.gd`: homing rocket, warhead, asteroid (refused and on a bare part), mining laser (not blocked, burns a
   part, a layer-1 Dreadnought still passes it) and the layer-1 boundary body — the fortress file's mirror.
 - Roster / invariant gates: contact damage, contact-hitbox geometry, hurtbox geometry, base enemy, config isolation, boss phase rules (two drivers), explosion

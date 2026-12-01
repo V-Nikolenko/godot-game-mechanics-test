@@ -775,6 +775,8 @@ dropped on the next read, and the remaining roles are reassigned" to `tests/unit
 
 **Phase 12 t9 (Dreadnought engine wake) — cost.** Allotment 0.8 s; added `test_dreadnought_wake.gd` (11 test functions, 21 rows: both harnesses, bare spawns, hand-ticked at 1/60 s plus one frame await per row; ≈ 0.7 s the file alone) and `arena` in `test_dreadnought.gd`'s `BUILT_KEYS`. Full gate GUT `Time` 217.557 s (one `scripts/gate-time.sh` run after the fix; an earlier run with one stale assertion read 218.275 s;) against 217.09 s at the t8 close: **≈ +0.5 – 1.2 s**, inside the allotment (one run, not the two-run mean).
 
+**Phase 12 t10 (Dreadnought critical ram) — cost.** Allotment 1.7 s; added `test_dreadnought_ram.gd` (19 test functions, both harnesses except the Assault dive rows and the real-physics torpedo row; hand-ticked at 1/60 s). Every row that asserts nothing about weapons spawns BARE (the first, loud version of the file cost 3.0 s; bare 1.5 s the file alone, ≈ 0.4 s of it the per-file start-up), the fan, minute-of-fire and torpedo rows are loud. Full gate GUT `Time` 218.372 s (one `/agent/verify.sh` run) against 217.557 s at the t9 close: **≈ +0.8 s**, inside the allotment (one run, not the two-run mean); `scripts/check-test-leaks.sh` LEAK CHECK PASS.
+
 **Rule 4: the proof.** (a) Printed figures: the whole suite's 540 `gut.p` lines on the HEAD copy twice and on the rule-4 tree once (8× clocks): the two HEAD runs
 differ on 41 real-clock lines; the rule-4 tree differs from both on 9 more, all real-clock replay rows (a WaveManager spawn shifted by an idle frame: bomber budget
 replay 4.83 → 4.78 s, the fire-density shot counts 110 → 105 / 126 → 123 with the peaks unchanged, the lit heavy / carrier replays' spawn times by 0.02 – 0.04 s),
