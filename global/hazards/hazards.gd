@@ -107,8 +107,8 @@ static func hurt_box_of(ship: Node) -> HurtBox:
 ## Direct hazard damage (hull stress, an explosive-wreck blast): emits `damage` on the HurtBox of every
 ## node in groups `enemies` and `player` whose CENTRE is within [param radius] of [param at]. A direct
 ## emit, so it bypasses `EnemyShield`, and it adds no body, so it is safe inside a physics callback.
-## Returns how many ships were hit.
-static func pulse_damage(tree: SceneTree, at: Vector2, radius: float, damage: int) -> int:
+## A node in [param exempt_group] is skipped (`&""` = none: the default call is unchanged). Returns how many ships were hit.
+static func pulse_damage(tree: SceneTree, at: Vector2, radius: float, damage: int, exempt_group: StringName = &"") -> int:
 	if tree == null:
 		return 0
 	var hit := 0
@@ -119,6 +119,8 @@ static func pulse_damage(tree: SceneTree, at: Vector2, radius: float, damage: in
 			if ship == null or seen.has(ship) or ship.is_queued_for_deletion():
 				continue
 			seen[ship] = true
+			if exempt_group != &"" and ship.is_in_group(exempt_group):
+				continue
 			if ship.global_position.distance_to(at) > radius:
 				continue
 			var box := hurt_box_of(ship)

@@ -765,6 +765,8 @@ dropped on the next read, and the remaining roles are reassigned" to `tests/unit
 
 **Phase 12 t4 (energy torpedo, `TORPEDO_TUBE`) — cost.** Allotment 0.8 s; added rows: seven in `test_turret_mount_variants.gd` (hand-ticked), five (one parameterised x4) in `test_enemy_ordnance.gd` (16x real physics; the real-bullet row is 0.9 s of game time), one in `test_enemy_bullet_lifetime.gd`, and the tenth -> eleventh head in `test_ph8_sprites.gd`. Measured within run noise: full gate GUT `Time` 211.12 s (`verify.sh`, 3173 tests, 112857 asserts) against 210.785 s at the t3 close (single run, +0.34 s).
 
+**Phase 12 t5 (`EngineWake`, `damage_exempt_group`) — cost.** Allotment 0.6 s; added `test_engine_wake.gd` (10 rows, all hand-ticked at 1/64, one `process_frame` await; 0.40 s the file) and one row in `test_hazards.gd`. Full gate GUT `Time` 211.644 s (`verify.sh`, 3184 tests, 112903 asserts) against 211.12 s at the t4 close (single run, +0.5 s, inside the allotment).
+
 **Rule 4: the proof.** (a) Printed figures: the whole suite's 540 `gut.p` lines on the HEAD copy twice and on the rule-4 tree once (8× clocks): the two HEAD runs
 differ on 41 real-clock lines; the rule-4 tree differs from both on 9 more, all real-clock replay rows (a WaveManager spawn shifted by an idle frame: bomber budget
 replay 4.83 → 4.78 s, the fire-density shot counts 110 → 105 / 126 → 123 with the peaks unchanged, the lit heavy / carrier replays' spawn times by 0.02 – 0.04 s),
