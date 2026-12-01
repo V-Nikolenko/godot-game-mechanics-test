@@ -3,13 +3,14 @@
 ##
 ## It sweeps every `.tscn` under `assault/` and `open_space/` whose `SceneState` has a node scripted with `BossPhaseDriver`, instantiates each
 ## in a scratch tree (the driver's `validate(hull)` reads the live `ModularHull`) and asserts `validate()` returns nothing. The shipped boss
-## scene since t5 is `space_fortress.tscn`: the sweep must find it (a broken sweep that finds nothing fails), and the synthetic boundary below proves
+## scenes are `space_fortress.tscn` (Ph11 t5) and `dreadnought.tscn` (Ph12 t6, two tracks: two drivers on one host): the sweep must find both (a broken sweep that finds nothing fails), and the synthetic boundary below proves
 ## the check can reject.
 extends GutTest
 
 const DRIVER_SCRIPT := "res://global/boss/boss_phase_driver.gd"
 const ROOTS := ["res://assault", "res://open_space"]
 const FORTRESS_SCENE := "res://assault/scenes/enemies/space_fortress/space_fortress.tscn"
+const DREADNOUGHT_SCENE := "res://assault/scenes/enemies/dreadnought/dreadnought.tscn"
 const HOST_SCENE: PackedScene = preload("res://tests/helpers/fixture_modular_host.tscn")
 
 
@@ -79,6 +80,20 @@ func test_every_shipped_boss_ladder_changes_at_least_two_aspects_per_phase() -> 
 			var hull := _hull_of(d.get_parent())
 			assert_not_null(hull, "%s: the driver's host has a ModularHull to validate against" % path)
 			assert_eq(d.validate(hull), PackedStringArray(), "%s: the ladder validates" % path)
+
+
+## The Dreadnought (Phase 12 t6, plan §2.1) runs TWO ordinary drivers on one host, a hull track and an engine track, because its destruction order is free:
+## the sweep must find the scene and both drivers in its tree, and each must validate on its own.
+func test_the_dreadnought_is_found_with_two_drivers_that_both_validate() -> void:
+	assert_has(_boss_scenes(), DREADNOUGHT_SCENE, "the sweep finds the Dreadnought (Phase 12 t6)")
+	var inst := (load(DREADNOUGHT_SCENE) as PackedScene).instantiate()
+	add_child_autofree(inst)
+	inst.set_physics_process(false)
+	var drivers: Array[BossPhaseDriver] = []
+	_drivers_of(inst, drivers)
+	assert_eq(drivers.map(func(d: BossPhaseDriver) -> String: return String(d.name)), ["PhaseDriver", "EngineDriver"], "two drivers: the hull and engine tracks")
+	for d in drivers:
+		assert_eq(d.validate(_hull_of(d.get_parent())), PackedStringArray(), "%s validates" % d.name)
 
 
 func test_a_scene_with_a_driver_is_found_by_the_sweep() -> void:

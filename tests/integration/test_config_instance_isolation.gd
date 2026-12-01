@@ -63,6 +63,7 @@ const _MIN_ENTITIES_WITH_CONFIG: int = 10
 const GUNSHIP_SCENE: PackedScene = preload("res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn")  # the Heavy Gunship since Phase 10 t4
 const GUNSHIP_CONFIG_PATH := "res://assault/scenes/enemies/heavy_gunship/heavy_gunship_config.tres"
 const FORTRESS_SCENE: PackedScene = preload("res://assault/scenes/enemies/space_fortress/space_fortress.tscn")
+const DREADNOUGHT_SCENE: PackedScene = preload("res://assault/scenes/enemies/dreadnought/dreadnought.tscn")
 const SCORE_CONFIG_PATH := "res://global/resources/score_config_default.tres"
 
 
@@ -312,6 +313,26 @@ func test_fortress_children_see_the_private_copy_in_their_ready() -> void:
 		assert_true(probe.seen.resource_path.is_empty(), "a fortress child's _ready() saw the shared, cached config")
 		assert_eq(fortress.get_node("DeathSequence").get("_blast_count"), 5 + i, "the death sequence copied its private value in its own _ready()")
 	assert_ne(seen[0], seen[1], "two fortresses' children saw the SAME config object")
+
+
+## The Dreadnought (Phase 12 t6) has the same `DeathSequence` child, so the same ordering: identity from inside a probe child, then the sequence's own
+## copy read from a value written on the private copy before `add_child`.
+func test_dreadnought_children_see_the_private_copy_in_their_ready() -> void:
+	var seen: Array[Resource] = []
+	for i in 2:
+		var container := Node2D.new()
+		add_child_autofree(container)
+		var dreadnought := DREADNOUGHT_SCENE.instantiate()
+		dreadnought.get("config").set("death_blast_count", 5 + i)
+		var probe := ConfigProbe.new()
+		dreadnought.add_child(probe)
+		container.add_child(dreadnought)
+		assert_not_null(probe.seen, "the probe's _ready() did not run")
+		seen.append(probe.seen)
+		assert_eq(probe.seen, dreadnought.get("config"), "a Dreadnought child's _ready() saw a different config object than the Dreadnought holds")
+		assert_true(probe.seen.resource_path.is_empty(), "a Dreadnought child's _ready() saw the shared, cached config")
+		assert_eq(dreadnought.get_node("DeathSequence").get("_blast_count"), 5 + i, "the death sequence copied its private value in its own _ready()")
+	assert_ne(seen[0], seen[1], "two Dreadnoughts' children saw the SAME config object")
 
 
 # ── 7. ScoreTracker.score_config — same bug, a different owner shape ─────────

@@ -1704,9 +1704,9 @@ func test_can_see_player_is_false_without_a_player(mode: String = use_parameters
 
 
 # A live-physics row: the hand-ticked rows above overwrite the position after `move_and_slide`, so none of them feels the
-# wreck's body. Here the sniper runs on the engine's own physics (8x clock) and has to get round the solid wreck it has
+# wreck's body. Here the sniper runs on the engine's own physics (16x clock) and has to get round the solid wreck it has
 # claimed to the far-side point.
-const _LIVE_SPEEDUP := 8
+const _LIVE_SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 var _live_saved := [1.0, 60, 8]
 var _live_scaled := false
 
@@ -1732,7 +1732,8 @@ func test_on_real_physics_the_sniper_gets_round_its_wreck_to_the_cover_point(mod
 	Engine.max_physics_steps_per_frame = _live_saved[2] * _LIVE_SPEEDUP
 	Engine.time_scale = _live_saved[0] * _LIVE_SPEEDUP
 	var frames := 0
-	while brain.phase != SniperBrain.Phase.AIM and frames < 60 * _LIVE_SPEEDUP * 14:
+	# The cap is a tick count, 6720 physics ticks (112 game s), kept at its 8x value when the clock went to 16x (Ph12 t1).
+	while brain.phase != SniperBrain.Phase.AIM and frames < 60 * 8 * 14:
 		await wait_physics_frames(8)
 		frames += 8
 	assert_eq(brain.phase, SniperBrain.Phase.AIM, "%s: it settled in cover and is aiming" % mode)

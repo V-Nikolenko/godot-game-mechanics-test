@@ -612,7 +612,7 @@ const PULSE_RING_SCENE: PackedScene = preload("res://assault/scenes/enemies/spac
 const SPOKE_BEARINGS := [270.0, 90.0, 0.0, 180.0]
 ## The coarse hand-tick step of the long geometry rows (gate time): every period here is a whole number of steps, and nothing they check is per-frame.
 const STEP := 0.05
-const _SPEEDUP := 8  # tests/README.md -> Gate time rule 1
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 
 var _saved_time_scale: float = 1.0
 var _saved_ticks: int = 60
@@ -783,7 +783,7 @@ func test_spokes_and_ring_pulse_by_phase_period_and_spin(mode: String = use_para
 	assert_false(f.core_ring_pool()._warned_exhausted, "%s: sanity: the core ring's pool never ran dry" % mode)
 
 
-## Real physics at 8x, one world for spokes and ring (task plan review B4): every battery is destroyed first (no battery round reaches the player), both
+## Real physics at 16x, one world for spokes and ring (task plan review B4): every battery is destroyed first (no battery round reaches the player), both
 ## generators next (core_exposed, south presented: `Spoke1` faces the player). Periods 0.3 s on the private config, so a volley and the rings follow at once.
 func test_spokes_and_ring_hit_the_player_and_outsiders_never_the_owner_set(mode: String = use_parameters(MODES)) -> void:
 	var h = _world(mode)

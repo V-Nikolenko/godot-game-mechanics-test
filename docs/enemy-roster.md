@@ -334,6 +334,19 @@ are wrecks; each bubbles the batteries / hangar of its half), core 1500 (locked 
 
 ---
 
+### `dreadnought` — Dreadnought (Phase 12 hunting boss)
+
+**Builder:** `b.dreadnought()` (const `WaveBuilder.DREADNOUGHT`, Phase 12 t6); not placed in a level (Phase 15); Open Space hub draw 22 (t14), far south-west  
+**Scene:** `dreadnought/dreadnought.tscn` — see [`ENEMY.md`](../assault/scenes/enemies/dreadnought/ENEMY.md)  
+**Movement:** Brain-driven (`DreadnoughtBrain` + `EnemyMover`, t7): Open Space hunts on long arcs (closes on a curve, orbits 700 px with one broadside in, side jets, leash 1400 / lose 1800 for 4 s); one engine lost lists it (slow, lopsided turns, crabs toward the dead side), both stop it (thrusters only); Assault flies a stadium loop (legs y 160 / 400) after a straight-down entry — no budget, no exit.  
+**Shoots / launches:** two broadsides (three Heavy Shell mounts a side, a 6-shell ripple that sweeps as the hull turns, silent while the jets burn), a 5-rocket missile fan, a slow energy torpedo (120 HP: three Standard shots defuse it) from a bow-chaser tube; each weapon part's death silences its attack and bursts 2 Gatling Interceptors from the wreck (caps 6 / 4); a burning `EngineWake` trail behind each live engine; in `critical` a telegraphed ram (35 contact damage, charge only). Both engines gone: it stops, no wake, no ram, cooldowns x 0.6, cap 3.
+**HP:** an armoured 208 × 448 hull nothing hurts + eight parts, all vulnerable from the start: torpedo tube 200, missile rack 220, two broadsides 260, shield
+generator 160 (its bubble, 120 points, covers the core and both engines), core 900, two engines 240. **The core's death is the Dreadnought's.**  
+**Score:** 1500  
+**Naming:** never "station".
+
+---
+
 ### `bomber` — Bomber
 
 **Builder:** `b.bomber()`  

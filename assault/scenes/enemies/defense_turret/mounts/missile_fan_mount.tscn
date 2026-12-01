@@ -1,0 +1,30 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://assault/scenes/enemies/defense_turret/mounts/rocket_battery_mount.gd" id="1_mfm"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/turret_head_missile_fan.png" id="head_tex"]
+
+[node name="MissileFanMount" type="Node2D"]
+script = ExtResource("1_mfm")
+charge_seconds = 0.5
+salvo_count = 1
+salvo_gap = 0.35
+pursuit_chance = 0.0
+fan_count = 5
+fan_spread_deg = 40.0
+turn_rate = 2.0
+fire_range = 900.0
+lead_blend = 0.6
+fire_cone_deg = 8.0
+scan_arc_deg = 90.0
+scan_speed = 0.4
+cooldown_seconds = 6.0
+
+[node name="Muzzle" type="Marker2D" parent="."]
+position = Vector2(21, 0)
+
+[node name="Head" type="Sprite2D" parent="."]
+show_behind_parent = true
+rotation = -1.5707964
+texture = ExtResource("head_tex")
+centered = false
+offset = Vector2(-24, -15)

@@ -4558,9 +4558,10 @@ Plan: `docs/plans/cmug256so0031m52wbxomst72/3-plan.md`. Dossier: `docs/epics-don
 - Enemy beams / rings still do not damage parts; wrecks do not block line of sight; no capital wreck on death (Ph18 / Ph19).
 - Escort cleanup in Open Space is only the live cap (Ph13 / Ph14); boss / part HUD, per-part score and audio (Ph17); difficulty tiers (Ph16); EMP does not drop sector shields (Ph18).
 
-## Phase 12 - Enemy rework, phase 12: Dreadnought hunting boss (2026-11-25)
+## Phase 12 - Enemy rework, phase 12: Dreadnought hunting boss (2026-11-26)
 
-Plan: `docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md` (revision 1), built on that directory's `1-context.md` / `2-research.md`. These are *planned* decisions; check this phase's *as built* section, once written, before relying on them.
+Plan: `docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md` (revision 4, answering plan review rounds 1–3 and the owner's two text-less CHANGES_REQUESTED, read as "fix the review's points"), built on that directory's `1-context.md` / `2-research.md`. These are
+*planned* decisions; check this phase's *as built* section, once written, before relying on them.
 
 ### Changes to earlier decisions
 - **Ph11 convention "a boss's reinforcements come out of a bay on a live part and stop when that part is destroyed" gains an opt-in exception:** `ReinforcementBay.Trigger.ON_OWN_DESTROYED`
@@ -4571,41 +4572,245 @@ Plan: `docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md` (revision 1), built on th
   order is free; `BossPhaseDriver` itself is unchanged and stays one-way. `test_boss_phase_rules.gd` already sweeps every driver of a boss. `BossReinforcements` still binds one driver.
 - **A boss need not lock parts:** the fortress's "locked until phase N" was a fortress choice; the Dreadnought starts every part vulnerable and protects core and engines with a
   `ShieldSector` bubble instead (IDEAS §9 "the player can choose what to disable first").
-- **Ph11's "Later bosses measure density the same way" applies**: Dreadnought-owned launches mean ≤ 13.3 /s, peak ≤ 30 per half-open 2 s window, ≤ 2 committed attacks (3 in `critical`
-  or `crippled`), measured in every phase state, hand-ticked rows counting launches.
+- **The Ph11 zero-argument `telegraph_gate` stays, but a host may bind it per mount:** after `ModularHull.build_mounts()` the Dreadnought sets `mount.telegraph_gate =
+  brain.attack_gate_for.bind(part_id)`, so its cap counts committed **parts** (a broadside side once) and a side's ripple is not cut by another busy weapon. The fortress keeps its
+  shared gate.
+- **Mount tuning that changes pool sizes needs its own standalone scene, never a post-build write:** `TurretMountBuilder.build()` sizes pools from `pool_specs()` at build time, so the
+  Carrier's write-after-build precedent is legal only for changes that **lengthen** the period (the Dreadnought's `broadside_cooldown_seconds`, asserted ≥ the scene's value).
+- **Ph11's "Later bosses measure density the same way" applies**: Dreadnought-owned launches mean ≤ 13.3 /s, peak ≤ 30 per half-open 2 s window, ≤ 2 committed WEAPON parts (3 in
+  `critical` or `crippled`), measured in every phase state in its own task (t12).
+- **Gate time gains rule 4** (planned for t1, Ph12 owner choice 8): a production-code speed-up is a legal way to win gate time when it is bit-identical, proven by unchanged printed
+  figures plus a throw-away differential run (the Ph8 t1 route, now written down). Rules 1–3 are measured as nearly exhausted (plan §2.15: the slowest files are CPU-bound).
 
 ### Names and places later phases build on
 - **Dreadnought** (`assault/scenes/enemies/dreadnought/`: `Dreadnought` root `BaseEnemy`, `DreadnoughtBrain`, flat `DreadnoughtConfig`; `WaveBuilder.dreadnought()` / `DREADNOUGHT`):
-  armoured hull (Ph10 "one hull rule per boss": the armoured one; root layer 0 / mask 0; death = the core part's), body / hurtbox / contact `RectangleShape2D` 208 × 448, nose local +y,
-  port local +x. Parts under `Modules`: `torpedo_tube`, `missile_rack`, `broadside_port`, `broadside_starboard` (WEAPON), `shield_generator` (WEAK_POINT), `core` (CORE), `engine_port`,
-  `engine_starboard` (ENGINE). Phases: hull track `hunting` → `critical` (core ≤ 0.35); engine track `twin_engines` → `listing` (1 engine) → `crippled` (2). The root forwards
-  `DreadnoughtBrain.on_boss_phase(track, phase_id)` with track `&"hull"` / `&"engines"`. `phase_snapshot()` keeps Ph11's six keys from phase-driven fields only.
-- `DreadnoughtBrain.Phase { IDLE, NOTICING, RETURNING, ENTER, HUNT, LINE_UP, WIND_UP, CHARGE, RECOVER, HOLD }` (append-only). **Heading model:** velocity along the nose, the heading
-  turned by the brain at per-side rates (a lost engine makes the live-side turn slow, adds a yaw bias and a drift toward the dead side), measured on the path, never the sprite.
-  Jets burst-turn; broadsides hold fire while it runs. Crippled = HOLD, rotation by thrusters only, no ram. The ram is the Ram Corvette cycle on the boss, critical with ≥ 1 engine only,
-  ram damage written on the contact box during CHARGE only (the Ram Corvette `exposed_collision_damage` precedent).
-- **`RocketBatteryMount.fan_count` (1) / `fan_spread_deg` (0)**: a salvo step fires a fan; 1 / 0 bit-identical.
-- **`TurretMount.Variant.TORPEDO_TUBE` (= 9, appended)**, `TorpedoTubeMount` on a standalone scene, firing **`energy_torpedo.tscn`, an `EnemyOrdnance` PURSUIT_BOMB scene** (3 HP, steers
-  3 s, shot down by the player) — the torpedo is ordnance, not a new rocket kind.
+  armoured hull (root layer 0 / mask 0; death = the core part's), body / hurtbox / contact `RectangleShape2D` 208 × 448, nose local +y, port local +x. Parts under `Modules`:
+  `torpedo_tube`, `missile_rack`, `broadside_port`, `broadside_starboard` (WEAPON), `shield_generator` (WEAK_POINT), `core` (CORE), `engine_port`, `engine_starboard` (ENGINE). Phases:
+  hull track `hunting` → `critical` (core ≤ 0.35); engine track `twin_engines` → `listing` (1 engine) → `crippled` (2). The root forwards `DreadnoughtBrain.on_boss_phase(track, phase_id)`
+  with track `&"hull"` / `&"engines"`. `phase_snapshot()` keeps Ph11's six keys from phase-driven fields only.
+- `DreadnoughtBrain.Phase { IDLE, NOTICING, RETURNING, ENTER, HUNT, LINE_UP, WIND_UP, CHARGE, RECOVER, HOLD }` (append-only); `attack_gate_for(part_id)`, `committed_parts()`,
+  `jets_active()`. **Heading model:** velocity along the nose, the heading turned by the brain at per-side rates; a lost engine makes the live-side turn slow (`one_engine_live_turn`
+  0.5), adds a yaw bias (0.05 rad/s) and a drift (18 px/s) toward the dead side, and forces the Open Space orbit toward the dead side; tested on positions with the expected radius
+  ratio `(turn_rate + bias) / (turn_rate × live − bias)`. Jets burst-turn; broadsides hold fire while they run or the turn exceeds 0.30 rad/s (`broadside_fire_turn_cap`, from the fairness inequality 0.30 × 900 = 270 ≤ 0.8 × the fighter's `cruise_speed()` 360). Crippled = HOLD, thruster rotation only,
+  no ram. The ram is the Ram Corvette cycle on the boss, critical with ≥ 1 engine only, ram damage on the contact box during CHARGE only. **Its LINE_UP turns at the
+  side rates × `jets_turn_factor` 2.5** (a 0.125–0.35 rad/s hull needs 4.5–12.6 s for 90° at its own rates), ends when the nose is within `ram_aim_tolerance_deg` 8° of the aim,
+  is capped at `ram_line_up_cap` 5.5 s (a config row: ≥ π/2 ÷ the slowest LINE_UP rate + 0.25 s, per mode), and **aborts to HUNT and retries after `ram_retry_delay` 2.0 s** if not
+  aimed at the cap (`ram_aborts()`); `charge_dir` is the heading at the freeze and the heading is held through CHARGE — **the charge always runs along the nose** (the Ram
+  Corvette's "charge follows the aim" rule belongs to a fast-turning ship and is not copied to a capital hull).
+- **Assault pattern for a large hunting boss:** a world-anchored **stadium** loop in the top half of the resting view (legs y 160 / 400, derived end radius 120, pure pursuit), both
+  legs broadside-down with alternating sides; a two-waypoint racetrack on one line was rejected (its return leg sits above the view). Ph15 may make it follow the player's x.
+- **`RocketBatteryMount.fan_count` (1) / `fan_spread_deg` (0)**: a salvo step fires a fan; 1 / 0 bit-identical. **`TurretMount.Variant.MISSILE_FAN` = 9** (standalone
+  `missile_fan_mount.tscn` on `rocket_battery_mount.gd`: 5 DUMB over 40°, salvo 1) and **`TurretMount.Variant.TORPEDO_TUBE` = 10** (`TorpedoTubeMount`, standalone scene), both appended. **Every `TurretMount.Variant` has its own distinct head PNG** (`test_ph8_sprites.gd` asserts one texture per variant and distinct silhouettes), so a new variant always draws one (`turret_head_missile_fan.png`, `turret_head_torpedo_tube.png`). The torpedo tube is a ±55° (`traverse_deg_override` 110) **bow-chaser**, every angle and range measured from the tube's own pivot 196 px ahead of the hull centre (Open Space approach window d ≈ 1257 → 1000 px, ≈ 2.6 s) (fires on the approach curve, bow crossings, the ram's LINE_UP, crippled HOLD with no broadside, the Assault left-end U-turn), not a steady stream.
+- **Energy torpedo = `energy_torpedo.tscn`, an `EnemyOrdnance` PURSUIT_BOMB scene** exposed as `EnemyOrdnanceScenes.ENERGY_TORPEDO` (not in `scene_for()`, which is keyed by
+  `Kind`): `Health` 120 **in damage units** (`EnemyOrdnance` subtracts damage, not hits): 3 Standard shots. Ordnance health is always authored in damage units from the shipped
+  weapon-mode `.tres` damages. A two-speed ordnance kind's lifetime row uses `test_enemy_bullet_lifetime.gd`'s `_two_speed_kind_clears()`, never the one-speed formula.
 - **`EngineWake extends HazardField`** (`assault/scenes/hazards/engine_wake/`): a 3 s stress puff, damage radius = drawn radius, no damage in its last 0.5 s, `set_owner_group()`,
   `set_scale_factors()`. **`HazardField.damage_exempt_group` / `Hazards.pulse_damage(..., exempt_group := &"")`** (default bit-identical). The Dreadnought spawns puffs every 48 px behind
   each live engine while engaged; they hurt the player and other enemies, never its owner group (Ph12 owner choice 3 default).
-- Interceptors: a `Bay` (`ON_OWN_DESTROYED`, Gatling Interceptor pair) on each weapon part; caps 6 Open Space / 4 Assault.
-- Detach: a destroyed part keeps a smaller wreck-stump texture and flings one `DebrisFragment` chunk (`dreadnought_chunk.tscn`, `source` = the boss). Not cover; Ph19 owns LOS wreckage.
-- Hub: draw 22, 4200 ring at 135°, hunt leash 1400 round `patrol_anchor` (levers: bearing ± 22.5°, ring 4200–4800, leash → 1100).
-- Test helper `tests/helpers/dreadnought_fixture.gd`; suites `test_dreadnought.gd`, `_movement`, `_weapons`, `_wake`, `_ram`, `_reinforcements`, `_sprites`, plus `test_engine_wake.gd`.
+- Interceptors: a `Bay` (`ON_OWN_DESTROYED`, Gatling Interceptor pair) on each weapon part, Mouth outside the hull; caps 6 Open Space / 4 Assault.
+- Detach: a destroyed part keeps a smaller wreck-stump texture and throws off one **purely visual** `DreadnoughtChunk` (a `top_level` child of the boss: no collision, no hazard, no
+  damage, self-freeing in 2.5 s). Not cover, not debris; Ph19 owns boss wreckage and hazards.
+- **Own-ordnance separation:** a Dreadnought's own fan rockets and own torpedoes are never in flight together (gate rule 2: the rack is refused while the tube is committed or an own torpedo is live, the tube while the rack is committed or an own rocket is live; the brain counts `live_own_rockets()` / `live_own_torpedoes()` from `round_fired` and `expired`), the rack is refused from the ram's LINE_UP to the end of CHARGE, and LINE_UP waits for no live own rocket. Reason: an `EnemyRocket` HitBox (32, mask 128 | 512) hits its own side's ordnance and parts once armed, and a rocket-side owner skip cannot help because the target `HurtBox` applies the damage itself. A later boss that fires rockets and slow ordnance together needs the same time separation or a target-side filter.
+- **Assault ram bound:** the charge length is `min(dist + assault_ram_overshoot 150, ram_speed × ram_max_time, edge_limit)`, where `edge_limit` stops the hull rectangle 16 px inside `EnemyWorld.projectile_world_rect()` (x −164…1444, y −444…1164). Fairness inequalities use a player's `cruise_speed()` (fighter 360, Open Space ship 420).
+- Hub: draw 22, **4800 ring at 135°** ≈ (−3394, 3394), hunt leash 1400 round `patrol_anchor`; the Heavy Gunship and Laser Tender anchors are ≈ 2596 px away, outside its 2500 px reach (leash + perceive), pinned by a new `test_sector_hub_patrol.gd` row that every other patrol anchor lies outside it. A chase can still drag it into a neighbour's fight: intended, encounter ownership is Ph13 / Ph14's. Levers: ring 4800–5200, then leash → 1100, then bearing ± 10° only with a ring ≥ 5200 (at 4800 a ±10° bearing puts a neighbour anchor ≈ 2331 px away).
+- Test helper `tests/helpers/dreadnought_fixture.gd` (`spawn` with `quiet` through attack caps 0 / escort caps 0 / `ram_first_delay` 1e6 — never through config cooldowns, which no
+  mount reads; `hand_tick` in the fortress position-overwrite pattern); suites `test_dreadnought.gd`, `_incoming_damage_paths`, `_movement`, `_weapons`, `_wake`, `_ram`,
+  `_reinforcements`, `_density`, `_sprites`, plus `test_engine_wake.gd`.
 
 ### Conventions
 - A boss whose destruction order is free expresses it as several ordered tracks, never as an unordered ladder; each track's phases obey §25 on their own and a path where a declared
   change cannot happen (critical on a crippled hull: no ram) gets its own ≥ 2-changes row.
-- A capital ship's "lopsided after engine loss" is a path property (turn rates, bias, drift) tested on positions; the Carrier's facing sag is not the model to copy.
-- Gate time: Phase 12 starts with a gate-room task freeing ≥ 12 s; allotments total 13.8 s; escalate past a 237 s two-run mean or 1.5× an allotment.
+- A capital ship's "lopsided after engine loss" is a path property (turn rates, bias, drift) tested on positions against a formula over the config; the Carrier's facing sag is not
+  the model to copy. A listing hull must still be able to turn both ways (a config-invariant row).
+- A new boss mirrors the fortress's incoming-damage-paths file (player rockets, asteroids, mining laser) and has a row that its own moving ordnance never damages its parts.
+- Gate time: Phase 12 starts a gate-room task freeing ≥ 8 s (target 10 s; rules 1–4); only the tasks that would cross 237 s wait for it; allotments total 18.4 s, so the phase ends
+  ≈ 235.6 s at worst — later phases start with little room; escalate past a 237 s two-run mean or 1.5× an allotment. A task that adds mounts / pools to a boss scene charges the
+  build cost in every earlier spawn of that boss to itself (measured as the whole-suite delta); the Dreadnought fixture's `opts.bare` (frees `MountSlots` before `add_child()`) is
+  a pre-approved lever for rows that assert nothing about weapons.
+- A slow-turning capital hull's committed charge lines up at a burst turn rate with a config-sized cap and aborts rather than charging off its nose.
+- A turret's arc and range are always worked out from the mount's own pivot, never the hull centre (a bow mount on a 448 px hull sits 196 px ahead of it).
+- A one-salvo mount (salvo 1) is committed only in TELEGRAPH: it launches on the TELEGRAPH-end tick and spends no tick in FIRE.
+- A "module death disables its attack" row has an alive control (the same setup fires from the part while it lives), or it cannot fail.
 
 ### Deferred
 | Item | Deferred to | Reason |
 |---|---|---|
 | Placing the Dreadnought in a level (its rack / tube pools persist: an `ENEMIES_CLEARED` placement would be a third allowlisted exception) | Ph15 | Ph12 owner choice 4 default; Assault level migration |
-| Enemy beams / rings vs parts; LOS wreckage; a capital wreck on its death | Ph18 / Ph19 | earlier deferrals stand |
-| Carrier / Heavy Gunship on the boss machinery (they may reuse `ON_OWN_DESTROYED` and multi-track ladders) | Ph18 | |
+| The Assault stadium following the player's x **or the camera's vertical pan** (with a low-flying player `ArenaCamera` pans down, the upper leg — hull centre y 160 — leaves the view and its mounts hold fire; the fortress at hold y 180 shares this) | Ph15 | corridor-constrained AI; documented as a known limit in the Dreadnought's `ENEMY.md` |
+| Enemy beams / rings vs parts; LOS wreckage; damaging boss debris; a capital wreck on its death | Ph18 / Ph19 | earlier deferrals stand |
+| Carrier / Heavy Gunship on the boss machinery (they may reuse `ON_OWN_DESTROYED`, per-part gates and multi-track ladders) | Ph18 | |
 | Encounters with the Dreadnought, escort leash beyond the cap | Ph13 / Ph14 | |
 | Difficulty tiers; boss HUD, per-part score, audio | Ph16 / Ph17 | |
+
+### Phase 12, built in t1 (gate room) (2026-11-30)
+Task plan `docs/plans/cmwxe0edr01c5qs2ya66ro2em/3-plan.md` (round 2 `VERDICT: APPROVED`, `4-review.md`).
+- **GUT `Time` 225.198 / 224.444 s (mean 224.82) → 210.597 / 211.565 s (mean 211.08), −13.74 s** (two `scripts/gate-time.sh` runs each way; floor 8 s, target 10 s).** Tests (3144) and asserts (112596) are unchanged; no tick count, duration, grid, start set or bound was changed and no assertion
+  was touched. `scripts/check-test-leaks.sh` is clean. Phase projection: 225.2 + 18.4 − 13.74 = **229.9 s** (7.1 s under 237 s).
+- **Rule 4 is now written down** (`tests/README.md` → *Gate time*, rule 4): a bit-identical production speed-up, proven by (a) byte-identical printed figures
+  of a clean HEAD copy (run twice) and of the changed tree before any clock change, and (b) a throw-away differential in `/tmp` copies with **A/A, A/B and a
+  negative control**, each traced file run alone with the **idle delta pinned by `godot --fixed-fps N`** (a hand-ticked `move_and_slide()` moves by the idle delta,
+  so two plain runs of one tree differ; this is what made the first full-suite differential of this task look like a mismatch).
+- **Four production changes (rule 4), all bit-identical for every caller:**
+  - `SquadController` (`global/enemy_ai/squad_controller.gd`): `_prune()` scans only while a member that joined from **outside** a scene tree is on the board
+    (`_outside`, set by `join()`, cleared by `leave()` and the scan). **Contract later boards keep:** a member that joins inside a tree is dropped by its own
+    `tree_exiting -> leave()` before it can go stale. That rests on two things no project code does: blocking the member's signals (`set_block_signals(true)`)
+    before it is freed, and disconnecting the `tree_exiting -> leave` connection `join()` makes; a caller that needs either joins from outside the tree or calls
+    `leave()` itself. (Every shipped member, `Fighter` / `GatlingInterceptor` / `SwarmDrone`, joins from `_ready()`; the scan ran ≈ 9 times per fighter tick and
+    never found anything.)
+  - `EnemyWorld.projectile_world_rect()` / `cull_rect()` / `view_rect()` / `movement_constraint()` look the provider up once (was `has_*()` then `arena()` again).
+  - `TargetInfo.player()` reads `get_first_node_in_group(&"player")` (same `nodes[0]`, no array built).
+  - `FighterBrain`: `_slide_aside()` samples a mate's chain with one `predicted_track(_SLIDE_CHAIN_TIMES)` (= `[0.0] + _SLIDE_TIMES`) instead of
+    `predicted_position(0.0)` plus `predicted_track(_SLIDE_TIMES)`; `_slow_for_mates()` reads `squad_priority()` once and measures each yielded-to mate's current
+    distance once (`_closest_on_horizon(nows, their_tracks, k)`, a private signature); `_try_open_burst()` runs the cheap `open` test before the REAR test.
+    **That reorder is identical only because of the `SquadController` contract above** (with an outside-the-tree member present and freed, the prune the skipped
+    `_role()` would have run could move into another member's tick).
+- **Proof.** Printed figures: 540 `gut.p` lines per full run; the two HEAD runs differ on 41 real-clock lines, and the A1–A4 tree differs from both on 9 more, all
+  real-clock replay rows (spawn times shifting by an idle frame, inside their bounds); every hand-ticked figure is identical (the sweep's 69.3 / 109.3 px / 0 held and
+  67.4 / 121.9 px / 7 held, every probe's worst exit and run count). Differential (`test_fighter_squad.gd` alone, `--fixed-fps 60` and `--fixed-fps 8`, per tick
+  position, velocity, rotation, phase, pass state, hold / loiter / deadline, the board's window, burst / telegraph / leg / weapon state and the rounds in each pool):
+  168 layouts (186 346 ticks) + 22 `_run()` traces, A/A 0 and A/B 0 at both rates; negative control (the REAR test removed) 42 layouts (all `open_space` W5) + 1
+  trace, 2 tests red. The round-2 reviewer's second negative control, which the suite's asserts miss: the chain's leading 0.0 dropped left all 17 tests green but
+  changed 107 / 168 sweep digests, 3 / 22 traces and the printed separations (69.3 → 67.1, 67.4 → 68.1 px); `nows.append(0.0)` changed 163 / 168 and 19 / 22. Probes:
+  15 probe keys, 18 470 runs, 3 290 078 ticks and the two `SquadController` boundary rows (an outside member freed is pruned on the next read with the same roles; an
+  in-tree board still drops freed members) identical old / new, alone and in the suite.
+- **Rule 1:** 13 files 8× → 16× (`test_missile_corvette.gd`, `test_fortress_incoming_damage_paths.gd`, `test_minefield.gd`, `test_twin_laser_drones.gd`, `test_sniper.gd`
+  live row, `test_space_fortress.gd`, `test_armor_query.gd`, `test_laser_tender.gd`, `test_fortress_weapons.gd`, `test_sector_hub_patrol.gd`, `test_fighter.gd` live row,
+  `test_mine_layer.gd`, `test_turret_group.gd`); `test_sniper.gd`'s AIM wait cap is written as its tick count, `60 * 8 * 14` (6720 ticks), so it does not double with
+  the clock. **Stay at 8×, found by this task:** `test_hijack_pulse.gd` (its blast row needs the player's idle-frame i-frame `Timer`, round-2 review),
+  `test_seeking_ordnance.gd` (red 2 of 3 rounds under load at 16×: `test_the_real_player_takes_only_the_blast` "one charge spent", the same i-frame `Timer`: one 16×
+  idle frame can hold 128 physics steps, 2.13 game s, so both blasts land before the timer moves) and `test_level1_drone_exit.gd` (red once in 10 plain rounds:
+  `WaveManager`'s spawn timers run on idle frames, and a 2.13 s idle frame exceeds its 1.5 s margin to the 10.0 s timeout). **Rule for later tasks:** a row whose
+  outcome depends on an idle-time timer (the player's i-frames, `WaveManager` delays) stays at 8× unless its margin covers 128 steps (2.13 game s).
+  `test_level1_drone_exit.gd` also went red 3 of 3 under eight busy loops **at 8×** (HEAD's behaviour, not changed here).
+- **Follow-up (not done here: test and assert counts had to stay unchanged):** a permanent row in `tests/unit/test_squad_controller.gd`, "a member joined outside
+  the tree and then freed is dropped on the next read, and the remaining roles are reassigned". The outside-member prune path is now dead in production and was
+  untested in HEAD too (every fixture joins in the tree); only this task's throw-away boundary run covers it.
+
+### Phase 12, built in t2 (ON_OWN_DESTROYED bays) (2026-11-30)
+- `ReinforcementBay.Trigger.ON_OWN_DESTROYED` (appended) is the one deliberate exception to the Ph11 rule "a bay dies with its part" (Ph12 owner choice 2): an activated bay whose own part is destroyed is **breaching** (not dead), runs one door cycle on the wreck, launches `count_for(assault)` once from its `Mouth`, then dies. A refusal (cap, Assault limit) spends the one chance (skipped counted, bay dead, no retry); a loss before activation kills the bay as before. New `BossReinforcements.is_breaching(bay_id)`; `is_dead()` is false while breaching; `surge()` on a breaching bay returns 0 and `pending()` counts the breach's own queued launch (1). Every other trigger is bit-identical (every earlier row unchanged). Later bosses (Dreadnought t10, Ph18) opt in by authoring the trigger on a bay.
+
+### Phase 12, built in t3 (missile fan)
+- `RocketBatteryMount.fan_count` 1 / `fan_spread_deg` 0 (bit-identical default; the scan setup's two rng draws then one per rocket) and `TurretMount.Variant.MISSILE_FAN` = 9 on the standalone `missile_fan_mount.tscn` (fan 5 over 40 degrees, salvo 1, all DUMB, cooldown 6.0). `pool_specs()` sizes for `salvo_count x fan_count`.
+- Its head `turret_head_missile_fan.png` is a wide flat rack, only 17 px deep, so with the pivot on the bar's top row (`offset` (-24, -15)) its tip is 17 px out: the scene's `Muzzle` is at **x 21**, not the 28 of the other rocket mounts (the head test needs tip within 6 px of the Muzzle). The five tube mouths are in a row, not an arc. t4's torpedo tube should pick its Muzzle the same way (from its own art).
+
+### Phase 12, built in t4 (energy torpedo and torpedo tube)
+- `energy_torpedo.tscn` is a PURSUIT_BOMB `EnemyOrdnance` scene with `Health` 120 in damage units (3 Standard / 3 Sniper / 5 Spread / 9 Gatling hits), exposed as the named const `EnemyOrdnanceScenes.ENERGY_TORPEDO` (not in `scene_for()`, which is keyed by `Kind`). No ordnance code changed. Its sprite `assault/assets/sprites/projectiles/energy_torpedo.png` is a 32 x 32 round orb (blue-white core, red casing) because `EnemyOrdnance` does not rotate its `Sprite`, so the art must read the same at any heading.
+- `TurretMount.Variant.TORPEDO_TUBE` = 10: `TorpedoTubeMount` on the standalone `torpedo_tube_mount.tscn` (glow 1.0 s, cooldown 7.0, launch 160, range 1100, turn rate 1.2, cone 10 degrees); one persistent `TorpedoPool`. Head `turret_head_torpedo_tube.png` 40 x 40 with pivot at pixel (20, 8) and the `Muzzle` at **x 32** (art tip 32 px from the pivot).
+- The two-speed lifetime row reads `launch_speed` from the tube and `steer_window` / `final_speed` / caps from the torpedo: 9.0 s ideal, about 9.2 s with the 200 px/s^2 ramp, inside the 10 s life.
+
+### Phase 12, built in t6 (Dreadnought shell) (2026-12-01)
+- **`DreadnoughtBrain.phase` is a field, not the `phase()` method the plan's brain API lists**: GDScript cannot declare both, and `test_base_enemy.gd`'s every-phase
+  tow sweep writes `brain.phase = …` (the fortress's form). Later tasks read and write `brain.phase`.
+- **Node names follow the project, not the plan's shorthand**: hull sprite `Sprite2D` (the hit-flash animation track path), mover `EnemyMover`, coordinator
+  `ModularHull` as a **sibling** of `Modules` (the fortress / Carrier layout). Parts: `TorpedoTube`, `MissileRack`, `BroadsidePort`, `BroadsideStarboard`,
+  `ShieldGenerator`, `Core`, `EnginePort`, `EngineStarboard`; each engine already has its `WakePoint` (`Marker2D`, hull-local (±56, −264)) for t9.
+- The brain gained `attack_cap()` (config `max_concurrent_attacks` 2, `critical_max_concurrent_attacks` 3 once `critical` **or** `crippled` has been entered — a
+  later entry on the other track never lowers it) and `boss_phase(track)` (the last phase each track forwarded). `attack_gate_for(part_id)` = the part already
+  committed or `committed_parts() < attack_cap()`; t8 adds the own-ordnance separation. The root already binds it per WEAPON mount after `build_mounts()`
+  (a no-op until t8 adds `MountSlots`). Root accessors beyond the plan: `brain()`, `hull_size()`.
+- `dead_engine_side()` is written on `listing` and reset to 0 on `crippled`; the `visuals` key's list-smoke side keeps the first dead side.
+- New config field `emergency_strobe_period` 0.2 (the crippled strobe; judgement). Values the plan left unstated copy the fortress: `score_value` 1500,
+  `hazard_margin` 60, `core_blink_period` 0.25, `death_sequence_duration` 2.4, `death_blast_count` 10, escort boost 300 px/s × 0.4 s, `shove_speed` 260.
+- The §25 row asserts ≥ min(2, built declared keys): on the crippled-then-critical path only `visuals` is built in t6, so t7 must raise that row to ≥ 2 when it adds
+  the thruster-rate `movement` field. `BUILT_KEYS` in `test_dreadnought.gd` is the list later tasks extend.
+- `tests/helpers/dreadnought_fixture.gd` defaults: physics off (`physics: true` leaves the boss's own tick on), seed 1201, engaged; an unknown `props` key is
+  refused before instantiation (`push_error`, null). A part hurtbox's `collision_mask` is written by `EnemyModule` in its own `_ready()`, so the scene value is not
+  what the incoming-damage rows pin.
+
+### Phase 12, built in t7 (Dreadnought movement) (2026-12-01)
+Task plan `docs/plans/cmwxe0eec01ctqs2ydguzy9tj/3-plan.md` (review round 2 APPROVED). Built as §2.7 describes; the points later tasks depend on:
+- **The brain's heading is authoritative once it has ticked** (`_heading`; `heading()` returns it, the rotation before the first tick): the mover measures its
+  face point after `move_and_slide()`, so a heading re-read from `rotation` would pick up the sideways crab. t8 (broadside turn cap), t9 (wake points) and
+  t10 (the ram's line-up and charge) read `brain.heading()`, never the rotation. The mover still lands the rotation on it (`turn_lerp` 0, `max_turn_rate` 2.5).
+- **New brain API:** `engaged_side()` (+1 port / −1 starboard, the `dead_engine_side()` convention), `stadium_centre_x()`, static `turn_asym(heading, desired,
+  rate_port, rate_starboard, delta)` (a zero `desired` holds) and `port_of(heading)`, field `anchor_idle`, test seam `turn_request`
+  (`enum TurnRequest { NONE, PORT, STARBOARD, STRAIGHT }`, append-only). `jets_active()` is live. `movement_snapshot()` is the plan's seven-element array;
+  `ram_enabled` (index 6) stays false for t10 to write in `_recompute_movement()`.
+- **`EnemyMover.constraint_mode` is now AUTO** (t6 had copied the fortress's NONE; §2.7.3 and t10's ram expect the corridor filter). The stadium lies inside
+  the corridor's visible rect, so it is a no-op once entered.
+- **RETURNING ends only at home** (within `idle_radius`, a fresh `AnchorIdle`): it does not re-notice on the way, else a hull leashed at 1400 px with the player
+  near would flap between HUNT and RETURNING. `AnchorIdle` drives IDLE / NOTICING only (its COMBAT → RETURNING has neither the 4 s lose delay nor a hull leash).
+  New config fields beyond §2.16: `idle_radius` 300 (judgement), `notice_time` 0.8 (fortress), `radial_correction_max` 0.6 (the §2.7.1 ±0.6 as a field).
+- **Crippled → HOLD from any phase except the Assault ENTER** (the scripted entry finishes first); HOLD in Assault takes the side facing the player at entry.
+  The speed factor also scales the idle and return speeds (not ENTER).
+- **Row 7's listing overshoot (deviation from the epic row and the reviewed task plan's measure).** The crab moves the whole Assault loop ≈ 40 px toward the dead
+  side (starboard engine lost: ≈ 40 px outside the stadium, upper leg ≈ y 122; port engine lost: ≈ 40 px inside, legs ≈ y 199 / 361), and the slow live-side end
+  turn (radius ≈ 153 px) then fits between the two drifted legs: measured from the leg it actually flies, the end turn adds only ≈ 3 px. (The task plan's
+  simulated 34.7 px came from a throw-away script that counted the yaw bias twice.) So `test_assault_listing_overshoots_only_toward_its_live_side` asserts the
+  epic's literal row with the crab on (starboard-dead min y < 152, port-dead ≥ 152) **and** isolates the turn asymmetry with `one_engine_drift` 0 (live-side
+  end turn overshoots its leg by ≈ 51 px, the dead-side one ≈ 2.4 px, a fast-live-side control ≈ 2.4 px; bound 8). Nothing in the movement model changed.
+- **Assault spawn x:** the stadium is centred on the spawn x, not clamped; the hull stays inside `projectile_world_rect()` at the leg ends only for a centre x
+  ≈ 440–840. With the camera-pan limit (§2.7.3) this is Ph15's, recorded in `dreadnought/ENEMY.md` → *Known Assault limits*.
+- Tests: `tests/integration/test_dreadnought_movement.gd` (14 functions, ≈ 1.0 s); `test_dreadnought.gd` `BUILT_KEYS` now has MOVEMENT (the crippled-then-critical
+  path sees `movement` and `visuals` change) and pins the end-state movement snapshot of P1–P3.
+
+### Phase 12, built in t8 (Dreadnought weapons) (2026-12-01)
+Task plan `docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md` (review: round 1 CHANGES_REQUESTED, round 2 in `4-review.md`). Built as §2.8 describes; the points later
+tasks depend on:
+- **`DreadnoughtBrain.wire_mounts()`** replaces the root's inline gate loop (the root still calls `build_mounts()` first): per WEAPON part it binds each mount's
+  `telegraph_gate = attack_gate_for.bind(id)` and connects `phase_changed` (the ripple record) and `round_fired` (the own-ordnance record), and raises each
+  broadside mount's cooldown to `broadside_cooldown_seconds` (only upward). New public brain API: `live_own_rockets()`, `live_own_torpedoes()`,
+  `commanded_turn_rate()` (|heading turn this tick| / delta, yaw bias included), `cooldown_factor()`; `attacks_snapshot()` = `[cooldown factor, attack_cap(),
+  broadside_ripple_gap]`. Config group `Weapons`: `broadside_cooldown_seconds` 3.2, `broadside_ripple_gap` 0.25, `broadside_fire_turn_cap` 0.30,
+  `crippled_cooldown_factor` 0.6, `critical_cooldown_factor` 0.75, `ordnance_turn_grace` 1.0 (judgement, below).
+- **Gate rule 2 gained turn-taking (addition to the epic's rule; review round 1 M1).** As written, rule 2 let whichever of the rack and the tube fired first
+  keep the other silent for good once the cooldowns are cut (rack period 3.2 s < its rocket's 4 s life; tube 4.15 s < the torpedo's 10 s; and at shipped
+  cooldowns the tube's 8 s period starved the rack while the player stayed ahead). Now the one refused by rule 2 claims the turn while it keeps asking (each
+  tick it is ready), the other is refused meanwhile, and the claim ends when the claimant telegraphs or has not asked for `ordnance_turn_grace` (config,
+  1.0 s; review round 2 N1: with a one-tick claim a strafing or jinking player's lead point left the claimant's narrow cone for a few ticks and the
+  monopoly came back): they alternate, parked or moving. t10's ram
+  rule 1 sits before it (a claimant refused by rule 1 is not asking rule 2, so its claim lapses within the grace).
+- **Gate rule 1 reads the brain's own `phase` field** (WIND_UP / CHARGE refuse every part, LINE_UP the rack): t10 only has to drive those phases.
+- **The Assault in-view rule is per mount pivot** (`EnemyWorld.view_rect().has_point(mount.global_position)`), stricter than the fortress's hull-centre test:
+  the 448 px hull's centre can be in view with the bow tube outside. t12's density measure counts launches under this rule.
+- **`tests/helpers/dreadnought_fixture.gd` gained `opts.bare`** (the plan's pre-approved lever): every part's `MountSlots` is freed before `add_child()`. Used by
+  `test_dreadnought_movement.gd`'s `_spawn` only (eight quiet mounts aiming on every hand tick took that file from ≈ 1.0 s to 5.1 s; bare: 0.67 s). Weapon,
+  density, ram and bay rows never use it. A non-bare spawn now draws 16 more numbers from the brain's rng (two per mount in `setup()`) before `_start()`
+  draws the engaged side, so a seeded spawn's side differs from t6/t7's; every row reads `engaged_side()`.
+- `test_dreadnought.gd` row 4 (the 0.2 s timed death) flushes one frame first: the previous test's freed worlds, each Dreadnought now with ≈ 113 pooled rounds,
+  are deleted in the next frame, long enough to fire a 0.2 s timer. Hand-ticked weapon rows return rounds at `max_time` through the row's own live set,
+  erased on each round's own `expired` (never a second `expired` on a relaunched pooled round).
+
+### Phase 12, built in t9 (Dreadnought engine wake) (2026-12-01)
+Built as plan §2.9 says; no departure later tasks depend on. For t10-t12: `DreadnoughtBrain._tick_wake()` runs after `_tick_weapons()` and before the bays; new
+public brain API `wakes_spawned()` / `wakes_skipped()`; `arena_snapshot()` = `[wake_enabled, wake_radius_factor, wake_life_factor]` (written in `on_boss_phase()`
+only); new flat config group `Wake` (`wake_spacing` 48, `wake_max_live` 40, `listing_wake_radius_factor` / `listing_wake_life_factor` 1.3). The `WakePoint` markers
+were already authored in the t6 scene. A skipped slot (no container, or the cap) is counted and its spacing is consumed, never retried. The wake is not read by
+the t12 density measure (it is a hazard, not a projectile). `arena` joined `BUILT_KEYS` in `test_dreadnought.gd`.
+
+### Phase 12, built in t10 (Dreadnought critical ram) (2026-12-01)
+Built as plan §2.10 says (`assault/scenes/enemies/dreadnought/`: ram cycle in `dreadnought_brain.gd`, `ram_lane.gd` / `RamLane`, the `Ram` config group, `tests/integration/test_dreadnought_ram.gd`), with four departures. For t11-t15: (1) **`ram_line_up_cap` 5.5 → 6.5 s**: the hull crawls at half speed during LINE_UP, which turns a player abeam on a listing hull's live side into 5.68 s of turning (measured), more than the plan's 5.5 sized from the turn alone; the config row (cap ≥ π/2 ÷ (ω_live × 2.5) + 0.25) still holds and the measured row now asserts WIND_UP is reached under the shipped cap. (2) **`edge_limit` tests the hull's bounding circle** (half-diagonal 247 px) with the plan's 16 px margin, not the corners of the rectangle oriented on `charge_dir`: RECOVER turns the hull in place and the corners swing out 23 px past a straight-down hull's 224, which put the hull 3.5 px outside `projectile_world_rect()` from the lowest player position. The bow still stops at least 16 px inside. (3) **Assault RECOVER turns before it moves** (speed × max(0, cos of the angle to the pursuit direction)); Open Space RECOVER is the plain hunt at × 0.5. (4) **The boost lasts a whole number of ticks** (`floor(remaining / (speed × delta)) − 0.5` ticks), so the bow never passes `edge_limit` by up to a tick of travel (9 px); the charge ends at a fixed point `freeze position + charge_dir × charge_length`, so the wind-up crawl never lengthens it. Public brain API added: `ram_aborts()`, `ram_charges()`, `ram_ready_in()`, `charge_dir()`, `charge_point()`, `charge_length()`, `edge_limit()`, `ram_aim_point()`, `ram_line_frozen()`, `ram_lane()`; `jets_active()` is also true through LINE_UP (the broadsides hold). The non-weapon rows of the ram file spawn BARE (gate time); rows 8 are loud.
+
+### Phase 12, built in t14 (Dreadnought hub placement) (2026-12-01)
+Built as plan §2.14 says, no deviations: draw 22 on a 4800 ring at 135° (about (-3394, 3394)), appended after the fortress so every earlier seed is unchanged; `test_sector_hub_patrol.gd` lists it in `_patrol_groups()` (footprint `hunt_leash_radius` + `perceive_radius`) with every hard count moved by one (17 groups, 23 brains, 22 draws, 23 live children) and a new row that every other patrol anchor lies outside its 2500 px reach. No lever was needed. For Ph13 / Ph14: once engaged the Dreadnought follows the player up to `lose_radius` 1800 / its leash, so a chase can drag it into a neighbour's fight (the Heavy Gunship and Laser Tender are about 2596 px from its anchor); that is intended, and encounter ownership is theirs.
+
+### Phase 12, built in t13 (Dreadnought art and detach chunks) (2026-12-01)
+- **Built as plan §2.13 says**: 23 PNGs in `assault/assets/sprites/enemies/dreadnought/` (hull 208 × 448 with an empty socket under every part, eight part textures plus stumps, `engine_plume`, `list_smoke`, `critical_overlay`, three 16 × 16 chunk textures), all at scale 1 and hurtbox size, every one ≤ 90 % opaque, corners clear. **Hand-drawn through the PixelLab workbench** (Ph10 t9 route), checked at 2x in a composite at in-game layout, intact and wrecked.
+- **Deviation: the chunk's randomness.** The plan says "seeded from the brain rng"; drawing from `brain.rng` would shift every later draw of every seeded row once a part is lost. `Dreadnought` owns `_chunk_rng` seeded `brain.rng_seed ^ CHUNK_SEED_SALT` (randomised when the seed is 0): reproducible, and the brain's sequence is untouched. Nothing later depends on it.
+- **A wrecked engine frees its `Plume`** (the plan said the plume "dies with the engine"; a wreck stays in the tree, so `Dreadnought._on_part_destroyed` queue-frees it). No chunk for the core (its death is the boss's: `_dying` is already true when the signal reaches the handler).
+- **`EmergencyLights` keep the fortress `thruster.png`** (nothing in the plan asked for new art there). `ListSmoke` children lost their 180° rotation: the smoke art is drawn trailing away from the bow.
+- Geometry untouched: no shape, part position or `HomingPoint` changed; the only new nodes are the two `Plume`s. Docs close in t15.
+
+## Phase 12 - as built (2026-12-01)
+
+Epic `cmug256tc003lm52wbdoxucrr`; dossier `docs/epics-done/cmug256tc003lm52wbdoxucrr/`. **Nothing in this phase was play-tested**: every behaviour is verified by hand-ticked, measured and real-physics GUT rows in both harnesses, and every number the plan marks *judgement* is an untested starting value.
+
+**What was built.** The Dreadnought (`assault/scenes/enemies/dreadnought/`): an armoured 208 × 448 hull over eight parts, all vulnerable from the start (free order, no locks), two phase tracks on one host (hull `hunting` → `critical`, engines `twin_engines` → `listing` → `crippled`); an Open Space hunt on long arcs round a 700 px loiter circle with jets, a leash and a lose rule, engine loss as a *path* property, an Assault stadium loop; rippling six-shell broadsides, a 5-rocket missile fan and a torpedo behind a per-part gate with own-ordnance turn-taking; an engine-wake hazard; a critical ram with a lane; two Gatling Interceptors from each wrecked weapon; hand-drawn modular art with wreck stumps and visual chunks; hub draw 22. Shared pieces: `ReinforcementBay.Trigger.ON_OWN_DESTROYED`, `MISSILE_FAN` (9), `TORPEDO_TUBE` (10), `EnemyOrdnanceScenes.ENERGY_TORPEDO`, `EngineWake`, `HazardField.damage_exempt_group` / `Hazards.pulse_damage(..., exempt_group)`, and the gate room of t1 (rule 4).
+
+**Deviations from the plan (all in the per-task notes above).**
+- `DreadnoughtBrain.phase` is a field, not the planned `phase()` method (t6).
+- Gate rule 2 gained turn-taking (`ordnance_turn_grace` 1.0 s) so the rack and the tube alternate instead of one starving the other (t8).
+- `ram_line_up_cap` 5.5 → 6.5 s; the charge's `edge_limit` tests the hull's bounding circle, not the oriented corners; Assault RECOVER turns before it moves; the boost is a whole number of ticks (t10).
+- The listing overshoot row asserts the crab-on literal and isolates the turn asymmetry with `one_engine_drift` 0 (t7).
+- The detach chunk draws from its own rng seeded `rng_seed ^ CHUNK_SEED_SALT`, not the brain's (t13); a wrecked engine frees its `Plume`.
+- `EnemyMover.constraint_mode` is AUTO (the plan's shell copy of the fortress's NONE was corrected in t7); `EmergencyLights` keep the fortress `thruster.png`.
+- **Bay convention changed (owner choice 2):** a bay with `ON_OWN_DESTROYED` outlives its part's death by one door cycle; every other trigger still dies with its part.
+
+**Owner choices as built.** 4: no level placement (Ph15); 8: gate room by rule 4 (−13.74 s, GUT ≈ 222 s at the close against the 240 s ceiling); the hub ring stayed 4800 with no lever used; the density levers (`broadside_cooldown_seconds`, `fan_count`, `crippled_cooldown_factor`) were not needed (worst mean 3.3 /s against 13.3, worst peak 11 against 30).
+
+**Known limits and gaps left for later phases.**
+- **Ph15:** the Assault stadium is world-anchored: with a low player the camera pans down and the upper leg leaves the view (mounts then hold fire, roughly half the loop is a quiet climb); it fits the resting view only for a spawn centre x ≈ 440–840. No `ENEMIES_CLEARED` placement (the rack and tube pools persist, a third allowlisted exception to decide then).
+- **Ph13 / Ph14:** a chase can drag the hub Dreadnought into a neighbour's fight (anchors ≈ 2596 px apart, its reach 2500 px); intended and unowned until encounters exist.
+- **Ph17:** no boss or part HUD, per-part score or audio; the §43 checklist is answered in `dreadnought/ENEMY.md`, audit is theirs.
+- **Ph18 / Ph19:** enemy beams and rings do not damage parts, wrecks do not block LOS, no capital wreck (`wreck_chance` 0), the chunk is visual only, EMP does not drop the bubble.
+- **Follow-ups:** a permanent `SquadController` row for a member joined outside the tree then freed (t1); `ListSmoke`, `EmergencyLights` and the 16 × 16 chunk art were judged on stills, never in motion.

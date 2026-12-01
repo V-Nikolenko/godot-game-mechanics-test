@@ -153,6 +153,8 @@ const GIVE_WAY_STEPS: Array[float] = [1.0, 0.8, 0.6, 0.4, 0.2, 0.0]
 ## so 1.4000000000000001 and not 14 * 0.1): `_slide_aside()` runs to the horizon plus a hair, `_closest_on_horizon()`
 ## to the horizon itself. Built once; every row of them is a double, as the loop variable was.
 static var _SLIDE_TIMES := _sample_times(GIVE_WAY_HORIZON + 0.0001)
+## `_SLIDE_TIMES` with a leading 0.0: `_slide_aside()`'s segment chain starts at `predicted_position(0.0)`.
+static var _SLIDE_CHAIN_TIMES := _chain_times(_SLIDE_TIMES)
 static var _HORIZON_TIMES := _sample_times(GIVE_WAY_HORIZON)
 ## Hull radius used when the scene has no readable body circle (px).
 const DEFAULT_HULL_RADIUS := 28.0
@@ -1504,6 +1506,12 @@ func predicted_track(times: PackedFloat64Array, scale: float = 1.0) -> PackedVec
 	return out
 
 
+static func _chain_times(times: PackedFloat64Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array([0.0])
+	out.append_array(times)
+	return out
+
+
 static func _sample_times(limit: float) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	var t := GIVE_WAY_SAMPLE
@@ -1557,11 +1565,14 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 func _try_open_burst(target: TargetInfo) -> void:
 	if not target.has_target or _disengage_pending or _since_burst < config.min_burst_period:
 		return
-	if pass_role == SquadController.Role.REAR or (_in_squad() and _role() == SquadController.Role.REAR):
-		return  # a REAR's pass is dry, and so is a pass whose flier was demoted to REAR: ≤ 3 shooters
 	var open := (phase == Phase.RUN_IN and _leg_a_open) or (phase == Phase.TURN and _turn_step == 0 and _leg_b_open and _nose_on(target))
 	if not open:
 		return
+	# The REAR test comes after the cheap `open` one: both are pure early returns, and the board read
+	# in `_role()` has no side effect while every member joined inside a tree (SquadController's class
+	# doc, Ph12 t1), so the order is not observable.
+	if pass_role == SquadController.Role.REAR or (_in_squad() and _role() == SquadController.Role.REAR):
+		return  # a REAR's pass is dry, and so is a pass whose flier was demoted to REAR: ≤ 3 shooters
 	var d := actor.global_position.distance_to(target.position)
 	if d > config.fire_range:
 		return
@@ -1814,9 +1825,10 @@ func _slide_aside(mates: Array[FighterBrain]) -> bool:
 		var best_d := INF
 		var best_q := Vector2.ZERO
 		var best_dir := Vector2.ZERO
-		var prev := mate.predicted_position(0.0)
-		var track := mate.predicted_track(_SLIDE_TIMES)
-		for q in track:
+		var track := mate.predicted_track(_SLIDE_CHAIN_TIMES)
+		var prev := track[0]
+		for i in range(1, track.size()):
+			var q := track[i]
 			var closest := Geometry2D.get_closest_point_to_segment(pos, prev, q)
 			var d := closest.distance_to(pos)
 			if d < best_d and q != prev:
@@ -1850,19 +1862,24 @@ func _slow_for_mates(delta: float) -> void:
 		if mate.actor.velocity.length() < config.max_speed * STANDING_START_FRACTION and not mate.is_braking_onto_station():
 			continue  # slowing never waits out a mate that is not going anywhere; one about to stop it does
 		var lead_in := mate.phase == Phase.APPROACH or mate.phase == Phase.REPOSITION
-		if lead_in and mate.squad_priority() >= 0 and mate.squad_priority() < mine:
-			yield_to.append(mate)
-		elif not lead_in:
+		if lead_in:
+			var priority := mate.squad_priority()
+			if priority >= 0 and priority < mine:
+				yield_to.append(mate)
+		else:
 			yield_to.append(mate)
 	if yield_to.is_empty():
 		return
 	var theirs: Array[PackedVector2Array] = []
+	var nows := PackedFloat64Array()
+	var pos := actor.global_position
 	for mate in yield_to:
 		theirs.append(mate.predicted_track(_HORIZON_TIMES))  # the same at every speed below
+		nows.append(pos.distance_to(mate.actor.global_position))
 	var best_k := 1.0
 	var best_gap := -INF
 	for k in GIVE_WAY_STEPS:
-		var gap := _closest_on_horizon(yield_to, theirs, k)
+		var gap := _closest_on_horizon(nows, theirs, k)
 		if gap >= clear:
 			best_k = k
 			best_gap = gap
@@ -1877,15 +1894,15 @@ func _slow_for_mates(delta: float) -> void:
 		mover.request_velocity(_last_request * best_k)
 
 
-## The closest this fighter comes to any of `mates` over the horizon if it flies its own plan at `k`
-## of its speed (px), but never less than how close they are now (a give-way only has to stop it
-## closing in).
-func _closest_on_horizon(mates: Array[FighterBrain], their_tracks: Array[PackedVector2Array], k: float) -> float:
-	var pos := actor.global_position
+## The closest this fighter comes to any of the mates whose tracks are `their_tracks` over the
+## horizon if it flies its own plan at `k` of its speed (px), but never less than how close they are
+## now (`nows`, one per mate, measured once by the caller since nothing moves between the speed steps:
+## a give-way only has to stop it closing in).
+func _closest_on_horizon(nows: PackedFloat64Array, their_tracks: Array[PackedVector2Array], k: float) -> float:
 	var out := INF
 	var mine := predicted_track(_HORIZON_TIMES, k)
-	for m in mates.size():
-		var now := pos.distance_to(mates[m].actor.global_position)
+	for m in nows.size():
+		var now := nows[m]
 		var gap := INF
 		var theirs := their_tracks[m]
 		for i in mine.size():

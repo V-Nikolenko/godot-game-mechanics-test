@@ -56,11 +56,13 @@ const CARRIER_CONFIG: CarrierConfig = preload(
 		"res://assault/scenes/enemies/carrier/carrier_config.tres")
 const FORTRESS_CONFIG: SpaceFortressConfig = preload(
 		"res://assault/scenes/enemies/space_fortress/space_fortress_config.tres")
+const DREADNOUGHT_CONFIG: DreadnoughtConfig = preload(
+		"res://assault/scenes/enemies/dreadnought/dreadnought_config.tres")
 ## The Space Fortress's ring hull radius (the frozen 384 x 384 hull art / hurtbox, half of it).
 const FORTRESS_BODY_RADIUS := 176.0
 
 const DT := 1.0 / 60.0
-const _SPEEDUP := 8
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 const PATROL_SEED := 20260928
 
 var _player_spawn: Vector2 = Vector2.ZERO
@@ -483,8 +485,8 @@ func test_spawns_one_swarm_squad_and_one_razor_drone() -> void:
 	assert_eq(_laser_tenders(container).size(), 1, "one Laser Tender spawned")
 	assert_eq(_twin_drones(container).size(), 2, "one Twin-Laser Drone pair spawned")
 	# The twin pair's spawner is still a child, queued for deletion, until the frame ends: count the live children.
-	assert_eq(_live_children(container).size(), swarms.size() + 1 + fighters.size() + gatlings.size() + 3 + 2 + 1 + 1 + 2 + 1 + 2 + 1,
-			"nothing but the fifteen groups spawned into EnemyContainer (the Heavy Gunship, the Carrier and the Space Fortress last)")
+	assert_eq(_live_children(container).size(), swarms.size() + 1 + fighters.size() + gatlings.size() + 3 + 2 + 1 + 1 + 2 + 1 + 2 + 1 + 1,
+			"nothing but the sixteen groups spawned into EnemyContainer (the Heavy Gunship, the Carrier, the Space Fortress and the Dreadnought last)")
 
 	var f_squad: SquadController = (fighters[0] as Fighter).squad if not fighters.is_empty() else null
 	var g_squad: SquadController = (gatlings[0] as GatlingInterceptor).squad if not gatlings.is_empty() else null
@@ -616,8 +618,10 @@ func test_the_existing_groups_seeds_are_unchanged_by_the_specialists() -> void:
 	# Phase 10 (t10): the Heavy Gunship takes draw 19 and the Carrier draw 20, the last two brains in the container.
 	assert_eq(seeds.slice(19, 21), expected.slice(19, 21), "the Heavy Gunship takes draw 19 and the Carrier draw 20, after every earlier seed")
 	# Phase 11 (t13): the Space Fortress takes draw 21, the last brain in the container.
-	assert_eq(seeds.slice(21), expected.slice(21), "the Space Fortress takes draw 21, after every earlier seed")
-	assert_eq(seeds.size(), 22, "twenty-two brains: the 17 draws, drone B, the Hacker, the Heavy Gunship, the Carrier and the Space Fortress")
+	assert_eq(seeds.slice(21, 22), expected.slice(21, 22), "the Space Fortress takes draw 21, after every earlier seed")
+	# Phase 12 (t14): the Dreadnought takes draw 22, the last brain in the container.
+	assert_eq(seeds.slice(22), expected.slice(22), "the Dreadnought takes draw 22, after every earlier seed")
+	assert_eq(seeds.size(), 23, "twenty-three brains: the 17 draws, drone B, the Hacker, the Heavy Gunship, the Carrier, the Space Fortress and the Dreadnought")
 	var tenders := _laser_tenders(built.container)
 	var drones := _twin_drones(built.container)
 	if tenders.size() == 1 and drones.size() == 2:
@@ -626,13 +630,13 @@ func test_the_existing_groups_seeds_are_unchanged_by_the_specialists() -> void:
 		assert_eq((drones[1].get_node("Brain") as EnemyBrain).rng_seed, expected[16] + 1, "drone B's is draw 17 + 1")
 
 
-## The seeds a bare RNG on `PATROL_SEED` gives the twenty-one draws, with drone B's (draw 17 + 1) after draw 17 and draws 18-21 last: the order `_brain_seeds()` reads them
-## in (the tender, then drones A and B after the queued spawner, then the Hacker, the Heavy Gunship, the Carrier and the Space Fortress).
+## The seeds a bare RNG on `PATROL_SEED` gives the twenty-two draws, with drone B's (draw 17 + 1) after draw 17 and draws 18-22 last: the order `_brain_seeds()` reads them
+## in (the tender, then drones A and B after the queued spawner, then the Hacker, the Heavy Gunship, the Carrier, the Space Fortress and the Dreadnought).
 func _expected_seeds() -> Array[int]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = PATROL_SEED
 	var draws: Array[int] = []
-	for i: int in 21:
+	for i: int in 22:
 		var s := rng.randi()
 		draws.append(s if s != 0 else 1)
 	var expected: Array[int] = draws.slice(0, 17)
@@ -641,6 +645,7 @@ func _expected_seeds() -> Array[int]:
 	expected.append(draws[18])
 	expected.append(draws[19])
 	expected.append(draws[20])
+	expected.append(draws[21])
 	return expected
 
 
@@ -778,7 +783,7 @@ func test_a_hub_bombers_mine_lands_in_the_enemy_container() -> void:
 
 
 ## Plan §2.15 (t14): a mine the hub's Mine Layer lays lands in `EnemyContainer` (pool -> ship -> container) and stays
-## there in real physics at 8x. The engaged layer is hand-ticked until its own cycle lays one; the container, the
+## there in real physics at 16x. The engaged layer is hand-ticked until its own cycle lays one; the container, the
 ## persistence rule (no fizzle in Open Space) and registration are then read after real frames.
 func test_a_hub_mine_layers_mine_lands_in_the_enemy_container() -> void:
 	var built := _spawn_hub(PATROL_SEED, -1, Vector2.ZERO, true)
@@ -815,7 +820,7 @@ func test_a_hub_mine_layers_mine_lands_in_the_enemy_container() -> void:
 
 
 ## Plan §2.17: a hub corvette's rocket is parented to `EnemyContainer` (pool -> ship -> container) in real physics at
-## 8x, with the player held in front of its nose so its own cycle fires.
+## 16x, with the player held in front of its nose so its own cycle fires.
 func test_a_hub_corvettes_rocket_lands_in_the_enemy_container() -> void:
 	var built := _spawn_hub(PATROL_SEED, -1, Vector2.ZERO, true)
 	var container: Node2D = built.container
@@ -902,6 +907,8 @@ func _patrol_groups(hub: Node) -> Dictionary:
 		"Carrier": [_carrier_anchor(hub), CARRIER_CONFIG.idle_radius + CARRIER_CONFIG.leash_radius, CARRIER_CONFIG.perceive_radius],
 		# The fortress's idle offset is its whole combat zone plus its body: a station point lies on 0.6 x zone_radius, the hull reaches 176 px past it.
 		"Space Fortress": [_fortress_anchor(hub), FORTRESS_CONFIG.zone_radius + FORTRESS_BODY_RADIUS, FORTRESS_CONFIG.perceive_radius],
+		# A hunter's reach is its leash: it can sit `hunt_leash_radius` from the anchor and still notice the player `perceive_radius` from its hull.
+		"Dreadnought": [_dreadnought_anchor(hub), DREADNOUGHT_CONFIG.hunt_leash_radius, DREADNOUGHT_CONFIG.perceive_radius],
 	}
 
 
@@ -1076,7 +1083,7 @@ func test_with_the_space_present_the_patrol_seeds_and_composition_are_unchanged(
 	assert_eq(_brain_seeds(built.container), _expected_seeds(), "the space draws nothing from the patrol rng")
 	var found := _swarm_and_razor(built.container)
 	assert_eq((found.swarms as Array).size(), 4)
-	assert_eq(_live_children(built.container).size(), 22, "nothing but the fifteen patrol groups spawned (the Heavy Gunship, the Carrier and the Space Fortress last)")
+	assert_eq(_live_children(built.container).size(), 23, "nothing but the sixteen patrol groups spawned (the Heavy Gunship, the Carrier, the Space Fortress and the Dreadnought last)")
 
 
 # ── Phase 7 (plan §2.15, t14): the Mine Layer's patrol and the placed minefield ────────────────
@@ -1281,7 +1288,7 @@ func test_the_tender_and_the_pair_spawn_bound_on_their_anchors() -> void:
 	assert_almost_eq(drones[0].global_position.distance_to(drones[1].global_position), TWIN_CONFIG.rig_length, 0.01,
 			"spawned rig_length apart, centred on the anchor")
 	assert_almost_eq((drones[0].global_position + drones[1].global_position) * 0.5, twin_anchor, Vector2(0.01, 0.01))
-	assert_eq(_live_children(container).size(), 16 + 3 + 1 + 2, "the sixteen draws before, the tender, the two drones, the Hacker, the Heavy Gunship, the Carrier and the Space Fortress")
+	assert_eq(_live_children(container).size(), 16 + 3 + 1 + 2 + 1, "the sixteen draws before, the tender, the two drones, the Hacker, the Heavy Gunship, the Carrier, the Space Fortress and the Dreadnought")
 
 
 # ── The defended derelict site ─────────────────────────────────────────────────────────────────────────────────────
@@ -1423,7 +1430,7 @@ func test_a_mission_trigger_inside_the_sites_reach_fails_sweep_a() -> void:
 func test_hub_patrols_clear_the_defense_site() -> void:
 	var hub := HUB_SCENE.instantiate()
 	var groups := _patrol_groups(hub)
-	assert_eq(groups.size(), 16, "every patrol group, the tender, the pair, the Hacker, the Heavy Gunship, the Carrier and the Space Fortress included")
+	assert_eq(groups.size(), 17, "every patrol group, the tender, the pair, the Hacker, the Heavy Gunship, the Carrier, the Space Fortress and the Dreadnought included")
 	var sites := _hub_sites(hub)
 	assert_gte(sites.size(), 1, "sanity: the sweep found the site")
 	for site: Node2D in sites:
@@ -1959,7 +1966,7 @@ func test_an_unengaged_hub_carrier_launches_nothing_in_30_seconds() -> void:
 	assert_eq(run.launches.size(), 0, "nothing launched with the player 3000 px away")
 	var carrier: Carrier = run.carrier
 	assert_eq((carrier.get_node("Brain") as CarrierBrain).phase, CarrierBrain.Phase.CRUISE, "still idling")
-	assert_eq(_live_children(run.built.container).size(), 22, "no escort joined the container")
+	assert_eq(_live_children(run.built.container).size(), 23, "no escort joined the container")
 
 
 ## The control: the player inside the 1100 px perceive radius. It notices, then launches within `notice_time` + `door_open_seconds` + one `launch_period`.
@@ -2034,4 +2041,67 @@ func test_the_space_fortress_is_well_apart_from_every_other_patrol_anchor() -> v
 		if label == "Space Fortress":
 			continue
 		assert_gt((groups[label][0] as Vector2).distance_to(anchor), 1000.0, "the fortress's anchor is clear of %s's" % label)
+	hub.free()
+
+
+# ── Phase 12 (plan §2.14, t14): the Dreadnought hunts its own zone at the far south-west ───────────────────────────────────
+#
+# Draw 22 is the Dreadnought on a 4800 ring at 135 deg, about (-3394, 3394). Its `_patrol_groups()` footprint is its leash (`hunt_leash_radius`) plus
+# `perceive_radius` (a hunter's reach), so every sweep above covers it. Pre-approved levers if a sweep fails, in order, each keeping both rows green: ring
+# 4800-5200, `hunt_leash_radius` 1400 -> 1100, then a bearing of 135 +- 10 deg only together with a ring of at least 5200; anything else stops the task.
+# A chase can still drag it into a neighbour's fight once engaged (it follows the player up to `lose_radius` / its leash): intended, Ph13 / Ph14 own encounters.
+
+
+func _dreadnought_anchor(hub: Node) -> Vector2:
+	return Vector2.RIGHT.rotated(deg_to_rad(float(hub.dreadnought_anchor_bearing_deg))) * float(hub.dreadnought_ring_radius)
+
+
+func _dreadnoughts(container: Node2D) -> Array[Dreadnought]:
+	var out: Array[Dreadnought] = []
+	for c: Node in container.get_children():
+		if c is Dreadnought:
+			out.append(c)
+	return out
+
+
+func test_the_dreadnought_takes_draw_22_on_its_ring() -> void:
+	var hub := HUB_SCENE.instantiate()
+	assert_eq(float(hub.dreadnought_ring_radius), 4800.0)
+	assert_eq(float(hub.dreadnought_anchor_bearing_deg), 135.0)
+	var anchor := _dreadnought_anchor(hub)
+	assert_almost_eq(anchor.x, -3394.0, 1.0, "the plan's Dreadnought anchor x")
+	assert_almost_eq(anchor.y, 3394.0, 1.0, "the plan's Dreadnought anchor y")
+	hub.free()
+	var built := _spawn_hub(PATROL_SEED)
+	var ships := _dreadnoughts(built.container)
+	assert_eq(ships.size(), 1, "one Dreadnought")
+	if ships.size() != 1:
+		return
+	var brain := ships[0].get_node("Brain") as DreadnoughtBrain
+	assert_eq(brain.patrol_anchor, _dreadnought_anchor(built.hub), "it carries its patrol anchor")
+	assert_eq(ships[0].global_position, _dreadnought_anchor(built.hub), "and spawns on it")
+	assert_eq(brain.rng_seed, _expected_seeds()[22], "it takes draw 22")
+	assert_false(brain.start_engaged, "it idles on AnchorIdle")
+	assert_false(brain.is_engaged(), "nothing fires and no bay runs at frame 0")
+
+
+func test_dreadnought_hunting_zone_clears_every_planet_pickup_and_the_player_spawn() -> void:
+	var hub := HUB_SCENE.instantiate()
+	var points := _interactable_points(hub)
+	_assert_group_clears(_dreadnought_anchor(hub), DREADNOUGHT_CONFIG.hunt_leash_radius, DREADNOUGHT_CONFIG.perceive_radius, points, "Dreadnought")
+	print("Dreadnought ring margin: %.1f px" % _nearest_margin(_dreadnought_anchor(hub), DREADNOUGHT_CONFIG.hunt_leash_radius, DREADNOUGHT_CONFIG.perceive_radius, points))
+	hub.free()
+
+
+## Every other patrol anchor lies outside the Dreadnought's reach (leash + perceive, read from its config), so a player fighting at a neighbour's anchor
+## cannot be noticed by it. The Heavy Gunship and the Laser Tender are the closest, about 2596 px away against a reach of 2500.
+func test_every_other_patrol_anchor_lies_outside_the_dreadnoughts_reach() -> void:
+	var hub := HUB_SCENE.instantiate()
+	var groups := _patrol_groups(hub)
+	var anchor: Vector2 = groups["Dreadnought"][0]
+	var reach := DREADNOUGHT_CONFIG.hunt_leash_radius + DREADNOUGHT_CONFIG.perceive_radius
+	for label: String in groups:
+		if label == "Dreadnought":
+			continue
+		assert_gt((groups[label][0] as Vector2).distance_to(anchor), reach, "%s's anchor is outside the Dreadnought's %.0f px reach" % [label, reach])
 	hub.free()

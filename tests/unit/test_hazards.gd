@@ -253,6 +253,18 @@ func test_pulse_damage_skips_a_ship_with_no_hurt_box() -> void:
 	assert_eq(Hazards.pulse_damage(get_tree(), Vector2.ZERO, 50.0, 3), 0)
 
 
+func test_pulse_damage_skips_a_node_in_the_exempt_group_and_hits_the_rest() -> void:
+	var own := _ship(Vector2(10, 0), &"enemies")
+	own.add_to_group(&"dread_a")
+	var other := _ship(Vector2(20, 0), &"enemies")
+	assert_eq(Hazards.pulse_damage(get_tree(), Vector2.ZERO, 50.0, 4, &"dread_a"), 1)
+	assert_eq(own.taken, [])
+	assert_eq(other.taken, [4])
+	# The default (no group) is the old call: both are hit.
+	assert_eq(Hazards.pulse_damage(get_tree(), Vector2.ZERO, 50.0, 4), 2)
+	assert_eq(own.taken, [4])
+
+
 # --- claims --------------------------------------------------------------------------------------
 
 func test_a_second_claimer_is_refused_and_the_claimer_may_reclaim() -> void:

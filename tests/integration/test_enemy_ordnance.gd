@@ -729,3 +729,111 @@ func test_the_player_is_slowed_by_0_4_in_a_burst_field() -> void:
 		assert_almost_eq(p.hazard_speed_factor(), 0.6, 0.0001, "%s: slowed by 0.4" % p.name)
 		p.global_position = where + Vector2(400, 0)
 		assert_eq(p.hazard_speed_factor(), 1.0, "%s: free outside the radius" % p.name)
+
+
+# ---------------------------------------------------------------------------------------------
+# Energy torpedo (Phase 12 t4, docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md §2.4): a PURSUIT_BOMB scene whose Health is in damage units
+# ---------------------------------------------------------------------------------------------
+
+const BULLET_SCENE: PackedScene = preload("res://assault/scenes/projectiles/bullets/bullet.tscn")
+const MODES_DIR := "res://assault/scenes/player/weapons/modes/"
+## Weapon mode file -> hits to defuse a 120-damage-unit torpedo (Ph12 owner choice 9); the damage itself is read from the file.
+const TORPEDO_HITS := {"default.tres": 3, "sniper_shot.tres": 3, "spread.tres": 5, "gatling.tres": 9}
+
+
+func _torpedo(at: Vector2, dir: Vector2, target: Vector2, speed := -1.0) -> EnemyOrdnance:
+	var o: EnemyOrdnance = EnemyOrdnanceScenes.ENERGY_TORPEDO.instantiate()
+	_container.add_child(o)
+	o.global_position = at
+	_expired[o] = 0
+	o.expired.connect(func() -> void: _expired[o] += 1)
+	o.expired.connect(o.queue_free)
+	var launch_speed := speed if speed >= 0.0 else float(TurretMountScenes.export_of(TurretMount.Variant.TORPEDO_TUBE, &"launch_speed", 160.0))
+	o.launch(dir, launch_speed, target)
+	return o
+
+
+func _mode_damage(file: String) -> int:
+	return int((load(MODES_DIR + file) as Resource).get("damage"))
+
+
+func test_the_energy_torpedo_scene_is_a_pursuit_bomb_with_its_authored_numbers() -> void:
+	var o: EnemyOrdnance = EnemyOrdnanceScenes.ENERGY_TORPEDO.instantiate()
+	_container.add_child(o)
+	assert_eq(o.kind, EnemyOrdnance.Kind.PURSUIT_BOMB)
+	assert_eq((o.get_node("Health") as Health).max_health, 120, "Health is in damage units (Ph12 owner choice 9)")
+	assert_eq((o.get_node("Health") as Health).current_health, 120)
+	assert_eq(o.steer_window, 3.0)
+	assert_eq(o.blast_radius, 72.0)
+	assert_eq(o.blast_damage, 25)
+	assert_eq(o.trigger_radius, 70.0)
+	var lt := o.get_node("ProjectileLifetime") as ProjectileLifetime
+	assert_eq(lt.max_time, 10.0)
+	assert_eq(lt.max_distance, 2400.0)
+	assert_ne(EnemyOrdnanceScenes.ENERGY_TORPEDO, EnemyOrdnanceScenes.PURSUIT_BOMB)
+	assert_eq(EnemyOrdnanceScenes.scene_for(EnemyOrdnance.Kind.PURSUIT_BOMB), EnemyOrdnanceScenes.PURSUIT_BOMB, "scene_for() does not know the torpedo")
+	o.queue_free()
+
+
+func test_two_real_standard_shots_leave_a_torpedo_live_and_the_third_defuses_it_with_no_blast() -> void:
+	var dmg := _mode_damage("default.tres")
+	var o := _torpedo(Vector2.ZERO, Vector2.DOWN, Vector2(0, 3000), 0.0)
+	var health := o.get_node("Health") as Health
+	for shot in 3:
+		var b: Bullet = BULLET_SCENE.instantiate()
+		b.damage = dmg
+		b.expired.connect(b.queue_free)
+		_container.add_child(b)
+		b.global_position = o.global_position + Vector2(0, 80)
+		await _seconds(0.3)
+		if shot < 2:
+			assert_eq(health.current_health, 120 - dmg * (shot + 1), "shot %d took its damage" % shot)
+			assert_eq(_expired[o], 0, "shot %d: not defused" % shot)
+	assert_eq(_expired[o], 1, "the third real shot defuses it")
+	assert_eq(_blasts.size(), 0, "a shot torpedo never blasts")
+
+
+func test_hits_read_from_each_weapon_mode_defuse_after_exactly_ceil_health_over_damage_hits(file: String = use_parameters(TORPEDO_HITS.keys())) -> void:
+	var dmg := _mode_damage(file)
+	var o := _torpedo(Vector2.ZERO, Vector2.DOWN, Vector2(0, 3000), 0.0)
+	var health := o.get_node("Health") as Health
+	var hits := ceili(float(health.max_health) / float(dmg))
+	assert_eq(hits, int(TORPEDO_HITS[file]), "%s: %d damage is %d hits" % [file, dmg, TORPEDO_HITS[file]])
+	var hurt := o.get_node("HurtBox") as HurtBox
+	for i in hits - 1:
+		hurt.received_damage.emit(dmg)
+	assert_eq(_expired[o], 0, "%s: one hit short leaves it live" % file)
+	assert_gt(health.current_health, 0, "%s: one hit short leaves health" % file)
+	hurt.received_damage.emit(dmg)
+	assert_eq(_expired[o], 1, "%s: the last hit defuses it" % file)
+	assert_eq(_blasts.size(), 0)
+
+
+func test_a_torpedo_steers_for_its_window_then_flies_straight() -> void:
+	var p := _player(Vector2(0, 3000))
+	var o := _torpedo(Vector2.ZERO, Vector2.RIGHT, Vector2(0, 3000))
+	var dt := _game_step()
+	var prev := o.heading()
+	var worst_step := 0.0
+	for i in roundi(o.steer_window / dt):
+		await get_tree().physics_frame
+		worst_step = maxf(worst_step, absf(prev.angle_to(o.heading())))
+		prev = o.heading()
+	assert_lte(worst_step, o.turn_rate * dt + 0.001, "never turns faster than turn_rate")
+	assert_gt(absf(Vector2.RIGHT.angle_to(o.heading())), 0.5, "it steered toward the player")
+	await wait_physics_frames(3)
+	var frozen := o.heading()
+	p.position = Vector2(-3000, 100)
+	p.velocity = Vector2(-300, 0)
+	await _seconds(0.8)
+	assert_almost_eq(o.heading().dot(frozen), 1.0, 0.0001, "frozen after the window")
+
+
+func test_a_torpedo_blasts_once_with_the_scenes_radius_and_damage() -> void:
+	_player(Vector2(0, 20))
+	var o := _torpedo(Vector2.ZERO, Vector2.DOWN, Vector2(0, 20))
+	await _seconds(2.5)
+	assert_eq(_blasts.size(), 1)
+	assert_eq(_expired[o], 1)
+	assert_eq(_blast_info[0]["radius"], 72.0)
+	assert_eq(_blast_info[0]["damage"], 25)

@@ -321,6 +321,24 @@ func test_the_pursuit_bomb_clears_its_lifetime_through_both_of_its_speeds() -> v
 			"pursuit bomb: steer window + the rest at the final speed must fit max_time (7.46 <= 10)")
 
 
+## The energy torpedo (Phase 12 t4, plan §2.4) is a second PURSUIT_BOMB scene, so `_ordnance_lifetime(kind)` cannot key it: it is instantiated directly and
+## read through the same two-speed helper. Launch speed comes from the tube scene, the steer window / final speed / caps from the torpedo scene.
+func test_the_energy_torpedo_clears_its_lifetime_through_both_of_its_speeds() -> void:
+	var o: EnemyOrdnance = EnemyOrdnanceScenes.ENERGY_TORPEDO.instantiate()
+	add_child_autofree(o)
+	var lt := o.get_node("ProjectileLifetime") as ProjectileLifetime
+	var tube := TurretMountScenes.TORPEDO_TUBE.instantiate() as TorpedoTubeMount
+	autofree(tube)
+	var ideal := o.steer_window + (lt.max_distance - tube.launch_speed * o.steer_window) / o.final_speed
+	# The ramp from the launch speed to the final speed at `accel` covers its distance slower than cruise, costing a little extra time.
+	var ramp := (o.final_speed - tube.launch_speed) / o.accel
+	var ramped := ideal + ramp * 0.5 * (o.final_speed - tube.launch_speed) / o.final_speed
+	assert_true(_two_speed_kind_clears(o.steer_window, tube.launch_speed, o.final_speed, lt.max_distance, lt.max_time),
+			"energy torpedo: steer window + the rest at the final speed must fit max_time (%.2f, %.2f with the ramp <= %.1f)" % [ideal, ramped, lt.max_time])
+	assert_lte(ramped, lt.max_time, "the acceleration ramp still fits")
+	assert_almost_eq(ideal, 9.0, 0.001, "3.0 + (2400 - 160 * 3.0) / 320")
+
+
 func test_the_mine_is_time_bound_only() -> void:
 	var cfg: BomberConfig = _SHIPPED_BOMBER
 	var lt := _ordnance_lifetime(EnemyOrdnance.Kind.MINE)

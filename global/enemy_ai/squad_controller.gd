@@ -9,7 +9,15 @@
 ## whatever the caller stores the board in (a member's own `squad`-shaped property, per §2.4.1),
 ## so once every member drops that reference — typically by being freed — nothing keeps the board
 ## alive and it is collected. A member freed without ever entering a tree cannot fire tree_exiting,
-## so every read also prunes stale (!is_instance_valid) entries.
+## so while a member that joined from outside a tree is on the board (`_outside`), every read also
+## prunes stale (!is_instance_valid) entries. A member that joined inside a tree needs no scan: a
+## node always leaves the tree before it is freed, so tree_exiting -> leave() has dropped it before
+## it can go stale (Ph12 t1: the scan ran ≈ 9 times per fighter tick and never found anything, as
+## every shipped member joins from `_ready()`). That rests on two things no project code does:
+## blocking a member's signals (`set_block_signals(true)`) before it is freed, and disconnecting
+## the tree_exiting -> leave connection join() makes. A caller that needs either joins from outside
+## the tree or calls leave() itself. An outside member that later enters a tree keeps the scan on
+## until it leaves.
 class_name SquadController
 extends RefCounted
 
@@ -55,12 +63,15 @@ var _members: Array[Node2D] = []
 var _roles: Dictionary = {}     # Node2D -> Role
 var _sides: Dictionary = {}    # Node -> Side
 var _engaged: Dictionary = {}  # Node -> bool, present only while true
+var _outside: Dictionary = {}  # Node -> true, members that joined outside a tree (the class doc)
 
 
 func join(member: Node2D) -> void:
 	if _members.has(member):
 		return
 	_members.append(member)
+	if not member.is_inside_tree():
+		_outside[member] = true
 	member.tree_exiting.connect(leave.bind(member))
 	_reassign()
 
@@ -75,6 +86,7 @@ func leave(member: Node) -> void:
 	_roles.erase(member)
 	_sides.erase(member)
 	_engaged.erase(member)
+	_outside.erase(member)
 	convergence_stage.erase(member)
 	if was_lead:
 		attack_window_open = false  # also covers the last member leaving (_reassign returns early)
@@ -183,6 +195,8 @@ func is_engaged() -> bool:
 
 
 func _prune() -> void:
+	if _outside.is_empty():
+		return  # every member joined inside a tree, so tree_exiting has already dropped any freed one
 	var pruned := false
 	for i in range(_members.size() - 1, -1, -1):
 		if not is_instance_valid(_members[i]):
@@ -191,6 +205,7 @@ func _prune() -> void:
 			_roles.erase(m)
 			_sides.erase(m)
 			_engaged.erase(m)
+			_outside.erase(m)
 			pruned = true
 	if pruned:
 		_reassign()

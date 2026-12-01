@@ -1,0 +1,587 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://assault/assets/shader/hit_flash_vs.tres" id="1_dn"]
+[ext_resource type="Script" path="res://assault/scenes/enemies/dreadnought/dreadnought.gd" id="2_dn"]
+[ext_resource type="Script" path="res://global/components/hurtbox_component.gd" id="4_dn"]
+[ext_resource type="Script" path="res://global/components/health_component.gd" id="5_dn"]
+[ext_resource type="Script" path="res://global/components/hitbox_component.gd" id="6_dn"]
+[ext_resource type="Script" path="res://assault/scenes/enemies/dreadnought/dreadnought_brain.gd" id="7_dn"]
+[ext_resource type="Script" path="res://global/enemy_ai/enemy_mover.gd" id="8_dn"]
+[ext_resource type="Script" path="res://global/components/modular_hull.gd" id="9_dn"]
+[ext_resource type="Script" path="res://global/components/enemy_module.gd" id="10_dn"]
+[ext_resource type="Script" path="res://global/components/state_light.gd" id="11_dn"]
+[ext_resource type="Script" path="res://global/components/contact_profile.gd" id="12_dn"]
+[ext_resource type="Script" path="res://global/boss/boss_phase_driver.gd" id="13_dn"]
+[ext_resource type="Script" path="res://global/boss/boss_phase.gd" id="14_dn"]
+[ext_resource type="Script" path="res://global/boss/boss_death_sequence.gd" id="15_dn"]
+[ext_resource type="Script" path="res://assault/scenes/enemies/defense_turret/turret_mount_slot.gd" id="16_dn"]
+[ext_resource type="Script" path="res://global/boss/reinforcement_bay.gd" id="17_dn"]
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor.tscn" id="18_dn"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/dreadnought_hull.png" id="art_hull"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/torpedo_tube.png" id="art_tube"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/torpedo_tube_wreck.png" id="art_tube_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/missile_rack.png" id="art_rack"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/missile_rack_wreck.png" id="art_rack_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/shield_generator.png" id="art_generator"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/shield_generator_wreck.png" id="art_generator_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/core.png" id="art_core"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/core_wreck.png" id="art_core_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/engine.png" id="art_engine"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/engine_wreck.png" id="art_engine_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/space_fortress/thruster.png" id="art_thruster"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/critical_overlay.png" id="art_critical_overlay"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/broadside.png" id="art_broadside"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/broadside_wreck.png" id="art_broadside_wreck"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/engine_plume.png" id="art_plume"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/list_smoke.png" id="art_smoke"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dn"]
+resource_local_to_scene = true
+shader = ExtResource("1_dn")
+shader_parameter/enabled = false
+shader_parameter/flash_color = Color(1, 1, 1, 1)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hull"]
+size = Vector2(208, 448)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tube"]
+size = Vector2(40, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_rack"]
+size = Vector2(56, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_broadside"]
+size = Vector2(40, 176)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_generator"]
+size = Vector2(48, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_core"]
+size = Vector2(72, 72)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_engine"]
+size = Vector2(64, 64)
+
+[sub_resource type="Animation" id="Animation_reset_dn"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:material:shader_parameter/enabled")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="Animation_hit_dn"]
+resource_name = "hit"
+length = 0.2
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:material:shader_parameter/enabled")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_dn"]
+_data = {
+&"RESET": SubResource("Animation_reset_dn"),
+&"hit": SubResource("Animation_hit_dn")
+}
+
+[sub_resource type="Resource" id="BossPhase_hunting"]
+script = ExtResource("14_dn")
+phase_id = &"hunting"
+trigger = 0
+
+[sub_resource type="Resource" id="BossPhase_critical"]
+script = ExtResource("14_dn")
+phase_id = &"critical"
+trigger = 2
+health_module = &"core"
+health_ratio = 0.35
+changes = 35
+
+[sub_resource type="Resource" id="BossPhase_twin_engines"]
+script = ExtResource("14_dn")
+phase_id = &"twin_engines"
+trigger = 0
+
+[sub_resource type="Resource" id="BossPhase_listing"]
+script = ExtResource("14_dn")
+phase_id = &"listing"
+trigger = 1
+module_ids = Array[StringName]([&"engine_port", &"engine_starboard"])
+count = 1
+changes = 41
+
+[sub_resource type="Resource" id="BossPhase_crippled"]
+script = ExtResource("14_dn")
+phase_id = &"crippled"
+trigger = 1
+module_ids = Array[StringName]([&"engine_port", &"engine_starboard"])
+count = 2
+changes = 43
+
+[node name="Dreadnought" type="CharacterBody2D"]
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("2_dn")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_dn")
+texture = ExtResource("art_hull")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_hull")
+
+[node name="HurtBox" type="Area2D" parent="."]
+collision_layer = 512
+collision_mask = 1121
+script = ExtResource("4_dn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox"]
+shape = SubResource("RectangleShape2D_hull")
+debug_color = Color(0.7, 0, 0, 0.419608)
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("5_dn")
+max_health = 900
+current_health = 900
+
+[node name="HitFlashAnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("AnimationLibrary_dn")
+
+[node name="ContactHitBox" type="Area2D" parent="."]
+collision_layer = 256
+collision_mask = 128
+script = ExtResource("6_dn")
+damage = 25
+damage_type = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactHitBox"]
+shape = SubResource("RectangleShape2D_hull")
+
+[node name="ContactProfile" type="Node" parent="."]
+script = ExtResource("12_dn")
+mode = 4
+shove_speed = 260.0
+
+[node name="EnemyMover" type="Node" parent="."]
+script = ExtResource("8_dn")
+max_turn_rate = 2.5
+turn_lerp = 0.0
+acceleration = 0.0
+braking = 0.0
+
+[node name="Brain" type="Node" parent="."]
+script = ExtResource("7_dn")
+
+[node name="StateLight" type="Node2D" parent="."]
+script = ExtResource("11_dn")
+
+[node name="ModularHull" type="Node" parent="."]
+script = ExtResource("9_dn")
+
+[node name="PhaseDriver" type="Node" parent="."]
+script = ExtResource("13_dn")
+phases = Array[ExtResource("14_dn")]([SubResource("BossPhase_hunting"), SubResource("BossPhase_critical")])
+
+[node name="EngineDriver" type="Node" parent="."]
+script = ExtResource("13_dn")
+phases = Array[ExtResource("14_dn")]([SubResource("BossPhase_twin_engines"), SubResource("BossPhase_listing"), SubResource("BossPhase_crippled")])
+
+[node name="DeathSequence" type="Node2D" parent="."]
+script = ExtResource("15_dn")
+blast_spread_radius = 150.0
+
+[node name="ListSmoke" type="Node2D" parent="."]
+
+[node name="Port" type="Sprite2D" parent="ListSmoke"]
+visible = false
+position = Vector2(56, -250)
+texture = ExtResource("art_smoke")
+
+[node name="Starboard" type="Sprite2D" parent="ListSmoke"]
+visible = false
+position = Vector2(-56, -250)
+texture = ExtResource("art_smoke")
+
+[node name="EmergencyLights" type="Node2D" parent="."]
+visible = false
+modulate = Color(1, 0.25, 0.2, 1)
+
+[node name="Bow" type="Sprite2D" parent="EmergencyLights"]
+position = Vector2(0, 150)
+texture = ExtResource("art_thruster")
+
+[node name="Stern" type="Sprite2D" parent="EmergencyLights"]
+position = Vector2(0, -130)
+texture = ExtResource("art_thruster")
+
+[node name="CriticalOverlay" type="Node2D" parent="."]
+visible = false
+
+[node name="Overlay" type="Sprite2D" parent="CriticalOverlay"]
+texture = ExtResource("art_critical_overlay")
+
+[node name="Modules" type="Node2D" parent="."]
+
+[node name="TorpedoTube" type="Node2D" parent="Modules"]
+position = Vector2(0, 196)
+script = ExtResource("10_dn")
+module_id = &"torpedo_tube"
+role = 0
+max_health = 200
+starts_vulnerable = true
+intact_texture = ExtResource("art_tube")
+wreck_texture = ExtResource("art_tube_wreck")
+
+[node name="Sprite" type="Sprite2D" parent="Modules/TorpedoTube"]
+texture = ExtResource("art_tube")
+
+[node name="HurtBox" type="Area2D" parent="Modules/TorpedoTube"]
+collision_layer = 512
+collision_mask = 1120
+script = ExtResource("4_dn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/TorpedoTube/HurtBox"]
+shape = SubResource("RectangleShape2D_tube")
+
+[node name="HomingPoint" type="Marker2D" parent="Modules/TorpedoTube"]
+
+[node name="Light" type="Node2D" parent="Modules/TorpedoTube"]
+script = ExtResource("11_dn")
+
+[node name="MissileRack" type="Node2D" parent="Modules"]
+position = Vector2(0, 110)
+script = ExtResource("10_dn")
+module_id = &"missile_rack"
+role = 0
+max_health = 220
+starts_vulnerable = true
+intact_texture = ExtResource("art_rack")
+wreck_texture = ExtResource("art_rack_wreck")
+
+[node name="Sprite" type="Sprite2D" parent="Modules/MissileRack"]
+texture = ExtResource("art_rack")
+
+[node name="HurtBox" type="Area2D" parent="Modules/MissileRack"]
+collision_layer = 512
+collision_mask = 1120
+script = ExtResource("4_dn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/MissileRack/HurtBox"]
+shape = SubResource("RectangleShape2D_rack")
+
+[node name="HomingPoint" type="Marker2D" parent="Modules/MissileRack"]
+
+[node name="Light" type="Node2D" parent="Modules/MissileRack"]
+script = ExtResource("11_dn")
+
+[node name="BroadsidePort" type="Node2D" parent="Modules"]
+position = Vector2(84, 20)
+script = ExtResource("10_dn")
+module_id = &"broadside_port"
+role = 0
+max_health = 260
+starts_vulnerable = true
+intact_texture = ExtResource("art_broadside")
+wreck_texture = ExtResource("art_broadside_wreck")
+
+[node name="Sprite" type="Sprite2D" parent="Modules/BroadsidePort"]
+texture = ExtResource("art_broadside")
+
+[node name="HurtBox" type="Area2D" parent="Modules/BroadsidePort"]
+collision_layer = 512
+collision_mask = 1120
+script = ExtResource("4_dn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/BroadsidePort/HurtBox"]
+shape = SubResource("RectangleShape2D_broadside")
+
+[node name="HomingPoint" type="Marker2D" parent="Modules/BroadsidePort"]
+
+[node name="Light" type="Node2D" parent="Modules/BroadsidePort"]
+script = ExtResource("11_dn")
+
+[node name="BroadsideStarboard" type="Node2D" parent="Modules"]
+position = Vector2(-84, 20)
+script = ExtResource("10_dn")
+module_id = &"broadside_starboard"
+role = 0
+max_health = 260
+starts_vulnerable = true
+intact_texture = ExtResource("art_broadside")
+wreck_texture = ExtResource("art_broadside_wreck")
+
+[node name="Sprite" type="Sprite2D" parent="Modules/BroadsideStarboard"]
+flip_h = true
+texture = ExtResource("art_broadside")
+
+[node name="HurtBox" type="Area2D" parent="Modules/BroadsideStarboard"]
+collision_layer = 512
+collision_mask = 1120
+script = ExtResource("4_dn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/BroadsideStarboard/HurtBox"]
+shape = SubResource("RectangleShape2D_broadside")
+
+[node name="HomingPoint" type="Marker2D" parent="Modules/BroadsideStarboard"]
+
+[node name="Light" type="Node2D" parent="Modules/BroadsideStarboard"]
+script = ExtResource("11_dn")
+
+[node name="ShieldGenerator" type="Node2D" parent="Modules"]
+position = Vector2(0, 30)
+script = ExtResource("10_dn")
+module_id = &"shield_generator"
+role = 4
+max_health = 160
+starts_vulnerable = true
+intact_texture = ExtResource("art_generator")
+wreck_texture = ExtResource("art_generator_wreck")
+
+[node name="Sprite" type="Sprite2D" parent="Modules/ShieldGenerator"]
+texture = ExtResource("art_generator")
+
+[node name="HurtBox" type="Area2D" parent="Modules/ShieldGenerator"]
+collision_layer = 512
+collision_mask = 1120
+script = ExtResource("4_dn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/ShieldGenerator/HurtBox"]
+shape = SubResource("RectangleShape2D_generator")
+
+[node name="HomingPoint" type="Marker2D" parent="Modules/ShieldGenerator"]
+
+[node name="Light" type="Node2D" parent="Modules/ShieldGenerator"]
+script = ExtResource("11_dn")
+
+[node name="Core" type="Node2D" parent="Modules"]
+position = Vector2(0, -70)
+script = ExtResource("10_dn")
+module_id = &"core"
+role = 3
+max_health = 900
+starts_vulnerable = true
+intact_texture = ExtResource("art_core")
+wreck_texture = ExtResource("art_core_wreck")
+
+[node name="Sprite" type="Sprite2D" parent="Modules/Core"]
+texture = ExtResource("art_core")
+
+[node name="HurtBox" type="Area2D" parent="Modules/Core"]
+collision_layer = 512
+collision_mask = 1120
+script = ExtResource("4_dn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/Core/HurtBox"]
+shape = SubResource("RectangleShape2D_core")
+
+[node name="HomingPoint" type="Marker2D" parent="Modules/Core"]
+
+[node name="Light" type="Node2D" parent="Modules/Core"]
+script = ExtResource("11_dn")
+
+[node name="EnginePort" type="Node2D" parent="Modules"]
+position = Vector2(56, -192)
+script = ExtResource("10_dn")
+module_id = &"engine_port"
+role = 1
+max_health = 240
+starts_vulnerable = true
+intact_texture = ExtResource("art_engine")
+wreck_texture = ExtResource("art_engine_wreck")
+
+[node name="Sprite" type="Sprite2D" parent="Modules/EnginePort"]
+texture = ExtResource("art_engine")
+
+[node name="Plume" type="Sprite2D" parent="Modules/EnginePort"]
+show_behind_parent = true
+position = Vector2(0, -50)
+texture = ExtResource("art_plume")
+
+[node name="HurtBox" type="Area2D" parent="Modules/EnginePort"]
+collision_layer = 512
+collision_mask = 1120
+script = ExtResource("4_dn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/EnginePort/HurtBox"]
+shape = SubResource("RectangleShape2D_engine")
+
+[node name="HomingPoint" type="Marker2D" parent="Modules/EnginePort"]
+
+[node name="Light" type="Node2D" parent="Modules/EnginePort"]
+script = ExtResource("11_dn")
+
+[node name="EngineStarboard" type="Node2D" parent="Modules"]
+position = Vector2(-56, -192)
+script = ExtResource("10_dn")
+module_id = &"engine_starboard"
+role = 1
+max_health = 240
+starts_vulnerable = true
+intact_texture = ExtResource("art_engine")
+wreck_texture = ExtResource("art_engine_wreck")
+
+[node name="Sprite" type="Sprite2D" parent="Modules/EngineStarboard"]
+flip_h = true
+texture = ExtResource("art_engine")
+
+[node name="Plume" type="Sprite2D" parent="Modules/EngineStarboard"]
+show_behind_parent = true
+position = Vector2(0, -50)
+texture = ExtResource("art_plume")
+
+[node name="HurtBox" type="Area2D" parent="Modules/EngineStarboard"]
+collision_layer = 512
+collision_mask = 1120
+script = ExtResource("4_dn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/EngineStarboard/HurtBox"]
+shape = SubResource("RectangleShape2D_engine")
+
+[node name="HomingPoint" type="Marker2D" parent="Modules/EngineStarboard"]
+
+[node name="Light" type="Node2D" parent="Modules/EngineStarboard"]
+script = ExtResource("11_dn")
+
+[node name="WakePoint" type="Marker2D" parent="Modules/EnginePort"]
+position = Vector2(0, -72)
+
+[node name="WakePoint" type="Marker2D" parent="Modules/EngineStarboard"]
+position = Vector2(0, -72)
+
+[node name="MountSlots" type="Node2D" parent="Modules/TorpedoTube"]
+
+[node name="Slot0" type="Marker2D" parent="Modules/TorpedoTube/MountSlots"]
+script = ExtResource("16_dn")
+variant = 10
+rest_bearing_deg = 90.0
+traverse_deg_override = 110.0
+pool_period_factor = 0.45
+
+[node name="MountSlots" type="Node2D" parent="Modules/MissileRack"]
+
+[node name="Slot0" type="Marker2D" parent="Modules/MissileRack/MountSlots"]
+script = ExtResource("16_dn")
+variant = 9
+rest_bearing_deg = 90.0
+pool_period_factor = 0.45
+
+[node name="MountSlots" type="Node2D" parent="Modules/BroadsidePort"]
+
+[node name="Bow" type="Marker2D" parent="Modules/BroadsidePort/MountSlots"]
+position = Vector2(0, 60)
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 0.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="Mid" type="Marker2D" parent="Modules/BroadsidePort/MountSlots"]
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 0.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="Stern" type="Marker2D" parent="Modules/BroadsidePort/MountSlots"]
+position = Vector2(0, -60)
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 0.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="MountSlots" type="Node2D" parent="Modules/BroadsideStarboard"]
+
+[node name="Bow" type="Marker2D" parent="Modules/BroadsideStarboard/MountSlots"]
+position = Vector2(0, 60)
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 180.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="Mid" type="Marker2D" parent="Modules/BroadsideStarboard/MountSlots"]
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 180.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="Stern" type="Marker2D" parent="Modules/BroadsideStarboard/MountSlots"]
+position = Vector2(0, -60)
+script = ExtResource("16_dn")
+variant = 6
+rest_bearing_deg = 180.0
+traverse_deg_override = 40.0
+pool_period_factor = 0.45
+
+[node name="Bay" type="Node2D" parent="Modules/TorpedoTube"]
+script = ExtResource("17_dn")
+bay_id = &"torpedo_tube"
+trigger = 3
+payload_scene = ExtResource("18_dn")
+assault_payload_scene = ExtResource("18_dn")
+count = 2
+assault_count = 2
+door_seconds = 0.8
+open_hold_seconds = 0.6
+
+[node name="Mouth" type="Marker2D" parent="Modules/TorpedoTube/Bay"]
+position = Vector2(0, 54)
+
+[node name="Bay" type="Node2D" parent="Modules/MissileRack"]
+script = ExtResource("17_dn")
+bay_id = &"missile_rack"
+trigger = 3
+payload_scene = ExtResource("18_dn")
+assault_payload_scene = ExtResource("18_dn")
+count = 2
+assault_count = 2
+door_seconds = 0.8
+open_hold_seconds = 0.6
+
+[node name="Mouth" type="Marker2D" parent="Modules/MissileRack/Bay"]
+position = Vector2(130, 0)
+
+[node name="Bay" type="Node2D" parent="Modules/BroadsidePort"]
+script = ExtResource("17_dn")
+bay_id = &"broadside_port"
+trigger = 3
+payload_scene = ExtResource("18_dn")
+assault_payload_scene = ExtResource("18_dn")
+count = 2
+assault_count = 2
+door_seconds = 0.8
+open_hold_seconds = 0.6
+
+[node name="Mouth" type="Marker2D" parent="Modules/BroadsidePort/Bay"]
+position = Vector2(48, 0)
+
+[node name="Bay" type="Node2D" parent="Modules/BroadsideStarboard"]
+script = ExtResource("17_dn")
+bay_id = &"broadside_starboard"
+trigger = 3
+payload_scene = ExtResource("18_dn")
+assault_payload_scene = ExtResource("18_dn")
+count = 2
+assault_count = 2
+door_seconds = 0.8
+open_hold_seconds = 0.6
+
+[node name="Mouth" type="Marker2D" parent="Modules/BroadsideStarboard/Bay"]
+position = Vector2(-48, 0)

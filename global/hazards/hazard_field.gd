@@ -31,6 +31,8 @@ signal stressed(count: int)
 ## Damage per hull-stress pulse (0 = none).
 @export var stress_damage: int = 0
 @export var stress_period: float = 1.0
+## Phase 12: a node in this group takes no hull stress from the field (an engine wake never burns its own ship). `&""` = none.
+@export var damage_exempt_group: StringName = &""
 ## Seconds until the field frees itself (0 = permanent).
 @export var duration: float = 0.0
 @export var cycle_telegraph: float = 0.0
@@ -111,7 +113,7 @@ func _physics_process(delta: float) -> void:
 		_stress_clock += delta
 		while _stress_clock >= stress_period:
 			_stress_clock -= stress_period
-			var hit := Hazards.pulse_damage(get_tree(), global_position, damage_radius, stress_damage)
+			var hit := Hazards.pulse_damage(get_tree(), global_position, damage_radius, stress_damage, damage_exempt_group)
 			if hit > 0:
 				stressed.emit(hit)
 	_refresh_info()

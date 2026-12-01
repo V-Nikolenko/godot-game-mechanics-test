@@ -33,6 +33,7 @@ const HACKER_FRIGATE: PackedScene = preload("res://assault/scenes/enemies/hacker
 const HEAVY_GUNSHIP: PackedScene = preload("res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn")
 const CARRIER: PackedScene = preload("res://assault/scenes/enemies/carrier/carrier.tscn")
 const SPACE_FORTRESS: PackedScene = preload("res://assault/scenes/enemies/space_fortress/space_fortress.tscn")
+const DREADNOUGHT: PackedScene = preload("res://assault/scenes/enemies/dreadnought/dreadnought.tscn")
 
 ## Fighters and Gatlings patrol in pairs, a squad of two each (epic plan §2.10).
 const SHOOTER_SQUAD_SIZE := 2
@@ -96,6 +97,12 @@ const SHOOTER_SQUAD_SIZE := 2
 @export var fortress_ring_radius: float = 4200.0
 @export var fortress_anchor_bearing_deg: float = -45.0
 
+## The Dreadnought (epic plan §2.14, phase 12) takes draw 22 on a 4800 ring at 135 deg, about (-3394, 3394): the far south-west, its own hunting zone. Its reach is `hunt_leash_radius` + `perceive_radius`
+## (2500 px); the Heavy Gunship and the Laser Tender anchors are about 2596 px away, outside it. Pre-approved levers, in order: ring 4800-5200, `hunt_leash_radius` 1400 -> 1100, then a bearing of
+## 135 +- 10 deg only together with a ring of at least 5200. Once engaged a chase can still drag it into a neighbour's fight (intended; Ph13 / Ph14 own encounters).
+@export var dreadnought_ring_radius: float = 4800.0
+@export var dreadnought_anchor_bearing_deg: float = 135.0
+
 @onready var enemy_container: Node2D = $EnemyContainer
 
 func _ready() -> void:
@@ -130,6 +137,8 @@ func _spawn_patrol() -> void:
 	_spawn_carrier(_ring_anchor(carrier_ring_radius, carrier_anchor_bearing_deg), rng)
 	# Phase 11, draw 21: appended after the twenty above, so every earlier seed is unchanged.
 	_spawn_space_fortress(_ring_anchor(fortress_ring_radius, fortress_anchor_bearing_deg), rng)
+	# Phase 12, draw 22: appended after the twenty-one above, so every earlier seed is unchanged.
+	_spawn_dreadnought(_ring_anchor(dreadnought_ring_radius, dreadnought_anchor_bearing_deg), rng)
 
 func _ring_anchor(radius: float, bearing_deg: float) -> Vector2:
 	return Vector2.RIGHT.rotated(deg_to_rad(bearing_deg)) * radius
@@ -212,6 +221,15 @@ func _spawn_space_fortress(anchor: Vector2, rng: RandomNumberGenerator) -> void:
 	brain.rng_seed = _next_seed(rng)
 	brain.patrol_anchor = anchor
 	enemy_container.add_child(fortress)
+
+## Draw 22. `patrol_anchor` and the seed are set before `add_child()`; it idles on `AnchorIdle` (not `start_engaged`). Its escorts land in its own `<name>Escorts` container, created on the first launch.
+func _spawn_dreadnought(anchor: Vector2, rng: RandomNumberGenerator) -> void:
+	var ship := DREADNOUGHT.instantiate() as Dreadnought
+	ship.global_position = anchor
+	var brain := ship.get_node("Brain") as DreadnoughtBrain
+	brain.rng_seed = _next_seed(rng)
+	brain.patrol_anchor = anchor
+	enemy_container.add_child(ship)
 
 func _spawn_missile_corvette(anchor: Vector2, rng: RandomNumberGenerator) -> void:
 	var corvette := MISSILE_CORVETTE.instantiate() as MissileCorvette

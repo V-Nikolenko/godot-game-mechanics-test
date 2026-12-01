@@ -631,9 +631,9 @@ func test_open_space_a_slot_sets_its_members_variant_and_rest_bearing() -> void:
 
 # ── 13. The shield generator (plan §2.10.5; Phase 8 t9s) ─────────────────────────────────────────────────────────────
 # The test-only preset `tests/helpers/shielded_site.tscn` is `assault_pair` plus a generator. Hand-ticked rows drive the generator (and tick each
-# bubble itself with `_tick`); the bullet row runs on real physics at 8x.
+# bubble itself with `_tick`); the bullet row runs on real physics at 16x.
 
-const _SPEEDUP := 8
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 
 var _clock_saved := false
 var _saved_time_scale := 1.0

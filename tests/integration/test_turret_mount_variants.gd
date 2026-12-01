@@ -43,7 +43,7 @@ func _rig(variant: int) -> _Rig:
 	r.mount = TurretMountBuilder.build(r.host, slot, 0, rng, OWNER)
 	r.mount.round_fired.connect(func(p: Node2D) -> void:
 		r.rounds.append(p)
-		r.directions.append((p as EnemyBullet).rotation + PI / 2.0)
+		r.directions.append((p as EnemyOrdnance).heading().angle() if p is EnemyOrdnance else (p.rotation - PI / 2.0 if p is EnemyRocket else (p as EnemyBullet).rotation + PI / 2.0))
 		r.times.append(r.clock))
 	return r
 
@@ -273,4 +273,255 @@ func test_every_bullet_firing_variant_reaches_no_further_than_its_round_flies() 
 func test_a_spread_mount_at_520_fails_the_reach_row() -> void:
 	var m := TurretMountScenes.scene_for(TurretMount.Variant.SPREAD_CANNON).instantiate() as BurstCannonMount
 	assert_false(_reach_fits(520.0, _scene_round_max_distance(m.round_scene)), "520 px outruns a Scatter round's 450")
+	m.free()
+
+
+# ── MISSILE_FAN and RocketBatteryMount.fan_count (Phase 12 t3, docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md §2.3) ───────────────────────────────
+
+func _rocket_pools(r: _Rig) -> Dictionary:
+	var out := {}
+	for c in r.host.get_children():
+		if c is BulletPool:
+			out[c.bullet_scene] = c
+	return out
+
+
+func test_a_rocket_battery_launches_one_rocket_per_salvo_step_along_the_barrel() -> void:
+	var r := _rig(TurretMount.Variant.ROCKET_BATTERY)
+	var m := r.mount as RocketBatteryMount
+	assert_eq(m.fan_count, 1)
+	assert_eq(m.fan_spread_deg, 0.0)
+	_fire_until(r, 2)
+	assert_eq(r.rounds.size(), 2, "a salvo of two, one rocket per step")
+	var aim := r.mount.global_rotation
+	for d in r.directions:
+		assert_almost_eq(d, aim, 1e-6, "along the barrel")
+	assert_gt(r.times[1] - r.times[0], 0.3, "the two steps are a salvo_gap apart")
+	# Bit-identical rng use: the scan setup's two draws, then one pursuit draw per rocket and nothing else.
+	var ref := RandomNumberGenerator.new()
+	ref.seed = 7
+	ref.randf_range(-1.0, 1.0)
+	ref.randf()
+	for i in 2:
+		ref.randf()
+	assert_eq(m.rng.state, ref.state, "the scan setup's two draws, then exactly one per rocket")
+
+
+func test_a_missile_fan_launches_five_dumb_rockets_ten_degrees_apart_on_one_tick() -> void:
+	var r := _rig(TurretMount.Variant.MISSILE_FAN)
+	var m := r.mount as RocketBatteryMount
+	assert_eq(m.fan_count, 5)
+	assert_eq(m.salvo_count, 1)
+	_fire_until(r, 5)
+	assert_eq(r.rounds.size(), 5, "one salvo step is the whole fan")
+	assert_almost_eq(r.times[4] - r.times[0], 0.0, 1e-9, "the fan leaves on one tick")
+	var aim := r.mount.global_rotation
+	var offsets: Array[float] = []
+	for d in r.directions:
+		offsets.append(rad_to_deg(d - aim))
+	offsets.sort()
+	for i in 5:
+		assert_almost_eq(offsets[i], -20.0 + 10.0 * i, 0.01, "rocket %d" % i)
+	for p in r.rounds:
+		assert_eq(p.scene_file_path, EnemyRocketScenes.scene_for(EnemyRocket.Kind.DUMB).resource_path, "all DUMB")
+
+
+func test_a_missile_fan_mount_draws_one_number_per_rocket() -> void:
+	var r := _rig(TurretMount.Variant.MISSILE_FAN)
+	_fire_until(r, 5)
+	var ref := RandomNumberGenerator.new()
+	ref.seed = 7
+	ref.randf_range(-1.0, 1.0)
+	ref.randf()
+	for i in 5:
+		ref.randf()
+	assert_eq(r.mount.rng.state, ref.state)
+
+
+func test_missile_fan_pools_are_sized_for_salvo_times_fan_at_both_period_factors(factor: float = use_parameters([1.0, 0.45])) -> void:
+	var r := Node2D.new()
+	add_child_autofree(r)
+	var host := Node2D.new()
+	r.add_child(host)
+	var slots := Node2D.new()
+	host.add_child(slots)
+	var slot := TurretMountSlot.new()
+	slot.variant = TurretMount.Variant.MISSILE_FAN
+	slot.pool_period_factor = factor
+	slots.add_child(slot)
+	var rng := RandomNumberGenerator.new()
+	var m := TurretMountBuilder.build(host, slot, 0, rng, OWNER) as RocketBatteryMount
+	var period := m.charge_seconds + (m.salvo_count - 1) * m.salvo_gap + m.cooldown_seconds
+	var specs := m.pool_specs()
+	assert_eq(specs.size(), 2)
+	for spec in specs:
+		var kind: EnemyRocket.Kind = EnemyRocket.Kind.PURSUIT if spec["name"] == RocketBatteryMount.PURSUIT_POOL else EnemyRocket.Kind.DUMB
+		var stand_in := {"salvo_count": 1 * 5, "warhead_salvo_count": 0, "salvo_period_min": period * factor}
+		assert_eq(int(spec["size"]), EnemyRocketScenes.pool_size_for(kind, stand_in), "%s at factor %s" % [spec["name"], factor])
+		assert_gte(int(spec["size"]), 5, "a whole fan fits")
+	var built := 0
+	for c in host.get_children():
+		if c is BulletPool:
+			built += 1
+			assert_true((c as BulletPool).persist_after_owner_death)
+	assert_eq(built, 2)
+
+
+func test_a_dry_pool_counts_each_refused_rocket_of_the_fan() -> void:
+	var r := _rig(TurretMount.Variant.MISSILE_FAN)
+	for pool in _rocket_pools(r).values():
+		for i in (pool as BulletPool).pool_size - 2:
+			(pool as BulletPool).acquire(Vector2.ZERO)
+	_fire_until(r, 2)
+	var m := r.mount as RocketBatteryMount
+	assert_eq(r.rounds.size(), 2, "two rockets were left in the DUMB pool")
+	assert_eq(m.rockets_refused, 3, "each of the other three is counted")
+
+
+func test_export_of_reads_the_fan_without_instantiating() -> void:
+	var v := TurretMount.Variant.MISSILE_FAN
+	assert_eq(int(TurretMountScenes.export_of(v, &"fan_count", 1)), 5)
+	assert_eq(float(TurretMountScenes.export_of(v, &"fan_spread_deg", 0.0)), 40.0)
+	assert_eq(int(TurretMountScenes.export_of(v, &"salvo_count", 2)), 1)
+	assert_eq(float(TurretMountScenes.export_of(v, &"pursuit_chance", 1.0)), 0.0)
+	assert_eq(float(TurretMountScenes.export_of(v, &"charge_seconds", -1.0)), 0.5)
+	assert_eq(float(TurretMountScenes.export_of(v, &"cooldown_seconds", -1.0)), 6.0)
+	assert_eq(float(TurretMountScenes.export_of(v, &"fire_range", -1.0)), 900.0)
+	assert_eq(int(TurretMountScenes.export_of(TurretMount.Variant.ROCKET_BATTERY, &"fan_count", 1)), 1, "the shipped battery authors no fan")
+	assert_eq(TurretMount.Variant.MISSILE_FAN, 9, "appended after RAPID_PULSE")
+
+
+func test_the_fan_scene_is_standalone_on_the_rocket_battery_script() -> void:
+	var scene := TurretMountScenes.scene_for(TurretMount.Variant.MISSILE_FAN)
+	assert_eq(scene.get_state().get_node_instance(0), null, "the root is not an inherited scene")
+	assert_ne(scene, TurretMountScenes.ROCKET_BATTERY)
+	var m := scene.instantiate() as RocketBatteryMount
+	assert_not_null(m)
+	assert_eq((m.get_node("Muzzle") as Marker2D).position, Vector2(21.0, 0.0))
+	m.free()
+
+
+# ── TORPEDO_TUBE and TorpedoTubeMount (Phase 12 t4, docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md §2.4) ─────────────────────────────────────────
+
+func test_a_torpedo_tube_telegraphs_for_charge_seconds_then_launches_one_torpedo_along_the_barrel() -> void:
+	var r := _rig(TurretMount.Variant.TORPEDO_TUBE)
+	var m := r.mount as TorpedoTubeMount
+	var telegraph_at := [-1.0]
+	m.phase_changed.connect(func(p: int) -> void:
+		if p == TurretMount.Phase.TELEGRAPH:
+			telegraph_at[0] = r.clock)
+	_fire_until(r, 1)
+	assert_eq(r.rounds.size(), 1)
+	assert_eq(m.charge_seconds, 1.0)
+	assert_almost_eq(r.times[0] - telegraph_at[0], m.charge_seconds, DT * 1.5, "the glow lasts charge_seconds")
+	assert_almost_eq(r.directions[0], r.mount.global_rotation, 1e-6, "along the barrel")
+	assert_true(r.rounds[0] is EnemyOrdnance)
+	assert_eq((r.rounds[0] as EnemyOrdnance).scene_file_path, EnemyOrdnanceScenes.ENERGY_TORPEDO.resource_path)
+
+
+func test_a_torpedo_tube_launches_one_torpedo_per_cycle_a_cooldown_apart() -> void:
+	var r := _rig(TurretMount.Variant.TORPEDO_TUBE)
+	var m := r.mount as TorpedoTubeMount
+	assert_eq(m.cooldown_seconds, 7.0)
+	assert_eq(m.launch_speed, 160.0)
+	assert_eq(m.fire_range, 1100.0)
+	var t := _target(Vector2(RANGE, 0.0))
+	for i in 1500:
+		r.clock += DT
+		m.tick(DT, t, true)
+		if r.rounds.size() >= 2:
+			break
+	assert_eq(r.rounds.size(), 2)
+	assert_almost_eq(r.times[1] - r.times[0], m.cooldown_seconds + m.charge_seconds, DT * 3.0, "fire to fire is cooldown + glow")
+	assert_true(m.fires_past_cover())
+	assert_eq(m.torpedoes_refused, 0)
+
+
+func test_an_unpowered_torpedo_tube_fires_nothing() -> void:
+	var r := _rig(TurretMount.Variant.TORPEDO_TUBE)
+	r.mount.power_down()
+	var t := _target(Vector2(RANGE, 0.0))
+	for i in 1200:
+		r.mount.tick(DT, t, true)
+	assert_eq(r.rounds.size(), 0)
+	assert_eq(r.mount.phase(), TurretMount.Phase.UNPOWERED)
+
+
+func test_a_torpedo_tube_cut_during_its_glow_never_fires() -> void:
+	var r := _rig(TurretMount.Variant.TORPEDO_TUBE)
+	var t := _target(Vector2(RANGE, 0.0))
+	for i in 600:
+		r.mount.tick(DT, t, true)
+		if r.mount.phase() == TurretMount.Phase.TELEGRAPH:
+			break
+	assert_eq(r.mount.phase(), TurretMount.Phase.TELEGRAPH)
+	r.mount.power_down()
+	for i in 200:
+		r.mount.tick(DT, t, true)
+	assert_eq(r.rounds.size(), 0)
+
+
+func test_torpedo_tube_pool_is_one_persistent_torpedo_pool_sized_for_the_torpedo_life(factor: float = use_parameters([1.0, 0.45])) -> void:
+	var r := Node2D.new()
+	add_child_autofree(r)
+	var host := Node2D.new()
+	r.add_child(host)
+	var slots := Node2D.new()
+	host.add_child(slots)
+	var slot := TurretMountSlot.new()
+	slot.variant = TurretMount.Variant.TORPEDO_TUBE
+	slot.pool_period_factor = factor
+	slots.add_child(slot)
+	var m := TurretMountBuilder.build(host, slot, 0, RandomNumberGenerator.new(), OWNER) as TorpedoTubeMount
+	var specs := m.pool_specs()
+	assert_eq(specs.size(), 1)
+	var max_time := float(EnemyBeamScenes.export_of_scene(EnemyOrdnanceScenes.ENERGY_TORPEDO, &"max_time", 0.0, ^"ProjectileLifetime"))
+	assert_eq(max_time, 10.0)
+	var period := (m.charge_seconds + m.cooldown_seconds) * factor
+	assert_eq(int(specs[0]["size"]), ceili(max_time / period) + 1, "ceil(max_time / period) + 1 at factor %s" % factor)
+	if factor == 0.45:
+		assert_eq(int(specs[0]["size"]), 4)
+	assert_eq(specs[0]["name"], TorpedoTubeMount.TORPEDO_POOL)
+	assert_eq(specs[0]["scene"], EnemyOrdnanceScenes.ENERGY_TORPEDO)
+	assert_true(specs[0]["persist"])
+	var built: Array[BulletPool] = []
+	for c in host.get_children():
+		if c is BulletPool:
+			built.append(c)
+	assert_eq(built.size(), 1)
+	assert_true(built[0].persist_after_owner_death)
+	assert_eq(built[0].name, &"TorpedoPool_0")
+
+
+func test_a_dry_torpedo_pool_counts_the_refused_torpedo() -> void:
+	var r := _rig(TurretMount.Variant.TORPEDO_TUBE)
+	var pool: BulletPool = null
+	for c in r.host.get_children():
+		if c is BulletPool:
+			pool = c
+	for i in pool.pool_size:
+		pool.acquire(Vector2.ZERO)
+	var t := _target(Vector2(RANGE, 0.0))
+	var tube := r.mount as TorpedoTubeMount
+	for i in 600:
+		tube.tick(DT, t, true)
+		if tube.torpedoes_refused > 0:
+			break
+	assert_eq(r.rounds.size(), 0)
+	assert_eq(tube.torpedoes_refused, 1)
+
+
+func test_torpedo_tube_exports_read_without_instantiating_and_the_variant_is_appended_after_the_fan() -> void:
+	var v := TurretMount.Variant.TORPEDO_TUBE
+	assert_eq(v, 10, "appended after MISSILE_FAN")
+	assert_eq(TurretMount.Variant.MISSILE_FAN, 9)
+	assert_eq(float(TurretMountScenes.export_of(v, &"charge_seconds", -1.0)), 1.0)
+	assert_eq(float(TurretMountScenes.export_of(v, &"launch_speed", -1.0)), 160.0)
+	assert_eq(float(TurretMountScenes.export_of(v, &"cooldown_seconds", -1.0)), 7.0)
+	assert_eq(float(TurretMountScenes.export_of(v, &"fire_range", -1.0)), 1100.0)
+	var scene := TurretMountScenes.scene_for(v)
+	assert_eq(scene.get_state().get_node_instance(0), null, "standalone, not an inherited scene")
+	var m := scene.instantiate() as TorpedoTubeMount
+	assert_not_null(m)
+	assert_eq(TurretMountScenes.reach_of(v), 1100.0)
 	m.free()

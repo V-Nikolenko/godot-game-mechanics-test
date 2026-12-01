@@ -16,14 +16,14 @@
 ## case, not part of the sweep: a part is a plain `Node2D` (never moves, never scores, survives its own death as visible wreckage), so it
 ## cannot satisfy `is BaseEnemy` and has no `died`/`was_killed`/scoring surface to pin. Only its hurtbox mask is comparable.
 ##
-## ── Why ram_corvette, carrier and space_fortress are not in the generic damage/death sweep ───────────────────────
+## ── Why ram_corvette, carrier, space_fortress and dreadnought are not in the generic damage/death sweep ───────────────────────
 ##
 ## `RamCorvette._on_received_damage()` deflects every hit while any of its three `ArmorPlate`s lives,
 ## so a single lethal-sized hit on a fresh
 ## Corvette deals nothing. Its plate-by-plate vulnerability (bullets glance off, each rocket breaks the
 ## plate it hits, only then does the hull take damage) is owned by `test_ram_corvette.gd`.
 ##
-## `SpaceFortress` (like the `Carrier`) overrides both `_on_received_damage()` (its armoured hull
+## `SpaceFortress` (like the `Carrier` and the `Dreadnought`) overrides both `_on_received_damage()` (its armoured hull
 ## refuses every hit) and `_on_health_changed()` (dies only with its Core part, then holds the wreck in
 ## the tree for `death_duration` seconds instead of freeing in the same frame). Reproducing that here
 ## would just re-implement `test_space_fortress.gd` and `test_boss_death_sequence.gd`, which own it.
@@ -55,15 +55,15 @@ const _DEFAULT_MASK_AFTER_READY := 1121
 
 ## `bomber`, `bonus_drone`, `razor_drone`, `heavy_gunship`, `gatling_interceptor`, `swarm_drone`,
 ## `fighter`, `ram_corvette`, `sniper`, `missile_corvette`, `support_ship`, `mine_layer`,
-## `defense_turret`, `power_source`, `shield_generator`, `laser_emitter`, `heavy_emplacement`, `twin_laser_drone`, `laser_tender`, `jamming_structure`, `sector_jammer`, `pulsed_jammer`, `hacker_frigate`, `carrier`, `space_fortress`. A sweep that finds fewer has broken, and every assertion below is vacuous on a
+## `defense_turret`, `power_source`, `shield_generator`, `laser_emitter`, `heavy_emplacement`, `twin_laser_drone`, `laser_tender`, `jamming_structure`, `sector_jammer`, `pulsed_jammer`, `hacker_frigate`, `carrier`, `space_fortress`, `dreadnought`. A sweep that finds fewer has broken, and every assertion below is vacuous on a
 ## broken sweep.
-const _MIN_ROSTER_SIZE := 25
+const _MIN_ROSTER_SIZE := 26
 
 ## Enemies whose damage/death flow diverges from the generic BaseEnemy path enough that a shared
 ## loop would be wrong (ram_corvette's hull deflects every hit while a plate lives; carrier's hull refuses every hit and
-## dies only with its Core part, Phase 10 t6; space_fortress likewise and never frees on the lethal frame, Phase 11 t5). Each is
-## owned by its own suite (`test_ram_corvette.gd`, `test_carrier.gd`, `test_space_fortress.gd`, `test_boss_death_sequence.gd`).
-const _EXCLUDED_FROM_GENERIC_DAMAGE_FLOW := ["ram_corvette", "carrier", "space_fortress"]
+## dies only with its Core part, Phase 10 t6; space_fortress likewise and never frees on the lethal frame, Phase 11 t5; dreadnought likewise, Phase 12 t6). Each is
+## owned by its own suite (`test_ram_corvette.gd`, `test_carrier.gd`, `test_space_fortress.gd`, `test_dreadnought.gd`, `test_boss_death_sequence.gd`).
+const _EXCLUDED_FROM_GENERIC_DAMAGE_FLOW := ["ram_corvette", "carrier", "space_fortress", "dreadnought"]
 
 
 ## `{name, scene}` per top-level directory under `_ENEMY_ROOT` whose `<dir>/<dir>.tscn` exists and
@@ -314,6 +314,7 @@ const _AUTHORED_CONTACT_MODES := {
 	"hacker_disruptor": ContactProfile.Mode.COLLISION,
 	"carrier": ContactProfile.Mode.ARMOR,
 	"space_fortress": ContactProfile.Mode.ARMOR,
+	"dreadnought": ContactProfile.Mode.ARMOR,
 }
 
 
@@ -465,6 +466,16 @@ func test_the_space_fortress_refuses_repair() -> void:
 	assert_true(_fixture().can_be_repaired(), "an ordinary enemy can be repaired")
 
 
+func test_the_dreadnought_refuses_repair() -> void:
+	var dreadnought := _spawn("%s/dreadnought/dreadnought.tscn" % _ENEMY_ROOT) as BaseEnemy
+	dreadnought.set_physics_process(false)
+	assert_false(dreadnought.can_be_repaired(), "the Dreadnought answers false")
+	dreadnought.health.current_health = dreadnought.health.max_health - 10
+	var before: int = dreadnought.health.current_health
+	assert_eq(dreadnought.repair(5), 0, "and repair() returns 0 on it")
+	assert_eq(dreadnought.health.current_health, before, "health is untouched")
+
+
 # ── tow ───────────────────────────────────────────────────────────────────────────────────────────
 
 func test_a_live_ai_driven_enemy_accepts_a_tow_and_moves_along_it() -> void:
@@ -551,10 +562,10 @@ func test_each_brain_refuses_a_tow_in_exactly_its_committed_phases() -> void:
 
 ## The every-phase refusers. The mover-less structures with a brain (Phase 8: the defense turret, the heavy emplacement, the shield generator) have
 ## no mover, so they have no accepting phase and cannot join `_REFUSING_PHASES` (that table needs one); the Heavy Gunship (Phase 10 t4) has a
-## mover but a heavy hull is never towed, nor is the Carrier (t6) or the Space Fortress (Phase 11 t5). Their brain and root refuse a tow in every phase. Reached by node path and the
+## mover but a heavy hull is never towed, nor is the Carrier (t6), the Space Fortress (Phase 11 t5) or the Dreadnought (Phase 12 t6). Their brain and root refuse a tow in every phase. Reached by node path and the
 ## script's constant map, never by class name (the leak note above `_hurt_box`).
 func test_every_phase_refusers_refuse_a_tow_in_every_phase() -> void:
-	for dir in ["defense_turret", "heavy_emplacement", "shield_generator", "heavy_gunship", "carrier", "space_fortress"]:
+	for dir in ["defense_turret", "heavy_emplacement", "shield_generator", "heavy_gunship", "carrier", "space_fortress", "dreadnought"]:
 		var h = _HARNESS.open_space()
 		add_child_autofree(h.root)
 		var enemy := load("%s/%s/%s.tscn" % [_ENEMY_ROOT, dir, dir]).instantiate() as BaseEnemy

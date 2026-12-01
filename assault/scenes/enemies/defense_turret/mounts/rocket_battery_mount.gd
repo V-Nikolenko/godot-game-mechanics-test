@@ -31,6 +31,9 @@ const GLOW_COLOR := Color(1.0, 0.45, 0.2, 0.85)
 @export var salvo_gap: float = 0.35
 ## Chance each rocket of a salvo is a PURSUIT rocket; DUMB otherwise.
 @export_range(0.0, 1.0) var pursuit_chance: float = 1.0 / 3.0
+## Rockets launched on one salvo step, spread evenly over `fan_spread_deg` about the barrel (1 / 0: the one rocket along the barrel, the original battery).
+@export var fan_count: int = 1
+@export var fan_spread_deg: float = 0.0
 
 ## Rockets not launched because a pool was exhausted.
 var rockets_refused: int = 0
@@ -40,7 +43,7 @@ var _firing: bool = false
 
 
 func pool_specs() -> Array[Dictionary]:
-	var stand_in := {"salvo_count": salvo_count, "warhead_salvo_count": 0, "salvo_period_min": _period() * pool_period_factor}
+	var stand_in := {"salvo_count": salvo_count * maxi(fan_count, 1), "warhead_salvo_count": 0, "salvo_period_min": _period() * pool_period_factor}
 	var specs: Array[Dictionary] = []
 	for entry in [[DUMB_POOL, EnemyRocket.Kind.DUMB], [PURSUIT_POOL, EnemyRocket.Kind.PURSUIT]]:
 		var kind: EnemyRocket.Kind = entry[1]
@@ -81,7 +84,7 @@ func _fire_tick(delta: float, can_fire: bool) -> bool:
 		_salvo.start(salvo_count, salvo_gap)
 		_firing = true
 	for _i in _salvo.advance(delta):
-		_launch_one()
+		_launch_step()
 	if _salvo.is_running():
 		return false
 	_firing = false
@@ -107,14 +110,22 @@ func pick_kind() -> EnemyRocket.Kind:
 	return EnemyRocket.Kind.PURSUIT if rng.randf() < pursuit_chance else EnemyRocket.Kind.DUMB
 
 
-func _launch_one() -> void:
+## One salvo step: `fan_count` rockets on this tick, the kth at `-spread / 2 + k * spread / (fan_count - 1)` off the barrel (one rocket: the barrel itself).
+func _launch_step() -> void:
+	var count := maxi(fan_count, 1)
+	for k in count:
+		var offset := 0.0 if count == 1 else deg_to_rad(-fan_spread_deg * 0.5 + fan_spread_deg * float(k) / float(count - 1))
+		_launch_one(offset)
+
+
+func _launch_one(offset: float = 0.0) -> void:
 	var pursuit := pick_kind() == EnemyRocket.Kind.PURSUIT
 	var pool := _pools.get(PURSUIT_POOL if pursuit else DUMB_POOL) as BulletPool
 	var rocket: EnemyRocket = pool.acquire(muzzle_position()) as EnemyRocket if pool != null else null
 	if rocket == null:
 		rockets_refused += 1
 		return
-	rocket.launch(Vector2.RIGHT.rotated(global_rotation), _aim_point, _host)
+	rocket.launch(Vector2.RIGHT.rotated(global_rotation + offset), _aim_point, _host)
 	round_fired.emit(rocket)
 
 

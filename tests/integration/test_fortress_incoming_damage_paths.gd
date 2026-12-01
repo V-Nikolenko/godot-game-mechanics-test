@@ -18,7 +18,7 @@
 ## unless it answers `is_laser_blocking()` false. The fortress sits on layer 0 AND answers false, so a layer-1 fortress still lets the beam
 ## through (row b), and the boundary is a plain layer-1 body that does not answer (row c): without it rows a and b would be vacuous.
 ##
-## Real physics at the 8x clock (tests/README.md -> Gate time, rule 1), both harnesses, the fortress's own physics off (no brain, no
+## Real physics at the 16x clock (tests/README.md -> Gate time, rule 1), both harnesses, the fortress's own physics off (no brain, no
 ## mover), so every shot meets the authored geometry exactly. Frame: local +x right, +y down; the fortress spawns at rotation 0.
 extends GutTest
 
@@ -44,7 +44,7 @@ const RAY_LENGTH: float = 1200.0
 ## Distance below the fortress centre the beam is fired from.
 const BEAM_STANDOFF: float = 300.0
 
-const _SPEEDUP := 8
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 
 var _roots: Array[Node] = []
 var _saved_time_scale: float = 1.0

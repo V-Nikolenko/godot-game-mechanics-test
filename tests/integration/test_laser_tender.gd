@@ -11,7 +11,7 @@
 ## tender at its hold point (in the band, so it launches on the first eligible tick). Rows 13b and 15's boundary spawn it from above instead.
 ##
 ## **Shared recordings (gate time):** one Attack B run per setup key, memoised in `_cache` as plain data (this script's instance is reused for every
-## test in it), read by rows 4/5, 7, 8, 9, 12 and 13. The real-physics row runs at the 8x clock.
+## test in it), read by rows 4/5, 7, 8, 9, 12 and 13. The real-physics row runs at the 16x clock.
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
@@ -30,7 +30,7 @@ const STUB_RADIUS := 14.0
 const FIXTURE_HP := 100
 ## Two ticks of slack on a summed-delta bound (the plan's `_TICK_SLACK`).
 const TICK_SLACK := 2.0 / 60.0
-const _SPEEDUP := 8
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 const RIG_LAUNCHED := TwinLaserPair.Phase.LAUNCHED
 
 ## The test clock (s), advanced by `_step`.
@@ -762,7 +762,7 @@ func test_assault_budget_expiring_in_the_cradle_telegraph_lets_the_launch_finish
 		assert_eq(tender.launches() if _live(tender) else 0, 0, "not later either")
 
 
-# ── Real physics (8x clock, masks intact) ───────────────────────────────────────────────────────────────────────────
+# ── Real physics (16x clock, masks intact)───────────────────────────────────────────────────────────────────────────
 
 ## Samples the launched drones after every other node on each physics frame (high physics priority).
 class _Probe extends Node:

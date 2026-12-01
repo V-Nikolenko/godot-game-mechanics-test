@@ -1,0 +1,14 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://assault/scenes/hazards/engine_wake/engine_wake.gd" id="1_wake"]
+
+[node name="EngineWake" type="Node2D"]
+script = ExtResource("1_wake")
+kind = &"engine_wake"
+radius = 40.0
+core_radius = 0.0
+avoid_weight = 0.6
+damage_radius = 40.0
+stress_damage = 5
+stress_period = 0.5
+duration = 3.0

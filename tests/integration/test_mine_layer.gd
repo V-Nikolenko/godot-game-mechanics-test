@@ -2,7 +2,7 @@
 ## per-variant pools, `drop_mine()`, the rail fallback, the Assault DISENGAGE exit. INTENT tests.
 ##
 ## Hand-stepped with a fixed delta (the layer is `set_physics_process(false)` / `set_process(false)`), never a `Timer`.
-## The one real-physics row (a mine outlives its layer and still goes off) runs on the 8x clock, the
+## The one real-physics row (a mine outlives its layer and still goes off) runs on the 16x clock, the
 ## test_enemy_mines.gd pattern. Numbers come from the scenes (`EnemyMineScenes.export_of`) or the config, never typed
 ## copies.
 extends GutTest
@@ -22,9 +22,10 @@ const POOLS := {
 }
 const STUB_RADIUS := 12.0
 
-const _SPEEDUP := 8
-## The level-1 slice replays run twice as fast: they assert on seconds of budget and counts of mines, not on a tolerance under
-## one idle frame (0.27 game-s at 16x), and they are the file's only clock-bound cost (tests/README.md -> Gate time, t15).
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
+## The level-1 slice replays went to 16x first (t15; the rest of the file followed in Ph12 t1): they assert on seconds of
+## budget and counts of mines, not on a tolerance under one idle frame (0.27 game-s at 16x), and they were the file's
+## only clock-bound cost (tests/README.md -> Gate time, t15).
 const _SLICE_SPEEDUP := 16
 var _saved_time_scale: float = 1.0
 var _saved_ticks: int = 60
@@ -237,7 +238,7 @@ func test_drop_mine_is_null_when_nothing_can_be_acquired() -> void:
 	assert_null(layer.drop_mine(EnemyMine.Variant.PROXIMITY, layer.dispenser.global_position), "nothing left")
 
 
-## Real physics (8x): a mine laid before the layer dies still arms and goes off after it, on a player standing on it.
+## Real physics (16x): a mine laid before the layer dies still arms and goes off after it, on a player standing on it.
 func test_a_mine_laid_before_the_layer_died_still_triggers_after_it(mode: String = use_parameters(MODES)) -> void:
 	_scale_clock()
 	var harness = _world(mode)
@@ -1373,7 +1374,7 @@ func test_returning_never_interrupts_a_lay() -> void:
 ## §2.14 "an area the player comes back to stays dangerous", one shared scenario: the layer lays a pass, the stub is
 ## teleported 2000 px from the LAYER (beyond lose_radius of it, not of the anchor), the layer goes RETURNING and home, 60 s
 ## later every mine is still at its rest point and registered, and a stub placed 300 px short of the line and driven through
-## it at 220 px/s sets off the first mine it reaches (real physics, 8x). Homing is weighted out only so no mine moves toward
+## it at 220 px/s sets off the first mine it reaches (real physics, 16x). Homing is weighted out only so no mine moves toward
 ## the returning stub (a homing mine is test_enemy_mines.gd's business).
 func test_open_space_mines_persist_while_the_player_is_away_and_trigger_on_return() -> void:
 	var h = _world("open_space")
@@ -1650,7 +1651,7 @@ func test_the_wake_lives_in_the_layers_parent_container(mode: String = use_param
 #
 # Each Mine Layer level 1 places reaches LAY while its Assault budget still has time left, lays at least four mines
 # inside the view, and does one pass per life. Each placed spawn replays `rel - 1 s .. rel + engage_seconds + 7 s` of its
-# own section through a real `WaveManager` at the 8x clock (`tests/helpers/level1_slice_replay.gd`), among the real
+# own section through a real `WaveManager` at the 16x clock (`tests/helpers/level1_slice_replay.gd`), among the real
 # traffic of that moment, and stops half a second after the layer enters DISENGAGE (its mines have landed by then).
 
 const Slice := preload("res://tests/helpers/level1_slice_replay.gd")

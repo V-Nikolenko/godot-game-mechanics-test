@@ -15,6 +15,10 @@
 ## `first_delay` from activation; ON_SECTOR_LOSS queues `count` per destroyed part among `watch_ids`; ON_PHASE queues `count` on entering
 ## `on_phase`. `surge()` queues an emergency launch whatever the trigger or activation. A bay whose own part is destroyed is DEAD: its queue
 ## is dropped (a launch mid-OPENING never comes out) and it never launches again.
+## The exception is ON_OWN_DESTROYED (Phase 12 §2.2): an activated bay of that trigger whose own part is destroyed is BREACHING, not dead: it runs
+## one door cycle on the wreck (the `Mouth` stays), launches `count` once, and only then dies. One chance, no retry: a breach the cap or the
+## Assault limit refuses is skipped and the bay dies at once. A bay lost before it was activated is dropped like any other. `surge()` on a
+## breaching bay returns 0; `tick(dt, false)` holds it like any bay; a host that stops ticking (its death) never launches a queued breach.
 ##
 ## CAP: a launch puts out `min(count, live_cap - live_count())`; with no room it is skipped and counted (`skipped()`), whether found at the
 ## doors opening (they stay shut) or at LAUNCH. A PERIODIC clock keeps running through skips. Assault (`EnemyWorld.arena()` found) launches
@@ -68,6 +72,8 @@ class BayState extends RefCounted:
 	var launches: int = 0
 	var skipped: int = 0
 	var dead: bool = false
+	## ON_OWN_DESTROYED: the part is a wreck and the one launch is still to run (the bay dies when it ends).
+	var breaching: bool = false
 
 
 var _host: Node2D
@@ -142,7 +148,7 @@ func tick(delta: float, active: bool) -> void:
 ## count of 0: no-op, returns 0).
 func surge(bay_id: StringName, count: int) -> int:
 	var s: BayState = _bays.get(bay_id)
-	if s == null or s.dead or count <= 0:
+	if s == null or s.dead or s.breaching or count <= 0:
 		return 0
 	s.queue.append(count)
 	return count
@@ -220,6 +226,12 @@ func door(bay_id: StringName) -> int:
 	return s.door if s != null else Door.CLOSED
 
 
+## True from the destruction of an ON_OWN_DESTROYED bay's part until its one launch has run or been refused.
+func is_breaching(bay_id: StringName) -> bool:
+	var s: BayState = _bays.get(bay_id)
+	return s != null and s.breaching
+
+
 func is_dead(bay_id: StringName) -> bool:
 	var s: BayState = _bays.get(bay_id)
 	return s != null and s.dead
@@ -254,10 +266,12 @@ func _assault_limit_reached(s: BayState) -> bool:
 func _open(s: BayState) -> void:
 	if _assault_limit_reached(s):
 		s.queue.clear()
+		_end_breach(s)
 		return
 	var asked: int = s.queue.pop_front()
 	if _room() <= 0:
 		s.skipped += 1
+		_end_breach(s)
 		return
 	s.current = asked
 	s.door = Door.OPENING
@@ -298,6 +312,7 @@ func _close(s: BayState) -> void:
 	if s.bay.opens_part:
 		s.part.set_vulnerable(false)
 	door_changed.emit(s.bay.bay_id, false)
+	_end_breach(s)
 
 
 ## `active` false: a launch mid-OPENING goes back to the front of the queue and any open door closes.
@@ -374,7 +389,10 @@ func _on_module_destroyed(part: EnemyModule) -> void:
 		if s.dead:
 			continue
 		if s.part == part:
-			_kill(s)
+			if s.activated and s.bay.trigger == ReinforcementBay.Trigger.ON_OWN_DESTROYED:
+				_start_breach(s)
+			else:
+				_kill(s)
 		elif s.activated and s.bay.trigger == ReinforcementBay.Trigger.ON_SECTOR_LOSS and s.bay.watch_ids.has(part.module_id):
 			s.queue.append(s.bay.count_for(_is_assault()))
 
@@ -397,3 +415,21 @@ func _kill(s: BayState) -> void:
 	if s.door != Door.CLOSED:
 		s.door = Door.CLOSED
 		door_changed.emit(s.bay.bay_id, false)
+
+
+## ON_OWN_DESTROYED: the part is a wreck; whatever was queued or opening is replaced by the one breach launch.
+func _start_breach(s: BayState) -> void:
+	s.breaching = true
+	s.queue.clear()
+	if s.door != Door.CLOSED:
+		s.door = Door.CLOSED
+		door_changed.emit(s.bay.bay_id, false)
+	s.door_time = 0.0
+	s.queue.append(s.bay.count_for(_is_assault()))
+
+
+## A breach is over once its launch is no longer waiting (launched, refused or dropped): the bay dies for good.
+func _end_breach(s: BayState) -> void:
+	if s.breaching and s.queue.is_empty() and s.door == Door.CLOSED:
+		s.breaching = false
+		_kill(s)

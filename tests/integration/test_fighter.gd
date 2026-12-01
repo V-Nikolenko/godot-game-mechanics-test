@@ -2203,8 +2203,8 @@ func test_cover_is_once_per_run_in_and_once_per_engagement() -> void:
 
 
 # A live-physics row: the hand-ticked rows above overwrite the position after `move_and_slide`, so none of them feels the
-# wreck's body. Here the fighter runs on the engine's own physics (8x clock) beside the solid wreck it has claimed.
-const _LIVE_SPEEDUP := 8
+# wreck's body. Here the fighter runs on the engine's own physics (16x clock) beside the solid wreck it has claimed.
+const _LIVE_SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
 var _live_saved := [1.0, 60, 8]
 var _live_scaled := false
 

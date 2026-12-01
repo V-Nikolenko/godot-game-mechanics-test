@@ -21,6 +21,7 @@ extends GutTest
 const _RACER_DIR := "res://assault/scenes/race/racers"
 const RACE_WALL_SCENE: PackedScene = preload("res://assault/scenes/race/track/race_wall.tscn")
 const FORTRESS_SCENE: PackedScene = preload("res://assault/scenes/enemies/space_fortress/space_fortress.tscn")
+const DREADNOUGHT_SCENE: PackedScene = preload("res://assault/scenes/enemies/dreadnought/dreadnought.tscn")
 const GUNSHIP_SCENE: PackedScene = preload("res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn")
 
 ## Six racers today. A sweep that finds fewer has broken, and a broken sweep passes every
@@ -169,6 +170,27 @@ func test_a_destroyed_fortress_part_leaves_its_blast_outside_the_hull() -> void:
 
 	var found := _particles_in(container)
 	assert_eq(found.size(), 1, "the blast must land in the fortress's own parent, outside the hull")
+	if found.size() == 1:
+		assert_almost_eq((found[0] as CPUParticles2D).global_position, expected, Vector2(0.5, 0.5))
+
+
+## The same for the Dreadnought (Phase 12 t6): a turned hull, a broadside part destroyed, its blast in the boss's own parent at the part's world point.
+func test_a_destroyed_dreadnought_part_leaves_its_blast_outside_the_hull() -> void:
+	var container := Node2D.new()
+	add_child_autofree(container)
+	var dreadnought := DREADNOUGHT_SCENE.instantiate() as BaseEnemy
+	container.add_child(dreadnought)
+	dreadnought.set_physics_process(false)
+	dreadnought.global_position = Vector2(640.0, 200.0)
+	dreadnought.rotation = 0.7
+
+	var broadside := dreadnought.get_node("Modules/BroadsidePort") as Node2D
+	var expected: Vector2 = broadside.global_position
+	assert_false(expected.is_equal_approx(dreadnought.global_position + broadside.position), "sanity: the turn moves the part off its local offset")
+	broadside.call(&"destroy")
+
+	var found := _particles_in(container)
+	assert_eq(found.size(), 1, "the blast must land in the Dreadnought's own parent, outside the hull")
 	if found.size() == 1:
 		assert_almost_eq((found[0] as CPUParticles2D).global_position, expected, Vector2(0.5, 0.5))
 
