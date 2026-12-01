@@ -4716,3 +4716,30 @@ Task plan `docs/plans/cmwxe0edr01c5qs2ya66ro2em/3-plan.md` (round 2 `VERDICT: AP
 - `tests/helpers/dreadnought_fixture.gd` defaults: physics off (`physics: true` leaves the boss's own tick on), seed 1201, engaged; an unknown `props` key is
   refused before instantiation (`push_error`, null). A part hurtbox's `collision_mask` is written by `EnemyModule` in its own `_ready()`, so the scene value is not
   what the incoming-damage rows pin.
+
+### Phase 12, built in t7 (Dreadnought movement) (2026-12-01)
+Task plan `docs/plans/cmwxe0eec01ctqs2ydguzy9tj/3-plan.md` (review round 2 APPROVED). Built as §2.7 describes; the points later tasks depend on:
+- **The brain's heading is authoritative once it has ticked** (`_heading`; `heading()` returns it, the rotation before the first tick): the mover measures its
+  face point after `move_and_slide()`, so a heading re-read from `rotation` would pick up the sideways crab. t8 (broadside turn cap), t9 (wake points) and
+  t10 (the ram's line-up and charge) read `brain.heading()`, never the rotation. The mover still lands the rotation on it (`turn_lerp` 0, `max_turn_rate` 2.5).
+- **New brain API:** `engaged_side()` (+1 port / −1 starboard, the `dead_engine_side()` convention), `stadium_centre_x()`, static `turn_asym(heading, desired,
+  rate_port, rate_starboard, delta)` (a zero `desired` holds) and `port_of(heading)`, field `anchor_idle`, test seam `turn_request`
+  (`enum TurnRequest { NONE, PORT, STARBOARD, STRAIGHT }`, append-only). `jets_active()` is live. `movement_snapshot()` is the plan's seven-element array;
+  `ram_enabled` (index 6) stays false for t10 to write in `_recompute_movement()`.
+- **`EnemyMover.constraint_mode` is now AUTO** (t6 had copied the fortress's NONE; §2.7.3 and t10's ram expect the corridor filter). The stadium lies inside
+  the corridor's visible rect, so it is a no-op once entered.
+- **RETURNING ends only at home** (within `idle_radius`, a fresh `AnchorIdle`): it does not re-notice on the way, else a hull leashed at 1400 px with the player
+  near would flap between HUNT and RETURNING. `AnchorIdle` drives IDLE / NOTICING only (its COMBAT → RETURNING has neither the 4 s lose delay nor a hull leash).
+  New config fields beyond §2.16: `idle_radius` 300 (judgement), `notice_time` 0.8 (fortress), `radial_correction_max` 0.6 (the §2.7.1 ±0.6 as a field).
+- **Crippled → HOLD from any phase except the Assault ENTER** (the scripted entry finishes first); HOLD in Assault takes the side facing the player at entry.
+  The speed factor also scales the idle and return speeds (not ENTER).
+- **Row 7's listing overshoot (deviation from the epic row and the reviewed task plan's measure).** The crab moves the whole Assault loop ≈ 40 px toward the dead
+  side (starboard engine lost: ≈ 40 px outside the stadium, upper leg ≈ y 122; port engine lost: ≈ 40 px inside, legs ≈ y 199 / 361), and the slow live-side end
+  turn (radius ≈ 153 px) then fits between the two drifted legs: measured from the leg it actually flies, the end turn adds only ≈ 3 px. (The task plan's
+  simulated 34.7 px came from a throw-away script that counted the yaw bias twice.) So `test_assault_listing_overshoots_only_toward_its_live_side` asserts the
+  epic's literal row with the crab on (starboard-dead min y < 152, port-dead ≥ 152) **and** isolates the turn asymmetry with `one_engine_drift` 0 (live-side
+  end turn overshoots its leg by ≈ 51 px, the dead-side one ≈ 2.4 px, a fast-live-side control ≈ 2.4 px; bound 8). Nothing in the movement model changed.
+- **Assault spawn x:** the stadium is centred on the spawn x, not clamped; the hull stays inside `projectile_world_rect()` at the leg ends only for a centre x
+  ≈ 440–840. With the camera-pan limit (§2.7.3) this is Ph15's, recorded in `dreadnought/ENEMY.md` → *Known Assault limits*.
+- Tests: `tests/integration/test_dreadnought_movement.gd` (14 functions, ≈ 1.0 s); `test_dreadnought.gd` `BUILT_KEYS` now has MOVEMENT (the crippled-then-critical
+  path sees `movement` and `visuals` change) and pins the end-state movement snapshot of P1–P3.

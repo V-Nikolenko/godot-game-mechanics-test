@@ -568,7 +568,8 @@ mini-boss, retired with its tests in Phase 11 t11 (history: `docs/epics-done/sta
 A second boss entity is being built in Phase 12: `assault/scenes/enemies/dreadnought/` — the **Dreadnought**, a hunting boss with an armoured
 208 × 448 hull over eight parts that are all vulnerable from the start (the player picks the order), a generator bubble on core and engines, and
 **two** phase tracks on one host (`PhaseDriver` hull `hunting` → `critical`, `EngineDriver` engines `twin_engines` → `listing` → `crippled`). Not
-placed yet; t6 built the shell. See [`dreadnought/ENEMY.md`](../../assault/scenes/enemies/dreadnought/ENEMY.md).
+placed yet; t6 built the shell, t7 the movement (an Open Space hunt on long arcs round a 700 px loiter orbit, a listing hull with one engine, a dead stop
+with none, an Assault stadium loop). See [`dreadnought/ENEMY.md`](../../assault/scenes/enemies/dreadnought/ENEMY.md).
 
 Its shared machinery lives in `global/boss/` so later bosses reuse it: `BossPhase` / `BossPhaseDriver` (the phase ladder and its "every
 phase changes two things" rule), `ShieldSector`, `ReinforcementBay` / `BossReinforcements` / `EscortContainer` (escorts launch from

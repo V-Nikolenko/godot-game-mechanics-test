@@ -174,7 +174,6 @@ shove_speed = 260.0
 [node name="EnemyMover" type="Node" parent="."]
 script = ExtResource("8_dn")
 max_turn_rate = 2.5
-constraint_mode = 1
 turn_lerp = 0.0
 acceleration = 0.0
 braking = 0.0

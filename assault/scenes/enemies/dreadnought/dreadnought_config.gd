@@ -63,3 +63,66 @@ extends ShipConfig
 @export_group("Ram")
 ## Seconds after `critical` before the first ram may line up (t10 reads it).
 @export var ram_first_delay: float = 2.0
+
+@export_group("Movement")
+## Open Space hunt (plan §2.7.1, t7). The nose always leads: the brain turns one heading at these rates and flies along it (a ship, not an orbit anchor).
+## Speed (px/s) and turn rate (rad/s) with both engines: a full turn is a circle of `cruise_speed / turn_rate` ≈ 343 px, so a 420 px/s player out-circles it.
+@export var cruise_speed: float = 120.0
+@export var turn_rate: float = 0.35
+## The hub idle: a slow orbit of `idle_radius` (px) round `patrol_anchor` at `idle_speed` (judgement: 50 / 300 = 0.17 rad/s, inside `turn_rate`) ...
+@export var idle_speed: float = 50.0
+@export var idle_radius: float = 300.0
+## ... noticing the player within `perceive_radius` of the hull, then hunting after `notice_time` [fortress] s.
+@export var perceive_radius: float = 1100.0
+@export var notice_time: float = 0.8
+## RETURNING to the anchor at `return_speed` once the player has been beyond `lose_radius` of the hull for `lose_seconds`, or the hull is beyond
+## `hunt_leash_radius` of the anchor (never with `start_engaged`).
+@export var lose_radius: float = 1800.0
+@export var lose_seconds: float = 4.0
+@export var hunt_leash_radius: float = 1400.0
+@export var return_speed: float = 90.0
+## The hunt aims at the player's position predicted this far ahead (s).
+@export var hunt_lead: float = 1.0
+## The loiter orbit (px): beyond `loiter_radius + close_band` it closes on the tangent point of that circle (a curve, never head-on); inside, it flies the
+## circle's tangent turned toward the player by `clamp((d - loiter_radius) * radial_gain, ±radial_correction_max)` rad.
+@export var loiter_radius: float = 700.0
+@export var close_band: float = 300.0
+@export var radial_gain: float = 0.002
+@export var radial_correction_max: float = 0.6
+## The engaged broadside switches side at most once per this many seconds (twin engines / critical; `listing` forces the dead side at once).
+@export var side_switch_min: float = 6.0
+## Side jets: the player within ± `stern_arc_deg` of the stern and within `loiter_radius + close_band` for `jets_trigger` s fires them for `jets_seconds`, turn
+## rates × `jets_turn_factor` (the listing asymmetry and bias kept); `jets_cooldown` s from one firing to the next. Never while crippled; Open Space only.
+@export var stern_arc_deg: float = 40.0
+@export var jets_trigger: float = 1.5
+@export var jets_seconds: float = 1.5
+@export var jets_cooldown: float = 8.0
+@export var jets_turn_factor: float = 2.5
+
+@export_group("Engine loss")
+## One engine (`listing`): speed × `one_engine_speed`; turning toward the dead side × 1.0, toward the live side × `one_engine_live_turn`; the heading yaws
+## toward the dead side at `one_engine_yaw_bias` rad/s and the hull crabs toward it at `one_engine_drift` px/s. Full-turn radii sqrt(v² + drift²) / ω:
+## ≈ 200 px toward the dead side, ≈ 640 px toward the live side (ratio (turn_rate + bias) / (turn_rate × live − bias) = 3.2).
+@export var one_engine_speed: float = 0.65
+@export var one_engine_live_turn: float = 0.5
+@export var one_engine_yaw_bias: float = 0.05
+@export var one_engine_drift: float = 18.0
+## Both engines (`crippled`): no translation, the hull slews on thrusters at this rate (rad/s) ...
+@export var thruster_turn_rate: float = 0.12
+## ... × this once `critical`.
+@export var critical_thruster_factor: float = 1.5
+## `critical` with at least one engine: speed × this.
+@export var critical_speed_factor: float = 1.15
+
+@export_group("Assault")
+## ENTER: straight down at `assault_enter_speed` until the hull centre reaches the upper leg ...
+@export var assault_enter_speed: float = 140.0
+## ... then a stadium loop (plan §2.7.3): legs at world y `assault_leg_high_y` / `assault_leg_low_y` over x = spawn x ± `assault_sweep_half_width`, joined by
+## semicircles of radius (low - high) / 2 (derived, never a field), flown counter-clockwise by pure pursuit `assault_track_lookahead` px ahead.
+@export var assault_leg_high_y: float = 160.0
+@export var assault_leg_low_y: float = 400.0
+@export var assault_sweep_half_width: float = 380.0
+@export var assault_cruise_speed: float = 90.0
+## Must be at least `assault_cruise_speed` / the end radius (0.75 rad/s; a config row).
+@export var assault_turn_rate: float = 0.9
+@export var assault_track_lookahead: float = 120.0

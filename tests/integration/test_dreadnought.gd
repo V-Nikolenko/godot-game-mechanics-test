@@ -3,7 +3,7 @@
 ## rows 1-8 the section headers follow). Intent tests, every behaviour row in both harnesses (IDEAS §40).
 ##
 ## Spawned through `tests/helpers/dreadnought_fixture.gd` (quiet, physics off). Row 2 runs on real physics at the 16x clock (tick-paced: Ph12 t1 rule 1); the
-## rest is hand-driven. Frame: nose local +y, port local +x; the Dreadnought spawns at rotation 0 and does not move (t7 adds movement).
+## rest is hand-driven. Frame: nose local +y, port local +x; the Dreadnought spawns at rotation 0 and is never ticked here (its movement is test_dreadnought_movement.gd's).
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
@@ -31,9 +31,9 @@ const PARTS := [
 ]
 const SHIELDED := [&"core", &"engine_port", &"engine_starboard"]
 const BARE := [&"torpedo_tube", &"missile_rack", &"broadside_port", &"broadside_starboard", &"shield_generator"]
-## The §25 keys whose snapshot fields are built so far: t6 `visuals` (t7 adds MOVEMENT, t8 ATTACKS, t9 ARENA). `vulnerable` and `reinforcements` are constant
+## The §25 keys whose snapshot fields are built so far: t6 `visuals`, t7 `movement` (t8 adds ATTACKS, t9 ARENA). `vulnerable` and `reinforcements` are constant
 ## (no phase changes them) and declared by no phase.
-const BUILT_KEYS := {Change.VISUALS: &"visuals"}
+const BUILT_KEYS := {Change.VISUALS: &"visuals", Change.MOVEMENT: &"movement"}
 const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced
 
 var _roots: Array[Node] = []
@@ -453,6 +453,8 @@ func test_each_phase_entry_shows_its_declared_changes_on_every_path(mode: String
 	assert_true((p1.get_node("ListSmoke/Port") as CanvasItem).visible, "%s P1: the port smoke shows" % mode)
 	assert_false((p1.get_node("ListSmoke/Starboard") as CanvasItem).visible, "%s P1: the starboard one does not" % mode)
 	assert_true((p1.get_node("CriticalOverlay") as CanvasItem).visible, "%s P1: the critical overlay shows" % mode)
+	var crippled_critical := [0.0, 0.0, 0.0, 0.0, false, SHIPPED.thruster_turn_rate * SHIPPED.critical_thruster_factor, false]
+	assert_eq(p1.phase_snapshot()[&"movement"], crippled_critical, "%s P1: crippled then critical: thrusters only, × the critical factor" % mode)
 	# P2: starboard engine, core, port engine.
 	var p2: Dreadnought = await _walk(h, mode, "P2", [&"engine_starboard", core, &"engine_port"], Vector2(640.0, -600.0))
 	assert_eq(p2.phase_snapshot()[&"visuals"], [-1, &"strobe", &"blink", true], "%s P2: the starboard side listed" % mode)
@@ -461,6 +463,7 @@ func test_each_phase_entry_shows_its_declared_changes_on_every_path(mode: String
 	# P3: core, port engine, starboard engine.
 	var p3: Dreadnought = await _walk(h, mode, "P3", [core, &"engine_port", &"engine_starboard"], Vector2(640.0, 1800.0))
 	assert_eq(p3.phase_snapshot()[&"visuals"], [1, &"strobe", &"blink", true], "%s P3" % mode)
+	assert_eq([p2.phase_snapshot()[&"movement"], p3.phase_snapshot()[&"movement"]], [crippled_critical, crippled_critical], "%s P2 / P3: the same end state" % mode)
 
 	# Boundary: hits that leave both engines alive (a weapon hit, a bubble broken on an engine, the generator killed) change no key.
 	var b := _spawn(h, {"pos": Vector2(1800.0, 360.0)})
@@ -585,7 +588,8 @@ func test_the_builder_the_brain_shell_and_the_fixture() -> void:
 	assert_eq([brain.committed_parts(), brain.attack_cap()], [0, 2])
 	assert_true(brain.attack_gate_for(&"broadside_port"), "the shipped gate is open while nothing is committed")
 	assert_false(brain.jets_active())
-	assert_eq([brain.movement_snapshot(), brain.attacks_snapshot(), brain.arena_snapshot()], [[], [], []], "t7 / t8 / t9 fill them")
+	assert_eq(brain.movement_snapshot(), [1.0, 1.0, 1.0, 0.0, true, 0.0, false], "t7: the twin-engine movement fields")
+	assert_eq([brain.attacks_snapshot(), brain.arena_snapshot()], [[], []], "t8 / t9 fill them")
 
 	var quiet := _spawn(h, {"pos": Vector2(640.0, -600.0)})
 	assert_eq([quiet.config.max_concurrent_attacks, quiet.config.critical_max_concurrent_attacks, quiet.config.escort_cap_open_space,

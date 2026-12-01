@@ -721,9 +721,10 @@ player chooses the order: torpedo tube, missile rack and two broadsides (WEAPON)
 engines, the core (**its death is the Dreadnought's**) and two engines. The fortress's armour, laser, death and EMP rules carry over unchanged. Because
 the order is free it runs **two ordinary `BossPhaseDriver`s** on one host: `PhaseDriver` (hull: `hunting` → `critical` at core ≤ 35 %) and `EngineDriver`
 (engines: `twin_engines` → `listing` → `crippled`), each entry forwarded to `DreadnoughtBrain.on_boss_phase(track, phase_id)`. Phase 12 t6 built the shell
-(no movement, weapons, wake, ram or bays yet; placeholder art) and `tests/helpers/dreadnought_fixture.gd`; spawn with `b.dreadnought()` (not placed in a
-level). Behaviour, numbers and gates: [`dreadnought/ENEMY.md`](../../../assault/scenes/enemies/dreadnought/ENEMY.md); pinned by `test_dreadnought.gd` and
-`test_dreadnought_incoming_damage_paths.gd`.
+and `tests/helpers/dreadnought_fixture.gd`, t7 the movement (`DreadnoughtBrain` keeps its own heading and turns it at per-side rates: the Open Space hunt
+round a 700 px loiter orbit with jets and a leash, engine loss as a path property, the Assault stadium loop; no weapons, wake, ram or bays yet; placeholder art); spawn with `b.dreadnought()` (not placed in a
+level). Behaviour, numbers and gates: [`dreadnought/ENEMY.md`](../../../assault/scenes/enemies/dreadnought/ENEMY.md); pinned by `test_dreadnought.gd`,
+`test_dreadnought_movement.gd` and `test_dreadnought_incoming_damage_paths.gd`.
 
 **`LevelSection.enemies_cleared_timeout`** is the safety net for `ENEMIES_CLEARED`: seconds to
 wait for `enemy_container` to empty before giving up. It defaults to `10.0` — the constant it
