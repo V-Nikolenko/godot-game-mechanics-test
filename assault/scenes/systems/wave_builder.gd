@@ -142,6 +142,8 @@ func bonus_drone()    -> SpawnConfig: return SpawnConfig.new(BONUS_DRONE)
 func laser()      -> SpawnConfig: return SpawnConfig.new(LASER_RAY)
 ## The Level 1 boss (Phase 11 Space Fortress 2.0; never call it a "station"): world-anchored in x like the Carrier. Spawn it with no .delay() and no .move().
 func space_fortress() -> SpawnConfig: return SpawnConfig.new(SPACE_FORTRESS)
+## The Phase 12 hunting boss (never a "station"): world-anchored in x like the fortress. Not placed in a level yet (Ph15).
+func dreadnought() -> SpawnConfig: return SpawnConfig.new(DREADNOUGHT)
 
 # ── Movement helpers ──────────────────────────────────────────────────────────
 
@@ -318,6 +320,7 @@ const SMALL_ASTEROID := "res://assault/scenes/hazards/small_asteroid/small_aster
 const BONUS_DRONE    := "res://assault/scenes/enemies/bonus_drone/bonus_drone.tscn"
 const LASER_RAY   := "res://assault/scenes/hazards/laser_ray/laser_ray.tscn"
 const SPACE_FORTRESS := "res://assault/scenes/enemies/space_fortress/space_fortress.tscn"
+const DREADNOUGHT := "res://assault/scenes/enemies/dreadnought/dreadnought.tscn"
 
 # ── Direction constants ───────────────────────────────────────────────────────
 

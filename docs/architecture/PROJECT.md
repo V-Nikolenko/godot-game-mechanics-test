@@ -548,7 +548,7 @@ Detail and APIs: [global.md](modules/global.md).
 Each combat entity carries a behaviour doc **beside its scene**, mirroring a common format:
 
 - **Racers:** `assault/scenes/race/racers/<name>/RACER.md` (6 racers)
-- **Assault enemies:** `assault/scenes/enemies/<name>/ENEMY.md` (the wave enemies + the `space_fortress` boss)
+- **Assault enemies:** `assault/scenes/enemies/<name>/ENEMY.md` (the wave enemies + the `space_fortress` and `dreadnought` bosses)
 - **Assault hazards:** `assault/scenes/hazards/<name>/HAZARD.md` (10 hazard folders: big/small asteroid, laser_ray, gravity_well, energy_anomaly, gravity_field, reactor_field, engine_wake, wreck — wrecks, derelict structures and drifting debris — and minefield)
 - **Assault structures:** `assault/scenes/structures/<name>/STRUCTURE.md` (Ph8: turret_group)
 - **Race track hazards:** `assault/scenes/race/track/RACE_HAZARDS.md` (walls, asteroids, lasers + the lethal-hazard / AI-avoidance system)
@@ -557,13 +557,18 @@ Level 1's **finale** phase is still the `ENEMIES_CLEARED` section in
 `assault/scenes/levels/edelia/1/level_1_director.gd`, documented in
 [assault.md](modules/assault.md) — it is a wave, not an entity.
 
-There is one **boss entity**: `assault/scenes/enemies/space_fortress/` — the **Space Fortress** (Phase 11), a 360° armoured ring hull
+The first **boss entity** is `assault/scenes/enemies/space_fortress/` — the **Space Fortress** (Phase 11), a 360° armoured ring hull
 over nine destructible parts (five batteries, a hangar, two shield generators, a core) that runs four boss phases (`batteries` →
 `shields_exposed` → `core_exposed` → `critical`) and dies with its core. It is placed in Level 1 by the `station_assault` section
 (the section keeps its internal name), between `asteroid_belt` and `planet_approach`, which uses `EndCondition.ENEMIES_CLEARED` so the
 level cannot continue until the fortress is destroyed, and it patrols its own combat zone in the Open Space hub. See
 [`space_fortress/ENEMY.md`](../../assault/scenes/enemies/space_fortress/ENEMY.md). It replaced the legacy two-phase **space station**
 mini-boss, retired with its tests in Phase 11 t11 (history: `docs/epics-done/station-mini-boss/`).
+
+A second boss entity is being built in Phase 12: `assault/scenes/enemies/dreadnought/` — the **Dreadnought**, a hunting boss with an armoured
+208 × 448 hull over eight parts that are all vulnerable from the start (the player picks the order), a generator bubble on core and engines, and
+**two** phase tracks on one host (`PhaseDriver` hull `hunting` → `critical`, `EngineDriver` engines `twin_engines` → `listing` → `crippled`). Not
+placed yet; t6 built the shell. See [`dreadnought/ENEMY.md`](../../assault/scenes/enemies/dreadnought/ENEMY.md).
 
 Its shared machinery lives in `global/boss/` so later bosses reuse it: `BossPhase` / `BossPhaseDriver` (the phase ladder and its "every
 phase changes two things" rule), `ShieldSector`, `ReinforcementBay` / `BossReinforcements` / `EscortContainer` (escorts launch from

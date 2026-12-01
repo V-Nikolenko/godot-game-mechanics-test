@@ -173,6 +173,11 @@ const ROSTER: Array[Dictionary] = [
 		"config": "res://assault/scenes/enemies/space_fortress/space_fortress_config.tres",
 	},
 	{
+		"name": "dreadnought",
+		"scene": "res://assault/scenes/enemies/dreadnought/dreadnought.tscn",
+		"config": "res://assault/scenes/enemies/dreadnought/dreadnought_config.tres",
+	},
+	{
 		"name": "gatling_interceptor",
 		"scene": "res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor.tscn",
 		"config": "res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor_config.tres",

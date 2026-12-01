@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="DreadnoughtConfig" format=3]
+
+[ext_resource type="Script" path="res://assault/scenes/enemies/dreadnought/dreadnought_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+max_health = 900
+collision_damage = 25
+score_value = 1500
+counts_toward_wave_clear = true
+counts_as_escape = true
+hazard_avoidance = 0.3
+hazard_margin = 60.0
+hazard_resistance = 0.85
+wreck_chance = 0.0
+torpedo_tube_health = 200
+missile_rack_health = 220
+broadside_health = 260
+shield_generator_health = 160
+core_health = 900
+engine_health = 240
+shield_capacity = 120
+shield_regen_delay = 3.0
+shield_regen_seconds = 4.0
+shield_reboot_seconds = 6.0
+shield_pad = 10.0
+critical_core_ratio = 0.35
+core_blink_period = 0.25
+emergency_strobe_period = 0.2
+death_sequence_duration = 2.4
+death_blast_count = 10
+emp_factor = 0.4
+max_concurrent_attacks = 2
+critical_max_concurrent_attacks = 3
+escort_cap_open_space = 6
+escort_cap_assault = 4
+escort_boost_speed = 300.0
+escort_boost_seconds = 0.4
+ram_first_delay = 2.0

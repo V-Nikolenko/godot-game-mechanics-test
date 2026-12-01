@@ -334,6 +334,19 @@ are wrecks; each bubbles the batteries / hangar of its half), core 1500 (locked 
 
 ---
 
+### `dreadnought` — Dreadnought (Phase 12 hunting boss)
+
+**Builder:** `b.dreadnought()` (const `WaveBuilder.DREADNOUGHT`, Phase 12 t6); not placed in a level yet (Phase 15), the hub placement is t14  
+**Scene:** `dreadnought/dreadnought.tscn` — see [`ENEMY.md`](../assault/scenes/enemies/dreadnought/ENEMY.md)  
+**Movement:** Brain-driven (`DreadnoughtBrain` + `EnemyMover`); the shell (t6) does not move yet — t7 builds the hunt on long arcs, jets, the one-engine list and the two-engine stop.  
+**Shoots / launches:** nothing yet (t8 broadsides, missile fan, torpedo; t9 wake; t10 ram; t11 interceptors from wrecked weapons).  
+**HP:** an armoured 208 × 448 hull nothing hurts + eight parts, all vulnerable from the start: torpedo tube 200, missile rack 220, two broadsides 260, shield
+generator 160 (its bubble, 120 points, covers the core and both engines), core 900, two engines 240. **The core's death is the Dreadnought's.**  
+**Score:** 1500  
+**Naming:** never "station".
+
+---
+
 ### `bomber` — Bomber
 
 **Builder:** `b.bomber()`  

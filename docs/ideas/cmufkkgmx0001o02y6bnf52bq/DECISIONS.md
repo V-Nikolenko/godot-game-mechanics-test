@@ -4697,3 +4697,22 @@ Task plan `docs/plans/cmwxe0edr01c5qs2ya66ro2em/3-plan.md` (round 2 `VERDICT: AP
 - `energy_torpedo.tscn` is a PURSUIT_BOMB `EnemyOrdnance` scene with `Health` 120 in damage units (3 Standard / 3 Sniper / 5 Spread / 9 Gatling hits), exposed as the named const `EnemyOrdnanceScenes.ENERGY_TORPEDO` (not in `scene_for()`, which is keyed by `Kind`). No ordnance code changed. Its sprite `assault/assets/sprites/projectiles/energy_torpedo.png` is a 32 x 32 round orb (blue-white core, red casing) because `EnemyOrdnance` does not rotate its `Sprite`, so the art must read the same at any heading.
 - `TurretMount.Variant.TORPEDO_TUBE` = 10: `TorpedoTubeMount` on the standalone `torpedo_tube_mount.tscn` (glow 1.0 s, cooldown 7.0, launch 160, range 1100, turn rate 1.2, cone 10 degrees); one persistent `TorpedoPool`. Head `turret_head_torpedo_tube.png` 40 x 40 with pivot at pixel (20, 8) and the `Muzzle` at **x 32** (art tip 32 px from the pivot).
 - The two-speed lifetime row reads `launch_speed` from the tube and `steer_window` / `final_speed` / caps from the torpedo: 9.0 s ideal, about 9.2 s with the 200 px/s^2 ramp, inside the 10 s life.
+
+### Phase 12, built in t6 (Dreadnought shell) (2026-12-01)
+- **`DreadnoughtBrain.phase` is a field, not the `phase()` method the plan's brain API lists**: GDScript cannot declare both, and `test_base_enemy.gd`'s every-phase
+  tow sweep writes `brain.phase = …` (the fortress's form). Later tasks read and write `brain.phase`.
+- **Node names follow the project, not the plan's shorthand**: hull sprite `Sprite2D` (the hit-flash animation track path), mover `EnemyMover`, coordinator
+  `ModularHull` as a **sibling** of `Modules` (the fortress / Carrier layout). Parts: `TorpedoTube`, `MissileRack`, `BroadsidePort`, `BroadsideStarboard`,
+  `ShieldGenerator`, `Core`, `EnginePort`, `EngineStarboard`; each engine already has its `WakePoint` (`Marker2D`, hull-local (±56, −264)) for t9.
+- The brain gained `attack_cap()` (config `max_concurrent_attacks` 2, `critical_max_concurrent_attacks` 3 once `critical` **or** `crippled` has been entered — a
+  later entry on the other track never lowers it) and `boss_phase(track)` (the last phase each track forwarded). `attack_gate_for(part_id)` = the part already
+  committed or `committed_parts() < attack_cap()`; t8 adds the own-ordnance separation. The root already binds it per WEAPON mount after `build_mounts()`
+  (a no-op until t8 adds `MountSlots`). Root accessors beyond the plan: `brain()`, `hull_size()`.
+- `dead_engine_side()` is written on `listing` and reset to 0 on `crippled`; the `visuals` key's list-smoke side keeps the first dead side.
+- New config field `emergency_strobe_period` 0.2 (the crippled strobe; judgement). Values the plan left unstated copy the fortress: `score_value` 1500,
+  `hazard_margin` 60, `core_blink_period` 0.25, `death_sequence_duration` 2.4, `death_blast_count` 10, escort boost 300 px/s × 0.4 s, `shove_speed` 260.
+- The §25 row asserts ≥ min(2, built declared keys): on the crippled-then-critical path only `visuals` is built in t6, so t7 must raise that row to ≥ 2 when it adds
+  the thruster-rate `movement` field. `BUILT_KEYS` in `test_dreadnought.gd` is the list later tasks extend.
+- `tests/helpers/dreadnought_fixture.gd` defaults: physics off (`physics: true` leaves the boss's own tick on), seed 1201, engaged; an unknown `props` key is
+  refused before instantiation (`push_error`, null). A part hurtbox's `collision_mask` is written by `EnemyModule` in its own `_ready()`, so the scene value is not
+  what the incoming-damage rows pin.
