@@ -1,0 +1,236 @@
+{
+  "tasks": [
+    {
+      "key": "t1",
+      "title": "Enemies that regroup spread out on a ring round their post instead of stacking on one point, and a lead-the-target primitive completes the movement set",
+      "description": "Add Steering.ring_slot(), Steering.regroup() and Steering.lead_target() (global/enemy_ai/steering.gd) with request wrappers EnemyMover.regroup() and EnemyMover.lead_target() (global/enemy_ai/enemy_mover.gd), following the formation_slot wrapper pattern. No consumer migrates in this task (regroup's consumer is EnemyBrain.return_home() in t2). Tests appended to tests/unit/test_steering.gd and tests/unit/test_enemy_mover.gd per plan §4.1.",
+      "acceptanceCriteria": "- ring_slot(0,1,s) is ZERO; n slots are evenly spaced at s px.\n- regroup with count 1 equals arrive(anchor) exactly; four integrated members end on four distinct slots within 8 px.\n- lead_target points at TargetInfo.intercept().point when reachable, at predicted_position(clamped_lead_time(...)) otherwise, ZERO with no target.\n- Wrappers request exactly the static result.\n- test_enemy_mover_single_writer.gd green; bash /agent/verify.sh green.",
+      "type": "feature",
+      "complexity": "small",
+      "effort": "medium",
+      "dependsOn": [],
+      "planSections": [
+        "2.4",
+        "4.1"
+      ]
+    },
+    {
+      "key": "t2",
+      "title": "An enemy that loses you keeps chasing briefly, searches where it last saw you, and gives up past a leash without flapping at the edge (opt-in lifecycle in the shared idle helper)",
+      "description": "Extend AnchorIdle (global/enemy_ai/anchor_idle.gd) with the opt-in lifecycle of plan §2.3: Lifecycle enum (IDLE, NOTICING, VISIBLE, FAR, SEARCHING, REENGAGE, RETURNING, LEASHED), apply_tether(), lifecycle(), return_point(), is_searching(), is_leashed(), last_known, force_combat(), engage_inbound(), order_return(), notify_damaged(), force_notice() no-op while leashed, and the transition rules (leash first and overriding hold_combat, track grace, search, re-engage, inbound). New EncounterTether (global/enemy_ai/encounter_tether.gd). EnemyBrain gains var tether, new_anchor_idle() and return_home(). With no tether everything is bit-identical to today. No brain is migrated here (t3).",
+      "acceptanceCriteria": "- Differential row: a reference model of today's four-state machine and an untethered AnchorIdle agree on every tick over 4000 seeded ticks x 3 seeds.\n- Every row of plan §4.2 (grace, search, re-engage, leash with the flap boundary, notify_damaged radii, last_known clamping and the no-search disc, inbound 19.9/20.1 s boundary, force_combat, order_return, new_anchor_idle / return_home).\n- Every existing suite green unedited; bash /agent/verify.sh green.",
+      "type": "feature",
+      "complexity": "medium",
+      "effort": "xhigh",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.3",
+        "2.4",
+        "4.2"
+      ]
+    },
+    {
+      "key": "t3",
+      "title": "Every hub enemy family can search, give up at a leash and regroup at home, and launched drones and escorts can finally disengage, with nothing changed for an enemy outside an encounter",
+      "description": "Migrate the brains (plan §2.5): replace AnchorIdle.new( with new_anchor_idle( in all 17 brains; in the 13 plain-shape families replace the RETURNING mover.arrive(patrol_anchor, speed) with return_home(anchor_idle, patrol_anchor, speed); give the swarm drone, fighter and gatling interceptor the start_engaged + tether -> force_combat() path in _start(). Carrier, Space Fortress, Dreadnought and Twin-Laser Drones change only the factory line. New tests/integration/test_encounter_lifecycle_brains.gd (plan §4.3).",
+      "acceptanceCriteria": "- Every family's existing suite (hub-idle rows, dual-mode suites, test_sector_hub_patrol.gd) green with no edits.\n- Parameterised rows over the 13 plain-shape families: grace -> search toward last_known -> home slot; leash with no re-entry before home.\n- start_engaged + tether rows for swarm / fighter / gatling; Assault rows prove a tether is inert; boss / twin rows prove a zero-leash tether changes nothing.\n- Gate-time allotment 1.5 s, measured with scripts/gate-time.sh before/after; bash /agent/verify.sh green.",
+      "type": "refactor",
+      "complexity": "medium",
+      "dependsOn": [
+        "t2"
+      ],
+      "planSections": [
+        "2.3",
+        "2.5",
+        "4.3"
+      ]
+    },
+    {
+      "key": "t4",
+      "title": "Every enemy type declares how threatening it is, so the encounter director can budget difficulty",
+      "description": "Add ShipConfig.threat_cost (Scoring group, default 0) and set it in each shipped assault/scenes/enemies/*/*_config.tres to the table in the plan (bonus drone 0). New tests/integration/test_threat_cost.gd with a roster-completeness sweep (plan §4.4). Text edits only; no UID touched.",
+      "acceptanceCriteria": "- Every BaseEnemy scene under assault/scenes/enemies/ has threat_cost > 0 except bonus_drone (and salvage_drone once it exists), which have 0.\n- Values equal the plan's table (const EXPECTED in the test); a synthetic zero-cost combat entry is reported by the checker.\n- test_config_instance_isolation.gd green; bash /agent/verify.sh green.",
+      "type": "feature",
+      "complexity": "small",
+      "effort": "medium",
+      "dependsOn": [],
+      "planSections": [
+        "2.6",
+        "4.4"
+      ]
+    },
+    {
+      "key": "t5",
+      "title": "The hub's patrols are owned by encounters run by a new encounter director: same ships, same places, same seeds, but they now leash, search and re-engage as a group",
+      "description": "Build open_space/systems/encounters/: EncounterEntry, EncounterDefinition, EncounterCatalog (hub_ambient(), threat_of(), leash_for(), TYPE_CAPS), Encounter (membership registry, engaged(), threat(), unit leash, unit re-engage, notify_damaged wiring, CLEARED, cleanup()) and EncounterDirector (setup(), spawn_ambient() reproducing the hub's 22 draws, tick() with manual_tick, encounters(), encounter_of(), Assault no-op). Migrate SectorHub: keep every ring/bearing/patrol_seed/squad_size export, add encounter_seed and dynamic_encounters, build the director as a child of the hub in _ready(), _spawn_patrol() delegates. Dynamic spawning, cleanup and children adoption are later tasks (t6, t8, t9): leave the director's capture hook (used by the twin pair spawner) in place. Plan §2.7, §2.8; tests §4.5.",
+      "acceptanceCriteria": "- tests/integration/test_sector_hub_patrol.gd green with no assertion edited (seeds, anchors, frame-0 idleness, container ordnance, every clearance sweep).\n- Rows of plan §4.5: 17 ambient encounters with the §2.8 ids / members / anchors (Ram + Support one encounter, twin pair captured), tethers and slots, unit re-engage and unit leash, cleanup() frees exactly its members, CLEARED rule, seed reproducibility, Assault inertness.\n- test_enemy_mover_single_writer.gd green; gate-time allotment 1.5 s measured; bash /agent/verify.sh green.",
+      "type": "feature",
+      "complexity": "large",
+      "dependsOn": [
+        "t3",
+        "t4"
+      ],
+      "planSections": [
+        "2.2",
+        "2.3",
+        "2.7",
+        "2.8",
+        "4.5"
+      ]
+    },
+    {
+      "key": "t6",
+      "title": "Drones a carrier launches, a tender's laser pair and a boss's escorts belong to their launcher's encounter: they go home with it and are cleaned up with it",
+      "description": "EncounterDirector adopts runtime children (plan §2.9): connect EventBus.enemy_spawned_orphan and EventBus.boss_escort_spawned; attribute by capture during the director's own spawn calls, by the escort signal's boss, or by meta &\"launched_by\" (EncounterDirector.LAUNCHED_BY_META), set with one line each in carrier_hangars.gd _spawn() and laser_tender.gd launch_pair() before the emit; ignore everything else. Set patrol_anchor and a tether before the child's first tick. New tests/integration/test_encounter_children.gd (plan §4.6).",
+      "acceptanceCriteria": "- A director-owned carrier's launched children join its encounter, start in COMBAT, and return when the player leaves (today they never do).\n- Fortress escorts join the fortress encounter; cleanup frees boss and escorts; tender pairs join the tender's encounter and still dock.\n- Unattributed orphans (asteroid shards, turret-group members) are not adopted; capture beats proximity.\n- test_carrier_hangars.gd, test_fortress_reinforcements.gd, test_dreadnought_reinforcements.gd, test_laser_tender.gd green unedited; allotment 1.0 s; bash /agent/verify.sh green.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t5"
+      ],
+      "planSections": [
+        "2.5",
+        "2.7",
+        "2.9",
+        "4.6"
+      ]
+    },
+    {
+      "key": "t7",
+      "title": "Encounters can be placed ahead of the player, behind, on either flank, above, below, near their anchor, outside the camera view or near an objective, never in view and never on a planet or pickup",
+      "description": "New open_space/systems/encounters/spawn_placement.gd (SpawnPlacement + PlacementContext, pure static functions: point(), is_valid(), find() with jitter and the OUTSIDE_VIEW fallback) and encounter_objective.gd (EncounterObjective marker, group encounter_objective), one instance placed in sector_hub.tscn at (2520, 1040) outside EnemyContainer (UID-less ext_resource). Tests tests/unit/test_spawn_placement.gd and tests/integration/test_spawn_placement_hub.gd, including the dynamic equivalent of the hub clearance sweep (plan §4.7 row 7). Independent of t2-t6.",
+      "acceptanceCriteria": "- Every row of plan §4.7, with the 59/61 px/s ahead boundary, view_floor +-1 px, interactable reach +-1 px, fallback and failure rows.\n- The real-scene sweep: every accepted point for every RelativeTo clears every interactable by the largest dynamic member's reach and lies >= 1200 px from the player.\n- test_resource_uid_integrity.gd and test_project_load_integrity.gd green; allotment 0.8 s; bash /agent/verify.sh green.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [],
+      "planSections": [
+        "2.10",
+        "4.7"
+      ]
+    },
+    {
+      "key": "t8",
+      "title": "Away from the planets, new encounters arrive on their own (scouts, a sniper ambush, a heavy patrol, a carrier convoy), paced and capped so the sector never floods",
+      "description": "Dynamic encounters (plan §2.11): EncounterCatalog.hub_dynamic() with the four definitions; EncounterDirector.try_spawn() with SpawnResult and the spawn budget (owned / dynamic member caps, concurrency, type caps) and difficulty budget (threat); two-step placement through SpawnPlacement; engage_on_spawn tethers (inbound); pacing clocks driven by tick() from a separate encounter_seed rng. New tests/integration/test_encounter_dynamic.gd (plan §4.8).",
+      "acceptanceCriteria": "- Each definition spawns its members where the entries say, >= 1200 px from the player, inbound members reach COMBAT and stay engaged at 1300 px.\n- One row and one boundary per SpawnResult refusal (SAFE_ZONE 1999/2001, THREAT 30 allowed / 31 refused, caps), refusals consume no seed except NO_PLACEMENT.\n- Pacing rows (45 s first, 90-150 s, retry 5 s, relax 40 s) on manual ticks; same encounter_seed reproduces 600 s; dynamic_enabled false spawns nothing.\n- test_sector_hub_patrol.gd green; allotment 1.5 s; bash /agent/verify.sh green.",
+      "type": "feature",
+      "complexity": "medium",
+      "effort": "xhigh",
+      "dependsOn": [
+        "t5",
+        "t7"
+      ],
+      "planSections": [
+        "2.7",
+        "2.8",
+        "2.10",
+        "2.11",
+        "4.8"
+      ]
+    },
+    {
+      "key": "t9",
+      "title": "Encounters you have left far behind are cleaned up instead of living forever, and destroyed hub patrols return after a while when you are out of sight",
+      "description": "Cleanup and respawn (plan §2.12): the dynamic dwell rule (player beyond leash + 1200, nobody engaged, nobody within 1200, 30 s), CLEARED dynamic encounters dropped and their budget released, ambient encounters never cleaned and respawned after respawn_seconds only while the player is beyond reach + 1200 (bosses never), respawn seeds from the dynamic rng, persistent mines and wrecks left alone. New tests/integration/test_encounter_cleanup.gd (plan §4.9).",
+      "acceptanceCriteria": "- Every row of plan §4.9 with the 29.9/30.1 s boundary, dwell resets on a hit and on a member in view.\n- Ambient never cleaned over 600 s at 20 000 px; respawn held while the player is inside the reach and released the tick they leave; carrier / fortress / Dreadnought never respawn.\n- A cleaned Mine Layer's mine survives and stays registered.\n- Allotment 1.0 s; bash /agent/verify.sh green.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t6",
+        "t8"
+      ],
+      "planSections": [
+        "2.7",
+        "2.12",
+        "4.9"
+      ]
+    },
+    {
+      "key": "t10",
+      "title": "A Salvage Drone you can chase: it drifts, flees when you approach, warps out unless you keep hitting it, and drops pickups when destroyed, never fighting back",
+      "description": "New entity assault/scenes/enemies/salvage_drone/ (SalvageDrone extends BaseEnemy, SalvageDroneBrain, EnemyMover, StateLight, flat SalvageDroneConfig .gd/.tres, ENEMY.md with the §43 checklist), per plan §2.13: no ContactHitBox, counts_toward_wave_clear / counts_as_escape false, threat_cost 0, phases IDLE / FLEE / ESCAPE / GONE, deferred pickup payout into reward_parent with empty persistent_id. Placeholder visual: drone.png modulated, one r 22 circle for body and hurtbox (frozen for t12). Add it to the contact-damage (no_hitbox), contact-geometry and hurtbox-geometry rosters. The Assault Bonus Drone is not touched. New tests/integration/test_salvage_drone.gd (plan §4.10).",
+      "acceptanceCriteria": "- Every row of plan §4.10, both harnesses where stated, with the 699/701 px notice boundary and the escape / interrupt timings.\n- Roster gates, transparency and config-isolation sweeps green; the Bonus Drone's rows and level 1 untouched; the Support Ship never wards it (row added if missing).\n- Allotment 1.0 s; bash /agent/verify.sh green.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [],
+      "planSections": [
+        "2.13",
+        "4.10"
+      ]
+    },
+    {
+      "key": "t11",
+      "title": "The Salvage Drone appears in the sector as an occasional world event ahead of you, never counted as combat",
+      "description": "EncounterCatalog.salvage_event() and the director's event clock (plan §2.14): EVENT kind, PLAYER_AHEAD 1250, interval 120-200 s, only when nothing is engaged and outside the safe radius, at most one live, reward_parent = the hub, ENDED when the drone is gone, unnoticed event cleaned by the dwell. Rows appended to tests/integration/test_encounter_dynamic.gd (plan §4.11).",
+      "acceptanceCriteria": "- Every row of plan §4.11.\n- The event never counts in engaged_threat(), never blocks a dynamic spawn, never makes an encounter CLEARED.\n- Allotment 0.3 s; bash /agent/verify.sh green.",
+      "type": "feature",
+      "complexity": "small",
+      "dependsOn": [
+        "t9",
+        "t10"
+      ],
+      "planSections": [
+        "2.11",
+        "2.12",
+        "2.14",
+        "4.11"
+      ]
+    },
+    {
+      "key": "t12",
+      "title": "The Salvage Drone gets its own top-down cargo-drone sprite so it never reads as the Assault score drone or a combat drone",
+      "description": "Invoke the pixel-art-generation skill first. Generate a strict top-down 48 x 48 sprite (and an 8 x 8 beacon if it blinks as a child) per plan §2.15, save only with ./scripts/pixellab.sh into assault/assets/sprites/enemies/salvage_drone/, look at every image, keep it <= 90 % opaque, and replace the modulated placeholder in salvage_drone.tscn without changing the r 22 circle.",
+      "acceptanceCriteria": "- The sprite is top-down, reads as the drone family with a cargo pod and beacon, and was opened and checked.\n- test_entity_sprite_transparency.gd green; test_salvage_drone.gd row 1 asserts a 48 x 48 texture at scale 1 and the unchanged circle.\n- bash /agent/verify.sh green.",
+      "type": "art",
+      "complexity": "small",
+      "dependsOn": [
+        "t10"
+      ],
+      "planSections": [
+        "2.15",
+        "4.12"
+      ]
+    },
+    {
+      "key": "t13",
+      "title": "A gate keeps Open Space free of camera-edge despawning and proves the director and the new lifecycle do nothing in Assault",
+      "description": "New tests/integration/test_open_space_no_camera_despawn.gd per plan §2.16: the source sweep (allowlist exactly enemy_path_mover.gd) with a rejecting boundary, the 20 000 px persistence row, and the Assault inertness rows for the director and a tethered brain.",
+      "acceptanceCriteria": "- The sweep passes on the real tree and rejects a synthetic source.\n- An owned ambient member 20 000 px away survives 600 ticks; only cleanup() frees a dynamic one.\n- Assault: a director spawns and adopts nothing; a tethered brain builds no AnchorIdle.\n- Allotment 0.3 s; bash /agent/verify.sh green.",
+      "type": "test",
+      "complexity": "small",
+      "effort": "medium",
+      "dependsOn": [
+        "t9"
+      ],
+      "planSections": [
+        "2.16",
+        "4.13"
+      ]
+    },
+    {
+      "key": "t14",
+      "title": "Docs, dossier and decision log describe the encounter director, the lifecycle and the Salvage Drone as built, and the phase is closed",
+      "description": "Invoke updating-project-docs (plan §2.18): open_space.md, global.md, PROJECT.md conventions, enemy-roster.md, CLAUDE.md key conventions, each plain-shape brain's ENEMY.md hub-idle paragraph, bonus_drone/ENEMY.md, salvage_drone/ENEMY.md, tests/README.md (new gates and the measured gate time). Write docs/epics-done/cmug256tu0045m52w1pbuu54i/ (PRD.md, SOURCES.md, REPORT.md) and append '## Phase 13 - as built (<date>)' to docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECISIONS.md with every deviation and the recorded not-built items of §2.17. State plainly that nothing was play-tested.",
+      "acceptanceCriteria": "- Every doc named in plan §2.18 updated; CLAUDE.md names the new gates and the director convention.\n- Dossier written; as-built section lists deviations, gaps and the GUT time at the close.\n- bash /agent/verify.sh green.",
+      "type": "chore",
+      "complexity": "medium",
+      "effort": "medium",
+      "dependsOn": [
+        "t11",
+        "t12",
+        "t13"
+      ],
+      "planSections": [
+        "2.1",
+        "2.17",
+        "2.18",
+        "5",
+        "6",
+        "7",
+        "8"
+      ]
+    }
+  ]
+}
