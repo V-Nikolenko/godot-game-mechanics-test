@@ -4817,7 +4817,7 @@ Epic `cmug256tc003lm52wbdoxucrr`; dossier `docs/epics-done/cmug256tc003lm52wbdox
 
 ## Phase 13 - Enemy rework, phase 13: Open Space EncounterDirector and encounter-owned enemy lifecycle (2026-12-02)
 
-Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 1), research in `1-context.md` / `2-research.md` (scope check S1–S18) in the same directory, tasks t1–t14 in
+Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 2, answering the CHANGES_REQUESTED review in `4-review.md`), research in `1-context.md` / `2-research.md` (scope check S1–S18) in the same directory, tasks t1–t14 in
 `tasks.json`. These are *planned* decisions; check this phase's *as built* section, once written, before relying on them.
 
 ### Changes to earlier decisions
@@ -4838,24 +4838,32 @@ Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 1), research in
   (append-only). AMBIENT = the hub's 17 fixed groups (same order, same seeds, never cleaned, non-boss groups respawn 150 s after CLEARED out of reach + view);
   DYNAMIC = the §19 compositions `scout`, `sniper_ambush`, `heavy_patrol`, `convoy`; EVENT = the Salvage Drone. Two rng streams: `patrol_seed` (frame-0 ambient draws,
   append-only as before) and `encounter_seed` (dynamic, respawn, event). **A later ambient group is appended to `hub_ambient()` with the next `order`** and must still
-  be listed in `test_sector_hub_patrol.gd::_patrol_groups()`.
+  be listed in `test_sector_hub_patrol.gd::_patrol_groups()` (enforced by a roster-completeness row in `test_encounter_director.gd`).
 - **The lifecycle lives in `AnchorIdle`, opt-in through `EncounterTether`** (`global/enemy_ai/encounter_tether.gd`): `AnchorIdle.Lifecycle { IDLE, NOTICING, VISIBLE, FAR,
   SEARCHING, REENGAGE, RETURNING, LEASHED }` (append-only); `update()` still returns `State` (SEARCHING / LEASHED report RETURNING, REENGAGE reports NOTICING), so no
   brain phase enum changed. API: `apply_tether`, `lifecycle`, `return_point`, `is_searching`, `is_leashed`, `last_known`, `force_combat`, `engage_inbound`,
   `order_return`, `notify_damaged`. With no tether the machine is today's (pinned by a differential row). **Every brain builds its `AnchorIdle` through
   `EnemyBrain.new_anchor_idle()`** and a plain-shape brain's RETURNING request is `EnemyBrain.return_home(anchor_idle, patrol_anchor, speed)`; a later family must do the
   same. `EnemyBrain.tether` is set by the director before the first tick and is null everywhere else (Assault never builds `AnchorIdle`, so a tether is inert there).
-- **Leash rules:** actor → encounter anchor beyond `leash_radius` (default clamp(max member `lose_radius` + 800, 1800, 3000)) → LEASHED, overriding `hold_combat`, never
+- **Leash rules:** actor → encounter anchor beyond the **encounter instance** `leash_radius` → LEASHED. Definition leash = clamp(max non-bespoke member `lose_radius` + 800,
+  1800, 3000); a DYNAMIC / EVENT instance takes `Encounter.leash_for_placement()` = min(max(definition leash, farthest non-bespoke member spawn distance from the anchor
+  + 800), 4500), so no member is leashed on its first tick (the sniper ambush can reach 4175). LEASHED overrides `hold_combat`, never
   interrupting a committed attack (brains still enter RETURNING only when not bursting / charging); the encounter leashes all its members as a unit (`order_return()`);
-  re-engage on damage only within 0.75 × leash; a leashed member keeps its damage. The Carrier, Space Fortress, Dreadnought and Twin-Laser Drones keep their own
-  bespoke leashes (their encounters' tether leash is 0).
+  re-engage on damage only within 0.75 × leash, wired by `Encounter` only for tethers with a leash or a search, on a `Health.amount_changed` decrease (modular-part hits
+  count), with `anchor_idle` resolved at signal time; a leashed member keeps its damage. `force_notice()` from SEARCHING enters REENGAGE. **Tethers are per member, built
+  only by `EncounterCatalog.tether_for()`**: the bespoke scenes (`EncounterCatalog.BESPOKE_SCENES`: Carrier, Space Fortress, Dreadnought, Twin-Laser Drone,
+  `TwinLaserPairSpawn`) always get the all-default tether (leash 0, search 0, not inbound) in any encounter, and keep their own leashes and returns; a later
+  family with its own leash joins that list.
 - **Runtime children** are adopted by the launcher's encounter: capture during the director's own spawn call, `EventBus.boss_escort_spawned`'s boss, or meta
   `&"launched_by"` (`EncounterDirector.LAUNCHED_BY_META`) set by `carrier_hangars.gd` and `laser_tender.gd` before `enemy_spawned_orphan`. **A later launcher that
-  should be owned sets that meta**; anything unattributed stays unowned. Adopted `start_engaged` swarm / fighter / gatling children build an `AnchorIdle` in COMBAT
+  should be owned sets that meta**; anything unattributed stays unowned. Capture is the director's `_with_capture(encounter, spawn)` helper; every director spawn path
+  (ambient, `try_spawn`, respawn, event) runs inside it. Adopted `start_engaged` swarm / fighter / gatling children build an `AnchorIdle` in COMBAT
   (`force_combat()`) when tethered.
 - **Semantic placement** is `SpawnPlacement` (pure, `PlacementContext`): `RelativeTo { PLAYER_AHEAD, PLAYER_BEHIND, PLAYER_LEFT, PLAYER_RIGHT, ABOVE, BELOW, ANCHOR,
-  OUTSIDE_VIEW, OBJECTIVE }` (append-only); ahead = velocity at ≥ 60 px/s else facing; ABOVE / BELOW are world up / down; view floor 1200 px in every mode; sector disc
-  6000 round the hub origin; interactables cleared by reach; OBJECTIVE = nodes in group `encounter_objective` (`EncounterObjective`, one at the derelict site).
+  OUTSIDE_VIEW, OBJECTIVE }` (append-only); ahead = velocity at ≥ 60 px/s else facing; ABOVE / BELOW are world up / down; view floor 1200 px in every mode (**a deliberate deviation from IDEAS §32's own
+  examples, flank 500 / rear 1000 px, which would spawn in view**); sector disc
+  6000 round the hub origin; interactables cleared by reach; OBJECTIVE = nodes in group `encounter_objective` (`EncounterObjective`, one at the derelict site, the group authored in `sector_hub.tscn`), used only within 2500 px
+  of the player, else PLAYER_AHEAD; `other_anchors` = every active encounter anchor, ambient included.
   Ph15 may reuse the enum for Assault layouts but not the view floor (corridor rules differ).
 - **Budgets:** `ShipConfig.threat_cost` (Scoring group; 0 = non-combatant; a roster gate requires > 0 for every combat scene) feeds a difficulty budget of 30 engaged +
   dynamic threat (one Normal value — **Ph16 scales `difficulty_budget`, the pacing numbers and the lifecycle numbers; it must not add a second budget**). Spawn
@@ -4876,5 +4884,5 @@ Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 1), research in
 | Assault spawn layouts (`WaveManager`, `EnemyPathMover`, `cull_rect()`) | Ph15 |
 | Difficulty tiers over the budgets and lifecycle numbers | Ph16 |
 | Salvage off-screen indicator, encounter HUD / audio, §43 audit of the Salvage Drone | Ph17 |
-| The hub Dreadnought dragged into a neighbour's fight (Ph12 note) | still intended; an engaged boss's 30 threat blocks dynamic spawns meanwhile |
+| The hub Dreadnought dragged into a neighbour's fight (Ph12 note) | still intended. While hunting it nulls its `AnchorIdle` (the Carrier does in PANIC), so `Encounter.engaged()` counts it engaged only within 1500 px of the player; a Dreadnought hunting farther away does **not** block dynamic spawns (accepted; Ph14 / Ph16 may revisit) |
 | A player far outside the 6000 px sector gets no dynamic encounters | accepted; owner may revisit |

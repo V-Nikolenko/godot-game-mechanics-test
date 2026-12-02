@@ -1,7 +1,8 @@
 # Enemy rework, phase 13: Open Space EncounterDirector and encounter-owned enemy lifecycle
 
-Plan stage, task `cmug256u2004dm52w1sw6sgez`, epic `cmug256tu0045m52w1pbuu54i`, 2026-12-02. Built on `1-context.md` (requirements R1–R21, what exists) and
-`2-research.md` (scope check S1–S18, findings F1–F8, options, starting numbers) in this directory. Code read at `dba4e67` (`agent/auto-dev`).
+Plan stage, task `cmug256u2004dm52w1sw6sgez`, epic `cmug256tu0045m52w1pbuu54i`, 2026-12-02, **revision 2** (answers the CHANGES_REQUESTED review in
+`4-review.md`: B1–B4, M1–M11; see §9). Built on `1-context.md` (requirements R1–R21, what exists) and `2-research.md` (scope check S1–S18, findings F1–F8,
+options, starting numbers) in this directory. Code read at `dba4e67` / `cdffb6d` (`agent/auto-dev`).
 
 ## Summary for the owner
 
@@ -16,7 +17,9 @@ Plan stage, task `cmug256u2004dm52w1sw6sgez`, epic `cmug256tu0045m52w1pbuu54i`, 
 - **Left out:** squad messages (phase 14), Assault spawning (15), difficulty tiers (16; one Normal value here), a Salvage off-screen marker (17), a
   "too far from the player" projectile rule and per-encounter hazard containers (not needed; recorded), streaming far groups in and out.
 - **Risks:** the hub migration must keep every patrol seed and position (pinned by a 75-row gate); 13 brains get a two-line edit; pacing, leash and the
-  drone chase are judgement numbers that need a playtest; 8 s of the gate's ~15 s time headroom is budgeted.
+  drone chase are judgement numbers that need a playtest; about 9.5 s of the gate's ~15 s time headroom is budgeted (no extra speed-up task needed).
+- **A deviation from your spec:** its examples spawn flankers at 500 px and a rear sniper at 1000 px; this plan never spawns anything closer than 1200 px
+  so nothing appears inside the camera view (flank / rear encounters use 1300–1400 px instead).
 - **Your choices (default in brackets):** (1) Do destroyed hub patrols come back when you are far away? [Yes, after 150 s out of sight; the fortress,
   Dreadnought and Carrier never do until the hub reloads.] (2) Dynamic encounters in the hub this phase? [Yes, only beyond 2000 px of the hub centre;
   first after 45 s, then every 90–150 s.] (3) Does a ship that gives up the chase keep its damage? [Yes.] (4) A new sprite for the Salvage Drone? [Yes.]
@@ -54,21 +57,32 @@ Plan stage, task `cmug256u2004dm52w1sw6sgez`, epic `cmug256tu0045m52w1pbuu54i`, 
   brains name it `anchor_idle`); its launcher groups through `owner_group()` where it has one.
 - **The 13 "plain-shape" families** (RETURNING is a plain `mover.arrive(patrol_anchor, speed)`): swarm drone, razor drone, fighter, gatling interceptor,
   sniper, bomber, ram corvette, missile corvette, support ship, mine layer, laser tender, hacker frigate, heavy gunship. They get search, leash and
-  regroup. The Carrier, Space Fortress, Dreadnought and Twin-Laser Drones keep their own return / leash rules; the catalog gives their encounters
-  `leash_radius = 0` and `search_seconds = 0`.
+  regroup. The **bespoke** scenes — Carrier, Space Fortress, Dreadnought, Twin-Laser Drone (and `TwinLaserPairSpawn`) — keep their own return / leash rules
+  in **every** encounter: tethers are built **per member** by `EncounterCatalog.tether_for(scene_path, encounter, slot_index, slot_count)`, which gives a
+  bespoke scene an all-default tether (leash 0, grace 0, search 0, `engage_on_spawn` false, `slot_count` 1) whatever its encounter's numbers.
+- **Leash is per encounter instance** (`Encounter.leash_radius`): AMBIENT = the definition's; DYNAMIC / EVENT = max(the definition's, the farthest placed
+  non-bespoke member's spawn distance from the anchor + 800), capped at 4500 — so no member is ever leashed on its first tick.
+- **Damage re-engage wiring** (`Encounter.add_member`): only for a tether with `leash_radius > 0` or `search_seconds > 0`; listens to the member's
+  `Health.amount_changed` and acts only on a decrease (so modular-part hits that reach the root `Health` count); looks up `brain.get("anchor_idle")` when
+  the signal arrives and skips a null one (built lazily on the first tick; nulled by the Dreadnought in HUNT and the Carrier in PANIC).
+- **Child capture** (an orphan announced while the director is inside its own spawn call belongs to that encounter) is built by t5 for `spawn_ambient()`
+  (route 1); t6 adds routes 2–4; t8 (`try_spawn`) and t9 (respawn) wrap their spawn calls in the same `_capturing` helper.
 - **Threat costs** (`ShipConfig.threat_cost`, Scoring group): swarm 1, razor 2, fighter 2, laser_emitter 2, shield_generator 2, power_source 1, gatling 3,
   support 3, twin drone 3, defense_turret 3, jamming_structure 3, pulsed_jammer 3, sniper 4, bomber 4, ram 4, laser_tender 4, missile corvette 5, mine layer
   5, sector_jammer 5, hacker frigate 6, heavy_emplacement 6, hacker disruptor 7, heavy gunship 10, carrier 16, space fortress 30, dreadnought 30; bonus
   drone and salvage drone 0.
-- **Key numbers** (judgement unless noted; all px / s): view floor 1200; dynamic spawn distance 1300–1600; sector radius 6000 round the hub origin; safe
-  radius 2000; no-search disc 1000 round the origin; track grace 2.0; search 5.0; re-engage notice × 0.5; leash = clamp(max member `lose_radius` + 800,
-  1800, 3000); re-engage-on-damage inside 0.75 × leash; regroup slot spacing min(90, 0.6 × home_radius); difficulty budget 30; max 2 dynamic encounters,
-  12 dynamic members, 48 owned members; first dynamic 45 s, interval 90–150 s, relax 40 s, retry 5 s; cleanup dwell 30 s; ambient respawn 150 s.
+- **Key numbers** (judgement unless noted; all px / s): view floor 1200 (overrides the spec's 500 / 1000 example distances, recorded); dynamic spawn
+  distance 1300–1600; sector radius 6000 round the hub origin; safe radius 2000; no-search disc 1000 round the origin; OBJECTIVE anchor only within 2500
+  of the player; largest dynamic member reach 1320 (Carrier `idle_radius` 220 + `perceive_radius` 1100); track grace 2.0; search 5.0; re-engage notice
+  × 0.5; definition leash = clamp(max non-bespoke member `lose_radius` + 800, 1800, 3000), dynamic instance cap 4500; re-engage-on-damage inside 0.75 ×
+  leash; regroup slot spacing min(90, 0.6 × home_radius); difficulty budget 30; max 2 dynamic encounters, 12 dynamic members, 48 owned members; first
+  dynamic 45 s, interval 90–150 s, relax 40 s, retry 5 s; cleanup dwell 30 s; ambient respawn 150 s.
 - **Tests.** GUT, `tests/`; build harnesses from `tests/helpers/enemy_ai_harness.gd` (`HARNESS.open_space()` / `assault()` by label, never inside
   `use_parameters([...])`). Hand-tick behaviour rows (`set_physics_process(false)` and call `_physics_process(DT)` / `tick()`); real physics only where a
   row needs collisions, on the 8×/16× clock. Read `tests/README.md` (save sandbox, signal-arity trap, `LevelDirector` leak trap, Gate time) first.
 - **Gate time.** GUT ≈ 222.3 s at the Ph12 close, ceiling 240 s, escalate past a 237 s two-run mean or 1.5× a task's allotment (each task's test section
-  names it; the phase total is 8 s). Run `scripts/gate-time.sh` before and after any task that adds awaiting or looping rows; report both numbers.
+  names it). The allotments sum to **9.5 s**, a projection of ≈ 231.8 s: under the 237 s line, so **no gate-room task is planned**. Run
+  `scripts/gate-time.sh` before and after any task that adds awaiting or looping rows; report both numbers and the projection line.
 - **Every task** runs `bash /agent/verify.sh` green before it ends, logs any deviation a later task depends on under this phase's section of
   `docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECISIONS.md`, never hand-types a `uid://` (leave references UID-less), and never calls a boss a "station".
 
@@ -174,8 +188,10 @@ the member's first tick, never by the brain:
   the target is within `lose_radius`, or after 20 s (`INBOUND_MAX_SECONDS`). The leash still applies.
 - `order_return()` — any state except IDLE → LEASHED (the encounter's unit leash). No-op without a tether leash.
 - `notify_damaged(actor_pos: Vector2)` — from SEARCHING, RETURNING or LEASHED: → REENGAGE only when `leash_radius == 0` or the actor is within
-  `0.75 × leash_radius` of `anchor`; ignored in every other state.
-- `force_notice()` — unchanged, **except** it is a no-op while LEASHED.
+  `0.75 × leash_radius` of `anchor`; ignored in every other state. It is called only by `Encounter` (on a `Health` decrease, and only for a tether with
+  `leash_radius > 0` or `search_seconds > 0`), never by a brain, so a bespoke (all-default tether) member is never re-engaged by damage.
+- `force_notice()` — unchanged from IDLE / RETURNING; **from SEARCHING** it enters REENGAGE (NOTICING with `notice_time × reengage_notice_factor`), so a
+  squad mate engaging pulls a searching member back in; a **no-op while LEASHED**.
 
 **Transitions** (in `update(delta, actor_pos, target)`; order matters):
 
@@ -283,24 +299,34 @@ as `node.squad` before `add_child()`), `relative_to: int = SpawnPlacement.Relati
 
 `EncounterCatalog` (static): `hub_ambient(hub: Node) -> Array[EncounterDefinition]` (§2.8), `hub_dynamic() -> Array[EncounterDefinition]` (§2.11),
 `salvage_event() -> EncounterDefinition` (§2.14), `threat_of(scene)` (§2.6), `leash_for(scenes: Array) -> float` = `clamp(max(lose_radius of each
-scene's config) + 800, 1800, 3000)` (reading `config.lose_radius`, or the brain's export where the family keeps it there, as the swarm and razor do),
-`TYPE_CAPS := { "<scene path>": cap }` (carrier 1, heavy gunship 1, sniper 2, mine layer 1; live **dynamic** members per scene).
+**non-bespoke** scene's config) + 800, 1800, 3000)` (reading `config.lose_radius`, or the brain's export where the family keeps it there, as the swarm and
+razor do; 0 when every scene is bespoke), `TYPE_CAPS := { "<scene path>": cap }` (carrier 1, heavy gunship 1, sniper 2, mine layer 1; live **dynamic**
+members per scene), and:
+
+- `BESPOKE_SCENES: PackedStringArray` — the scene paths of the Carrier, Space Fortress, Dreadnought, Twin-Laser Drone and `TwinLaserPairSpawn`: families
+  that keep their own return / leash rules in **every** encounter.
+- `tether_for(scene_path: String, enc: Encounter, slot_index: int, slot_count: int) -> EncounterTether` — the **only** place a member's tether is built. A
+  bespoke scene gets `EncounterTether.new()` unchanged (leash 0, grace 0, search 0, `engage_on_spawn` false, `slot_count` 1) whatever `enc`'s numbers;
+  any other scene gets `enc.leash_radius`, the definition's `track_grace` / `search_seconds` / `engage_on_spawn`, `reengage_notice_factor` 0.5, the
+  no-search disc (director `origin`, 1000) and the slot. So the convoy's Carrier never gets the convoy's leash or search.
 
 `Encounter` (RefCounted):
 
 | Member | Meaning |
 |---|---|
 | `definition`, `anchor: Vector2`, `status: Status { ACTIVE, CLEARED, CLEANED, ENDED }` | `anchor` is the definition's (AMBIENT) or the placed point (DYNAMIC / EVENT) |
-| `add_member(node: Node2D, tether: EncounterTether, adopted: bool)` | registers; connects the member's `hurt_box.received_damage` (when present) to `notify_damaged` on its `anchor_idle` |
+| `leash_radius: float` | set once before any member is added. AMBIENT: `definition.leash_radius`. DYNAMIC / EVENT: `leash_for_placement(points)` (below) |
+| `static leash_for_placement(def_leash: float, anchor: Vector2, points: Array[Vector2]) -> float` | `points` = the placed spawn points of the **non-bespoke** members; returns `min(max(def_leash, max(anchor.distance_to(p)) + LEASH_SPAWN_MARGIN), DYNAMIC_LEASH_MAX)` with `LEASH_SPAWN_MARGIN` 800 and `DYNAMIC_LEASH_MAX` 4500; `def_leash` when `points` is empty or `def_leash` is 0 |
+| `add_member(node: Node2D, tether: EncounterTether, adopted: bool)` | registers. **Damage wiring:** only when `tether.leash_radius > 0` or `tether.search_seconds > 0`, connects the member's `Health` (`node.get("health")`, else `node.get_node_or_null("Health")`) `amount_changed(current_health)` to a handler that keeps the last value per member and, on a **decrease** only, resolves `brain.get("anchor_idle")` at that moment and calls `notify_damaged(node.global_position)` when it is non-null. Root `Health` is where modular-part hits land (`ModularHull` forwards `hull_share`), so a part hit counts; a bespoke member (all-default tether) is never wired |
 | `live_members() -> Array[Node2D]` | prunes freed nodes (`is_instance_valid`, not queued for deletion) |
 | `combat_alive() -> int` | live members whose `counts_toward_wave_clear` is true (the Salvage Drone is false) |
 | `engaged() -> bool` | any live member whose `anchor_idle.lifecycle()` is NOTICING, VISIBLE, FAR, SEARCHING or REENGAGE; a member with no `anchor_idle` counts as engaged while within 1500 px of the player |
 | `threat() -> int` | sum of live members' `config.threat_cost` |
-| `tick(delta, player: TargetInfo)` | (1) **unit leash**: if any member `is_leashed()`, call `order_return()` on every other member's `anchor_idle`; (2) **unit re-engage**: if any member went IDLE/RETURNING → NOTICING this tick (perceive), call `force_notice()` on every other calm member (no-op while LEASHED); (3) status: no combat member left and at least one existed → CLEARED (EVENT: no live member → ENDED) |
+| `tick(delta, player: TargetInfo)` | (1) **unit leash**: if any member `is_leashed()`, call `order_return()` on every other member's `anchor_idle` (null-checked); (2) **unit re-engage**: if any member went IDLE / RETURNING / SEARCHING → NOTICING / REENGAGE this tick, call `force_notice()` on every other calm member (calm = IDLE, RETURNING or SEARCHING; `force_notice()` is a no-op while LEASHED); (3) status: no combat member left and at least one existed → CLEARED (EVENT: no live member → ENDED) |
 | `cleanup()` | `queue_free()` every live member (adopted ones included); status CLEANED. Persistent mines, wrecks and in-flight rounds are left alone (§2.12) |
 
-Members' `patrol_anchor` is always the encounter anchor; each member gets its own tether with `slot_index` = its join order and `slot_count` = the
-definition's `member_count()` (adopted children: `slot_count` 1, they arrive on the anchor).
+Members' `patrol_anchor` is always the encounter anchor; each member gets its own tether from `EncounterCatalog.tether_for()` with `slot_index` = its
+join order and `slot_count` = the definition's `member_count()` (adopted children: `slot_count` 1, they arrive on the anchor; bespoke scenes always 1).
 
 ### 2.8 The director's ambient spawn and the hub migration
 
@@ -344,8 +370,16 @@ _next_seed(rng)` (non-zero: `s if s != 0 else 1`) → `brain.patrol_anchor = anc
 | 15 | `space_fortress` | space fortress | fortress ring @ bearing | 0 / 0 / 0 | 0 |
 | 16 | `dreadnought` | dreadnought | dreadnought ring @ bearing | 0 / 0 / 0 | 0 |
 
-(Draws: 4 + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 = 22, as pinned by `_expected_seeds()`.) Ambient tethers: `engage_on_spawn`
-false, `reengage_notice_factor` 0.5, `no_search_center` = the director's `origin`, `no_search_radius` 1000.
+(Draws: 4 + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 = 22, as pinned by `_expected_seeds()`.) Ambient tethers come from
+`EncounterCatalog.tether_for()`: `engage_on_spawn` false, `reengage_notice_factor` 0.5, `no_search_center` = the director's `origin`, `no_search_radius`
+1000; the "0 / 0 / 0" rows are the bespoke scenes, which get the all-default tether whatever the definition says.
+
+**Capture (route 1 of §2.9), built here:** the director keeps `_capturing: Encounter` (null outside a spawn call) and a private helper
+`_with_capture(enc: Encounter, spawn: Callable)` that sets it, runs `spawn`, and clears it. `setup()` connects `EventBus.enemy_spawned_orphan` to
+`_on_orphan(enemy)`, which in this task does only: if `_capturing != null` → `_adopt(enemy, _capturing)` (add as member with `tether_for(enemy's
+scene_file_path, …, slot 0, count 1)`, `patrol_anchor` = the encounter anchor, before its first tick); otherwise ignore (t6 adds the other routes to the
+same handler). `spawn_ambient()` runs each `TwinLaserPairSpawn`'s `spawn_pair()` inside `_with_capture()`. Later spawn paths (`try_spawn`, respawn,
+the Salvage event) must use `_with_capture()` too.
 
 **`SectorHub` after migration** (`open_space/scenes/levels/sector_hub.gd`): every ring / bearing / `patrol_seed` / `squad_size` export stays (the test
 reads them); new exports `encounter_seed: int = 0` and `dynamic_encounters: bool = true`. `_ready()` builds `EncounterDirector.new()` (name
@@ -360,10 +394,14 @@ and the scene preloads move into the catalog / director. The header comment keep
 The director connects `EventBus.enemy_spawned_orphan(enemy)` and `EventBus.boss_escort_spawned(escort, boss)` in `setup()` and disconnects on exit. Every
 adopted child is added with `encounter.add_member(child, tether, adopted = true)` and, **before its first tick** (both signals are emitted synchronously
 right after `add_child()`; brains build `AnchorIdle` lazily in `_start()` on the first tick), gets `brain.patrol_anchor = encounter.anchor` and
-`brain.tether = <tether>` (the encounter's leash / grace / search, `slot_count` 1). Attribution, first match wins:
+`brain.tether = EncounterCatalog.tether_for(child.scene_file_path, encounter, 0, 1)` (the encounter's leash / grace / search for a swarm / fighter /
+gatling child; the all-default tether for a twin drone), with `engage_on_spawn` then set to **false** (a `start_engaged` child enters COMBAT through
+`force_combat()`, never inbound). Attribution, first match wins:
 
 1. **Capture**: while the director is inside its own spawn call for encounter E (`spawn_ambient`, `try_spawn`, a respawn), every orphan belongs to E
-   (the twin pair spawner's drones).
+   (the twin pair spawner's drones). Built by t5 (`_capturing`, `_with_capture()`, `_on_orphan()` in `encounter_director.gd`); t8 and t9 wrap
+   `try_spawn` and the respawn in `_with_capture()`. **This task (t6) adds routes 2–4** to the same `_on_orphan()` handler (capture is still checked
+   first) plus the `boss_escort_spawned` connection.
 2. `boss_escort_spawned(escort, boss)` → `encounter_of(boss)`.
 3. An orphan with meta `&"launched_by"` (`EncounterDirector.LAUNCHED_BY_META`) → `encounter_of(child.get_meta(&"launched_by"))`. Two sources set it,
    one line each, before the emit: `carrier_hangars.gd` `_spawn()` (`child.set_meta(&"launched_by", _host)`) and `laser_tender.gd` `launch_pair()`
@@ -382,37 +420,47 @@ access inside (the director fills the context), so every case is unit-testable.
 
 `PlacementContext` (RefCounted): `player: TargetInfo`, `origin: Vector2` (hub centre), `sector_radius` 6000, `view_floor` 1200, `interactables:
 Array[Vector2]` (every `MissionTrigger`, `PickupBase` child of the hub and the player spawn point, the same walk as `test_sector_hub_patrol.gd`'s
-`_interactable_points()`), `objectives: Array[Vector2]` (group `encounter_objective`), `anchor: Vector2` (the encounter's, once placed), `other_anchors:
-Array[Vector2]`, `encounter_separation` 1200, `hazard_infos: Array` (from `Hazards.around(point, 400)` gathered by the director), `hazard_pad` 200.
+`_interactable_points()`), `objectives: Array[Vector2]` (group `encounter_objective`), `objective_max_player_distance` 2500, `anchor: Vector2` (the
+encounter's, once placed), `other_anchors: Array[Vector2]` (**the anchor of every active encounter, the 17 ambient ones included**, so a dynamic
+encounter never lands on the Hacker's or the Mine Layer's post), `encounter_separation` 1200, `hazard_infos: Array` (from `Hazards.around(point, 400)`
+gathered by the director), `hazard_pad` 200.
 
 **Directions** (`RelativeTo`): **ahead** = `player.velocity.normalized()` when `|velocity| >= 60`, else `player.facing` (IDEAS §5.6; the camera rig leads by
 velocity too); **behind** = −ahead; **left / right** = ahead rotated −90° / +90° (screen-left / screen-right of travel); **ABOVE / BELOW** = world
 `Vector2.UP` / `Vector2.DOWN`; **ANCHOR** = around `ctx.anchor`; **OUTSIDE_VIEW** = any bearing round the player; **OBJECTIVE** = around the nearest
-`ctx.objectives` point (none → falls back to ANCHOR).
+`ctx.objectives` point **that lies within `objective_max_player_distance` (2500) of the player**; if there is none (no objective, or every objective is
+farther), OBJECTIVE resolves as **PLAYER_AHEAD** at the same distance (so a convoy never spawns 6000–8000 px away, unseen, holding budget). `find()`
+reports the rule it actually used.
 
 - `point(rel, distance, angle_offset_deg, ctx) -> Vector2` — the raw point: player (or anchor / objective) + direction rotated by the offset × distance.
 - `is_valid(p: Vector2, reach: float, ctx) -> bool` — rejects when: `p` is closer than `view_floor` to the player (every mode, including ANCHOR and
   OBJECTIVE); `p` is farther than `sector_radius` from `origin`; any interactable is within `reach` of `p`; any `other_anchors` point is within
   `encounter_separation`; `p` is inside a hazard footprint + `hazard_pad`.
-- `find(rel, distance, spread_deg, reach, ctx, rng, tries := 8) -> Dictionary` — `{ok: bool, point: Vector2, fallback: bool}`: try the exact point,
+- `find(rel, distance, spread_deg, reach, ctx, rng, tries := 8) -> Dictionary` — `{ok: bool, point: Vector2, fallback: bool, rule: int}` (`rule` = the
+  `RelativeTo` actually used: PLAYER_AHEAD for an OBJECTIVE request with no objective within 2500, OUTSIDE_VIEW on the fallback): try the exact point,
   then `tries − 1` jittered candidates (offset ±`spread_deg`/2, distance ×[1.0, 1.25]); then **fallback** OUTSIDE_VIEW at the same distance, 8 bearings
   in rng order; else `ok = false` (the caller defers; never places in view; a verbose print).
 
-`reach` for a member = its config `idle_radius` + `perceive_radius` (the hub sweep's rule); for an anchor = the largest member reach. **OBJECTIVE**:
-`EncounterObjective` (`encounter_objective.gd`, `class_name EncounterObjective extends Node2D`, `@export var objective_id: StringName`, joins group
-`encounter_objective` in `_ready()`), one instance placed in `sector_hub.tscn` at the derelict site `(2520, 1040)` (beside `HubDefenseSite`), not under
-`EnemyContainer`. It takes no rng draw and has no collision.
+`reach` for a member = its config `idle_radius` + `perceive_radius` (the hub sweep's rule); for an anchor = the largest member reach. The largest reach of
+any dynamic member this phase is **1320 px** (Carrier: `idle_radius` 220 + `perceive_radius` 1100, `carrier_config.gd:61-66`); t8 pins that the
+catalog never exceeds it. **OBJECTIVE**: `EncounterObjective` (`encounter_objective.gd`, `class_name EncounterObjective extends Node2D`, `@export var
+objective_id: StringName`), one instance placed in `sector_hub.tscn` at the derelict site `(2520, 1040)` (beside `HubDefenseSite`), not under
+`EnemyContainer`, with the group **authored in the scene file** (`[node name="EncounterObjective" type="Node2D" parent="." groups=["encounter_objective"]]`
+plus the script, the `HazardContainer` precedent at `sector_hub.tscn:102`), so it is in the group on an instantiated, never-added hub. The script does
+not add the group itself. It takes no rng draw and has no collision.
 
 The director places a DYNAMIC / EVENT encounter in two steps: the anchor with `find(def.anchor_rule, def.anchor_distance, 40, anchor_reach, ...)`, then
 each member with its entry's `relative_to` / `distance` (ANCHOR entries: `distance` ≤ 160, so members appear round the anchor); a member whose `find`
 fails takes the anchor point itself (already validated). **The gate equivalent of the hub clearance check (Ph2 hand-over)**: §4.7 row 7 sweeps every
-dynamic definition over a seeded grid of player positions in the real `sector_hub.tscn` and asserts every placed member clears every interactable by its
-reach and lies beyond the view floor.
+`RelativeTo` over a seeded grid of player positions in the real `sector_hub.tscn` and asserts every accepted point clears every interactable by 1320 px
+(the largest dynamic reach) and lies beyond the view floor.
 
 ### 2.11 Dynamic encounters: catalog, budgets and pacing
 
 **Definitions** (`EncounterCatalog.hub_dynamic()`, IDEAS §19; distances px; every DYNAMIC definition: `engage_on_spawn` true, `track_grace` 2.0,
-`search_seconds` 5.0, `leash_radius` = `leash_for(scenes)`):
+`search_seconds` 5.0, definition `leash_radius` = `leash_for(scenes)` over its non-bespoke scenes). Tethers are built per member by
+`EncounterCatalog.tether_for()`: the convoy's Carrier is bespoke and gets the all-default tether (leash 0, search 0, **not** inbound: it holds its own
+900 px leash round the anchor while its escorts go out); every other member gets the encounter's numbers.
 
 | id | weight | anchor rule | entries | threat |
 |---|---|---|---|---|
@@ -424,6 +472,14 @@ reach and lies beyond the view floor.
 The two sniper-ambush fighters share one `SquadController` across their two entries (both entries carry `squad = &"fighters"`: one controller per
 key per encounter instance, as `EncounterEntry.squad` defines).
 
+**The instance leash covers every spawn point (no member is leashed on its first tick).** The `sniper_ambush` anchor is 1300 px ahead and its sniper
+1400 px behind the player, each jittered by up to × 1.25 in `find()`, so the sniper can start ≈ 3375 px from the anchor, beyond the definition leash
+(`leash_for` = mine layer `lose_radius` 1500 + 800 = 2300). So `try_spawn` places the anchor and **every** member first, then sets
+`encounter.leash_radius = Encounter.leash_for_placement(def.leash_radius, anchor, <non-bespoke member points>)` = min(max(def leash, farthest member
+distance + 800), 4500), and only then builds the tethers (`tether_for`) and adds the members. Worst cases in this catalog: sniper ambush 1625 + 1750 +
+800 = 4175; flank fighters √(1625² + 1625²) + 800 ≈ 3098; heavy patrol / scout / convoy members sit ≤ 160 px from the anchor (definition leash wins).
+The 4500 cap never binds for this catalog (pinned by a row); a future definition that would hit it must place its members closer.
+
 **Spawn budget** (all live *owned* members count wherever they are — F4's lesson): `max_owned_members` 48 (ambient first population exempt, never
 refused); `max_dynamic_encounters` 2; `max_dynamic_members` 12; `TYPE_CAPS` on live dynamic members per scene. **Difficulty budget:** `difficulty_budget`
 30 threat points: a DYNAMIC spawn needs `engaged_threat() + dynamic_threat_not_engaged() + def.threat() <= difficulty_budget`, where
@@ -431,9 +487,11 @@ refused); `max_dynamic_encounters` 2; `max_dynamic_members` 12; `TYPE_CAPS` on l
 
 **`try_spawn(def) -> SpawnResult`** checks, in this order, and returns the first refusal: no player → `NO_PLAYER`; player within `safe_radius` 2000 of
 `origin` or beyond `sector_radius` → `SAFE_ZONE`; concurrency → `CONCURRENCY`; owned / dynamic member caps → `LIVE_CAP`; any `TYPE_CAPS` scene over
-→ `TYPE_CAP`; threat → `THREAT`; anchor placement fails → `NO_PLACEMENT`; else spawns (each member: seed from the dynamic rng, `patrol_anchor` = anchor,
-tether, squad, `add_child`) and returns `SPAWNED`. A refused spawn changes nothing (no rng draw is consumed before placement; placement draws are
-consumed even when it fails).
+→ `TYPE_CAP`; threat → `THREAT`; anchor placement fails → `NO_PLACEMENT`; else places every member, sets the instance leash (above), then spawns inside
+`_with_capture(encounter, …)` (the capture helper built by t5; each member: seed from the dynamic rng, `patrol_anchor` = anchor, `tether_for(...)`,
+squad, `add_child`) and returns `SPAWNED`. A refused spawn changes nothing (no rng draw is consumed before placement; placement draws are consumed even
+when it fails). The convoy's OBJECTIVE anchor rule resolves through `SpawnPlacement` (objective within 2500 px of the player, else PLAYER_AHEAD at the same
+distance).
 
 **Pacing** (in `tick()`, `dynamic_enabled` only): a `_next_dynamic` clock starts at `first_dynamic_delay` 45 s; when it elapses, roll a definition by
 `weight` from the dynamic rng and `try_spawn()`; `SPAWNED` → next in `rng.randf_range(90, 150)` s; any refusal → retry in 5 s (same rolled definition
@@ -443,7 +501,8 @@ for `NO_PLACEMENT`, a fresh roll otherwise). Any encounter turning CLEARED pushe
 
 This is the **only** non-death removal path for an Open Space enemy (IDEAS §38: no camera-edge despawn).
 
-- **DYNAMIC cleanup** (per encounter, in `tick()`): a `dwell` clock runs while the player is farther than `leash_radius + view_floor` from the anchor,
+- **DYNAMIC cleanup** (per encounter, in `tick()`): a `dwell` clock runs while the player is farther than `encounter.leash_radius` (the instance leash,
+  which may exceed the definition's — see §2.7) `+ view_floor` from the anchor,
   the encounter is not `engaged()`, and every live member is at least `view_floor` from the player; anything else resets it to 0. At `cleanup_seconds`
   30 → `encounter.cleanup()` (members freed, status CLEANED, budget released). A CLEARED dynamic encounter is dropped from the active list at once.
 - **EVENT** (Salvage): ENDED when its drone is gone (killed or warped out); cleaned by the same dwell rule with `cleanup_seconds` 10 if it outlives
@@ -452,7 +511,11 @@ This is the **only** non-death removal path for an Open Space enemy (IDEAS §38:
   CLEARED ambient encounter with `respawn_seconds > 0` respawns after that long, **only** while the player is farther than its reach (the largest member
   `idle_radius + perceive_radius`, or the boss reach used by `test_sector_hub_patrol.gd`) + `view_floor` from its anchor; otherwise it waits and re-checks
   every tick. Respawn uses the same definition and anchor; seeds come from the dynamic rng (the 22 frame-0 seeds are never re-drawn). Respawn ignores the
-  difficulty budget (ambient groups are the hub's fixed population) but counts toward `max_owned_members`.
+  difficulty budget (ambient groups are the hub's fixed population) but counts toward `max_owned_members`. It runs inside the director's
+  `_with_capture(encounter, …)` helper (built in t5: `_capturing` is set for the call, so a respawned `TwinLaserPairSpawn`'s two drones, announced on
+  `EventBus.enemy_spawned_orphan`, join the respawning encounter), and tethers come from `EncounterCatalog.tether_for()` as at frame 0.
+- **Persistence row (moved here from the guard task):** an owned ambient member moved 20 000 px from the player and ticked 600 hand ticks with the
+  director ticking is still in the tree; only `cleanup()` (dynamic) frees an Open Space enemy.
 - **What cleanup leaves:** persistent mines (own life; the Mine Layer's 240 s backstop), wrecks and debris (self-freeing in `HazardContainer`),
   in-flight rounds (their pools free them with the ship, `BulletPool._exit_tree`). A boss's escort container dies with the boss (`escort_container.gd`).
 - **Sector disc:** dynamic anchors and members are never placed beyond `sector_radius` 6000 of the hub origin; nothing bounds the player (a player far
@@ -506,11 +569,13 @@ with `./scripts/strip-sprite-bg.sh`), drawn to the frozen r 22 circle at scale 1
 ### 2.16 No camera-edge despawn guard and Assault inertness
 
 - A source sweep (`tests/integration/test_open_space_no_camera_despawn.gd`) over every `.gd` / `.tscn` under `assault/scenes/enemies/`, `global/enemy_ai/`,
-  `global/boss/` and `open_space/systems/encounters/` for `VisibleOnScreenNotifier2D`, `screen_exited`, `get_visible_rect`, `is_on_screen`, with a
-  permanent allowlist of exactly `assault/scenes/enemies/enemy_path_mover.gd` (Assault rails, Ph15's to retire); a boundary row feeds a synthetic source
-  string and proves the sweep rejects it.
-- A behaviour row: an owned ambient member moved 20 000 px from the player and ticked 600 hand ticks with the director ticking is still in the tree;
-  only `cleanup()` (dynamic) frees it.
+  `global/boss/`, `open_space/systems/encounters/` and `open_space/scenes/levels/` (the hub script) for `VisibleOnScreenNotifier2D`, `screen_exited`,
+  `get_visible_rect`, `is_on_screen`, `get_camera_2d`, with a permanent allowlist of exactly `assault/scenes/enemies/enemy_path_mover.gd` (Assault rails,
+  Ph15's to retire; today it is also the only `get_camera_2d` caller in these directories, `enemy_path_mover.gd:43`); a boundary row feeds a synthetic
+  source string and proves the sweep rejects it. If the implementer finds another legitimate hit under `open_space/scenes/levels/` that is not a
+  despawn (e.g. a camera read for an effect), they stop and report it rather than widening the allowlist silently; the allowlist may only grow with a
+  DECISIONS.md line.
+- The 20 000 px persistence row lives in the cleanup task's file (`test_encounter_cleanup.gd`, §4.9 row 3), not here.
 - Assault rows: an `EncounterDirector` under `HARNESS.assault()` spawns nothing and adopts nothing from a `tick()`; a brain given a tether in Assault never
   builds an `AnchorIdle` (the tether is inert).
 
@@ -542,12 +607,14 @@ REPORT) and the `## Phase 13 - as built` section of `DECISIONS.md`. Nothing in t
    differential row against a reference model of today's machine.
 3. **t3** brain migration (§2.5): 17 factory lines, 13 `return_home` lines, 3 `force_combat` paths. Per-family rows; every existing row green unedited.
 4. **t4** `threat_cost` (§2.6): field, 26 `.tres` lines, roster row.
-5. **t5** encounters + director ambient spawn + hub migration (§2.7, §2.8): `test_sector_hub_patrol.gd` green with no assertion edited.
-6. **t6** children ownership (§2.9).
+5. **t5** encounters + director ambient spawn + hub migration + `threat_of()` + capture route 1 (§2.6, §2.7, §2.8, §2.9 route 1):
+   `test_sector_hub_patrol.gd` green with no assertion edited. After t3 and t4.
+6. **t6** children ownership, routes 2–4 (§2.9). After t5.
 7. **t7** `SpawnPlacement` + `EncounterObjective` (§2.10) — independent of t2–t6, can run in parallel.
-8. **t8** dynamic encounters, budgets, pacing (§2.11).
-9. **t9** cleanup and ambient respawn (§2.12).
-10. **t10** Salvage Drone entity (§2.13) — independent, can run in parallel.
+8. **t8** dynamic encounters, budgets, pacing, instance leash (§2.11). **After t6 and t7** (t6 and t8 both edit `encounter_director.gd`; capture inside
+   `try_spawn` is built by t8 with t5's helper).
+9. **t9** cleanup and ambient respawn (§2.12). After t8.
+10. **t10** Salvage Drone entity (§2.13) — after t4 (it asserts `threat_cost` 0); otherwise parallel to t5–t9.
 11. **t11** Salvage event (§2.14).
 12. **t12** Salvage art (§2.15).
 13. **t13** guards (§2.16).
@@ -576,9 +643,11 @@ Every row named below is hand-ticked unless it says otherwise. "Both harnesses" 
 3. SEARCHING: `update()` reports RETURNING; `return_point()` is `last_known`; target within `perceive_radius` → REENGAGE, COMBAT after `notice_time × 0.5`;
    no target for `search_seconds` → RETURNING (ordinary) and `return_point()` = anchor + slot.
 4. **Leash:** actor beyond `leash_radius` in COMBAT → LEASHED even with `hold_combat` true; `force_notice()` and a target within `perceive_radius` are
-   ignored on the way home; home → IDLE. **Flap boundary:** a target parked 0.95 × leash from the anchor with the actor oscillating across the leash
-   produces exactly one LEASHED → IDLE cycle and no re-entry to COMBAT before home.
+   ignored on the way home; home → IDLE. **Flap boundary:** a target parked 0.95 × leash from the anchor and the actor driven back and forth across the
+   leash circle (±50 px, 200 ticks) and **then moved inside `home_radius` of the anchor**: the lifecycle trace holds exactly one LEASHED entry and one
+   LEASHED → IDLE transition (at the home step), with no COMBAT / NOTICING anywhere between the first LEASHED and IDLE.
 5. `notify_damaged`: LEASHED at 0.8 × leash → ignored; at 0.7 × leash → REENGAGE; SEARCHING → REENGAGE; with `leash_radius` 0 → REENGAGE from RETURNING.
+   `force_notice()`: from SEARCHING → REENGAGE (COMBAT after `notice_time × 0.5`); from LEASHED → no change; from IDLE / RETURNING → NOTICING as today.
 6. `last_known` beyond 0.9 × leash is pulled onto that circle; inside the no-search disc → no SEARCHING (ordinary RETURNING), and no grace either.
 7. `engage_inbound()`: a target 1400 px away (beyond `lose_radius`) stays COMBAT until it first comes within `lose_radius`, then ordinary rules; and the
    inbound flag ends after 20 s even if it never does (boundary at 19.9 / 20.1 s).
@@ -600,8 +669,10 @@ Every row named below is hand-ticked unless it says otherwise. "Both harnesses" 
    Without a tether, `start_engaged` → no `AnchorIdle` (today).
 5. Assault harness, same three families and the fighter: a tether set before `add_child()` leaves `anchor_idle` null and the phase sequence equal to an
    untethered twin's over 300 ticks.
-6. Carrier, fortress, Dreadnought, twin drone: the factory line only — their own leash rows (existing) stay green; a tether with `leash_radius 0` changes
-   nothing over 300 ticks (phase sequence equal to an untethered twin).
+6. Carrier, fortress, Dreadnought, twin drone: the factory line only — their own leash rows (existing) stay green; an all-default tether
+   (`EncounterTether.new()`, what `EncounterCatalog.tether_for()` gives a bespoke scene) changes nothing over 300 ticks (phase sequence equal to an
+   untethered twin), **including with 3 hits of damage applied at ticks 100, 150 and 200 while the ship is in its RETURNING phase** (no AnchorIdle
+   REENGAGE: a bespoke ship is never wired to `notify_damaged`, so its return is its own).
 
 ### 4.4 Threat cost (t4) — `tests/integration/test_threat_cost.gd`; allotment 0.2 s
 
@@ -627,6 +698,18 @@ Every row named below is hand-ticked unless it says otherwise. "Both harnesses" 
 7. Two hubs on the same `patrol_seed` give identical ambient members; changing `encounter_seed` changes nothing at frame 0.
 8. Assault: a director under `HARNESS.assault()` `tick()`s 100 times and touches nothing.
 9. Gate-time check: report the hub file's time before / after.
+10. **Roster completeness (R18, the `test_enemy_contact_damage.gd` pattern):** the number of entries over `EncounterCatalog.hub_ambient(hub)` (17) equals
+    the number of keys of `test_sector_hub_patrol.gd::_patrol_groups(hub)`, and every entry's anchor equals one key's anchor (± 0.01 px). The row loads
+    that script (`load("res://tests/integration/test_sector_hub_patrol.gd").new()`), calls `_patrol_groups(hub)` on the instantiated hub and frees the
+    instance. Boundary: a synthetic 18th ambient definition at an unlisted anchor, fed to the same checker function, is reported. (If instantiating the
+    GutTest script proves awkward, move `_patrol_groups()` and its anchor helpers verbatim into `tests/helpers/hub_patrol_groups.gd` and have both files
+    call it: a move, not an assertion edit.)
+11. **Damage wiring:** a tethered plain member (fighter) in RETURNING with the actor within 0.75 × leash is re-engaged by a `Health` decrease; a heal
+    (`Health.increase`) and a no-op `amount_changed` do not; a hit on a Heavy Gunship **part** (reaching the root `Health` through `ModularHull`)
+    re-engages a tethered gunship; a member whose `anchor_idle` is null at signal time (before its first tick) takes a hit without error; a bespoke
+    member (all-default tether) has no connection to its `Health` (`is_connected` false).
+12. Per-member tethers: the `carrier`, `space_fortress`, `dreadnought` and `twin_pair` members' tethers equal `EncounterTether.new()` field by field,
+    whatever their definition's numbers.
 
 ### 4.6 Children ownership (t6) — `tests/integration/test_encounter_children.gd`; allotment 1.0 s
 
@@ -637,6 +720,13 @@ Every row named below is hand-ticked unless it says otherwise. "Both harnesses" 
 4. An orphan with no attribution (a big-asteroid shard, a turret-group member) is not adopted.
 5. Capture: an orphan announced inside `spawn_ambient()` goes to the encounter being spawned, not to a nearer one.
 6. `test_carrier_hangars.gd`, `test_fortress_reinforcements.gd`, `test_dreadnought_reinforcements.gd`, `test_laser_tender.gd` green unedited.
+7. An adopted child's tether has `engage_on_spawn` false and the encounter's instance leash; an adopted twin drone's tether equals `EncounterTether.new()`.
+
+**The idle-delta trap (tests/README.md, rule near l.449):** launched children `mover.boost` on launch, and a hand-ticked `move_and_slide()` moves by the
+*idle* delta, not `DT`, so a hand-ticked boosted child drifts by a machine-dependent amount. Every hand-ticked row here that steps a boosted child
+starts with `await _fresh_idle_delta()` (copy the helper from `test_heavy_gunship.gd:1141` / `test_dreadnought_ram.gd:54`: it scales
+`Engine.time_scale` by 1e-6 until `after_each`), or asserts only on states and directions (never on a distance travelled) with the position reset
+before each `_tick`.
 
 ### 4.7 Placement (t7) — `tests/unit/test_spawn_placement.gd` and `tests/integration/test_spawn_placement_hub.gd`; allotment 0.8 s
 
@@ -648,16 +738,22 @@ Every row named below is hand-ticked unless it says otherwise. "Both harnesses" 
 4. `find` returns the exact point when valid; a jittered candidate when the exact one is blocked; the OUTSIDE_VIEW fallback (with `fallback` true) when the
    whole cone is blocked; `ok == false` when every candidate is blocked (and never a point inside the view floor).
 5. Determinism: same rng seed → same point.
-6. `EncounterObjective` in `sector_hub.tscn` is in group `encounter_objective` at (2520, 1040), not under `EnemyContainer`.
+6. `EncounterObjective` in `sector_hub.tscn` (instantiated, never added) is an `EncounterObjective`, is in group `encounter_objective` (authored in the
+   scene file), sits at (2520, 1040) and is not under `EnemyContainer`.
 7. **Hub clearance equivalent (Ph2 hand-over):** on the real `sector_hub.tscn` (instantiated, not added — `test_hub_log_placement.gd`'s pattern), for a
-   seeded grid of 64 player positions in the annulus 2000–6000 and 8 headings, every point `find` accepts for each `RelativeTo` at 1300 clears every
-   interactable by the reach of the largest dynamic member and lies ≥ `view_floor` from the player.
+   seeded grid of 64 player positions in the annulus 2000–6000 and 8 headings, every point `find` accepts for each `RelativeTo` at 1300 with `reach`
+   **1320 px** (the largest dynamic member: Carrier `idle_radius` 220 + `perceive_radius` 1100) clears every interactable by 1320 px and lies ≥
+   `view_floor` 1200 from the player.
+8. **OBJECTIVE distance bound:** with one objective 2400 px from the player, OBJECTIVE places round it (`rule` OBJECTIVE); at 2600 px it resolves as
+   PLAYER_AHEAD at the same distance (`rule` PLAYER_AHEAD); boundary 2499 / 2501 px.
+9. `other_anchors`: a candidate 1199 px from an other anchor is rejected, 1201 px accepted (the director passes every active encounter's anchor,
+   ambient ones included; asserted on the director side by §4.8 row 7).
 
 ### 4.8 Dynamic encounters (t8) — `tests/integration/test_encounter_dynamic.gd`; allotment 1.5 s
 
 1. Each of the four definitions spawns with the §2.11 members, each placed where its entry says relative to a scripted player (velocity set) and ≥ 1200 px
-   from it; the sniper-ambush fighters share one squad; every member's tether has `engage_on_spawn` and the member reaches COMBAT within its notice time
-   and stays COMBAT though 1300 px away (inbound).
+   from it; the sniper-ambush fighters share one squad; every **non-bespoke** member's tether has `engage_on_spawn` and the member reaches COMBAT within
+   its notice time and stays COMBAT though 1300 px away (inbound); the convoy's Carrier is not inbound (bespoke, row 7).
 2. Budgets, one row each and a boundary each: `SAFE_ZONE` at 1999 / 2001 px from the origin; `CONCURRENCY` with 2 live dynamic encounters; `LIVE_CAP` at
    12 dynamic members and at 48 owned; `TYPE_CAP` with a live dynamic carrier; `THREAT` when engaged threat 6 + convoy 25 > 30, and spawned when
    engaged threat 5 + 25 = 30 (equality allowed); `NO_PLACEMENT` with every candidate blocked; `NO_PLAYER`.
@@ -665,14 +761,29 @@ Every row named below is hand-ticked unless it says otherwise. "Both harnesses" 
 4. Pacing: nothing before 45 s; one spawn attempt at 45 s; the next 90–150 s after a `SPAWNED`; a refusal retries 5 s later; a CLEARED encounter pushes
    the clock to ≥ 40 s. Driven by `tick()` with `manual_tick`, no real time.
 5. Same `encounter_seed` → same definitions, anchors and member seeds over 600 s of ticks; `dynamic_enabled` false → nothing.
+6. **No member is leashed on its first tick (B1 boundary):** for every dynamic definition, over 32 `encounter_seed`s with the player moving at 300 px/s
+   and the exact candidates blocked so `find()` uses jittered points (worst case × 1.25), after `try_spawn` and one director + brain tick, no member's
+   `lifecycle()` is LEASHED and every non-bespoke member satisfies `encounter.leash_radius − anchor.distance_to(spawn point) ≥ 800`. Analytic row:
+   `Encounter.leash_for_placement` over each definition's worst-case geometry (anchor distance × 1.25, entry distance × 1.25, opposite sides) is
+   < 4500 (the cap never binds), and the `sniper_ambush` sniper reaches COMBAT and **stays COMBAT** at 1300 px from the player (inbound) — the member the
+   revision-1 plan leashed at once.
+7. **Per-member tethers and anchors:** the convoy's Carrier tether equals `EncounterTether.new()` (no leash, no search, not inbound) while its fighters /
+   support / swarm carry the instance leash, grace 2.0, search 5.0 and `engage_on_spawn`; a dynamic anchor is never within 1200 px of any ambient
+   anchor (the director passes all active anchors as `other_anchors`); `try_spawn` wraps its spawn in `_with_capture()`.
+8. **Convoy anchor (OBJECTIVE bound):** with the player 2400 px from the derelict objective the convoy anchors round it; with the player in the west of the
+   sector (objective 6000+ px away) it anchors PLAYER_AHEAD 1300 instead, within 1625 px of the player.
+9. **Reach pin:** the largest `idle_radius + perceive_radius` over every dynamic definition's scenes is ≤ 1320 (the number §4.7 row 7 sweeps with).
 
 ### 4.9 Cleanup and respawn (t9) — `tests/integration/test_encounter_cleanup.gd`; allotment 1.0 s
 
-1. A dynamic encounter whose player is beyond leash + 1200 with nobody engaged and nobody within 1200 is cleaned at 30 s (boundary 29.9 / 30.1 s); a
-   member hit at 20 s resets the dwell; a member within the view floor blocks it.
+1. A dynamic encounter whose player is beyond its **instance** `leash_radius` + 1200 with nobody engaged and nobody within 1200 is cleaned at 30 s
+   (boundary 29.9 / 30.1 s); a member hit at 20 s resets the dwell; a member within the view floor blocks it; a `sniper_ambush` whose instance leash
+   is above its definition's uses the instance value (a player between the two distances does not start the dwell).
 2. A CLEARED dynamic encounter leaves the active list and releases its budget the same tick.
-3. Ambient: never cleaned (player 20 000 px away, 600 s of ticks); CLEARED → respawns after 150 s only while the player is beyond reach + 1200 (a player
-   parked inside the reach holds it; leaving releases it the next tick); new members get dynamic-rng seeds, the same anchor and fresh tethers.
+3. **Persistence:** an owned ambient member moved 20 000 px from the player and ticked 600 hand ticks with the director ticking is still in the tree and
+   its encounter is never cleaned; only `cleanup()` (dynamic) frees an Open Space enemy. Ambient CLEARED → respawns after 150 s only while the player
+   is beyond reach + 1200 (a player parked inside the reach holds it; leaving releases it the next tick); new members get dynamic-rng seeds, the same
+   anchor and fresh tethers from `tether_for()`; a respawned `twin_pair` owns both of its new drones (captured through `_with_capture()`).
 4. The carrier, fortress and Dreadnought encounters never respawn.
 5. After cleanup a mine laid by a cleaned Mine Layer is still in `EnemyContainer` and still registered as a hazard.
 
@@ -704,7 +815,12 @@ circle r 22 is unchanged.
 
 ### 4.13 Guards (t13) — `tests/integration/test_open_space_no_camera_despawn.gd`; allotment 0.3 s
 
-The three bullets of §2.16, each with its rejecting boundary.
+1. The source sweep over the five directories of §2.16 (`assault/scenes/enemies/`, `global/enemy_ai/`, `global/boss/`, `open_space/systems/encounters/`,
+   `open_space/scenes/levels/`) and the five tokens (`VisibleOnScreenNotifier2D`, `screen_exited`, `get_visible_rect`, `is_on_screen`, `get_camera_2d`),
+   allowlist exactly `enemy_path_mover.gd`; boundary: a synthetic source containing `get_camera_2d()` is rejected.
+2. Assault inertness: a director under `HARNESS.assault()` spawns and adopts nothing from 100 `tick()`s (an `enemy_spawned_orphan` emitted meanwhile is
+   not adopted); a brain given a tether in Assault never builds an `AnchorIdle`.
+(The 20 000 px persistence row is §4.9 row 3, in the cleanup task; it is not repeated here.)
 
 ## 5. Risks
 
@@ -718,10 +834,17 @@ The three bullets of §2.16, each with its rejecting boundary.
    + 180 body), runtime clearance of interactables, budget and pacing.
 5. **Inbound encounters that never arrive** (the player outruns them): the inbound flag ends at 20 s, the leash and the dwell cleanup then remove them.
 6. **Children attribution**: only explicit routes (capture, the escort signal, `launched_by` meta); everything else stays unowned as today.
-7. **A boss's encounter counted as engaged while it returns** (the Dreadnought's bespoke RETURNING keeps a stale COMBAT `AnchorIdle`): it only delays a
-   dynamic spawn; recorded.
+7. **A boss's encounter and `engaged()`.** The Dreadnought sets `anchor_idle = null` on entering HUNT (`dreadnought_brain.gd:738-739`) and the Carrier
+   does in PANIC, so `Encounter.engaged()` falls back to its proximity rule for them: engaged only while within 1500 px of the player. A Dreadnought
+   hunting farther than 1500 px from the player (e.g. dragged into a neighbour's fight) therefore counts as **not** engaged, and its 30 threat does not
+   block a dynamic spawn meanwhile. Accepted (it is out of the player's fight; the view floor and placement still apply); recorded in DECISIONS; Ph14 /
+   Ph16 may revisit.
 8. **Nothing here is play-testable by the gate.** Pacing, leash feel and the Salvage chase need an owner playtest; the dossier says so.
-9. **Gate time.** 8 s allotted against ≈ 15 s of headroom; per-task measurement; rule 4 / rule 1 of `tests/README.md` → *Gate time* if a task overruns.
+9. **Gate time.** The per-task allotments sum to 9.5 s against ≈ 15 s of headroom (222.3 + 9.5 = 231.8 s projected, under the 237 s line and the
+   research's ≈ 10 s threshold), so no gate-room task is planned; per-task measurement with `scripts/gate-time.sh`; rule 4 / rule 1 of
+   `tests/README.md` → *Gate time* if a task overruns.
+10. **Large instance leashes.** The sniper ambush can carry a 4175 px leash, so its members can be dragged farther than any ambient group before they
+    give up. Bounded by the 4500 cap, the 6000 px sector disc for placement and the dwell cleanup; a playtest may shrink the ambush geometry instead.
 
 ## 6. Out of scope (later phases)
 
@@ -768,7 +891,9 @@ The three bullets of §2.16, each with its rejecting boundary.
 | dynamic distance | 1300–1600 px | F2 "close but out of sight"; ~2 s at boost |
 | ahead threshold | 60 px/s | judgement |
 | track grace / search / re-engage factor | 2.0 s / 5.0 s / 0.5 | F6 (2–3 s intuition, last-known check), judgement |
-| leash | clamp(max lose + 800, 1800, 3000) | Ph12 reach 2500; F5 |
+| leash | definition: clamp(max non-bespoke lose + 800, 1800, 3000); dynamic instance: max(that, farthest member spawn distance + 800), cap 4500 | Ph12 reach 2500; F5; review B1 (sniper ambush worst case 4175) |
+| objective anchor bound | ≤ 2500 px from the player, else PLAYER_AHEAD | review M6; judgement |
+| largest dynamic reach | 1320 px | Carrier `idle_radius` 220 + `perceive_radius` 1100 (`carrier_config.gd:61-66`) |
 | re-engage-on-damage radius | 0.75 × leash | hysteresis, judgement |
 | sector / safe / no-search radius | 6000 / 2000 / 1000 px | outermost anchor 4800; bench and triggers within ≈ 800 px of the origin |
 | encounter separation | 1200 px | judgement |
@@ -777,3 +902,25 @@ The three bullets of §2.16, each with its rejecting boundary.
 | cleanup dwell | 30 s (event 10 s) | F4 (30 s band) |
 | ambient respawn | 150 s, out of reach + view | F1, F4 |
 | salvage | HP 120, 370 / 520 px/s, notice 700, roam 1500, escape 18 s + 2 s, reset 6 s, idle life 60 s, payout 1–2, interval 120–200 s, event life 90 s | F8 (6 s channel scaled to a larger space), player 420 px/s |
+
+## 9. Response to the plan review (revision 2)
+
+Answers `4-review.md` (AI reviewer, CHANGES_REQUESTED, on revision 1). Every point was accepted.
+
+| # | Change | Where |
+|---|---|---|
+| B1 | The sniper ambush no longer leashes its sniper on the first tick: a DYNAMIC / EVENT encounter's leash is per instance, `Encounter.leash_for_placement()` = min(max(definition leash, farthest non-bespoke member spawn distance + 800), 4500), computed after every member is placed and before any tether is built. New boundary row over 32 seeds at the worst-case jitter; analytic row that the 4500 cap never binds (worst 4175). | For every task; §2.7; §2.11; §2.12; §4.8 rows 6; §4.9 row 1; §5 risk 10 |
+| B2 | t8 depends on t6 (both edit `encounter_director.gd`); capture inside `try_spawn` is built by t8 with t5's `_with_capture()` helper. | §3; §2.9; tasks.json |
+| B3 | t10 depends on t4 (`threat_cost`). | §3; tasks.json |
+| B4 | t5 gets §2.6 and §2.9; t5 builds capture route 1 (`_capturing`, `_with_capture()`, `_on_orphan()`), t6 adds routes 2–4. | For every task; §2.8; §2.9; tasks.json |
+| M1 | The largest dynamic reach is stated: 1320 px (Carrier 220 + 1100); t8 pins the catalog never exceeds it. | §2.10; §4.7 row 7; §4.8 row 9 |
+| M2 | The `encounter_objective` group is authored in `sector_hub.tscn` (the `HazardContainer` precedent), not added in `_ready()`. | §2.10; §4.7 row 6 |
+| M3 | Damage re-engage is wired only for tethers with a leash or a search, listens to `Health.amount_changed` decreases (catches modular-part hits), resolves `anchor_idle` at signal time and skips null. Bespoke members are never wired; §4.3 row 6 now applies damage. | For every task; §2.3; §2.7; §4.3 row 6; §4.5 row 11 |
+| M4 | Risk 7 corrected (Dreadnought nulls `anchor_idle` in HUNT; Carrier in PANIC → proximity rule, 1500 px); DECISIONS row corrected. | §5 risk 7; DECISIONS |
+| M5 | Tethers are per member via `EncounterCatalog.tether_for()`; the bespoke scenes always get the all-default tether (convoy Carrier included, not inbound); `leash_for` skips bespoke scenes. | For every task; §2.7; §2.11; §4.5 row 12; §4.8 row 7 |
+| M6 | OBJECTIVE anchors only round an objective within 2500 px of the player, else PLAYER_AHEAD at the same distance. | §2.10; §2.11; §4.7 row 8; §4.8 row 8 |
+| M7 | Gate-time figure corrected to 9.5 s, projection 231.8 s, no gate-room task. | For every task; §5 risk 9; owner summary |
+| M8 | Roster-completeness row ties `hub_ambient()` to `test_sector_hub_patrol.gd::_patrol_groups()`. | §4.5 row 10 |
+| M9 | Guard sweeps `get_camera_2d` and `open_space/scenes/levels/` (checked: today only `enemy_path_mover.gd` matches). | §2.16; §4.13 |
+| M10 | The view floor overriding the spec's 500 / 1000 px example distances is recorded in the owner summary and DECISIONS. | Owner summary; For every task; DECISIONS |
+| M11 | `other_anchors` includes the 17 ambient anchors; the flap row ends by moving the actor home; `force_notice()` from SEARCHING → REENGAGE (and the unit re-engage treats SEARCHING as calm); the persistence row lives only in §4.9; the idle-delta trap is named in §4.6. | §2.3; §2.7; §2.10; §4.2 rows 4–5; §4.6; §4.9 row 3; §4.13 |
