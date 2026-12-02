@@ -139,3 +139,115 @@ rest are minor.
   fine.
 - The only file collision is B2. t5 (`sector_hub.gd`) and t7 (`sector_hub.tscn`) touch different files. t10, t12 and t11 do not overlap.
 - After B2 / B3 the order is: t1 → t2 → t3 → t5 (with t4) → t6 → t8 (with t7) → t9 → t11 / t13; t10 (after t4) → t12; t14 last.
+
+---
+
+# Round 2 review
+
+VERDICT: CHANGES_REQUESTED
+
+Reviewed `3-plan.md` revision 2 and `tasks.json` against the code at `65b0550` (`anchor_idle.gd`, `enemy_brain.gd`, `sector_hub.gd` / `.tscn`,
+`test_sector_hub_patrol.gd`, the swarm / fighter / gatling / carrier / Dreadnought brains, `carrier_hangars.gd`, `laser_tender.gd`,
+`twin_laser_pair_spawn.gd`, `modular_hull.gd`, `health_component.gd`, `target_info.gd`, `hazards.gd`, `enemy_world.gd`, `pickup_base.gd`, the 27 enemy
+configs, `test_base_enemy.gd`) and the planned Ph13 section of `DECISIONS.md`.
+
+The revision answers round 1 well: 14 of 15 findings are resolved and one is partly resolved. One new problem blocks. The B1 fix keeps every member's
+**spawn point** inside the leash. It does not cover the place where an `engage_on_spawn` encounter actually fights, which is round the player, 1300–4000 px
+from the anchor. Everything else new is minor.
+
+## Round-1 findings
+
+| # | Status | Evidence |
+|---|---|---|
+| B1 | **resolved** (as stated) | Recomputed from the catalog. The anchor is PLAYER_AHEAD 1300 with spread 40° and the sniper PLAYER_BEHIND 1400 with spread 30°, both × ≤ 1.25. The worst case is collinear: 1625 + 1750 = 3375; + 800 = **4175** < 4500. The OUTSIDE_VIEW fallbacks place at the unjittered distance, worst 1300 + 1750 = 3050, so they do not exceed it. `leash_for` = mine layer `lose_radius` 1500 (`mine_layer_config.gd:56`) + 800 = 2300, so the instance leash is what governs. Placement happens before tethers (§2.11 l.475-481), and §4.8 row 6 is a real boundary (32 seeds, jittered). See N6 for a wrong secondary number. |
+| B2 | resolved | t8 `dependsOn` [t5, t6, t7]; t9 → t8; t11 → t9, t10. Every edit to `encounter_director.gd` is now serial: t5 → t6 → t8 → t9 → t11. |
+| B3 | resolved | t10 `dependsOn` [t4]. |
+| B4 | resolved | t5 `planSections` include 2.6 and 2.9. Its description splits capture route 1 (t5) from routes 2–4 (t6). §2.8 l.377-382 specifies `_capturing` / `_with_capture()` / `_on_orphan()`. |
+| M1 | resolved | 1320 px is stated in §2.10 l.444-445 and §4.7 row 7. §4.8 row 9 pins it. |
+| M2 | resolved | The group is authored in the scene (§2.10 l.447-450), matching `sector_hub.tscn:102` `groups=["hazard_container"]`. A group authored that way is present on an instantiated node that was never added to the tree. |
+| M3 | resolved | §2.7 l.320: wired only when leash > 0 or search > 0; listens to `Health.amount_changed` decreases (`health_component.gd:10`); `anchor_idle` is resolved lazily and null-checked. `ModularHull._on_module_damaged` (`modular_hull.gd:106`) calls `_host_health.decrease()` when `hull_share > 0`, so part hits do arrive. §4.3 row 6 and §4.5 row 11 cover it (but see N7). |
+| M4 | resolved | Risk 7 now matches `dreadnought_brain.gd:739` and `carrier_brain.gd:141` (PANIC) / `:159` (suspend). DECISIONS no longer makes the 30-threat claim. |
+| M5 | resolved | Every tether comes from `EncounterCatalog.tether_for()`, and `BESPOKE_SCENES` always get `EncounterTether.new()` (§2.7 l.306-311; §4.5 row 12; §4.8 row 7). |
+| M6 | **partly** | OBJECTIVE is now used only when the objective is within 2500 px of the player. But the anchor goes 1300 (× ≤ 1.25) **beyond** the objective, so it can still be ≈ 3700–4100 px from the player, against a convoy leash of 2100. Folded into N1. |
+| M7 | resolved | The allotments sum to 9.5 s (checked); 222.3 + 9.5 = 231.8 s; the plan says no gate-room task is needed. |
+| M8 | resolved | §4.5 row 10 ties `hub_ambient()` entries to `_patrol_groups()` keys (17 = 17) and has a fallback helper move. |
+| M9 | resolved | `get_camera_2d` and `open_space/scenes/levels/` are added. Today the only hits are `enemy_path_mover.gd:43` / `:110`, which is allowlisted. |
+| M10 | resolved | Recorded in the owner summary, *For every task* and the DECISIONS Ph13 section. |
+| M11 | resolved | All five sub-points are answered: `other_anchors` includes the ambient anchors; the flap row ends at home; `force_notice()` from SEARCHING → REENGAGE; the persistence row now exists only in §4.9; the idle-delta trap is named, and both helpers exist at the cited lines. |
+
+## New findings
+
+**N1 (blocking): a dynamic encounter's leash does not cover the fight its members fly to (t8; plan §2.7 l.319, §2.11 l.460-481, §2.10 l.431-432,
+§4.8 rows 1 / 6 / 8).**
+- **Why the members end up far from the anchor.** Every DYNAMIC member is `engage_on_spawn`, so it flies inbound to the **player** and fights there.
+  The anchor is placed 1300–2000 px from the player.
+- **What the leash covers.** `leash_for_placement()` only adds 800 px to the farthest member **spawn point**. For the three definitions whose members
+  spawn within 160 px of the anchor, the definition leash wins. Configs read:
+
+  | Definition | Leash | Anchor distance from the player | Margin left for the fight |
+  |---|---|---|---|
+  | `scout` | 620 / 700 + 800 → clamp **1800** | 1400–1750 | 50–400 px. A swarm dive's overshoot or a razor's dash past a stationary or retreating player crosses it. |
+  | `heavy_patrol` | 1500 + 800 = **2300** | 1600–2000 | A fighter run past the player crosses it. |
+  | `convoy` | 1300 + 800 = **2100** | OBJECTIVE: up to ≈ 2500 + 1625 ≈ 4100 | The escorts reach the leash before they ever reach the player (this is M6's case, still present). |
+
+- **Why one crossing ends the encounter.** §2.7 l.325's unit leash then sends the whole encounter home. So a dynamic encounter gives up within seconds of
+  contact, often before it is seen, and the owner summary's promise ("chases a moment longer … dragged too far from home it gives up") is not what gets
+  built.
+- **Why no test catches it.** §4.8 rows 1 and 6 look only at the first ticks and at the inbound flag. No row runs a fight.
+- **Fix.**
+  - In `leash_for_placement()`, also cover the player's position at spawn with a margin of the definition's max non-bespoke `lose_radius`:
+    leash ≥ anchor→player + max lose.
+    - scout: 1750 + 700 = 2450
+    - heavy patrol: 2000 + 1500 = 3500
+    - sniper ambush: 1625 + 1500 = 3125, so 4175 still governs
+  - Bound the OBJECTIVE **anchor's** distance from the player, not only the objective's, so the convoy stays under the 4500 cap. For example, accept
+    OBJECTIVE only when the resulting anchor is ≤ 2000 px from the player: 2000 + 1300 = 3300.
+  - Add a §4.8 analytic row: over the 32 seeds, `leash_radius ≥ anchor.distance_to(player_at_spawn) + max lose_radius` for every definition.
+  - Add one hand-ticked row: a stationary player engaged by `scout` and by `heavy_patrol` for 15 s of ticks has no LEASHED member.
+
+**N2 (minor): §4.7 row 2 contradicts §2.10 (t7).** Row 2 (l.735) says "OBJECTIVE with no objective falls back to ANCHOR". §2.10 l.431-432 and row 8 say it
+resolves as PLAYER_AHEAD and that `find()` reports that rule. Change row 2 to PLAYER_AHEAD.
+
+**N3 (minor): 16 ambient encounters, not 17 (t5; §4.5 row 2 l.688, t5 acceptance criteria, *For every task* "17 ambient groups").**
+- §2.8's table has 17 **entries** but 16 encounter ids, because orders 6 and 8 are one `ram_support` encounter.
+- An implementer who writes `assert_eq(director.encounters().size(), 17)` gets a failing row.
+- Say "16 encounters / 17 entries". Row 10's "17 entries = 17 keys" is already right.
+
+**N4 (minor): the unit leash makes a member that is already home flicker (t2 / t5; §2.3 l.189 `order_return()`, §2.7 l.325 tick order).**
+- **What happens.** While member A is still LEASHED and flying home, member B reaches home → IDLE.
+- A player within B's `perceive_radius` puts B in NOTICING, and the next director tick's unit leash `order_return()`s it → LEASHED. LEASHED ends at once
+  because B is inside `home_radius` → IDLE → NOTICING again.
+- This repeats every few ticks until A is home: a phase / light flicker and wasted notice telegraphs.
+- **Fix.** While any member is LEASHED, members at home stay IDLE: `order_return()` from IDLE stays a no-op, and IDLE ignores perceive for as long as the
+  encounter's unit leash is latched. Alternatively, make `order_return()` a no-op inside `home_radius`. Add a §4.5 row 4 case with one member home and one
+  still flying.
+
+**N5 (minor): the Salvage Drone misses one roster and has no reach fields (t10, t11; §4.10 row 1 l.792, §2.10 l.444).**
+- **The roster.** A scene-authored ContactProfile `NONE` has to be added to `test_base_enemy.gd::_AUTHORED_CONTACT_MODES` (l.297-318). The sweep at
+  l.321 otherwise expects COLLISION. Add it to row 1's roster list.
+- **The reach.** `SalvageDroneConfig` has `notice_radius` but no `idle_radius` / `perceive_radius`, which are what §2.10's member reach rule reads. State
+  the event's reach, e.g. `notice_radius` 700.
+- **t11's sections.** t11's `planSections` lack §2.13 (`reward_parent`). The code exists by then, so a pointer in t11's description is enough.
+
+**N6 (minor): the flank-fighter worst case is understated (t8; §2.11 l.480, §4.8 row 6).**
+- "√(1625² + 1625²) + 800 ≈ 3098" ignores the spreads. With ±20° on the anchor and ±15° on the entry, the angle reaches 125°, giving
+  ≈ 2883 + 800 ≈ **3683**.
+- This does not change any leash (the sniper's 4175 governs).
+- §4.8 row 6's analytic geometry, "opposite sides", should say "maximum over both spread cones" so the row computes the true bound.
+
+**N7 (minor): §4.3 row 6's damage half cannot fail in t3 (l.672-675).** Nothing wires `notify_damaged` until t5's `Encounter`, so "3 hits while
+RETURNING change nothing" passes on any t3 build. The meaningful check is §4.5 row 11 (`is_connected` false for a bespoke member). Either drop the damage
+clause from row 6 or mark it as a placeholder for §4.5 row 11.
+
+## Task decomposition check
+
+- **Headings.** Every `planSections` entry matches a heading in `3-plan.md`: 2.1–2.18, 4.1–4.13 and 5–9.
+- **Dependencies.**
+  - The chain is t1 → t2 → t3 → t5 (+ t4) → t6 → t8 (+ t7) → t9 → t11 / t13 → t14, with t4 → t10 → t12.
+  - t7 (`sector_hub.tscn`, `spawn_placement.gd`, `encounter_objective.gd`) and t5 (`sector_hub.gd`, the other encounter files) do not share a file.
+  - t10's roster edits overlap no other task.
+- **Complexities.** Reasonable. t8 is at the top of medium.
+- **`test_sector_hub_patrol.gd` stays green.** Its `engage_new` rows only tick the mine layer, corvette and support (not the three `force_combat`
+  families), and its `_live_children` counts are unaffected because the director is a hub child.
+- **Name clashes.** None: `EnemyBrain.tether` vs `SupportShip.tether` (the ship root, not the brain), and `new_anchor_idle()` vs the Dreadnought's private
+  `_new_anchor_idle()`.
