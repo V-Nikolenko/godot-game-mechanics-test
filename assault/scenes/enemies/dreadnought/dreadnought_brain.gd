@@ -627,7 +627,7 @@ func _start() -> void:
 
 
 func _new_anchor_idle() -> void:
-	anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+	anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 
 
 func _tick_movement(delta: float) -> void:

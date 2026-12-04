@@ -229,7 +229,7 @@ func _start() -> void:
 	if not patrol_anchor.is_finite():
 		patrol_anchor = actor.global_position
 	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 		idle_phase_offset = rng.randf_range(-MAX_IDLE_PHASE_OFFSET, MAX_IDLE_PHASE_OFFSET)
 		enter_phase(Phase.IDLE)
 
@@ -274,7 +274,7 @@ func _tick_noticing() -> void:
 
 
 func _tick_returning() -> void:
-	mover.arrive(patrol_anchor, config.relocate_speed)
+	return_home(anchor_idle, patrol_anchor, config.relocate_speed)
 
 
 func _tick_idle() -> void:

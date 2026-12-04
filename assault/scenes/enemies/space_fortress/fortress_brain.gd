@@ -475,7 +475,7 @@ func _start() -> void:
 	elif start_engaged:
 		_enter(_engaged_phase())
 	else:
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.home_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.home_radius)
 		_enter(Phase.IDLE)
 
 

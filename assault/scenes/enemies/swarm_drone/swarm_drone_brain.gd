@@ -255,8 +255,11 @@ func _start() -> void:
 	passes_left = second_passes
 	if not patrol_anchor.is_finite():
 		patrol_anchor = actor.global_position
-	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, perceive_radius, lose_radius, notice_time, idle_radius)
+	if not budget.active and (not start_engaged or tether != null):
+		anchor_idle = new_anchor_idle(patrol_anchor, perceive_radius, lose_radius, notice_time, idle_radius)
+		if start_engaged:
+			anchor_idle.force_combat()  # an adopted child fights at once (no IDLE entry), and can now lose the player and go home
+			return
 		enter_phase(Phase.IDLE)
 
 
@@ -599,7 +602,7 @@ func _enter_returning() -> void:
 
 
 func _tick_returning(target: TargetInfo) -> void:
-	mover.arrive(patrol_anchor, max_speed)
+	return_home(anchor_idle, patrol_anchor, max_speed)
 	_apply_nudge(target)
 
 

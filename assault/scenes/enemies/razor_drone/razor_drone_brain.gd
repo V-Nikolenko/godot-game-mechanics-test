@@ -272,7 +272,7 @@ func _start() -> void:
 	if not patrol_anchor.is_finite():
 		patrol_anchor = actor.global_position
 	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, perceive_radius, lose_radius, notice_time, idle_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, perceive_radius, lose_radius, notice_time, idle_radius)
 		enter_phase(Phase.IDLE_ORBIT)
 
 
@@ -717,7 +717,7 @@ func _enter_returning() -> void:
 
 
 func _tick_returning() -> void:
-	mover.arrive(patrol_anchor, approach_speed)
+	return_home(anchor_idle, patrol_anchor, approach_speed)
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────────────────────────

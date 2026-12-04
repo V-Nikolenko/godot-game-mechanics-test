@@ -228,7 +228,7 @@ func _start() -> void:
 	if start_engaged:
 		enter_phase(Phase.SCREEN)
 		return
-	anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+	anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 	idle_phase_offset = rng.randf_range(-MAX_IDLE_PHASE_OFFSET, MAX_IDLE_PHASE_OFFSET)
 	enter_phase(Phase.CRUISE)
 

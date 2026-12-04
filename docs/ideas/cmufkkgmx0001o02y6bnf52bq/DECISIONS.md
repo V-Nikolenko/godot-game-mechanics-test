@@ -4914,3 +4914,9 @@ No deviation from plan §2.3; these are the points the plan left open, which t3 
 - **LEASHED ends only inside `home_radius` of the anchor** (not on re-entering the leash circle); a leashed member also clears its inbound / re-engage / search flags. An ordinary
   RETURNING beyond the leash is not leashed (it is already going home); it is leashed if it re-notices (NOTICING) and is still beyond the leash.
 - `AnchorIdle.lifecycle()` reports FAR for a COMBAT member that has not yet had an `update()` (`force_combat()` before the first tick), VISIBLE only once a tick saw the target inside `perceive_radius`.
+
+### Phase 13, built in t3 (brain migration) (2026-12-04)
+No deviation from plan §2.5. Points t5 / t6 rely on:
+- All 17 brains build their idle through `new_anchor_idle()`; the 13 plain-shape families request RETURNING through `return_home(anchor_idle, patrol_anchor, <speed>)`. Carrier, Space Fortress, Dreadnought and the Twin-Laser Drone changed only the factory line.
+- Swarm drone, fighter and gatling interceptor: with `start_engaged` **and** a tether, `_start()` builds the idle helper, calls `force_combat()` and returns (no IDLE entry and no `idle_phase_offset` draw, so an adopted child's rng sequence is today's). Without a tether nothing changed.
+- `tests/integration/test_encounter_lifecycle_brains.gd` (1.4 s) hand-ticks and frees its worlds at once (`free()`, not `queue_free()`): a queued world's fake player still answers the `player` group for the next world in the same test.
