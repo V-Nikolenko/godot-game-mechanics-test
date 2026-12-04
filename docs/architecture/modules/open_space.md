@@ -282,6 +282,8 @@ The Laser Tender (`.../laser_tender/laser_tender.tscn`, Phase 8) and a standalon
   planet's mission trigger or browses the pickup bench — hand-playtest that before relying on the
   geometry pin alone.
 
+**Semantic spawn placement (Phase 13 t7):** `open_space/systems/encounters/spawn_placement.gd` (`SpawnPlacement`, pure static `point()` / `is_valid()` / `find()`) over a `PlacementContext` (`placement_context.gd`) the director fills; directions are `RelativeTo` (ahead = velocity at ≥ 60 px/s else facing, behind, left, right, above, below, anchor, outside view, objective), every point is ≥ `view_floor` 1200 px from the player and clear of every interactable by the member's reach, and `find()` falls back to OUTSIDE_VIEW bearings nearest the requested direction first. `EncounterObjective` (`encounter_objective.gd`, group `encounter_objective` authored in `sector_hub.tscn`, at the derelict site (2520, 1040), outside `EnemyContainer`). Gates `tests/unit/test_spawn_placement.gd`, `tests/integration/test_spawn_placement_hub.gd`.
+
 ### 3.4 Mission-select trigger (the "planet") — `MissionTrigger`
 
 `open_space/scenes/mission_select_hubs/mission_select_hub.gd` (`@tool class_name MissionTrigger extends Area2D`). This is the interactable. It holds a `config: PlanetConfigResource` and `arc_*` exports for the dwell ring; `@tool` + the `config` setter make the planet sprite update live in the editor when you swap resources.
