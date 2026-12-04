@@ -13,3 +13,4 @@ hazard_resistance = 0.2
 wreck_chance = 0.35
 wreck_size = 1
 explosive_wreck_chance = 0.0
+threat_cost = 5

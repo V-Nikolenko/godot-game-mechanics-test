@@ -14,3 +14,4 @@ hazard_margin = 0.0
 hazard_resistance = 0.0
 wreck_chance = 0.0
 assault_drift_speed = 60.0
+threat_cost = 1

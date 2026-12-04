@@ -73,3 +73,4 @@ core_ring_damage = 10
 core_ring_speed = 210.0
 core_ring_spawn_radius = 60.0
 core_ring_step = 0.24
+threat_cost = 30

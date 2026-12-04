@@ -19,3 +19,4 @@ shield_regen_seconds = 2.0
 shield_reboot_seconds = 5.0
 shield_radius_margin = 8.0
 assault_drift_speed = 60.0
+threat_cost = 2
