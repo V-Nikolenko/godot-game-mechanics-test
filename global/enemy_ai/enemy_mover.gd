@@ -211,6 +211,14 @@ func formation_slot(anchor: Vector2, heading: Vector2, slot_offset: Vector2, spe
 	request_velocity(Steering.formation_slot(_pos(), _vel(), anchor, heading, slot_offset, speed, _decel()))
 
 
+func regroup(anchor: Vector2, index: int, count: int, spacing: float, speed: float) -> void:
+	request_velocity(Steering.regroup(_pos(), _vel(), anchor, index, count, spacing, speed, _decel()))
+
+
+func lead_target(target: TargetInfo, speed: float, t_min: float, t_max: float) -> void:
+	request_velocity(Steering.lead_target(_pos(), target, speed, t_min, t_max))
+
+
 # ── The step (called by the owner after the brain's tick) ──────────────────────────────────────
 
 func step(delta: float) -> void:
