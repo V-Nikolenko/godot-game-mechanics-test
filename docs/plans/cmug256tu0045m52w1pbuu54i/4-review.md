@@ -251,3 +251,151 @@ clause from row 6 or mark it as a placeholder for §4.5 row 11.
   families), and its `_live_children` counts are unaffected because the director is a hub child.
 - **Name clashes.** None: `EnemyBrain.tether` vs `SupportShip.tether` (the ship root, not the brain), and `new_anchor_idle()` vs the Dreadnought's private
   `_new_anchor_idle()`.
+
+---
+
+# Round 3
+
+VERDICT: CHANGES_REQUESTED
+
+Reviewed `3-plan.md` revision 3 (commit `e352174`, read as a diff and in full), `tasks.json`, the Ph13 section of `DECISIONS.md`, and the code:
+`anchor_idle.gd`, `enemy_brain.gd`, `steering.gd` / `enemy_mover.gd` (`formation_slot` l.114 / l.210, `clamped_lead_time` l.159), `target_info.gd`,
+`hazards.gd` (`around` l.31), `enemy_world.gd` (`arena` l.20), `event_bus.gd` (l.77 / l.82), `health_component.gd` (l.10), the swarm / fighter / gatling
+`_start()` and `_tick_anchor_idle()`, all 18 enemy configs' perceive / lose / idle radii, the heavy gunship and missile corvette range fields,
+`sector_hub.gd` (ring / bearing exports l.45-104) and `sector_hub.tscn` (every node position), `test_base_enemy.gd::_AUTHORED_CONTACT_MODES`
+(l.295-316), `test_heavy_gunship.gd::_fresh_idle_delta` (l.1133-1146), the hand-tick `_tick` helpers of `test_fighter.gd` / `test_carrier.gd`, and
+`tests/README.md` → *Gate time* (Ph12 close 222.2-222.5 s).
+
+## Overall
+
+Revision 3 resolves all seven round-2 findings, and no round-1 finding regressed. N1 is fixed in the mechanism and also in the tests:
+- **The fight term is right.** I recomputed every worst case from the configs and they match the table: scout 2750, sniper ambush 4175, heavy patrol 3800,
+  convoy 3600, all under the 4500 cap. The 2000 px anchor bound also closes the convoy case (M6).
+- **The 15 s sustained-fight row can fail on the revision-2 design.**
+  - Scout anchored 1750 px from a stationary stub, with the old leash of 1800: a swarm dive or razor dash only has to pass 50 px beyond the stub.
+  - Heavy patrol anchored at 2000 px, old leash 2300: the gunship holds 560 ± 190 px on a broadside arc and the corvette 620 ± 200 px on a 0.22 rad/s
+    orbit. Both reach the far side of the stub inside 15 s.
+  - The new leash leaves 1000 / 1800 px. The row's "farthest member exceeds the old leash" boundary is therefore what makes it discriminating.
+- **`spawn_at()` makes the row deterministic.** It fixes the anchor, and every remaining draw (member jitter, seeds) comes from the `encounter_seed` rng.
+
+The new placement bound does not starve spawning. I simulated `find()` (40 000 seeded players in the 2000–6000 annulus, the real ambient anchors,
+interactables and approximate hazards) for the four anchors under `max_from_player` 2000:
+- `ok == false` in 0.6–1.8 % of attempts (16 % in the 2000–2500 band next to the safe zone). That is a `NO_PLACEMENT` retry 5 s later, never a lock-out.
+- The OBJECTIVE spread of 160° lands in the 1200–2000 band on about 50 % of jittered candidates at 2400 px and about 37 % at 1500 px, matching §2.11.
+
+Gate time adds up: the allotments sum to exactly 10.0 s, and 222.3 + 10.0 = 232.3 s, under the 237 s line.
+
+One new problem blocks, and it is small to fix: the encounter's unit leash, as written, cancels the damage re-engage for every multi-member encounter.
+The rest are minor.
+
+## Round-2 findings
+
+| # | Status | Evidence |
+|---|---|---|
+| N1 | **resolved** | The fight term appears in *For every task* l.61-63 and in §2.7 l.325 (`leash_for_placement(def_leash, anchor, points, player_pos, max_lose)`, margins 800 / 300, cap 4500). The anchor bound is in §2.10 l.431 / l.445-450. Recomputed: scout 1750+700+300 = 2750; heavy 2000+1500+300 = 3800; convoy 2000+1300+300 = 3600; sniper ambush 1625+1500+300 = 3425 < spawn term 3375+800 = 4175. §4.8 rows 10–11 and t8's acceptance criteria carry both rows; t5 has the unit rows. One sub-row of row 10 cannot pass as written (m2). |
+| N2 | resolved | §4.7 row 2 (l.770-771) now says PLAYER_AHEAD, matching §2.10 l.441. |
+| N3 | resolved | "16 encounters holding 17 entries" in *For every task* l.44, §4.5 row 2 and t5. |
+| N4 | resolved | `hold_home` in §2.3 l.195-198, §2.7 l.331, §4.2 row 10, §4.5 row 4, t2 / t5. The flicker is gone. The unit-leash rule it sits in has a separate defect (B-R3). |
+| N5 | resolved | `"salvage_drone": ContactProfile.Mode.NONE` is planned for `_AUTHORED_CONTACT_MODES` (the sweep at `test_base_enemy.gd:321` defaults unlisted names to COLLISION, so the row really fails until the drone is listed). The config has `idle_radius` 80 and `perceive_radius` 700, so `reach_of` gives 780. t11 now lists §2.13. |
+| N6 | resolved | 1625·√(2−2·cos 125°) = 2883, + 800 = 3683; "maximised over both spread cones" is in §4.8 row 6. |
+| N7 | resolved | The damage clause is gone from §4.3 row 6 and from t3's acceptance criteria. §4.5 row 11 keeps the real check. |
+
+**Round 1:** no regression. t8 still depends on [t5, t6, t7] and t10 on [t4], and t5 lists §2.6 / §2.9. The M3 damage wiring, the M5 `tether_for`, the
+M8 roster row and the M9 sweep scope are unchanged.
+
+## New findings
+
+**B-R3 (blocking): the unit leash re-leashes a member the tick after damage re-engages it, so `notify_damaged` never works in a group (t5, t2; plan
+§2.7 l.331 `tick` step (1), §2.3 l.190-192 / l.203-204, §5 risk 3 l.886-887, §4.5 rows 4 / 11).**
+- **What the plan intends.** §2.3 makes damage "the only early exit" from LEASHED: a hit within 0.75 × leash → REENGAGE. Risk 3 cites this as the
+  mitigation for leash exploits.
+- **What step (1) does to it.** §2.7 step (1) runs on **every** director tick: "while any live member `is_leashed()`, call `order_return()` on every
+  other member". `order_return()` sends any non-IDLE state to LEASHED.
+- **The failure, for a leashed pair A + B flying home:**
+  1. The player hits A inside 0.75 × leash, and A enters REENGAGE.
+  2. On the next director tick B is still LEASHED, so step (1) calls `A.order_return()` and A is LEASHED again.
+  3. Step (2) cannot rescue it: `force_notice()` is a no-op on LEASHED.
+- **What it leaves.**
+  - Damage re-engage works only in single-member encounters, or when every leashed member is hit in the same tick.
+  - Once a member is home, `hold_home` keeps it IDLE and IDLE ignores damage (l.198). So the whole group takes fire unanswered for the full return
+    trip. From a 2750–4175 px dynamic leash that is 10–20 s.
+  - This affects 4 of the 16 ambient encounters (swarm, fighters, gatlings, ram_support) and all four dynamic ones.
+- **Why no test catches it.** §4.5 row 11 tests re-engage only on a RETURNING fighter, with no leashed mate. §4.2 row 5 tests a lone `AnchorIdle`.
+- **Fix.**
+  - Make step (1) edge-triggered: call `order_return()` on the others only on the tick a member *enters* LEASHED. Keep setting `hold_home` while any
+    member is LEASHED. A damage-re-engaged member is then not re-leashed until it crosses the leash again; the 0.75 × leash hysteresis still prevents
+    flapping.
+  - Optionally have the damage handler also try `notify_damaged` on every live member at that member's own position, so the group answers together.
+  - Add a §4.5 row: in a leashed fighter pair, hit one at 0.7 × leash. It must be REENGAGE / COMBAT 1 and 60 director ticks later while its mate is
+    still LEASHED. Boundary: a hit at 0.8 × leash changes nothing.
+  - Update t5's acceptance criteria to match.
+
+**m1 (minor): dynamic cleanup is now gated on the inflated instance leash, so leftover dynamic encounters hold the two concurrency slots for long
+stretches (t9; §2.12 l.530-533, §4.9 row 1 l.830-832).**
+- **The distances.** The dwell needs the player beyond `encounter.leash_radius + 1200`: 3950 px (scout), 4800 (convoy), 5000 (heavy patrol) and 5375
+  (sniper ambush) from an anchor that sits 2000–6000 px from the hub centre.
+- **The effect.** A partly fought encounter left at home is not cleaned while the player stays round the hub or works the same half of the sector.
+  With `max_dynamic_encounters` 2, two such leftovers stop dynamic spawning until the player crosses to the far side.
+- **Why the leash term is not needed.** The rule already requires `not engaged()` and every member ≥ `view_floor` from the player, and that is what
+  protects a live fight.
+- **Fix.** Measure the dwell distance against the encounter's largest member reach + `view_floor` (the ambient-respawn rule, §2.12 l.537-538), or
+  against the definition leash, not the fight-term instance leash. Adjust §4.9 row 1's sniper-ambush clause to match. Otherwise, record the stall as
+  intended in risk 10.
+
+**m2 (minor): §4.8 row 10's "sniper ambush 4175 within 1 px" cannot come from `spawn_at()` alone (t8; l.818-819, t8 acceptance criteria "gives 2750 /
+4175 / 3800 / 3600").**
+- 4175 needs the sniper's jittered point to be both × 1.25 and collinear behind the player. `spawn_at()` fixes only the anchor.
+- With the exact sniper point the leash is 1625 + 1400 + 800 = 3825; with other seeds it lands anywhere in 3825–4175.
+- **Fix.** For sniper ambush, assert `leash == max(3425, farthest placed non-bespoke point + 800)`. The 4175 worst case stays in row 6's analytic
+  `leash_for_placement` call. The other three definitions are fight-term-governed, so 2750 / 3800 / 3600 hold.
+
+**m3 (minor): children launched by the ambient Carrier, Space Fortress and Dreadnought get an all-zero tether, but the prose says they "search, leash
+and go home" (t5, t6; §2.8 table l.376-378 and l.381-382, §2.7 `tether_for` l.314-317, §2.9 l.403-405 / l.418, §2.1 l.116 / l.123-124, §4.6 rows 1 / 7).**
+- **Why they get zeros.** Those three encounters are all-bespoke, so their leash is `leash_for()` = 0, and their definition grace / search are the
+  "0 / 0 / 0" of the table. `tether_for()` gives a swarm / fighter / gatling child the *encounter's* numbers, so the child gets leash 0, grace 0,
+  search 0.
+- **What they actually do.** They lose the player at `lose_radius` and go straight home, which is still the R19 fix: they no longer fight forever. They
+  never search or leash, and the damage wiring never connects them.
+- **That is probably right.** A leash on the Dreadnought's anchor would recall its escorts while it hunts far from home.
+- **Fix.** Say so in §2.9, §2.1 and the DECISIONS line: "children of an all-bespoke encounter get leash / grace / search 0 and return on
+  `lose_radius`". Make §4.6 rows 1 / 7 concrete ("returns within 1 s"; "leash 0 for an ambient Carrier's child"). Also state explicitly whether the
+  §2.8 "0 / 0 / 0" is the definition's own `track_grace` / `search_seconds`.
+
+**m4 (minor): §4.10 row 2's perceive boundary is inverted (t10; l.848-849 vs §2.13 l.561).**
+- The row says "the player at 699 px → still IDLE, at 701 px → FLEE". §2.13 says the drone idles "until the player is within 700".
+- **Fix.** 699 px → FLEE, 701 px → IDLE. This has been present since revision 1.
+
+**m5 (minor): t8's sustained-fight row points at §4.6 for the idle-delta trap, but t8's `planSections` omit §4.6 (t8; §4.8 row 11 l.821-822).**
+- §4.6 is also the only place that names the alternative: a position-reset tick, `pos = before + velocity * DT`, which is what `test_fighter.gd:57` /
+  `test_carrier.gd:118` use.
+- That alternative matters. `_fresh_idle_delta()` alone makes a hand-ticked `move_and_slide()` move by ≈ 0, so nothing would move in the 15 s fight
+  and the boundary would fail confusingly.
+- **Fix.** Add "4.6" to t8's `planSections`, or inline in row 11: "tick each member with the position-reset `_tick` (`before + velocity * DT`)".
+
+**m6 (minor): the OUTSIDE_VIEW fallback loses the semantic direction about 38 % of the time (t7; §2.10 l.452-453).**
+- **Why it fires.** In my simulation the exact AHEAD point is rejected mostly by the 1200 px separation from the 16 ambient anchors (≈ 60 % of
+  fallbacks) and by the sector edge (≈ 36 %). The fallback then tries 8 bearings in rng order.
+- **The effect.** An "ahead" scout or heavy patrol often anchors beside or behind a cruising player. The fight term does not cover that case: the
+  player flies away from it, which is risk 11's "exception", but it is not rare.
+- **Fix.** Try the 8 fallback bearings in order of angular distance from the requested direction. Ties are broken by the rng, so this stays
+  deterministic.
+- Optionally add a `test_spawn_placement_hub.gd` row reporting the fallback share over the grid. This is a quality issue, not correctness.
+
+**m7 (minor): the unit leash's `hold_home` is set on bespoke members too (t5; §2.7 l.331 "every member's `anchor_idle`").**
+- The convoy's Carrier, IDLE at home, would ignore the player while an escort is LEASHED. That contradicts "bespoke scenes keep their own rules".
+- **Fix.** Set `hold_home` only on members whose tether has `leash_radius > 0`. This fits naturally into the B-R3 rewrite.
+
+## Task-decomposition check
+
+- **Headings.** Every `planSections` entry matches a heading (`grep -n '^#' 3-plan.md`: 2.1–2.18, 4.1–4.13, 5–9). The only gap is m5 (t8 lacks
+  §4.6).
+- **Dependencies.**
+  - The order is t1 → t2 → t3 → t5 (+ t4) → t6 → t8 (+ t7) → t9 → t11 (+ t10) / t13 → t14, with t4 → t10 → t12.
+  - Every edit to `encounter_director.gd` is serial: t5 → t6 → t8 → t9 → t11.
+  - t5 (`sector_hub.gd`) and t7 (`sector_hub.tscn`) share no file.
+  - The B-R3 fix lands entirely in t5 (`Encounter.tick`), plus a sentence in t2's §2.3.
+- **Complexity.** t8 grew in revision 3 (`spawn_at`, the fight term, two analytic rows and the 15 s fight). It is now at the very top of
+  medium / xhigh, but it is still one file pair plus one test file with a clear seam, so it does not need splitting. Other complexities are unchanged
+  and reasonable.
+- **Gate time.** 10.0 s summed, 232.3 s projected. That is under the 237 s line but at the research's ≈ 10 s gate-room threshold. The per-task
+  escalation rule covers an overrun.
