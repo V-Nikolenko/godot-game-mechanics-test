@@ -4900,3 +4900,17 @@ Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 4, answering th
 | Salvage off-screen indicator, encounter HUD / audio, §43 audit of the Salvage Drone | Ph17 |
 | The hub Dreadnought dragged into a neighbour's fight (Ph12 note) | still intended. While hunting it nulls its `AnchorIdle` (the Carrier does in PANIC), so `Encounter.engaged()` counts it engaged only within 1500 px of the player; a Dreadnought hunting farther away does **not** block dynamic spawns (accepted; Ph14 / Ph16 may revisit) |
 | A player far outside the 6000 px sector gets no dynamic encounters | accepted; owner may revisit |
+
+### Phase 13, built in t2 (the lifecycle in `AnchorIdle`) (2026-12-04)
+No deviation from plan §2.3; these are the points the plan left open, which t3 / t5 / t6 build on:
+- **A vanished target gets no grace and no search.** With `has_target` false (the player died or was freed) a COMBAT member beyond `lose_radius` goes straight to an ordinary
+  RETURNING: there is no position to pursue or search. The same rule applies to a target inside the no-search disc, which is checked every tick (a target entering the disc
+  mid-grace sends the member home at once).
+- **The inbound 20 s counts from the `engage_inbound()` call** (notice time included), is checked first in every `update()` (so inbound ends the tick it expires and that tick's COMBAT
+  rule already applies), and is cleared by entering LEASHED. `engage_inbound()` is a no-op outside IDLE.
+- **`slot_index`, `slot_count` and `slot_spacing` are public `AnchorIdle` fields** (`slot_spacing` = min(90, 0.6 x `home_radius`), set in `_init` and again by `apply_tether()`), which is what
+  `EnemyBrain.return_home()` reads for `mover.regroup()`. `return_home()` falls back to `arrive(fallback)` when there is no tether **or** no idle; with a tether and `slot_count` 1 it
+  arrives at `idle.anchor`, not at the fallback (the two are the same point for every brain that builds its idle from `patrol_anchor`).
+- **LEASHED ends only inside `home_radius` of the anchor** (not on re-entering the leash circle); a leashed member also clears its inbound / re-engage / search flags. An ordinary
+  RETURNING beyond the leash is not leashed (it is already going home); it is leashed if it re-notices (NOTICING) and is still beyond the leash.
+- `AnchorIdle.lifecycle()` reports FAR for a COMBAT member that has not yet had an `update()` (`force_combat()` before the first tick), VISIBLE only once a tick saw the target inside `perceive_radius`.

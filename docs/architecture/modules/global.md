@@ -63,7 +63,8 @@ global/
 │   ├── burst_clock.gd         # BurstClock (RefCounted) — counts down an exact-size, evenly-spaced burst
 │   ├── dubins_path.gd         # DubinsPath (RefCounted) — shortest turn-radius-limited path between two poses
 │   ├── squad_controller.gd    # SquadController (RefCounted) — event-driven lead/flank/rear role board
-│   ├── anchor_idle.gd         # AnchorIdle (RefCounted) — generic idle-around-an-anchor → combat handover
+│   ├── anchor_idle.gd         # AnchorIdle (RefCounted) — generic idle-around-an-anchor → combat handover; opt-in encounter lifecycle (Ph13 t2)
+│   ├── encounter_tether.gd    # EncounterTether (RefCounted) — the leash / grace / search / slot numbers an encounter hands a member (Ph13 t2)
 │   └── enemy_world.gd         # EnemyWorld — the one lookup of the &"assault_arena" mode provider
 ├── hazards/                   # shared hazard description + registry (enemy rework phase 6): HazardInfo, Hazards, HazardField, HazardDrift
 ├── boss/                      # shared boss machinery (enemy rework phase 11): BossPhase, BossPhaseDriver, ShieldSector, BossDeathSequence, ReinforcementBay, BossReinforcements, EscortContainer (free of any one boss's names)
@@ -148,7 +149,7 @@ Static-only helper (`RefCounted`, never instantiated) that swaps the OS mouse ar
 > `ProjectileLifetime` → `test_projectile_lifetime.gd` (+ `tests/integration/test_enemy_bullet_lifetime.gd`
 > for the `EnemyBullet` migration), `TargetInfo` → `test_target_info.gd`,
 > `SquadController` → `test_squad_controller.gd` (+ `tests/integration/test_wave_squads.gd` for how
-> Assault spawns get one), `AnchorIdle` → `test_anchor_idle.gd`, `EngagementBudget` →
+> Assault spawns get one), `AnchorIdle` → `test_anchor_idle.gd` (+ `test_encounter_tether.gd` for `EncounterTether` and `EnemyBrain.new_anchor_idle()` / `return_home()`), `EngagementBudget` →
 > `test_engagement_budget.gd` (+ `tests/integration/test_engagement_deadline.gd`, the level-timing
 > proof), `BurstClock` → `test_burst_clock.gd`, `DubinsPath` → `test_dubins_path.gd`, `StateLight` → `test_state_light.gd`, `Steering` → `test_steering.gd` (+ `test_context_avoidance.gd` for `context_avoid`),
 > `Overheat` → `test_overheat_component.gd`, the state machine → `test_state_machine.gd`, and the
@@ -561,6 +562,33 @@ var state := anchor_idle.update(delta, actor.global_position, TargetInfo.player(
 - `hold_combat` is an external reason to keep fighting (a squad mate is still engaged) — while
   true, COMBAT never drops to RETURNING regardless of distance. `force_notice()` moves IDLE or
   RETURNING straight to NOTICING (a squad mate perceived first).
+- **The encounter lifecycle is opt-in (Phase 13 t2).** `EnemyBrain.new_anchor_idle(anchor, perceive, lose, notice, home)`
+  builds the idle (every brain should call it instead of `AnchorIdle.new(...)`) and applies `EnemyBrain.tether` — an
+  `EncounterTether` (`encounter_tether.gd`, plain fields, written by the encounter director before the first tick, never by a
+  brain: `leash_radius`, `track_grace`, `search_seconds`, `reengage_notice_factor`, `engage_on_spawn`, `slot_index` /
+  `slot_count`, `no_search_center` / `no_search_radius`; every default is off). **With no tether, or an all-default one, the
+  machine is exactly the four transitions above** (tests/unit/test_anchor_idle.gd's differential row: 4000 ticks x 3 seeds
+  against a reference model). `update()` still returns the four-state `State`; `lifecycle()` is the richer view,
+  `Lifecycle { IDLE, NOTICING, VISIBLE, FAR, SEARCHING, REENGAGE, RETURNING, LEASHED }` (append-only; SEARCHING and LEASHED
+  report RETURNING, REENGAGE reports NOTICING). Transitions, in order:
+  1. **Leash first** (`leash_radius > 0`; NOTICING / COMBAT / SEARCHING / REENGAGE, actor beyond the leash from `anchor`) →
+     LEASHED, overriding `hold_combat`. LEASHED ignores `perceive_radius` and `force_notice()` and ends **only within
+     `home_radius`** of the anchor (→ IDLE): returning inside the leash circle is not home, which is the anti-flap rule.
+  2. **Track grace, then search:** COMBAT, `hold_combat` false, target beyond `lose_radius`, not inbound → keep COMBAT (FAR) for
+     `track_grace` s (re-entering `lose_radius` restarts it); then, with `search_seconds > 0` → SEARCHING at `last_known` (the
+     target's position that tick, pulled onto 0.9 x leash when beyond it), else RETURNING. No target, or a target inside the
+     no-search disc → straight to RETURNING.
+  3. **SEARCHING:** target inside `perceive_radius` → REENGAGE (NOTICING for `notice_time x reengage_notice_factor`); after
+     `search_seconds` → an ordinary RETURNING.
+  4. RETURNING and IDLE as before, except IDLE with `hold_home` true (written only by `Encounter`'s unit leash) never notices.
+  Calls: `force_notice()` (SEARCHING → REENGAGE; no-op while LEASHED), `force_combat()` (any state → COMBAT, an adopted
+  engaged child), `engage_inbound()` (IDLE → NOTICING and COMBAT does not drop on `lose_radius` until the target first comes
+  within it, or 20 s from the call), `order_return()` (any state but IDLE → LEASHED; the encounter calls it only on the tick another
+  member *enters* LEASHED), `notify_damaged(actor_pos)` (SEARCHING / RETURNING / LEASHED → REENGAGE, but only with no leash or
+  inside 0.75 x leash). `return_point()` is `last_known` while searching, else `anchor + Steering.ring_slot(slot_index,
+  slot_count, slot_spacing)`; a plain-shape brain's RETURNING request is `EnemyBrain.return_home(idle, patrol_anchor, speed)`
+  (no tether → `arrive(patrol_anchor)` as before, searching → `arrive(last_known)`, a ring of more than one →
+  `EnemyMover.regroup()`). Open Space only (Assault never builds an `AnchorIdle`). No brain is migrated yet.
 - **It never snaps a velocity.** The handover is a state change only; the brain's own request and
   the mover's `acceleration`/`braking` produce the actual turn. Idle ticks are a squared-distance
   check only — no `TargetInfo` prediction, no squad query — so idling is cheap.

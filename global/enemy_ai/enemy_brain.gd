@@ -51,6 +51,10 @@ var mover: EnemyMover
 ## The first sibling that is an `AttackController`, or null.
 var attack: AttackController
 var rng := RandomNumberGenerator.new()
+## The encounter lifecycle numbers (Phase 13 t2, docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md §2.3). Set by the
+## encounter director before the first tick, never by a brain; null everywhere else (Assault, tests, scene-placed
+## enemies), and then the brain is exactly what it was before encounters existed.
+var tether: EncounterTether = null
 
 
 func _ready() -> void:
@@ -67,6 +71,32 @@ func _ready() -> void:
 			mover = sibling
 		elif attack == null and sibling is AttackController:
 			attack = sibling
+
+
+## Every brain builds its `AnchorIdle` through this instead of `AnchorIdle.new(...)`: the same arguments, plus the
+## `tether` (applied if there is one; inbound if `tether.engage_on_spawn`). It does nothing else, so with no tether the
+## result is field-for-field the `AnchorIdle.new(...)` it replaces.
+func new_anchor_idle(anchor: Vector2, perceive: float, lose: float, notice: float, home: float) -> AnchorIdle:
+	var idle := AnchorIdle.new(anchor, perceive, lose, notice, home)
+	if tether != null:
+		idle.apply_tether(tether)
+		if tether.engage_on_spawn:
+			idle.engage_inbound()
+	return idle
+
+
+## The RETURNING request of a plain-shape brain (replaces `mover.arrive(patrol_anchor, speed)`): no idle helper or no
+## tether -> `arrive(fallback)`, exactly as before; searching -> `arrive(idle.last_known)`; a regroup ring of more than
+## one -> `regroup()` to this member's slot; else `arrive(idle.anchor)`.
+func return_home(idle: AnchorIdle, fallback: Vector2, speed: float) -> void:
+	if idle == null or tether == null:
+		mover.arrive(fallback, speed)
+	elif idle.is_searching():
+		mover.arrive(idle.last_known, speed)
+	elif idle.slot_count > 1:
+		mover.regroup(idle.anchor, idle.slot_index, idle.slot_count, idle.slot_spacing, speed)
+	else:
+		mover.arrive(idle.anchor, speed)
 
 
 ## Virtual: decide this physics frame. Called by the owner before `mover.step(delta)`.
