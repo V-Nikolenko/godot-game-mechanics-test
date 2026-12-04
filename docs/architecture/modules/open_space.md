@@ -26,7 +26,7 @@ open_space/scenes/
 │   ├── boost_bar.gd               # BoostBar — cyan pip readout for BoostMeter, drawn under the hull
 │   └── aim_reticle.gd             # AimReticle — dead-zone/snap/lag ring drawn on the hull
 ├── levels/
-│   ├── sector_hub.gd              # SectorHub (Node2D) — the hub level; spawns the ambient patrol (17 seed draws), holds planets + pickups
+│   ├── sector_hub.gd              # SectorHub (Node2D) — the hub level; builds its EncounterDirector, which spawns the ambient patrol (22 seed draws); holds planets + pickups
 │   └── sector_hub.tscn            # composed scene: parallax bg, two planets, player+camera, HUD, pickups, TacticalSpace, EnemyContainer/HubDefenseSite
 ├── mission_data/                  # per-mission data resources (the "what to launch" layer)
 │   ├── mission_config_resource.gd        # MissionConfigResource (base): name, scene_path, gating, scoring hook
@@ -48,6 +48,15 @@ open_space/scenes/
     ├── mission_list_item.gd              # MissionListItem (Node2D) — one row (icon, name, stars, locked)
     ├── mission_list_item.tscn
     └── planet_motion_blur.gdshader       # directional blur applied to planet/points while panning
+
+open_space/systems/encounters/     # Phase 13: the encounter director and its data (raw world px, Open Space only)
+├── encounter_director.gd          # EncounterDirector (Node, child of SectorHub): spawn_ambient(), tick(), encounters(), encounter_of(), child capture
+├── encounter.gd                   # Encounter (RefCounted): member registry, unit leash / re-engage / home hold, damage wiring, CLEARED, cleanup()
+├── encounter_definition.gd        # EncounterDefinition (RefCounted data): id, kind, entries, anchor, leash / grace / search, respawn
+├── encounter_entry.gd             # EncounterEntry (RefCounted data): scene, count, squad key, global draw order
+├── encounter_catalog.gd           # EncounterCatalog (static): hub_ambient(), threat_of() / reach_of() / leash_for(), tether_for(), BESPOKE_SCENES
+├── spawn_placement.gd             # SpawnPlacement + placement_context.gd (PlacementContext): semantic spawn points (t7)
+└── encounter_objective.gd         # EncounterObjective: a marker an encounter may be placed round (t7)
 ```
 
 > Naming note: several scripts carry a header comment with a different (legacy) `global/resources/...` path — e.g. `mission_select_hub.gd` calls itself `class_name MissionTrigger`, and `mission_select_hub_config_resource.gd` declares `class_name PlanetConfigResource`. The `class_name` is authoritative; the header path is stale. This doc uses the `class_name`.
@@ -74,7 +83,7 @@ open_space/scenes/
   actually leaving the mission-select lane. `tests/integration/test_hub_log_placement.gd` asserts
   the placed count and the catalogue-total match, and exercises one of each end to end.
 
-The script's only logic is `_spawn_patrol()`: in `_ready()` it spawns the ambient patrol described in §3.3 — a Swarm Drone squad, a Razor Drone, a fighter pair, a Gatling pair, a Sniper, a Bomber, a Ram Corvette, a Missile Corvette and a Support Ship, all reused from `assault/scenes/enemies/` — into the `EnemyContainer`.
+The script's only logic is in `_ready()`: it builds an `EncounterDirector` (a child of the hub, `SectorHub.director`) and `_spawn_patrol()` hands it `EncounterCatalog.hub_ambient(self)`, the ambient patrol described in §3.3 (all reused from `assault/scenes/enemies/`), spawned into the `EnemyContainer`. Since Phase 13 t5 every group is an encounter (§3.3, *Encounters*).
 
 ### 3.2 Player entity — `OpenSpacePlayerShip`
 
@@ -283,6 +292,17 @@ The Laser Tender (`.../laser_tender/laser_tender.tscn`, Phase 8) and a standalon
   geometry pin alone.
 
 **Semantic spawn placement (Phase 13 t7):** `open_space/systems/encounters/spawn_placement.gd` (`SpawnPlacement`, pure static `point()` / `is_valid()` / `find()`) over a `PlacementContext` (`placement_context.gd`) the director fills; directions are `RelativeTo` (ahead = velocity at ≥ 60 px/s else facing, behind, left, right, above, below, anchor, outside view, objective), every point is ≥ `view_floor` 1200 px from the player and clear of every interactable by the member's reach, and `find()` falls back to OUTSIDE_VIEW bearings nearest the requested direction first. `EncounterObjective` (`encounter_objective.gd`, group `encounter_objective` authored in `sector_hub.tscn`, at the derelict site (2520, 1040), outside `EnemyContainer`). Gates `tests/unit/test_spawn_placement.gd`, `tests/integration/test_spawn_placement_hub.gd`.
+
+**Encounters (Phase 13 t5).** `SectorHub._ready()` builds `EncounterDirector` (`open_space/systems/encounters/encounter_director.gd`) as a child of the hub, never of `EnemyContainer`, and `_spawn_patrol()` is `director.spawn_ambient(EncounterCatalog.hub_ambient(self), patrol_seed)`. Same ships, anchors (read from the hub's ring / bearing exports), squads and 22 `patrol_seed` draws in the same order. There are **16 encounters holding 17 entries**: `swarm`, `razor`, `fighters`, `gatlings`, `sniper`, `bomber`, `ram_support` (Ram + Support, draws 6 and 8), `missile_corvette`, `mine_layer`, `laser_tender`, `twin_pair`, `hacker`, `heavy_gunship`, `carrier`, `space_fortress`, `dreadnought`. Ships stay flat in `EnemyContainer`; an `Encounter` is a registry.
+- **Tethers:** each member's brain gets `patrol_anchor` = the encounter anchor and an `EncounterTether` from `EncounterCatalog.tether_for()` before `add_child()`. A plain member gets the encounter leash (`leash_for()` = clamp(largest non-bespoke `lose_radius` + 800, 1800, 3000)), grace 2.0 s, search 5.0 s, re-engage notice × 0.5, a 1000 px no-search disc round the hub origin and its regroup slot. A bespoke one (Carrier, Space Fortress, Dreadnought, Twin-Laser Drone) gets an all-default tether, so the `twin_pair` and the three boss encounters have leash 0.
+- **Group rules** (`Encounter.tick()`, after the members' ticks):
+  - Unit leash, edge-triggered: the tick a member enters LEASHED, every mate with a leash gets `order_return()` once. While any member is LEASHED, `hold_home` keeps members already home IDLE, so the group notices together once all are home.
+  - Unit re-engage: a member going NOTICING / REENGAGE pulls in every calm mate, except twin drones.
+  - Damage: a root `Health` decrease on a wired member calls `notify_damaged()` on every wired member, at each one's own position. A modular part hit counts only through its `hull_share`. Members with a leash or search are wired; bespoke ones never are.
+  - Status: CLEARED once no combat member is left.
+- **Child capture (route 1):** orphans announced on `EventBus.enemy_spawned_orphan` during the director's own spawn call (`_with_capture()`) are adopted. In this task that means the twin pair's drones.
+- **Assault:** `tick()` returns at once while an `ArenaCamera` is in the tree.
+- **Gates:** `tests/integration/test_encounter_director.gd` and `tests/unit/test_encounter.gd`. `test_sector_hub_patrol.gd` is unchanged.
 
 ### 3.4 Mission-select trigger (the "planet") — `MissionTrigger`
 
