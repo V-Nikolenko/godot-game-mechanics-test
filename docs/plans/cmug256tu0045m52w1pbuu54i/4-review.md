@@ -399,3 +399,140 @@ and go home" (t5, t6; §2.8 table l.376-378 and l.381-382, §2.7 `tether_for` l.
   and reasonable.
 - **Gate time.** 10.0 s summed, 232.3 s projected. That is under the 237 s line but at the research's ≈ 10 s gate-room threshold. The per-task
   escalation rule covers an overrun.
+
+---
+
+# Round 4
+
+VERDICT: APPROVED
+
+Reviewed `3-plan.md` revision 4 (commit `60af391`, read as a diff and in full), `tasks.json`, the Ph13 section of `DECISIONS.md` (diff and text),
+and the code the revision leans on:
+- `global/enemy_ai/anchor_idle.gd` (NOTICING always reaches COMBAT after `notice_time`, which the REENGAGE timing of the new rows relies on).
+- `swarm_drone_brain.gd::_tick_anchor_idle` (l.553-581: squad `force_notice()` only from IDLE / RETURNING, `hold_combat` from the squad, RETURNING
+  never cuts a BURST).
+- `carrier_hangars.gd` (l.248-262: `start_engaged` set, then the orphan emit after `add_child`).
+- `health_component.gd:10` (`amount_changed(current_health: int)`).
+- `test_fighter.gd:57` (the position-reset `_tick`) and `test_heavy_gunship.gd:1141` (`_fresh_idle_delta`).
+- The perceive / lose / idle radii of every dynamic member's config, to recompute the m1 dwell distances.
+
+No production code has changed since round 3; the commits in between touch only the plan files.
+
+## Overall
+
+Revision 4 answers all eight round-3 findings. The B-R3 fix is the right shape.
+- **Edge trigger.** `_leashed_last` makes the unit leash an edge. `_leashed_last` is written after the orders, so a member that was ordered home is not
+  itself an edge on the next tick.
+- **Group answer.** A hit on one member calls `notify_damaged()` on every wired member at that member's own position.
+- **`hold_home`.** It is limited to members with `leash_radius > 0`.
+
+I walked the interactions and found no new contradiction:
+- **The order of steps inside `Encounter.tick` makes the hand-over work.** Step (1) clears `hold_home` on the first tick no member is LEASHED, before
+  step (2)'s unit re-engage. So when a mate inside 0.75 × leash is re-engaged by damage (LEASHED → REENGAGE), a member already home is released and
+  `force_notice()`d in the same tick.
+- **Several members entering LEASHED on one tick is harmless.** `order_return()` on a member already LEASHED keeps it LEASHED.
+- **Damage-driven flapping is unchanged from revision 3.** A player who shoots from just beyond the leash can make a member oscillate between 0.75 ×
+  leash and the leash. That loop needs sustained hits and the member fights back throughout. It existed for a single member in revision 3 and is not a
+  regression.
+
+The m1 change has one consequence worth knowing, and it is safe:
+- **The dwell distances are now** scout 610 + 1200 = **1810**, sniper ambush 850 + 1200 = 2050, heavy patrol 1080 + 1200 = 2280, convoy 1320 + 1200 =
+  2520, Salvage 780 + 1200 = 1980 px.
+- **For the scout this is below the 2000 px anchor bound,** so the player can already be "beyond reach + view floor" at spawn.
+- **That is harmless.** Inbound members are NOTICING / COMBAT, so `engaged()` holds the dwell at 0. A member whose `anchor_idle` is not built yet only
+  breaks continuity for one tick. The 30 s dwell needs an unbroken run.
+
+Every listed `planSections` heading exists. The dependency chain and gate-time budget are unchanged (10.0 s, about 232.3 s projected).
+
+The remaining issues are all minor. The implementing agents should note them.
+
+## Round-3 findings
+
+| # | Status | Evidence |
+|---|---|---|
+| B-R3 | **resolved** | *For every task* l.65-71; §2.3 `order_return()` l.192-194, `notify_damaged()` l.195-197 (a hit on any wired mate); §2.7 `add_member` l.335 (every wired live member, own position) and `tick` step (1) l.340 (`_leashed_last`, orders only on entry, `_leashed_last` written after the orders); §4.2 row 5 l.699-700 (unit: no re-leash inside the leash over 60 ticks); §4.5 row 13 l.771-776 (pair at 0.7 / 0.9 × L, group answer at 0.6, 0.8 boundary, edge); risk 3 l.934-936; DECISIONS leash paragraph; t2 description and AC 4; t5 description and AC 3. |
+| m1 | resolved | §2.7 `reach` l.333; §2.12 l.548-554 (dwell against `reach` + 1200, explicitly not the leash); §4.9 row 1 l.876-880 (sniper ambush at reach + 1300 = 2150, inside its ≥ 3425 leash); §8 l.1009; DECISIONS; t9 description and AC 1. |
+| m2 | resolved | §4.8 row 10 l.859-863 (`max(3425, farthest placed non-bespoke point + 800)`, 3825–4175; 4175 left to row 6's analytic call); t8 AC 3. Rechecked: with the sniper exactly behind, 1625 + 1400 + 800 = 3825, and 4175 with the × 1.25 jitter collinear. |
+| m3 | resolved | *For every task* l.59-61; §2.1 table l.117 and l.124-127; §2.8 l.390-393 (the "0 / 0 / 0" is the definition's own numbers); §2.9 l.429-435; §4.6 row 1 ("RETURNING within 1 s", never SEARCHING / LEASHED) and row 7 (zero tether and not wired for the ambient Carrier's child and a fortress escort; a synthetic AMBIENT carrier with 3600 / 2.0 / 5.0 standing in for the convoy); DECISIONS; t5, t6. One summary line still overclaims (R4-1). |
+| m4 | resolved | §4.10 row 2 l.896-897 (699 → FLEE, 701 → IDLE); t10 AC 1. |
+| m5 | resolved | §4.8 row 11 l.866-868 inlines `before + velocity * DT` and forbids `_fresh_idle_delta()`; §4.6 l.799-800 says the same; t8 `planSections` now include 4.6, and t8 AC 4 restates it. Verified against `test_fighter.gd:57` and `test_heavy_gunship.gd:1141`. |
+| m6 | resolved | §2.10 l.468-471 (0°, ±45°, ±90°, ±135°, 180°; one rng draw per ± pair); §4.7 row 11 l.827-830 plus a reported fallback share; t7 description and AC 1; DECISIONS. A geometry check confirms the row can be built: one other anchor 2000 px ahead blocks the whole ±20° / × 1.25 cone (≤ 836 px away) and leaves ±45° at 1400 px clear (1414 px). |
+| m7 | resolved | §2.3 l.200-203; §2.7 `tick` step (1); §4.5 row 4 l.751-752 (a fighter + Carrier stub leaves the Carrier's `hold_home` false); t5 description and AC 2. |
+
+Earlier rounds: no regression. t8 still depends on [t5, t6, t7], t10 on [t4] and t11 on [t9, t10]. Round 1's M3 / M5 / M8 / M9 and round 2's N1–N7 rows are
+unchanged.
+
+## New findings
+
+**R4-1 (minor): the owner summary and t6's title say carrier launches and boss escorts "are cleaned up with their encounter", but no hub encounter is
+ever cleaned (owner summary l.13; tasks.json t6 title; against §2.12 l.557 and §2.9 l.434-435).**
+- The hub's Carrier, Space Fortress and Dreadnought encounters are AMBIENT, and AMBIENT encounters are never cleaned up. Only a dynamic convoy's
+  children are ever freed by cleanup.
+- A fortress escort dies with the boss's escort container, not with the encounter.
+- The owner has twice sent the plan back without notes, so a summary that promises more than the design delivers is worth fixing.
+- **Fix.** Reword both to: "they go home when they lose you; a dynamic convoy's launches are cleaned up with it". t14 must not copy the old wording
+  into the docs.
+- **Tasks:** t6 (title), t14.
+
+**R4-2 (minor): §4.5 row 13 is under-specified in three places (l.771-776; t5 AC 3).**
+- **State names are mixed.** "REENGAGE or COMBAT" combines a `Lifecycle` value with a `State` value. `lifecycle()` reports VISIBLE / FAR, never
+  COMBAT. Assert either `lifecycle()` ∈ {REENGAGE, VISIBLE, FAR} or `update()` ∈ {NOTICING, COMBAT}.
+- **The player's position is not given.** If the player is outside A's `lose_radius`, or inside the 1000 px no-search disc (where there is no grace),
+  A can drop to RETURNING within the 60 ticks for reasons unrelated to B-R3. Fix: park the player inside A's `lose_radius` and outside the disc.
+- **The `order_return()` spy is awkward to build.** `anchor_idle` is built inside the brain's `_start()` on its first tick, so a spy has to replace a
+  live helper. The same property can be asserted from observable state:
+  - Re-engage B by a hit while A is still LEASHED.
+  - Tick 60 times.
+  - B must never be LEASHED again unless it crosses L itself.
+  - Keep the spy only if an `AnchorIdle` subclass can be injected cleanly.
+- **Tasks:** t5.
+
+**R4-3 (minor): a member held home (`hold_home`) and under fire still does not answer until a leashed mate is within 0.75 × leash (§2.3 l.203; §2.7
+l.340).**
+- **Why it stays IDLE.** IDLE ignores `notify_damaged()`, and `hold_home` blocks perceive and `force_notice()`. The group answer reaches a LEASHED mate
+  only inside its own 0.75 × leash.
+- **How long the gap lasts.** From the moment the mate crosses the leash until it is back inside 0.75 × leash. That is 450–750 px for an ambient leash
+  (1800–3000) and about 690–1045 px for a dynamic one: roughly 1.5–3.5 s at return speed. It then closes in a single tick through step (1) → step (2).
+- **This is the bounded remnant of B-R3,** not a defect.
+- **Fix.** Record it in risk 3 and DECISIONS. Optionally pin it with a §4.5 row: the home member is shot while its mate is at 0.9 × L and stays IDLE;
+  the first hit after the mate passes 0.75 × L lifts both in the same tick.
+- **Tasks:** t5, t14.
+
+**R4-4 (minor): t9's `planSections` (`2.7`, `2.9`, `2.12`, `4.9`) omit §2.11 (tasks.json t9).**
+- §4.9 row 1 spawns a `sniper_ambush` through `spawn_at()` and uses its ≥ 3425 leash. §2.12 / row 2 "release the budget" of §2.11's caps.
+- All of that code exists once t8 lands, so this is the same situation as round 2's t11 / §2.13 note.
+- **Fix.** Add "2.11" to t9's `planSections`, or add a one-line pointer in its description.
+- **Tasks:** t9.
+
+**R4-5 (minor, wording): the Salvage Drone's warp-out is a non-death removal that §2.12 and DECISIONS do not except (§2.12 l.546; DECISIONS
+"Encounter ownership" paragraph; §2.13 l.586 and l.590-591).**
+- §2.12 says the dwell cleanup is "the **only** non-death removal path for an Open Space enemy". DECISIONS adds "nothing is ever freed by camera,
+  screen or distance".
+- But the Salvage Drone frees itself on GONE: after its escape telegraph, or after `idle_life` once it is beyond 1200 px of the player.
+- That behaviour is the spec's own mechanic (IDEAS §2: a reward object that "escapes") and is correct. The t13 sweep does not trip on it (it looks for
+  camera tokens, not distance).
+- The problem is the sentence. A later phase reading "the only removal path" literally will be misled.
+- **Fix.** In the as-built docs, add: "except the Salvage Drone's own warp-out (a reward object, never in view when idle)".
+- **Tasks:** t14 (and t11 if it touches the §2.12 wording).
+
+## Task decomposition check
+
+- **Headings.** Every `planSections` entry matches a heading (`grep -n '^#' 3-plan.md`: Summary, For every task, 1, 2.1–2.18, 3, 4.1–4.13, 5–9). t8
+  now has 4.6 (m5). The only gap is R4-4 (t9 lacks 2.11), which a pointer covers.
+- **Dependencies.**
+  - The order is t1 → t2 → t3 → t5 (+ t4) → t6 → t8 (+ t7) → t9 → t11 (+ t10) / t13 → t14, with t4 → t10 → t12.
+  - `encounter_director.gd` is edited serially: t5 → t6 → t8 → t9 → t11. `test_encounter_dynamic.gd` is t8's and then t11's.
+  - t10 runs in parallel with t5–t9 and shares no file with them. It touches the roster gates and `test_base_enemy.gd`; t4 created
+    `test_threat_cost.gd`'s salvage allowlist ahead of it.
+  - The B-R3 fix lands in t5 (`Encounter.tick`, the damage handler) with t2's `AnchorIdle` contract. It needs no new edge.
+- **Complexity and effort.**
+  - t5 is large, with no effort set, and absorbs row 13 within its 1.5 s allotment. That is reasonable: the edge trigger is about 10 lines plus one
+    row.
+  - t8 is medium / xhigh and still at the top of medium, unchanged since round 3.
+  - The other complexities are unchanged and reasonable. The tasks carry no `model` field, consistent with earlier epics' `tasks.json`.
+- **Gate time.** The allotments are unchanged at 10.0 s, about 232.3 s projected, under the 237 s line. The per-task escalation rule covers an
+  overrun.
+- **Owner-facing consistency.**
+  - Apart from R4-1, the summary matches the design. The "Left out" list matches §2.17 / §6.
+  - The scope has not grown: the group answer is still `notify_damaged()`. §2.17 keeps `ALLY_DAMAGED` and other squad messages for Ph14, and DECISIONS
+    records the group answer so Ph14 builds on it rather than duplicating it.
