@@ -4815,9 +4815,9 @@ Epic `cmug256tc003lm52wbdoxucrr`; dossier `docs/epics-done/cmug256tc003lm52wbdox
 - **Ph18 / Ph19:** enemy beams and rings do not damage parts, wrecks do not block LOS, no capital wreck (`wreck_chance` 0), the chunk is visual only, EMP does not drop the bubble.
 - **Follow-ups:** a permanent `SquadController` row for a member joined outside the tree then freed (t1); `ListSmoke`, `EmergencyLights` and the 16 × 16 chunk art were judged on stills, never in motion.
 
-## Phase 13 - Enemy rework, phase 13: Open Space EncounterDirector and encounter-owned enemy lifecycle (2026-12-02)
+## Phase 13 - Enemy rework, phase 13: Open Space EncounterDirector and encounter-owned enemy lifecycle (2026-12-04)
 
-Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 2, answering the CHANGES_REQUESTED review in `4-review.md`), research in `1-context.md` / `2-research.md` (scope check S1–S18) in the same directory, tasks t1–t14 in
+Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 3, answering both CHANGES_REQUESTED rounds in `4-review.md` and the owner's), research in `1-context.md` / `2-research.md` (scope check S1–S18) in the same directory, tasks t1–t14 in
 `tasks.json`. These are *planned* decisions; check this phase's *as built* section, once written, before relying on them.
 
 ### Changes to earlier decisions
@@ -4835,19 +4835,24 @@ Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 2, answering th
   would break `BulletPool`'s grandparent container). **The director's cleanup is the only non-death removal of an Open Space enemy**; nothing is ever freed by camera,
   screen or distance (gated by `test_open_space_no_camera_despawn.gd`, allowlist exactly `enemy_path_mover.gd`, Assault only).
 - **Definitions are code-built immutable data** (`EncounterDefinition` / `EncounterEntry`, built by the static `EncounterCatalog`): `Kind { AMBIENT, DYNAMIC, EVENT }`
-  (append-only). AMBIENT = the hub's 17 fixed groups (same order, same seeds, never cleaned, non-boss groups respawn 150 s after CLEARED out of reach + view);
+  (append-only). AMBIENT = the hub's 17 fixed groups, 16 encounters (Ram and Support share one; same order, same seeds, never cleaned, non-boss groups respawn 150 s after CLEARED out of reach + view);
   DYNAMIC = the §19 compositions `scout`, `sniper_ambush`, `heavy_patrol`, `convoy`; EVENT = the Salvage Drone. Two rng streams: `patrol_seed` (frame-0 ambient draws,
   append-only as before) and `encounter_seed` (dynamic, respawn, event). **A later ambient group is appended to `hub_ambient()` with the next `order`** and must still
   be listed in `test_sector_hub_patrol.gd::_patrol_groups()` (enforced by a roster-completeness row in `test_encounter_director.gd`).
 - **The lifecycle lives in `AnchorIdle`, opt-in through `EncounterTether`** (`global/enemy_ai/encounter_tether.gd`): `AnchorIdle.Lifecycle { IDLE, NOTICING, VISIBLE, FAR,
   SEARCHING, REENGAGE, RETURNING, LEASHED }` (append-only); `update()` still returns `State` (SEARCHING / LEASHED report RETURNING, REENGAGE reports NOTICING), so no
   brain phase enum changed. API: `apply_tether`, `lifecycle`, `return_point`, `is_searching`, `is_leashed`, `last_known`, `force_combat`, `engage_inbound`,
-  `order_return`, `notify_damaged`. With no tether the machine is today's (pinned by a differential row). **Every brain builds its `AnchorIdle` through
+  `order_return`, `notify_damaged`, `hold_home` (written only by `Encounter`: while any member is LEASHED, members already home stay IDLE and ignore
+  perceive / `force_notice()`, then the group notices together). With no tether the machine is today's (pinned by a differential row). **Every brain builds its `AnchorIdle` through
   `EnemyBrain.new_anchor_idle()`** and a plain-shape brain's RETURNING request is `EnemyBrain.return_home(anchor_idle, patrol_anchor, speed)`; a later family must do the
   same. `EnemyBrain.tether` is set by the director before the first tick and is null everywhere else (Assault never builds `AnchorIdle`, so a tether is inert there).
 - **Leash rules:** actor → encounter anchor beyond the **encounter instance** `leash_radius` → LEASHED. Definition leash = clamp(max non-bespoke member `lose_radius` + 800,
-  1800, 3000); a DYNAMIC / EVENT instance takes `Encounter.leash_for_placement()` = min(max(definition leash, farthest non-bespoke member spawn distance from the anchor
-  + 800), 4500), so no member is leashed on its first tick (the sniper ambush can reach 4175). LEASHED overrides `hold_combat`, never
+  1800, 3000); a DYNAMIC / EVENT instance takes `Encounter.leash_for_placement(def_leash, anchor, points, player_pos, max_lose)` = min(max(definition leash,
+  farthest non-bespoke member spawn distance from the anchor + 800, anchor → player at spawn + the members' largest non-bespoke `lose_radius` + 300), 4500), so
+  no member is leashed on its first tick **nor while fighting round where the player was** (worst: scout 2750, sniper ambush 4175, heavy patrol 3800, convoy
+  3600). **Every DYNAMIC / EVENT anchor is placed 1200–2000 px from the player** (`SpawnPlacement.find(..., max_from_player)`,
+  `PlacementContext.anchor_max_player_distance`); a later definition must keep its fight inside that geometry or its leash hits the cap. A player who boosts
+  away from an inbound encounter drags it past its leash and it goes home (intended; no re-anchor on contact). LEASHED overrides `hold_combat`, never
   interrupting a committed attack (brains still enter RETURNING only when not bursting / charging); the encounter leashes all its members as a unit (`order_return()`);
   re-engage on damage only within 0.75 × leash, wired by `Encounter` only for tethers with a leash or a search, on a `Health.amount_changed` decrease (modular-part hits
   count), with `anchor_idle` resolved at signal time; a leashed member keeps its damage. `force_notice()` from SEARCHING enters REENGAGE. **Tethers are per member, built
@@ -4860,7 +4865,9 @@ Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 2, answering th
   (ambient, `try_spawn`, respawn, event) runs inside it. Adopted `start_engaged` swarm / fighter / gatling children build an `AnchorIdle` in COMBAT
   (`force_combat()`) when tethered.
 - **Semantic placement** is `SpawnPlacement` (pure, `PlacementContext`): `RelativeTo { PLAYER_AHEAD, PLAYER_BEHIND, PLAYER_LEFT, PLAYER_RIGHT, ABOVE, BELOW, ANCHOR,
-  OUTSIDE_VIEW, OBJECTIVE }` (append-only); ahead = velocity at ≥ 60 px/s else facing; ABOVE / BELOW are world up / down; view floor 1200 px in every mode (**a deliberate deviation from IDEAS §32's own
+  OUTSIDE_VIEW, OBJECTIVE }` (append-only); ahead = velocity at ≥ 60 px/s else facing; ANCHOR / OBJECTIVE place on the bearing from their centre toward the
+  player; member placement reach = `EncounterCatalog.reach_of(scene)` = config `idle_radius` + `perceive_radius` (a later family names its fields so);
+  `EncounterDirector.spawn_at(def, anchor)` is the budget-free spawn step (and test seam) under `try_spawn()`; ABOVE / BELOW are world up / down; view floor 1200 px in every mode (**a deliberate deviation from IDEAS §32's own
   examples, flank 500 / rear 1000 px, which would spawn in view**); sector disc
   6000 round the hub origin; interactables cleared by reach; OBJECTIVE = nodes in group `encounter_objective` (`EncounterObjective`, one at the derelict site, the group authored in `sector_hub.tscn`), used only within 2500 px
   of the player, else PLAYER_AHEAD; `other_anchors` = every active encounter anchor, ambient included.
@@ -4870,7 +4877,8 @@ Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 2, answering th
   budget: 48 owned members, 2 dynamic encounters, 12 dynamic members, per-scene type caps. `EncounterDirector.try_spawn()` returns `SpawnResult { SPAWNED, NO_PLAYER,
   PACING, SAFE_ZONE, CONCURRENCY, LIVE_CAP, TYPE_CAP, THREAT, NO_PLACEMENT }` (append-only).
 - **Salvage Drone** (`assault/scenes/enemies/salvage_drone/`, `SalvageDrone extends BaseEnemy`): Open Space world event, never combat (`counts_toward_wave_clear` false,
-  `threat_cost` 0, no `ContactHitBox`), pays 1–2 `PickupBase` scenes with an empty `persistent_id` into the director's `reward_parent`; the Assault Bonus Drone is
+  `threat_cost` 0, no `ContactHitBox`, a scene-authored `ContactProfile` NONE listed in `test_base_enemy.gd::_AUTHORED_CONTACT_MODES`, config `idle_radius` 80 /
+  `perceive_radius` 700 so its placement reach is 780), pays 1–2 `PickupBase` scenes with an empty `persistent_id` into the director's `reward_parent`; the Assault Bonus Drone is
   unchanged and stays the Assault reward.
 
 ### Deliberately not built / deferred
