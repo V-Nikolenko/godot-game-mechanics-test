@@ -65,7 +65,7 @@ func test_the_allowlist_file_still_needs_its_entry() -> void:
 	assert_false(_hits(FileAccess.get_file_as_string(ALLOWED[0])).is_empty(), "an unused allowlist entry is dropped")
 
 
-## A director with dynamic encounters and the Salvage event enabled, ticked 250 s of game time (50 ticks of 5 s) (past the 45 s first dynamic attempt and the
+## A director with dynamic encounters and the Salvage event enabled, ticked 250 s of game time (100 ticks of 2.5 s) (past the 45 s first dynamic attempt and the
 ## 200 s Salvage ceiling) with the player 3000 px from the origin (outside the safe radius). Each tick one orphan launched by a ship already
 ## in the container is announced, which the director adopts whenever that ship belongs to an encounter. Returns the director, the
 ## container and the number of orphans adopted.
@@ -77,31 +77,40 @@ func _run(h: RefCounted, stop_when_adopted: bool = false) -> Dictionary:
 	var director := EncounterDirector.new()
 	director.manual_tick = true
 	director.dynamic_enabled = true
+	director.dynamic_defs = [EncounterCatalog.hub_dynamic()[0]]  # the cheapest roll: the scout (three small drones)
 	h.root.add_child(director)
 	director.setup(container, h.root, Vector2(100000.0, 0.0))
 	h.player.global_position = Vector2(100000.0 + 3000.0, 0.0)
+	var stray_launcher := Node2D.new()
+	stray_launcher.set_meta(&"stray", true)
+	container.add_child(stray_launcher)
 	var adopted := 0
-	for i in 50:
-		director.tick(5.0)
+	var emitted := 0
+	for i in 100:
+		director.tick(2.5)
+		# One orphan per tick; its launcher is a spawned ship when there is one (Open Space adopts it), else the stray.
+		var launcher: Node = stray_launcher
 		for ship: Node in container.get_children():
-			if ship.has_meta(&"stray"):
-				continue
-			var orphan := Node2D.new()
-			orphan.set_meta(&"stray", true)
-			orphan.set_meta(EncounterDirector.LAUNCHED_BY_META, ship)
-			container.add_child(orphan)
-			EventBus.enemy_spawned_orphan.emit(orphan)
-			if director.encounter_of(orphan) != null:
-				adopted += 1
-			break
+			if not ship.has_meta(&"stray"):
+				launcher = ship
+				break
+		var orphan := Node2D.new()
+		orphan.set_meta(&"stray", true)
+		orphan.set_meta(EncounterDirector.LAUNCHED_BY_META, launcher)
+		container.add_child(orphan)
+		EventBus.enemy_spawned_orphan.emit(orphan)
+		emitted += 1
+		if director.encounter_of(orphan) != null:
+			adopted += 1
 		if stop_when_adopted and adopted > 0:
 			break
-	return {"director": director, "container": container, "adopted": adopted}
+	return {"director": director, "container": container, "adopted": adopted, "emitted": emitted}
 
 
 func test_the_open_space_control_spawns_and_adopts() -> void:
 	var r := _run(HARNESS.open_space(), true)
 	assert_gt(r.director.encounters().size(), 0, "the same ticks do spawn in Open Space")
+	assert_gt(r.emitted, 0, "orphans were announced")
 	assert_gt(r.adopted, 0, "and the same kind of orphan is adopted")
 
 
@@ -110,7 +119,9 @@ func test_a_director_is_inert_in_assault() -> void:
 	assert_eq(r.director.encounters().size(), 0, "nothing spawned")
 	assert_eq(r.director.owned_count(), 0, "nothing owned")
 	assert_eq(r.adopted, 0, "no orphan is adopted")
-	assert_eq(r.container.get_child_count(), 0, "the container stays empty")
+	assert_gt(r.emitted, 0, "orphans were announced meanwhile")
+	for ship: Node in r.container.get_children():
+		assert_true(ship.has_meta(&"stray"), "only the test's own nodes are in the container")
 
 
 func test_a_tethered_brain_builds_no_anchor_idle_in_assault() -> void:
