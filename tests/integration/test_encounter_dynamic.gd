@@ -1030,3 +1030,241 @@ func test_a_scout_fighting_a_stationary_player_1750_px_away_is_never_leashed() -
 
 func test_a_heavy_patrol_fighting_a_stationary_player_2000_px_away_is_never_leashed() -> void:
 	await _fight(&"heavy_patrol", 2000.0, 2300.0)
+
+
+# ── Salvage event (Phase 13 t11, §2.14, §4.11) ───────────────────────────────────────────────────
+
+const SALVAGE_SCENE := "res://assault/scenes/enemies/salvage_drone/salvage_drone.tscn"
+
+
+## A dynamic roll that finds nothing (one definition of weight 0), so a clock row sees only the event.
+func _no_dynamic(w: Dictionary) -> void:
+	var zero := EncounterCatalog.hub_dynamic()[0]
+	zero.weight = 0.0
+	var only: Array[EncounterDefinition] = [zero]
+	w.director.dynamic_defs = only
+
+
+func _live_events(w: Dictionary) -> Array[Encounter]:
+	var out: Array[Encounter] = []
+	for enc: Encounter in w.director.encounters():
+		if enc.definition.kind == EncounterDefinition.Kind.EVENT:
+			out.append(enc)
+	return out
+
+
+func _drone_of(enc: Encounter) -> Node2D:
+	var members := enc.live_members()
+	return members[0] if not members.is_empty() else null
+
+
+func test_the_salvage_definition_is_an_event_with_no_threat_leash_or_search() -> void:
+	var def := EncounterCatalog.salvage_event()
+	assert_eq(def.kind, EncounterDefinition.Kind.EVENT)
+	assert_eq(def.anchor_rule, SpawnPlacement.RelativeTo.PLAYER_AHEAD)
+	assert_eq(def.anchor_distance, 1250.0)
+	assert_eq(def.member_count(), 1)
+	assert_eq(def.threat(), 0, "a reward, never budgeted")
+	assert_eq(def.leash_radius, 0.0)
+	assert_eq(def.search_seconds, 0.0)
+	assert_false(def.engage_on_spawn)
+	assert_eq(def.entries[0].scene.resource_path, SALVAGE_SCENE)
+
+
+func test_the_event_spawns_one_drone_1250_px_ahead_after_the_rolled_interval() -> void:
+	var w := _world(5, true)
+	_no_dynamic(w)
+	var wait: float = w.director.seconds_until_salvage()
+	assert_gte(wait, 120.0)
+	assert_lte(wait, 200.0)
+	for i in int(wait) - 1:
+		w.director.tick(1.0)
+	assert_eq(_live_events(w).size(), 0, "not before the interval")
+	w.director.tick(2.0)
+	var events := _live_events(w)
+	assert_eq(events.size(), 1, "one event at the interval")
+	var drone := _drone_of(events[0])
+	assert_not_null(drone)
+	assert_eq(drone.scene_file_path, SALVAGE_SCENE)
+	assert_eq(events[0].anchor, PLAYER_POS + AHEAD * 1250.0, "PLAYER_AHEAD 1250 of the moving player")
+	assert_eq(drone.global_position, events[0].anchor, "ANCHOR 0")
+	assert_gte(drone.global_position.distance_to(PLAYER_POS), 1200.0, "outside the view")
+	var next: float = w.director.seconds_until_salvage()
+	assert_gte(next, 120.0)
+	assert_lte(next, 200.0)
+	_quiet_all(w)
+
+
+func test_the_event_interval_takes_both_ends_of_120_to_200_s() -> void:
+	var lo := INF
+	var hi := -INF
+	for i in 24:
+		var w := _world(3000 + i)
+		var wait: float = w.director.seconds_until_salvage()
+		lo = minf(lo, wait)
+		hi = maxf(hi, wait)
+		_free_world(w)
+	assert_gte(lo, 120.0)
+	assert_lte(hi, 200.0)
+	assert_lt(lo, 140.0, "the draws spread over the interval (low end %.1f)" % lo)
+	assert_gt(hi, 180.0, "the draws spread over the interval (high end %.1f)" % hi)
+
+
+func test_the_event_is_never_spawned_while_an_encounter_is_engaged() -> void:
+	var w := _world(5)
+	var enc := _ambient(w, PLAYER_POS + Vector2(0.0, 600.0))
+	var stubs := _add_stubs(w, enc, 1)
+	w.director.tick(0.0)
+	assert_true(enc.engaged(), "a stub within 1500 px of the player is engaged")
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.PACING)
+	assert_eq(_live_events(w).size(), 0)
+	stubs[0].position = PLAYER_POS + Vector2(0.0, 9000.0)
+	w.director.tick(0.0)
+	assert_false(enc.engaged())
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED)
+	_quiet_all(w)
+
+
+func test_the_event_is_never_spawned_inside_the_safe_radius_or_beyond_the_sector() -> void:
+	var w := _world(5, false, Vector2(1999.0, 0.0))
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SAFE_ZONE, "1999 px")
+	w.h.player.global_position = Vector2(6001.0, 0.0)
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SAFE_ZONE, "6001 px")
+	assert_eq(_live_events(w).size(), 0)
+	w.h.player.global_position = Vector2(2001.0, 0.0)
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED, "2001 px")
+	_quiet_all(w)
+
+
+func test_at_most_one_event_is_live() -> void:
+	var w := _world(5)
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED)
+	_quiet_all(w)
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.CONCURRENCY)
+	assert_eq(_live_events(w).size(), 1)
+
+
+func test_a_refused_event_retries_10_s_later() -> void:
+	var w := _world(5, true, Vector2(1000.0, 0.0))
+	_no_dynamic(w)
+	for i in int(w.director.seconds_until_salvage()) + 1:
+		w.director.tick(1.0)
+	assert_eq(_live_events(w).size(), 0, "SAFE_ZONE at the interval")
+	assert_almost_eq(w.director.seconds_until_salvage(), 10.0, 0.001)
+	w.h.player.global_position = PLAYER_POS
+	for i in 9:
+		w.director.tick(1.0)
+	assert_eq(_live_events(w).size(), 0, "not before the retry")
+	w.director.tick(1.0)
+	assert_eq(_live_events(w).size(), 1, "10 s after the refusal")
+	_quiet_all(w)
+
+
+func test_the_event_counts_toward_the_owned_cap() -> void:
+	var w := _world(5)
+	w.director.max_owned_members = 0
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.LIVE_CAP)
+	w.director.max_owned_members = 1
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED)
+	assert_eq(w.director.owned_count(), 1)
+	_quiet_all(w)
+
+
+func test_the_event_adds_no_threat_and_blocks_no_dynamic_spawn() -> void:
+	var w := _world(5)
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED)
+	_quiet_all(w)
+	w.director.tick(0.0)
+	assert_eq(w.director.engaged_threat(), 0)
+	assert_eq(w.director.dynamic_threat_not_engaged(), 0)
+	assert_eq(w.director.dynamic_member_count(), 0, "not a dynamic member")
+	assert_eq(w.director.try_spawn(_defs[&"scout"]), EncounterDirector.SpawnResult.SPAWNED, "a first dynamic encounter")
+	assert_eq(w.director.try_spawn(_defs[&"scout"]), EncounterDirector.SpawnResult.SPAWNED, "a second: the event holds no slot")
+	assert_eq(w.director.try_spawn(_defs[&"scout"]), EncounterDirector.SpawnResult.CONCURRENCY, "the cap is the dynamic one")
+	_quiet_all(w)
+
+
+func test_the_event_is_never_engaged_even_beside_the_player_and_never_cleared() -> void:
+	var w := _world(5)
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED)
+	_quiet_all(w)
+	var enc := _live_events(w)[0]
+	_drone_of(enc).global_position = PLAYER_POS + Vector2(100.0, 0.0)
+	w.director.tick(0.0)
+	assert_false(enc.engaged())
+	assert_eq(w.director.engaged_threat(), 0)
+	assert_ne(enc.status, Encounter.Status.CLEARED)
+	assert_eq(enc.combat_alive(), 0, "never counted as combat")
+
+
+func test_the_event_ends_when_its_drone_is_gone_and_never_clears() -> void:
+	var w := _world(5, true)
+	_no_dynamic(w)
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED)
+	_quiet_all(w)
+	var enc := _live_events(w)[0]
+	var dynamic_clock: float = w.director.seconds_until_dynamic()
+	_drone_of(enc).queue_free()
+	w.director.tick(0.0)
+	assert_eq(enc.status, Encounter.Status.ENDED)
+	assert_eq(_live_events(w).size(), 0, "dropped from the active list")
+	assert_almost_eq(w.director.seconds_until_dynamic(), dynamic_clock, 0.001, "an ended event relaxes no pacing clock")
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED, "the next event may come")
+	_quiet_all(w)
+
+
+func test_an_unnoticed_event_is_cleaned_after_its_life_and_a_10_s_dwell() -> void:
+	var w := _world(5)
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED)
+	_quiet_all(w)
+	var enc := _live_events(w)[0]
+	var drone := _drone_of(enc)
+	w.h.player.global_position = enc.anchor + Vector2(2500.0, 0.0)
+	for i in 98:
+		w.director.tick(1.0)
+	assert_eq(enc.status, Encounter.Status.ACTIVE, "90 s of life + 8 s of dwell")
+	assert_false(drone.is_queued_for_deletion())
+	w.director.tick(1.0)
+	assert_eq(enc.status, Encounter.Status.CLEANED, "90 s of life + 10 s of dwell")
+	assert_true(drone.is_queued_for_deletion())
+	assert_eq(_live_events(w).size(), 0)
+
+
+func test_an_event_with_the_player_still_near_is_never_cleaned() -> void:
+	var w := _world(5)
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED)
+	_quiet_all(w)
+	var enc := _live_events(w)[0]
+	w.h.player.global_position = enc.anchor + Vector2(1900.0, 0.0)
+	for i in 200:
+		w.director.tick(1.0)
+	assert_eq(enc.status, Encounter.Status.ACTIVE, "inside reach 780 + 1200")
+
+
+func test_the_drone_pays_into_the_hub_and_the_event_reaches_780() -> void:
+	var w := _world(5)
+	assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED)
+	_quiet_all(w)
+	var drone := _drone_of(_live_events(w)[0])
+	assert_eq(drone.get("reward_parent"), w.h.root, "reward_parent is the hub")
+	var scene := load(SALVAGE_SCENE) as PackedScene
+	assert_eq(EncounterCatalog.reach_of(scene), 780.0, "idle_radius 80 + perceive_radius 700")
+	assert_eq(EncounterCatalog.salvage_event().reach(), 780.0)
+	assert_eq(_live_events(w)[0].reach, 780.0)
+
+
+func test_the_event_anchor_is_1200_to_2000_px_from_the_player_and_clear_of_interactables_by_780() -> void:
+	for s in 12:
+		var w := _world(40 + s)
+		# The exact point (1250 px ahead) lies 700 px from this interactable: inside the 780 reach, so the placement must jitter.
+		var thing := PLAYER_POS + AHEAD * 1250.0 + Vector2(0.0, 700.0)
+		var things: Array[Vector2] = [thing]
+		w.director.interactables = things
+		assert_eq(w.director.try_spawn_event(), EncounterDirector.SpawnResult.SPAWNED, "seed %d" % s)
+		var enc := _live_events(w)[0]
+		var from_player := enc.anchor.distance_to(PLAYER_POS)
+		assert_gte(from_player, 1200.0, "seed %d" % s)
+		assert_lte(from_player, 2000.0, "seed %d" % s)
+		assert_gte(enc.anchor.distance_to(thing), 780.0, "seed %d: the placement reach is 780" % s)
+		_quiet_all(w)
+		_free_world(w)

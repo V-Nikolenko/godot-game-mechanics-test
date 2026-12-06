@@ -27,6 +27,7 @@ const HEAVY_GUNSHIP := "res://assault/scenes/enemies/heavy_gunship/heavy_gunship
 const CARRIER := "res://assault/scenes/enemies/carrier/carrier.tscn"
 const SPACE_FORTRESS := "res://assault/scenes/enemies/space_fortress/space_fortress.tscn"
 const DREADNOUGHT := "res://assault/scenes/enemies/dreadnought/dreadnought.tscn"
+const SALVAGE_DRONE := "res://assault/scenes/enemies/salvage_drone/salvage_drone.tscn"
 
 ## Families that keep their own return / leash rules in **every** encounter: `tether_for()` gives them an all-default tether.
 const BESPOKE_SCENES: PackedStringArray = [CARRIER, SPACE_FORTRESS, DREADNOUGHT, TWIN_LASER_DRONE, TWIN_LASER_PAIR_SPAWN]
@@ -46,6 +47,9 @@ const REENGAGE_NOTICE_FACTOR := 0.5
 ## No member tracks or searches inside this disc round the director's origin (the hub centre).
 const NO_SEARCH_RADIUS := 1000.0
 const AMBIENT_RESPAWN_SECONDS := 150.0
+## The Salvage event's anchor lies this far ahead of the player (spread 40 degrees, so at most 1562 px: inside the 2000 px bound).
+const SALVAGE_ANCHOR_DISTANCE := 1250.0
+const SALVAGE_ANCHOR_SPREAD_DEG := 40.0
 ## The convoy's anchor jitters over 160 degrees round the objective (§2.11); a member round its anchor over the full circle.
 const CONVOY_ANCHOR_SPREAD_DEG := 160.0
 const ANCHOR_ENTRY_SPREAD_DEG := 360.0
@@ -198,6 +202,20 @@ static func hub_dynamic() -> Array[EncounterDefinition]:
 		_placed(SWARM_DRONE, 2, &"swarm", round_anchor, 160.0),
 	]))
 	return defs
+
+
+## The Salvage / Emergency Cache event (§2.14): one drone on its anchor, 1250 px ahead of the player. Kind EVENT: it never
+## holds a threat (the drone's `threat_cost` is 0), never counts toward combat clearance and takes no leash, grace or search, so
+## `leash_for_placement()` leaves it at 0. Its placement reach is the drone's `idle_radius` + `perceive_radius` (780).
+static func salvage_event() -> EncounterDefinition:
+	var def := EncounterDefinition.new()
+	def.id = &"salvage"
+	def.kind = EncounterDefinition.Kind.EVENT
+	def.anchor_rule = SpawnPlacement.RelativeTo.PLAYER_AHEAD
+	def.anchor_distance = SALVAGE_ANCHOR_DISTANCE
+	def.anchor_spread_deg = SALVAGE_ANCHOR_SPREAD_DEG
+	def.entries.append(_placed(SALVAGE_DRONE, 1, &"", SpawnPlacement.RelativeTo.ANCHOR, 0.0))
+	return def
 
 
 ## An AMBIENT definition with the §2.8 rule: the leash from `leash_for()`, grace 2.0, search 5.0 and a 150 s respawn, or

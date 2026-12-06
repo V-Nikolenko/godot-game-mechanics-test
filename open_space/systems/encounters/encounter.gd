@@ -56,6 +56,8 @@ var _had_combat: bool = false
 ## Seconds the cleanup dwell has run (`tick_dwell()`), and seconds this encounter has been CLEARED (the ambient respawn clock).
 var dwell: float = 0.0
 var cleared_seconds: float = 0.0
+## Seconds this encounter has been ticked (an EVENT's `event_life`).
+var age: float = 0.0
 var _player_seen: bool = false
 var _player_pos: Vector2 = Vector2.ZERO
 
@@ -145,6 +147,9 @@ func combat_alive() -> int:
 ## Any live member noticing, fighting or searching; a member with no `AnchorIdle` counts while within
 ## `ENGAGED_NO_IDLE_RANGE` of the player last seen by `tick()` (never before the first tick).
 func engaged() -> bool:
+	# An EVENT (the Salvage Drone) is a reward, never a fight: it is never engaged.
+	if definition != null and definition.kind == EncounterDefinition.Kind.EVENT:
+		return false
 	for m: Node2D in live_members():
 		var idle := _idle_of(m)
 		if idle != null:
@@ -173,6 +178,7 @@ func tick(delta: float, player: TargetInfo) -> void:
 	_tick_unit_leash(live)
 	_tick_unit_reengage(live)
 	_tick_status(live)
+	age += delta
 	if status == Status.CLEARED:
 		cleared_seconds += delta
 

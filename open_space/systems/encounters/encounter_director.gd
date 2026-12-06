@@ -37,6 +37,9 @@ const DYNAMIC_INTERVAL_MIN := 90.0
 const DYNAMIC_INTERVAL_MAX := 150.0
 const RETRY_SECONDS := 5.0
 const RELAX_SECONDS := 40.0
+const SALVAGE_INTERVAL_MIN := 120.0
+const SALVAGE_INTERVAL_MAX := 200.0
+const SALVAGE_RETRY_SECONDS := 10.0
 
 ## Tests tick it by hand.
 @export var manual_tick: bool = false
@@ -61,6 +64,11 @@ const RELAX_SECONDS := 40.0
 ## The view floor: the dwell needs the player this far beyond the encounter's reach and every member this far from the player.
 @export var view_floor: float = 1200.0
 
+@export_group("Salvage event")
+## An EVENT encounter older than this becomes eligible for the cleanup dwell (an unnoticed drone), which then needs `event_cleanup_seconds`.
+@export var event_life: float = 90.0
+@export var event_cleanup_seconds: float = 10.0
+
 ## The hub centre: every member's no-search disc is centred here.
 var origin: Vector2 = Vector2.ZERO
 ## Every MissionTrigger, PickupBase and the player spawn point of `reward_parent`, read once by `setup()`: a placement keeps
@@ -82,6 +90,11 @@ var _retry_def: EncounterDefinition = null
 var _relaxed: Dictionary = {}
 ## An encounter turned CLEARED since the pacing clock last ran.
 var _cleared_pending: bool = false
+## The Salvage event's own stream (never the dynamic one: its draws must not move a dynamic seed) and clock.
+var _event_rng := RandomNumberGenerator.new()
+var _salvage_clock: float = SALVAGE_INTERVAL_MAX
+## The definition the event clock spawns; `EncounterCatalog.salvage_event()` until a caller sets its own.
+var salvage_def: EncounterDefinition = null
 
 
 func setup(container: Node2D, reward_parent: Node2D, p_origin: Vector2 = Vector2.ZERO) -> void:
@@ -93,6 +106,11 @@ func setup(container: Node2D, reward_parent: Node2D, p_origin: Vector2 = Vector2
 		_rng.seed = encounter_seed
 	else:
 		_rng.randomize()
+	if encounter_seed != 0:
+		_event_rng.seed = encounter_seed ^ 0x5A17A6E
+	else:
+		_event_rng.randomize()
+	_salvage_clock = _event_rng.randf_range(SALVAGE_INTERVAL_MIN, SALVAGE_INTERVAL_MAX)
 	if not EventBus.enemy_spawned_orphan.is_connected(_on_orphan):
 		EventBus.enemy_spawned_orphan.connect(_on_orphan)
 	if not EventBus.boss_escort_spawned.is_connected(_on_escort):
@@ -146,6 +164,7 @@ func tick(delta: float) -> void:
 		enc.tick(delta, player)
 	_tick_cleanup(delta, player)
 	_tick_pacing(delta)
+	_tick_event(delta)
 
 
 func encounters() -> Array[Encounter]:
@@ -236,11 +255,54 @@ func try_spawn(def: EncounterDefinition) -> int:
 	return SpawnResult.SPAWNED
 
 
+## Spawns the Salvage event (§2.14) if it may: no player -> `NO_PLAYER`; inside `safe_radius` or beyond `sector_radius` ->
+## `SAFE_ZONE`; one already live -> `CONCURRENCY`; any encounter engaged -> `PACING` (the event waits for calm); the owned cap ->
+## `LIVE_CAP`; no anchor 1200-2000 px from the player -> `NO_PLACEMENT`. It ignores the difficulty budget and the dynamic caps (its
+## threat is 0, and it is not a DYNAMIC encounter) and draws from the event stream only.
+func try_spawn_event(def: EncounterDefinition = null) -> int:
+	if def == null:
+		def = salvage_definition()
+	var player := TargetInfo.player(get_tree())
+	if not player.has_target:
+		return SpawnResult.NO_PLAYER
+	var from_origin := player.position.distance_to(origin)
+	if from_origin <= safe_radius or from_origin > sector_radius:
+		return SpawnResult.SAFE_ZONE
+	if not _live_events().is_empty():
+		return SpawnResult.CONCURRENCY
+	for enc: Encounter in _encounters:
+		if enc.engaged():
+			return SpawnResult.PACING
+	if owned_count() + def.member_count() > max_owned_members:
+		return SpawnResult.LIVE_CAP
+	var ctx := _placement_context(player)
+	var found := SpawnPlacement.find(def.anchor_rule, def.anchor_distance, def.anchor_spread_deg, def.reach(), ctx, _event_rng, 8,
+			ctx.anchor_max_player_distance)
+	if not found.ok:
+		return SpawnResult.NO_PLACEMENT
+	spawn_at(def, found.point, _event_rng)
+	return SpawnResult.SPAWNED
+
+
+## The definition the event clock spawns.
+func salvage_definition() -> EncounterDefinition:
+	if salvage_def == null:
+		salvage_def = EncounterCatalog.salvage_event()
+	return salvage_def
+
+
+## Seconds until the next Salvage attempt.
+func seconds_until_salvage() -> float:
+	return _salvage_clock
+
+
 ## Spawns [param def] round [param anchor] with no budget check (`try_spawn()`'s last step, and the seam a test pins a worst-case
 ## anchor through). Every member is placed first; the instance leash then covers every non-bespoke spawn point (+ 800) and the fight
 ## round the player (anchor -> player + the members' largest `lose_radius` + 300); only then are the tethers built and the members
 ## spawned, inside `_with_capture()`. A member whose placement fails takes the anchor itself.
-func spawn_at(def: EncounterDefinition, anchor: Vector2) -> Encounter:
+func spawn_at(def: EncounterDefinition, anchor: Vector2, rng: RandomNumberGenerator = null) -> Encounter:
+	if rng == null:
+		rng = _rng
 	var player := TargetInfo.player(get_tree())
 	var ctx := _placement_context(player)
 	ctx.anchor = anchor
@@ -248,7 +310,7 @@ func spawn_at(def: EncounterDefinition, anchor: Vector2) -> Encounter:
 	var points: Array[Vector2] = []
 	for entry: EncounterEntry in def.entries:
 		for i: int in entry.count:
-			var point := _place_member(entry, ctx)
+			var point := _place_member(entry, ctx, rng)
 			jobs.append([entry, point])
 			if not EncounterCatalog.is_bespoke(entry.scene.resource_path):
 				points.append(point)
@@ -257,7 +319,7 @@ func spawn_at(def: EncounterDefinition, anchor: Vector2) -> Encounter:
 	enc.leash_radius = Encounter.leash_for_placement(def.leash_radius, anchor, points, player_pos,
 			EncounterCatalog.max_lose_of(def.scenes()))
 	_encounters.append(enc)
-	_with_capture(enc, _spawn_placed.bind(enc, jobs))
+	_with_capture(enc, _spawn_placed.bind(enc, jobs, rng))
 	return enc
 
 
@@ -283,11 +345,11 @@ func _placement_context(player: TargetInfo) -> PlacementContext:
 	return ctx
 
 
-func _place_member(entry: EncounterEntry, ctx: PlacementContext) -> Vector2:
+func _place_member(entry: EncounterEntry, ctx: PlacementContext, rng: RandomNumberGenerator) -> Vector2:
 	if entry.relative_to == SpawnPlacement.RelativeTo.ANCHOR and entry.distance <= 0.0:
 		return ctx.anchor
 	var found := SpawnPlacement.find(entry.relative_to, entry.distance, entry.spread_deg, EncounterCatalog.reach_of(entry.scene),
-			ctx, _rng)
+			ctx, rng)
 	return found.point if found.ok else ctx.anchor
 
 
@@ -316,6 +378,16 @@ func _live_dynamic() -> Array[Encounter]:
 	for enc: Encounter in _encounters:
 		if enc.definition != null and enc.definition.kind == EncounterDefinition.Kind.DYNAMIC \
 				and enc.status in [Encounter.Status.ACTIVE, Encounter.Status.CLEARED] and not enc.live_members().is_empty():
+			out.append(enc)
+	return out
+
+
+## EVENT encounters that still hold a ship.
+func _live_events() -> Array[Encounter]:
+	var out: Array[Encounter] = []
+	for enc: Encounter in _encounters:
+		if enc.definition != null and enc.definition.kind == EncounterDefinition.Kind.EVENT \
+				and enc.status == Encounter.Status.ACTIVE and not enc.live_members().is_empty():
 			out.append(enc)
 	return out
 
@@ -354,6 +426,13 @@ func _tick_cleanup(delta: float, player: TargetInfo) -> void:
 				enc.cleanup()
 			if enc.status != Encounter.Status.ACTIVE:
 				_relaxed.erase(enc.get_instance_id())
+				_encounters.erase(enc)
+		elif def.kind == EncounterDefinition.Kind.EVENT:
+			# ENDED already (its drone is gone); an unnoticed one is cleaned once it outlives `event_life` and the dwell runs out.
+			if enc.status == Encounter.Status.ACTIVE and enc.age >= event_life \
+					and enc.tick_dwell(delta, player, view_floor, event_cleanup_seconds):
+				enc.cleanup()
+			if enc.status != Encounter.Status.ACTIVE:
 				_encounters.erase(enc)
 		elif def.kind == EncounterDefinition.Kind.AMBIENT and enc.status == Encounter.Status.CLEARED \
 				and def.respawn_seconds > 0.0 and enc.cleared_seconds >= def.respawn_seconds \
@@ -403,6 +482,19 @@ func _tick_pacing(delta: float) -> void:
 	if result == SpawnResult.NO_PLACEMENT:
 		_retry_def = def
 	_dynamic_clock = RETRY_SECONDS
+
+
+## The Salvage event's own clock (§2.14), run only while `dynamic_enabled`: a spawn rolls the next 120-200 s, any refusal retries in 10 s.
+func _tick_event(delta: float) -> void:
+	if not dynamic_enabled:
+		return
+	_salvage_clock -= delta
+	if _salvage_clock > 0.0:
+		return
+	if try_spawn_event() == SpawnResult.SPAWNED:
+		_salvage_clock = _event_rng.randf_range(SALVAGE_INTERVAL_MIN, SALVAGE_INTERVAL_MAX)
+	else:
+		_salvage_clock = SALVAGE_RETRY_SECONDS
 
 
 ## True when an encounter turned CLEARED since the last call (each counts once).
@@ -456,8 +548,10 @@ func _spawn_instance(enc: Encounter, entry: EncounterEntry, point: Vector2, rng:
 		brain.set(&"rng_seed", _next_seed(rng))
 		brain.set(&"patrol_anchor", enc.anchor)
 		brain.set(&"tether", tether)
+	if entry.scene.resource_path == EncounterCatalog.SALVAGE_DRONE:
+		node.set(&"reward_parent", _reward_parent)
 	if entry.squad != &"":
-		var key := "%d:%s" % [enc.get_instance_id(), entry.squad]
+		var key :="%d:%s" % [enc.get_instance_id(), entry.squad]
 		if not squads.has(key):
 			squads[key] = SquadController.new()
 		node.set(&"squad", squads[key])
@@ -466,11 +560,11 @@ func _spawn_instance(enc: Encounter, entry: EncounterEntry, point: Vector2, rng:
 
 
 ## The members of a dynamic encounter, in entry order, each at the point `spawn_at()` placed it for, seeded from the dynamic stream.
-func _spawn_placed(enc: Encounter, jobs: Array) -> void:
+func _spawn_placed(enc: Encounter, jobs: Array, rng: RandomNumberGenerator) -> void:
 	var squads: Dictionary = {}
 	var slots: Dictionary = {}
 	for job: Array in jobs:
-		_spawn_instance(enc, job[0], job[1], _rng, squads, slots)
+		_spawn_instance(enc, job[0], job[1], rng, squads, slots)
 
 
 ## Runs [param spawn] with [param enc] capturing: every orphan announced meanwhile is adopted by it.
