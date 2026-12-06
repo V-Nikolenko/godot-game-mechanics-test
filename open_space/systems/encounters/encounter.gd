@@ -63,8 +63,7 @@ func _init(def: EncounterDefinition, p_anchor: Vector2, origin: Vector2 = Vector
 	no_search_center = origin
 	if def != null:
 		leash_radius = def.leash_radius
-		for scene: PackedScene in def.scenes():
-			reach = maxf(reach, EncounterCatalog.reach_of(scene))
+		reach = def.reach()
 
 
 ## The instance leash of a DYNAMIC / EVENT encounter: min(max(definition leash, farthest non-bespoke spawn point + 800,

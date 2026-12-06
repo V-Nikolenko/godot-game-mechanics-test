@@ -46,6 +46,9 @@ const REENGAGE_NOTICE_FACTOR := 0.5
 ## No member tracks or searches inside this disc round the director's origin (the hub centre).
 const NO_SEARCH_RADIUS := 1000.0
 const AMBIENT_RESPAWN_SECONDS := 150.0
+## The convoy's anchor jitters over 160 degrees round the objective (§2.11); a member round its anchor over the full circle.
+const CONVOY_ANCHOR_SPREAD_DEG := 160.0
+const ANCHOR_ENTRY_SPREAD_DEG := 360.0
 ## Fighters and Gatlings patrol in pairs, a squad of two each (Phase 3 plan §2.10).
 const SHOOTER_SQUAD_SIZE := 2
 
@@ -163,6 +166,40 @@ static func hub_ambient(hub: Node) -> Array[EncounterDefinition]:
 	return defs
 
 
+## The four DYNAMIC encounters (§2.11, IDEAS §19), in roll order. Every one starts inbound (`engage_on_spawn`), keeps a 2 s
+## track grace and a 5 s search, and takes the definition leash `leash_for()` over its non-bespoke scenes; `Encounter.
+## leash_for_placement()` widens it per instance. The convoy's Carrier is bespoke, so `tether_for()` gives it none of that.
+## An ANCHOR entry's spread is the full circle: its exact point lies on the player's side of the anchor, which can sit under the
+## view floor, and a jitter confined to +-15 degrees of that bearing would never leave it.
+static func hub_dynamic() -> Array[EncounterDefinition]:
+	var ahead := SpawnPlacement.RelativeTo.PLAYER_AHEAD
+	var round_anchor := SpawnPlacement.RelativeTo.ANCHOR
+	var defs: Array[EncounterDefinition] = []
+	defs.append(_dynamic(&"scout", 4.0, ahead, 1400.0, 40.0, [
+		_placed(SWARM_DRONE, 2, &"swarm", round_anchor, 120.0),
+		_placed(RAZOR_DRONE, 1, &"", round_anchor, 120.0),
+	]))
+	# The two flank fighters are one squad across two entries (one controller per key per encounter).
+	defs.append(_dynamic(&"sniper_ambush", 2.0, ahead, 1300.0, 40.0, [
+		_placed(SNIPER, 1, &"", SpawnPlacement.RelativeTo.PLAYER_BEHIND, 1400.0),
+		_placed(FIGHTER, 1, &"fighters", SpawnPlacement.RelativeTo.PLAYER_LEFT, 1300.0),
+		_placed(FIGHTER, 1, &"fighters", SpawnPlacement.RelativeTo.PLAYER_RIGHT, 1300.0),
+		_placed(MINE_LAYER, 1, &"", round_anchor, 0.0),
+	]))
+	defs.append(_dynamic(&"heavy_patrol", 2.0, ahead, 1600.0, 40.0, [
+		_placed(HEAVY_GUNSHIP, 1, &"", round_anchor, 0.0),
+		_placed(MISSILE_CORVETTE, 1, &"", round_anchor, 160.0),
+		_placed(FIGHTER, SHOOTER_SQUAD_SIZE, &"fighters", round_anchor, 160.0),
+	]))
+	defs.append(_dynamic(&"convoy", 1.0, SpawnPlacement.RelativeTo.OBJECTIVE, 1300.0, CONVOY_ANCHOR_SPREAD_DEG, [
+		_placed(CARRIER, 1, &"", round_anchor, 0.0),
+		_placed(FIGHTER, SHOOTER_SQUAD_SIZE, &"fighters", round_anchor, 160.0),
+		_placed(SUPPORT_SHIP, 1, &"", round_anchor, 160.0),
+		_placed(SWARM_DRONE, 2, &"swarm", round_anchor, 160.0),
+	]))
+	return defs
+
+
 ## An AMBIENT definition with the §2.8 rule: the leash from `leash_for()`, grace 2.0, search 5.0 and a 150 s respawn, or
 ## 0 / 0 / 0 and no respawn for an all-bespoke group (the twin pair keeps its 150 s respawn).
 static func _ambient(id: StringName, anchor: Vector2, entries: Array) -> EncounterDefinition:
@@ -183,6 +220,35 @@ static func _ambient(id: StringName, anchor: Vector2, entries: Array) -> Encount
 
 static func _entry(path: String, count: int, squad: StringName, order: int) -> EncounterEntry:
 	return EncounterEntry.new(load(path) as PackedScene, count, squad, order)
+
+
+## A DYNAMIC / EVENT entry: placed [param rel] at [param distance] when the encounter spawns (no draw order).
+static func _placed(path: String, count: int, squad: StringName, rel: int, distance: float) -> EncounterEntry:
+	var e := EncounterEntry.new(load(path) as PackedScene, count, squad, -1)
+	e.relative_to = rel
+	e.distance = distance
+	if rel == SpawnPlacement.RelativeTo.ANCHOR:
+		e.spread_deg = ANCHOR_ENTRY_SPREAD_DEG
+	return e
+
+
+## A DYNAMIC definition (§2.11): inbound members, the shared grace and search, the leash over its non-bespoke scenes.
+static func _dynamic(id: StringName, weight: float, anchor_rule: int, anchor_distance: float, anchor_spread_deg: float,
+		entries: Array) -> EncounterDefinition:
+	var def := EncounterDefinition.new()
+	def.id = id
+	def.kind = EncounterDefinition.Kind.DYNAMIC
+	def.weight = weight
+	def.anchor_rule = anchor_rule
+	def.anchor_distance = anchor_distance
+	def.anchor_spread_deg = anchor_spread_deg
+	for e: EncounterEntry in entries:
+		def.entries.append(e)
+	def.leash_radius = leash_for(def.scenes())
+	def.track_grace = TRACK_GRACE
+	def.search_seconds = SEARCH_SECONDS
+	def.engage_on_spawn = true
+	return def
 
 
 static func _info(scene: PackedScene) -> Dictionary:

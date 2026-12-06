@@ -43,6 +43,14 @@ func member_count() -> int:
 	return total
 
 
+## The largest `EncounterCatalog.reach_of()` over the entries' scenes: the reach an anchor is validated with (§2.10).
+func reach() -> float:
+	var best := 0.0
+	for e: EncounterEntry in entries:
+		best = maxf(best, EncounterCatalog.reach_of(e.scene))
+	return best
+
+
 ## Every entry's scene, in entry order.
 func scenes() -> Array[PackedScene]:
 	var out: Array[PackedScene] = []
