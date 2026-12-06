@@ -2,7 +2,7 @@
 
 [ext_resource type="Shader" uid="uid://d3tncaxe8rph" path="res://assault/assets/shader/hit_flash_vs.tres" id="1_sd"]
 [ext_resource type="Script" path="res://assault/scenes/enemies/salvage_drone/salvage_drone.gd" id="2_sd"]
-[ext_resource type="Texture2D" uid="uid://b26xhr1bfvoqf" path="res://assault/assets/sprites/enemies/drone.png" id="3_sd"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/salvage_drone/salvage_drone.png" id="3_sd"]
 [ext_resource type="Script" uid="uid://ba3eox7gg0mqf" path="res://global/components/hurtbox_component.gd" id="4_sd"]
 [ext_resource type="Script" uid="uid://bmvlejhrl0dfy" path="res://global/components/health_component.gd" id="5_sd"]
 [ext_resource type="Script" path="res://global/enemy_ai/enemy_mover.gd" id="7_sd"]
@@ -60,9 +60,7 @@ _data = {
 script = ExtResource("2_sd")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
-modulate = Color(0.75, 1, 0.95, 1)
 material = SubResource("ShaderMaterial_sd")
-scale = Vector2(1.3, 1.3)
 texture = ExtResource("3_sd")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]

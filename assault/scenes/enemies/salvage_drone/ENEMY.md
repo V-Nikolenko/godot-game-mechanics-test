@@ -15,7 +15,7 @@ Never in an `ENEMIES_CLEARED` section; the director places it only in Open Space
   `ContactProfile` in mode NONE (the contact-damage gate's `no_hitbox` exception, like the Bonus Drone).
 - In group `enemies` (player weapons target it). `counts_toward_wave_clear`, `counts_as_escape` false, `score_value` 0,
   `threat_cost` 0: the Support Ship's ward filter skips it and the director never budgets it.
-- Placeholder art: `drone.png`, teal-white tint, 1.3 scale.
+- Art: `assault/assets/sprites/enemies/salvage_drone/salvage_drone.png`, 48 x 48 at scale 1 (strict top-down cargo drone: grey hull, amber cargo pod, a cyan beacon baked into the pod, two teal thrusters; no tint, no child beacon sprite).
 
 ## Phases (`SalvageDroneBrain.Phase`, append-only)
 

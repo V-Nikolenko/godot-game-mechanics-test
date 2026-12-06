@@ -97,6 +97,11 @@ func test_one_r22_circle_is_shared_by_body_and_hurtbox_and_nothing_hurts_on_touc
 	assert_not_null(drone.get_node_or_null("StateLight") as StateLight)
 	assert_not_null(drone.get_node_or_null("EnemyMover") as EnemyMover)
 	assert_true(drone.is_in_group("enemies"), "player weapons target it")
+	# Art (t12): its own 48 x 48 cargo-drone sprite at scale 1, not the shared combat-drone texture.
+	var sprite := drone.get_node("Sprite2D") as Sprite2D
+	assert_eq(sprite.texture.get_size(), Vector2(48.0, 48.0))
+	assert_eq(sprite.scale, Vector2.ONE)
+	assert_eq(sprite.texture.resource_path, "res://assault/assets/sprites/enemies/salvage_drone/salvage_drone.png")
 
 
 func test_every_config_field_of_plan_2_13_is_authored() -> void:
