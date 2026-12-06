@@ -4937,3 +4937,10 @@ No change to an interface of plan §2.7–§2.9. Judgement calls and additions t
 - The catalog **loads scenes by path at call time** (no preloads anywhere in `open_space/systems/encounters/`), so t6's `EncounterDirector.LAUNCHED_BY_META` reference from `carrier_hangars.gd` / `laser_tender.gd` cannot close a load cycle. Off-tree reads are cached in a `static var` by `resource_path` and read `config` first.
 - `spawn_ambient()` adds each `TwinLaserPairSpawn` itself (seeded, one draw) and runs `spawn_pair()` inside `_with_capture()`; the spawner is never a member. `_with_capture()` restores the outer capture on return, so nested spawn calls are safe.
 - `tests/integration/test_sector_hub_patrol.gd` is green unedited. Its GUT-reported time rose about 0.95 s in isolation (2.4 → 3.35 s), mostly because the enemy scenes are now loaded inside the timed tests rather than by the hub script's preloads at script load (wall clock +0.4 s).
+
+### Phase 13, built in t10 (Salvage Drone entity) (2026-12-06)
+No deviation from plan §2.13. Points t11 / t12 / t13 rely on:
+- `SalvageDrone` has `reward_parent` (set before `add_child()`; null -> its parent) and `warp_out()`; `SalvageDroneBrain` has `home` (defaults to the spawn on the first tick), `notify_damaged()` and `Phase { IDLE, FLEE, ESCAPE, GONE }`. The brain never touches `AnchorIdle`, so an `EncounterTether` is irrelevant to it.
+- One config field beyond the §2.13 table: `idle_warp_distance` 1200 (the plan's "view floor", named). Also `acceleration` 1200 and `max_turn_rate` 8 for the mover; the mover's `max_speed` is `burst_speed`.
+- A warp-out plays a teal `ExplosionEffect` burst as well as the `HitEffect` burst (a `HitEffect` child alone dies with the drone and shows nothing).
+- Sprite stays `drone.png` modulated, `Sprite2D` scaled 1.3, hurtbox r 22 (frozen for t12).

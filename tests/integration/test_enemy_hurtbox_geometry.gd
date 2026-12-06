@@ -136,6 +136,10 @@ const ROSTER: Array[Dictionary] = [
 		"scene": "res://assault/scenes/enemies/bonus_drone/bonus_drone.tscn",
 	},
 	{
+		"name": "salvage_drone",
+		"scene": "res://assault/scenes/enemies/salvage_drone/salvage_drone.tscn",
+	},
+	{
 		"name": "razor_drone",
 		"scene": "res://assault/scenes/enemies/razor_drone/razor_drone.tscn",
 	},

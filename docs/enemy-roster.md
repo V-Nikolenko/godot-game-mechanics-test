@@ -573,6 +573,16 @@ b.bonus_drone().at(-680, 60).move(b.straight(560, PI / 2)).free_after(4.0)
 
 ---
 
+### `salvage_drone` — Salvage / Emergency Cache Drone
+
+**Builder:** none (Open Space world event; the encounter director places it, Phase 13)  
+**Scene:** `salvage_drone.tscn`  
+**Movement:** `SalvageDroneBrain` + `EnemyMover` (idle ring, flee, warp-out).  
+**Shoots:** No; contact profile NONE.  
+**Score:** 0; not counted for wave clear, escape or difficulty budget. Pays 1-2 pickups on a kill. See its `ENEMY.md`.
+
+---
+
 ## Non-Enemy Spawns
 
 ### `ally` — Ally Fighter
