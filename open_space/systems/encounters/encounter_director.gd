@@ -55,6 +55,12 @@ const RELAX_SECONDS := 40.0
 ## Threat points the engaged encounters plus the live dynamic ones may add up to (§2.6). One Normal value; Ph16 scales it.
 @export var difficulty_budget: int = 30
 
+@export_group("Cleanup")
+## A dynamic encounter is cleaned after this many seconds of the dwell rule (`Encounter.tick_dwell()`, §2.12).
+@export var cleanup_seconds: float = 30.0
+## The view floor: the dwell needs the player this far beyond the encounter's reach and every member this far from the player.
+@export var view_floor: float = 1200.0
+
 ## The hub centre: every member's no-search disc is centred here.
 var origin: Vector2 = Vector2.ZERO
 ## Every MissionTrigger, PickupBase and the player spawn point of `reward_parent`, read once by `setup()`: a placement keeps
@@ -74,6 +80,8 @@ var _dynamic_clock: float = FIRST_DYNAMIC_SECONDS
 var _retry_def: EncounterDefinition = null
 ## Instance ids of the encounters whose CLEARED has already relaxed the clock.
 var _relaxed: Dictionary = {}
+## An encounter turned CLEARED since the pacing clock last ran.
+var _cleared_pending: bool = false
 
 
 func setup(container: Node2D, reward_parent: Node2D, p_origin: Vector2 = Vector2.ZERO) -> void:
@@ -134,8 +142,9 @@ func tick(delta: float) -> void:
 	if not is_inside_tree() or EnemyWorld.arena(get_tree()) != null:
 		return
 	var player := TargetInfo.player(get_tree())
-	for enc: Encounter in _encounters:
+	for enc: Encounter in _encounters.duplicate():
 		enc.tick(delta, player)
+	_tick_cleanup(delta, player)
 	_tick_pacing(delta)
 
 
@@ -329,13 +338,56 @@ func _over_type_cap(def: EncounterDefinition) -> bool:
 	return false
 
 
+# ── Cleanup and respawn (§2.12) ──────────────────────────────────────────────────────────────────
+
+## The only non-death removal path of an Open Space enemy. A DYNAMIC encounter is dropped from the list the tick it is CLEARED (or
+## ENDED / CLEANED) and cleaned once its dwell runs out; an AMBIENT one is never cleaned, only respawned.
+func _tick_cleanup(delta: float, player: TargetInfo) -> void:
+	if _note_cleared():
+		_cleared_pending = true
+	for enc: Encounter in _encounters.duplicate():
+		var def := enc.definition
+		if def == null:
+			continue
+		if def.kind == EncounterDefinition.Kind.DYNAMIC:
+			if enc.status == Encounter.Status.ACTIVE and enc.tick_dwell(delta, player, view_floor, cleanup_seconds):
+				enc.cleanup()
+			if enc.status != Encounter.Status.ACTIVE:
+				_relaxed.erase(enc.get_instance_id())
+				_encounters.erase(enc)
+		elif def.kind == EncounterDefinition.Kind.AMBIENT and enc.status == Encounter.Status.CLEARED \
+				and def.respawn_seconds > 0.0 and enc.cleared_seconds >= def.respawn_seconds \
+				and player.has_target and player.position.distance_to(enc.anchor) > enc.reach + view_floor \
+				and owned_count() + def.member_count() <= max_owned_members:
+			_respawn(enc)
+
+
+## A new encounter on the same definition and anchor takes the cleared one's place: dynamic-rng seeds, fresh tethers from
+## `tether_for()`, spawned inside `_with_capture()` so a twin pair owns its two new drones. The 22 frame-0 seeds are never re-drawn.
+func _respawn(old: Encounter) -> void:
+	var def := old.definition
+	var enc := Encounter.new(def, def.anchor, origin)
+	_encounters[_encounters.find(old)] = enc
+	_relaxed.erase(old.get_instance_id())
+	_with_capture(enc, _spawn_fresh.bind(enc))
+
+
+func _spawn_fresh(enc: Encounter) -> void:
+	var squads: Dictionary = {}
+	var slots: Dictionary = {}
+	for entry: EncounterEntry in enc.definition.entries:
+		for i: int in entry.count:
+			_spawn_instance(enc, entry, enc.anchor, _rng, squads, slots)
+
+
 # ── Pacing ───────────────────────────────────────────────────────────────────────────────────────
 
 func _tick_pacing(delta: float) -> void:
 	if not dynamic_enabled:
 		return
 	_dynamic_clock -= delta
-	if _note_cleared():
+	if _cleared_pending:
+		_cleared_pending = false
 		_dynamic_clock = maxf(_dynamic_clock, RELAX_SECONDS)
 	if _dynamic_clock > 0.0:
 		return

@@ -53,6 +53,9 @@ var _order: Array[int] = []
 ## Instance ids LEASHED at the end of the previous tick (the unit leash's edge).
 var _leashed_last: Dictionary = {}
 var _had_combat: bool = false
+## Seconds the cleanup dwell has run (`tick_dwell()`), and seconds this encounter has been CLEARED (the ambient respawn clock).
+var dwell: float = 0.0
+var cleared_seconds: float = 0.0
 var _player_seen: bool = false
 var _player_pos: Vector2 = Vector2.ZERO
 
@@ -162,7 +165,7 @@ func threat() -> int:
 	return total
 
 
-func tick(_delta: float, player: TargetInfo) -> void:
+func tick(delta: float, player: TargetInfo) -> void:
 	if player != null and player.has_target:
 		_player_seen = true
 		_player_pos = player.position
@@ -170,6 +173,24 @@ func tick(_delta: float, player: TargetInfo) -> void:
 	_tick_unit_leash(live)
 	_tick_unit_reengage(live)
 	_tick_status(live)
+	if status == Status.CLEARED:
+		cleared_seconds += delta
+
+
+## The dynamic cleanup dwell (§2.12): runs while the player is farther than `reach + view_floor` from the anchor, the encounter is not
+## `engaged()` and every live member is at least `view_floor` from the player; anything else (or no player) resets it to 0. Returns
+## true on the tick it reaches [param cleanup_seconds]. Call it after `tick()`, which records the player.
+func tick_dwell(delta: float, player: TargetInfo, view_floor: float, cleanup_seconds: float) -> bool:
+	if status != Status.ACTIVE or player == null or not player.has_target \
+			or player.position.distance_to(anchor) <= reach + view_floor or engaged():
+		dwell = 0.0
+		return false
+	for m: Node2D in live_members():
+		if m.global_position.distance_to(player.position) < view_floor:
+			dwell = 0.0
+			return false
+	dwell += delta
+	return dwell >= cleanup_seconds
 
 
 ## `queue_free()` every live member (adopted ones too). Persistent mines, wrecks and rounds in flight are left alone.
@@ -250,6 +271,7 @@ func _on_member_health(current_health: int, id: int) -> void:
 	rec.last_health = current_health
 	if current_health >= before:
 		return
+	dwell = 0.0
 	for m: Node2D in live_members():
 		if not bool(_members[m.get_instance_id()].wired):
 			continue
