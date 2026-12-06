@@ -259,6 +259,7 @@ func _spawn(bay: Bay, scene: PackedScene, path: String, n: int, parent: Node) ->
 		var mover := child.get_node_or_null(^"EnemyMover") as EnemyMover
 		if mover != null:
 			mover.boost(outward, _config.launch_boost_speed, _config.launch_boost_seconds)
+		child.set_meta(&"launched_by", _host)  # EncounterDirector.LAUNCHED_BY_META: the host's encounter adopts it
 		EventBus.enemy_spawned_orphan.emit(child)
 	return out
 

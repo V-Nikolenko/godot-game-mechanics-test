@@ -2,16 +2,21 @@
 ## (docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md §2.8, §2.9). `SectorHub` builds it in `_ready()` as a child of the hub
 ## (never of `EnemyContainer`), calls `setup()`, then `spawn_ambient()` with `EncounterCatalog.hub_ambient()`.
 ##
-## Ships live flat in the container; an encounter is a registry of them. **Child capture** (route 1): an orphan announced
-## on `EventBus.enemy_spawned_orphan` while the director is inside its own spawn call (`_with_capture()`) belongs to that
-## encounter: the twin pair's two drones. Every later spawn path (dynamic, respawn, the Salvage event) goes through
-## `_with_capture()` too.
+## Ships live flat in the container; an encounter is a registry of them. **Runtime children** (§2.9), first match wins:
+## (1) **capture**: an orphan announced on `EventBus.enemy_spawned_orphan` while the director is inside its own spawn call
+## (`_with_capture()`) belongs to that encounter: the twin pair's two drones; every later spawn path (dynamic, respawn, the
+## Salvage event) goes through `_with_capture()` too; (2) `EventBus.boss_escort_spawned(escort, boss)` -> the boss's encounter;
+## (3) an orphan with meta `LAUNCHED_BY_META` -> its launcher's encounter (carrier hangar payloads, a tender's twin pair);
+## (4) anything else (asteroid shards, turret-group members, fence posts) is ignored.
 ##
 ## Clocks: `tick(delta)` is the public clock, called from `_physics_process` unless `manual_tick`. Open Space only:
 ## `tick()` returns at once while an `ArenaCamera` is in the tree (Assault), and `spawn_ambient()` is only ever called by
 ## the hub. Single writer: it sets `global_position` only before `add_child()` and brain fields only before the first tick.
 class_name EncounterDirector
 extends Node
+
+## Meta a launcher sets on a child it announces on `enemy_spawned_orphan`, naming itself (route 3).
+const LAUNCHED_BY_META := &"launched_by"
 
 ## Tests tick it by hand.
 @export var manual_tick: bool = false
@@ -40,6 +45,8 @@ func setup(container: Node2D, reward_parent: Node2D, p_origin: Vector2 = Vector2
 		_rng.randomize()
 	if not EventBus.enemy_spawned_orphan.is_connected(_on_orphan):
 		EventBus.enemy_spawned_orphan.connect(_on_orphan)
+	if not EventBus.boss_escort_spawned.is_connected(_on_escort):
+		EventBus.boss_escort_spawned.connect(_on_escort)
 
 
 func _exit_tree() -> void:
@@ -146,6 +153,23 @@ func _with_capture(enc: Encounter, spawn: Callable) -> void:
 func _on_orphan(enemy: Node) -> void:
 	if _capturing != null:
 		_adopt(enemy, _capturing)
+		return
+	if enemy == null or not is_instance_valid(enemy) or not enemy.has_meta(LAUNCHED_BY_META):
+		return
+	var launcher: Variant = enemy.get_meta(LAUNCHED_BY_META)
+	# A freed launcher is a freed instance: `is_instance_valid()` first, a type test on it would error.
+	if typeof(launcher) == TYPE_OBJECT and is_instance_valid(launcher) and launcher is Node:
+		var enc := encounter_of(launcher)
+		if enc != null:
+			_adopt(enemy, enc)
+
+
+func _on_escort(escort: Node, boss: Node) -> void:
+	if escort == null or not is_instance_valid(escort):
+		return
+	var enc := encounter_of(boss)
+	if enc != null:
+		_adopt(escort, enc)
 
 
 ## An adopted child joins before its first tick: the encounter anchor, its own `tether_for()` tether (one slot, never
@@ -166,6 +190,8 @@ func _adopt(enemy: Node, enc: Encounter) -> void:
 func _disconnect() -> void:
 	if EventBus.enemy_spawned_orphan.is_connected(_on_orphan):
 		EventBus.enemy_spawned_orphan.disconnect(_on_orphan)
+	if EventBus.boss_escort_spawned.is_connected(_on_escort):
+		EventBus.boss_escort_spawned.disconnect(_on_escort)
 
 
 ## A nonzero seed: 0 means "randomize" to `EnemyBrain._ready()`, which would silently un-seed the one draw in 2^32 that
