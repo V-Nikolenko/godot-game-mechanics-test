@@ -135,3 +135,7 @@ facing and the Assault view clamp, dual-mode) plus the roster rows in `test_enem
 | Armour / shields | None of its own; it projects one |
 | Alone / combined | Alone: an inert evader; with a Ram (§37) it is the ward's shield and healer |
 | Deterministic tests | Yes (seeded rng, hand-ticked in both harnesses) |
+
+## Encounter lifecycle (Phase 13)
+
+In the Open Space hub this ship is a member of an `Encounter` (`open_space/systems/encounters/`), and its brain builds its idle through `EnemyBrain.new_anchor_idle()`. When the director gives the brain an `EncounterTether` it gains, on top of the hub idle above: a 2.0 s **track grace** after losing the player (it keeps chasing), a 5.0 s **search** at the last-seen point (cut short by the player re-entering `perceive_radius` x 0.5, REENGAGE), a **leash** round the encounter anchor (past it the ship is LEASHED, goes home and ignores re-notice until it arrives; the group is ordered home on the tick a member enters LEASHED, and a hit re-engages members inside 0.75 x leash) and a **regroup slot**: RETURNING goes through `EnemyBrain.return_home()` -> `mover.regroup()`, so a squad spreads on a ring round its post instead of stacking. It is never despawned by the camera; only a dynamic encounter's cleanup frees it. With `tether == null` (Assault, any test that builds the brain alone) it behaves exactly as before. Gates: `tests/integration/test_encounter_lifecycle_brains.gd`, `test_encounter.gd`. Nothing here was play-tested.

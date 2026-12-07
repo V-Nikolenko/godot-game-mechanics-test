@@ -4973,3 +4973,31 @@ No change to a plan §2.14 interface. Judgement calls later tasks rely on:
 - Rows: 15 appended to `tests/integration/test_encounter_dynamic.gd` (about 0.3 s).
 
 - Ph13 t13: `test_open_space_no_camera_despawn.gd` has an Open Space control row (the scout only, real spawn plus a launcher-meta orphan adopted, stopping at the first adoption) so the Assault row (100 ticks of 2.5 s, an orphan announced every tick, none adopted) can fail. Alone the file runs ~1.0 s of which the control is ~0.6 s (cold scene loads), over the 0.3 s allotment; in the full suite scenes are cached. `scripts/gate-time.sh` after: GUT 228.5 s (ceiling 240, Ph12 close 222.3), the file not among the 15 slowest (< 3.7 s). Not measured before; the pre-change baseline is the Ph13 t9 close.
+
+## Phase 13 - as built (2026-12-07)
+
+Epic `cmug256tu0045m52w1pbuu54i`; dossier `docs/epics-done/cmug256tu0045m52w1pbuu54i/`. **Nothing in this phase was play-tested**: every behaviour is verified by hand-ticked, measured and real-physics GUT rows, and every number the plan marks *judgement* is an untested starting value. The per-task notes above (*Phase 13, built in t2 … t11, t13*) carry the detail.
+
+**What was built.** `EncounterDirector` / `Encounter` / `EncounterCatalog` / `SpawnPlacement` under `open_space/systems/encounters/`; the opt-in `AnchorIdle` lifecycle through `EncounterTether`; the 17 brains migrated (13 plain-shape on `return_home()`); `Steering.regroup()` / `ring_slot()` / `lead_target()`; `ShipConfig.threat_cost`; the hub's 16 ambient encounters (17 entries) reproduced with the same seeds; four dynamic definitions; cleanup and ambient respawn; runtime children and escorts adopted; the Salvage Drone entity, its EVENT encounter and its sprite; the no-camera-despawn gate.
+
+**Deviations from the plan.**
+- **View floor overrides the spec's example distances.** `SpawnPlacement` keeps every spawn at least 1200 px from the player (half-diagonal while boosting + lead + body), not the IDEAS §32 500 / 1000 px examples (t7).
+- **Dynamic leash fight term and the 2000 px anchor bound.** A DYNAMIC / EVENT instance leash is `min(max(def, farthest non-bespoke member + 800, anchor to player + max lose + 300), 4500)`, and every such anchor lies 1200-2000 px from the player, so the leash covers the fight round the player (worst 2750 scout, 4175 sniper ambush, 3800 heavy patrol, 3600 convoy). The 15 s fight rows fail on the revision-2 leash (t8).
+- **`hold_home`.** While any leashed member is LEASHED, members already home stay IDLE (no perceive, no `force_notice()`) and are released together; set only on members whose tether has a leash, so a bespoke Carrier is never held. The unit leash is edge-triggered (t2, t5).
+- **Bespoke members get the all-default tether** in every encounter, so a hub Carrier's, Fortress's and Dreadnought's children return on `lose_radius` and never leash or search (intended: a leash on the Dreadnought's anchor would recall its escorts).
+- **`PlacementContext` is its own file; ANCHOR entries jitter the full circle** (`ANCHOR_ENTRY_SPREAD_DEG` 360); `interactables` is read once in `setup()` (t7, t8).
+- **The Salvage event draws from its own rng** (`encounter_seed ^ 0x5A17A6E`), not the dynamic stream, and returns `SpawnResult.PACING` while anything is engaged; `Encounter.engaged()` is always false for an EVENT (t11).
+- **Twin-Laser Drones are exempt from unit re-engage** (only the leader's idle ticks) (t5). `EnemyBrain.tether`, `EncounterCatalog.is_bespoke()` / `lose_of()` and others were added as helpers.
+- **Salvage sprite drawn by a throwaway Godot script, not PixelLab** (four PixelLab attempts gave fighters or a dark 28 px chevron): a departure from the project art rule; the owner may ask for a regeneration (t12). The beacon is baked in; no child beacon sprite.
+- **Dreadnought and `engaged()` (plan §5 risk 7, corrected).** The Dreadnought sets `anchor_idle = null` in HUNT and the Carrier in PANIC, so `Encounter.engaged()` uses its proximity rule for them: engaged only within 1500 px of the player. A Dreadnought hunting farther away counts as not engaged and its 30 threat does not block a dynamic spawn meanwhile. Accepted.
+- **`test_open_space_no_camera_despawn.gd` runs over its 0.3 s allotment** alone (~1.0 s, cold scene loads); in the full suite it is not among the slowest files. No before-baseline was measured (t13).
+- **Gate:** GUT `Time` 232.131 s at the close (3540 tests; Ph12 close 222.3 s; ceiling 240 s, escalation line 237 s). One run.
+
+**Recorded, not built (plan §2.17).** `ProjectileLifetime.max_distance_from_player` (every round already expires on `max_time` and `max_distance`; a player-distance rule would pop rounds in view); a `HazardContainer` per encounter; streaming / dormancy of far ambient groups (Ph14); a no-damage leash timer (the distance leash bounds dragging); encounter-level damage reactions beyond `notify_damaged` and squad messages (Ph14). A player beyond the 6000 px sector gets no dynamic encounters (accepted).
+
+**Gaps left for later phases.**
+- **Ph14:** squad messages, idle profiles and dormancy; a player who boosts away drags an inbound fight past the leash and the encounter goes home unseen (intended; no re-anchor on contact).
+- **Ph15:** Assault is untouched (the director and lifecycle are inert there, gated); `lead_target` has no consumer (fighters keep `TargetInfo.aim_direction()`).
+- **Ph16:** every budget, pacing and lifecycle number is an untuned judgement value; a playtest may shrink the ambush geometry (leashes up to 4500 px).
+- **Ph17:** Salvage off-screen indicator, encounter HUD, audio, §43 audit; the sprite was judged on stills only.
+- **Follow-ups:** nothing checks a real 120-200 s Salvage cadence through `SectorHub` over a long run; the hub Dreadnought can still be dragged into a neighbour's fight (Ph12 note, still intended).

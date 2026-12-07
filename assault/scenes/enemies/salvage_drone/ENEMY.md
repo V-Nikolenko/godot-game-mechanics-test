@@ -5,7 +5,7 @@
 warps out unless the player keeps hitting it, and drops pickups when destroyed. It never fights back and is never
 counted as combat. The Assault `bonus_drone/` is a different, untouched entity (a rail-driven score medal).
 
-Never in an `ENEMIES_CLEARED` section; the director places it only in Open Space (t13). The Assault harness row in
+Never in an `ENEMIES_CLEARED` section; the encounter director places it only in Open Space (`EncounterCatalog.salvage_event()`, `EncounterDirector.try_spawn_event()`: an EVENT encounter 1250 px ahead of the player every 120-200 s, never while anything is engaged, cleaned after 90 s + 10 s; `Encounter.engaged()` is always false for it). The Assault harness row in
 `test_salvage_drone.gd` exists only to prove the brain is mode-neutral.
 
 ## Shape
@@ -15,7 +15,7 @@ Never in an `ENEMIES_CLEARED` section; the director places it only in Open Space
   `ContactProfile` in mode NONE (the contact-damage gate's `no_hitbox` exception, like the Bonus Drone).
 - In group `enemies` (player weapons target it). `counts_toward_wave_clear`, `counts_as_escape` false, `score_value` 0,
   `threat_cost` 0: the Support Ship's ward filter skips it and the director never budgets it.
-- Art: `assault/assets/sprites/enemies/salvage_drone/salvage_drone.png`, 48 x 48 at scale 1 (strict top-down cargo drone: grey hull, amber cargo pod, a cyan beacon baked into the pod, two teal thrusters; no tint, no child beacon sprite).
+- Art: `assault/assets/sprites/enemies/salvage_drone/salvage_drone.png`, 48 x 48 at scale 1 (strict top-down swept chevron drone: steel teal-blue hull with a pale cyan edge, an orange cargo pod on the centre line with a cyan beacon baked in, a cyan nose dot, two rear thrusters; no tint, no child beacon sprite). It was drawn with a throwaway Godot script, not PixelLab (PixelLab candidates came out as fighters or dark and 28 px wide); say so if you want it regenerated.
 
 ## Phases (`SalvageDroneBrain.Phase`, append-only)
 
@@ -55,7 +55,7 @@ Tests: `tests/integration/test_salvage_drone.gd` plus the roster rows in `test_e
 
 | Question | Answer |
 |---|---|
-| Silhouette | The Assault drone hull, teal-white, larger (art task t12 replaces it with a cargo drone) |
+| Silhouette | A teal-blue chevron with an orange cargo pod and a cyan beacon: not the red Assault score drone |
 | Preferred distance | Outside 700 px: it wants the player away |
 | Movement signature | Slow ring drift, then a straight run that bursts when it is hit |
 | Attack | None, ever |

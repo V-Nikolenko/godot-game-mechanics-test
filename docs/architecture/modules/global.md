@@ -588,7 +588,8 @@ var state := anchor_idle.update(delta, actor.global_position, TargetInfo.player(
   inside 0.75 x leash). `return_point()` is `last_known` while searching, else `anchor + Steering.ring_slot(slot_index,
   slot_count, slot_spacing)`; a plain-shape brain's RETURNING request is `EnemyBrain.return_home(idle, patrol_anchor, speed)`
   (no tether → `arrive(patrol_anchor)` as before, searching → `arrive(last_known)`, a ring of more than one →
-  `EnemyMover.regroup()`). Open Space only (Assault never builds an `AnchorIdle`). No brain is migrated yet.
+  `EnemyMover.regroup()`). Open Space only (Assault never builds an `AnchorIdle`). All 17 brains build their idle through it; the 13 plain-shape families request RETURNING through `return_home()`.
+- **Phase 13 movement primitives and threat (t1, t4).** `Steering.regroup(pos, vel, anchor, index, count, spacing, speed, decel)` arrives at `anchor + Steering.ring_slot(...)` (a ring of more than one, so a squad spreads instead of stacking; `EnemyMover.regroup()` wraps it, consumer `EnemyBrain.return_home()`); `Steering.lead_target(pos, target: TargetInfo, speed, t_min, t_max)` is the intercept point (`EnemyMover.lead_target()`; no migrated consumer, fighters keep `TargetInfo.aim_direction()`); `formation_slot` is Ph2's. `ShipConfig.threat_cost` (Scoring group, 0 = non-combatant) is the cost the encounter director's difficulty budget reads (table in `docs/enemy-roster.md`). Tests: `test_steering.gd`, `test_enemy_mover.gd`, `test_threat_cost.gd`.
 - **It never snaps a velocity.** The handover is a state change only; the brain's own request and
   the mover's `acceleration`/`braking` produce the actual turn. Idle ticks are a squared-distance
   check only — no `TargetInfo` prediction, no squad query — so idling is cheap.
