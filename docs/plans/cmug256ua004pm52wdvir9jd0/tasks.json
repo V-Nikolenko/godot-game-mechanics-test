@@ -2,23 +2,21 @@
   "tasks": [
     {
       "key": "t1",
-      "title": "The test suite has room for this phase, and every enemy's hazard checks get cheaper with identical results",
-      "description": "Free at least 18 s of GUT time before any phase-14 rows land, under tests/README.md -> Gate time rules only. Main lever: a rule-4 bit-identical pre-filter in global Hazards (penalty_at / accel_at / around walked once, or a cheap reject of a hazard whose reach cannot touch the query point), which is also this phase's main idle-cost reduction. Then rules 1-3 on the slowest files scripts/gate-time.sh names. Measure the hub's idle mover cost before/after with the throw-away docs/plans/cmug256ua004pm52wdvir9jd0/measure_idle_cost.gd.txt script. Record the rule-4 proofs in tests/README.md and DECISIONS.md.",
-      "acceptanceCriteria": "GUT Time at least 18 s below the Phase 13 close (232.131 s) with no test, tick, sample or assertion removed and no bound widened; the Hazards change computes exactly the same values for every caller (sum order kept), proven by a differential run with three controls and printed figures on a clean git archive copy; no frame-counter cache; before/after GUT time, slowest-15 list and idle mover microseconds reported; gate green.",
+      "title": "The test suite has room for this phase: fighters work out their squad give-way and passes faster, with exactly the same results",
       "type": "refactor",
       "complexity": "large",
+      "effort": "xhigh",
       "dependsOn": [],
       "planSections": [
         "2.15",
         "5"
       ],
-      "effort": "xhigh"
+      "description": "Phase 14 adds about 15.9 s of GUT time to a suite measured at 228.263 s (2026-12-08) against the 240 s ceiling and the 237 s escalation line, so this task frees at least 8 s (aim 10 s) first, by tests/README.md rule 4 only (bit-identical production speed-ups with both proofs). The lever is measured (plan §2.15): in test_fighter_squad.gd (39.0 s) the fighter brain is most of the cost, and within it the squad give-way (_give_way: _slow_for_mates, _slide_aside, _mates) is about a third, REPOSITION (_tick_hold, repeated _derive_pass) another third, plus _squad() / _mates() lookups and TargetInfo.player(). Make these cheaper without changing a single computed value: e.g. share a mate's predicted_track() between the fighters that ask for it, memoised on the mate's own inputs (never a frame counter), and stop re-resolving the squad and mate list several times a tick. Second lever only if the first lands short: the per-tick cost of the before_all() exit probes (about 26 s outside any testcase). Do NOT use GUT's paint_after (measured: -1.76 s and 8 failing tests) or the Hazards pre-filter (measured under 2 s suite-wide). Files: assault/scenes/enemies/fighter/fighter_brain.gd (and, for lever 2, the probe helpers / brains they tick), tests/README.md, docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECISIONS.md. Throw-away measurement and differential scripts run from /tmp copies, never inside /workspaces.",
+      "acceptanceCriteria": "- GUT Time two-run mean is at least 8 s below the before mean (same tests, same assert count), measured with scripts/gate-time.sh and recorded in tests/README.md -> Gate time with the slowest-15 list before and after.\n- Rule-4 proof (a): every gut.p line of the whole suite is byte-identical between a clean git archive HEAD copy and the changed tree (lines that already differ between two HEAD runs judged against their bounds), recorded.\n- Rule-4 proof (b): a throw-away differential run (A/A identical, A/B 0 mismatches, a negative control that shows mismatches) over test_fighter_squad.gd's layouts with the idle delta pinned by --fixed-fps, hashing every state field the change could touch (phase, pass fields, positions, velocities, rounds fired), recorded.\n- No tick count, duration, sample count, start grid or bound changed; no assertion touched; no memo keyed on a frame counter.\n- If the projection (after mean + 15.9 s) still exceeds 237 s after both levers, the task ends Result: ESCALATE with the measured shortfall.\n- DECISIONS.md Phase 14 gets a 'built in t1' entry; scripts/check-test-leaks.sh clean; GATE PASS."
     },
     {
       "key": "t2",
       "title": "Enemies in one Open Space encounter share a message channel; nothing else changes",
-      "description": "Add SquadComms (global/enemy_ai/squad_comms.gd, RefCounted) with the eight-message append-only enum, deferred double-buffered delivery, TTLs, claim slots, refresh, reaction counters and the test log. Encounter builds one in _init, flushes it as the last step of tick(), clears it in cleanup(). EnemyBrain gains comms, comms_kind(), post(), inbox(), react_ready()/reacted(). EncounterDirector hands comms out in _spawn_instance() (before add_child) and _adopt(). No family posts or reacts yet.",
-      "acceptanceCriteria": "All nine rows of section 2.2 (tests/unit/test_squad_comms.gd, tests/integration/test_squad_comms_routing.gd) pass, including the ttl boundary, claim sides, freed sender, two-encounter isolation, hand-out (spawned and adopted share comms; scene-placed and Assault wave spawns have null) and cooldown 2.99/3.0; scripts/check-test-leaks.sh clean; every Phase 13 row green unedited; GUT within 240 s.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -28,13 +26,13 @@
         "2.1",
         "2.2",
         "2.17"
-      ]
+      ],
+      "description": "Build SquadComms (global/enemy_ai/squad_comms.gd, RefCounted) with the eight append-only message types, deferred double-buffered delivery (flush at the end of Encounter.tick()), claim slots, refresh, counters and the record/log used by the acceptance replay. Encounter owns one (Encounter.comms, cleared on cleanup); EncounterDirector hands it to every member before add_child() in _spawn_instance() and in _adopt(), and a test-only export comms_enabled (default true) turns the hand-out off. EnemyBrain gains comms, comms_kind(), post(), inbox(), react_ready() / reacted(). No brain reacts yet, so every behaviour is unchanged. Allotment 0.3 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- tests/unit/test_squad_comms.gd and tests/integration/test_squad_comms_routing.gd cover rows 1-9 of plan §2.2 (latency, ttl boundary, order, no self-read, once per reader, claims incl. refusal and opposite sides, freed sender, scope between encounters, hand-out incl. adopted orphans, null for scene-placed / Assault / comms_enabled false, cleanup without leaks, cooldown boundary).\n- Every existing test green unedited; test_sector_hub_patrol.gd unedited; test_signal_emit_arity / single-writer / suite / load integrity gates green.\n- No velocity / rotation / move_and_slide written by the new code."
     },
     {
       "key": "t3",
       "title": "An encounter notices when the player boosts, when an ally is hit or killed and when its formation breaks, and its ships announce their attacks",
-      "description": "Encounter-side sensors in Encounter.tick() before the flush: PLAYER_BOOSTING edge with hysteresis (1.15 x cruise, 0.5 s end hold, cruise_speed() duck-typed or 420), ALLY_DAMAGED coalesced per member (0.5 s), ALLY_DESTROYED on died only, FORMATION_BROKEN once (support linchpin or 50 % combat losses), support_alive state. Brain-side posts at the phase entries of the section 2.3 table with comms_kind() overrides for every family listed. No reactions yet.",
-      "acceptanceCriteria": "Every section 2.3 test row passes (tests/integration/test_squad_comms_sensing.gd): boost boundaries 1.149/1.151 x cruise, 0.4 s dip vs 0.5 s end, no post while not engaged, a 300 px/s cruise player starts at 345; coalescing; no ALLY_DESTROYED on cleanup; FORMATION_BROKEN at exactly 50 % (not 49 %) and once; one posting row per family; an Assault phase entry with null comms posts nothing; Phase 13 encounter rows green unedited.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -45,13 +43,13 @@
         "2.3",
         "2.17",
         "8"
-      ]
+      ],
+      "description": "Encounter-side sensors in Encounter.tick() (PLAYER_BOOSTING edge with end hysteresis, ALLY_DAMAGED coalesced per member, ALLY_DESTROYED on died, FORMATION_BROKEN once on a support death or 50 % combat losses, support_alive state), with the player's cruise speed read once per director tick from the player node's duck-typed cruise_speed() (else 420) and passed into Encounter.tick(delta, player, player_cruise). Brain-side posts at the phase entries of plan §2.3 for sniper, hacker, swarm, fighter, bomber, missile corvette, ram, razor, mine layer, heavy gunship and carrier, each with its comms_kind(). Still no reactions. Allotment 0.5 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- tests/integration/test_squad_comms_sensing.gd: boost start boundary 1.149 / 1.151 x cruise, 0.4 s dip vs 0.5 s end, no second start before an end, nothing while not engaged, cruise 300 from a stub player and 420 from the harness player; ALLY_DAMAGED <= 2 per second per member under a 10 hit/s stream; ALLY_DESTROYED on a kill but not on cleanup(); FORMATION_BROKEN once on a support kill and once at exactly 50 % (not 49 %); every sensor silent with comms null.\n- One posting row per family in the §2.3 table with the message fields read back; one Assault row posting nothing with comms null.\n- test_encounter_dynamic.gd and test_encounter_cleanup.gd green unedited; all Phase 13 rows green."
     },
     {
       "key": "t4",
-      "title": "Fighters answer the squad: two flank a sniper's mark, flank a boosting player, use the space a bomber leaves and follow a corvette salvo",
-      "description": "FighterBrain reads the channel at the top of its combat tick and steers its next derived pass through one seam (_reaction_kind after forced_pass_kind, optional _reaction_lead), with TARGET_MARKED claims, PLAYER_BOOSTING, bomber BEGIN_ATTACK and corvette BEGIN_ATTACK reactions and their precedence. A committed RUN_IN / EXTEND is never changed; Gatlings do not react.",
-      "acceptanceCriteria": "All nine rows of section 2.4 (tests/integration/test_fighter_reactions.gd) pass, including the third fighter refused, a mid-RUN_IN fighter unchanged to the end of EXTEND, the 1799/1801 px range boundary and the differential row (comms null vs quiet channel hash identical over a seeded 20 s pair run); every existing fighter, squad and Phase 13 row green unedited.",
+      "title": "Fighters answer the squad: two flank a sniper's mark, the pair splits into a pincer when the player boosts, uses the space a bomber leaves and follows a corvette salvo",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -62,13 +60,13 @@
         "2.3",
         "2.4",
         "8"
-      ]
+      ],
+      "description": "Fighter reactions through one seam in fighter_brain.gd (_reaction_kind / _reaction_side / _reaction_lead / _reaction_sigma consulted in _kind_for() and _derive_pass() only while unlatched, cleared in _complete_pass()): TARGET_MARKED claims (two fighters, opposite sides, role side preferred), PLAYER_BOOSTING (LEAD_MAX lead; a squad LEAD's FRONTAL becomes the flank opposite its mate), bomber BEGIN_ATTACK (solo far-side flank, LEAD far-side sigma), corvette BEGIN_ATTACK (RUN_IN held 1.0 s then LEAD_MAX). Squad flank members never change kind or side. Allotment 0.8 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- tests/integration/test_fighter_reactions.gd rows 1-9 of plan §2.4, each reaction row with a comms-null control on the same seed that behaves differently (LEAD FRONTAL, near side, earlier RUN_IN).\n- Separation row: with comms on, a boosting player makes the pair fly opposite flanks with run lines >= 2 hull radii apart.\n- A mid-RUN_IN fighter's pass is identical to the control to the end of EXTEND.\n- Differential row: comms null vs a quiet channel hash identically over 20 s.\n- test_fighter.gd, test_fighter_squad.gd, test_encounter_dynamic.gd green unedited."
     },
     {
       "key": "t5",
-      "title": "The swarm leads a boosting player, the Razor strikes from behind a player who turned back, and the sniper takes its shot when drones commit",
-      "description": "Swarm lead CLOSE_IN aim through Steering.lead_target() with +0.4 s for 3 s after PLAYER_BOOSTING; Razor lane choice restricted to the player's rear sector for 4 s after a turn-back following a boost; Sniper in SETTLE enters AIM on a swarm BEGIN_ATTACK when its line of sight is clear. None interrupts a committed phase.",
-      "acceptanceCriteria": "Section 2.5 test rows pass (swarm aim-point paired run, REAR slot unchanged, razor rear lane on 8 seeds with a front-lane control, no reaction without a turn, sniper SETTLE vs RELOCATE), differential rows for all three families, existing swarm/razor/sniper rows green unedited.",
+      "title": "The swarm aims where a boosting player is going, the Razor strikes from behind a player who turned back, and the sniper stops to shoot when drones commit",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -79,13 +77,13 @@
         "2.3",
         "2.5",
         "8"
-      ]
+      ],
+      "description": "Swarm Drone: for 3.0 s after PLAYER_BOOSTING every drone in APPROACH centres its corkscrew on predicted_position(0.6) (production approach_aim exposed). Razor Drone (Open Space): within 4.0 s after the boost ends, if the player's velocity points against the boost direction, a pending attack starts only with its stop point inside +-60 deg of minus the player's velocity direction (read from velocity, never facing). Sniper: a swarm BEGIN_ATTACK in RELOCATE at a legal spot (range band and line of sight) stops it and SETTLEs, still braking before AIM. Allotment 0.8 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- Rows of plan §2.5 appended to test_swarm_drone.gd, test_razor_drone.gd, test_sniper.gd: swarm approach_aim equals the predicted point every APPROACH tick in the window and the control's equals the player position, centroid offset >= 0.5 x 0.6 x boost speed beyond the control after 1 s, window boundary 2.99 / 3.0; razor rear-sector start on 8 seeds with at least one control outside it, no reaction without a turn-back, window boundary; sniper SETTLE next tick and AIM only below settle_epsilon, control keeps travelling, illegal spot and other phases unchanged.\n- Differential rows (null vs quiet channel) for all three.\n- Existing swarm, razor and sniper rows green unedited."
     },
     {
       "key": "t6",
       "title": "Bombers, mine layers and missile corvettes punish a player who boosts away with ordnance across the escape route",
-      "description": "Bomber in APPROACH re-chooses with MINE forced; Mine Layer's next plan_pass() uses the fence form ahead of the predicted path; Missile Corvette in HOLD_ARC forces a DUMB salvo and caps its cooldown at the new config field boost_salvo_cooldown (1.0 s). Never during RUN / LAY / TELEGRAPH / SALVO.",
-      "acceptanceCriteria": "Section 2.6 rows pass (tests/integration/test_ordnance_reactions.gd): bomber line crosses the predicted boost path with a no-message control that does not, fence ahead of the path, DUMB kind and cooldown <= 1.0 s, per-family boundary in the committed phase, differential rows; test_config_instance_isolation.gd green with the new field; existing family rows green unedited.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -96,13 +94,13 @@
         "2.3",
         "2.6",
         "8"
-      ]
+      ],
+      "description": "Bomber: PLAYER_BOOSTING in APPROACH (not capturing) forces a MINE re-choice the next tick. Mine Layer: re-plan now (REPOSITION -> APPROACH at once; a frozen FENCE plan in APPROACH before the run-in is unfrozen) so its own planner lays the LEAD line; never in LAY. Missile Corvette: in HOLD_ARC the next kind is DUMB and salvo_cooldown drops to the new config field boost_salvo_cooldown (1.0 s). Never during RUN / LAY / TELEGRAPH / SALVO. Allotment 0.6 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- tests/integration/test_ordnance_reactions.gd rows of plan §2.6, each with a comms-null control that behaves differently (kind kept, REPOSITION kept, cooldown waited).\n- Bomber line at RUN entry crosses the boost track in a 4 s boost; mine layer plan form LEAD after the message; corvette TELEGRAPH <= 1.0 s after the message with DUMB.\n- Boundary rows: a message during RUN / LAY / TELEGRAPH changes nothing in that phase.\n- Differential rows; boost_salvo_cooldown passes test_config_instance_isolation.gd; test_bomber.gd, test_mine_layer.gd, test_missile_corvette.gd green unedited."
     },
     {
       "key": "t7",
       "title": "When a formation breaks, the survivors visibly pull together and regroup before re-engaging",
-      "description": "Append AnchorIdle.Lifecycle.REGROUPING (reports State.RETURNING) with regroup(point, seconds), is_regrouping(), regroup_point; Encounter.tick() calls regroup(centroid, 2.5 s) on every non-bespoke live member on the FORMATION_BROKEN tick; EnemyBrain.return_home() gains the regroup branch through mover.regroup().",
-      "acceptanceCriteria": "Section 2.7 rows pass (appended to tests/unit/test_anchor_idle.gd and tests/integration/test_encounter_lifecycle_brains.gd): RETURNING while regrouping, 2.49/2.5 s boundary, LEASHED ignores regroup, differential row, support kill regroups every non-bespoke survivor, a ram in CHARGE finishes first; test_enemy_mover_single_writer.gd green; Phase 13 rows green unedited.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -113,13 +111,13 @@
         "2.3",
         "2.7",
         "8"
-      ]
+      ],
+      "description": "AnchorIdle.Lifecycle.REGROUPING (appended) with regroup(point, seconds), is_regrouping(), regroup_point: allowed only from NOTICING / VISIBLE / FAR / REENGAGE, no perceive while regrouping, ends by its own clock into REENGAGE, leash still applies, force_notice / notify_damaged are no-ops on it. Encounter lists REGROUPING in _ENGAGED_LIFECYCLES only and on FORMATION_BROKEN calls regroup(centroid, 2.5) on every live member with a leash. EnemyBrain.return_home() flies mover.regroup() to the regroup point while regrouping. Allotment 0.4 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- Rows of plan §2.7 in tests/unit/test_anchor_idle.gd and tests/integration/test_encounter_lifecycle_brains.gd: reports RETURNING; a player inside perceive_radius does not end it; ends at 2.5 s (2.49 / 2.5) into REENGAGE; no-op from IDLE / RETURNING / SEARCHING / LEASHED; beyond leash -> LEASHED; force_notice / notify_damaged leave it; engaged() true while all regroup and the boost sensor still posts; a calm mate's notice does not touch it; support killed -> every non-bespoke survivor REGROUPING next tick and back at 2.5 s; a ram in CHARGE finishes first.\n- Differential row: no regroup() call = today's machine.\n- Every Phase 13 lifecycle row green unedited."
     },
     {
       "key": "t8",
-      "title": "The support ship rushes to a wounded or retreating ally, and a carrier launches faster while its support ship lives",
-      "description": "Support Ship: ALLY_DAMAGED / RETREAT waive min_ward_seconds once for a legal candidate (never during ESCORT). Carrier: CarrierHangars.set_support(alive) scales the launch period by supported_launch_scale (0.6) and adds supported_cap_bonus (1) to the caps while comms.support_alive; FORMATION_BROKEN pulls the earliest-due live hangar's launch forward once. New config fields on the carrier config.",
-      "acceptanceCriteria": "Section 2.8 rows pass (appended to test_support_ship.gd and test_carrier_hangars.gd): switch the tick after ALLY_DAMAGED with a waiting control, not during ESCORT, RETREAT waiver, second launch at 5.4 s and 4 children per hangar with support, 9 s without, FORMATION_BROKEN opens within one tick + 0.8 s, a destroyed hangar never launches, differential rows; Phase 10 carrier rows green unedited; config isolation green.",
+      "title": "The support ship switches to a wounded or retreating ally and repairs it, and a carrier launches faster while its support ship lives",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -130,48 +128,49 @@
         "2.3",
         "2.8",
         "8"
-      ]
+      ],
+      "description": "Support Ship: ALLY_DAMAGED (health fraction <= 0.75) or RETREAT from a legal candidate switches the ward directly, bypassing min_ward_seconds and the 1.3x ward_switch_margin (the margin otherwise keeps it on a bomber or corvette forever), never during ESCORT, with the 3 s cooldown. Carrier: CarrierHangars.set_support(alive) from comms.support_alive scales launch_period by supported_launch_scale (0.6) and raises the caps by supported_cap_bonus (1); FORMATION_BROKEN pulls the earliest-due live hangar forward once. Allotment 0.8 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- Rows of plan §2.8 appended to test_support_ship.gd and test_carrier_hangars.gd, with the strike group's real configs: the support switches from a bomber ward to a 60 %-health fighter the tick after ALLY_DAMAGED while the row asserts threat_score(fighter) < 1.3 x threat_score(bomber); the comms-null control keeps the bomber >= 3 s; a repair lands on the fighter; boundary 0.75 / 0.76; no switch in ESCORT, to a claimed or out-of-range sender, or twice within 3 s; RETREAT switch.\n- Carrier: second launch at 5.4 s with support alive (boundary), 4 children per hangar, back to 9 s without; FORMATION_BROKEN opens the next hangar within one tick + 0.8 s; a destroyed hangar never launches; differential rows.\n- New config fields pass test_config_instance_isolation.gd; Phase 10 carrier rows green unedited."
     },
     {
       "key": "t9",
       "title": "Open Space rolls the seven enemy combinations and a rare full strike group as encounters",
-      "description": "Append swarm_sniper, bomber_fighters, support_ram, carrier_sniper, gunship_swarm, corvette_fighters, carrier_escort (weight 0.5 each) and strike_group (0.25) to EncounterCatalog.hub_dynamic(), plus EncounterCatalog.carrier_reinforcement() (not rolled). Update test_the_catalog_holds_the_four_dynamic_definitions deliberately and log it in DECISIONS.md.",
-      "acceptanceCriteria": "Section 2.9 rows pass (appended to tests/integration/test_encounter_dynamic.gd): the twelve-definition table, one spawn_at() row per new definition (squads, one comms, threat as tabled, nobody leashed on the first tick, leash <= 4500), carrier definitions refused by TYPE_CAP while a carrier lives, 64-seed roll row with the original four >= 60 %; every other dynamic row green unedited (or pinned to slice(0, 4) with a DECISIONS entry, never a widened bound); test_sector_hub_patrol.gd green unedited.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
-        "t2"
+        "t3"
       ],
       "planSections": [
         "2.2",
         "2.9",
         "8"
-      ]
+      ],
+      "description": "Append the eight definitions of plan §2.9 (swarm_sniper, bomber_fighters, support_ram, carrier_sniper, gunship_swarm, corvette_fighters, carrier_escort at 0.5 each, strike_group at 0.25) to EncounterCatalog.hub_dynamic() after the four Phase 13 ones, through _dynamic(). The strike group is built WITHOUT a reinforcement: t10 adds the field and wires it. Update test_the_catalog_holds_the_four_dynamic_definitions deliberately (DECISIONS entry); a pinned seeded row that moves is pinned to hub_dynamic().slice(0, 4), never widened. Allotment 0.6 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- test_encounter_dynamic.gd: the twelve-definition table (ids, weights, threats, member counts); one spawn_at() row per new definition (members placed, squads share one SquadController, all share one comms, threat as tabled, nobody leashed on the first tick, leash <= 4500); carrier definitions refused with TYPE_CAP while a carrier lives.\n- Frequency row: 10 000 _roll_dynamic() draws from one fixed seed, each id within +-0.01 of weight / 12.75, the §19 four together >= 0.60.\n- Every other dynamic, cleanup and hub row green unedited (or pinned to the Phase 13 roll, logged)."
     },
     {
       "key": "t10",
-      "title": "When a strike group's formation breaks, a carrier arrives once and joins the fight",
-      "description": "EncounterDefinition.reinforcement, Encounter.reinforced / reinforce_retry, EncounterDirector._tick_reinforcements() and request_reinforcement(enc) with its refusal order, SpawnResult.ALREADY_REINFORCED appended, reinforcement_allowance export (16), and a separate reinforcement rng stream (encounter_seed ^ 0x2E1F0C3). Members join the parent encounter and its comms.",
-      "acceptanceCriteria": "Section 2.10 rows pass (tests/integration/test_encounter_reinforcement.gd): one Carrier 1200-2000 px from the player in the same encounter and comms within one director tick, never a second, TYPE_CAP refusal retried every 5 s and abandoned after 30 s, THREAT refusal with the exact-budget boundary accepted, no request without a reinforcement, test_the_same_encounter_seed_reproduces_600_s unmoved, inert in Assault.",
+      "title": "When a strike group's formation breaks, a carrier arrives once, already fighting, and launches a fresh squad within seconds",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
-        "t3",
-        "t9"
+        "t9",
+        "t7"
       ],
       "planSections": [
+        "2.2",
         "2.3",
         "2.9",
         "2.10",
         "2.17",
         "8"
-      ]
+      ],
+      "description": "EncounterDefinition gains reinforcement, start_engaged and max_from_player; EncounterCatalog.carrier_reinforcement() (OUTSIDE_VIEW 1300 px, spread 120, max 1600 px, start_engaged, threat 16) is wired as strike_group.reinforcement. EncounterDirector._tick_reinforcements() and request_reinforcement(enc) (refusals NO_PLAYER, ALREADY_REINFORCED appended, LIVE_CAP, TYPE_CAP, THREAT over difficulty_budget + reinforcement_allowance 16, NO_PLACEMENT; retry 5 s, window 30 s; own rng encounter_seed ^ 0x2E1F0C3). _spawn_instance() gains start_engaged, which sets the brain's start_engaged and patrol_anchor = its spawn point before add_child(), so the Carrier is in SCREEN on its first tick and its hangars run at once. The carrier joins the parent encounter (same comms, leash, captured children). Allotment 0.8 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- tests/integration/test_encounter_reinforcement.gd rows of plan §2.10: request in the same director tick as the support kill; one carrier 1200-1600 px from the player, same encounter and comms, SCREEN on its first tick, anchor_idle null; arrival: distance to a stationary player falls monotonically to <= 950 px within (D - 950)/70 + 0.875 + 1 s; port LAUNCH at 3.8 s +- 1 tick and starboard at 7.8 s +- 1 tick after spawn, children members with the parent's comms; never a second; TYPE_CAP retried every 5 s and abandoned after 30 s; THREAT at allowance 0 with the exact-boundary accept; no request without a reinforcement or with comms_enabled false; test_the_same_encounter_seed_reproduces_600_s green unedited; inert in Assault."
     },
     {
       "key": "t11",
       "title": "A shared idle-motion helper can fly lopsided loops, figure-eights, hop-and-hold perches, formation drift and escort circles",
-      "description": "IdleProfile (global/enemy_ai/idle_profile.gd, RefCounted) with Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT } append-only, its own rng (seed ^ SEED_SALT), lookahead-point following, the PERCH and ENGINE_TEST presets, host-based FORMATION / ESCORT with fallbacks. Mover requests only; no family uses it yet.",
-      "acceptanceCriteria": "Section 2.11 rows pass (tests/unit/test_idle_profile.gd with a stub mover): reach within radius over 120 s for every kind, LOOP asymmetry >= 1.4 and seed reproducibility, FIGURE_EIGHT centre crossings, BURSTS hold boundaries, host-freed fallbacks, a brain rng not advanced by construction, one request per tick.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -181,50 +180,56 @@
         "2.11",
         "2.12",
         "8"
-      ]
+      ],
+      "description": "New global/enemy_ai/idle_profile.gd (IdleProfile, RefCounted): kinds RING / LOOP / FIGURE_EIGHT / BURSTS / FORMATION / ESCORT (append-only), Burst presets PERCH / ENGINE_TEST, its own rng (seed ^ SEED_SALT), speeds from the family's own idle_speed x radius under the cap speed the brain's RING line passes today, lookahead-point following, reach invariant, host fallbacks. Mover requests only. No brain uses it yet. Allotment 0.2 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- tests/unit/test_idle_profile.gd (stub mover, no physics): requested points within radius over 120 s for each kind; every requested speed <= cap_speed; LOOP asymmetry >= 1.4 and seed reproducibility; FIGURE_EIGHT crosses its centre twice per period; PERCH holds 2-4 s and ENGINE_TEST 0.4-0.8 s (boundaries); FORMATION / ESCORT fall back when the host is freed; building a profile does not advance a brain rng; exactly one request per tick().\n- Single-writer gate green (the profile never writes velocity / rotation)."
     },
     {
       "key": "t12",
       "title": "Idle bombers, corvettes, heavy gunships, mine layers, snipers and rams each fly their own patrol and hand over smoothly when they spot the player",
-      "description": "Add the idle_profile config field (and idle_burst_preset where needed) to the six solo families, set the shipped .tres per the section 2.12 table, build the profile lazily on the first IDLE tick and route _tick_idle() through it; RING keeps today's line. Rows that pin the exact ring set RING on their private config with a comment.",
-      "acceptanceCriteria": "Section 2.12 t12 rows pass per family: kind built from the shipped config, reach over 60 s idle, handover continuity (velocity change <= acceleration x delta + 1e-3, rotation change <= max_turn_rate x delta + 1e-3) from two profile moments, the first combat decision equals the RING control's on the same seed; test_sector_hub_patrol.gd green unedited; no bound widened.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
-        "t11"
+        "t11",
+        "t5",
+        "t6"
       ],
       "planSections": [
         "2.11",
         "2.12",
         "8"
-      ]
+      ],
+      "description": "Add idle_profile (and idle_burst_preset) to the six families' configs and .tres per the §2.12 table (bomber LOOP wide, corvette LOOP, gunship LOOP slow with mounts scanning, mine layer FIGURE_EIGHT, sniper BURSTS PERCH, ram BURSTS ENGINE_TEST); each brain builds its profile lazily on the first IDLE tick after every existing draw, resets it on IDLE entry and ticks it only from _tick_idle(). Rows that pin the exact ring set RING on their private config copy with a comment. Allotment 0.8 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- Per family: profile kind from the shipped config; reach within idle_radius + 30 over 60 s; handover rows 1-3 of plan §2.12 from two profile moments (profile never ticked after NOTICING entry, first COMBAT request equal to the RING control's, no boost in NOTICING .. +0.5 s, |dv| <= max(acceleration, braking) x delta + 1e-3); the first combat decision equals the RING control's on the same seed.\n- The snapping negative-control profile fails rows 1 and 2.\n- test_sector_hub_patrol.gd green unedited; new config fields pass test_config_instance_isolation.gd; no existing bound widened."
     },
     {
       "key": "t13",
-      "title": "Fighter pairs drift in formation, support ships shadow an ally, and carrier drones circle their carrier and dock at its hangars while idle",
-      "description": "FORMATION for fighter / Gatling pairs (lead LOOP), ESCORT for the Support Ship round best_candidate() (no ward claim), and for carrier hangar children: EnemyBrain.idle_host set in EncounterDirector._adopt() when the launcher answers dock_point(), follow_idle_host() re-anchoring, config escort_radius (220), dock legs with Carrier.dock_claim / dock_release (one docked at a time; nothing freed, no cap or launch count change).",
-      "acceptanceCriteria": "Section 2.12 t13 rows and section 2.13 rows pass (tests/integration/test_idle_escort.gd): wingman within slot spacing + 40 px, support within escort_radius +/- 40, children within escort_radius +/- 40 of a moving carrier over 60 s, at most one docked, dock within 24 px of a live mouth and back out, dead hangar mouth never used, dead carrier's children circle its last position, launches and caps unchanged, handover continuity from mid-dock; Gatling convergence and Phase 10 carrier rows green unedited.",
+      "title": "Fighter pairs drift in formation, support ships shadow an ally, and carrier drones circle their carrier and nose into its hangars while idle",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
-        "t12"
+        "t12",
+        "t4",
+        "t8",
+        "t10"
       ],
       "planSections": [
         "2.11",
         "2.12",
         "2.13",
         "8"
-      ]
+      ],
+      "description": "Fighter / Gatling pairs: LEAD LOOP, others FORMATION on the LEAD, solo LOOP. Support Ship: ESCORT round best_candidate() (re-evaluated on IDLE entry and every 5 s, no claim), else RING. Carrier hangar children: EnemyBrain.idle_host set in EncounterDirector._adopt() when the launcher answers dock_point(); follow_idle_host() re-anchors swarm / fighter / gatling brains on the carrier; ESCORT ring at config.escort_radius (220) with dock legs every 3-5 laps (fly to a live hangar Mouth, hold 2-4 s, back out 120 px), one at a time through Carrier.dock_claim / dock_release; nothing freed, no cap or launch count changed (Ph10 t8 stands). Allotment 0.8 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- tests/integration/test_idle_escort.gd rows of plan §2.13: circling within escort_radius +- 40 of a moving carrier over 60 s; at most one docked; a dock leg reaches within 24 px of a live mouth and backs out; a dead hangar's mouth never used; children of a dead carrier circle its last position; launches() and caps unchanged; handover rows 1-3 from mid-dock with the claim released.\n- FORMATION wingman within slot spacing + 40 px while the lead loops; support ESCORT within escort_radius +- 40 of its host; handover rows as t12.\n- Gatling convergence rows, test_carrier_hangars.gd and test_encounter_children.gd green unedited."
     },
     {
       "key": "t14",
-      "title": "Far-away idle enemies think less often without ever noticing the player later",
-      "description": "EncounterTether.idle_tier (set by EncounterCatalog.tether_for() for non-bespoke scenes), EnemyBrain.IDLE_THINK_TICKS 6 and idle_tier_skip(delta) called from BaseEnemy._physics_process before the brain tick, mover.repeat_last_request(), accumulated delta on the next think, allocation-free TargetInfo.player_position(tree), thinks / skipped counters. Hazard drift still every tick.",
-      "acceptanceCriteria": "Section 2.14 rows pass (tests/integration/test_idle_tier.gd): <= 101 thinks in 600 ticks far away, 600 of 600 inside the band, no tether / no idle_tier identical to today's machine (position hash), a 900 px/s closing player noticed on the same tick as the unthrottled control, profile position within 12 px after 600 ticks, Assault never skips, a gravity well still drags a far idle ship; measured idle microseconds printed; test_enemy_mover_single_writer.gd green.",
+      "title": "Far-away idle enemies think less often without noticing the player later",
       "type": "feature",
       "complexity": "large",
+      "effort": "xhigh",
       "dependsOn": [
-        "t12"
+        "t13"
       ],
       "planSections": [
         "2.12",
@@ -232,26 +237,24 @@
         "2.17",
         "8"
       ],
-      "effort": "xhigh"
+      "description": "EncounterTether.idle_tier (true from tether_for() for non-bespoke scenes); EnemyBrain.IDLE_THINK_TICKS 6 and idle_tier_skip(delta) called by BaseEnemy._physics_process before the brain tick: skip only for a tethered, IDLE, not-held member whose last-think player distance minus 1000 px/s x elapsed exceeds max(1.5 x perceive_radius, 1400), at most 5 in a row; EnemyMover.repeat_last_request() re-applies the previous step's request; accumulated delta on the next think; TargetInfo.player_position(tree); thinks / skipped counters. This changes hub idle motion (no longer bit-identical): run and report the named Phase 13 hub files. Allotment 0.5 s. Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- tests/integration/test_idle_tier.gd rows of plan §2.14: <= 101 thinks in 600 ticks at 3000 px; 600 / 600 inside the band, without idle_tier and with no tether (position hash identical to today); a 900 px/s closing player noticed no later than the unthrottled control + 1 tick; position after 600 ticks within 12 px of the unthrottled run; Assault never skips; a gravity well still drags a far idle ship every tick; one printed (not asserted) timing line.\n- test_sector_hub_patrol.gd, test_encounter_director.gd, test_encounter_cleanup.gd, test_spawn_placement_hub.gd, test_open_space_no_camera_despawn.gd and test_encounter_lifecycle_brains.gd green unedited (reported by name).\n- Single-writer gate green."
     },
     {
       "key": "t15",
-      "title": "The final design scenario plays out by itself: boost away, flank, mines, salvo, rear strike, repair, support killed, regroup, carrier arrives and launches",
-      "description": "tests/integration/test_emergent_strike_group.gd: one director-spawned strike_group, only the player scripted (velocity, position and HurtBox damage emits), comms.record on, one shared replay in before_all(), asserting the section 2.16 partial order with measured windows, plus the comms-disabled negative controls (EncounterDirector.comms_enabled test export). A step that does not happen is investigated, never deleted or widened past its tolerance.",
-      "acceptanceCriteria": "All seven ordered assertions of section 2.16 pass with stated tolerances; both negative controls fail the expected steps; the replay is one shared run within the 8.0 s allotment; scripts/check-test-leaks.sh clean; GUT within 240 s; any tuned number logged in DECISIONS.md.",
+      "title": "The final design scenario plays out by itself, provably because of the messages: boost away, pincer, mines, salvo, rear strike, repair, support killed, regroup, carrier arrives and launches",
       "type": "test",
       "complexity": "large",
       "dependsOn": [
+        "t14",
         "t4",
         "t5",
         "t6",
-        "t7",
         "t8",
-        "t10",
-        "t13",
-        "t14"
+        "t10"
       ],
       "planSections": [
+        "2.2",
         "2.3",
         "2.4",
         "2.5",
@@ -261,29 +264,34 @@
         "2.9",
         "2.10",
         "2.16",
+        "2.17",
         "8"
-      ]
+      ],
+      "description": "tests/integration/test_emergent_strike_group.gd: one director-spawned strike_group in an Open Space harness world, only the player scripted (reactive script P1-P6 of plan §2.16), run twice on the same encounter_seed in before_all(): comms on, and EncounterDirector.comms_enabled = false as the control. Assert rows A1-A11: each message-driven step's comms-on behaviour AND that the control did something observably different; the pinned seed must show every difference (another seed may be chosen and recorded, never a widened window). Log comms.log, phase_changed and door_changed with tick numbers. Allotment 8.0 s (conservative: 0.38 ms per ship-tick); fallback over 1.5x: the control ends at P4 + 2.5 s and the A10 / A11 control claims rest on the t7 / t10 rows (DECISIONS). Run scripts/gate-time.sh before and after (two-run means) and record both, with the files added or changed and their seconds, in tests/README.md -> Gate time. Escalate past a 237 s two-run mean or 1.5x this task's allotment.",
+      "acceptanceCriteria": "- A1-A11 of plan §2.16 asserted for both runs, with measured windows and stated tolerances.\n- The control run differs on A2, A3, A4, A5, A7, A8, A9, A10 and A11 on the pinned seed; the seed and its reason recorded in DECISIONS.\n- A step missing in the comms-on run is investigated, never deleted; any tuned §8 number stays inside its stated range and is logged.\n- The file's measured time and per-ship-tick cost recorded in tests/README.md -> Gate time; scripts/check-test-leaks.sh clean."
     },
     {
       "key": "t16",
       "title": "Phase 14 is documented as built and closed",
-      "description": "Run the updating-project-docs skill: global.md / open_space.md (SquadComms, IdleProfile, idle tier, reinforcements), PROJECT.md conventions, per-entity ENEMY.md for every reacting or migrated family, CLAUDE.md's Phase 14 line. Write docs/epics-done/cmug256ua004pm52wdvir9jd0/ (PRD.md, SOURCES.md, REPORT.md) and append '## Phase 14 - as built' to DECISIONS.md with every deviation and the gaps left for later phases.",
-      "acceptanceCriteria": "Docs describe the built code (names checked against the tree); the dossier's Known gaps states that nothing was play-tested; DECISIONS as-built section present; final gate-time figures recorded; gate green.",
       "type": "chore",
       "complexity": "medium",
+      "effort": "medium",
       "dependsOn": [
         "t15"
       ],
       "planSections": [
         "2.1",
+        "2.15",
         "2.18",
         "3",
         "4",
         "5",
         "7",
-        "8"
+        "8",
+        "9"
       ],
-      "effort": "medium"
+      "description": "Run the updating-project-docs skill: global.md (SquadComms, IdleProfile, idle tier, REGROUPING), open_space.md (reinforcements, new definitions, comms_enabled), the per-entity ENEMY.md of every reacting / migrated family, PROJECT.md conventions and CLAUDE.md (one bullet for Phase 14, nothing play-tested). Write the dossier docs/epics-done/cmug256ua004pm52wdvir9jd0/ (PRD.md, SOURCES.md, REPORT.md with Known gaps honest about play-testing) and append 'Phase 14 - as built' to DECISIONS.md with every deviation and the gaps for Ph15-Ph20 (including the §2.18 deferrals). Allotment 0 s.",
+      "acceptanceCriteria": "- Docs updated per the skill; dossier present with the three files; DECISIONS.md has 'Phase 14 - as built' with deviations, deferrals and the final GUT Time.\n- One verify.sh run GATE PASS, GUT Time recorded in tests/README.md."
     }
   ]
 }
