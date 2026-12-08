@@ -5001,3 +5001,55 @@ Epic `cmug256tu0045m52w1pbuu54i`; dossier `docs/epics-done/cmug256tu0045m52w1pbu
 - **Ph16:** every budget, pacing and lifecycle number is an untuned judgement value; a playtest may shrink the ambush geometry (leashes up to 4500 px).
 - **Ph17:** Salvage off-screen indicator, encounter HUD, audio, §43 audit; the sprite was judged on stills only.
 - **Follow-ups:** nothing checks a real 120-200 s Salvage cadence through `SectorHub` over a long run; the hub Dreadnought can still be dragged into a neighbour's fight (Ph12 note, still intended).
+
+## Phase 14 - Enemy rework, phase 14: squad communication, idle profiles and emergent encounters (2026-12-08)
+
+Epic `cmug256ua004pm52wdvir9jd0`; plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` (tasks t1–t16 in `tasks.json`). Planned, not yet built: the
+*as built* section at the close supersedes anything here that changes.
+
+**Scope re-check.** The §19 four encounters (Ph13 t8), turret scanning arcs and the Razor's reversing idle orbit (Ph2, Ph8–Ph12), "support changes
+target when its ally dies" and "squad reassigns leader" (Ph2 / Ph3 / Ph5) are already done; this phase builds the channel, the reactions, idle profiles
+for the families still on the copied ring, the idle cost tier, the combinations as definitions, a reinforcement call and the §42 acceptance replay.
+
+**Architecture and names later phases build on.**
+- **`SquadComms`** (`global/enemy_ai/squad_comms.gd`, `RefCounted`), one per `Encounter` (`Encounter.comms`). `enum Type { TARGET_MARKED, BEGIN_ATTACK,
+  PLAYER_BOOSTING, ALLY_DAMAGED, ALLY_DESTROYED, RETREAT, REPOSITION, FORMATION_BROKEN }` is **append-only**. Delivery is deferred and double-buffered:
+  a post on tick *k* is read on tick *k + 1*, `Encounter.tick()` calls `comms.flush(delta)` last; messages are **facts, never orders**; the only
+  arbitration is claim slots on `TARGET_MARKED` (2). Channel time is accumulated `delta`. No `EventBus` signal and no member-to-member signal wiring.
+- **`SquadController` is unchanged** (Ph2 "engagement is shared state, not a message bus" stands): the channel sits beside it, across families.
+- **Brain API:** `EnemyBrain.comms` (null unless `EncounterDirector._spawn_instance()` / `_adopt()` set it), `comms_kind()`, `post()`, `inbox(type)`,
+  `react_ready(type)` / `reacted(type)` (per-receiver cooldown 3.0 s). **With `comms == null` every brain is bit-identical to Ph13**; every reacting
+  family has a differential row (null vs a quiet channel).
+- **A reaction is a bounded, one-decision impulse** read where the brain decides anyway; it never interrupts a committed or telegraphed phase, never
+  changes `accepts_tow()`, draws from the brain rng only when a message is consumed, and shows only through motion or `StateLight`.
+- **Sensors live on `Encounter`:** `PLAYER_BOOSTING` is velocity-based (start > 1.15 × duck-typed `cruise_speed()` or 420, end after 0.5 s below cruise),
+  `ALLY_DAMAGED` coalesced 0.5 s per member, `ALLY_DESTROYED` on `died` only, `FORMATION_BROKEN` once (a `&"support"` linchpin dies or 50 % of combat
+  members are killed). Ph13's unit re-engage / damage re-engage / leash / `hold_home` are unchanged; `PLAYER_BOOSTING` never re-anchors a leash.
+- **`AnchorIdle.Lifecycle.REGROUPING`** appended (reports `State.RETURNING`), `regroup(point, seconds)` written only by `Encounter` (2.5 s to the
+  survivors' centroid on `FORMATION_BROKEN`, non-bespoke members only).
+- **Reinforcements:** `EncounterDefinition.reinforcement`, `EncounterDirector.request_reinforcement(enc)`, `SpawnResult.ALREADY_REINFORCED` (appended),
+  `reinforcement_allowance` 16 over `difficulty_budget`, once per encounter, members **join the parent encounter** (same comms and leash), placement
+  from a separate rng stream `encounter_seed ^ 0x2E1F0C3`.
+- **Definitions appended** to `EncounterCatalog.hub_dynamic()` after the §19 four: `swarm_sniper`, `bomber_fighters`, `support_ram`, `carrier_sniper`,
+  `gunship_swarm`, `corvette_fighters`, `carrier_escort` (0.5 each) and `strike_group` (0.25, reinforcement `carrier_reinforcement`). The catalog row is
+  updated deliberately; a pinned seeded row that moves is pinned to `slice(0, 4)`, never widened.
+- **`IdleProfile`** (`global/enemy_ai/idle_profile.gd`, `RefCounted`), `enum Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }` append-only,
+  chosen by a config `idle_profile` field (default RING = today's code), **own rng** (`seed ^ SEED_SALT`), mover requests only; `AnchorIdle` still decides
+  when a ship is idle. Swarm, Razor, Hacker, Twin-Laser, Tender, Carrier, Fortress, Dreadnought and turrets keep their own idle signatures.
+- **Escort / dock:** `EnemyBrain.idle_host` set in `_adopt()` when the launcher answers duck-typed `dock_point(member)`; carrier children re-anchor on
+  their carrier. "Docking" is motion only (fly to a live hangar `Mouth`, hold, back out; `Carrier.dock_claim` / `dock_release`, one at a time):
+  **Ph10 t8 "children never dock" stands** — nothing is freed, relaunched or re-counted.
+- **Idle cost tier:** opt-in `EncounterTether.idle_tier` (true from `tether_for()` for non-bespoke scenes); a calm far IDLE member thinks every 6 ticks
+  (`EnemyBrain.IDLE_THINK_TICKS`) through `EnemyBrain.idle_tier_skip()` in `BaseEnemy._physics_process`, the mover repeats its last request
+  (`repeat_last_request()`), hazard drift still every tick; band max(1.5 × perceive, 1400 px) with a 1000 px/s closing allowance. No tether = today.
+  **Dormancy (freezing far groups) is not built** (owner choice).
+- **`Hazards` gets a rule-4 bit-identical pre-filter** (t1) — gate room and the main idle-cost lever at once; every caller gets exactly the same values.
+- **Acceptance:** `tests/integration/test_emergent_strike_group.gd` replays the §42 chain from one director-spawned `strike_group` with only the player
+  scripted, as a partial order with measured windows, plus comms-disabled negative controls (`EncounterDirector.comms_enabled`, test-only).
+- **Single writer of motion, accumulated-delta clocks, `TargetInfo` perception (new `TargetInfo.player_position(tree)`), `test_sector_hub_patrol.gd`
+  unedited and GUT ≤ 240 s** all hold.
+
+**Deferred.** General attack tokens and morale / panic spread → Ph16 (difficulty levers). Squad cover and hull LOS → Ph19. Defense-site encounters, squad
+beams, re-pairing lone Twin-Laser drones → Ph17 / Ph18. Assault channels and wave-group messages → Ph15 (the channel is null in Assault, gated). Barks,
+audio and HUD tells → Ph17. Reactions for Gatling, Twin-Laser, Tender, Ram, Heavy Gunship and Hacker as receivers, bosses and turrets: none this phase
+(Hacker, Gunship and Carrier post only). `ALLY_DESTROYED` "avoid where an ally died" not built. Real docking not built.
