@@ -225,3 +225,194 @@ can get the same `FLANK_*`, and the LEAD loses FRONTAL. Lane separation is only 
 
 **Fix:** keep the role side for squad members (a reaction changes only lead time / timing), or give the second reactor the opposite side as the
 `TARGET_MARKED` claim does. Add a separation row with comms on.
+
+# Plan review — round 2 (2026-12-08)
+
+VERDICT: CHANGES_REQUESTED
+
+Reviewer: independent subagent, round 2. Read the revised `3-plan.md` (revision 2, §9), `1-context.md`, `2-research.md`, round 1 above, `tasks.json`,
+`CLAUDE.md`, `tests/README.md` → *Gate time*, `DECISIONS.md` (Phase 13 as built, the Phase 14 section), and the code at `77f7884`:
+`carrier_brain.gd`, `carrier_hangars.gd`, `carrier_config.tres`, `support_ship_brain.gd` / `_config.tres`, `fighter_brain.gd`,
+`swarm_drone_brain.gd`, `razor_drone_brain.gd`, `sniper_brain.gd`, `mine_layer_brain.gd`, `missile_corvette_brain.gd`, `anchor_idle.gd`,
+`enemy_brain.gd`, `enemy_mover.gd`, `steering.gd`, `target_info.gd`, `base_enemy.gd`, `encounter.gd`, `encounter_director.gd`,
+`encounter_catalog.gd`, `spawn_placement.gd`, `player_ship.gd`, `test_fighter_squad.gd`, `test_encounter_dynamic.gd`.
+
+**Measurement taken for this review** (a `/tmp` copy, deleted afterwards; nothing in `/workspaces` edited). It used `test_fighter_squad.gd` alone,
+uninstrumented. Baseline GUT `Time` was 39.55 s and 39.47 s. I then made **one call run twice**. The printed figures stayed byte-identical, so the
+behaviour was identical. The extra seconds are the cost of that call across the whole file:
+
+| Call doubled | GUT `Time` | Cost of the call |
+|---|---|---|
+| the mates' `predicted_track()` calls in `_slow_for_mates()` and `_slide_aside()` | 41.84 s | ≈ 2.3 s |
+| `_mates()` | 41.31 s | ≈ 1.8 s |
+| `_squad()` (`actor.get(&"squad")`) | 40.14 s | ≈ 0.6 s |
+| REPOSITION's `_derive_pass()` | 42.60 s | ≈ 3.0 s |
+| the fighter's own track in `_closest_on_horizon()` | 40.13 s | ≈ 0.7 s |
+
+For scale, removing `_give_way()` outright (not bit-identical, and one test fails) gives 27.6 s.
+
+The design is now right in every place round 1 questioned. The remaining problems fall into three groups:
+- the budget arithmetic for t1;
+- one cross-task contradiction (t8 against t10);
+- one sensor detail (t3) that stops the §42 support step from ever firing.
+
+All three are small edits to the plan.
+
+## Round-1 findings
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 | partly | The `Hazards` lever is dropped (§2.18), the sum is right (15.9 s, itemised), `/tmp` is stated and t15's figure is derived. But the new lever is about half the target: see new finding 1. |
+| 2 | resolved | Same-seed comms-off control for every step (A1–A11). A squad LEAD's role pass is FRONTAL with no comms (`fighter_brain.gd:639-647`, `_kind_for`), so A3 / A7 separate the runs. `approach_aim` is a production field in both runs, so A2 separates them too. |
+| 3 | resolved | `_start()` enters SCREEN when `start_engaged` is set and leaves `anchor_idle` null (`carrier_brain.gd:228-230`). `_tick_hangars` is active in SCREEN with a player (`:628`). `_clock` runs from tick 1, so port due 3.0 + doors 0.8 = 3.8 s (`carrier_hangars.gd:88,95-112`). `_leashed()` round the spawn point reaches the 775 px band from D ≤ 1600 (`:341-346`). New conflict: new finding 2. |
+| 4 | partly | The margin bypass is real (`_update_selection()` is skipped by a direct `_set_ward()`, `support_ship_brain.gd:364-375,402`). But see new findings 3 and 4: the §42 hits never post a value ≤ 0.75, and the ward reverts after 2 s. |
+| 5 | resolved | Velocity-based "turned back" and rear sector. `TargetInfo.velocity` comes from `CharacterBody2D.velocity` (`target_info.gd:41-44`), which the replay scripts. P3 at 300 px/s < cruise 420 ends the boost after 0.5 s, which opens the window. |
+| 6 | resolved | Lead applied in APPROACH, `corkscrew(pos, aim - pos, …)` (`swarm_drone_brain.gd:302-303`, `steering.gd:106`). Row asserts the offset against the control. |
+| 7 | resolved | "Re-plan now". `plan_pass()` already switches FENCE → LEAD on a moving `v_bar` unless frozen (`mine_layer_brain.gd:292-318`), so REPOSITION → APPROACH plus unfreezing is the only lever, and the plan uses exactly that. |
+| 8 | resolved | Bound is `max(acceleration, braking) × delta` (`enemy_mover.gd:248-254`). Rows 1–2 can fail, and the snapping stub is the negative control. |
+| 9 | resolved | REGROUPING suppresses perceive in the RETURNING branch (`anchor_idle.gd:229-232`), is in `_ENGAGED_LIFECYCLES` only (`encounter.gd:27-35`), and `force_notice` / `notify_damaged` are no-ops on it. Every non-bespoke family routes RETURNING through `EnemyBrain.return_home()`. Committed phases are respected (ram `:305`, corvette `:264`, sniper `:255`, swarm `:583`, fighter bursts). |
+| 10 | resolved (files) | Every pair of tasks that edits one file is now ordered (checked against the §3 file lists). A behavioural edge is still missing: new finding 2 (t8 ↔ t10). |
+| 11 | resolved | t10 owns `reinforcement` and the wiring. |
+| 12 | resolved | t15 lists 2.2. |
+| 13 | partly | 10 000 draws from one seed, but ±0.01 is not "≈ 5 σ for every id": new finding 8. |
+| 14 | resolved | "≤ control + 1 tick". The hub files are named. |
+| 15 | resolved | Both items are in §2.18 with reasons; R9 / R10 are corrected. |
+| 16 | resolved | `player_ship.gd:483` `cruise_speed()` returns `max_speed`. The director reads it once per tick. Profile speeds are the RING line's own caps (`mover.orbit(…, config.max_speed / relocate_speed / cruise_speed())` checked in all six brains). |
+| 17 | resolved (pairs) | Role side kept and the LEAD gets the opposite flank, which is right for the shipped pairs (`SHOOTER_SQUAD_SIZE` 2). A trio can still double up under a mark: new finding 5. |
+
+**14 resolved, 3 partly (1, 4, 13), 0 not resolved.**
+
+## New findings
+
+### 1. Blocking: t1's named levers are worth about 4 s, not ≥ 8 s, and t1's own criterion then stops the phase (t1; every allotment)
+
+`3-plan.md` §2.15, "t1's levers", item 1 estimates ≈ 8 s from three things:
+- sharing a mate's `predicted_track()`;
+- the `_squad()` / `_mates()` lookups;
+- REPOSITION's repeated `_derive_pass()`.
+
+The estimate works from shares of an instrumented profile, which the plan itself says are inflated by the timers. The doubling measurement above
+gives each one's real cost in `test_fighter_squad.gd`:
+- **Mate tracks: ≈ 2.3 s in total.** Sharing them across askers removes at most one half (V3) to three quarters (W5) of that, so ≈ 1.2–1.7 s.
+- **`_mates()`: ≈ 1.8 s.**
+- **`_squad()`: ≈ 0.6 s.**
+- **REPOSITION's `_derive_pass()`: ≈ 3.0 s, but it is called once per tick, not repeatedly** (`fighter_brain.gd:1027`). Its inputs (own position,
+  the lead from distance) change every tick, so a memo keyed on inputs (README rule 4) never hits.
+
+So the named levers come to **≈ 3–4 s**, plus a proportional ≈ 0.5 s from `test_level1_fighter_fire_density.gd`. Lever 2 (the probes) gave ≈ 1 s
+in Ph12 t1. t1's acceptance says ESCALATE when 228.3 − freed + 15.9 > 237, which needs ≥ 7.2 s freed, so the likely outcome is that **the phase
+stops at its first task**.
+
+The 15.9 s is itself conservative:
+- t15's 8.0 s uses 0.38 ms per ship-tick, while §2.16 notes a bare fighter tick is ≈ 45 µs.
+- Most hand-ticked allotments in Ph12 / Ph13 landed well under their figure.
+
+The up-front projection is therefore the wrong gate.
+
+**Fix:**
+- Restate t1 with the measured figures. Target what rule 4 can honestly give, ≥ 4 s. It may add further bit-identical work, such as pruning
+  `_closest_on_horizon()` once a step's partial minimum can no longer change `best_k`.
+- Drop the "projection after mean + 15.9 s > 237 → ESCALATE" criterion and rely on the per-task 237 s / 1.5× allotment checks, which every task
+  already carries.
+- Have t15's own plan measure the replay before it commits to its size (it is `large`, so it gets its own review).
+- Alternatively, put the choice to the owner now (owner choice 1): either "accept ≈ 4 s from t1 and a measured t15", or "a smaller acceptance replay".
+
+### 2. Blocking: the reinforcement Carrier reads the stale `FORMATION_BROKEN` and launches at ≈ 0.8 s, not 3.8 s (t8, t10, t15)
+
+How the conflict arises:
+- §2.8 (t8): on `FORMATION_BROKEN` the Carrier pulls its earliest-due hangar to `due = min(due, clock)`.
+- §2.3: `FORMATION_BROKEN` is posted inside `Encounter.tick()` and flushed at its end. It lives 5.0 s.
+- §2.10: `_tick_reinforcements()` runs after the encounters' ticks in the same director tick, and spawns the Carrier with `comms` already set.
+- §2.2: a brain's read cursor starts empty, so `inbox()` returns every live message.
+
+So the Carrier's first tick reads the 0-s-old `FORMATION_BROKEN` and sets port `due = 0`. Its doors open at once and it **launches at 0.8 s + 1 tick**
+(`carrier_hangars.gd:104-112`). That contradicts:
+- t10's acceptance, "port LAUNCH at 3.8 s ± 1 tick";
+- t15's A11;
+- DECISIONS ("first launch 3.8 s after spawn").
+
+t10 depends on t9 and t7 but **not on t8**, and does not list §2.8, so whichever of the two lands second goes red.
+
+**Fix:**
+- Specify in §2.2 that a brain handed a channel starts its read cursor at the channel's current `seq`. It reads no history, which is also right
+  for adopted hangar children.
+- Make t10 depend on t8 and list 2.8.
+- Add a t10 row: the reinforcement carrier's first launch is not pulled forward by the `FORMATION_BROKEN` that summoned it.
+
+The other choice is to keep the history read and change t10 / A11 / DECISIONS to ≈ 0.8 s.
+
+### 3. Blocking: the §42 wound never posts an `ALLY_DAMAGED` at or below 0.75, so A9 cannot happen (t3, t15)
+
+- §2.3 coalesces `ALLY_DAMAGED` to "at most 1 per member per `DAMAGE_COALESCE` 0.5 s". t3's row ("a 10-hit/s stream posts ≤ 2 per second") pins
+  leading-edge suppression.
+- §2.16 P4 wounds the fighter (max 60 HP) with **three hits 0.2 s apart for 40 % in total**:
+  - hit 1 posts value 0.867;
+  - hits 2 (0.733) and 3 (0.60) fall inside the same 0.5 s window and are dropped.
+- The Support reacts only to `value ≤ 0.75` (§2.8).
+
+So in the comms-on run the support never switches, and A9 fails by construction. t8's row passes because it delivers one 60 % hit.
+
+**Fix:**
+- Specify a trailing post: when a window closes with a newer, lower fraction pending, post that value. Add a t3 row: three hits 0.2 s apart post
+  0.867 and then 0.60 at +0.5 s.
+- Or space P4's hits ≥ 0.5 s apart.
+
+### 4. Minor: the Support's direct switch reverts after `min_ward_seconds` before a repair is guaranteed (t8, t15)
+
+- `_set_ward()` resets `ward_held_for` and `_repair_clock` (`support_ship_brain.gd:418-421`).
+- A repair needs 1.5 s of *supporting* time, which requires being within `beam_range` 380 px (`:334-344,605-611`).
+- From 2.0 s, `_update_selection()` returns to the Bomber when 80 / (1 + d_b/600) ≥ 1.3 × 35 / (1 + d_f/600). With the fighter at 300 px from the
+  player, that holds for any bomber within ≈ 980 px of the player.
+
+So unless the support starts within ≈ 0.5 s of beam range of a fighter that is flying passes, it flips back before any repair lands. t8's row ("a
+repair lands within follow-in + `repair_period`") and A9 ("health rises within 4 s") depend on luck.
+
+**Fix:** hold a damage-switched ward until one repair lands or `damaged_ward_hold` (say 4 s) passes, then apply the normal rules. Add a t8 row with
+the support starting more than 380 px from the fighter.
+
+### 5. Minor: in a squad of three a LEAD's `TARGET_MARKED` claim can share a lane with its own flank (t4)
+
+§2.4 says the LEAD's preferred side is "opposite its mate". With two flank mates that side is undefined, and claim order is tick order. Suppose:
+- the LEAD claims +1 first;
+- FLANK_LEFT claims second and gets −1;
+- FLANK_RIGHT is refused and keeps its role pass.
+
+Then the LEAD (now flying FLANK_RIGHT, lane `pass_offset + flank_lane_gap` because it is role-shaped, `fighter_brain.gd:589-593`) and FLANK_RIGHT fly
+the same lane. t4 row 1 uses a trio.
+
+**Fix:** a LEAD whose squad has both flanks manned never claims (the two flanks take the slots). Add a separation row for the trio.
+
+### 6. Minor: a reaction that arrives mid-pass is cleared before it is used (t4, t15)
+
+- §2.4 sets `_reaction_*` on reading the message and clears it in `_complete_pass()`.
+- A `PLAYER_BOOSTING` read while the LEAD is in RUN_IN / EXTEND (latched) is therefore wiped by the completion of *that* pass, before the TURN
+  derivation that should use it.
+- If instead it is read only when unlatched, its 1.5 s ttl can lapse during a 2–3 s pass.
+
+A3 / A7 then rest on seed choice.
+
+**Fix:** a reaction persists until the first unlatched `_derive_pass()` consumes it, bounded by the message ttl + one pass. It is cleared at the
+completion of the pass that used it.
+
+### 7. Minor: A10's "every non-bespoke survivor REGROUPING the next tick" over-claims (t15)
+
+`regroup()` is a no-op from IDLE / RETURNING / SEARCHING / LEASHED (§2.7). After a 700 px/s boost, a survivor can be SEARCHING (lose radius ≈ 1300 px).
+
+**Fix:** assert it for every survivor whose lifecycle was NOTICING / VISIBLE / FAR / REENGAGE at the break, and that there are ≥ 3 of them on the
+pinned seed.
+
+### 8. Minor: the roll-frequency tolerance is ≈ 2.2 σ for `scout`, not 5 σ (t9)
+
+`scout` has weight 4.0, a share of 0.314. At n = 10 000, σ = 0.0046, so ±0.01 is 2.2 σ (≈ 3 % failure chance). `sniper_ambush` and `heavy_patrol`
+(share 0.157) sit at 2.7 σ. The claim "≈ 5 standard deviations for every id" holds only for the new 0.5 / 0.25 ids.
+
+**Fix:** use a per-id tolerance of `5 × sqrt(p(1−p)/n)`, or 100 000 draws (≈ 0.2 s).
+
+## What does not need changing
+
+- Dependencies and `planSections` were otherwise checked against every task's file list. Every heading cited exists.
+- Complexities fit (t1, t13, t14 and t15 are `large`, so they get their own plan and review).
+- No new code reinvents existing machinery: `Steering.regroup` / `ring_slot`, `EnemyMover.regroup`, `SquadController.role_of`,
+  `force_next_kind` / `_forced_kind`, `TargetInfo.predicted_position` and the carrier's own `start_engaged` all exist and are reused.
+- The single-writer, accumulated-delta and `TargetInfo` rules hold.
+- The three blocking fixes above are each a paragraph of plan text plus one dependency edge, so round 3 should be short.
