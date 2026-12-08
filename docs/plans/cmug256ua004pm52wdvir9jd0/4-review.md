@@ -580,3 +580,189 @@ that must stay under 1 MiB (currently ≈ 457 KB).
 - **Reuse.** Nothing reinvents existing machinery. The carrier's own `start_engaged` and the `repaired` / `ward_changed` signals are reused.
 - **Rules.** The single-writer, accumulated-delta and `TargetInfo` rules hold.
 - **The fix for finding 1 is plan text only.** It needs §2.4's lifetime paragraph, one §8 row and three t4 rows; no task, edge or file changes.
+
+# Plan review — round 4 (2026-12-08)
+
+VERDICT: CHANGES_REQUESTED
+
+Reviewer: independent subagent, round 4. I read the following:
+- planning documents: revision 4 of `3-plan.md` (§11, and every section it touches), `tasks.json`, round 3 above;
+- code at `c20c012`: `fighter_brain.gd`, `fighter_config.tres`, `squad_controller.gd`, `anchor_idle.gd`, `enemy_brain.gd`, `encounter_catalog.gd`,
+  `support_ship_brain.gd`, `support_ship_config.tres`, `tests/integration/test_fighter_squad.gd`, `tests/helpers/enemy_ai_harness.gd`.
+
+**Summary.** Revision 4 fixes 7 of the 8 round-3 findings cleanly. The new reaction lifetime ("spent at the RUN_IN latch it shaped") matches the
+fighter code and works for the case it was measured on: a player who holds still. It does not hold up in the scenario it exists for, the §42 boost.
+- The boost itself can drop the pair out of combat into SEARCHING.
+- The P5 support kill puts every fighter into REGROUPING.
+- Both paths go through `_enter_calm()`, which clears the slot.
+- The first latch after the boost is often a breach pass.
+- The fighters' pass cycle under the §42 player script is 10–12.5 s, not 7–9 s, and twice it went past the 16 s bound.
+
+So A3 / A7 can fail on a correct build, and row 15 cannot detect any of this. That is one blocking finding; the rest are minor. Every fix is plan text.
+
+**Measurements for this review.** These ran in a throw-away copy of the tree under `/tmp`, through GUT `-gdir` on one scratch file. The copy was
+deleted afterwards, and nothing in `/workspaces` was touched except this file.
+- **Set-up.** A real two-fighter squad (`v_formation(2)` through a real `WaveManager`, `start_engaged`, a 600 s budget) in the Open Space harness,
+  hand-ticked at 1/60 s exactly as `test_fighter_squad.gd` does it. There is no `AnchorIdle` (a wave spawn has none), so SEARCHING is inferred from
+  distances.
+- **Player script.** The player holds until `tb`, then follows the §2.16 P2 / P3 script: a boost at H × 700 px/s for 1.5 s and H × 420 px/s for 1.0 s,
+  where H is perpendicular to the direction from the player to the squad. It then turns back at −H × 300 px/s for 4 s, then holds.
+- **Runs.** `tb` ∈ {3.0, 4.5, 6.0, 7.5} s × 3 layouts (`PLAYERS[k]` / `OFFSETS[k]`, k = 0..2) = 12 runs, plus a control in which the player holds
+  throughout.
+- **What was recorded.** Every RUN_IN latch: tick, role, `pass_kind`, `_lead`, distance to the player, and whether it was a breach. A latch counts as
+  a breach when `pass_start` equals the pre-tick position, which `_begin_breach_pass()` sets (`fighter_brain.gd:745`). Also recorded: the longest
+  stretch in which each fighter, and both together, stayed beyond 900 px (`fighter_config.tres:51` `lose_radius`).
+
+Results:
+- **(a) The lead at every latch is 0.80 = `LEAD_MAX`, comms off.** That holds on all 48 latches recorded. At the latch the fighter is 440–741 px from
+  the player, and `clamped_lead_time()` reaches `LEAD_MAX` from 240 px (0.8 × `max_speed` 300).
+- **(b) From the boost to the LEAD's next latch that is not a breach:** 10.15, 12.5, 20.9, 12.4, 12.4, 8.7, 12.0, 11.8, 10.35, 10.3, 10.3 and 20.5 s.
+  The control cycle is 9.7 s.
+  - In 3 of 12 runs the LEAD's **first** latch after the boost is a breach (5.75–8.1 s after it).
+  - In 2 of 12 runs the first non-breach latch is 20.5–20.9 s after the boost.
+- **(c) Both fighters beyond 900 px together, longest stretch:** 2.47 s and 2.33 s (`tb` 6.0, layouts 0 and 1). That is longer than
+  `TRACK_GRACE` 2.0 s (`encounter_catalog.gd:44`), so both would go to SEARCHING. In 7 of 12 runs one fighter alone spent more than 2 s out there.
+- **(d) The seed changes nothing.** Seeds 100, 200 and 300 produced identical latches in every layout, so "3 seeds × 3 spawn points" is three
+  samples.
+
+## Round-3 findings
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 | **partly** | The mechanism matches the code. `_enter_run_in()` re-derives only when `_pass_prepared` is false, then sets `_latched` (`fighter_brain.gd:901-906`). `_begin_breach_pass()` sets `_pass_prepared` (`:746`), so "set `_pass_from_reaction`, spend at the latch" is implementable, and a breach latch is distinguishable. `_tick_hold`'s `HOLD_DRIFT_PX` check (`:1098`) sends a holding fighter back to a moved S, so the "no dithering" claim holds in REPOSITION. **But** in the §42 scenario the slot is cleared by `_enter_calm()` (through SEARCHING or REGROUPING) or starved by breach passes before it is flown, and the 16 s bound has no basis there: new finding 1. |
+| 2 | resolved | §2.8 (lines 410-413) and t8's acceptance assert the ward on every tick from the switch until the first `repaired(fighter)`, and at 2.2 s: after the control's 2.03 s switch-back, before the measured 2.53 s first repair. `escort_hp_ratio` 0.35 (`support_ship_config.tres:38`) keeps a 60 % fighter out of ESCORT, so the row is reachable. |
+| 3 | resolved | §2.2 line 145 gives two side slots. A required claim is refused without taking a slot. In all 3! orders the two grants are on opposite sides (checked by hand), and t4 row 1 runs both tick orders. A residual lane problem the rule does not cover is minor finding 3. |
+| 4 | resolved | The breach latch does not spend the slot (§2.4 lines 238-239, row 13). `_kind_for()` re-checks the role on every derivation (lines 256-258, row 14). `_reassign()` re-sorts by distance to the hint on every membership change (`squad_controller.gd:216-246`), so both row-14 cases can be built. |
+| 5 | resolved | For every task (lines 49-54) states the drain rule and its two exceptions. There are backlog rows for the sniper (t5), bomber, mine layer and corvette (t6), and support and carrier (t8), each with a positive twin. Fighter row 16 and the swarm drain row are present. tasks.json t5 / t6 / t8 carry them. |
+| 6 | resolved | §2.16 P4 (lines 689-691) and t15's acceptance exclude the current ward. `is_candidate()` still bounds the pick to 900 px (`support_ship_brain.gd:289-305`). |
+| 7 | resolved | The 239 s line is stated consistently in the summary, For every task (lines 76-79), §2.15 (lines 656-660), §5 risk 6, §8, and every t2–t14 description. t15 takes the shortfall. One wording point is in minor finding 5. |
+| 8 | resolved | §2.16 (lines 714-717): one summary `gut.p` line per run; the full log only on a failing assertion or under verbose. |
+
+**7 resolved, 1 partly, 0 not resolved.**
+
+## New findings
+
+### 1. Blocking: in the §42 boost the fighter reaction is cleared by `_enter_calm()` or starved by breach passes before its latch; A3 / A7 and row 15 cannot be relied on (t4, t7, t15)
+
+Revision 4 makes a reaction live until "the RUN_IN latch it shaped", cleared earlier only by `_enter_calm()`, DISENGAGE, a role change, or
+`REACTION_HOLD` 16 s (§2.4 lines 227-244). It was justified by the round-3 cycle for a player who holds still. In the scenario A3 / A7 assert, it
+breaks in four places.
+
+**(a) The boost drops the pair into SEARCHING.**
+- `_tick_anchor_idle()` enters `Phase.RETURNING` for any `State.RETURNING` (`fighter_brain.gd:491-494`).
+- `enter_phase(RETURNING)` runs `_enter_calm()` (`:372-373`).
+- `AnchorIdle` reports `State.RETURNING` while SEARCHING. It starts searching after `track_grace` 2.0 s beyond `lose_radius` (`anchor_idle.gd:232-260`;
+  `encounter_catalog.gd:44`, `_dynamic()` `:266`).
+- `lose_radius` is 900 px (`fighter_config.tres:51`), and `hold_combat` ends once no squad member is inside it (`fighter_brain.gd:476-477`).
+- Measurement (c): after a P2-style boost, both pair members stayed beyond 900 px for 2.33–2.47 s in 2 of 12 runs. So the slot read at P2 is wiped
+  ≈ 2 s later, and the LEAD re-engages FRONTAL.
+
+**(b) The P5 support kill clears it.**
+- §2.7 makes REGROUPING report `State.RETURNING` (line 60), so every regrouping fighter also passes through `_enter_calm()`.
+- P5 can come ≈ P2 + 4.5 s: 2.5 s of boost, a short P3, the 0.5 s trailing post, and a 1.5 s repair from a support already in beam range.
+- The reacting latch comes ≈ 7–9 s after the boost by the plan's own figure, and 10–12.5 s by measurement (b).
+- The "run continues past P6 until those latches" clause (line 697) does not help, because the slot is already gone. The LEAD's post-regroup latch
+  flies FRONTAL in both runs, so A3 fails, and A7 fails the same way for a claim granted before the break.
+
+**(c) The first latch after the boost is often a breach.**
+- A3 asserts "at the squad LEAD's first RUN_IN latch after the message: `pass_kind` = the flank opposite its mate" (line 704).
+- Row 13 makes a breach latch FRONTAL without spending the slot. Measurement (b) shows the LEAD's first latch after the boost is a breach in 3 of 12
+  runs, because a player at 700 / 420 px/s outruns a 300 px/s fighter's REPOSITION deadline. A3 as written then fails on a correct build, and its
+  control coincides.
+- In 2 of 12 runs the first non-breach latch is 20.5–20.9 s after the boost. The 16 s bound drops the reaction before it flies.
+
+**(d) The 16 s bound has no stated basis, and row 15 cannot see (a)–(c).**
+- §8 (line 861) cites the composed ladder, but its own terms sum to 4.0 + 1.5 + 3.5 + 3.0 + 3.5 = 15.5 s **plus** the REPOSITION path. That already
+  exceeds 16 s, and it leaves out TURN's peel (`PEEL_MAX_SECONDS` 2.5) and the unsettled hold (`UNSETTLED_WAIT_FACTOR` 2 × `lead_wait_max` 3.5 =
+  7 s, `fighter_brain.gd:1124`). So 16 s is a typical-case bound, not a worst case.
+- Row 15 (lines 304-305) re-measures a holding player with no `AnchorIdle`, where the seed does not matter (measurement d). It will report ≈ 7–10 s
+  and pass, while the §42 player script gives 10–12.5 s with tails past 20 s.
+- Risk 10's "≈ 7–9 s" (line 808) understates the delay the player will see.
+
+**Fix (plan text; §2.4, §2.16, §8, t4 rows 13 / 15, t15):**
+- Say whether a SEARCHING or REGROUPING calm keeps the slot. Recommended: `_enter_calm()` clears the slot only when the `AnchorIdle` lifecycle is IDLE,
+  LEASHED, or a home-bound RETURNING. A slot surviving a SEARCHING → REENGAGE stays bounded by `REACTION_HOLD`.
+- A3 / A7 assert at "the first latch not made by `_begin_breach_pass()`", and the control at the same.
+- P4 starts only after the A3 latch and every A7 claimant's latch have happened (bounded by `REACTION_HOLD`), so the regroup cannot pre-empt them. Add
+  the extra ticks to §2.16's cost.
+- Row 15 adds the §42 player script (700 / 420 px/s boost, 300 px/s turn-back) on a director-spawned pair with its dynamic tether, and sets
+  `REACTION_HOLD` from that maximum + 2 s.
+- Correct the ladder sum in §8 and the 7–9 s in risk 10, A3 and the summary.
+
+### 2. Minor: `_reaction_lead = LEAD_MAX` is the lead the control already uses at every latch, so every lead-only reaction is a no-op (t4, t15)
+
+**Why it is a no-op.**
+- `_derive_pass()` sets `_lead = clamped_lead_time(distance to player, 300, 0.3, 0.8)` (`fighter_brain.gd:572`).
+- A fighter at S is ≥ `reposition_min_radius` 288 px from the player (`fighter_config.tres:17`; measured 440–741 px), and anything past 240 px clamps
+  to `LEAD_MAX`.
+- Measurement (a): `_lead` was 0.80 on all 48 latches recorded with comms off. So "`_reaction_lead = LEAD_MAX`" changes nothing at any latch.
+
+**What follows.**
+- The FLANK member's mark claim ("only the lead changes", line 262) does nothing.
+- The boost reaction "every fighter: … its anchor is predicted farther along the escape route" (line 263) does nothing, except the one-flank LEAD's
+  kind change.
+- The corvette reaction's "attack the new direction" is only the 1.0 s hold.
+- Row 12 (trio boost) and row 1b (trio mark) have no observable difference from comms null. They cannot satisfy For every task's "every reaction test
+  also has a behavioural control that does something observably different", which t4's acceptance repeats.
+- The `LEAD_MAX` clauses of rows 4, 6, 10 and 14 and of A3 / A7 pass vacuously.
+
+**Fix:** give the reaction a lead the control cannot reach: a §8 `REACTION_LEAD`, e.g. 1.2 s, applied without the distance clamp. Otherwise drop the
+lead-only reactions, and rewrite rows 1b / 12 as "unchanged from the control" (separation and no claim), with the `LEAD_MAX` clauses removed.
+
+### 3. Minor: in row 1's solo-first order, the solo and the squad FLANK_LEFT fly the identical lane (t2, t4)
+
+**The overlap.**
+- Solo first, the solo is granted −1 and the squad FLANK_LEFT's required −1 is refused. The FLANK still flies its role pass, FLANK_LEFT.
+- A solo FLANK_LEFT and a squad FLANK_LEFT build the same lane: `b = h.rotated(−π/2)`, `l = h × pass_offset`. Only FLANK_RIGHT gets the
+  `_role_shaped()` gap (`fighter_brain.gd:579-588`).
+- Both use the same `heading_ref()` and, by finding 2, the same lead. So S and the run line coincide.
+- Strangers never give way to each other (`test_fighter_squad.gd::test_strangers_do_not_give_way`).
+
+**Consequence.** "No two grants share a side" passes while three fighters fly two lanes, two of them on one. This happens in play once a carrier's
+fighter pair or a surviving solo shares a channel with the strike group's pair.
+
+**Fix:** resolve claims at `flush()`, required claims before preferred ones, so a solo can never take a side a squad FLANK requires. Or have a solo's
+preferred claim skip a side held by a live squad FLANK on the channel. Add a lane-separation assertion (≥ 2 hull radii) to the solo-first row.
+
+### 4. Minor: a reaction adopted while a solo fighter loiters moves S, but the loiter still launches RUN_IN from the old station (t4)
+
+**How it happens.** After `passes` in Open Space, a fighter that is not in a squad loiters at S (`_regroup_pending`, `fighter_brain.gd:1038-1039`).
+`_tick_loiter()` enters RUN_IN after `regroup_seconds` 1.5 s with no drift check (`:1048-1052`). `_hold_station()` caps the correction at
+`LOITER_SPEED` 60 px/s (`:1058`).
+
+**The failure.** A bomber-side or mark reaction read mid-loiter moves a solo's S from one flank station to the other, ≈ 960 px apart. The fighter then
+starts the latched run from the old station, crossing the player. That is the "S jump" §2.4 says cannot happen. `_tick_hold` has the guard
+(`HOLD_DRIFT_PX`, `:1098`); the loiter does not. This arises in the §42 chain once a pair loses a fighter.
+
+**Fix:** in `_tick_loiter()`, an S that moved more than `HOLD_DRIFT_PX` ends the loiter and flies to the new S, as `_tick_hold` does. Or do not adopt a
+slot kind or side while `_loiter_time ≥ 0`. Add one row.
+
+### 5. Minor: "GUT ≤ 240 s after every task" and a 239 s two-run mean can disagree (t1–t14)
+
+For every task (line 76) keeps "GUT ≤ 240 s after every task", and the 239 s line is a two-run mean. With ≈ ±2 s one-run noise, a task at a 239 s mean
+can have one run at 240.5 s. That breaks the first sentence while meeting the second.
+
+**Fix:** state that under the 239 s line the 240 s ceiling is judged on the two-run mean as well.
+
+### 6. Minor: a failing replay can print a log large enough to kill the gate output; t16 omits §11 (t15, t16)
+
+**The log.** §2.16 prints the full log when an assertion fails. Two runs of ≈ 20 s × 10+ ships with every post, phase change and latch can exceed the
+≈ 540 KB of headroom under the 1 MiB `maxBuffer`. The failure detail would then be lost to a killed process.
+
+**Fix:** cap the failure dump, e.g. the 200 lines around the failing step.
+
+**t16.** Its `planSections` list "9" and "10" (the earlier responses) but not "11". Add "11" so the dossier records the round-3 changes.
+
+## What does not need changing
+
+- **Claims and the side rule.** Required / preferred side slots, the both-flanks-manned rule and the role re-check are right in the abstract (see
+  finding 3 for the cross-squad lane). They match `SquadController._reassign()` / `_side_for()`.
+- **The breach exclusion and the spend point.** Both match the code and are the right shape. Only the scenario coverage is missing (finding 1).
+- **The drain rule.** It is consistent across For every task, §2.4–§2.8 and tasks t4–t8. The two stated exceptions (the fighter's stored slot, the
+  swarm / Razor time windows) are the only ones needed.
+- **The t8 hold row at 2.2 s**, P4's ward exclusion, the 239 s owner choice and the event-log rule.
+- **Earlier verifications still hold:** §2.9 threats and member counts (strike group 25 / 10; 25 + 16 ≤ 30 + 16), weights summing to 12.75, the
+  carrier timings and joiner floor, dependencies (every shared file ordered; t15 after t14 / t10 / t8 / t6 / t5 / t4), complexities (t1, t13, t14, t15
+  `large`) and `planSections` (apart from the t16 note).
+- **Everything above is plan text only.** It touches §2.4's lifetime paragraph, three rows (13, 15 and a loiter row), §2.16 P4 / A3 / A7 and §8. No
+  task, file or dependency changes.
