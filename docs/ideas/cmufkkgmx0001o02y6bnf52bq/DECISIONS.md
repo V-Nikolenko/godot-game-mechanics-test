@@ -5004,15 +5004,16 @@ Epic `cmug256tu0045m52w1pbuu54i`; dossier `docs/epics-done/cmug256tu0045m52w1pbu
 
 ## Phase 14 - Enemy rework, phase 14: squad communication, idle profiles and emergent encounters (2026-12-08)
 
-Plan: `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` (revision 3, answering the round-2 review in `4-review.md` and the owner's send-back; §9 / §10 list
-every change); tasks t1–t16 in `tasks.json`.
+Plan: `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` (revision 4, answering the round-3 review in `4-review.md` and the owner's second send-back; §9 / §10 / §11
+list every change); tasks t1–t16 in `tasks.json`.
 **Nothing in this phase is play-tested**; every number marked *(judgement)* in plan §8 is an untested starting value.
 
 **Architecture and names later phases build on.**
 - **`SquadComms`** (`global/enemy_ai/squad_comms.gd`, `RefCounted`), one per `Encounter` (`Encounter.comms`). `enum Type { TARGET_MARKED, BEGIN_ATTACK,
   PLAYER_BOOSTING, ALLY_DAMAGED, ALLY_DESTROYED, RETREAT, REPOSITION, FORMATION_BROKEN }` **append-only**. Delivery is deferred and double-buffered
   (`post()` to an outbox; `Encounter.tick()` calls `comms.flush(delta)` last; read next tick; no self-read; post order). Messages are **facts, never orders**;
-  the only arbitration is claim slots on `TARGET_MARKED` (2, the second claimant gets the opposite side). Channel time is accumulated `delta`. No `EventBus`
+  the only arbitration is claim slots on `TARGET_MARKED`: **two side slots (−1, +1)**, `claim(msg, reader_id, side, required := false)`; a required claim whose
+  side is taken is refused without taking a slot, a preferred one takes the other free slot, so two grants never share a side in any order. Channel time is accumulated `delta`. No `EventBus`
   signal, no member-to-member signal wiring. `EncounterDirector.comms_enabled` (test-only export, default true) turns the whole channel off.
 - **`SquadController` is unchanged** (Ph2 "engagement is shared state, not a message bus" stands): the channel sits beside it, across families.
 - **Brain API:** `EnemyBrain.comms` (null unless `EncounterDirector._spawn_instance()` / `_adopt()` set it), `comms_kind()`, `post()`, `inbox(type)`,
@@ -5023,8 +5024,15 @@ every change); tasks t1–t16 in `tasks.json`.
 - **A reaction is a bounded, one-decision impulse** read where the brain decides anyway; never interrupts a committed or telegraphed phase, never changes
   `accepts_tow()`, draws from the brain rng only when a message is consumed, shows only through motion or `StateLight`. **Squad members keep their role's
   side**; only a squad LEAD's FRONTAL pass may become the flank opposite its mate (a pincer), and **a LEAD whose squad has both flanks manned never claims
-  or changes side**. A fighter reaction is pending until an unlatched pass derivation latches with it and is cleared when that pass completes (one read
-  mid-pass shapes the next pass); unlatched it expires after 4.0 s. Every reaction row has a behavioural comms-null control.
+  or changes side**. **A fighter reaction is spent by the attack run it shapes:** every unlatched pass derivation applies it (the start point stays at the reacting
+  station, no dithering) and it is cleared at the RUN_IN latch whose pass it shaped (`_pass_from_reaction`; the latched pass is frozen to EXTEND's end), so
+  a read mid-run is flown on the next run — measured ≈ 7–9 s later. The breach pass never spends it; `_kind_for()` re-checks the side rule (role, both
+  flanks manned, mate's side) on every derivation and drops an illegal kind. Safety bound `REACTION_HOLD` 16.0 s from the read while unspent (measured
+  ≈ 8.9 s; may only be raised). A granted mark claim is flown at the first latch after the grant even if the mark expired. **Tests read the flown pass at
+  the RUN_IN latch, never the derived one.** Every reaction row has a behavioural comms-null control.
+- **Receivers drain their inbox every tick and act only on what they read in their reacting phase** (a message read elsewhere is dropped, so a live message
+  from an earlier phase never fires at a phase entry). Exceptions by design: the fighter stores what it reads in any combat phase for its next pass, and
+  the swarm / Razor boost windows are time windows. Later receivers (Ph15–Ph18) follow the same rule.
 - **Sensors live on `Encounter`:** `PLAYER_BOOSTING` is velocity-based (start > 1.15 × cruise, end after 0.5 s below cruise); cruise is read by
   `EncounterDirector.tick()` from the player node's duck-typed `cruise_speed()` (> 0, else 420) and passed as `Encounter.tick(delta, player, player_cruise)`.
   `ALLY_DAMAGED` is a leading + trailing post per member per 0.5 s window (the latest, lower fraction is posted when the window closes; a repair above
@@ -5063,15 +5071,18 @@ every change); tasks t1–t16 in `tasks.json`.
 - **Acceptance:** `tests/integration/test_emergent_strike_group.gd` replays the §42 chain from one director-spawned `strike_group`, only the player scripted
   (reactive script), **twice on one seed — comms on and `comms_enabled = false`** — and asserts for every message-driven step both the behaviour and a
   difference from the control (a two-fighter squad already flies LEAD + FLANK and the bomber already leads its line, so counters alone prove nothing).
-  Its collapse step asserts REGROUPING only for survivors that were NOTICING / VISIBLE / FAR / REENGAGE at the break.
+  Its collapse step asserts REGROUPING only for survivors that were NOTICING / VISIBLE / FAR / REENGAGE at the break; its flank steps assert the kind at
+  the RUN_IN latch, and its control runs at least until those latches; its wound step never picks the support's current ward. The event log is printed
+  only on a failing assertion or in verbose mode (one summary line per run), to keep the gate output under 1 MiB.
 - **Gate time (measured 2026-12-08):** baseline GUT 228.263 s (one run ≈ ±2 s). **GUT's headless repaint pause is not a lever** (`-gpaint_after=0`:
   −1.76 s and 8 failing tests; frames between tests are load-bearing). **The `Hazards` pre-filter is not a gate lever** (under 2 s suite-wide). **A memo on
   the fighter's REPOSITION `_derive_pass()` is not a lever** (once per tick, inputs change every tick). Measured whole-file costs in
   `test_fighter_squad.gd` (one call doubled): mates' `predicted_track()` 2.3 s, `_mates()` 1.8 s, `_squad()` 0.6 s, own track 0.7 s, `_derive_pass()` 3.0 s;
   so rule 4 on the fighter tick plus the probes is worth ≈ 4–6 s. t1 targets ≥ 4 s (aim 6) with **no up-front projection escalation**; every task
-  escalates only by its own after-figure (237 s two-run mean, 1.5× allotment). Allotments: t2–t14 7.9 s, t15 4.5 s (estimated 0.1–0.2 ms per
+  escalates only by its own after-figure (237 s two-run mean — **239 s if t1 frees under 2 s**, so noise alone never stops t13 / t14; 240 s is the
+  project ceiling, the gate's GUT timeout is 1800 s — or 1.5× allotment). Allotments: t2–t14 7.9 s, t15 4.5 s (estimated 0.1–0.2 ms per
   ship-tick; the Ph13 0.38 ms is an upper bound that amortises world construction); **t15 measures a prototype first and builds the full replay or a
-  fallback with a shorter control run** to fit, else ESCALATE with figures.
+  fallback with a shorter control run** to fit (t15 takes the whole shortfall), else ESCALATE with figures.
 - **Single writer of motion, accumulated-delta clocks, `TargetInfo` perception (new `TargetInfo.player_position(tree)`), `test_sector_hub_patrol.gd`
   unedited and GUT ≤ 240 s** all hold. Throw-away measurement scripts run from `/tmp`, never inside `/workspaces`.
 
