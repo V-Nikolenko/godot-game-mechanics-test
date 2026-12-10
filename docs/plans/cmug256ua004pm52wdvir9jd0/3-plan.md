@@ -1,7 +1,8 @@
 # Enemy rework, phase 14: squad communication, idle profiles and emergent encounters — plan
 
-Plan stage, task `cmug256ui004xm52wnsxl4cux`, epic `cmug256ua004pm52wdvir9jd0`. **Revision 4 (2026-12-08)**, answering the round-3 review in `4-review.md`
-(1 blocking + 7 minor findings, §11 says what changed for each) and the owner's second send-back; revision 3 answered round 2 (§10), revision 2 round 1 (§9). Built on `1-context.md` (what exists, R1–R21, H1–H10) and `2-research.md` (scope check, measured idle cost,
+Plan stage, task `cmug256ui004xm52wnsxl4cux`, epic `cmug256ua004pm52wdvir9jd0`. **Revision 5 (2026-12-10)**, answering the round-4 review in `4-review.md`
+(1 blocking + 5 minor findings, §12 says what changed for each) and the owner's third send-back; revision 4 answered round 3 (§11), revision 3 round 2 (§10),
+revision 2 round 1 (§9). Built on `1-context.md` (what exists, R1–R21, H1–H10) and `2-research.md` (scope check, measured idle cost,
 findings, options) in this directory, `docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECISIONS.md` (Phases 1–13, especially *Phase 13 - as built*) and the code at
 `2cbdadc`. Tasks t1–t16 are in `tasks.json`.
 
@@ -19,7 +20,8 @@ findings, options) in this directory, `docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECI
   for later), voice, HUD, new art.
 - **Main risks:** the tests run at about 228 s of a 240 s ceiling and this phase adds about 12 s, so it opens with an identical-results speed-up measured
   at about 4 s. The final scenario test is measured first and sized to the room left; only if it cannot fit does work stop there for your decision.
-  Reactions could change measured Phase 13 fights. A fighter's reaction is flown on its next attack run, up to about 9 s later. Nothing is play-tested.
+  Reactions could change measured Phase 13 fights. A fighter's reaction is flown on its next real attack run, usually 10–13 s after a boost and
+  occasionally about 21 s (it survives a short search or regroup), so a pincer may not read as caused by the boost. Nothing is play-tested.
 - **Choices (default in brackets):** (1) Take the ≈ 4 s the speed-up honestly gives and size the final test to what is left, stopping there for you if
   it cannot fit; and if the speed-up frees under 2 s, let the other tasks run up to 239 s rather than stop on timing noise? [yes] (2) Carrier arrival = a once-per-encounter reinforcement that starts fighting at once and may exceed the difficulty budget by one
   carrier? [yes] (3) Freeze far idle groups? [no] (4) Strike group in normal play? [yes, rarely; each new combination about as often as a convoy]
@@ -73,13 +75,13 @@ findings, options) in this directory, `docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECI
   `test_sector_hub_patrol.gd` green **unedited**; every Phase 13 row green — a measured row that fails because a reaction changed it is investigated and
   reported, **never widened**. A throw-away measurement script runs from `/tmp` (`godot --headless --path /workspaces -s /tmp/x.gd`), never from
   inside `/workspaces`, where the load-integrity and UID gates would pick it up.
-- **Gate time:** GUT ≤ 240 s after every task; a task escalates only if **its own** after-figure passes a 237 s two-run mean or it exceeds 1.5× its
-  allotment (no up-front projection). **If t1 frees under 2 s** (two-run mean), the line for t2–t14 is a **239 s** two-run mean instead (240 s is the project
-  ceiling; the gate itself does not enforce it — its GUT step's timeout is 1800 s), so timing noise alone never stops t13 or t14; t15 then takes the whole
-  shortfall (its fallbacks, else ESCALATE with figures; owner choice 1). Baseline 228.3 s (measured 2026-12-08; one-run noise ≈ ±2 s). Allotments (new GUT s): t2 0.3 · t3 0.5 · t4 0.8 ·
-  t5 0.8 · t6 0.6 · t7 0.4 · t8 0.8 · t9 0.6 · t10 0.8 · t11 0.2 · t12 0.8 · t13 0.8 · t14 0.5 = **7.9 s**, plus t15 **4.5 s** sized by its own measurement
-  = 12.4 s; t1 frees ≥ 4 s (aim 6 s, measured levers) first. So t2–t14 land at ≈ 232 s with t1's 4 s (236.2 s even with none), and only t15 can meet the line: it
-  measures itself first and takes its fallback (§2.16) to fit. Run `scripts/gate-time.sh` before and after; record both in `tests/README.md` → *Gate time*. Tests follow
+- **Gate time:** **every gate-time figure is a two-run mean, the 240 s project ceiling included** (one run carries ≈ ±2 s, so one 240.5 s run of a 239 s
+  mean is not a breach). A task escalates only if **its own** after-figure passes a 237 s two-run mean or it exceeds 1.5× its allotment (no up-front
+  projection). **If t1 frees under 2 s**, the line for t2–t14 is a **239 s** two-run mean instead (the gate does not enforce 240 s — its GUT step's timeout
+  is 1800 s), so noise alone never stops t13 or t14; t15 then takes the whole shortfall (its fallbacks, else ESCALATE with figures; owner choice 1).
+  Baseline 228.3 s (2026-12-08). Allotments (new GUT s): t2 0.3 · t3 0.5 · t4 1.0 · t5 0.8 · t6 0.6 · t7 0.4 · t8 0.8 · t9 0.6 · t10 0.8 · t11 0.2 · t12 0.8 ·
+  t13 0.8 · t14 0.5 = **8.1 s**, plus t15 **4.5 s** sized by its own measurement = 12.6 s; t1 frees ≥ 4 s (aim 6 s) first. So t2–t14 land at ≈ 232.4 s with
+  t1's 4 s (236.4 s with none), and only t15 can meet the line: it measures itself first and takes its fallback (§2.16) to fit. Run `scripts/gate-time.sh` before and after; record both in `tests/README.md` → *Gate time*. Tests follow
   `tests/README.md` (rules 1–4, hand-ticked worlds freed with `free()`, `_expire_ordnance()` every 30 ticks in long hand-ticked fights).
 - **Docs and log:** a structural change runs the `updating-project-docs` skill; a deviation a later phase depends on is appended to `DECISIONS.md` under this
   phase. **Nothing here was play-tested**; say so wherever a number is judged.
@@ -140,9 +142,10 @@ capture/adopt path like their tether.
 | `const REACT_COOLDOWN := 3.0`, `const DEFAULT_CRUISE := 420.0` | per receiver per type; the player cruise when none is known |
 | `post(type, sender: Node, kind: StringName, position: Vector2, direction := Vector2.ZERO, value := 0.0, claims := 0, ttl := -1.0) -> Message` | to the outbox; `ttl < 0` = `DEFAULT_TTL[type]`; `seq` monotonic, assigned at `post()` |
 | `last_seq: int` | the highest `seq` assigned so far (outbox included); 0 on a new or cleared channel |
-| `flush(delta)` | `time += delta`; drop inbox messages with `time - posted_at >= ttl - 1e-6`; append the outbox (post order); clear it |
+| `flush(delta)` | resolve the queued claim requests (below); `time += delta`; drop inbox messages with `time - posted_at >= ttl - 1e-6`; append the outbox (post order); clear it |
 | `unread(type, reader_id, last_seq) -> Array` | live inbox messages of `type` with `seq > last_seq`, not sent by `reader_id`, oldest first |
-| `claim(msg, reader_id, side: int, required := false) -> int` | a message posted with `claims` 2 has **two side slots, −1 and +1**. Returns 0 = refused (expired, already claimed by this reader, or no acceptable slot free) or the side granted. `required = true`: granted only if slot `side` is free, else refused **without taking a slot**. `required = false`: slot `side` if free, else the other free slot. So two grants are always on opposite sides, whatever the claim order. A refused call changes nothing |
+| `claim(msg, reader_id, side: int, required := false) -> void` | a message posted with `claims` 2 has **two side slots, −1 and +1**. `claim()` only **queues a request** (ignored if the message has expired, or this reader already has a request or a grant on it). **Requests are resolved in `flush()`**, before expired messages are dropped: first every **required** request queued since the last flush, in request order, then every **preferred** one, in request order. A required request is granted slot `side` if free, else refused **without taking a slot**; a preferred one gets slot `side` if free, else the other free slot, else refused. So a squad FLANK's required side always beats a solo's preferred request made in the same tick, and two grants are always on opposite sides, whatever the order |
+| `claim_result(msg, reader_id) -> int` | `SquadComms.CLAIM_PENDING` (2) while the request waits for `flush()`; then the granted side (−1 / +1) or `CLAIM_NONE` (0: refused, or never requested). A brain claiming on tick *k* reads its result on tick *k + 1* (delivery latency 1 tick, like every message) |
 | `refresh(sender_id, type)` | resets `posted_at` of that sender's newest live message of `type` (REPOSITION → TARGET_MARKED, §2.4) |
 | `note_reaction(type, reader_id)` / `reactions(type) -> int` | counters for tests and the acceptance log |
 | `player_boosting`, `boost_direction`, `boost_started_at`, `boost_ended_at` (−INF before any), `support_alive`, `formation_broken` | state written only by `Encounter` (§2.3) |
@@ -161,9 +164,11 @@ reacted to `type` within `REACT_COOLDOWN`; `reacted(type)` stamps it and calls `
 1. A post on tick *k* is not readable on tick *k*; readable after `flush`; gone at `ttl` (boundary: `ttl - 2e-6` still live, `ttl` gone).
 2. Order: three posts read back in post order; a sender never reads its own.
 3. `inbox()` returns each message once per reader; two readers each get it.
-4. Claims: slots 2 → a preferred claim of −1 gets −1, a second preferred −1 gets +1, a third refused; a **required** claim of −1 after −1 is taken is refused and
-   leaves +1 free for the next claimant; one reader cannot claim twice; an expired message refuses; two grants never share a side in any of the 3! orders of
-   {required −1, required +1, preferred −1}.
+4. Claims (results read after `flush()`; `claim_result()` is `CLAIM_PENDING` before it): slots 2 → a preferred −1 gets −1, a second preferred −1 (same
+   flush) gets +1, a third refused; **in one flush a preferred −1 queued before a required −1 still loses −1 to it** (required first) and gets +1; a required
+   −1 made in a later flush, after −1 was granted, is refused and leaves +1 free for the next claimant; one reader cannot request twice; an expired message
+   ignores the request (`CLAIM_NONE`); two grants never share a side in any of the 3! request orders of {required −1, required +1, preferred −1}, whether the
+   three land in one flush or in three.
 5. Freed sender: still delivered, `is_instance_valid(sender)` false, no error.
 6. Scope: two encounters from one director; a post in one never reaches the other.
 7. Hand-out: members spawned by `spawn_at()` and an adopted orphan share their encounter's `comms`; a scene-placed enemy and an Assault wave spawn have
@@ -217,93 +222,150 @@ Space; one Assault row: the same phase entry with `comms == null` posts nothing 
 ### 2.4 Fighter reactions
 
 The fighter is the main receiver (§18 example, §42, Bomber + Fighter, Missile Corvette + Fighter). Everything goes through one **reaction slot** in
-`fighter_brain.gd`: `_reaction_kind: int = -1`, `_reaction_side: float = 0.0`, `_reaction_lead: float = -1.0` (used by `_derive_pass()` instead of
-`Steering.clamped_lead_time(...)` when ≥ 0), `_reaction_sigma: float = 0.0` (replaces the FRONTAL `_frontal_sigma` for one pass), `_reaction_type`,
-`_reaction_read_at` (channel time) and `_reaction_hold_until` (the corvette's RUN_IN hold). `_kind_for()` consults the slot **after** the test seam
-`forced_pass_kind` and **before** the squad role and solo alternation. Messages are read by `_read_comms()` once per brain tick in every phase (no-op
+`fighter_brain.gd`: `_reaction_kind: int = -1`, `_reaction_side: float = 0.0`, `_reaction_lead: float = -1.0` (when ≥ 0, `_derive_pass()` uses it as `_lead`
+**instead of** `Steering.clamped_lead_time(...)`, unclamped), `_reaction_sigma: float = 0.0` (replaces the FRONTAL `_frontal_sigma` for one pass),
+`_reaction_type`, `_reaction_read_at` (channel time) and `_reaction_hold_until` (the corvette's RUN_IN hold). `_kind_for()` consults the slot **after** the test
+seam `forced_pass_kind` and **before** the squad role and solo alternation. Messages are read by `_read_comms()` once per brain tick in every phase (no-op
 without `comms`); a reaction is **stored** only when read in a combat phase (APPROACH, RUN_IN, EXTEND, TURN, REPOSITION, COVER) and dropped when read in
 DISENGAGE or outside combat.
 
-**Lifetime of a reaction: it is spent by the attack run it shapes.** Measured (round-3 review, a real two-fighter squad hand-ticked for 60 s on 3 seeds × 3
-spawn points): from a read mid-RUN_IN to the LEAD's next RUN_IN latch ≈ **8.9 s**, from TURN entry ≈ **6.9 s** (EXTEND ≤ `EXTEND_MAX_SECONDS` 1.5, TURN at
-`turn_rate` 1.8 rad/s, REPOSITION ≤ path + `reposition_max` 3.0, the squad hold ≤ `lead_wait_max` 3.5). So a reaction must outlive a whole pass cycle:
-- **Read → pending → adopted.** A reaction stored while the fighter is latched (RUN_IN entry to EXTEND's end; `_derive_pass()` returns early while
-  `_latched`) waits; the latched pass is never changed. Every unlatched `_derive_pass()` (APPROACH / TURN / REPOSITION, and the one `_enter_run_in()` runs
-  when no pass is prepared) applies the slot, so S moves to the reacting station once and **stays there every tick until the run** — no dithering.
-  `_derive_pass()` sets `_pass_from_reaction = true` when it used any slot field (kind, side, lead or σ).
-- **Spent at the latch it shaped.** In `_enter_run_in()`, when `_latched` is set and `_pass_from_reaction` is true, the slot is **spent**: cleared, with
-  `reaction_flown_kind = pass_kind` and `reactions_flown += 1` recorded for tests. That pass is frozen from RUN_IN to EXTEND's end, so it is flown exactly as
-  the reaction shaped it — this is the same as "kept until the pass completes", without a second slot. A message read during that pass fills the now-empty
-  slot and shapes the **next** pass.
-- **The breach pass does not spend it.** `_begin_breach_pass()` builds its FRONTAL pass without `_kind_for()` and sets `_pass_from_reaction = false`, so its
-  latch leaves the slot as it was; the reaction shapes the first derivation after that pass.
-- **Cleared earlier only** by `_enter_calm()`, DISENGAGE, a role change that makes the kind illegal (below), or the safety bound **`REACTION_HOLD` 16.0 s**
-  after the read while the slot has not been spent (a fighter stuck in a hold or in cover; the bound is not the normal end). Basis: the measured 8.9 s, and
-  the ladder's composed worst case RUN_IN remainder ≤ `run_in_max` 4.0 + EXTEND ≤ 1.5 + TURN ≤ 3.5 + REPOSITION (path + ≤ 3.0) + hold ≤ 3.5. t4 measures
-  read → spending latch over its own layouts (row 15); if any measured interval is ≥ 16.0 − 2 s, t4 raises `REACTION_HOLD` to the measured maximum + 2 s
-  and logs it in DECISIONS (it is never lowered).
-- **Replacement.** A message of higher precedence (a granted mark > corvette hold > bomber side > boost) replaces an unspent slot and restarts its clock; an
-  equal or lower one is ignored and spends no `react_ready` cooldown. A granted claim is never replaced.
-- **Mark claims.** A `TARGET_MARKED` claim is made while the mark is live (`claim()` refuses after its ttl, so a fighter reading a mark late claims
-  nothing). A granted claim shapes every unlatched derivation from the grant and **the first RUN_IN latch after the grant, even if the mark expired
-  meanwhile**; it is spent at that latch like any reaction. A `REPOSITION` from the same marker calls `comms.refresh(marker_id, TARGET_MARKED)` once, which
-  extends the mark's **claimable** life ("flank while the sniper relocates", §18), not a claim already granted.
+**The reaction lead is one the fighter cannot reach on its own: `REACTION_LEAD` 1.2 s.** `_derive_pass()` sets `_lead = clamped_lead_time(distance, 300,
+LEAD_MIN 0.3, LEAD_MAX 0.8)`, and a fighter at its station is always ≥ `reposition_min_radius` 288 px from the player (measured 440–741 px at the latch), past
+the 240 px where the clamp reaches `LEAD_MAX`: the round-4 review recorded 0.80 on all 48 comms-off latches. So a reaction lead equal to `LEAD_MAX` would be a
+no-op. Every reaction below that "leads" sets `_reaction_lead = REACTION_LEAD`, applied without the distance clamp, so its anchor
+(`target.predicted_position(_lead)`) and therefore its station S move by `(1.2 − 0.8) × player velocity` against the control — observable whenever the player
+moves, invisible (and harmless) when it holds still. Rows that test a lead keep the player moving.
 
-**The side rule (separation), re-checked at every derivation.** A squad FLANK / REAR member never changes kind or side from a reaction (only
-`_reaction_lead`). A squad LEAD may change its FRONTAL pass only into the flank **opposite its live flank mate's side** (`SquadController.role_of()`), so the
-pair becomes a pincer and two fighters of one squad never share a lane. **A LEAD whose squad has both flanks manned** (a live FLANK_LEFT and a live
-FLANK_RIGHT) **never changes its side and never claims a mark** (it keeps FRONTAL; a reaction may still set its lead). A LEAD with no live flank may take
-either flank, like a solo fighter. `_kind_for()` re-checks these rules **before** applying a slot kind on every derivation: if the fighter's role has changed
-since the read (a `_reassign()` turned the LEAD into a FLANK, or the squad now has both flanks manned) or the slot side now equals its flank mate's, the slot
-kind and side are dropped (logged) and the role pass is derived; `_reaction_lead` still applies.
+**Lifetime of a reaction: it is spent by the attack run it shapes, and it survives a search or a regroup.**
+- **Read → stored → adopted.** A reaction stored while the fighter is latched (RUN_IN entry to EXTEND's end; `_derive_pass()` returns early while `_latched`)
+  waits; the latched pass is never changed. Every unlatched `_derive_pass()` (APPROACH / TURN / REPOSITION, and the one `_enter_run_in()` runs when no pass
+  is prepared) applies the slot, so S moves to the reacting station once and stays there every tick until the run — no dithering. `_derive_pass()` sets
+  `_pass_from_reaction = true` when it used any slot field (kind, side, lead or σ).
+- **Not while loitering.** While a solo fighter loiters at S before its run (`_loiter_time >= 0`, `_tick_loiter()`), `_derive_pass()` **ignores the slot
+  entirely** (kind, side, lead, σ) and sets `_pass_from_reaction = false`, so S stays where the loiter settled and the loiter's run starts from the station it
+  is holding — `_tick_loiter()` has no drift check (`_tick_hold()` has `HOLD_DRIFT_PX` 160), and a slot moving S from one flank to the other (≈ 960 px) would
+  otherwise launch the run across the player. The slot stays stored and shapes the first derivation after that run. (Rejected: a drift check in
+  `_tick_loiter()` — it would change comms-off loiters too, breaking bit-identical-when-off.)
+- **Spent at the latch it shaped.** In `_enter_run_in()`, when `_latched` is set and `_pass_from_reaction` is true, the slot is **spent**: cleared, with
+  `reaction_flown_kind = pass_kind`, `reaction_flown_lead = _lead` and `reactions_flown += 1` recorded for tests. That pass is frozen from RUN_IN to EXTEND's
+  end, so it is flown exactly as the reaction shaped it. A message read during that pass fills the now-empty slot and shapes the **next** pass.
+- **The breach pass does not spend it.** `_begin_breach_pass()` builds its FRONTAL pass without `_kind_for()` and sets `_pass_from_reaction = false`, so its
+  latch leaves the slot as it was; the reaction shapes the first derivation after that pass. Tests name the latches that count: **"the first non-breach
+  latch"** = the first RUN_IN latch not made by `_begin_breach_pass()` (a test probe records `latch_was_breach`).
+- **Calm clears it only when the fight is really over.** `_enter_calm()` no longer touches the slot. Instead `_read_comms()` clears it on any tick on which the
+  fighter's `anchor_idle` reports `lifecycle()` **IDLE, RETURNING (home-bound) or LEASHED**. `AnchorIdle.lifecycle()` reports SEARCHING (and, from t7,
+  REGROUPING) as their own values, so **a SEARCHING or REGROUPING interlude keeps the slot**: both run the fighter's `_enter_calm()` (the brain maps
+  `State.RETURNING` to `Phase.RETURNING`), which forgets the pass in progress, and the slot then shapes the first derivation after REENGAGE → NOTICING →
+  APPROACH. A fighter with no `anchor_idle` (a `start_engaged` hangar child) uses only the clears below.
+- **Other clears:** DISENGAGE entry; a role change that makes the kind illegal (the kind and side are dropped, the lead kept; below); the safety bound
+  **`REACTION_HOLD` 24.0 s** after the read while the slot is unspent.
+- **Why 24 s, measured.** The round-4 review hand-ticked a real pair against the §42 player script (a 700 then 420 px/s boost, a 300 px/s turn-back; 4 boost
+  times × 3 layouts): boost → the LEAD's next **non-breach** latch 10.15–12.5 s in 10 of 12 runs and **20.5 / 20.9 s** in 2; the first latch after the boost
+  was a breach in 3 of 12 (5.75–8.1 s after it); both fighters stayed beyond `lose_radius` 900 px longer than `track_grace` 2.0 s in 2 of 12 (→ SEARCHING).
+  A holding player gives ≈ 6.9–9.7 s. The pass ladder has no closed-form bound: RUN_IN remainder ≤ `run_in_max` 4.0 + EXTEND ≤ 1.5 + TURN ≤ 3.5 + peel ≤
+  `PEEL_MAX_SECONDS` 2.5 + REPOSITION path + ≤ `reposition_max` 3.0 + an unsettled hold ≤ `UNSETTLED_WAIT_FACTOR` 2 × `lead_wait_max` 3.5 = 7.0 ⇒ 21.5 s + the
+  path, plus any SEARCHING interlude. So the bound is empirical: the measured maximum 20.9 s + 2 s, rounded up to **24.0 s**. Row 15 re-measures it on a
+  director-spawned pair and may only raise it (logged in DECISIONS), never lower it. The bound is a backstop, not the normal end.
+- **Merging, field by field.** Each reaction writes only its own fields: a granted mark → kind, side, lead; boost → lead, and kind / side for a one-flank
+  LEAD; bomber → kind / side (solo) or σ (LEAD); corvette → `_reaction_hold_until` and lead. A write to an **empty** field always lands; a write to a field
+  an unspent earlier reaction already set lands only if its precedence is higher (a granted mark > corvette > bomber side > boost), else that field is kept
+  (a reaction none of whose fields land is ignored and spends no `react_ready` cooldown). A granted claim's kind and side are never overwritten. Any write
+  that lands restarts the `REACTION_HOLD` clock. This matters in §42, where the corvette's early salvo (`BEGIN_ATTACK` `&"corvette"`) follows the boost
+  within ≈ 1 s: under a whole-slot replacement it would wipe the boost's pincer kind; merged, the LEAD keeps the pincer and also waits for the salvo.
+- **Mark claims.** A fighter reading a live `TARGET_MARKED` in range with `react_ready` calls `claim()` (a request; `reacted()` is stamped then) and reads
+  `claim_result()` on the next tick: a granted side fills the slot (a `CLAIM_NONE` result changes nothing). A granted claim shapes every unlatched derivation from
+  the grant and **the first non-breach latch after the grant, even if the mark expired meanwhile**; it is spent at that latch like any reaction. A `REPOSITION`
+  from the same marker calls `comms.refresh(marker_id, TARGET_MARKED)` once, which extends the mark's **claimable** life ("flank while the sniper relocates",
+  §18), not a claim already granted.
+
+**The side rule (separation), re-checked at every derivation.** A squad FLANK / REAR member never changes kind or side from a reaction (only its lead). A
+squad LEAD may change its FRONTAL pass only into the flank **opposite its live flank mate's side** (`SquadController.role_of()`), so the pair becomes a pincer
+and two fighters of one squad never share a lane. **A LEAD whose squad has both flanks manned** (a live FLANK_LEFT and a live FLANK_RIGHT) **never changes its
+side and never claims a mark** (it keeps FRONTAL; a reaction may still set its lead). A LEAD with no live flank may take either flank, like a solo fighter.
+`_kind_for()` re-checks these rules **before** applying a slot kind on every derivation: if the fighter's role has changed since the read (a `_reassign()`
+turned the LEAD into a FLANK, or the squad now has both flanks manned) or the slot side now equals its flank mate's, the slot kind and side are dropped
+(logged) and the role pass is derived; `_reaction_lead` still applies.
+
+**A solo's reaction flank flies the outer lane.** A fighter that is not in a squad and flies a flank kind **taken from the slot** (a granted mark side or the
+bomber's far side) uses the lane `l = h × (pass_offset + 2 × flank_lane_gap)` — 360 px with the shipped 160 / 100, the index-0 REAR lane distance — instead of
+`h × pass_offset`. A squad flank's lane is 160 px (FLANK_LEFT) or 260 px (FLANK_RIGHT with the `_role_shaped()` gap), so a solo and a squad flank on the same
+side are ≥ 100 px apart, more than 2 hull radii (2 × 13 × 2.2 = 57.2 px), whichever claimed first. Strangers still never give way to each other
+(`test_fighter_squad.gd::test_strangers_do_not_give_way`); the outer lane is what keeps a reaction from putting two strangers in one lane. A solo's own
+alternation (no slot kind) is unchanged, so comms-off is bit-identical.
 
 | Message (sender kind) | Reaction |
 |---|---|
-| `TARGET_MARKED` (any marker) within `MARK_RESPONSE_RANGE` 1800 px of the mark | `react_ready` → `claim(msg, id, side, required)`: a squad FLANK member claims its **role side, required** (FLANK_LEFT −1, FLANK_RIGHT +1); a squad LEAD (one flank manned) claims the side **opposite its flank mate, required**; a LEAD with both flanks manned does not claim; a solo fighter (or a LEAD with no live flank) claims the side of the marker → mark line it is on, **not required**. A required claim whose side is taken is refused without taking a slot. Granted → the slot holds the flank on the granted side with `_reaction_lead = LEAD_MAX` (a FLANK member's kind is its role kind, so only the lead changes). Refused → nothing. |
-| `PLAYER_BOOSTING` | every fighter: `_reaction_lead = LEAD_MAX` (its anchor is predicted farther along the escape route). A squad LEAD whose role pass is FRONTAL and whose squad has exactly one flank manned: the slot kind is the flank opposite its mate (pincer). |
-| `BEGIN_ATTACK` (`&"bomber"`) within 1800 px | a solo fighter: the flank on the side of the player **away from** the bomb line start ("fighters exploit the remaining space"); a squad LEAD flying FRONTAL: `_reaction_sigma` = that far side; flank members unchanged. |
-| `BEGIN_ATTACK` (`&"corvette"`) within 1800 px | `_reaction_hold_until = message time + CORVETTE_FOLLOW_DELAY 1.0 s`: the next RUN_IN entry (APPROACH / REPOSITION → RUN_IN) waits for it (never once latched), and that pass is derived with `_reaction_lead = LEAD_MAX` ("rockets force turns; fighters attack the new direction") |
+| `TARGET_MARKED` (any marker) within `MARK_RESPONSE_RANGE` 1800 px of the mark | `react_ready` → `claim(msg, id, side, required)`: a squad FLANK member requests its **role side, required** (FLANK_LEFT −1, FLANK_RIGHT +1); a squad LEAD with one flank manned requests the side **opposite its flank mate, required**; a LEAD with both flanks manned does not claim; a solo fighter (or a LEAD with no live flank) requests the side of the marker → mark line it is on, **not required**. Requests resolve at `flush()`, required first, so in one tick a squad's required sides always win. Granted (read next tick) → the slot holds the flank on the granted side with `_reaction_lead = REACTION_LEAD` (a FLANK member's kind is its role kind, so only the lead changes; a solo flies the outer lane). Refused → nothing. |
+| `PLAYER_BOOSTING` | every fighter: `_reaction_lead = REACTION_LEAD` (its anchor is predicted farther along the escape route). A squad LEAD whose role pass is FRONTAL and whose squad has exactly one flank manned: the slot kind is the flank opposite its mate (pincer). |
+| `BEGIN_ATTACK` (`&"bomber"`) within 1800 px | a solo fighter: the flank on the side of the player **away from** the bomb line start, on the outer lane ("fighters exploit the remaining space"); a squad LEAD flying FRONTAL: `_reaction_sigma` = that far side; flank members unchanged. |
+| `BEGIN_ATTACK` (`&"corvette"`) within 1800 px | `_reaction_hold_until = message time + CORVETTE_FOLLOW_DELAY 1.0 s`: the next RUN_IN entry (APPROACH / REPOSITION → RUN_IN) waits for it (never once latched), and that pass is derived with `_reaction_lead = REACTION_LEAD` ("rockets force turns; fighters attack the new direction") |
 
 A reaction never changes `passes`, the engagement budget, the burst or fire cadence. Gatlings do not react (§2.18).
 
 **Test rows (t4, `tests/integration/test_fighter_reactions.gd`, Open Space harness, hand-ticked; the mark rows use a real `sniper.tscn` on the same channel).
-Every "flies" below is read at the RUN_IN latch (`pass_kind` on the tick `_latched` becomes true), never at derivation:**
-1. Sniper LOCK, **pair** (LEAD + FLANK_LEFT) plus a solo fighter, in **both tick orders**. Pair first: the FLANK claims −1 (required), the LEAD +1
-   (required), the solo is refused; the LEAD's next RUN_IN latch flies FLANK_RIGHT. Solo first (the solo on the left, preferred −1): the solo gets −1, the
-   FLANK's required −1 is refused **without taking a slot**, the LEAD's required +1 is granted; no two grants share a side. **Control** (same seed, comms
-   null): the LEAD's next latch flies FRONTAL.
-1b. Sniper LOCK, **trio** (LEAD + FLANK_LEFT + FLANK_RIGHT): the two flanks claim (−1, +1), the LEAD never calls `claim()` and its next latch flies
-   FRONTAL. **Separation:** over the next full pass of all three, the three run lines stay pairwise ≥ 2 hull radii apart (the `test_fighter_squad.gd`
-   measure). Then FLANK_RIGHT is killed and a second mark arrives (after the cooldown): the LEAD now claims +1 and its next latch flies FLANK_RIGHT.
-2. A claim granted while the mark lives is flown at the claimant's next RUN_IN latch even when the mark expired before it (mark ttl 3.0 s, latch ≈ 7–9 s
-   later); a fighter reading the mark after its ttl claims nothing; a sniper `REPOSITION` lets a late fighter still claim once.
+Every "flies" below is read at a RUN_IN latch (`pass_kind` and `_lead` on the tick `_latched` becomes true), never at derivation; "next latch" means the
+next non-breach latch. "S shifted" means: at the first derivation after the read, `pass_start` differs from the control's on the same tick by
+`(REACTION_LEAD − LEAD_MAX) × player velocity` ± 2 px (both runs are identical up to that tick). A lead row keeps the player moving at a constant 200 px/s
+across the heading unless it says otherwise:**
+1. Sniper LOCK, **pair** (LEAD + FLANK_LEFT) plus a solo fighter, all in range on the same tick, in **both request orders**: the FLANK is granted −1, the
+   LEAD +1, the solo refused, whatever the order (required first at `flush()`); the LEAD's next latch flies FLANK_RIGHT with `REACTION_LEAD`. **Late squad**
+   (the solo reads the mark ≥ 1 tick before the pair, which starts beyond 1800 px and enters range while the mark lives; the solo on the left): the solo is
+   granted −1 and flies FLANK_LEFT **on the outer lane**; the FLANK's required −1 is refused without taking a slot and it flies its role FLANK_LEFT; the LEAD's
+   required +1 is granted; no two grants share a side, and **over the next full pass the solo's and the FLANK's run lines stay ≥ 2 hull radii apart** (the
+   `test_fighter_squad.gd` measure). **Control** (same seed, comms null): the LEAD's next latch flies FRONTAL with `LEAD_MAX`; the solo flies its own
+   alternation on the inner lane.
+1b. Sniper LOCK, **trio** (LEAD + FLANK_LEFT + FLANK_RIGHT): the two flanks are granted (−1, +1) and their latches use `REACTION_LEAD` with S shifted; the LEAD
+   never calls `claim()` and its next latch flies FRONTAL with `LEAD_MAX`. **Control:** both flanks latch with `LEAD_MAX`. **Separation:** over the next full
+   pass of all three, the three run lines stay pairwise ≥ 2 hull radii apart. Then FLANK_RIGHT is killed and a second mark arrives (after the cooldown): the
+   LEAD now claims +1 and its next latch flies FLANK_RIGHT.
+2. A claim granted while the mark lives is flown at the claimant's next latch even when the mark expired before it (mark ttl 3.0 s, latch ≈ 7–12 s later); a
+   fighter reading the mark after its ttl requests nothing; a sniper `REPOSITION` lets a late fighter still claim once.
 3. Boundary: a fighter mid-RUN_IN when the mark arrives finishes the pass unchanged (`pass_dir` identical to the control every tick to the end of EXTEND).
-4. Boost, two-fighter squad: the LEAD's next latch flies the flank opposite its mate; the mate keeps its role flank; both latched passes use `LEAD_MAX`.
-   **Control:** LEAD FRONTAL, lead from `clamped_lead_time`. **Separation:** the two pass starts lie on opposite sides of the heading line and the two run
-   lines stay ≥ 2 hull radii apart over the whole pass.
-5. Bomber line, solo fighter placed on the bomb side: its next latch flies the far-side flank; **control** the near side. Squad LEAD: its next latched
-   FRONTAL has σ on the far side; flank member unchanged.
-6. Corvette BEGIN_ATTACK → RUN_IN latch ≥ message + 1.0 s, with `LEAD_MAX`; **control** latches earlier.
+4. Boost, two-fighter squad (the player keeps 300 px/s after the boost): the LEAD's next latch flies the flank opposite its mate; the mate keeps its role
+   flank; both latched passes use `REACTION_LEAD`, S shifted. **Control:** LEAD FRONTAL, `LEAD_MAX`. **Separation:** the two pass starts lie on opposite
+   sides of the heading line and the two run lines stay ≥ 2 hull radii apart over the whole pass.
+5. Bomber line, solo fighter placed on the bomb side: its next latch flies the far-side flank on the outer lane; **control** the near side on the inner lane.
+   Squad LEAD: its next latched FRONTAL has σ on the far side; flank member unchanged.
+6. Corvette BEGIN_ATTACK → RUN_IN latch ≥ message + 1.0 s, with `REACTION_LEAD`, S shifted; **control** latches earlier with `LEAD_MAX`.
 7. Cooldown: a second boost within 3 s changes nothing.
-8. Differential: a seeded 20 s fighter-pair run with `comms` null vs a quiet channel hashes identically (position, velocity, phase, `pass_kind`, rounds fired).
+8. Differential: a seeded 20 s fighter-pair run with `comms` null vs a quiet channel hashes identically (position, velocity, phase, `pass_kind`, `_lead`,
+   rounds fired).
 9. Range: beyond 1800 px nothing reacts (boundary 1799 / 1801).
-10. **Mid-run read, flown on the next run (the measured layout):** a boost read while the pair's LEAD is in RUN_IN: that pass is identical to the control
-    to EXTEND's end; **every** unlatched derivation from EXTEND's end to the next latch has the reacting flank (S never returns to the FRONTAL station); the
-    next RUN_IN latch (≈ 9 s after the read) flies the flank opposite its mate with `LEAD_MAX` and spends the slot; the latch after that flies the role
-    pass (FRONTAL). **Control:** the next latch flies FRONTAL.
-11. **Safety bound:** a reaction whose fighter is kept from any RUN_IN (a private config with the squad hold forced open-ended and the flanks never ready)
-    is dropped at `REACTION_HOLD` (16.0 s) after the read (boundary `REACTION_HOLD` − 0.01 / `REACTION_HOLD`) and the next derivation is the role pass; the same
-    reaction on a fighter released to latch at `REACTION_HOLD` − 0.1 s is flown.
-12. Trio boost: the LEAD keeps FRONTAL (both flanks manned), all three latched passes use `LEAD_MAX`, run lines pairwise ≥ 2 hull radii apart.
+10. **Mid-run read, flown on the next run:** a boost read while the pair's LEAD is in RUN_IN: that pass is identical to the control to EXTEND's end; **every**
+    unlatched derivation from EXTEND's end to the next latch has the reacting flank (S never returns to the FRONTAL station); the next latch flies the flank
+    opposite its mate with `REACTION_LEAD` and spends the slot; the latch after that flies the role pass (FRONTAL, `LEAD_MAX`). **Control:** FRONTAL.
+11. **Safety bound:** a reaction whose fighter is kept from any RUN_IN (a private config with the squad hold forced open-ended and the flanks never ready) is
+    dropped at `REACTION_HOLD` after the read (boundary `REACTION_HOLD` − 0.01 / `REACTION_HOLD`) and the next derivation is the role pass; the same reaction
+    on a fighter released to latch at `REACTION_HOLD` − 0.1 s is flown.
+12. Trio boost (the player keeps 300 px/s after the boost): the LEAD keeps FRONTAL (both flanks manned); all three latched passes use `REACTION_LEAD` with S
+    shifted; **control:** all three `LEAD_MAX`; run lines pairwise ≥ 2 hull radii apart.
 13. **Breach pass:** a pair LEAD holding an unspent boost reaction whose APPROACH deadline forces `_begin_breach_pass()`: that latch flies FRONTAL and does
-    **not** spend the slot (`reactions_flown` unchanged); the next latch flies the reaction's flank.
-14. **Role change:** a pair whose LEAD holds an unspent boost flank reaction; a third fighter joins the squad **nearer the target hint** than the
-    LEAD (`_reassign()` re-sorts by distance to the hint), so the old LEAD becomes a FLANK before its next latch: that latch flies its **new role kind**,
-    the slot kind is dropped, `LEAD_MAX` still applies. Second case: the third fighter joins **farther** away and takes the other flank, so the LEAD has
-    both flanks manned at its latch: it flies FRONTAL.
-15. **Measured interval:** over 3 seeds × 3 spawn points × three read moments (mid-RUN_IN, TURN entry, mid-REPOSITION), the read → spending-latch interval
-    is recorded, printed once (`gut.p`, one line) and every value is < `REACTION_HOLD` − 2 s.
-16. **Drain:** a boost read in DISENGAGE (and one read while calm) is dropped; the fighter's next pass after re-engaging is the control's.
+    **not** spend the slot (`reactions_flown` unchanged, `latch_was_breach` true); the next latch flies the reaction's flank.
+14. **Role change:** a pair whose LEAD holds an unspent boost flank reaction; a third fighter joins the squad **nearer the target hint** than the LEAD
+    (`_reassign()` re-sorts by distance to the hint), so the old LEAD becomes a FLANK before its next latch: that latch flies its **new role kind**, the slot
+    kind is dropped, `REACTION_LEAD` still applies. Second case: the third fighter joins **farther** away and takes the other flank, so the LEAD has both
+    flanks manned at its latch: it flies FRONTAL.
+15. **Measured interval, on the scenario's own player.** A pair spawned by a real `EncounterDirector.spawn_at()` from a test-local dynamic definition (two Fighters, squad key
+    `fighters`, built like the catalog's `_dynamic()` entries, so its `AnchorIdle` has `track_grace` 2.0 s and search 5 s), a moving harness player
+    following the §42 script (hold until engaged; boost H × 700 px/s for 1.5 s and H × 420 px/s for 1.0 s, H perpendicular to player → squad; turn back
+    −H × 300 px/s for 4 s; hold), three runs, computed once in `before_all()` — the boost at 3.0 s × layout 0 and at 6.0 s × layouts 0 and 1 (the
+    review's long-tail cases): the boost → spending-latch interval (the LEAD's next non-breach latch) is recorded, printed once (`gut.p`, one line) and every value is <
+    `REACTION_HOLD` − 2 s. **Calibration first:** t4 runs the full 4 boost times × 3 layouts set once from `/tmp` (throw-away script, not in the suite) and sets
+    `REACTION_HOLD` = max(24.0, measured maximum + 2 s), logged in DECISIONS with the figures; the suite keeps the three runs above.
+16. **Drain:** a boost read in DISENGAGE (and one read while IDLE or home-bound RETURNING) is dropped; the fighter's next pass after re-engaging is the
+    control's.
+17. **Search keeps, home clears.** The row-15 pair, LEAD holding an unspent boost reaction: (a) the player jumps beyond `lose_radius` for 2.5 s (lifecycle
+    SEARCHING, the fighter in `Phase.RETURNING`) and back inside `perceive_radius`: the slot is still held through SEARCHING → REENGAGE → APPROACH, and the
+    LEAD's next non-breach latch flies the flank opposite its mate; **control** (comms null) FRONTAL. (b) The player stays away until the search expires
+    (lifecycle RETURNING, home-bound): the slot is cleared that tick, and the LEAD's first latch after it re-engages is the role pass.
+18. **Loiter:** a solo fighter loitering at S (`_loiter_time >= 0`) reads a bomber far-side reaction that would move S to the other flank: every loiter tick
+    `pass_start` equals the control's (no S jump), the loiter's run latches from the held station with the pre-reaction kind and does not spend the slot
+    (`_pass_from_reaction` false), and the next latch after that run flies the far-side flank on the outer lane. **Control:** the second latch is its own
+    alternation.
+19. **Merge:** a pair LEAD holds an unspent boost pincer; 0.8 s later a corvette `BEGIN_ATTACK` arrives within 1800 px: the slot keeps the pincer kind and
+    side and gains the hold; the LEAD's next latch flies the flank opposite its mate, ≥ the corvette message + 1.0 s, with `REACTION_LEAD`. **Controls:**
+    boost only → the same flank with no hold constraint; comms null → FRONTAL. And a second bomber `BEGIN_ATTACK` from the other side, arriving 3.5 s later
+    (past the cooldown) while a solo's first far-side reaction is still unspent, changes nothing (equal precedence: no field lands) and spends no cooldown.
 
 ### 2.5 Swarm Drone, Razor Drone and Sniper reactions
 
@@ -380,6 +442,16 @@ LEASHED is a no-op; beyond the leash → LEASHED; `force_notice()` / `notify_dam
 fighter + support encounter with the support killed while every member is VISIBLE: every non-bespoke survivor REGROUPING the next tick (a member set to
 SEARCHING before the kill stays SEARCHING), flies toward the centroid, back in REENGAGE at 2.5 s;
 a ram in CHARGE finishes the charge before RETURNING.
+
+**A regrouping fighter keeps its stored reaction (this row needs t4's reaction slot, so t7 runs after t4).** The fighter brain (t4) keeps its reaction slot
+(`_reaction_kind` / `_reaction_side` / `_reaction_lead`, spent at the RUN_IN latch it shapes) through any `Phase.RETURNING` interlude and clears it only on a
+tick whose `anchor_idle.lifecycle()` is IDLE, RETURNING (home-bound) or LEASHED. `lifecycle()` returning `Lifecycle.REGROUPING` (a distinct value, never
+`Lifecycle.RETURNING`) is therefore what keeps the slot through the collapse, and t7 must not report a regrouping member's `lifecycle()` as RETURNING. Row
+(in `test_encounter_lifecycle_brains.gd`): a fighter pair in an encounter with a support, the pair's LEAD holding an unspent `PLAYER_BOOSTING` flank reaction
+(posted by the encounter's sensor from a boosting harness player), the support killed: the LEAD is REGROUPING the next tick, `_reaction_kind` is still set
+through the 2.5 s regroup and the REENGAGE that follows, and the LEAD's first non-breach RUN_IN latch after REENGAGE flies the flank opposite its mate
+(`reactions_flown` +1); **control** (same seed, `comms_enabled = false`: no reaction, no regroup): that latch flies FRONTAL. (The home-bound clear itself is
+t4's row 17b.)
 
 ### 2.8 Support Ship and Carrier reactions
 
@@ -651,9 +723,12 @@ Plus, proportionally, `test_level1_fighter_fire_density.gd` (≈ 0.5 s) and the 
   number the measurements already predict. If it frees < 4 s after trying every lever above, it says so, records the figure, and the shortfall falls on t15
   (below). It escalates only by the per-task rule (its own after-figure over a 237 s two-run mean — impossible for a speed-up — or a broken rule-4 proof).
 - **Every task t2–t14** follows the per-task rule only: escalate if its after-figure passes a 237 s two-run mean or it costs more than 1.5× its allotment.
-  Allotments: t2 0.3 · t3 0.5 · t4 0.8 · t5 0.8 · t6 0.6 · t7 0.4 · t8 0.8 · t9 0.6 · t10 0.8 · t11 0.2 · t12 0.8 · t13 0.8 · t14 0.5 = **7.9 s** (sum
-  checked). From 228.3 s: ≈ 232.2 s after t14 with t1's 4 s, 236.2 s even with none (one-run noise ≈ ±2 s, hence two-run means).
-- **If t1 frees under 2 s** (its two-run mean), 236.2 s sits inside two-run noise (≈ ±1.4 s) of the 237 s line, so t13 or t14 could stop on noise alone.
+  Allotments: t2 0.3 · t3 0.5 · t4 1.0 · t5 0.8 · t6 0.6 · t7 0.4 · t8 0.8 · t9 0.6 · t10 0.8 · t11 0.2 · t12 0.8 · t13 0.8 · t14 0.5 = **8.1 s** (sum
+  checked; t4 rose from 0.8 s in revision 5 for its three director-spawned measured-interval runs and the search / loiter rows). From 228.3 s: ≈ 232.4 s
+  after t14 with t1's 4 s, 236.4 s even with none (one-run noise ≈ ±2 s, hence two-run means).
+- **Every gate-time figure is a two-run mean, the 240 s project ceiling included**: a single 240.5 s run of a 239 s mean is noise, not a breach of the
+  ceiling, and no task treats it as one.
+- **If t1 frees under 2 s** (its two-run mean), 236.4 s sits inside two-run noise (≈ ±1.4 s) of the 237 s line, so t13 or t14 could stop on noise alone.
   Decided now (owner choice 1): **the line for t2–t14 becomes a 239 s two-run mean** (240 s is the project ceiling in `tests/README.md`; `/agent/verify.sh`
   does not enforce it — its GUT step's timeout is 1800 s — so a 239 s mean is legal, and an over-allotment task still escalates by the 1.5× rule). t1 records
   which line applies in DECISIONS. **t15 takes the whole shortfall:** its "suite two-run mean ≤ 237 s" target still holds, so with little room it builds
@@ -661,7 +736,7 @@ Plus, proportionally, `test_level1_fighter_fire_density.gd` (≈ 0.5 s) and the 
 - **t15** (the §42 replay, allotment **4.5 s**) is the only task that can meet the line, so its own plan stage (it is `large`) **measures before it commits**:
   a 300-tick prototype of the comms-on run gives the per-ship-tick cost; the full file is projected from §2.16's tick counts; it then builds the full replay,
   the fallback, or the reduced fallback (§2.16) — the largest that keeps the suite's two-run mean ≤ 237 s — and only if even the reduced fallback cannot
-  fit does it end `Result: ESCALATE` with the measured figures (owner choice 1). Phase total: 7.9 + 4.5 = **12.4 s**; landing ≈ 228.3 − 4 + 12.4 = 236.7 s
+  fit does it end `Result: ESCALATE` with the measured figures (owner choice 1). Phase total: 8.1 + 4.5 = **12.6 s**; landing ≈ 228.3 − 4 + 12.6 = 236.9 s
   at worst-case allotments, ≈ 233–234 s at the costs Phase 12 / 13 actually landed (most hand-ticked allotments came in well under their figure).
 - Rule-4 proofs for t1, both mandatory and recorded in `tests/README.md` and `DECISIONS.md`: (a) every printed figure byte-identical on a `git archive HEAD`
   copy vs the changed tree (lines that already differ between two HEAD runs judged against their bounds); (b) a throw-away differential run with A/A identical,
@@ -686,54 +761,69 @@ already leads its line on a moving player).
   - P1 hold still until `enc.engaged()` and ≥ 3 combat members within 900 px (fail after 8 s);
   - P2 boost: velocity H × 700 px/s for 1.5 s then H × 420 px/s for 1.0 s, H = the unit vector perpendicular (clockwise) to the player → anchor direction;
   - P3 turn back: velocity −H × 300 px/s until the Razor enters WINDUP or FEINT_WINDUP (fail after 6 s);
+  - **P4 waits for the flank latches** (so the P5 collapse can never pre-empt them): it starts only once P3 has ended **and** the fighter squad LEAD's first
+    non-breach RUN_IN latch after the P2 `PLAYER_BOOSTING` read has happened (A3) **and**, for the first `TARGET_MARKED` granted to at least one fighter
+    before that moment, every claimant's first non-breach latch after its grant (A7) — each capped at `REACTION_HOLD` (24.0 s, t4's figure) after its message;
+    a cap reached fails A3 / A7 (logged), it never skips them. "Non-breach" = not made by `_begin_breach_pass()` (the t4 probe's `latch_was_breach`); breach
+    latches in between are allowed and recorded. The fighter reaction survives a SEARCHING or REGROUPING interlude (t4 / t7), so a boost that drops the pair
+    out of range for > `track_grace` 2.0 s does not cancel it. In the control the same wait applies to the LEAD's first non-breach latch after P2 (no claims
+    exist there);
   - P4 wound a fighter: stop; pick the live fighter **other than the support's current ward** that the support's `is_candidate()` accepts, nearest the
     support (the player shoots the one near the support; the current ward is excluded because wounding it switches nothing, and A9's control claim would
     then fail), and
     hit it three times for 40 % of its max health in total, 0.2 s apart (if none qualifies, hold up to 4 s, then fail). With the §2.3 trailing post
     this posts `ALLY_DAMAGED` 0.867 at the first hit (above the support's 0.75 threshold) and 0.60 at first hit + 0.5 s, which is the one the support answers;
   - P5 kill the support once its ward is that fighter and a repair has landed on it, or `damaged_ward_hold` 5.0 s after the 0.60 post (whichever first);
-  - P6 end: the first carrier LAUNCH + 0.5 s (fail 12 s after P5). The control ends at P5 + 1.0 s, **and never before** the fighter LEAD's first RUN_IN
-    latch after P2 and every claimant's first latch after a LOCK (capped at `REACTION_HOLD` 16 s after the message), so A3 / A7 always have a control latch
-    to compare (comms on, the run also continues past P6 until those latches if they have not happened).
+    in the control, which posts nothing, P5 comes at P4's first hit + 5.5 s (where the 0.60 post + the hold would end);
+  - P6 end: the first carrier LAUNCH + 0.5 s (fail 12 s after P5); comms on, if the first claimed `TARGET_MARKED` was granted only after P4 started, the run
+    continues past P6 until its claimants' first non-breach latches (capped at `REACTION_HOLD`). The control ends at P5 + 1.0 s, **and never before** the
+    LEAD's first non-breach latch after the control's first sniper LOCK (capped at `REACTION_HOLD`), so A7 always has a control latch to compare.
 - **Assertions** (windows measured by t15 and stated with a tolerance; never exact ticks):
 
 | # | Step (§42) | Comms on | Control (same seed) |
 |---|---|---|---|
 | A1 | player boosts away | `PLAYER_BOOSTING` posted ≤ 2 ticks after P2 | — (no channel) |
 | A2 | swarm predicts the new path | every swarm APPROACH tick in the 3.0 s window has `approach_aim == predicted_position(0.6)`; ≥ 1 drone reacted | `approach_aim == target.position` on every APPROACH tick in the same window |
-| A3 | fighters turn for a flank | **at the squad LEAD's first RUN_IN latch after the message** (≈ 7–9 s later): `pass_kind` = the flank opposite its mate, `LEAD_MAX`, and that latch spent the reaction (`reactions_flown` +1); between the read and that latch no unlatched derivation has a FRONTAL kind | the LEAD's first RUN_IN latch after P2 flies FRONTAL |
+| A3 | fighters turn for a flank | **at the squad LEAD's first non-breach RUN_IN latch after the message** (measured 10–12.5 s later, up to ≈ 21 s; breach latches before it allowed): `pass_kind` = the flank opposite its mate, `_lead == REACTION_LEAD` (1.2 s), and that latch spent the reaction (`reactions_flown` +1); between the read and that latch no `_derive_pass()` produced a FRONTAL kind (a breach pass is not a derivation) | the LEAD's first non-breach RUN_IN latch after P2 flies FRONTAL with `_lead == LEAD_MAX` (0.8 s) |
 | A4 | bomber mines the retreat route | if the bomber is in APPROACH at the message: `ordnance_kind == MINE` the next tick | its kind unchanged at that tick |
 | A5 | corvette predicted salvo | next salvo kind DUMB, TELEGRAPH ≤ 1.0 s after the message (cone permitting) | the next TELEGRAPH later, kind = its seeded roll |
 | A6 | sniper disappears off-screen | context, both runs: the sniper relocates beyond 1200 px of the player at least once | same |
-| A7 | sniper marks → flank | a `TARGET_MARKED` at a LOCK is claimed by ≤ 2 fighters, on opposite sides; **at each claimant's first RUN_IN latch after the grant** it flies the flank on its granted side with `LEAD_MAX` (even if the mark expired before it) | no claims; the LEAD's first RUN_IN latch after that LOCK flies FRONTAL |
+| A7 | sniper marks → flank | the first `TARGET_MARKED` granted to a fighter is granted to ≤ 2 fighters, on opposite sides; **at each claimant's first non-breach RUN_IN latch after the grant** it flies the flank on its granted side (a squad FLANK: its role flank) with `_lead == REACTION_LEAD` (even if the mark expired before it) | no claims; the LEAD's first non-breach RUN_IN latch after the control's first LOCK flies FRONTAL with `LEAD_MAX` |
 | A8 | Razor from the blind side | its first attack after P3 starts with its stop point within ±60° of −v̂ | its first attack after P3 starts outside that sector |
 | A9 | support repairs the wounded fighter | an `ALLY_DAMAGED` with value ≤ 0.75 from that fighter is posted (the trailing post, ≈ P4 + 0.5 s); ward == the wounded fighter the tick after it is read; the ward is still that fighter until a repair lands; its health rises before the 5.0 s hold ends | ward ≠ that fighter for ≥ 2.0 s after P4 |
 | A10 | player kills support → collapse | `ALLY_DESTROYED` and `FORMATION_BROKEN` within 1 tick; **every non-bespoke survivor whose lifecycle at the break was NOTICING, VISIBLE, FAR or REENGAGE** is REGROUPING the next tick, and there are **≥ 3** of them on the pinned seed; a survivor that was IDLE, RETURNING, SEARCHING or LEASHED keeps its lifecycle (`regroup()` is a no-op there); `engaged()` true throughout | no member ever REGROUPING |
 | A11 | carrier arrives and launches | `request_reinforcement` SPAWNED in the same director tick; carrier in the same encounter and `comms`, 1200–1600 px away, SCREEN on its first tick, distance to the player falling; port doors not open before 3.0 s (the summoning `FORMATION_BROKEN` is not read by the joiner, §2.2) and port LAUNCH at 3.8 s ± 1 tick after spawn; the launched children are members with the parent's `comms` | no carrier exists 1.0 s after P5 |
 
-- **The event log is kept in memory, not printed:** `comms.log`, `phase_changed`, `door_changed` and the fighter latches (`pass_kind`, tick) are recorded
-  per run; each run prints **one** summary `gut.p` line (seed, ticks, posts and reactions per type, latch kinds, first launch tick); the full log is printed
-  only when an assertion of the file fails (a helper wraps each assertion) or under `OS.is_stdout_verbose()`, so the gate output (≈ 457 KB of the 1 MiB
-  limit) grows by two lines.
+- **The event log is kept in memory, not printed:** `comms.log`, `phase_changed`, `door_changed` and the fighter latches (`pass_kind`, `_lead`,
+  `latch_was_breach`, tick) are recorded per run; each run prints **one** summary `gut.p` line (seed, ticks, posts and reactions per type, latch kinds, first
+  launch tick). When an assertion of the file fails (a helper wraps each assertion), it prints **at most 200 log lines: the 100 before and the 100 after
+  the failing step's tick** (plus that summary line), never the whole log: two runs of ≈ 20–25 s × 10+ ships can log thousands of lines, and the gate output
+  (≈ 457 KB of the 1 MiB `maxBuffer`) has ≈ 540 KB of headroom, so an uncapped dump could kill the gate and hide the failure. Only under
+  `OS.is_stdout_verbose()` (never in the gate) is the full log printed. A passing run grows the gate output by two lines.
 - **The pinned seed must show every difference.** If the measured run's control coincides on a step (A4, A5, A8 depend on where the ships happen to be), t15
   chooses another `encounter_seed` and records it with the reason; the t4–t8 rows prove each reaction over several geometries, so this is not seed-shopping
   for a weaker claim. A step that does not happen in the comms-on run is investigated (a §8 number may be tuned inside its stated range, logged in DECISIONS);
   it is never deleted or its window widened past the stated tolerance.
-- **Cost (allotment 4.5 s), measured before the file is built.** The control's "never before the A3 / A7 latches" rule (P6) usually ends inside P5 + 1.0 s
-  (P2 ≈ 3 s, the LEAD's next latch ≈ 7–9 s later); t15's prototype measures it. Ship-ticks: comms-on ≈ P1 3 s + P2 2.5 s + P3 ≤ 6 s + P4 ≤ 5 s + P5→P6 4.3 s
-  ≈ 20 s of game time ≈ 1200 ticks × ≈ 10.5 ships ≈ 12 500 (the carrier and its first children included); control ≈ 14.5 s ≈ 870 ticks × 10 ≈ 8 700;
-  ≈ 21 200 in all. Per ship-tick: a fighter tick in `test_fighter_squad.gd` costs ≈ 46 µs all-in (39 s over 837 489 hand-ticked fighter ticks), the other
-  families' brains are of the same order, and the director, encounters and channel add a per-tick constant; **estimate 0.1–0.2 ms per ship-tick ⇒
-  2.1–4.2 s**. The Phase 13 `_fight()` figure (0.38 ms: 1.2 s for 900 ticks of 3–4 ships) amortises world construction over only 900 ticks and is an
-  upper bound (≈ 8 s). Both runs are computed once in `before_all()` (README rule 2) and every test asserts on the shared logs.
+- **Cost (allotment 4.5 s), measured before the file is built.** P4 now waits for the A3 latch, which the round-4 review measured 10–12.5 s after the boost
+  (P3 runs inside that wait), so the runs are longer than in revision 4. Comms on: P1 ≈ 3 s + P2 to the A3 latch ≈ 12.5 s + P4→P5 ≈ 3–5 s (0.5 s to the
+  0.60 post, ≈ 1.3 s to beam range, a 1.5 s repair) + P5→P6 4.3 s ≈ 23–25 s ≈ 1 380–1 500 ticks × ≈ 10.5 ships ≈ 14 500–15 750 ship-ticks (the carrier and
+  its first children included); worst case at the `REACTION_HOLD` cap ≈ 3 + 24 + 5 + 4.3 ≈ 36 s. Control: P1 3 s + 12.5 s + 5.5 s (P5 at P4 + 5.5 s) + 1.0 s
+  ≈ 22 s ≈ 1 320 ticks × 10 ≈ 13 200. **≈ 27 700–29 000 ship-ticks in all.** Per ship-tick: a fighter tick in `test_fighter_squad.gd` costs ≈ 46 µs all-in
+  (39 s over 837 489 hand-ticked fighter ticks), the other families' brains are of the same order, and the director, encounters and channel add a per-tick
+  constant; **estimate 0.1–0.2 ms per ship-tick ⇒ 2.8–5.8 s for the full form**, so the full form fits the 4.5 s allotment only in the lower half of the
+  estimate and a fallback is the expected outcome at the upper half. The Phase 13 `_fight()` figure (0.38 ms: 1.2 s for 900 ticks of 3–4 ships) amortises
+  world construction over only 900 ticks and is an upper bound. Both runs are computed once in `before_all()` (README rule 2) and every test asserts on the
+  shared logs.
 - **Measure first, then size (t15's own plan stage):** a throw-away 300-tick prototype of the comms-on run (in `/tmp`, a copy of the tree) gives the measured
-  ms per ship-tick; the file is projected from the counts above; t15 builds the largest of these that keeps the suite's two-run mean ≤ 237 s and its own
-  cost ≤ 1.5 × 4.5 s, and records the choice and the figures in DECISIONS and `tests/README.md`:
+  ms per ship-tick; the file is projected from the counts above (with the A3-latch wait taken from the prototype's own boost if it reaches it, else 12.5 s);
+  t15 builds the largest of these that keeps the suite's two-run mean ≤ 237 s and its own cost ≤ 1.5 × 4.5 s, and records the choice and the figures in
+  DECISIONS and `tests/README.md`:
   - **Full:** both runs as specified.
-  - **Fallback A** (≈ −1 500 ship-ticks): the control ends at P4 + 2.5 s; A9's control claim stays; the A10 / A11 control claims rest on the t7 / t10 rows,
+  - **Fallback A** (≈ −2 400 ship-ticks): the control ends at P4 + 2.5 s; A9's control claim stays; the A10 / A11 control claims rest on the t7 / t10 rows,
     which assert them against their own comms-null controls.
-  - **Fallback B** (≈ −3 500 ship-ticks): the control ends 1.0 s after the Razor's first attack after P3 starts (A8) — or at the A3 / A7 control latches if
-    those come later (P6's rule); the A9–A11 control claims rest on the t8 / t7 / t10 rows. Every comms-on assertion A1–A11 is kept in every form.
+  - **Fallback B** (≈ −3 300 ship-ticks): the control ends 1.0 s after the later of the Razor's first attack after P3 (A8) and the A3 / A7 control latches
+    (in practice ≈ P4 + 1.0 s, since P4 already waits for the A3 latch); the A9–A11 control claims rest on the t8 / t7 / t10 rows. Every comms-on assertion
+    A1–A11 is kept in every form.
   - If even fallback B cannot fit, t15 ends `Result: ESCALATE` with the measured figures (owner choice 1); nothing is cut silently.
 
 ### 2.17 Assault
@@ -771,7 +861,8 @@ catalog, so the edges below put every pair of tasks that edit one file in a fixe
 2. **t2** channel, brain helpers, `Encounter` flush, director hand-out and `comms_enabled` (§2.2) — after t1.
 3. **t3** sensors and brain-side posts (§2.3) — after t2.
 4. **t4** fighter (§2.4), **t5** swarm / razor / sniper (§2.5), **t6** bomber / mine layer / corvette (§2.6), **t7** regroup (§2.7), **t8** support / carrier
-   (§2.8) — each after t3; they edit disjoint brain files and test files.
+   (§2.8) — each after t3; they edit disjoint brain files and test files. **t7 also runs after t4** (revision 5): its "a regrouping fighter keeps its stored
+   reaction" row needs t4's reaction slot.
 5. **t9** the eight definitions (§2.9) — after t3. **t10** reinforcement, `EncounterDefinition` fields, `strike_group.reinforcement` (§2.10) — after t9, t7
    (t7 edits `encounter.gd`, as t10 does) and **t8** (t8's carrier `FORMATION_BROKEN` reaction is what t10's "not summoned early" row proves the joiner
    ignores; whichever landed second would otherwise go red).
@@ -800,13 +891,21 @@ The rows live under each design section (§2.2–§2.16) so each task sees its o
    replay per run, 4.5 s allotment measured first with fallbacks A / B; t15 is `large` (own plan and review).
 4. **The idle tier hides a perception edge.** Band ≥ 1.5 × perceive with a 1000 px/s closing allowance; a notice-tick row (≤ control + 1).
 5. **Profiles move seeded runs.** Own profile rng; built after existing draws; RING = today's code.
-6. **Gate time.** t1 first (≥ 4 s, aim 6 s, from measured hot paths, rule 4); allotments per task (t2–t14 7.9 s); escalation only by the per-task rule,
-   whose line moves to a 239 s two-run mean if t1 frees under 2 s; t15 measures itself first and takes fallback A or B to fit, else ESCALATE with the figures.
+6. **Gate time.** t1 first (≥ 4 s, aim 6 s, from measured hot paths, rule 4); allotments per task (t2–t14 8.1 s); escalation only by the per-task rule,
+   whose line moves to a 239 s two-run mean if t1 frees under 2 s (every figure, the 240 s ceiling included, judged on two-run means); t15 measures itself first and takes fallback A or B to fit, else ESCALATE with the figures.
 7. **A rule-4 speed-up that is not bit-identical.** The two README rule-4 proofs (printed figures, differential run with a negative control) are mandatory; a memo keyed on anything but the mate's own inputs is forbidden.
 8. **Budget creep from reinforcements.** Once per encounter, allowance 16, refusal rows.
 9. **Nothing is play-tested**: whether a pincer reads as "because the sniper marked me", whether idle looks alive, whether the collapse is visible.
-10. **A fighter reaction is flown late.** By design it is flown on the next attack run, ≈ 7–9 s after the message (measured), so the pincer can read as
-   unrelated to the boost that caused it. Not play-tested; the delay is the fighter's own pass cycle, not a reaction timer.
+10. **A fighter reaction is flown late.** By design it is flown on the next non-breach attack run: measured 10–12.5 s after a §42-style boost, ≈ 21 s in
+   2 of 12 runs, ≈ 7–10 s for a player holding still; it survives a SEARCHING or REGROUPING interlude and is capped by `REACTION_HOLD` 24 s. So the pincer
+   can read as unrelated to the boost that caused it. Not play-tested; the delay is the fighter's own pass cycle, not a reaction timer. Lever if play-testing
+   finds it unreadable: a later phase lets a reaction cut REPOSITION's hold short (not built here: it would change the pass ladder every Phase 3 row pins).
+11. **The reaction lead moves the fighter's station.** `REACTION_LEAD` 1.2 s against a 700 px/s boost puts the anchor ≈ 840 px ahead; the station may be
+   harder to reach before REPOSITION's deadline, so more breach passes are possible. The breach pass never spends the slot (the reaction is flown on the
+   next run); `REACTION_LEAD` is a §8 number tunable in 1.0–1.4 s.
+12. **Two different squads can still share a lane.** Strangers never give way (Phase 3); the outer lane only separates a solo's reaction flank from a
+   squad flank. Two squads in one encounter (the strike group's pair plus the reinforcement carrier's fighter pair) can pincer onto one side, as they
+   could already without messages. Recorded for Ph16 (attack tokens).
 
 ## 6. Out of scope
 
@@ -851,14 +950,16 @@ All *(judgement)* unless noted; starting values, none play-tested.
 
 | Number | Value | Basis |
 |---|---|---|
-| Delivery latency | 1 tick | determinism |
+| Delivery latency | 1 tick (claim results too: resolved at `flush()`, required before preferred) | determinism |
 | `BOOST_START_FACTOR` / `BOOST_END_HOLD` / `DEFAULT_CRUISE` | 1.15 × cruise / 0.5 s / 420 px/s | boost exit 700, `max_speed` 420 (measured config) |
 | `REACT_COOLDOWN` | 3.0 s | ≥ one fighter pass |
 | TTLs | §2.2 table | lock 0.5 s + relocate window |
 | `TARGET_MARKED` claims | 2 | §18 "two fighters" |
 | `MARK_RESPONSE_RANGE` | 1800 px | inside the sniper ambush geometry |
 | `DAMAGE_COALESCE` | 0.5 s, leading + trailing post | Gatling stream ≈ 10 hits / s; the trailing post keeps the latest, lowest value |
-| `REACTION_HOLD` (fighter safety bound, from the read, unspent only) | 16.0 s | measured read → next RUN_IN latch ≈ 8.9 s (round-3 review, 3 seeds × 3 spawns); composed ladder RUN_IN ≤ 4.0 + EXTEND ≤ 1.5 + TURN ≤ 3.5 + REPOSITION path + ≤ 3.0 + hold ≤ 3.5; t4 row 15 re-measures and may only raise it |
+| `REACTION_HOLD` (fighter safety bound, from the last landed write, unspent only) | 24.0 s | measured (round-4 review, §42 player script, 12 runs): boost → next non-breach latch 10.15–12.5 s, max 20.9 s; + 2 s, rounded up. The ladder has no closed-form bound (RUN_IN ≤ 4.0 + EXTEND ≤ 1.5 + TURN ≤ 3.5 + peel ≤ 2.5 + REPOSITION path + ≤ 3.0 + unsettled hold ≤ 7.0 = 21.5 s + path, plus a SEARCHING interlude); t4 calibrates on a director-spawned pair and may only raise it |
+| `REACTION_LEAD` | 1.2 s, unclamped | above the clamp's `LEAD_MAX` 0.8 that every comms-off latch uses (measured 48 / 48); tunable 1.0–1.4 s *(judgement)* |
+| Solo reaction-flank lane | `pass_offset + 2 × flank_lane_gap` = 360 px | the index-0 REAR lane; ≥ 100 px from a squad flank's 160 / 260 px lane > 2 hull radii 57.2 px |
 | `damaged_ward_hold` (support config) | 5.0 s | ≈ 2.7 s to reach beam range from 600 px and land one 1.5 s repair, with margin for a moving ward |
 | `BREAK_LOSS_FRACTION` / linchpins | 0.5 / `[&"support"]` | F5 |
 | `REGROUP_SECONDS` | 2.5 s | visible collapse without leaving the fight |
@@ -877,8 +978,8 @@ All *(judgement)* unless noted; starting values, none play-tested.
 | Profile path speed / SURGE | `idle_speed × radius` (× 1.25 following) / min(1.6 × travel, cap) | the family's own ring speed |
 | BURSTS PERCH hold / ENGINE_TEST hold / SURGE time | 2–4 s / 0.4–0.8 s / 0.4 s | Razor legs (Ph2) |
 | `escort_radius` / dock every / dock hold | 220 px / 3–5 laps / 2–4 s | carrier hull 192–320 px |
-| Gate | baseline 228.3 s; t2–t14 +7.9 s, t15 +4.5 s; t1 ≥ 4 s (aim 6); per-task line 237 s, 239 s if t1 frees < 2 s | §2.15 (measured lever costs, round-2 review; noise ±1.4 s two-run, round-3 review) |
-| §42 replay cost | ≈ 2.1–4.2 s estimated (allotment 4.5 s), measured first by t15 | 0.1–0.2 ms / ship-tick × ≈ 21 200 ship-ticks; upper bound 0.38 ms (Ph13 `_fight()`) |
+| Gate | baseline 228.3 s; t2–t14 +8.1 s, t15 +4.5 s; t1 ≥ 4 s (aim 6); per-task line 237 s, 239 s if t1 frees < 2 s; every figure a two-run mean | §2.15 (measured lever costs, round-2 review; noise ±1.4 s two-run, round-3 review) |
+| §42 replay cost | ≈ 2.8–5.8 s estimated for the full form (allotment 4.5 s; fallbacks A / B −2 400 / −3 300 ship-ticks), measured first by t15 | 0.1–0.2 ms / ship-tick × ≈ 27 700–29 000 ship-ticks (P4 waits for the A3 latch); upper bound 0.38 ms (Ph13 `_fight()`) |
 
 ## 9. Response to review round 1
 
@@ -924,6 +1025,8 @@ points on record. Nothing else in the design changed.
 
 ## 11. Response to review round 3 and the owner's second send-back
 
+(Kept as written in revision 4. Row 1 is superseded by §12 row 1.)
+
 The owner returned revision 3 with CHANGES_REQUESTED and no further text; this revision answers the round-3 review's eight findings, the open points on
 record. Nothing else in the design changed, no task was added or removed, and no dependency edge changed.
 
@@ -937,3 +1040,19 @@ record. Nothing else in the design changed, no task was added or removed, and no
 | 6 | P4 could wound the support's current ward | §2.16 P4 excludes the support's current ward. |
 | 7 | with t1 freeing ≈ 0 s, t13 / t14 could stop on noise | Decided now, under owner choice 1 (summary, For every task, §2.15, §5, §8): if t1 frees under 2 s, the per-task line for t2–t14 is a **239 s** two-run mean (the 240 s ceiling is a project rule; the gate's GUT timeout is 1800 s), and t15 takes the whole shortfall through its fallbacks or ESCALATE. |
 | 8 | the replay's event log could swell the gate output | §2.16: the log is kept in memory; one summary `gut.p` line per run; the full log only on a failing assertion or under `OS.is_stdout_verbose()`. |
+
+## 12. Response to review round 4 and the owner's third send-back
+
+The owner returned revision 4 with CHANGES_REQUESTED and no further text; this revision answers the round-4 review's six findings, the open points on
+record, plus one gap found while fixing them (row 7). §11 is kept as written; its row 1 is superseded by row 1 below. Task changes: t4's allotment 0.8 →
+1.0 s (t2–t14 now 8.1 s), **t7 now depends on t4**, t16 lists §11 and §12; no task was added or removed.
+
+| # | Finding | What changed |
+|---|---|---|
+| 1 | in the §42 boost the fighter reaction is cleared by `_enter_calm()` (SEARCHING, REGROUPING) or starved by breach passes; the 16 s bound and the 7–9 s figure are typical-case only; row 15 measured a holding player | §2.4: `_enter_calm()` no longer clears the slot; `_read_comms()` clears it only on a tick whose `anchor_idle.lifecycle()` is **IDLE, home-bound RETURNING or LEASHED**, so a **SEARCHING or REGROUPING interlude keeps it** (t4 row 17: search keeps, home clears; t7 row: regroup keeps — hence t7 → t4). `REACTION_HOLD` **24.0 s** from the review's §42-script measurement (max 20.9 s + 2 s; the ladder sum is corrected to 21.5 s + path + any search, so no closed form exists); row 15 now runs a **director-spawned pair with its dynamic tether against the §42 player script** (three long-tail runs in the suite, the full 12-run calibration from `/tmp`) and may only raise the bound. **"Next latch" means the first non-breach latch** everywhere (probe `latch_was_breach`). §2.16: **P4 waits for the A3 latch and the first claimed mark's claimant latches** (capped at `REACTION_HOLD`), so the P5 collapse can never pre-empt them; A3 / A7 assert at the first non-breach latch; the cost is re-estimated (≈ 27 700–29 000 ship-ticks, 2.8–5.8 s full form, fallbacks resized). Risk 10, the summary and §8 carry the measured 10–12.5 s (≈ 21 s tail). |
+| 2 | `_reaction_lead = LEAD_MAX` equals the lead every comms-off latch already uses, so lead-only reactions are no-ops | New `REACTION_LEAD` **1.2 s, applied without the distance clamp** (§2.4, §8). Every lead assertion compares `_lead` at the latch (1.2 vs 0.8) and the station shift `(1.2 − 0.8) × player velocity` ± 2 px at the first derivation after the read, with the player kept moving; rows 1, 1b, 4, 6, 10, 12, 19 and A3 / A7 rewritten. Risk 11 (a farther station may raise breach passes; tunable 1.0–1.4 s). |
+| 3 | solo-first claims put a solo and a squad FLANK_LEFT in one lane | §2.2: `claim()` queues a request; **`flush()` resolves required requests before preferred ones**, results read next tick through `claim_result()` (t2 row 4 rewritten, both one-flush and cross-flush orders). §2.4: **a solo's reaction flank (mark grant or bomber far side) flies the outer lane** `pass_offset + 2 × flank_lane_gap` = 360 px, ≥ 100 px from any squad flank lane (> 2 hull radii 57.2 px), which covers a squad that comes into range after the solo claimed. Row 1's late-squad case asserts the lane separation. Risk 12 records that two different squads can still share a lane (pre-existing stranger rule). |
+| 4 | a reaction adopted while a solo loiters moves S, but the loiter launches from the old station | §2.4: while `_loiter_time >= 0`, `_derive_pass()` **ignores the slot entirely**, so S stays where the loiter holds and the loiter's run does not spend the slot; the next run flies the reaction. A drift check in `_tick_loiter()` was rejected (it would change comms-off loiters). Row 18. |
+| 5 | "GUT ≤ 240 s after every task" vs a 239 s two-run mean | For every task, §2.15, §5 risk 6, §8: **every gate-time figure, the 240 s ceiling included, is a two-run mean.** |
+| 6 | an uncapped failure dump can exceed the gate-output headroom; t16 omits §11 | §2.16: a failing assertion prints **at most the 200 log lines around the failing step's tick** plus the summary line; the full log only under verbose. t16's sections now include 11 and 12. |
+| 7 | *(found in this revision)* in §42 the corvette's early salvo `BEGIN_ATTACK` follows the boost within ≈ 1 s, and "higher precedence replaces the slot" would wipe the boost's pincer kind | §2.4: reactions **merge field by field** (each writes only its own fields; an empty field always takes the write, a set one only from higher precedence; a landed write restarts the hold clock). Row 19: boost then corvette → pincer kept and held for the salvo. |
