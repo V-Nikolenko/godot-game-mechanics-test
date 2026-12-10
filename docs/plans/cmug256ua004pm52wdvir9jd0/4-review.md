@@ -940,3 +940,182 @@ calibration covers the replay's script.
   `EnemyBrain.return_home()` / `new_anchor_idle()`, `EnemyMover.regroup()` / `formation_slot()` / `orbit()` / `seek()` and `_clear_requests()`.
   Requirements coverage, out-of-scope reasons, complexities and the other dependency edges are unchanged from round 4.
 - **Every fix above is plan text** (§2.4, §2.15, §2.16, §8, the summary, and t4 / t7 in `tasks.json`). No task or file is added.
+
+# Plan review — round 6 (2026-12-10)
+
+VERDICT: CHANGES_REQUESTED
+
+Reviewer: independent subagent, round 6. I read the following:
+- planning documents: revision 6 of `3-plan.md` (§13, the owner summary, "For every task", §2.2–§2.4, §2.7, §2.15, §2.16, §2.18, §3–§8), `tasks.json`
+  (every task's dependencies and `planSections`; t1, t4, t7, t15 and t16 in full), and round 5 above;
+- code at `60887e4`: `assault/scenes/enemies/fighter/fighter_brain.gd` (`tick` :308-341, `enter_phase` :345-378, `_derive_pass` :568-636, `_kind_for`
+  :639-652, `_complete_pass` :674-693, `_tick_approach` :696-724, `_begin_breach_pass` :728-747, `_enter_run_in` :901-918, `_tick_reposition` /
+  `_tick_loiter` / `_hold_station` :1023-1066, `_flanks_ready` / `_tick_hold` / `_go` :1074-1175), `fighter_config.tres`,
+  `global/enemy_ai/target_info.gd`, `tests/integration/test_fighter_squad.gd` (set-up), `tests/helpers/enemy_ai_harness.gd`.
+
+**Measurements for this review.** These ran in a throw-away `git archive HEAD` copy under `/tmp/p14r6`, through GUT `-gdir` on one scratch file. The copy
+was deleted afterwards. I used the `test_fighter_squad.gd` set-up: a real `WaveManager`, the Open Space harness, `start_engaged`, seeds 100+, a 600 s
+budget, hand-ticked at 1/60 s, rounds recycled every tick. The harness player's `velocity` was set and its position integrated.
+- **The fighter tick.** This confirms round 5's costs, which the run list prices conservatively. In µs per fighter tick:
+
+| Geometry | Measured |
+|---|---|
+| Solo | 18.7–20.7 |
+| Pair | 32.4–33.9 |
+| Trio | 36.8–38.6 |
+
+- **The latch timeline.** I ran nine layouts (`test_fighter_squad.gd`'s 3 `PLAYERS` × 3 `OFFSETS`) for 45 s each. A breach latch was detected as
+  `pass_start` equal to the pre-tick position, which is what `_begin_breach_pass()` writes (`:742`). The results are new finding 1.
+
+**Summary.** Revision 6 answers round 5 correctly on paper:
+- The counted run list's arithmetic is right: I re-multiplied every cell.
+- The allotments sum to 10.4 s.
+- The escalation rules are consistent.
+- The loiter freeze can be built against the real `_tick_reposition()` / `_enter_run_in()`.
+- §2.16's P3 hold and the four slips are fixed.
+
+One thing stops me approving, and it is not in the new text: it is in revision 5's set-up line, which revision 6 now relies on for both its rows and
+its costs. **A player that keeps moving at 200 px/s turns every solo latch and every squad LEAD's latch into a breach, and a solo never loiters.** So
+on a correct build:
+- rows 18 / 18b cannot happen;
+- the comparisons that rows 1, 1b, 5, 6, 10, 12, 14 and 19 make at the "next counting latch" of a LEAD or a solo never arrive.
+
+The fix is one paragraph of set-up text plus a re-pricing. Three minor findings remain.
+
+## Round-5 findings
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 | **resolved**, as budgeting (but see new finding 1) | **The run list adds up.** §2.4 lines 411-430: every cell re-multiplies at 60 ticks/s. For example, C-pair 24 × 60 × 2 × 40 µs = 0.115 s and row 10 22 × 60 × 80 µs = 0.106 s. The rows sum 0.73 + 0.29 + 0.29 + 0.06 + 0.43 + 0.31 + 0.39 + 0.08 = 2.58 s, plus 0.45 s overhead ≈ 3.0 s. **The phase totals add up.** The t2–t14 allotments (line 79, line 809) sum to 10.4 s, and 228.3 − 4 + 10.4 = 234.7 s (236.7 s with 2 s). t15's room is 237 − 234.7 = 2.3 s. **The rules are consistent.** t1 under 2 s → ESCALATE (§2.15, the t1 description). The 239 s two-run-mean backstop sits ≥ 2.3 s above every counted landing. The 1.5× rule applies "excess over 1.5× not covered by the pool", and every draw is logged. t15 = room under 237 s, the 1.5× rule not applying. An unattended agent can apply all of these without judgement. Fallback B's low end (2.4 s) is above the expected 2.3 s, so ESCALATE is the likelier t15 outcome. The summary says so ("or to stop for your decision"). **The seam is consistent with the rules.** `reaction_hold` is a plain var read against channel time, which `flush(delta)` accumulates. It writes no motion and uses no timer, so it complies with the single-writer and brain-clock rules. **The run lengths are not right**, because the player script under them is wrong: new finding 1. |
+| 2 | **resolved** in the design; the rows have slips (new findings 1 and 2) | **The freeze can be built.** `_tick_reposition()` calls `_derive_pass()` before the arrival test (`fighter_brain.gd:1027`, `:1035-1039`), so `_loiter_uses_slot = _pass_from_reaction` in the `elif _regroup_pending` branch records the arrival tick's own derivation. `_enter_run_in()` re-derives (`:903-904`) before it resets `_loiter_time` (`:909`), so the loiter's run is still derived under the freeze, then latched and spent. "Reset when the loiter ends" means at the three `_loiter_time = -1.0` sites (`:356`, `:509`, `:909`). A stale value is harmless anyway, because every arrival re-records it. **`latch_skipped_slot` is definable:** `_loiter_time >= 0 and not _loiter_uses_slot` at the latch. Two edge cases are not stated (new finding 3). |
+| 3 | **resolved** | §2.16 line 844: the player holds still from P3's end to P4. The calibration covers turn-backs of 4 s and 6 s (row 15, t4 description). t15's acceptance has "holds still from P3's end until P4 in both runs". |
+| 4 | **resolved** | (a) §2.4 lines 327-330: "S shifted" uses the control's own `_lead` and only unchanged kinds. I checked that the shift is exactly `(1.2 − lead_ctrl)·v`. The anchor moves along `h`, and `right·Δanchor = 0`, so neither the solo's `_kind_for()` side test (`:652`) nor `_frontal_sigma` (`:608`) can flip. (b) Row 15 now uses "≤", with `ceil` in the calibration (line 384). (c) §2.16 line 882 allows one dump per run, and per-tick checks are single assertions. (d) t7's `planSections` include 2.4, and §2.7 restates the term. |
+
+**Of the four round-5 findings, all four are resolved as written. The rows behind findings 1 and 2 inherit new finding 1.**
+
+## New findings
+
+### 1. Blocking: against the default "constant 200 px/s" player, solo and squad-LEAD fighters only ever breach and a solo never loiters, so many t4 rows cannot reach their evidence on a correct build (t4, t7)
+
+**What the plan says.** §2.4 line 332, also in the t4 description ("the player at a constant 200 px/s across the heading unless a row says otherwise"):
+"Unless a row says otherwise the player moves at a **constant 200 px/s across the heading** from the first tick". Line 239 adds "Rows that test a lead keep
+the player moving". Rows 18 and 18b say nothing about the player, so they get this default.
+
+**What the code does with it.** I ran the measurements above for 45 s per layout:
+
+| Player | Solo | Pair LEAD | Pair FLANK |
+|---|---|---|---|
+| Constant 200 px/s, 9 layouts | 30 latches, 29 breaches; the one exception is a non-breach latch at t = 0.45 s, before the fighter had moved; never loitered (90 s runs on layout 0: 6 / 6 breaches) | every latch a breach, in all 9 layouts | breaches every pass in 5 of 9 layouts |
+| Constant 100 px/s | breaches | breaches | flank passes |
+| Holding still | non-breach (3.9 / 14.0 s), loiter at 24.05 s, loiter run 25.57 s, next latch 35.60 s | latches at 3.1 / 12.8 / 22.5 / 32.2 s, none a breach | none a breach |
+| 200 px/s for 6 s, then holding | first latch a breach (9.78 s), then non-breach 19.98 s, loiter 30.07 s, loiter run 31.58 s, next 41.62 s | first latch a breach (7.65 s), then non-breach 20.80 / 30.53 / 40.23 s | not recorded |
+
+**Why the moving player does this.**
+- A squad LEAD's FRONTAL station sits `standoff_radius` ahead of a player who keeps moving at 2/3 of the fighter's 300 px/s. The fighter cannot get
+  there before `reposition_max` runs out, so `_tick_reposition()` / `_tick_approach()` call `_begin_breach_pass()` (`:1044-1045`, `:723-724`).
+- A solo skips the squad hold and hits APPROACH's distance breach (`:711-713`).
+- Because every pass ends in a breach, which clears `_loiter_time` in `_enter_run_in()`, a solo's `_regroup_pending` loiter never starts.
+
+**What fails on a correct build.**
+- **Rows 18 / 18b.** There is no loiter to post into. 18b's "± 2 px between the arrival tick and the next" would also fail on its own against a moving
+  player: S moves with the player at 3.3 px per tick.
+- **C-solo.** "32 s (reaches its first loiter and the run after it)" (line 337) is false. Even against a still player, row 18's control latch, the
+  counting latch after the loiter's run, comes at ≈ 35.6 s.
+- **Solo "next counting latch" rows: 1 (late squad), 5 (solo), 6, 19 (solo).** The solo's counting latch never comes in the reaction run or in the
+  control.
+- **LEAD-FRONTAL counting latches.** These never come:
+  - row 1's control (C-mark);
+  - row 1b's "LEAD … latches FRONTAL";
+  - row 10's "the latch after that flies the role pass";
+  - row 12's "all three latches use `REACTION_LEAD`";
+  - row 14's second case.
+- **How it shows.** Each of these runs either to a cap and fails, or tempts the implementer into the wrong fix, for example letting a breach pass fly or
+  spend the reaction.
+
+**t7's row has the same gap.** Its regrouping-fighter row (§2.7 line 513) has the player boost and then says nothing. Its control's "first non-breach
+latch" needs a still player too.
+
+**The run lengths change.** Every counting latch comes later under the corrected script (≈ 20 s, then ≈ 10 s apart), so the lengths in the run list are
+low. Re-pricing with the measured per-tick costs (which are below the plan's 20 / 40 µs) and longer lengths gives roughly:
+- pair runs +7–9 s each;
+- solo runs to ≈ 20 s (rows 5 / 6 / 19) and ≈ 42 s (C-solo, 18, 18b).
+
+That puts t4 at ≈ 3.2–3.5 s. This is inside the 4.5 s line, so no escalation, but it takes ≈ 0.2–0.5 s more of t15's room.
+
+**Fix (plan text in §2.4 Set-ups, rows 18 / 18b, the C-solo length and the run list; §2.7's regrouping-fighter row; the t4 / t7 descriptions and
+acceptance in `tasks.json`):**
+- **Player script.** "The player moves at 200 px/s across the heading for the first `T_MOVE` = 6.0 s, then holds still for the rest of the run. Every
+  run, controls included, uses the same script, so one control still serves each geometry. A player that keeps moving makes every solo and every
+  squad-LEAD latch a breach (round-6 measurement)."
+- **S shifted.** A row that checks "S shifted" posts its message so that the first post-read derivation falls before `T_MOVE` (≤ 5.5 s). This works for
+  rows 1b, 4, 6 and 12: the LEAD's APPROACH lasts to ≈ 7.6 s. `_lead == REACTION_LEAD` at the latch is asserted whatever the player's speed is then.
+- **Rows 18 / 18b** run with the player already still. Their lengths and C-solo's become "to the counting latch after the first loiter's run (≈ 42 s on
+  layout 0)".
+- **Run list.** Re-price it at these lengths. Alternatively, t4 first times its seven controls from `/tmp` and sets `T_MOVE` and the lengths from them.
+  Either way, restate t4's figure (≈ 3.2–3.5 s), or say that the excess over 3.0 s is accepted inside 1.5×, and what that leaves t15.
+- **t7.** The regrouping-fighter row's player holds still after the boost, as in §2.16.
+
+### 2. Minor: row 18b's second message is the same type as the first, so the cooldown, not the freeze, refuses it, and "`react_ready(BEGIN_ATTACK)` still true afterwards" can fail on a correct build (t4)
+
+**The row.** Line 401-404: the bomber `BEGIN_ATTACK` is read during the REPOSITION, and a corvette `BEGIN_ATTACK` is posted 0.5 s into the loiter.
+
+**Why it cannot test the freeze.** `REACT_COOLDOWN` is per receiver per type (§2.2). Unless that REPOSITION ran ≥ 2.5 s after the first read, which the
+row does not require, `react_ready(BEGIN_ATTACK)` is already false from the first read. Two things follow:
+- the second message is dropped by the cooldown whether or not the slot is frozen;
+- the closing assertion fails.
+
+**Fix (row 18b, t4 acceptance).** Make the second message a stub `PLAYER_BOOSTING`. Its lead field is empty under a solo's bomber reaction, so without
+the freeze it would land. Assert that `_reaction_lead` is unchanged and that `react_ready(PLAYER_BOOSTING)` is still true. Alternatively, post the first
+message ≥ `REACT_COOLDOWN` before the second, and say so.
+
+### 3. Minor: two edge cases of the frozen loiter are unstated (t4)
+
+**(a) The safety bound can clear a frozen slot.** `REACTION_HOLD` runs from the last landed write. A slot written ≥ 22.5 s before a frozen loiter, after
+several breach passes, expires inside it. The clear moves S by up to ≈ 960 px mid-loiter, which is the jump the freeze exists to prevent.
+- **Fix:** while `_loiter_uses_slot` is true, the bound's clear waits for the loiter's end (the loiter's run spends the slot anyway).
+
+**(b) A mark claim can straddle loiter entry.** A claim queued on the arrival tick is read as granted on the first loiter tick. If the slot is frozen,
+"nothing lands", so the side stays reserved on the channel and another fighter is refused it, yet no one flies it.
+- **Fix:** say that `_read_comms()` does not call `claim()` while the slot is frozen. A grant read in a frozen loiter is then treated as `CLAIM_NONE`;
+  the side stays reserved until the mark expires (≤ 3 s), which is accepted and logged.
+
+Neither case is likely in a row, but an implementer has to pick one behaviour, and the frozen-slot rule's own words ("no write lands") do not decide (a).
+
+### 4. Minor: fallback A / B rest A10's control on t7, but no t7 row asserts it, and two wording nits (t7, t4)
+
+**A10's control.** §2.16 lines 908-912 say the A10 control claim ("no member ever REGROUPING" with comms off) rests on t7's rows, "which assert them
+against their own comms-null controls". t7's rows do not assert it:
+- the regrouping-fighter row's control asserts only the FRONTAL latch, with "no regroup" in a parenthesis;
+- the differential row is "no `regroup()` call = today's machine", which is not a comms-off encounter.
+
+**Fix (t7 acceptance, §2.7 rows).** In the scout + fighter + support row, add: with `comms_enabled = false` and the support killed, no member's
+`lifecycle()` is ever REGROUPING.
+
+**Nits.**
+- t4's acceptance gives row 11 as "REACTION_HOLD − 0.01 / REACTION_HOLD; released at REACTION_HOLD − 0.1 s". The bullet after it says "reaction_hold
+  seam at 3.0 s (2.99 / 3.0)". Write `reaction_hold` in the first, so that nobody ticks the 24 s constant.
+- §2.7 cites "t4's row 17b", but row 17 has cases (a) / (b).
+
+## What does not need changing
+
+- **The counted-run method.** Shared comms-null controls per geometry, stub senders, stop at the first evidence, one row-15 run, the `/tmp` calibration.
+  It is the right shape. Only the player script under it and the lengths that script implies change (finding 1).
+- **The per-tick prices.** The plan's 20 / 40 / 60 µs are conservative against this review's measured 19–21 / 32–34 / 37–39 µs.
+- **The gate arithmetic.** 10.4 s, 234.7 s, the 239 s backstop, 1.5× net of the pool, t1 under 2 s → ESCALATE, and t15 = room under 237 s. These are
+  consistent and unambiguous; re-totals after finding 1's re-pricing follow the same rules.
+- **The loiter freeze** (`_loiter_uses_slot`, `latch_skipped_slot`, "next counting latch"). It can be built against `fighter_brain.gd` as it stands, and
+  for a solo it never leaves a row without a counting latch once the player script lets counting latches happen.
+- **The `reaction_hold` seam** with its default-pinning assertion. With a 3 s bound, row 11 can simply post during the LEAD's ≈ 7 s APPROACH.
+- **t15's fallback B.** It is precise enough to build:
+  - the control ends 1.0 s after the later of A8 and the A3 / A7 control latches;
+  - it keeps the same-seed comms-on/off comparison for A2, A3, A4, A5, A7 and A8, and every comms-on assertion;
+  - it names the three comparisons that move (A9 / A10 / A11 → t8 / t7 / t10). Those tasks exist, and t8 (comms-null keeps the bomber ≥ 3 s) and t10
+    (`comms_enabled = false` never requests) assert theirs; t7's is finding 4.
+- **planSections.** Every listed heading exists (2.1–2.18, 3, 5, 7, 8, 9–13). With "For every task", each task can be built from its own sections:
+  - t1 needs §2.15's levers and proofs, which it has;
+  - t4's per-task rule is restated in "For every task";
+  - t7 now has §2.4;
+  - t15's budget is restated in §2.16;
+  - t16 has §13.
+- **Dependencies, complexities and requirements coverage** are unchanged from round 5 and still correct.
+- **Every fix above is plan text** (§2.4, §2.7, the run list, and t4 / t7 in `tasks.json`). No task or file is added.
