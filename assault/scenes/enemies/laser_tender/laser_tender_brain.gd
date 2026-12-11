@@ -237,7 +237,7 @@ func _setup() -> void:
 	_arc_dir = 1.0 if rng.randf() < 0.5 else -1.0
 	if not budget.active and not start_engaged:
 		# `home_radius` = `idle_radius` (the Mine Layer's): it returns to the anchor point itself, then circles it.
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 	var tender := _tender()
 	if tender != null and tender.drone_scene != null:
 		var probe := tender.drone_scene.instantiate()
@@ -392,7 +392,7 @@ func _move(delta: float, target: TargetInfo) -> void:
 			mover.orbit(patrol_anchor, config.idle_radius, _idle_angle, config.max_speed)
 			return
 		Phase.RETURNING:
-			mover.arrive(patrol_anchor, config.max_speed)
+			return_home(anchor_idle, patrol_anchor, config.max_speed)
 			return
 		Phase.NOTICING:
 			mover.request_velocity(Vector2.ZERO)

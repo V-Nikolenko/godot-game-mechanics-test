@@ -573,6 +573,18 @@ b.bonus_drone().at(-680, 60).move(b.straight(560, PI / 2)).free_after(4.0)
 
 ---
 
+### `salvage_drone` — Salvage / Emergency Cache Drone
+
+**Builder:** none (Open Space world event; the encounter director places it, Phase 13)  
+**Scene:** `salvage_drone.tscn`  
+**Movement:** `SalvageDroneBrain` + `EnemyMover` (idle ring, flee, warp-out).  
+**Shoots:** No; contact profile NONE.  
+**Score:** 0; not counted for wave clear, escape or difficulty budget. Pays 1-2 pickups on a kill. See its `ENEMY.md`.
+
+**Threat costs (Phase 13, `ShipConfig.threat_cost`, Scoring group; read by `EncounterCatalog.threat_of()` for the encounter director's difficulty budget of 30; 0 = never budgeted):** swarm drone 1; razor drone, fighter, laser emitter, shield generator 2; gatling interceptor, support ship, twin-laser drone, defense turret, pulsed jammer, jamming structure 3; bomber, sniper, ram corvette, laser tender 4; missile corvette, mine layer, sector jammer 5; hacker frigate, heavy emplacement 6; hacker disruptor 7; heavy gunship 10; carrier 16; Space Fortress and Dreadnought 30; power source 1; bonus drone and salvage drone 0.
+
+---
+
 ## Non-Enemy Spawns
 
 ### `ally` — Ally Fighter

@@ -377,7 +377,7 @@ func _start() -> void:
 	_drift_period = rng.randf_range(DRIFT_PERIOD_MIN, DRIFT_PERIOD_MAX)
 	_drift_phase = 0.0 if rng.randf() < 0.5 else PI
 	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 		idle_phase_offset = rng.randf_range(-MAX_IDLE_PHASE_OFFSET, MAX_IDLE_PHASE_OFFSET)
 		enter_phase(Phase.IDLE)
 
@@ -483,7 +483,7 @@ func _tick_noticing(delta: float, target: TargetInfo) -> void:
 
 
 func _tick_returning(delta: float) -> void:
-	mover.arrive(patrol_anchor, config.max_speed)
+	return_home(anchor_idle, patrol_anchor, config.max_speed)
 	_scan_mounts(delta)
 
 

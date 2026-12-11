@@ -116,6 +116,32 @@ static func formation_slot(pos: Vector2, vel: Vector2, anchor: Vector2, heading:
 	return arrive(pos, vel, target, speed, decel)
 
 
+## Offset of slot `index` of `count` on a ring of radius `spacing`, evenly spaced. ZERO for
+## `count <= 1`, so a lone member sits on the anchor itself.
+static func ring_slot(index: int, count: int, spacing: float) -> Vector2:
+	if count <= 1:
+		return Vector2.ZERO
+	return Vector2.RIGHT.rotated(TAU * float(index) / float(count)) * spacing
+
+
+## `arrive` at `anchor + ring_slot(...)`: regrouping members fan out round the anchor instead of
+## stacking on one point. `count` 1 is exactly `arrive` at `anchor`.
+static func regroup(pos: Vector2, vel: Vector2, anchor: Vector2, index: int, count: int, spacing: float, speed: float, decel: float) -> Vector2:
+	return arrive(pos, vel, anchor + ring_slot(index, count, spacing), speed, decel)
+
+
+## Seek the point a `speed` shot/ship from `pos` would meet the target at; when unreachable, seek
+## its position `clamped_lead_time` ahead. ZERO with no target.
+static func lead_target(pos: Vector2, target: TargetInfo, speed: float, t_min: float, t_max: float) -> Vector2:
+	if target == null or not target.has_target:
+		return Vector2.ZERO
+	var hit := target.intercept(pos, speed)
+	if hit["ok"]:
+		return seek(pos, hit["point"], speed)
+	var t := clamped_lead_time(pos.distance_to(target.position), speed, t_min, t_max)
+	return seek(pos, target.predicted_position(t), speed)
+
+
 ## Boids separation: push away from every neighbour within `radius`, strongest at zero distance.
 ## Zero with no neighbours. A neighbour exactly on top of `pos` has no defined direction to push
 ## along, so it pushes along a fixed axis instead of dividing by zero — finite, never NaN.

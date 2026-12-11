@@ -490,3 +490,67 @@ func test_turn_toward_always_unit_length() -> void:
 	var current := Vector2(2.0, 0.0)
 	var v := Steering.turn_toward(current, Vector2(0.0, 5.0), 0.5, 0.1)
 	assert_almost_eq(v.length(), 1.0, 0.0001)
+
+
+# ── ring_slot / regroup / lead_target (Ph13 t1) ────────────────────────────────
+
+func test_ring_slot_single_is_zero() -> void:
+	assert_eq(Steering.ring_slot(0, 1, 90.0), Vector2.ZERO)
+
+
+func test_ring_slot_evenly_spaced() -> void:
+	for n in [3, 4]:
+		for i in n:
+			var a := Steering.ring_slot(i, n, 90.0)
+			var b := Steering.ring_slot((i + 1) % n, n, 90.0)
+			assert_almost_eq(a.length(), 90.0, 0.001)
+			assert_almost_eq(absf(a.angle_to(b)), TAU / n, 0.0001)
+
+
+func test_regroup_points_at_slot_not_anchor() -> void:
+	var anchor := Vector2(600, 0)
+	var v := Steering.regroup(Vector2.ZERO, Vector2.ZERO, anchor, 1, 4, 90.0, 200.0, 0.0)
+	var expect := Steering.arrive(Vector2.ZERO, Vector2.ZERO, anchor + Steering.ring_slot(1, 4, 90.0), 200.0, 0.0)
+	assert_eq(v, expect)
+	assert_ne(v, Steering.arrive(Vector2.ZERO, Vector2.ZERO, anchor, 200.0, 0.0))
+
+
+func test_regroup_count_one_equals_arrive() -> void:
+	var anchor := Vector2(600, 300)
+	assert_eq(Steering.regroup(Vector2(5, 5), Vector2(10, 0), anchor, 0, 1, 90.0, 200.0, 50.0),
+			Steering.arrive(Vector2(5, 5), Vector2(10, 0), anchor, 200.0, 50.0))
+
+
+func test_regroup_four_members_end_on_distinct_slots() -> void:
+	var anchor := Vector2(600, 0)
+	var dt := 1.0 / 60.0
+	var pos: Array[Vector2] = [Vector2.ZERO, Vector2(0, 100), Vector2(0, -100), Vector2(50, 50)]
+	for _s in 300:
+		for i in 4:
+			pos[i] += Steering.regroup(pos[i], Vector2.ZERO, anchor, i, 4, 90.0, 200.0, 400.0) * dt
+	for i in 4:
+		assert_lt(pos[i].distance_to(anchor + Steering.ring_slot(i, 4, 90.0)), 8.0)
+
+
+func test_lead_target_intercept_when_reachable() -> void:
+	var t := TargetInfo.new()
+	t.has_target = true
+	t.position = Vector2(500, 0)
+	t.velocity = Vector2(0, 300)
+	var hit := t.intercept(Vector2.ZERO, 600.0)
+	assert_true(hit["ok"])
+	assert_eq(Steering.lead_target(Vector2.ZERO, t, 600.0, 0.4, 0.8), Steering.seek(Vector2.ZERO, hit["point"], 600.0))
+
+
+func test_lead_target_unreachable_uses_clamped_prediction() -> void:
+	var t := TargetInfo.new()
+	t.has_target = true
+	t.position = Vector2(500, 0)
+	t.velocity = Vector2(900, 0)
+	assert_false(t.intercept(Vector2.ZERO, 300.0)["ok"])
+	var lt := Steering.clamped_lead_time(500.0, 300.0, 0.4, 0.8)
+	assert_eq(Steering.lead_target(Vector2.ZERO, t, 300.0, 0.4, 0.8), Steering.seek(Vector2.ZERO, t.predicted_position(lt), 300.0))
+
+
+func test_lead_target_no_target_is_zero() -> void:
+	assert_eq(Steering.lead_target(Vector2.ZERO, TargetInfo.new(), 300.0, 0.4, 0.8), Vector2.ZERO)

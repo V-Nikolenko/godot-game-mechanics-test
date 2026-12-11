@@ -270,8 +270,11 @@ func _start() -> void:
 	budget = EngagementBudget.new(config.engage_seconds, get_tree())
 	if not patrol_anchor.is_finite():
 		patrol_anchor = actor.global_position
-	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+	if not budget.active and (not start_engaged or tether != null):
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+		if start_engaged:
+			anchor_idle.force_combat()  # an adopted child fights at once (no IDLE entry), and can now lose the player and go home
+			return
 		idle_phase_offset = rng.randf_range(-MAX_IDLE_PHASE_OFFSET, MAX_IDLE_PHASE_OFFSET)
 		enter_phase(Phase.IDLE)
 
@@ -337,7 +340,7 @@ func _tick_noticing(target: TargetInfo) -> void:
 
 
 func _tick_returning() -> void:
-	mover.arrive(patrol_anchor, config.max_speed)
+	return_home(anchor_idle, patrol_anchor, config.max_speed)
 
 
 func _tick_idle() -> void:

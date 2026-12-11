@@ -53,3 +53,4 @@ lose_radius = 1500.0
 notice_time = 0.6
 idle_radius = 180.0
 idle_speed = 0.4
+threat_cost = 10

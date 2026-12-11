@@ -19,3 +19,4 @@ stabilise_seconds = 0.75
 cycle_telegraph = 0.8
 cycle_active = 3.0
 cycle_quiet = 2.5
+threat_cost = 3

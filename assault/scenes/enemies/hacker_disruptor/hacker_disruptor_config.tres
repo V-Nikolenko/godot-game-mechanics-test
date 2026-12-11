@@ -51,3 +51,4 @@ pulse_period_max = 8.0
 first_pulse_delay = 2.0
 assault_pulses_per_life = 1
 pulse_lock_seconds = 1.5
+threat_cost = 7

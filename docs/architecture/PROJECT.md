@@ -109,6 +109,7 @@ Detail and APIs: [global.md](modules/global.md).
   node dies with its parent in the same frame it would need to be detected in). `BaseEnemy.
   suspend_ai()` arms the profile, so a rail-driven rammer still hurts on contact. Recipe:
   [global.md](modules/global.md) → *ContactProfile and ContactBlast*.
+- **Open Space enemies belong to encounters, not to the camera (Phase 13).** `EncounterDirector` (`open_space/systems/encounters/`, a child of `SectorHub`, never of `EnemyContainer`) spawns the hub's ambient patrols, paced dynamic encounters and the Salvage Drone event; membership is a registry (ships stay flat in `EnemyContainer`, because `BulletPool` resolves its container as the ship's grandparent). An enemy leaves only by dying, by its launcher's warp-out, or through `EncounterDirector._tick_cleanup()`, the **only non-death removal path** (a cleared dynamic encounter the player left beyond its reach + 1200 px for 30 s); never by camera, screen or distance culling. The lifecycle (VISIBLE → FAR → SEARCHING → REENGAGE, RETURNING, LEASHED) is `AnchorIdle`'s, opt-in through an `EncounterTether`; a brain with no tether is bit-identical to before and Assault never builds one. The director writes no motion (single writer rule). Gates: `test_open_space_no_camera_despawn.gd`, `test_encounter_director.gd`, `test_encounter_dynamic.gd`, `test_encounter_cleanup.gd`, `test_encounter_children.gd`. See [open_space.md](modules/open_space.md) → *Encounters*.
 - **Drones and fighters in a group share roles through a board, not a message bus.** `SquadController`
   (`global/enemy_ai/squad_controller.gd`, `RefCounted`) assigns `LEAD`/`FLANK_LEFT`/
   `FLANK_RIGHT`/`REAR` and reassigns them the instant the lead leaves — it moves nothing itself,
@@ -116,8 +117,10 @@ Detail and APIs: [global.md](modules/global.md).
   `AnchorIdle` (`global/enemy_ai/anchor_idle.gd`) is the generic hysteresis-gated idle-around-an-
   anchor → combat handover any brain can own (Assault skips it — the level has already decided
   the fight is on), and a squad-wide version of it (`SquadController.set_engaged`/`is_engaged`)
-  is how a whole hub patrol wakes and returns together. Recipes: [global.md](modules/global.md) →
-  *SquadController*, *AnchorIdle*.
+  is how a whole hub patrol wakes and returns together. Its encounter lifecycle (track grace, search, re-engage, a leash with an
+  anti-flap return, a regroup slot) is **opt-in through an `EncounterTether`** the encounter director sets on the brain, and a
+  brain builds its idle with `EnemyBrain.new_anchor_idle()` (Phase 13 t2; no tether = bit-identical to before). Recipes:
+  [global.md](modules/global.md) → *SquadController*, *AnchorIdle*.
 - **A shooter taken off its brain by a rail keeps firing its legacy weapon (Ph3).** `FighterBrain` and
   `GatlingInterceptorBrain` implement `on_suspended()` to leave their squad, switch their `StateLight` off, hand their
   `AttackController` back to self-timed fire and install a legacy-equivalent pattern **built from flat `rail_*` config

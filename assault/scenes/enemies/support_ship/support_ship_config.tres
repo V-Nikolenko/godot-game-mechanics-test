@@ -57,3 +57,4 @@ hazard_margin = 80.0
 hazard_resistance = 0.1
 wreck_chance = 0.3
 wreck_size = 0
+threat_cost = 3
