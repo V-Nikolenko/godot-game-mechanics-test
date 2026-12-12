@@ -5002,9 +5002,9 @@ Epic `cmug256tu0045m52w1pbuu54i`; dossier `docs/epics-done/cmug256tu0045m52w1pbu
 - **Ph17:** Salvage off-screen indicator, encounter HUD, audio, §43 audit; the sprite was judged on stills only.
 - **Follow-ups:** nothing checks a real 120-200 s Salvage cadence through `SectorHub` over a long run; the hub Dreadnought can still be dragged into a neighbour's fight (Ph12 note, still intended).
 
-## Phase 14 - Enemy rework, phase 14: squad communication, idle profiles and emergent encounters (2026-12-08, revised 2026-12-10)
+## Phase 14 - Enemy rework, phase 14: squad communication, idle profiles and emergent encounters (2026-12-08, revised 2026-12-13)
 
-Plan: `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` (revision 6, answering the round-5 review in `4-review.md` and the owner's fourth send-back; §9 / §10 / §11 / §12 / §13
+Plan: `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` (revision 7, answering the round-6 review in `4-review.md` and the owner's fifth send-back; §9 / §10 / §11 / §12 / §13 / §14
 list every change); tasks t1–t16 in `tasks.json`.
 **Nothing in this phase is play-tested**; every number marked *(judgement)* in plan §8 is an untested starting value.
 
@@ -5029,7 +5029,8 @@ list every change); tasks t1–t16 in `tasks.json`.
   or changes side**. **A fighter reaction is spent by the attack run it shapes:** every unlatched pass derivation applies it (the start point stays at the reacting
   station, no dithering; **its use is frozen at a solo's loiter entry** — `_loiter_uses_slot` records whether the arrival derivation used it; if so the
   loiter keeps it, nothing lands on it during the loiter and the loiter's run spends it, else the loiter ignores it — so a loiter never launches from a moved
-  station) and it is cleared at the RUN_IN latch whose pass it
+  station; a safety bound falling due in a frozen loiter waits for its end, and a frozen loiter makes no mark claim and treats a grant read then as none,
+  the side staying reserved until the mark expires) and it is cleared at the RUN_IN latch whose pass it
   shaped (`_pass_from_reaction`; the latched pass is frozen to EXTEND's end). The breach pass never spends it, so **"the next latch" means the next counting
   latch** in every test: not a breach latch and, for a solo, not the run of a loiter that began with the slot unused. **It survives a SEARCHING or REGROUPING interlude:** `_enter_calm()` does not clear it; it is cleared on a tick whose
   `anchor_idle.lifecycle()` is IDLE, home-bound RETURNING or LEASHED, on DISENGAGE, when a role change makes its kind illegal, or at `REACTION_HOLD` **24.0 s**
@@ -5094,12 +5095,15 @@ list every change); tasks t1–t16 in `tasks.json`.
   so rule 4 on the fighter tick plus the probes is worth ≈ 4–6 s. **Measured fighter tick (round-5 review):** ≈ 20 µs solo, 33–44 µs in a pair or trio
   against a straight or still player, 58–75 µs against a turning one — **size a hand-ticked test file from a counted run list at these costs**, with one
   shared comms-null control per geometry in `before_all()`, test-posted messages where routing is not under test, runs stopped at their first evidence and
-  a seam for any long timer (t4: ≈ 3.0 s for twenty rows; a round-number allotment was 3× short). Allotments: t2–t14 **10.4 s** (t4 3.0, t7 0.7). t1 targets
+  a seam for any long timer (t4: ≈ 3.4–3.8 s for twenty-one rows; a round-number allotment was 3× short). **A hand-ticked fighter test's player must not
+  move all run** (round-6 measurement: against a constant 200 px/s every squad-LEAD and 29 of 30 solo attack runs were breach passes and a solo never
+  loitered); Ph14 rows move it at 200 px/s for `T_MOVE` 6.0 s, then hold still, in every run including the controls (counting latches then from ≈ 20 s,
+  ≈ 10 s apart). Allotments: t2–t14 **11.0 s** (t4 3.5, t7 0.8). t1 targets
   ≥ 4 s (aim 6); **t1 under 2 s ends ESCALATE** (owner choice; t15 could not fit at all). t2–t14 escalate only past a **239 s** two-run mean (a backstop:
-  they land ≈ 234.7 s with t1's 4 s) or at 1.5× allotment **net of t1's surplus pool above 4 s** (each draw logged). **t15 has no fixed allotment:** its
-  budget is 237 s minus the suite at its start (expected ≈ 2.3 s); it measures a prototype first and builds the full replay (2.8–5.8 s estimated at
-  0.1–0.2 ms per ship-tick over ≈ 28 000 ship-ticks) or fallback A / B with a shorter control run (B ≈ 2.4–5.1 s) — **fallback B or ESCALATE is the
-  expected outcome**; 237 s, not 239 s, so the next phase does not start at the ceiling. **Every gate-time figure, the 240 s ceiling included, is a two-run
+  they land ≈ 235.3 s with t1's 4 s) or at 1.5× allotment **net of t1's surplus pool above 4 s** (each draw logged). **t15 has no fixed allotment:** its
+  budget is 237 s minus the suite at its start (expected ≈ 1.7 s, ≈ 3.7 s at t1's aim); it measures a prototype first and builds the full replay (2.8–5.8 s estimated at
+  0.1–0.2 ms per ship-tick over ≈ 28 000 ship-ticks) or fallback A / B with a shorter control run (B ≈ 2.4–5.1 s) — **ESCALATE with the figures is the
+  most likely outcome, then fallback B**; 237 s, not 239 s, so the next phase does not start at the ceiling. **Every gate-time figure, the 240 s ceiling included, is a two-run
   mean** (240 s is the project rule; the gate's GUT timeout is 1800 s).
 - **Single writer of motion, accumulated-delta clocks, `TargetInfo` perception (new `TargetInfo.player_position(tree)`), `test_sector_hub_patrol.gd`
   unedited and GUT ≤ 240 s** all hold. Throw-away measurement scripts run from `/tmp`, never inside `/workspaces`.
