@@ -703,3 +703,139 @@ func test_order_return_and_damage_from_idle_are_no_ops_without_hold_home() -> vo
 	idle.notify_damaged(ANCHOR)
 	assert_eq(idle.update(DT_EXACT, ANCHOR, _no_target()), State.IDLE)
 	assert_false(AnchorIdle.new(ANCHOR, PERCEIVE, LOSE, NOTICE_TIME).hold_home, "an untethered idle has hold_home false")
+
+
+# ── Phase 14 t7: REGROUPING (docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.7) ──
+
+const REGROUP_POINT := Vector2(1200.0, 300.0)
+const REGROUP_SECONDS := 2.5
+
+
+func _combat_idle() -> AnchorIdle:
+	var idle := _tethered()
+	_to_combat(idle, FIGHT_ACTOR, _target_at(FIGHT_ACTOR + Vector2(40.0, 0.0)))
+	return idle
+
+
+func test_regroup_reports_returning_state_and_its_own_lifecycle() -> void:
+	var idle := _combat_idle()
+	idle.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	assert_true(idle.is_regrouping())
+	assert_eq(idle.regroup_point, REGROUP_POINT)
+	assert_eq(idle.lifecycle(), LIFE.REGROUPING, "its own value, never RETURNING (the fighter's reaction slot rests on it)")
+	assert_ne(idle.lifecycle(), LIFE.RETURNING)
+	assert_eq(idle.update(DT_EXACT, FIGHT_ACTOR, _target_at(FIGHT_ACTOR + Vector2(40.0, 0.0))), State.RETURNING)
+	assert_eq(LIFE.REGROUPING, LIFE.LEASHED + 1, "appended after the Phase 13 values")
+
+
+func test_a_player_inside_perceive_radius_does_not_end_a_regroup() -> void:
+	var idle := _combat_idle()
+	idle.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	var near := _target_at(FIGHT_ACTOR + Vector2(40.0, 0.0))
+	for _i in 100:
+		assert_eq(idle.update(DT_EXACT, FIGHT_ACTOR, near), State.RETURNING)
+		assert_eq(idle.lifecycle(), LIFE.REGROUPING, "no perceive while regrouping")
+
+
+func test_a_regroup_ends_at_its_seconds_into_reengage() -> void:
+	var idle := _combat_idle()
+	idle.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	var near := _target_at(FIGHT_ACTOR + Vector2(40.0, 0.0))
+	var ticks := int(REGROUP_SECONDS / DT_EXACT)  # 160
+	for _i in ticks - 1:  # 2.484 s
+		idle.update(DT_EXACT, FIGHT_ACTOR, near)
+	assert_true(idle.is_regrouping(), "still regrouping at 2.49 s")
+	assert_eq(idle.update(DT_EXACT, FIGHT_ACTOR, near), State.NOTICING, "ends on the tick that reaches 2.5 s")
+	assert_false(idle.is_regrouping())
+	assert_eq(idle.lifecycle(), LIFE.REENGAGE, "the shortened notice")
+	var half_notice_ticks := int(NOTICE_TIME * REENGAGE_FACTOR / DT_EXACT)
+	for _i in half_notice_ticks - 1:
+		assert_eq(idle.update(DT_EXACT, FIGHT_ACTOR, near), State.NOTICING)
+	assert_eq(idle.update(DT_EXACT, FIGHT_ACTOR, near), State.COMBAT)
+
+
+func test_regroup_is_allowed_from_noticing_visible_far_and_reengage() -> void:
+	var noticing := _tethered()
+	noticing.force_notice()
+	assert_eq(noticing.lifecycle(), LIFE.NOTICING)
+	noticing.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	assert_eq(noticing.lifecycle(), LIFE.REGROUPING, "from NOTICING")
+
+	var visible := _combat_idle()
+	assert_eq(visible.lifecycle(), LIFE.VISIBLE)
+	visible.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	assert_eq(visible.lifecycle(), LIFE.REGROUPING, "from VISIBLE")
+
+	var far := _tethered()
+	_to_combat(far, FIGHT_ACTOR, _target_at(FIGHT_ACTOR + Vector2(40.0, 0.0)))
+	far.update(DT_EXACT, FIGHT_ACTOR, _far_target())  # beyond lose_radius, inside the track grace
+	assert_eq(far.lifecycle(), LIFE.FAR)
+	far.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	assert_eq(far.lifecycle(), LIFE.REGROUPING, "from FAR")
+
+	var reengage := _tethered()
+	_to_searching(reengage, FIGHT_ACTOR, _far_target())
+	reengage.update(DT_EXACT, FIGHT_ACTOR, _target_at(FIGHT_ACTOR + Vector2(PERCEIVE - 10.0, 0.0)))
+	assert_eq(reengage.lifecycle(), LIFE.REENGAGE)
+	reengage.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	assert_eq(reengage.lifecycle(), LIFE.REGROUPING, "from REENGAGE")
+
+
+func test_regroup_is_a_no_op_from_idle_returning_searching_and_leashed() -> void:
+	var idle := _tethered()
+	idle.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	assert_false(idle.is_regrouping(), "IDLE")
+	assert_eq(idle.lifecycle(), LIFE.IDLE)
+
+	var returning := _tethered()
+	var far := _far_target()
+	_to_searching(returning, FIGHT_ACTOR, far)
+	var away := ANCHOR + Vector2(600.0, 0.0)  # outside home_radius, so the return is not over
+	for _i in int(SEARCH / DT_EXACT) + 2:  # the search ends into an ordinary return
+		returning.update(DT_EXACT, away, _no_target())
+	assert_eq(returning.lifecycle(), LIFE.RETURNING, "setup: an ordinary return")
+	returning.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	assert_false(returning.is_regrouping(), "RETURNING")
+
+	var searching := _tethered()
+	_to_searching(searching, FIGHT_ACTOR, _far_target())
+	searching.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	assert_false(searching.is_regrouping(), "SEARCHING")
+	assert_eq(searching.lifecycle(), LIFE.SEARCHING)
+
+	var leashed := _combat_idle()
+	leashed.order_return()
+	assert_eq(leashed.lifecycle(), LIFE.LEASHED)
+	leashed.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	assert_false(leashed.is_regrouping(), "LEASHED")
+	assert_eq(leashed.lifecycle(), LIFE.LEASHED)
+
+
+func test_beyond_the_leash_a_regrouping_member_is_leashed() -> void:
+	var idle := _combat_idle()
+	idle.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	var beyond := ANCHOR + Vector2(LEASH + 20.0, 0.0)
+	assert_eq(idle.update(DT_EXACT, beyond, _no_target()), State.RETURNING)
+	assert_true(idle.is_leashed())
+	assert_false(idle.is_regrouping(), "the leash clears the regroup")
+	assert_eq(idle.lifecycle(), LIFE.LEASHED)
+
+
+func test_force_notice_and_damage_leave_a_regroup_alone() -> void:
+	var idle := _combat_idle()
+	idle.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	idle.force_notice()
+	assert_eq(idle.lifecycle(), LIFE.REGROUPING, "force_notice() is a no-op")
+	idle.notify_damaged(FIGHT_ACTOR)
+	assert_eq(idle.lifecycle(), LIFE.REGROUPING, "notify_damaged() is a no-op")
+	idle.order_return()
+	assert_eq(idle.lifecycle(), LIFE.LEASHED, "the unit leash still sends it home")
+	assert_false(idle.is_regrouping())
+
+
+func test_a_regroup_counts_only_ticked_time() -> void:
+	var idle := _combat_idle()
+	idle.regroup(REGROUP_POINT, REGROUP_SECONDS)
+	idle.force_notice()
+	idle.notify_damaged(FIGHT_ACTOR)
+	assert_true(idle.is_regrouping(), "no wall-clock: nothing ends it between ticks")

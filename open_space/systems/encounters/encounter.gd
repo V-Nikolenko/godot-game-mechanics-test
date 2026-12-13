@@ -26,7 +26,7 @@ const ENGAGED_NO_IDLE_RANGE := 1500.0
 
 const _ENGAGED_LIFECYCLES := [
 	AnchorIdle.Lifecycle.NOTICING, AnchorIdle.Lifecycle.VISIBLE, AnchorIdle.Lifecycle.FAR,
-	AnchorIdle.Lifecycle.SEARCHING, AnchorIdle.Lifecycle.REENGAGE,
+	AnchorIdle.Lifecycle.SEARCHING, AnchorIdle.Lifecycle.REENGAGE, AnchorIdle.Lifecycle.REGROUPING,
 ]
 const _CALM_LIFECYCLES := [AnchorIdle.Lifecycle.IDLE, AnchorIdle.Lifecycle.RETURNING, AnchorIdle.Lifecycle.SEARCHING]
 const _TRIGGER_FROM := [
@@ -43,6 +43,8 @@ const BOOST_END_HOLD := 0.5
 const DAMAGE_COALESCE := 0.5
 ## FORMATION_BROKEN once killed combat members reach this fraction of the combat members added with `adopted = false`.
 const BREAK_LOSS_FRACTION := 0.5
+## How long the survivors pull together on the centroid when the formation breaks (`AnchorIdle.regroup()`).
+const REGROUP_SECONDS := 2.5
 const _WINDOW_EPSILON := 1e-6
 
 var definition: EncounterDefinition
@@ -441,6 +443,22 @@ func _break_formation(dying_id: int) -> void:
 	var at: Vector2 = sum / float(n) if n > 0 else (_members[dying_id].node as Node2D).global_position
 	comms.formation_broken = true
 	comms.post(SquadComms.Type.FORMATION_BROKEN, null, &"", at)
+	_regroup_survivors(dying_id, at)
+
+
+## The collapse (Phase 14 t7, plan §2.7): every live member with a leash pulls together on [param at] for `REGROUP_SECONDS`. A bespoke
+## member (an all-default tether: no leash) is never ordered; `AnchorIdle.regroup()` itself ignores a calm, searching or leashed one.
+func _regroup_survivors(dying_id: int, at: Vector2) -> void:
+	for id: int in _order:
+		if id == dying_id or not _members.has(id):
+			continue
+		var rec: Dictionary = _members[id]
+		var node: Variant = rec.node
+		if bool(rec.dead) or not is_instance_valid(node) or (node as Node).is_queued_for_deletion() or not _has_leash(node as Node2D):
+			continue
+		var idle := _idle_of(node as Node)
+		if idle != null:
+			idle.regroup(at, REGROUP_SECONDS)
 
 
 ## The member's `comms_kind()`, resolved from its `Brain` child on first use (&"" while it has none).

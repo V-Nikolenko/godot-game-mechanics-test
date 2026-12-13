@@ -102,10 +102,13 @@ func new_anchor_idle(anchor: Vector2, perceive: float, lose: float, notice: floa
 
 
 ## The RETURNING request of a plain-shape brain (replaces `mover.arrive(patrol_anchor, speed)`): no idle helper or no
-## tether -> `arrive(fallback)`, exactly as before; searching -> `arrive(idle.last_known)`; a regroup ring of more than
-## one -> `regroup()` to this member's slot; else `arrive(idle.anchor)`.
+## tether -> `arrive(fallback)`, exactly as before; regrouping (Phase 14 t7: the encounter's formation broke) -> `regroup()` about
+## `idle.regroup_point`; searching -> `arrive(idle.last_known)`; a regroup ring of more than one -> `regroup()` to this member's
+## slot; else `arrive(idle.anchor)`.
 func return_home(idle: AnchorIdle, fallback: Vector2, speed: float) -> void:
-	if idle == null or tether == null:
+	if idle != null and idle.is_regrouping():
+		mover.regroup(idle.regroup_point, idle.slot_index, idle.slot_count, idle.slot_spacing, speed)
+	elif idle == null or tether == null:
 		mover.arrive(fallback, speed)
 	elif idle.is_searching():
 		mover.arrive(idle.last_known, speed)

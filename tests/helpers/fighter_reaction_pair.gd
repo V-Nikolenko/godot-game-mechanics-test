@@ -23,6 +23,8 @@ var director: EncounterDirector
 var encounter: Encounter
 var player: CharacterBody2D
 var fighters: Array[Fighter] = []
+## Every other member (the support ship of `make(..., true)`), hand-ticked with the fighters.
+var others: Array[Node2D] = []
 var t: float = 0.0
 var tick_count: int = 0
 ## Per fighter: { latches: Array[Dictionary], was: bool }.
@@ -37,7 +39,7 @@ var _script_started: float = -1.0
 var _script_h: Vector2 = Vector2.ZERO
 
 
-static func definition() -> EncounterDefinition:
+static func definition(with_support: bool = false) -> EncounterDefinition:
 	var def := EncounterDefinition.new()
 	def.id = &"fighter_reactions_pair"
 	def.kind = EncounterDefinition.Kind.DYNAMIC
@@ -46,6 +48,12 @@ static func definition() -> EncounterDefinition:
 	entry.distance = 160.0
 	entry.spread_deg = EncounterCatalog.ANCHOR_ENTRY_SPREAD_DEG
 	def.entries.append(entry)
+	if with_support:  # Phase 14 t7: the formation's linchpin (a kill breaks it)
+		var sup := EncounterEntry.new(load(EncounterCatalog.SUPPORT_SHIP) as PackedScene, 1, &"", -1)
+		sup.relative_to = SpawnPlacement.RelativeTo.ANCHOR
+		sup.distance = 160.0
+		sup.spread_deg = EncounterCatalog.ANCHOR_ENTRY_SPREAD_DEG
+		def.entries.append(sup)
 	def.leash_radius = EncounterCatalog.leash_for(def.scenes())
 	def.track_grace = EncounterCatalog.TRACK_GRACE
 	def.search_seconds = EncounterCatalog.SEARCH_SECONDS
@@ -54,14 +62,14 @@ static func definition() -> EncounterDefinition:
 
 
 ## Builds the world under [param host] and spawns the pair at [param layout] (0-2). With [param comms] false the encounter's channel is
-## dropped (the comms-null control); the pair is the same either way.
-static func make(host: Node, layout: int, comms: bool = true) -> RefCounted:
+## dropped (the comms-null control); the pair is the same either way. [param support] adds a Support Ship to the encounter.
+static func make(host: Node, layout: int, comms: bool = true, support: bool = false) -> RefCounted:
 	var pair: RefCounted = (load("res://tests/helpers/fighter_reaction_pair.gd") as GDScript).new()
-	pair.build(host, layout, comms)
+	pair.build(host, layout, comms, support)
 	return pair
 
 
-func build(host: Node, layout: int, comms: bool) -> void:
+func build(host: Node, layout: int, comms: bool, support: bool = false) -> void:
 	harness = HARNESS.open_space()
 	host.add_child(harness.root)
 	player = harness.player
@@ -79,12 +87,15 @@ func build(host: Node, layout: int, comms: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
 	var anchor := PLAYER_START + Vector2.RIGHT.rotated(deg_to_rad(LAYOUT_DEG[layout])) * ANCHOR_DISTANCE
-	encounter = director.spawn_at(definition(), anchor, rng)
+	encounter = director.spawn_at(definition(support), anchor, rng)
 	for m: Node2D in encounter.live_members():
 		m.set_physics_process(false)
 		(m as CollisionObject2D).collision_mask = 0
-		fighters.append(m as Fighter)
-		traces.append({"latches": [], "was": false})
+		if m is Fighter:
+			fighters.append(m as Fighter)
+			traces.append({"latches": [], "was": false})
+		else:
+			others.append(m)
 
 
 func root() -> Node:
@@ -159,6 +170,11 @@ func step(velocity: Variant = null) -> void:
 					"skipped": b.latch_skipped_slot, "flown": b.reactions_flown})
 		tr.was = b._latched
 		_recycle(f)
+	for o in others:
+		if is_instance_valid(o) and not o.is_queued_for_deletion():
+			var o_before := o.global_position
+			o._physics_process(DT)
+			(o as CharacterBody2D).global_position = o_before + (o as CharacterBody2D).velocity * DT
 	director.tick(DT)
 	if boost_t < 0.0 and encounter.comms != null and encounter.comms.boost_started_at > -INF:
 		boost_t = t

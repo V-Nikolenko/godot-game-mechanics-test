@@ -571,8 +571,8 @@ var state := anchor_idle.update(delta, actor.global_position, TargetInfo.player(
   `slot_count`, `no_search_center` / `no_search_radius`; every default is off). **With no tether, or an all-default one, the
   machine is exactly the four transitions above** (tests/unit/test_anchor_idle.gd's differential row: 4000 ticks x 3 seeds
   against a reference model). `update()` still returns the four-state `State`; `lifecycle()` is the richer view,
-  `Lifecycle { IDLE, NOTICING, VISIBLE, FAR, SEARCHING, REENGAGE, RETURNING, LEASHED }` (append-only; SEARCHING and LEASHED
-  report RETURNING, REENGAGE reports NOTICING). Transitions, in order:
+  `Lifecycle { IDLE, NOTICING, VISIBLE, FAR, SEARCHING, REENGAGE, RETURNING, LEASHED, REGROUPING }` (append-only; SEARCHING, LEASHED
+  and REGROUPING report RETURNING, REENGAGE reports NOTICING). Transitions, in order:
   1. **Leash first** (`leash_radius > 0`; NOTICING / COMBAT / SEARCHING / REENGAGE, actor beyond the leash from `anchor`) →
      LEASHED, overriding `hold_combat`. LEASHED ignores `perceive_radius` and `force_notice()` and ends **only within
      `home_radius`** of the anchor (→ IDLE): returning inside the leash circle is not home, which is the anti-flap rule.
@@ -583,6 +583,15 @@ var state := anchor_idle.update(delta, actor.global_position, TargetInfo.player(
   3. **SEARCHING:** target inside `perceive_radius` → REENGAGE (NOTICING for `notice_time x reengage_notice_factor`); after
      `search_seconds` → an ordinary RETURNING.
   4. RETURNING and IDLE as before, except IDLE with `hold_home` true (written only by `Encounter`'s unit leash) never notices.
+  5. **REGROUPING (Phase 14 t7, plan §2.7):** `regroup(point, seconds)` (called only by `Encounter`, on `FORMATION_BROKEN`) turns a NOTICING / VISIBLE / FAR / REENGAGE member into a
+     pulled-together RETURNING one: `regroup_point`, `is_regrouping()`, and `lifecycle()` reports **REGROUPING as its own value, never RETURNING** (the fighter's stored
+     reaction slot survives exactly the interludes that are not IDLE / home-bound RETURNING / LEASHED). It is a no-op from IDLE, RETURNING, SEARCHING and LEASHED; it does not
+     perceive (a player inside `perceive_radius` does not end it); `force_notice()` / `notify_damaged()` leave it alone; the leash still applies (beyond it → LEASHED, which clears
+     it, as does `order_return()` and `force_combat()`); and it ends by its own clock (`seconds` of ticked time, 2.5 s from the encounter) into REENGAGE. `EnemyBrain.return_home()`
+     flies `mover.regroup()` to `regroup_point` (this member's ring slot about it) while `is_regrouping()`; a committed phase (a ram's CHARGE, a burst) finishes first, as for any RETURNING.
+     With no `regroup()` call the machine is exactly Phase 13's. `Encounter` lists REGROUPING in `_ENGAGED_LIFECYCLES` only (engaged, boost sensor running, never calm, never a unit-re-engage trigger)
+     and calls `regroup(centroid of the live combat members, REGROUP_SECONDS)` on every live member with a leash on the tick it posts `FORMATION_BROKEN`; a bespoke member (no leash) is never ordered, and with
+     `comms_enabled` false nothing breaks, so nothing regroups. Tests: `test_anchor_idle.gd` (REGROUPING rows), `test_encounter_tether.gd`, `test_encounter_lifecycle_brains.gd` (stub, scout + fighter + support, comms-off twin, ram, regrouping fighter).
   Calls: `force_notice()` (SEARCHING → REENGAGE; no-op while LEASHED), `force_combat()` (any state → COMBAT, an adopted
   engaged child), `engage_inbound()` (IDLE → NOTICING and COMBAT does not drop on `lose_radius` until the target first comes
   within it, or 20 s from the call), `order_return()` (any state but IDLE → LEASHED; the encounter calls it only on the tick another

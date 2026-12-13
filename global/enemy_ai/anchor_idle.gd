@@ -22,8 +22,9 @@ extends RefCounted
 
 enum State { IDLE, NOTICING, COMBAT, RETURNING }
 ## Append-only. VISIBLE = COMBAT with the target inside `perceive_radius`; FAR = COMBAT with it beyond (the
-## hysteresis band, or a track grace running); REENGAGE = NOTICING entered from SEARCHING or by damage.
-enum Lifecycle { IDLE, NOTICING, VISIBLE, FAR, SEARCHING, REENGAGE, RETURNING, LEASHED }
+## hysteresis band, or a track grace running); REENGAGE = NOTICING entered from SEARCHING or by damage; REGROUPING
+## (Phase 14 t7) = pulling together on a point for a few seconds after the formation broke, reported as RETURNING by `update()`.
+enum Lifecycle { IDLE, NOTICING, VISIBLE, FAR, SEARCHING, REENGAGE, RETURNING, LEASHED, REGROUPING }
 
 ## An inbound member (`engage_inbound()`) stops being inbound after this long even if the target never came.
 const INBOUND_MAX_SECONDS := 20.0
@@ -71,12 +72,16 @@ var no_search_radius: float = 0.0
 var hold_home: bool = false
 ## Where the target was on the tick COMBAT gave up; the point a SEARCHING member heads for.
 var last_known: Vector2 = Vector2.ZERO
+## Where a REGROUPING member heads (`regroup()`); written only by `regroup()`.
+var regroup_point: Vector2 = Vector2.ZERO
 
 var _state := State.IDLE
 var _notice_elapsed: float = 0.0
 var _reengage: bool = false
 var _searching: bool = false
 var _leashed: bool = false
+var _regrouping: bool = false
+var _regroup_left: float = 0.0
 var _inbound: bool = false
 var _inbound_elapsed: float = 0.0
 var _far_elapsed: float = 0.0
@@ -115,7 +120,7 @@ func apply_tether(t: EncounterTether) -> void:
 ## or COMBAT, from LEASHED (the way home is not interrupted) and from IDLE while `hold_home`. From SEARCHING it
 ## enters REENGAGE (a shortened notice), so an engaging squad mate pulls a searching member back in.
 func force_notice() -> void:
-	if _leashed:
+	if _leashed or _regrouping:
 		return
 	if _state == State.IDLE:
 		if not hold_home:
@@ -155,13 +160,34 @@ func order_return() -> void:
 ## the actor inside `DAMAGE_REENGAGE_LEASH_FRACTION` of it: a member being driven home from the edge is not pulled
 ## back out. Ignored in every other state. Called only by `Encounter`, never by a brain.
 func notify_damaged(actor_pos: Vector2) -> void:
-	if _state != State.RETURNING:
+	if _state != State.RETURNING or _regrouping:
 		return
 	if leash_radius > 0.0:
 		var limit := DAMAGE_REENGAGE_LEASH_FRACTION * leash_radius
 		if actor_pos.distance_squared_to(anchor) > limit * limit:
 			return
 	_enter_noticing(true)
+
+
+## NOTICING / VISIBLE / FAR / REENGAGE -> REGROUPING for [param seconds] (Phase 14 t7, plan §2.7): the member pulls together on
+## [param point], deaf to `perceive_radius` and to `force_notice()` / `notify_damaged()`, and ends by its own clock into REENGAGE.
+## No-op from IDLE, RETURNING, SEARCHING and LEASHED (a member already calm or going home is not pulled back in). The leash applies.
+## Called only by `Encounter`, never by a brain.
+func regroup(point: Vector2, seconds: float) -> void:
+	if _regrouping:
+		return
+	match lifecycle():
+		Lifecycle.NOTICING, Lifecycle.VISIBLE, Lifecycle.FAR, Lifecycle.REENGAGE:
+			_state = State.RETURNING
+			_regrouping = true
+			_regroup_left = seconds
+			regroup_point = point
+			_reengage = false
+			_inbound = false
+
+
+func is_regrouping() -> bool:
+	return _regrouping
 
 
 func is_searching() -> bool:
@@ -176,6 +202,8 @@ func is_leashed() -> bool:
 func lifecycle() -> int:
 	if _leashed:
 		return Lifecycle.LEASHED
+	if _regrouping:
+		return Lifecycle.REGROUPING
 	if _searching:
 		return Lifecycle.SEARCHING
 	match _state:
@@ -209,7 +237,7 @@ func update(delta: float, actor_pos: Vector2, target: TargetInfo) -> int:
 			_leashed = false
 			_state = State.IDLE
 		return _state
-	if leash_radius > 0.0 and (_state == State.NOTICING or _state == State.COMBAT or _searching):
+	if leash_radius > 0.0 and (_state == State.NOTICING or _state == State.COMBAT or _searching or _regrouping):
 		if actor_pos.distance_squared_to(anchor) > leash_radius * leash_radius:
 			_enter_leashed()
 			return _state
@@ -226,7 +254,12 @@ func update(delta: float, actor_pos: Vector2, target: TargetInfo) -> int:
 		State.COMBAT:
 			_tick_combat(delta, actor_pos, target)
 		State.RETURNING:
-			if _searching:
+			if _regrouping:
+				_regroup_left -= delta
+				if _regroup_left <= 1e-6:
+					_regrouping = false
+					_enter_noticing(true)
+			elif _searching:
 				_tick_searching(delta, actor_pos, target)
 			elif _within(actor_pos, target, perceive_radius):
 				_enter_noticing(false)
@@ -271,12 +304,14 @@ func _enter_noticing(reengage: bool) -> void:
 	_reengage = reengage
 	_searching = false
 	_leashed = false
+	_regrouping = false
 
 
 func _enter_leashed() -> void:
 	_state = State.RETURNING
 	_leashed = true
 	_searching = false
+	_regrouping = false
 	_reengage = false
 	_inbound = false
 
@@ -286,6 +321,7 @@ func _clear_side_states() -> void:
 	_reengage = false
 	_searching = false
 	_leashed = false
+	_regrouping = false
 
 
 func _in_no_search_disc(pos: Vector2) -> bool:

@@ -198,3 +198,16 @@ func test_return_home_with_a_lone_tethered_member_is_arrive_at_the_idle_anchor_n
 	var idle := brain.new_anchor_idle(ANCHOR, PERCEIVE, LOSE, NOTICE_TIME, HOME)
 	brain.return_home(idle, Vector2(-300.0, 50.0), SPEED)
 	assert_eq(_velocity_after_step(brain), Steering.arrive(ACTOR_AT, Vector2.ZERO, ANCHOR, SPEED, 0.0))
+
+
+func test_return_home_while_regrouping_flies_to_the_regroup_point_slot_not_the_anchor() -> void:
+	var brain := _brain(_tether())
+	var idle := brain.new_anchor_idle(ANCHOR, PERCEIVE, LOSE, NOTICE_TIME, HOME)
+	var point := Vector2(-500.0, 700.0)
+	idle.force_notice()
+	idle.regroup(point, 2.5)
+	assert_true(idle.is_regrouping())
+	brain.return_home(idle, Vector2(-300.0, 50.0), SPEED)
+	var expected := Steering.regroup(ACTOR_AT, Vector2.ZERO, point, idle.slot_index, idle.slot_count, idle.slot_spacing, SPEED, 0.0)
+	assert_eq(_velocity_after_step(brain), expected, "Phase 14 t7: the regroup point, this member's slot about it")
+	assert_ne(expected, Steering.regroup(ACTOR_AT, Vector2.ZERO, ANCHOR, idle.slot_index, idle.slot_count, idle.slot_spacing, SPEED, 0.0))
