@@ -362,6 +362,10 @@ func tick(delta: float) -> void:
 	_has_request = false
 
 
+func comms_kind() -> StringName:
+	return &"fighter"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -937,6 +941,8 @@ func _enter_run_in() -> void:
 	var squad := _squad()
 	if squad != null and pass_role == SquadController.Role.LEAD:
 		squad.attack_window_open = true
+	if pass_role == SquadController.Role.LEAD:
+		post(SquadComms.Type.BEGIN_ATTACK, pass_start, pass_dir)
 
 
 func _tick_run_in(delta: float, target: TargetInfo) -> void:

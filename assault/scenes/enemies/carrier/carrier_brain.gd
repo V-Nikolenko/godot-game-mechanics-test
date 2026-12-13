@@ -131,6 +131,10 @@ func tick(delta: float) -> void:
 	_tick_hangars(delta, target)
 
 
+func comms_kind() -> StringName:
+	return &"carrier"
+
+
 ## Test seam and the one place a transition happens.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -139,6 +143,7 @@ func enter_phase(p: Phase) -> void:
 	_phase_time = 0.0
 	if p == Phase.PANIC:
 		anchor_idle = null
+		post(SquadComms.Type.RETREAT, actor.global_position)
 		_on_panic_entered()
 	phase_changed.emit(p)
 

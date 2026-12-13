@@ -194,6 +194,10 @@ func tick(delta: float) -> void:
 	_tick_barrel(delta)
 
 
+func comms_kind() -> StringName:
+	return &"sniper"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -729,6 +733,7 @@ func _tick_aim(delta: float) -> void:
 func _enter_lock() -> void:
 	lock_point = aim_point
 	lock_origin = _muzzle_pos()
+	post(SquadComms.Type.TARGET_MARKED, lock_point, (lock_point - actor.global_position).normalized(), 0.0, 2)
 	_set_light(StateLight.State.COMMIT)
 	if telegraph != null:
 		telegraph.show_line(lock_point, true)
@@ -805,6 +810,7 @@ func _muzzle_pos() -> Vector2:
 ## Fixes the lateral side: the side of the player's line (the player frame through the player) the sniper is
 ## already on, so the break never cuts across the player's nose. On the line itself, the positive side.
 func _enter_break_contact() -> void:
+	post(SquadComms.Type.REPOSITION, actor.global_position)
 	_release_cover()
 	_break_side = 1.0
 	_break_time = 0.0

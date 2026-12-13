@@ -171,6 +171,10 @@ func tick(delta: float) -> void:
 		Phase.DISENGAGE: _tick_disengage(delta)
 
 
+func comms_kind() -> StringName:
+	return &"bomber"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -696,6 +700,7 @@ func _clear_path() -> void:
 
 func _enter_run() -> void:
 	runs_started += 1
+	post(SquadComms.Type.BEGIN_ATTACK, line_start, line_dir)
 	drops_this_run = 0
 	_single_dropped = false
 	_next_mine = 0

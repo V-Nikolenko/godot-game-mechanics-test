@@ -39,6 +39,8 @@ const CLAIM_NONE := 0
 const CLAIM_PENDING := 2
 ## A message is gone when `time - posted_at >= ttl - TTL_EPSILON`.
 const TTL_EPSILON := 1e-6
+## `comms_kind()` values whose death breaks the formation at once (`Encounter`, FORMATION_BROKEN).
+const LINCHPIN_KINDS: Array[StringName] = [&"support"]
 
 
 ## One posted fact. `sender` is a `Variant` on purpose: it may be a freed instance by the time anyone reads it (a typed `Node`

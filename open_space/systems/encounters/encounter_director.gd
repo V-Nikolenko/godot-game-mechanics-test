@@ -162,11 +162,23 @@ func tick(delta: float) -> void:
 	if not is_inside_tree() or EnemyWorld.arena(get_tree()) != null:
 		return
 	var player := TargetInfo.player(get_tree())
+	var cruise := _player_cruise()
 	for enc: Encounter in _encounters.duplicate():
-		enc.tick(delta, player)
+		enc.tick(delta, player, cruise)
 	_tick_cleanup(delta, player)
 	_tick_pacing(delta)
 	_tick_event(delta)
+
+
+## The player's cruise speed for the squad channel's boost sensor: the player node's duck-typed `cruise_speed()` when it answers
+## one above 0 (the Open Space ship: its `max_speed`), else `SquadComms.DEFAULT_CRUISE`. Read once per director tick.
+func _player_cruise() -> float:
+	var node := get_tree().get_first_node_in_group(&"player")
+	if node != null and node.has_method(&"cruise_speed"):
+		var v: Variant = node.call(&"cruise_speed")
+		if (v is float or v is int) and float(v) > 0.0:
+			return float(v)
+	return SquadComms.DEFAULT_CRUISE
 
 
 func encounters() -> Array[Encounter]:

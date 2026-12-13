@@ -194,6 +194,10 @@ func tick(delta: float) -> void:
 	_tick_support(delta)
 
 
+func comms_kind() -> StringName:
+	return &"support"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:

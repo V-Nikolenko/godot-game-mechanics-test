@@ -36,6 +36,15 @@ const _TRIGGER_TO := [AnchorIdle.Lifecycle.NOTICING, AnchorIdle.Lifecycle.REENGA
 ## `last_lifecycle` of a member whose `AnchorIdle` is not built yet: never a trigger, never calm.
 const _UNKNOWN := -1
 
+## PLAYER_BOOSTING starts above this multiple of the player's cruise speed and ends after `BOOST_END_HOLD` seconds below cruise.
+const BOOST_START_FACTOR := 1.15
+const BOOST_END_HOLD := 0.5
+## ALLY_DAMAGED: a leading post, then at most one trailing post per member per window (seconds).
+const DAMAGE_COALESCE := 0.5
+## FORMATION_BROKEN once killed combat members reach this fraction of the combat members added with `adopted = false`.
+const BREAK_LOSS_FRACTION := 0.5
+const _WINDOW_EPSILON := 1e-6
+
 var definition: EncounterDefinition
 var anchor: Vector2
 var status: int = Status.ACTIVE
@@ -62,6 +71,31 @@ var _player_seen: bool = false
 var _player_pos: Vector2 = Vector2.ZERO
 ## The squad channel its members share (`EnemyBrain.comms`); null when the director's test-only `comms_enabled` is false.
 var comms: SquadComms = null
+## Sensor state (Phase 14 t3): seconds the player has been below cruise while `comms.player_boosting`; combat members added and killed.
+var _boost_below: float = 0.0
+var _combat_added: int = 0
+var _combat_killed: int = 0
+## The signal target of the channel sensors (a member's `Health.amount_changed` and `died`). A separate object on purpose: the Phase 13
+## rows count the connections whose target is the encounter itself as its damage wiring, which these are not.
+var _tap: _CommsTap = null
+
+
+## Forwards a member's signals to the encounter's sensors without a strong reference back (no cycle).
+class _CommsTap extends RefCounted:
+	var _enc: WeakRef
+
+	func _init(enc: Encounter) -> void:
+		_enc = weakref(enc)
+
+	func on_health(current_health: int, id: int) -> void:
+		var enc := _enc.get_ref() as Encounter
+		if enc != null:
+			enc._on_member_comms_health(current_health, id)
+
+	func on_died(id: int) -> void:
+		var enc := _enc.get_ref() as Encounter
+		if enc != null:
+			enc._on_member_died(id)
 
 
 func _init(def: EncounterDefinition, p_anchor: Vector2, origin: Vector2 = Vector2.ZERO) -> void:
@@ -95,17 +129,30 @@ func add_member(node: Node2D, tether: EncounterTether, adopted: bool = false) ->
 		return
 	var id := node.get_instance_id()
 	var rec := {"node": node, "tether": tether, "adopted": adopted, "wired": false, "last_health": 0,
-			"last_lifecycle": _UNKNOWN}
+			"last_lifecycle": _UNKNOWN, "comms_health": 0, "post_at": -INF, "post_frac": 1.0, "pending": false,
+			"kind": null, "combat": false, "dead": false}
 	_members[id] = rec
 	_order.append(id)
 	if node.get(&"counts_toward_wave_clear") == true:
 		_had_combat = true
+		if not adopted:
+			rec.combat = true
+			_combat_added += 1
 	if tether != null and (tether.leash_radius > 0.0 or tether.search_seconds > 0.0):
 		var health := _health_of(node)
 		if health != null:
 			rec.wired = true
 			rec.last_health = health.current_health
 			health.amount_changed.connect(_on_member_health.bind(id))
+	if comms != null:
+		if _tap == null:
+			_tap = _CommsTap.new(self)
+		var comms_health := _health_of(node)
+		if comms_health != null:
+			rec.comms_health = comms_health.current_health
+			comms_health.amount_changed.connect(_tap.on_health.bind(id))
+		if node.has_signal(&"died"):
+			node.connect(&"died", _tap.on_died.bind(id))
 
 
 func has_member(node: Node) -> bool:
@@ -173,7 +220,7 @@ func threat() -> int:
 	return total
 
 
-func tick(delta: float, player: TargetInfo) -> void:
+func tick(delta: float, player: TargetInfo, player_cruise: float = SquadComms.DEFAULT_CRUISE) -> void:
 	if player != null and player.has_target:
 		_player_seen = true
 		_player_pos = player.position
@@ -181,6 +228,8 @@ func tick(delta: float, player: TargetInfo) -> void:
 	_tick_unit_leash(live)
 	_tick_unit_reengage(live)
 	_tick_status(live)
+	if comms != null:
+		_tick_comms_sensors(delta, live, player, player_cruise)
 	age += delta
 	if status == Status.CLEARED:
 		cleared_seconds += delta
@@ -272,6 +321,144 @@ func _tick_status(live: Array[Node2D]) -> void:
 		return
 	if _had_combat and combat_alive() == 0:
 		status = Status.CLEARED
+
+
+## The squad channel's encounter-side sensors (Phase 14 t3, plan §2.3); runs before `comms.flush()`, only with a channel.
+func _tick_comms_sensors(delta: float, live: Array[Node2D], player: TargetInfo, player_cruise: float) -> void:
+	_tick_boost(delta, player, player_cruise)
+	var support := false
+	for m: Node2D in live:
+		var rec: Dictionary = _members[m.get_instance_id()]
+		if bool(rec.dead):
+			continue
+		if bool(rec.pending):
+			_tick_pending_damage(m, rec)
+		if not support and _kind_of(m, rec) in SquadComms.LINCHPIN_KINDS:
+			support = true
+	comms.support_alive = support
+
+
+## PLAYER_BOOSTING: the start edge above `BOOST_START_FACTOR` x cruise while `engaged()` (one post; nothing further until an end),
+## the end after `BOOST_END_HOLD` seconds below cruise (state only, no message). Velocity-based: no player-ship change.
+func _tick_boost(delta: float, player: TargetInfo, player_cruise: float) -> void:
+	if player == null or not player.has_target:
+		return
+	var speed := player.velocity.length()
+	if comms.player_boosting:
+		if speed < player_cruise:
+			_boost_below += delta
+			if _boost_below >= BOOST_END_HOLD - _WINDOW_EPSILON:
+				comms.player_boosting = false
+				comms.boost_ended_at = comms.time
+				_boost_below = 0.0
+		else:
+			_boost_below = 0.0
+	elif speed > player_cruise * BOOST_START_FACTOR and engaged():
+		var dir := player.velocity / speed
+		comms.player_boosting = true
+		comms.boost_direction = dir
+		comms.boost_started_at = comms.time
+		_boost_below = 0.0
+		comms.post(SquadComms.Type.PLAYER_BOOSTING, null, &"", player.position, dir, speed)
+
+
+## A pending member whose window has closed posts its current fraction when that is still below its last post.
+func _tick_pending_damage(m: Node2D, rec: Dictionary) -> void:
+	if comms.time - float(rec.post_at) < DAMAGE_COALESCE - _WINDOW_EPSILON:
+		return
+	rec.pending = false
+	var frac := _fraction_of(m)
+	if frac >= 0.0 and frac < float(rec.post_frac):
+		_post_damaged(m, rec, frac)
+
+
+func _post_damaged(m: Node2D, rec: Dictionary, frac: float) -> void:
+	comms.post(SquadComms.Type.ALLY_DAMAGED, m, _kind_of(m, rec), m.global_position, Vector2.ZERO, frac)
+	rec.post_at = comms.time
+	rec.post_frac = frac
+
+
+## ALLY_DAMAGED: a decrease with no post in the last `DAMAGE_COALESCE` seconds posts at once; one inside the window only marks the
+## member pending (`_tick_pending_damage()` posts the latest value when the window closes). A repair back to the last post cancels it.
+func _on_member_comms_health(current_health: int, id: int) -> void:
+	if comms == null or not _members.has(id):
+		return
+	var rec: Dictionary = _members[id]
+	var before: int = rec.comms_health
+	rec.comms_health = current_health
+	var node: Node2D = rec.node
+	if bool(rec.dead) or not is_instance_valid(node):
+		return
+	if current_health >= before:
+		if bool(rec.pending) and _fraction_of(node) >= float(rec.post_frac):
+			rec.pending = false
+		return
+	if current_health <= 0:
+		return  # the kill is ALLY_DESTROYED's
+	if comms.time - float(rec.post_at) >= DAMAGE_COALESCE - _WINDOW_EPSILON:
+		_post_damaged(node, rec, _fraction_of(node))
+		rec.pending = false
+	else:
+		rec.pending = true
+
+
+## ALLY_DESTROYED from the member's own `died` (a cleanup free or any free without `died` posts nothing); FORMATION_BROKEN once.
+func _on_member_died(id: int) -> void:
+	if comms == null or not _members.has(id):
+		return
+	var rec: Dictionary = _members[id]
+	if bool(rec.dead):
+		return
+	rec.dead = true
+	var node: Node2D = rec.node
+	if not is_instance_valid(node):
+		return
+	var kind := _kind_of(node, rec)
+	comms.post(SquadComms.Type.ALLY_DESTROYED, node, kind, node.global_position)
+	if bool(rec.combat):
+		_combat_killed += 1
+	if comms.formation_broken:
+		return
+	if kind in SquadComms.LINCHPIN_KINDS \
+			or (_combat_added > 0 and float(_combat_killed) >= BREAK_LOSS_FRACTION * _combat_added - 1e-9):
+		_break_formation(id)
+
+
+## Sets the state and posts FORMATION_BROKEN at the centroid of the live combat members (the dying one excluded).
+func _break_formation(dying_id: int) -> void:
+	var sum := Vector2.ZERO
+	var n := 0
+	for id: int in _order:
+		if id == dying_id or not _members.has(id):
+			continue
+		var rec: Dictionary = _members[id]
+		var node: Variant = rec.node
+		if bool(rec.dead) or not is_instance_valid(node) or (node as Node).is_queued_for_deletion() \
+				or (node as Node).get(&"counts_toward_wave_clear") != true:
+			continue
+		sum += (node as Node2D).global_position
+		n += 1
+	var at: Vector2 = sum / float(n) if n > 0 else (_members[dying_id].node as Node2D).global_position
+	comms.formation_broken = true
+	comms.post(SquadComms.Type.FORMATION_BROKEN, null, &"", at)
+
+
+## The member's `comms_kind()`, resolved from its `Brain` child on first use (&"" while it has none).
+func _kind_of(node: Node, rec: Dictionary) -> StringName:
+	if rec.kind == null:
+		var brain := node.get_node_or_null("Brain") as EnemyBrain
+		if brain == null:
+			return &""
+		rec.kind = brain.comms_kind()
+	return rec.kind
+
+
+## Current / max health of [param node]; -1 when it has no `Health`.
+static func _fraction_of(node: Node) -> float:
+	var h := _health_of(node)
+	if h == null or h.max_health <= 0:
+		return -1.0
+	return float(h.current_health) / float(h.max_health)
 
 
 ## A `Health` decrease on one wired member re-engages the whole wired group, each at its own position (each only inside

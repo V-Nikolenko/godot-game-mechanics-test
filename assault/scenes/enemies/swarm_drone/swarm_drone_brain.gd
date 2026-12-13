@@ -217,6 +217,10 @@ func tick(delta: float) -> void:
 			break
 
 
+func comms_kind() -> StringName:
+	return &"swarm"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	phase = p
@@ -408,6 +412,8 @@ func _enter_windup() -> void:
 		if target.has_target:
 			_claimed_side = squad.claim_side(actor, _sector_of(pos, target))
 	aim = pos + _facing() * flank_distance
+	if _pass_role == SquadController.Role.LEAD:
+		post(SquadComms.Type.BEGIN_ATTACK, pos, _facing())
 
 
 func _tick_windup(delta: float, target: TargetInfo) -> void:

@@ -173,6 +173,10 @@ func tick(delta: float) -> void:
 		Phase.DISENGAGE: _tick_disengage(delta)
 
 
+func comms_kind() -> StringName:
+	return &"ram"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -516,6 +520,7 @@ func _enter_wind_up() -> void:
 		aim_dir = _heading()
 	_set_light(StateLight.State.CHARGING)
 	_wind_up_glow_from = glow
+	post(SquadComms.Type.BEGIN_ATTACK, actor.global_position, aim_dir)
 
 
 func _tick_wind_up(delta: float) -> void:

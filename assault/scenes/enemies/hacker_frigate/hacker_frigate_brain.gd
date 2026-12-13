@@ -144,6 +144,10 @@ func tick(delta: float) -> void:
 		Phase.DISENGAGE: _tick_disengage(delta)
 
 
+func comms_kind() -> StringName:
+	return &"hacker"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits. The arc runs through TELEGRAPH and PULSE, so a
 ## HOLD_ARC entered from them keeps the orbit's target angle.
 func enter_phase(p: Phase) -> void:
@@ -159,6 +163,9 @@ func enter_phase(p: Phase) -> void:
 			_set_light(StateLight.State.OFF)
 		Phase.TELEGRAPH:
 			telegraphs += 1
+			if comms != null:
+				var marked := TargetInfo.player(get_tree())
+				post(SquadComms.Type.TARGET_MARKED, marked.position if marked.has_target else actor.global_position, Vector2.ZERO, 0.0, 2)
 			_set_light(StateLight.State.CHARGING)
 			_show_charge(0.0)
 		Phase.PULSE:
@@ -168,6 +175,7 @@ func enter_phase(p: Phase) -> void:
 			_show_pulse(0.0)
 		Phase.BREAK_OFF:
 			break_offs += 1
+			post(SquadComms.Type.REPOSITION, actor.global_position)
 			_break_side = 1.0 if rng.randf() < 0.5 else -1.0
 			_set_light(StateLight.State.OFF)
 		Phase.DISENGAGE:

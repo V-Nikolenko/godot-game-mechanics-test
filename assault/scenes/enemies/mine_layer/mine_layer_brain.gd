@@ -177,6 +177,10 @@ func tick(delta: float) -> void:
 	_ease_hatch(delta)
 
 
+func comms_kind() -> StringName:
+	return &"mine_layer"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -195,6 +199,7 @@ func enter_phase(p: Phase) -> void:
 		Phase.BREAK_OFF:
 			_set_light(StateLight.State.OFF)
 			_enter_break_off()
+			post(SquadComms.Type.REPOSITION, actor.global_position)
 		Phase.REPOSITION:
 			_set_light(StateLight.State.OFF)
 			_enter_reposition()

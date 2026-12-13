@@ -225,6 +225,10 @@ func tick(delta: float) -> void:
 			break
 
 
+func comms_kind() -> StringName:
+	return &"razor"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	phase = p
@@ -476,6 +480,7 @@ func _predicted_feint_stop(from: Vector2, target_pos: Vector2, s: float) -> Vect
 
 func _enter_windup() -> void:
 	_hold_at = _stop_point()
+	post(SquadComms.Type.BEGIN_ATTACK, actor.global_position, _facing())
 	_locked = false
 	_set_armed(false)
 	_set_light(StateLight.State.CHARGING)

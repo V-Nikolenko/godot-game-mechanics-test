@@ -648,7 +648,7 @@ the default `PI/2`, and correct for any other value (see "Facing, one rule" belo
 `SquadComms` (`class_name SquadComms extends RefCounted`) is the **encounter's message channel**: one per `Encounter` (`Encounter.comms`, built in
 `Encounter._init`, cleared by `cleanup()`), handed to every member's brain (`EnemyBrain.comms`) by `EncounterDirector` before `add_child()` in
 `_spawn_instance()` and in `_adopt()`. It is null for a scene-placed enemy, in Assault, and when the director's test-only `comms_enabled` export is
-false. It sits **beside** `SquadController` (the same-family role board, unchanged). Nothing reacts to it yet: t3 adds the posts, t4+ the reactions.
+false. It sits **beside** `SquadController` (the same-family role board, unchanged). Nothing reacts to it yet (t3 added the posts and the sensors below; t4+ the reactions).
 
 - **Messages are facts, never orders.** `enum Type { TARGET_MARKED, BEGIN_ATTACK, PLAYER_BOOSTING, ALLY_DAMAGED, ALLY_DESTROYED, RETREAT,
   REPOSITION, FORMATION_BROKEN }` (append-only) with `DEFAULT_TTL` 3.0 / 1.5 / 1.5 / 1.0 / 3.0 / 3.0 / 3.0 / 5.0 s. A `SquadComms.Message` holds `seq`,
@@ -663,8 +663,19 @@ false. It sits **beside** `SquadController` (the same-family role board, unchang
   reinforcement or adopted hangar child never reacts to the message that summoned it), `comms_kind()` (virtual, default `&""`), `post()`, `inbox(type)`,
   `react_ready(type)` / `reacted(type)` (per-receiver cooldown `REACT_COOLDOWN` 3.0 s of channel time, counted by `note_reaction()`). With `comms == null` every
   brain is exactly what it was.
+- **Encounter-side sensors (t3, `Encounter.tick(delta, player, player_cruise)`, all skipped with `comms == null`, `flush()` last):** `PLAYER_BOOSTING` (only while
+  `engaged()`: speed > `BOOST_START_FACTOR` 1.15 x cruise posts once and sets `player_boosting` / `boost_direction` / `boost_started_at`; below cruise for
+  `BOOST_END_HOLD` 0.5 s ends it, state only; no second start before an end; the director reads the player node's duck-typed `cruise_speed()` once per tick, else
+  `DEFAULT_CRUISE` 420), `ALLY_DAMAGED` (a second `Health.amount_changed` connection per member: a leading post, then one trailing post per `DAMAGE_COALESCE` 0.5 s
+  window carrying the latest lower fraction; a repair back to the last post cancels it), `ALLY_DESTROYED` (the member's `died`, never a cleanup free),
+  `FORMATION_BROKEN` (once: a `LINCHPIN_KINDS` (`support`) death, or killed combat members >= `BREAK_LOSS_FRACTION` 0.5 x the combat members added with
+  `adopted = false`; position = centroid of the live combat members) and `support_alive`.
+- **Brain-side posts (t3)**, one line at the phase entry, each family answering `comms_kind()`: Sniper LOCK `TARGET_MARKED` (claims 2) / BREAK_CONTACT `REPOSITION`;
+  Hacker TELEGRAPH `TARGET_MARKED` / BREAK_OFF `REPOSITION`; Swarm WINDUP (LEAD or solo), Fighter RUN_IN (LEAD or solo), Bomber RUN, Missile Corvette TELEGRAPH, Ram
+  WIND_UP and Razor WINDUP `BEGIN_ATTACK`; Mine Layer BREAK_OFF `REPOSITION`; Heavy Gunship EMERGENCY and Carrier PANIC `RETREAT`. Gatling and Support Ship answer a kind
+  and post nothing; the Twin-Laser, Tender, bosses, turrets and the Salvage Drone post nothing this phase.
 - Single writer of motion stays: the channel never writes `velocity` / `rotation` or calls `move_and_slide()`. Gates `tests/unit/test_squad_comms.gd`,
-  `tests/integration/test_squad_comms_routing.gd`.
+  `tests/integration/test_squad_comms_routing.gd`, `tests/integration/test_squad_comms_sensing.gd`.
 
 ### Enemy AI — `enemy_brain.gd` + `enemy_mover.gd` (`global/enemy_ai/`)
 

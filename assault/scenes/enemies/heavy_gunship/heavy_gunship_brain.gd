@@ -217,6 +217,10 @@ func tick(delta: float) -> void:
 	_update_light()
 
 
+func comms_kind() -> StringName:
+	return &"gunship"
+
+
 ## Test seam and the one place a transition happens: closes a VENT being left, runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -235,6 +239,7 @@ func enter_phase(p: Phase) -> void:
 		Phase.VENT:
 			_open_vents()
 		Phase.EMERGENCY:
+			post(SquadComms.Type.RETREAT, actor.global_position)
 			_emergency_clock = config.emergency_period
 	phase_changed.emit(p)
 

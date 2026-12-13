@@ -134,6 +134,10 @@ func tick(delta: float) -> void:
 		Phase.DISENGAGE: _tick_disengage(delta)
 
 
+func comms_kind() -> StringName:
+	return &"corvette"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -146,6 +150,9 @@ func enter_phase(p: Phase) -> void:
 			_set_glow(0.0)
 		Phase.TELEGRAPH:
 			salvo_kind = _roll_kind()
+			if comms != null:
+				var aim_at := _aim_point(0)
+				post(SquadComms.Type.BEGIN_ATTACK, aim_at, (aim_at - (actor as MissileCorvette).next_tube_position()).normalized())
 			_set_light(StateLight.State.CHARGING)
 			_set_glow(0.0)
 		Phase.SALVO:
