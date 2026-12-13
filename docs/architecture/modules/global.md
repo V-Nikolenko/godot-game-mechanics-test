@@ -66,6 +66,7 @@ global/
 │   ├── anchor_idle.gd         # AnchorIdle (RefCounted) — generic idle-around-an-anchor → combat handover; opt-in encounter lifecycle (Ph13 t2)
 │   ├── encounter_tether.gd    # EncounterTether (RefCounted) — the leash / grace / search / slot numbers an encounter hands a member (Ph13 t2)
 │   ├── squad_comms.gd         # SquadComms (RefCounted) — the encounter's message channel: 8 append-only message types, deferred double-buffered delivery, claim slots (Ph14 t2)
+│   ├── idle_profile.gd        # IdleProfile (RefCounted) — shared idle motion: LOOP / FIGURE_EIGHT / BURSTS (PERCH, ENGINE_TEST) / FORMATION / ESCORT through mover requests; no brain uses it yet (Ph14 t11)
 │   └── enemy_world.gd         # EnemyWorld — the one lookup of the &"assault_arena" mode provider
 ├── hazards/                   # shared hazard description + registry (enemy rework phase 6): HazardInfo, Hazards, HazardField, HazardDrift
 ├── boss/                      # shared boss machinery (enemy rework phase 11): BossPhase, BossPhaseDriver, ShieldSector, BossDeathSequence, ReinforcementBay, BossReinforcements, EscortContainer (free of any one boss's names)
@@ -676,6 +677,23 @@ false. It sits **beside** `SquadController` (the same-family role board, unchang
   and post nothing; the Twin-Laser, Tender, bosses, turrets and the Salvage Drone post nothing this phase.
 - Single writer of motion stays: the channel never writes `velocity` / `rotation` or calls `move_and_slide()`. Gates `tests/unit/test_squad_comms.gd`,
   `tests/integration/test_squad_comms_routing.gd`, `tests/integration/test_squad_comms_sensing.gd`.
+
+### IdleProfile — `idle_profile.gd` (Phase 14 t11; no brain uses it yet, t12 / t13 migrate the families)
+
+`IdleProfile` (`class_name IdleProfile extends RefCounted`) is the shared idle motion a brain can use **instead of** its `mover.orbit(...)` ring line while `AnchorIdle`
+says IDLE. `enum Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }` and `enum Burst { PERCH, ENGINE_TEST }` are append-only; RING is "no profile object".
+`IdleProfile.new(kind, anchor, radius, idle_speed, cap_speed, seed, burst)`; the brain calls `reset()` on IDLE entry and `tick(delta, mover, pos)` from `_tick_idle()` only
+(**exactly one request per tick**, through `seek` / `arrive` / `orbit` / `formation_slot` / `request_velocity(ZERO)`; it never writes `velocity` / `rotation`).
+
+- **Speeds are the family's own:** path speed `travel = idle_speed x radius`; a followed curve or hop requests `min(1.25 x travel, cap_speed)`, a SURGE `min(1.6 x travel, cap_speed)`;
+  `cap_speed` is the speed the brain's RING line passes today. Nothing is clipped by the mover.
+- **Own rng**, seeded `seed ^ SEED_SALT` (0 randomizes); the shape is drawn at construction and the legs on the same stream, so a brain's `rng` never moves.
+- **LOOP** an ellipse (aspect 1.4-2.0, centre up to 0.2 r off the anchor, semi-major `r - |c|`, quicker round the ends), **FIGURE_EIGHT** a 1 : 2 lissajous of half-width `r`,
+  both followed by a point `LOOKAHEAD_RAD` 0.35 ahead; the first tick after `reset()` picks the curve phase nearest the ship. **BURSTS** hop to a perch (0.6-1.0 r out, 60-150 degrees round),
+  hold (`PERCH` 2-4 s, `ENGINE_TEST` 0.4-0.8 s) and, for ENGINE_TEST, surge 0.4 s along the ring. Requested points of these three stay within `radius` of the anchor.
+- **FORMATION** `mover.formation_slot()` behind `host` (the squad lead) by `slot_index` rank; **ESCORT** a ring of `escort_radius` 220 round `host` spaced by `Steering.ring_slot()`.
+  A freed or queued-for-deletion `host` (or none) falls back: FORMATION to its own LOOP, ESCORT to the ring round the anchor (`mover.orbit`).
+- Dock legs for ESCORT are t13. Gate `tests/unit/test_idle_profile.gd`.
 
 ### Enemy AI — `enemy_brain.gd` + `enemy_mover.gd` (`global/enemy_ai/`)
 
