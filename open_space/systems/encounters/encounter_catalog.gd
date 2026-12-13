@@ -170,7 +170,7 @@ static func hub_ambient(hub: Node) -> Array[EncounterDefinition]:
 	return defs
 
 
-## The four DYNAMIC encounters (§2.11, IDEAS §19), in roll order. Every one starts inbound (`engage_on_spawn`), keeps a 2 s
+## The twelve DYNAMIC encounters in roll order: the four of §2.11 / IDEAS §19, then the eight of Phase 14 (§2.9 / IDEAS §37). Every one starts inbound (`engage_on_spawn`), keeps a 2 s
 ## track grace and a 5 s search, and takes the definition leash `leash_for()` over its non-bespoke scenes; `Encounter.
 ## leash_for_placement()` widens it per instance. The convoy's Carrier is bespoke, so `tether_for()` gives it none of that.
 ## An ANCHOR entry's spread is the full circle: its exact point lies on the player's side of the anchor, which can sit under the
@@ -200,6 +200,48 @@ static func hub_dynamic() -> Array[EncounterDefinition]:
 		_placed(FIGHTER, SHOOTER_SQUAD_SIZE, &"fighters", round_anchor, 160.0),
 		_placed(SUPPORT_SHIP, 1, &"", round_anchor, 160.0),
 		_placed(SWARM_DRONE, 2, &"swarm", round_anchor, 160.0),
+	]))
+	# The seven §37 combinations and the rare full strike group (plan §2.9, Phase 14 t9), appended in plan order so the four above
+	# keep their slots. A PLAYER_BEHIND sniper stays outside the view like the ambush's; the squad keys give one controller per
+	# key per encounter. The strike group's reinforcement is wired by t10.
+	var behind := SpawnPlacement.RelativeTo.PLAYER_BEHIND
+	defs.append(_dynamic(&"swarm_sniper", 0.5, ahead, 1400.0, 40.0, [
+		_placed(SWARM_DRONE, 3, &"swarm", round_anchor, 120.0),
+		_placed(SNIPER, 1, &"", behind, 1400.0),
+	]))
+	defs.append(_dynamic(&"bomber_fighters", 0.5, ahead, 1400.0, 40.0, [
+		_placed(BOMBER, 1, &"", round_anchor, 0.0),
+		_placed(FIGHTER, SHOOTER_SQUAD_SIZE, &"fighters", round_anchor, 160.0),
+	]))
+	defs.append(_dynamic(&"support_ram", 0.5, ahead, 1400.0, 40.0, [
+		_placed(RAM_CORVETTE, 1, &"", round_anchor, 0.0),
+		_placed(SUPPORT_SHIP, 1, &"", round_anchor, 160.0),
+	]))
+	defs.append(_dynamic(&"carrier_sniper", 0.5, ahead, 1600.0, 40.0, [
+		_placed(CARRIER, 1, &"", round_anchor, 0.0),
+		_placed(SNIPER, 1, &"", behind, 1400.0),
+	]))
+	defs.append(_dynamic(&"gunship_swarm", 0.5, ahead, 1600.0, 40.0, [
+		_placed(HEAVY_GUNSHIP, 1, &"", round_anchor, 0.0),
+		_placed(SWARM_DRONE, 3, &"swarm", round_anchor, 160.0),
+	]))
+	defs.append(_dynamic(&"corvette_fighters", 0.5, ahead, 1400.0, 40.0, [
+		_placed(MISSILE_CORVETTE, 1, &"", round_anchor, 0.0),
+		_placed(FIGHTER, SHOOTER_SQUAD_SIZE, &"fighters", round_anchor, 160.0),
+	]))
+	defs.append(_dynamic(&"carrier_escort", 0.5, SpawnPlacement.RelativeTo.OBJECTIVE, 1300.0, CONVOY_ANCHOR_SPREAD_DEG, [
+		_placed(CARRIER, 1, &"", round_anchor, 0.0),
+		_placed(SUPPORT_SHIP, 1, &"", round_anchor, 160.0),
+		_placed(SWARM_DRONE, 3, &"swarm", round_anchor, 160.0),
+	]))
+	defs.append(_dynamic(&"strike_group", 0.25, ahead, 1400.0, 40.0, [
+		_placed(SWARM_DRONE, 3, &"swarm", round_anchor, 120.0),
+		_placed(FIGHTER, SHOOTER_SQUAD_SIZE, &"fighters", round_anchor, 160.0),
+		_placed(BOMBER, 1, &"", round_anchor, 160.0),
+		_placed(SNIPER, 1, &"", behind, 1400.0),
+		_placed(MISSILE_CORVETTE, 1, &"", round_anchor, 160.0),
+		_placed(RAZOR_DRONE, 1, &"", round_anchor, 120.0),
+		_placed(SUPPORT_SHIP, 1, &"", round_anchor, 160.0),
 	]))
 	return defs
 

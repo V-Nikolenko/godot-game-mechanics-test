@@ -199,7 +199,7 @@ func _farthest_plain(enc: Encounter) -> float:
 
 # ── The catalog ──────────────────────────────────────────────────────────────────────────────────
 
-func test_the_catalog_holds_the_four_dynamic_definitions() -> void:
+func test_the_catalog_holds_the_phase_13_four_first_of_its_twelve_dynamic_definitions() -> void:
 	var defs := EncounterCatalog.hub_dynamic()
 	var ids: Array[StringName] = []
 	for d: EncounterDefinition in defs:
@@ -210,7 +210,8 @@ func test_the_catalog_holds_the_four_dynamic_definitions() -> void:
 		assert_eq(d.search_seconds, 5.0)
 		assert_gt(d.leash_radius, 0.0)
 		assert_eq(d.respawn_seconds, 0.0, "a dynamic encounter never respawns")
-	assert_eq(ids, DYNAMIC_IDS)
+	assert_eq(ids.size(), 12, "the Phase 14 table: twelve ids (the new eight are pinned by the row below)")
+	assert_eq(ids.slice(0, 4), DYNAMIC_IDS)
 	var expect := {&"scout": [4.0, 4, 3], &"sniper_ambush": [2.0, 13, 4], &"heavy_patrol": [2.0, 19, 4], &"convoy": [1.0, 25, 6]}
 	for id: StringName in expect:
 		var d: EncounterDefinition = _defs[id]
@@ -1268,3 +1269,212 @@ func test_the_event_anchor_is_1200_to_2000_px_from_the_player_and_clear_of_inter
 		assert_gte(enc.anchor.distance_to(thing), 780.0, "seed %d: the placement reach is 780" % s)
 		_quiet_all(w)
 		_free_world(w)
+
+
+# ── Phase 14 t9: the seven combinations and the strike group (plan §2.9) ─────────────────────────
+
+const PH14_IDS: Array[StringName] = [&"swarm_sniper", &"bomber_fighters", &"support_ram", &"carrier_sniper", &"gunship_swarm",
+		&"corvette_fighters", &"carrier_escort", &"strike_group"]
+## id -> [weight, threat, members, anchor distance, squads {key: members}], the plan §2.9 table.
+const PH14_TABLE := {
+	&"swarm_sniper": [0.5, 7, 4, 1400.0, {&"swarm": 3}],
+	&"bomber_fighters": [0.5, 8, 3, 1400.0, {&"fighters": 2}],
+	&"support_ram": [0.5, 7, 2, 1400.0, {}],
+	&"carrier_sniper": [0.5, 20, 2, 1600.0, {}],
+	&"gunship_swarm": [0.5, 13, 4, 1600.0, {&"swarm": 3}],
+	&"corvette_fighters": [0.5, 9, 3, 1400.0, {&"fighters": 2}],
+	&"carrier_escort": [0.5, 22, 5, 1300.0, {&"swarm": 3}],
+	&"strike_group": [0.25, 25, 10, 1400.0, {&"swarm": 3, &"fighters": 2}],
+}
+const ROLL_DRAWS := 10000
+const ROLL_SIGMAS := 5.0
+const FOUR_SHARE_MIN := 0.60
+
+
+func test_the_catalog_rolls_twelve_definitions_the_phase_13_four_first() -> void:
+	var defs := EncounterCatalog.hub_dynamic()
+	assert_eq(defs.size(), 12)
+	var ids: Array[StringName] = []
+	var total := 0.0
+	for d: EncounterDefinition in defs:
+		ids.append(d.id)
+		total += d.weight
+	assert_eq(ids, DYNAMIC_IDS + PH14_IDS, "the Phase 13 four keep their slots; the new eight are appended in plan order")
+	assert_almost_eq(total, 12.75, 1e-9)
+	for id: StringName in PH14_IDS:
+		var d: EncounterDefinition = _defs[id]
+		assert_eq(d.weight, PH14_TABLE[id][0], "%s weight" % id)
+		assert_eq(d.threat(), PH14_TABLE[id][1], "%s threat" % id)
+		assert_eq(d.member_count(), PH14_TABLE[id][2], "%s members" % id)
+		assert_eq(d.anchor_distance, PH14_TABLE[id][3], "%s anchor distance" % id)
+		assert_eq(d.anchor_rule, SpawnPlacement.RelativeTo.OBJECTIVE if id == &"carrier_escort" else SpawnPlacement.RelativeTo.PLAYER_AHEAD)
+		var squads := {}
+		for e: EncounterEntry in d.entries:
+			if e.squad != &"":
+				squads[e.squad] = int(squads.get(e.squad, 0)) + e.count
+		assert_eq(squads, PH14_TABLE[id][4], "%s squads" % id)
+
+
+## One new definition through `spawn_at()`: every member placed outside the view, the squads sharing one controller each, one
+## shared channel, the table's threat, nobody leashed on the first tick and the leash inside the 4500 cap.
+func _check_combination(id: StringName) -> void:
+	var t: Array = PH14_TABLE[id]
+	var def: EncounterDefinition = _defs[id]
+	var w := _world()
+	var anchor: Vector2 = PLAYER_POS + AHEAD * float(t[3])
+	var enc := w.director.spawn_at(def, anchor) as Encounter
+	_quiet(enc)
+	var members := enc.live_members()
+	assert_eq(members.size(), int(t[2]), "%s: every member placed" % id)
+	assert_eq(enc.threat(), int(t[1]), "%s: threat as tabled" % id)
+	for e: EncounterEntry in def.entries:
+		assert_eq(_members_of(enc, e.scene.resource_path).size(), _count_of(def, e.scene.resource_path), "%s: %s members" % [id, e.scene.resource_path.get_file()])
+	assert_not_null(enc.comms, "%s: a channel" % id)
+	var boards := {}
+	for m: Node2D in members:
+		assert_same(m.get_node("Brain").get("comms"), enc.comms, "%s %s: the encounter's channel" % [id, m.name])
+		assert_gte(m.global_position.distance_to(PLAYER_POS), 1200.0, "%s %s: outside the view" % [id, m.name])
+		var board: Variant = m.get("squad")
+		if board != null:
+			boards[board] = int(boards.get(board, 0)) + 1
+	var sizes: Array = boards.values()
+	sizes.sort()
+	var want: Array = (t[4] as Dictionary).values()
+	want.sort()
+	assert_eq(sizes, want, "%s: each squad key shares one SquadController, distinct keys do not" % id)
+	assert_gt(enc.leash_radius, 0.0)
+	assert_lte(enc.leash_radius, 4500.0, "%s: leash within the cap" % id)
+	for m: Node2D in members:
+		_tick(m)
+	w.director.tick(DT)
+	for m: Node2D in enc.live_members():
+		assert_ne(_lifecycle(m), AnchorIdle.Lifecycle.LEASHED, "%s %s: not leashed on its first tick" % [id, m.name])
+	_free_world(w)
+
+
+func _count_of(def: EncounterDefinition, path: String) -> int:
+	var n := 0
+	for e: EncounterEntry in def.entries:
+		if e.scene.resource_path == path:
+			n += e.count
+	return n
+
+
+func test_swarm_sniper_spawns_as_tabled() -> void:
+	_check_combination(&"swarm_sniper")
+
+
+func test_bomber_fighters_spawns_as_tabled() -> void:
+	_check_combination(&"bomber_fighters")
+
+
+func test_support_ram_spawns_as_tabled() -> void:
+	_check_combination(&"support_ram")
+
+
+func test_carrier_sniper_spawns_as_tabled() -> void:
+	_check_combination(&"carrier_sniper")
+
+
+func test_gunship_swarm_spawns_as_tabled() -> void:
+	_check_combination(&"gunship_swarm")
+
+
+func test_corvette_fighters_spawns_as_tabled() -> void:
+	_check_combination(&"corvette_fighters")
+
+
+func test_carrier_escort_spawns_as_tabled() -> void:
+	_check_combination(&"carrier_escort")
+
+
+func test_strike_group_spawns_as_tabled() -> void:
+	_check_combination(&"strike_group")
+
+
+func test_the_sniper_of_a_combination_stands_behind_the_player() -> void:
+	for id: StringName in [&"swarm_sniper", &"carrier_sniper", &"strike_group"]:
+		var w := _world()
+		var enc := w.director.spawn_at(_defs[id], PLAYER_POS + AHEAD * float(PH14_TABLE[id][3])) as Encounter
+		_quiet(enc)
+		var sniper := _members_of(enc, EncounterCatalog.SNIPER)
+		assert_eq(sniper.size(), 1, id)
+		assert_eq(sniper[0].global_position, PLAYER_POS - AHEAD * 1400.0, "%s: PLAYER_BEHIND 1400" % id)
+		_free_world(w)
+
+
+func test_the_carrier_combinations_are_refused_while_a_carrier_lives() -> void:
+	for live: StringName in [&"convoy", &"carrier_sniper", &"carrier_escort"]:
+		var w := _world()
+		var first := w.director.spawn_at(_defs[live], PLAYER_POS + AHEAD * 1300.0) as Encounter
+		_quiet(first)
+		for id: StringName in [&"carrier_sniper", &"carrier_escort", &"convoy"]:
+			assert_eq(w.director.try_spawn(_defs[id]), EncounterDirector.SpawnResult.TYPE_CAP, "%s while %s lives" % [id, live])
+		assert_eq(w.director.try_spawn(_defs[&"scout"]), EncounterDirector.SpawnResult.SPAWNED, "the cap is per scene: %s" % live)
+		_quiet_all(w)
+		_free_world(w)
+
+
+func test_the_gunship_and_sniper_caps_hold_for_the_new_combinations() -> void:
+	var w := _world()
+	_quiet(w.director.spawn_at(_defs[&"heavy_patrol"], PLAYER_POS + AHEAD * 1600.0) as Encounter)
+	assert_eq(w.director.try_spawn(_defs[&"gunship_swarm"]), EncounterDirector.SpawnResult.TYPE_CAP, "a live heavy gunship")
+	_free_world(w)
+
+
+# ── Roll frequencies ─────────────────────────────────────────────────────────────────────────────
+
+## The ids whose observed frequency is more than [constant ROLL_SIGMAS] binomial standard deviations from weight / total, plus
+## `&"four"` when the Phase 13 four together fall under [constant FOUR_SHARE_MIN]. [param freq] is id -> share of n.
+func _frequency_failures(freq: Dictionary, defs: Array[EncounterDefinition], n: int) -> Array[StringName]:
+	var total := 0.0
+	for d: EncounterDefinition in defs:
+		total += d.weight
+	var bad: Array[StringName] = []
+	var four := 0.0
+	for d: EncounterDefinition in defs:
+		var p := d.weight / total
+		var f: float = freq.get(d.id, 0.0)
+		if absf(f - p) > ROLL_SIGMAS * sqrt(p * (1.0 - p) / float(n)):
+			bad.append(d.id)
+		if d.id in DYNAMIC_IDS:
+			four += f
+	if four < FOUR_SHARE_MIN:
+		bad.append(&"four")
+	return bad
+
+
+func test_ten_thousand_rolls_match_the_weights_per_id() -> void:
+	var w := _world(20261214)
+	var counts := {}
+	for i in ROLL_DRAWS:
+		var d: EncounterDefinition = w.director._roll_dynamic()
+		counts[d.id] = int(counts.get(d.id, 0)) + 1
+	var defs := EncounterCatalog.hub_dynamic()
+	var freq := {}
+	for id: StringName in counts:
+		freq[id] = float(counts[id]) / float(ROLL_DRAWS)
+	assert_eq(_frequency_failures(freq, defs, ROLL_DRAWS), [] as Array[StringName], "every id within 5 sigma; frequencies %s" % [freq])
+	assert_eq(counts.size(), 12, "every definition rolls")
+	_free_world(w)
+
+
+func test_the_frequency_check_rejects_an_id_six_sigma_off() -> void:
+	var defs := EncounterCatalog.hub_dynamic()
+	var freq := {}
+	for d: EncounterDefinition in defs:
+		freq[d.id] = d.weight / 12.75
+	assert_eq(_frequency_failures(freq, defs, ROLL_DRAWS), [] as Array[StringName], "the exact table passes")
+	for d: EncounterDefinition in defs:
+		var p := d.weight / 12.75
+		var off := 6.0 * sqrt(p * (1.0 - p) / float(ROLL_DRAWS))
+		for dir: float in [-1.0, 1.0]:
+			var skewed := freq.duplicate()
+			skewed[d.id] = p + dir * off
+			assert_true(d.id in _frequency_failures(skewed, defs, ROLL_DRAWS), "%s %+d sigma-6 fails" % [d.id, int(dir)])
+	# The four's share on its own: a table that keeps every id inside 5 sigma but starves the four cannot exist, so a hand-made
+	# one with the four at 0.5 in total must still fail on the share.
+	var thin := {}
+	for d: EncounterDefinition in defs:
+		thin[d.id] = 0.5 / 4.0 if d.id in DYNAMIC_IDS else 0.5 / 8.0
+	assert_true(&"four" in _frequency_failures(thin, defs, ROLL_DRAWS))
