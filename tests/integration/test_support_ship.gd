@@ -2078,15 +2078,57 @@ func test_the_boundary_is_0_75_not_0_76() -> void:
 		assert_eq((w["brain"] as SupportShipBrain).ward == fighter, pair[1], "value %s" % pair[0])
 
 
-func test_retreat_switches_the_ward_too_and_holds_it() -> void:
+## A real Heavy Gunship (a legal ward) at [param at], its brain handed the channel. Its own EMERGENCY entry posts the RETREAT: `EnemyBrain.post()` names the
+## BRAIN as the sender, not the ship, which is what the support's switch has to resolve.
+func _gunship_world(with_channel: bool, at: Vector2) -> Dictionary:
 	var w := _strike_world(true, NEAR_SUPPORT_AT, FAR_BOMBER_AT)
-	_step(w, 20)
-	_wound(w, w["fighter"], 1.0, SquadComms.Type.RETREAT)
-	_step(w)
+	var gunship := _real(w["harness"], HEAVY_GUNSHIP_SCENE, at)
+	gunship.score_value = 30  # a gunship (300) would out-score the bomber on its own: the row is about the direct switch, not the margin
+	var gbrain := gunship.get_node("Brain") as EnemyBrain
+	gbrain.comms = (w["ch"] as SquadComms) if with_channel else null
+	w["gunship"] = gunship
+	w["gbrain"] = gbrain
+	return w
+
+
+func test_retreat_switches_the_ward_too_and_holds_it() -> void:
+	var w := _gunship_world(true, Vector2(0.0, 400.0))
 	var brain: SupportShipBrain = w["brain"]
-	assert_eq(brain.ward, w["fighter"], "a RETREAT from a legal candidate covers its retreat")
+	var gunship: BaseEnemy = w["gunship"]
+	_step(w, 20)
+	assert_eq(brain.ward, w["bomber"], "sanity: the bomber is the first ward")
+	assert_true(brain.is_candidate(gunship), "sanity: a Heavy Gunship is a legal candidate")
+	(w["gbrain"] as HeavyGunshipBrain).enter_phase(HeavyGunshipBrain.Phase.EMERGENCY)
+	(w["ch"] as SquadComms).flush(DT)
+	var posted := (w["ch"] as SquadComms).unread(SquadComms.Type.RETREAT, 0, 0)
+	assert_eq(posted.size(), 1, "sanity: the gunship's EMERGENCY entry posted one RETREAT")
+	assert_eq((posted[0] as SquadComms.Message).sender, w["gbrain"], "and its sender is the brain, the way every real poster names itself")
+	_step(w)
+	assert_eq(brain.ward, gunship, "a RETREAT from a legal candidate covers its retreat")
 	assert_true(brain._damage_hold)
 	assert_eq((w["ch"] as SquadComms).reactions(SquadComms.Type.RETREAT), 1)
+
+
+func test_retreat_control_without_a_channel_the_gunship_posts_nothing_and_the_bomber_stays() -> void:
+	var w := _gunship_world(false, Vector2(0.0, 400.0))
+	var brain: SupportShipBrain = w["brain"]
+	_step(w, 20)
+	(w["gbrain"] as HeavyGunshipBrain).enter_phase(HeavyGunshipBrain.Phase.EMERGENCY)
+	_step(w, 30)
+	assert_eq(brain.ward, w["bomber"], "no channel, no RETREAT: the bomber stays")
+	assert_false(brain._damage_hold)
+
+
+func test_a_retreat_from_a_plain_node_switches_nothing() -> void:
+	var w := _gunship_world(true, Vector2(0.0, 400.0))
+	var brain: SupportShipBrain = w["brain"]
+	_step(w, 20)
+	var stray := Node.new()
+	(w["harness"].root as Node).add_child(stray)
+	(w["ch"] as SquadComms).post(SquadComms.Type.RETREAT, stray, &"gunship", Vector2.ZERO)
+	(w["ch"] as SquadComms).flush(DT)
+	_step(w, 5)
+	assert_eq(brain.ward, w["bomber"], "a sender that is neither a ship nor a brain is ignored")
 
 
 func test_no_switch_to_a_claimed_or_out_of_range_sender() -> void:

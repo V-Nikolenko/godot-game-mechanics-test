@@ -322,7 +322,13 @@ func _read_comms() -> void:
 func _switch_to_sender(msg: SquadComms.Message, type: int) -> bool:
 	if not is_instance_valid(msg.sender):
 		return false
-	var sender := msg.sender as BaseEnemy
+	# A brain's own post names the brain (`EnemyBrain.post()`), the encounter's names the ship.
+	var node: Node = msg.sender
+	if node is EnemyBrain:
+		node = (node as EnemyBrain).actor
+	if not is_instance_valid(node):
+		return false
+	var sender := node as BaseEnemy
 	if sender == null or sender == ward or not is_candidate(sender):
 		return false
 	reacted(type)
