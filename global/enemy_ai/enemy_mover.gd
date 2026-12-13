@@ -221,12 +221,15 @@ func lead_target(target: TargetInfo, speed: float, t_min: float, t_max: float) -
 
 # ── The step (called by the owner after the brain's tick) ──────────────────────────────────────
 
+## Runs for every AI ship on every tick, so `is_boosting()`, `own_velocity()` (the actor is not null past the first
+## test) and `_clear_requests()` are written out in it (Phase 14 t1, tests/README.md rule 4): a change to one of them
+## is made here too.
 func step(delta: float) -> void:
 	if actor == null:
 		_clear_requests()
 		return
 
-	var boosting := is_boosting()
+	var boosting := _boost_left > 0.0
 	var hazards_live := Hazards.count() > 0 or _drift.velocity != Vector2.ZERO
 	var desired: Vector2
 	if boosting:
@@ -246,7 +249,7 @@ func step(delta: float) -> void:
 
 	var v := desired
 	if not boosting:
-		var current := own_velocity()
+		var current := actor.velocity if _last_drift == Vector2.ZERO else actor.velocity - _last_drift
 		var rate := acceleration
 		if braking > 0.0 and desired.length() < current.length():
 			rate = braking
@@ -269,7 +272,7 @@ func step(delta: float) -> void:
 	var own_heading := v if d == Vector2.ZERO else v - d
 	var heading := (_face_point - actor.global_position) if _has_face_point else own_heading
 	if heading.length_squared() > 0.000001:
-		var target := heading.angle() - _sprite_forward_angle()
+		var target := heading.angle() - sprite_forward_angle_of(actor)
 		var current_rotation := actor.rotation
 		var next := target if turn_lerp <= 0.0 else lerp_angle(current_rotation, target, delta * turn_lerp)
 		if max_turn_rate > 0.0:
@@ -279,7 +282,10 @@ func step(delta: float) -> void:
 
 	if boosting:
 		_boost_left -= delta
-	_clear_requests()
+	# _clear_requests(), written out
+	_primary = Vector2.ZERO
+	_nudge = Vector2.ZERO
+	_has_face_point = false
 
 
 ## The avoidance stage (plan §2.4): `Steering.context_avoid()` over every hazard in reach. A line-of-sight
@@ -324,10 +330,6 @@ func _vel() -> Vector2:
 
 func _decel() -> float:
 	return braking if braking > 0.0 else acceleration
-
-
-func _sprite_forward_angle() -> float:
-	return sprite_forward_angle_of(actor)
 
 
 ## `node`'s `sprite_forward_angle`, read duck-typed; `PI / 2` (nose-down) when it has none. The one

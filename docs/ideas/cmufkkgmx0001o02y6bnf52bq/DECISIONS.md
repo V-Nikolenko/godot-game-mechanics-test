@@ -5115,3 +5115,51 @@ debris" idle leg → Ph19 (needs an idle wreck query; its leg roll is pinned by 
 re-pairing lone Twin-Laser drones → Ph17 / Ph18. Assault channels and wave-group messages → Ph15 (the channel is null in Assault, gated). Barks, audio and
 HUD tells → Ph17. Reactions for Gatling, Twin-Laser, Tender, Ram, Heavy Gunship and Hacker as receivers, bosses and turrets: none this phase (Hacker, Gunship
 and Carrier post only). `ALLY_DESTROYED` "avoid where an ally died" not built. Real docking not built.
+
+### Phase 14, built in t1 (gate room) (2026-12-13)
+Task plan `docs/plans/cmxl2g0u902qmqs2y8qhkouf4/3-plan.md` (revision 2 + *As built*; round 2 `VERDICT: APPROVED`, `4-review.md`).
+- **GUT `Time` 228.366 / 228.255 s (mean 228.31) → 222.801 / 222.541 s (mean 222.67), −5.64 s** (two runs each way in `/tmp` copies on one filesystem;
+  floor 4 s, aim 6 s; a same-session third HEAD run read 229.349 s). Tests (3540), scripts (203) and asserts (299 710) are unchanged; no tick count, duration,
+  sample count, start grid or bound was changed, no assertion was touched, no clock moved. `scripts/check-test-leaks.sh` clean. Result: DONE (≥ 4 s).
+- **The surplus pool starts at 1.64 s** (the saving above 4 s, plan §2.15). A task t2–t14 that costs more than 1.5× its allotment draws the excess from
+  it before escalating; log each draw here (task, cost, allotment, draw, pool left) and in `tests/README.md` → *Gate time*'s Phase 14 table. At the counted
+  allotments (11.0 s) t2–t14 land at ≈ 233.7 s; t15's room is 237 s minus the suite's two-run mean when it starts (≈ 3.3 s if t2–t14 land on their allotments).
+- **Scope (review R4):** rule 4 only, in four production files — `fighter_brain.gd` and `fighter.gd` (L2 / L3 need a hook on the writer side of
+  `Fighter.squad`), `global/enemy_ai/squad_controller.gd` (L5) and `global/enemy_ai/enemy_mover.gd` (M1, every probe tick and every hand-ticked fight runs
+  `step()`; ≈ 1.5 s of the saving is outside any testcase, in the `before_all()` probes).
+- **What shipped (each bit-identical for every caller):**
+  - **L2** `FighterBrain._mates()` keeps its group scan per brain, keyed on the squad's instance id and **`FighterBrain.roster_epoch`** (static, never a
+    frame counter), bumped in `FighterBrain._enter_tree()` (host-agnostic), by `Fighter`'s `squad` setter and right after `add_to_group("enemies")` in
+    `Fighter._ready()`. A read drops a kept mate that is freed, out of the tree or whose actor is queued for deletion, keeping the scan's order (the give-way
+    sums over mates, which is order-sensitive in floating point). A squad's membership version would not have been exact: a DISENGAGE mate leaves the
+    board but stays a mate through its `squad` property.
+  - **L3** `Fighter.squad` has a setter that hands every write to the brain (`FighterBrain.squad_written(value)`), and `_ready()` hands the value it entered
+    with; `_squad()` returns the handed value once handed, else `actor.get(&"squad")` as before.
+  - **L5** the nine `SquadController` reads test `if not _outside.is_empty()` before calling `_prune()` (its own first line).
+  - **M1** `EnemyMover.step()` writes out `is_boosting()`, `own_velocity()` and `_clear_requests()` (marker `# _clear_requests(), written out`) and calls
+    `sprite_forward_angle_of(actor)` itself; the private `_sprite_forward_angle()` wrapper is gone.
+- **Tried and dropped (not to be retried in these forms):** **L1**, a per-mate memo of the give-way track (`give_way_track()`, keyed per
+  `predicted_track()` branch on the mate's own inputs): −0.33 / −0.52 s on the round-1 prototype, but the reviewed form that keeps `predicted_track()`'s order of
+  evaluation (the board read before `lead_in`) saves nothing (35.90 vs 35.80 s, three interleaved runs each), so it was dropped (review N1); `predicted_track()`,
+  `_slide_aside()`, `_slow_for_mates()` and `_closest_on_horizon()` are unchanged. **L4**, pruning the fighter's own track in `_closest_on_horizon()`:
+  +0.72 s (two halves) and +0.06 s (test after each mate). The fire-density file moved nothing (18.31 → 18.32 s). `EnemyWorld.projectile_world_rect()` was
+  already one lookup (Ph12 t1).
+- **Contracts later code keeps** (also in the code comments):
+  1. Anything that can make a node a fighter's mate without a brain entering the tree, a `Fighter.squad` write or `Fighter._ready()` — a host other than
+     `Fighter` joining `enemies` or writing `squad` on its own, an enemy moved within its parent or reparented, one taken out of `enemies` — bumps
+     `FighterBrain.roster_epoch`. (Nothing in the project does any of these today.)
+  2. `_mates()` returns its kept array: callers read it, never write it (a write would change every later read).
+  3. A host that calls `squad_written()` calls it on every write of its board; one that never calls it is read through `actor.get(&"squad")`.
+  4. A new `SquadController` read tests `_outside` before `_prune()`, or calls `_prune()` (Ph12 t1's in-tree contract stands).
+  5. `EnemyMover.step()` repeats three helpers' bodies: a change to `is_boosting()`, `own_velocity()` or `_clear_requests()` is made in `step()` too. **t14's
+     `repeat_last_request()` saves the request before the `# _clear_requests(), written out` lines.**
+- **Proof.** (a) The suite's 439 `gut.p` figure lines (GUT's wall-clock `--- Awaiting ---` notices left out) on HEAD ×3 and the changed tree ×2: 44 lines vary
+  among the HEAD runs; the changed tree differs from all of them on 5 / 3 more, all real-clock `WaveManager` replay rows shifted by one physics tick
+  (cloud_descent heavy spawns 61.93 → 61.92 / 62.70 → 62.68 s, the level-1 sniper's AIM 2.62 → 2.60 s), inside their bounds; every hand-ticked figure is
+  byte-identical (the sweep's 69.3 / 109.3 px / 0 held and 67.4 / 121.9 px / 7 held, every probe's worst exit and run count). (b) Differential, `--fixed-fps 60`
+  and `8`, shipped tree ×2 against HEAD ×2: 168 sweep layouts + 22 `_run()` traces, 15 probe keys, 12 late-join and 36 kill traces (the review's: the suite
+  never adds or kills a mate mid-fight) — **A/A 0, A/B 0 on all 253 digests**; negative controls: the queued-for-deletion clause removed 18 / 48 traces and
+  every epoch bump removed 6 / 48 (all tests green: the suite misses both), `step()` facing with the default angle 1 / 15 probes, `step()` without the boost
+  countdown 0 / 15 digests but 11 probe-file tests red. Details in `tests/README.md` → *Gate time*.
+- **Follow-up (not built; counts had to stay):** the late-join and kill traces are throw-away; a permanent row "a fighter that joins a squad mid-fight, and one
+  killed and left queued, are given way to / dropped exactly as a fresh scan would" would gate L2's cache without a differential.

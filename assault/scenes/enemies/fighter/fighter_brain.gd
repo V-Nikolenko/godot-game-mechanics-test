@@ -245,6 +245,22 @@ var _stagger_left: float = -1.0
 ## Seconds a FLANK has held while its LEAD was not holding too: `flank_wait_max` bounds this.
 var _wait_time: float = 0.0
 
+# Squad caches (Phase 14 t1, tests/README.md rule 4): each returns exactly what the lookup it replaces returned.
+## Bumped whenever a brain enters the tree (`_enter_tree()`, so a replaced `Brain` node or another host counts too), by
+## `Fighter` on every write of its `squad` and when it joins `enemies` in `_ready()`: the only events that can make a node a
+## fighter's mate, so `_mates()` scans the group again only after one. Anything else that could (a host other than `Fighter`
+## joining `enemies` or writing `squad` on its own, an enemy moved within its parent, one taken out of `enemies`) must bump it
+## too. Never a frame counter.
+static var roster_epoch: int = 0
+## `_squad()`'s answer, handed over by `Fighter` on every write of its `squad` (`squad_written()`); until the first one,
+## `_squad()` reads `actor.get(&"squad")` as it always did.
+var _squad_ref: SquadController = null
+var _squad_pushed: bool = false
+## `_mates()`'s last group scan, and the squad (instance id) and `roster_epoch` it was made for.
+var _mates_cache: Array[FighterBrain] = []
+var _mates_squad_id: int = 0
+var _mates_epoch: int = -1
+
 # Lead-in path.
 var _path_pts: PackedVector2Array = PackedVector2Array()
 var _path_idx: int = 0
@@ -289,6 +305,11 @@ var _cover_check_pending: bool = true
 var _cover_hold_time: float = 0.0
 ## The arrival latch.
 var _cover_settled: bool = false
+
+
+## Entering (or re-entering) the tree can make this brain's fighter another one's mate: every cached `_mates()` scans again.
+func _enter_tree() -> void:
+	roster_epoch += 1
 
 
 func _ready() -> void:
@@ -1721,11 +1742,20 @@ func _heading() -> Vector2:
 	return _nose()
 
 
-## The squad board `WaveManager` / `SectorHub` wrote on the actor (duck-typed), or null.
+## The squad board `WaveManager` / `SectorHub` wrote on the actor (duck-typed), or null: the value `Fighter` last handed
+## over (`squad_written()`), read ≈ 8 times a tick, else the actor's property itself.
 func _squad() -> SquadController:
+	if _squad_pushed:
+		return _squad_ref
 	if actor == null:
 		return null
 	return actor.get(&"squad") as SquadController
+
+
+## `Fighter` calls this from its `_ready()` and on every later write of its `squad` (Phase 14 t1).
+func squad_written(value: SquadController) -> void:
+	_squad_ref = value
+	_squad_pushed = true
 
 
 ## The actor's squad role; LEAD with no squad (a squad of one is its own lead).
@@ -1791,10 +1821,38 @@ func _give_way(delta: float) -> void:
 		_slow_for_mates(delta)
 
 
-## Every other fighter on this fighter's board, or one that left it to DISENGAGE.
+## Every other fighter on this fighter's board, or one that left it to DISENGAGE: `_scan_mates()`'s list, kept until
+## `roster_epoch` moves or this fighter's own squad changes (Phase 14 t1, tests/README.md rule 4). Between scans a mate can
+## only drop out: one freed, out of the tree or queued for deletion is removed here, and the rest keep the scan's order.
+## The returned array is the kept one: callers read it, never write it.
 func _mates() -> Array[FighterBrain]:
-	var out: Array[FighterBrain] = []
 	var squad := _squad()
+	var squad_id := squad.get_instance_id() if squad != null else 0
+	if _mates_epoch != roster_epoch or _mates_squad_id != squad_id:
+		_mates_cache = _scan_mates(squad)
+		_mates_epoch = roster_epoch
+		_mates_squad_id = squad_id
+		return _mates_cache
+	for i in _mates_cache.size():
+		if not _still_a_mate(_mates_cache[i]):
+			var kept: Array[FighterBrain] = []
+			for mate: Variant in _mates_cache:
+				if _still_a_mate(mate):
+					kept.append(mate)
+			_mates_cache = kept
+			break
+	return _mates_cache
+
+
+## A kept mate the group scan would still return: not freed, in the tree (so still in `enemies`) and not queued for deletion.
+static func _still_a_mate(mate: Variant) -> bool:
+	return is_instance_valid(mate) and (mate as FighterBrain).is_inside_tree() \
+			and not (mate as FighterBrain).actor.is_queued_for_deletion()
+
+
+## The scan `_mates()` keeps: every node in `enemies` on `squad` but this fighter, in group order.
+func _scan_mates(squad: SquadController) -> Array[FighterBrain]:
+	var out: Array[FighterBrain] = []
 	for node in get_tree().get_nodes_in_group(&"enemies"):
 		if node == actor or node.get(&"squad") != squad or node.is_queued_for_deletion():
 			continue

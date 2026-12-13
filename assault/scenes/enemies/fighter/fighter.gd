@@ -29,7 +29,14 @@ var aim_mode: String = ""
 
 ## The squad board, written by `WaveManager` / `SectorHub` before `add_child` (duck-typed through
 ## `in`). Null = a squad of one. The brain reads its role every tick (epic §2.5).
-var squad: SquadController
+## Every write is handed to the brain, which reads it from there (`FighterBrain.squad_written()`), and moves
+## `FighterBrain.roster_epoch`, so every fighter's cached `_mates()` scans again (Phase 14 t1, tests/README.md rule 4).
+var squad: SquadController:
+	set(value):
+		squad = value
+		FighterBrain.roster_epoch += 1
+		if is_instance_valid(_fighter_brain):
+			_fighter_brain.squad_written(value)
 
 @onready var _fighter_brain: FighterBrain = $Brain
 @onready var _fighter_mover: EnemyMover = $EnemyMover
@@ -40,6 +47,8 @@ var squad: SquadController
 func _ready() -> void:
 	super._ready()
 	add_to_group("enemies")
+	FighterBrain.roster_epoch += 1  # it is in `enemies` now: every cached `_mates()` scans again
+	_fighter_brain.squad_written(squad)
 	if config:
 		_apply_config(config)
 	if squad != null:

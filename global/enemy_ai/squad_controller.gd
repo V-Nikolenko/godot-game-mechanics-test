@@ -17,7 +17,8 @@
 ## blocking a member's signals (`set_block_signals(true)`) before it is freed, and disconnecting
 ## the tree_exiting -> leave connection join() makes. A caller that needs either joins from outside
 ## the tree or calls leave() itself. An outside member that later enters a tree keeps the scan on
-## until it leaves.
+## until it leaves. Every read tests `_outside` itself before calling `_prune()` (Phase 14 t1: the same test as
+## `_prune()`'s first line, one GDScript call fewer on ≈ 10 reads per fighter tick).
 class_name SquadController
 extends RefCounted
 
@@ -96,18 +97,21 @@ func leave(member: Node) -> void:
 
 
 func role_of(member: Node) -> Role:
-	_prune()
+	if not _outside.is_empty():
+		_prune()
 	return _roles.get(member, Role.NONE)
 
 
 func members() -> Array[Node2D]:
-	_prune()
+	if not _outside.is_empty():
+		_prune()
 	return _members.duplicate()
 
 
 ## 0..n-1 among REAR members, in join order, for ring spacing. -1 if member is not a valid REAR.
 func rear_index(member: Node) -> int:
-	_prune()
+	if not _outside.is_empty():
+		_prune()
 	var i := 0
 	for m in _members:
 		if _roles.get(m, Role.NONE) != Role.REAR:
@@ -120,7 +124,8 @@ func rear_index(member: Node) -> int:
 
 ## The number of valid REAR members — `rear_index()`'s range, for ring spacing (t8c).
 func rear_count() -> int:
-	_prune()
+	if not _outside.is_empty():
+		_prune()
 	var n := 0
 	for m in _members:
 		if _roles.get(m, Role.NONE) == Role.REAR:
@@ -131,13 +136,15 @@ func rear_count() -> int:
 ## 0..n-1 in join order among every valid member, regardless of role — the hub idle ring's spacing
 ## (t8d), which spaces the whole squad rather than one role. -1 if member is not a valid member.
 func member_index(member: Node) -> int:
-	_prune()
+	if not _outside.is_empty():
+		_prune()
 	return _members.find(member)
 
 
 ## `members().size()` without the allocation — `member_index()`'s range, for ring spacing (t8d).
 func member_count() -> int:
-	_prune()
+	if not _outside.is_empty():
+		_prune()
 	return _members.size()
 
 
@@ -149,7 +156,8 @@ func member_count() -> int:
 ## named from inside (`Side`), and rejects a caller's value at this function's own parameter check
 ## — the same reason `role_changed` above declares `role: int` rather than `Role`.
 func claim_side(member: Node, preferred: int) -> int:
-	_prune()
+	if not _outside.is_empty():
+		_prune()
 	_sides.erase(member)
 	var taken: Array = _sides.values()
 	for side in _SIDE_RING[preferred]:
@@ -168,7 +176,8 @@ func release_side(member: Node) -> void:
 ## closest remaining member becomes LEAD — a deliberate rotation, not the steady-state assignment
 ## (which would just re-elect the same member back).
 func release_lead(member: Node) -> void:
-	_prune()
+	if not _outside.is_empty():
+		_prune()
 	if _roles.get(member, Role.NONE) != Role.LEAD:
 		return
 	_reassign(member)
@@ -187,7 +196,8 @@ func set_engaged(member: Node, on: bool) -> void:
 
 
 func is_engaged() -> bool:
-	_prune()
+	if not _outside.is_empty():
+		_prune()
 	for m in _members:
 		if _engaged.get(m, false):
 			return true
