@@ -65,6 +65,7 @@ global/
 │   ├── squad_controller.gd    # SquadController (RefCounted) — event-driven lead/flank/rear role board
 │   ├── anchor_idle.gd         # AnchorIdle (RefCounted) — generic idle-around-an-anchor → combat handover; opt-in encounter lifecycle (Ph13 t2)
 │   ├── encounter_tether.gd    # EncounterTether (RefCounted) — the leash / grace / search / slot numbers an encounter hands a member (Ph13 t2)
+│   ├── squad_comms.gd         # SquadComms (RefCounted) — the encounter's message channel: 8 append-only message types, deferred double-buffered delivery, claim slots (Ph14 t2)
 │   └── enemy_world.gd         # EnemyWorld — the one lookup of the &"assault_arena" mode provider
 ├── hazards/                   # shared hazard description + registry (enemy rework phase 6): HazardInfo, Hazards, HazardField, HazardDrift
 ├── boss/                      # shared boss machinery (enemy rework phase 11): BossPhase, BossPhaseDriver, ShieldSector, BossDeathSequence, ReinforcementBay, BossReinforcements, EscortContainer (free of any one boss's names)
@@ -641,6 +642,29 @@ already had it), so both patterns jitter the same way. Their non-aimed (`aim_at_
 branch is `Vector2.RIGHT.rotated(ship.rotation + EnemyMover.sprite_forward_angle_of(ship))` — equal
 to the legacy `Vector2.DOWN.rotated(ship.rotation)` only when the actor's `sprite_forward_angle` is
 the default `PI/2`, and correct for any other value (see "Facing, one rule" below).
+
+### SquadComms — `squad_comms.gd` (Phase 14 t2)
+
+`SquadComms` (`class_name SquadComms extends RefCounted`) is the **encounter's message channel**: one per `Encounter` (`Encounter.comms`, built in
+`Encounter._init`, cleared by `cleanup()`), handed to every member's brain (`EnemyBrain.comms`) by `EncounterDirector` before `add_child()` in
+`_spawn_instance()` and in `_adopt()`. It is null for a scene-placed enemy, in Assault, and when the director's test-only `comms_enabled` export is
+false. It sits **beside** `SquadController` (the same-family role board, unchanged). Nothing reacts to it yet: t3 adds the posts, t4+ the reactions.
+
+- **Messages are facts, never orders.** `enum Type { TARGET_MARKED, BEGIN_ATTACK, PLAYER_BOOSTING, ALLY_DAMAGED, ALLY_DESTROYED, RETREAT,
+  REPOSITION, FORMATION_BROKEN }` (append-only) with `DEFAULT_TTL` 3.0 / 1.5 / 1.5 / 1.0 / 3.0 / 3.0 / 3.0 / 5.0 s. A `SquadComms.Message` holds `seq`,
+  `type`, `sender` (a `Variant`: it may be freed), `sender_id`, `kind`, `position`, `direction`, `value`, `posted_at`, `ttl`, `claims`.
+- **Deferred, double-buffered delivery.** `post()` goes to an outbox; `Encounter.tick()` calls `flush(delta)` **last**, which resolves queued claims, advances
+  `time`, drops messages with `time - posted_at >= ttl - 1e-6` and appends the outbox in post order. A receiver reads on the next tick; a sender never reads its
+  own (`unread()` skips `sender_id == reader_id`). `last_seq` counts the outbox too.
+- **Claims** (`claims` 2 = two side slots −1 / +1): `claim(msg, reader_id, side, required := false)` only queues; `flush()` grants required requests first,
+  then preferred ones, each in request order (a required one is refused without taking a slot when its side is taken; a preferred one falls back to the other
+  free slot), so two grants never share a side. `claim_result()` is `CLAIM_PENDING` (2) until the flush, then the side or `CLAIM_NONE` (0).
+- **Brain side** (`EnemyBrain`): `comms` (its setter floors the read cursor at the channel's `last_seq`: **a brain handed a channel reads no history**, so a
+  reinforcement or adopted hangar child never reacts to the message that summoned it), `comms_kind()` (virtual, default `&""`), `post()`, `inbox(type)`,
+  `react_ready(type)` / `reacted(type)` (per-receiver cooldown `REACT_COOLDOWN` 3.0 s of channel time, counted by `note_reaction()`). With `comms == null` every
+  brain is exactly what it was.
+- Single writer of motion stays: the channel never writes `velocity` / `rotation` or calls `move_and_slide()`. Gates `tests/unit/test_squad_comms.gd`,
+  `tests/integration/test_squad_comms_routing.gd`.
 
 ### Enemy AI — `enemy_brain.gd` + `enemy_mover.gd` (`global/enemy_ai/`)
 

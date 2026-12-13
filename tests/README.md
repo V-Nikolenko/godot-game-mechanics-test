@@ -913,6 +913,7 @@ the start). Record each task's before / after pair, and any draw on the pool, he
 | Task | Allotment | GUT before → after | Pool left | Note |
 |---|---|---|---|---|
 | Ph14 t1 gate room | frees ≥ 4 s (aim 6 s) | 228.31 → 222.67 s (two-run means; 3540 tests, 299 710 asserts unchanged) | 1.64 s | the tables above: −5.64 s, rule 4 (four bit-identical production changes; L1 tried and dropped) |
+| Ph14 t2 SquadComms | 0.3 s | 222.51 (222.382 / 222.642) → 222.05 s (222.290 / 221.813; 3540 → 3587 tests, 299 710 → 299 878 asserts) | 1.64 s (no draw) | added `tests/unit/test_squad_comms.gd` (28 tests, 0.006 s) and `tests/integration/test_squad_comms_routing.gd` (19 tests, 0.68 s alone and cold, dominated by the first load of the carrier / swarm scenes, which the suite has cached by then); the after-mean is inside the ±2 s run noise, so the cost is at most the allotment |
 
 **Phase 5 helpers.** `tests/helpers/rocket_launcher_fixture.gd` (a launcher with pools for every rocket kind),
 `tests/helpers/level1_slice_replay.gd` (replays one window of a level-1 section through a real `WaveManager`, stops on a condition

@@ -60,11 +60,14 @@ var cleared_seconds: float = 0.0
 var age: float = 0.0
 var _player_seen: bool = false
 var _player_pos: Vector2 = Vector2.ZERO
+## The squad channel its members share (`EnemyBrain.comms`); null when the director's test-only `comms_enabled` is false.
+var comms: SquadComms = null
 
 
 func _init(def: EncounterDefinition, p_anchor: Vector2, origin: Vector2 = Vector2.ZERO) -> void:
 	definition = def
 	anchor = p_anchor
+	comms = SquadComms.new()
 	no_search_center = origin
 	if def != null:
 		leash_radius = def.leash_radius
@@ -181,6 +184,9 @@ func tick(delta: float, player: TargetInfo) -> void:
 	age += delta
 	if status == Status.CLEARED:
 		cleared_seconds += delta
+	# Last: a message any member posted this tick is readable from the next one.
+	if comms != null:
+		comms.flush(delta)
 
 
 ## The dynamic cleanup dwell (§2.12): runs while the player is farther than `reach + view_floor` from the anchor, the encounter is not
@@ -203,6 +209,8 @@ func tick_dwell(delta: float, player: TargetInfo, view_floor: float, cleanup_sec
 func cleanup() -> void:
 	for m: Node2D in live_members():
 		m.queue_free()
+	if comms != null:
+		comms.clear()
 	status = Status.CLEANED
 
 

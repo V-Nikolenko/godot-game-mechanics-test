@@ -46,6 +46,8 @@ const SALVAGE_RETRY_SECONDS := 10.0
 @export var dynamic_enabled: bool = true
 ## The dynamic / respawn / event stream; 0 = randomize. The ambient spawn draws from `patrol_seed` only.
 @export var encounter_seed: int = 0
+## Test-only: false hands no squad channel to anyone (`Encounter.comms` is null and every member's `comms` stays null).
+@export var comms_enabled: bool = true
 
 @export_group("Spawn budget")
 ## A dynamic spawn is refused while the player is this near the hub centre (the sector's safe zone) or beyond `sector_radius`.
@@ -142,7 +144,7 @@ func spawn_ambient(defs: Array[EncounterDefinition], patrol_seed: int) -> void:
 		rng.randomize()
 	var jobs: Array = []
 	for def: EncounterDefinition in defs:
-		var enc := Encounter.new(def, def.anchor, origin)
+		var enc := _new_encounter(def, def.anchor)
 		_encounters.append(enc)
 		for entry: EncounterEntry in def.entries:
 			jobs.append([entry.order, enc, entry])
@@ -314,12 +316,20 @@ func spawn_at(def: EncounterDefinition, anchor: Vector2, rng: RandomNumberGenera
 			jobs.append([entry, point])
 			if not EncounterCatalog.is_bespoke(entry.scene.resource_path):
 				points.append(point)
-	var enc := Encounter.new(def, anchor, origin)
+	var enc := _new_encounter(def, anchor)
 	var player_pos := player.position if player.has_target else anchor
 	enc.leash_radius = Encounter.leash_for_placement(def.leash_radius, anchor, points, player_pos,
 			EncounterCatalog.max_lose_of(def.scenes()))
 	_encounters.append(enc)
 	_with_capture(enc, _spawn_placed.bind(enc, jobs, rng))
+	return enc
+
+
+## The one place an `Encounter` is built: its squad channel is dropped here when `comms_enabled` is off.
+func _new_encounter(def: EncounterDefinition, p_anchor: Vector2) -> Encounter:
+	var enc := Encounter.new(def, p_anchor, origin)
+	if not comms_enabled:
+		enc.comms = null
 	return enc
 
 
@@ -445,7 +455,7 @@ func _tick_cleanup(delta: float, player: TargetInfo) -> void:
 ## `tether_for()`, spawned inside `_with_capture()` so a twin pair owns its two new drones. The 22 frame-0 seeds are never re-drawn.
 func _respawn(old: Encounter) -> void:
 	var def := old.definition
-	var enc := Encounter.new(def, def.anchor, origin)
+	var enc := _new_encounter(def, def.anchor)
 	_encounters[_encounters.find(old)] = enc
 	_relaxed.erase(old.get_instance_id())
 	_with_capture(enc, _spawn_fresh.bind(enc))
@@ -548,6 +558,7 @@ func _spawn_instance(enc: Encounter, entry: EncounterEntry, point: Vector2, rng:
 		brain.set(&"rng_seed", _next_seed(rng))
 		brain.set(&"patrol_anchor", enc.anchor)
 		brain.set(&"tether", tether)
+		brain.set(&"comms", enc.comms)
 	if entry.scene.resource_path == EncounterCatalog.SALVAGE_DRONE:
 		node.set(&"reward_parent", _reward_parent)
 	if entry.squad != &"":
@@ -609,6 +620,7 @@ func _adopt(enemy: Node, enc: Encounter) -> void:
 	if brain != null:
 		brain.set(&"patrol_anchor", enc.anchor)
 		brain.set(&"tether", tether)
+		brain.set(&"comms", enc.comms)
 	enc.add_member(node, tether, true)
 
 

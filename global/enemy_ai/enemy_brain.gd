@@ -55,6 +55,22 @@ var rng := RandomNumberGenerator.new()
 ## encounter director before the first tick, never by a brain; null everywhere else (Assault, tests, scene-placed
 ## enemies), and then the brain is exactly what it was before encounters existed.
 var tether: EncounterTether = null
+## The encounter's message channel (Phase 14 t2, docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.2). Set by the encounter director
+## before `add_child()` (and when it adopts a child), never by a brain; null everywhere else (Assault, tests, scene-placed
+## enemies), and then every brain is exactly what it was before the channel existed. Setting it puts the read floor at the
+## channel's `last_seq`: **a brain handed a channel reads no history** (a reinforcement never reacts to the message that summoned it).
+var comms: SquadComms = null:
+	set(value):
+		comms = value
+		_comms_floor = value.last_seq if value != null else 0
+		_comms_read.clear()
+		_react_at.clear()
+## The highest `seq` already posted when `comms` was set.
+var _comms_floor: int = 0
+## message type -> the last `seq` this brain read.
+var _comms_read: Dictionary = {}
+## message type -> the channel time of this brain's last reaction to it.
+var _react_at: Dictionary = {}
 
 
 func _ready() -> void:
@@ -97,6 +113,43 @@ func return_home(idle: AnchorIdle, fallback: Vector2, speed: float) -> void:
 		mover.regroup(idle.anchor, idle.slot_index, idle.slot_count, idle.slot_spacing, speed)
 	else:
 		mover.arrive(idle.anchor, speed)
+
+
+## Virtual: what this brain tells the channel it is (`SquadComms.Message.kind`): `&"swarm"`, `&"sniper"`... Default `&""`.
+func comms_kind() -> StringName:
+	return &""
+
+
+## Posts a fact to the encounter's channel (read by the others on the next tick); no-op without one. [param claims] 2 gives the
+## message two claimable side slots.
+func post(type: int, position: Vector2, direction: Vector2 = Vector2.ZERO, value: float = 0.0, claims: int = 0) -> void:
+	if comms != null:
+		comms.post(type, self, comms_kind(), position, direction, value, claims)
+
+
+## The unread live messages of [param type] this brain did not send, oldest first; each is returned once. `[]` without a channel.
+func inbox(type: int) -> Array:
+	if comms == null:
+		return []
+	var out := comms.unread(type, get_instance_id(), maxi(int(_comms_read.get(type, 0)), _comms_floor))
+	if not out.is_empty():
+		_comms_read[type] = (out.back() as SquadComms.Message).seq
+	return out
+
+
+## True when this brain has not reacted to [param type] within `SquadComms.REACT_COOLDOWN` of channel time.
+func react_ready(type: int) -> bool:
+	if comms == null:
+		return false
+	return comms.time - float(_react_at.get(type, -INF)) >= SquadComms.REACT_COOLDOWN - SquadComms.TTL_EPSILON
+
+
+## Stamps a reaction to [param type] (starts the cooldown) and counts it on the channel.
+func reacted(type: int) -> void:
+	if comms == null:
+		return
+	_react_at[type] = comms.time
+	comms.note_reaction(type, get_instance_id())
 
 
 ## Virtual: decide this physics frame. Called by the owner before `mover.step(delta)`.
