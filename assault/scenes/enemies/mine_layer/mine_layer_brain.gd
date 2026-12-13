@@ -164,6 +164,7 @@ func tick(delta: float) -> void:
 		_request_disengage()
 	if anchor_idle != null:
 		_tick_anchor_idle(delta, target)
+	_read_comms()
 	_tick_tail(delta, target)
 	match phase:
 		Phase.IDLE: _tick_idle()
@@ -179,6 +180,31 @@ func tick(delta: float) -> void:
 
 func comms_kind() -> StringName:
 	return &"mine_layer"
+
+
+## Drains the inbox once per tick, in every phase (Phase 14 t6, plan cmug256ua004pm52wdvir9jd0 §2.6). A `PLAYER_BOOSTING` read in
+## REPOSITION goes to APPROACH at once; read in APPROACH with a frozen FENCE plan (made for a standing player) and no run-in
+## started, it unfreezes the plan so the planner re-plans for the now-moving player (its own LEAD form, never a new one). Read in
+## any other phase, LAY included, it is consumed and dropped, so a boost posted in LAY never fires at REPOSITION's entry.
+func _read_comms() -> void:
+	var boosted := false
+	for _msg in inbox(SquadComms.Type.PLAYER_BOOSTING):
+		boosted = true
+	if not boosted or not react_ready(SquadComms.Type.PLAYER_BOOSTING):
+		return
+	match phase:
+		Phase.REPOSITION:
+			reacted(SquadComms.Type.PLAYER_BOOSTING)
+			enter_phase(Phase.APPROACH)
+		Phase.APPROACH:
+			if plan_frozen and pass_form == &"fence" and not run_in_active:
+				reacted(SquadComms.Type.PLAYER_BOOSTING)
+				plan_frozen = false
+				_frame_latched = false
+				pass_spread_fallback = false
+				_approach_time = 0.0
+				_freeze_time = -1.0
+				_near_time = -1.0
 
 
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.

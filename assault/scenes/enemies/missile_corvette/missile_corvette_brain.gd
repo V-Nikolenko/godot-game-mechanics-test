@@ -123,6 +123,7 @@ func tick(delta: float) -> void:
 		_on_budget_expired()
 	if anchor_idle != null:
 		_tick_anchor_idle(delta)
+	_read_comms()
 	match phase:
 		Phase.IDLE: _tick_idle()
 		Phase.NOTICING: _tick_noticing()
@@ -136,6 +137,22 @@ func tick(delta: float) -> void:
 
 func comms_kind() -> StringName:
 	return &"corvette"
+
+
+## Drains the inbox once per tick, in every phase (Phase 14 t6, plan cmug256ua004pm52wdvir9jd0 §2.6). A `PLAYER_BOOSTING` read in
+## HOLD_ARC makes the next salvo DUMB (predicted-path aim, through `_forced_kind`) and cuts `salvo_cooldown` to
+## `boost_salvo_cooldown`; TELEGRAPH still needs the launch cone and `_attack_allowed()`. Read in any other phase it is consumed and
+## dropped, so a boost posted in SALVO never fires at HOLD_ARC's entry.
+func _read_comms() -> void:
+	var boosted := false
+	for _msg in inbox(SquadComms.Type.PLAYER_BOOSTING):
+		boosted = true
+	if not boosted or phase != Phase.HOLD_ARC or not react_ready(SquadComms.Type.PLAYER_BOOSTING):
+		return
+	reacted(SquadComms.Type.PLAYER_BOOSTING)
+	if _forced_kind < 0:
+		_forced_kind = EnemyRocket.Kind.DUMB
+	salvo_cooldown = minf(salvo_cooldown, config.boost_salvo_cooldown)
 
 
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
