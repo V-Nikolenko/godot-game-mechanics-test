@@ -670,3 +670,156 @@ func test_children_are_announced_siblings_in_the_owner_group_and_outlive_the_car
 	assert_false(is_instance_valid(c), "%s: the carrier is gone" % mode)
 	for kid in kids:
 		assert_true(is_instance_valid(kid) and not kid.is_queued_for_deletion(), "%s: a child outlives its carrier" % mode)
+
+
+# ══ Phase 14 t8: the support ship and a broken formation (plan cmug256ua004pm52wdvir9jd0 §2.8) ══════════════════════════════════════════════
+
+## A carrier handed [param ch] (null = today's) before its first tick; Open Space, engaged, [param slot] degrees round the still player.
+func _comms_carrier(h, slot: float, ch: SquadComms) -> Carrier:
+	var c := _spawn(h, slot)
+	(c.get_node("Brain") as CarrierBrain).comms = ch
+	return c
+
+
+## One hand tick of every carrier in [param run] (`[carrier, channel, log]`), then every channel flushes once (the `Encounter.tick()` order).
+func _tick_all(run: Array) -> void:
+	for r in run:
+		_tick(r[0])
+	for r in run:
+		if r[1] != null:
+			(r[1] as SquadComms).flush(DT)
+
+
+func _break(ch: SquadComms) -> void:
+	ch.post(SquadComms.Type.FORMATION_BROKEN, null, &"", Vector2.ZERO)
+
+
+func test_the_supported_config_numbers_are_authored() -> void:
+	assert_eq(SHIPPED.supported_launch_scale, 0.6)
+	assert_eq(SHIPPED.supported_cap_bonus, 1)
+
+
+func test_a_living_support_shortens_the_launch_period_and_lifts_the_caps() -> void:
+	var h = _world("open_space")
+	var clock: Array[int] = [0]
+	var run: Array = []
+	for slot in [0.0, 120.0, 240.0]:
+		var ch := SquadComms.new()
+		ch.support_alive = slot != 120.0
+		var c := _comms_carrier(h, slot, ch)
+		run.append([c, ch, _log(c, clock)])
+	var third_dropped := false
+	for i in _ticks(13.0):
+		clock[0] = i
+		_tick_all(run)
+		if not third_dropped and not _door_ticks(run[2][2], PORT, Door.OPENING).is_empty():
+			(run[2][1] as SquadComms).support_alive = false
+			third_dropped = true
+	var up: Array = _door_ticks(run[0][2], PORT, Door.OPENING)
+	var down: Array = _door_ticks(run[1][2], PORT, Door.OPENING)
+	var toggled: Array = _door_ticks(run[2][2], PORT, Door.OPENING)
+	assert_true(_near_tick(up[0], SHIPPED.first_launch_delay), "support alive: the first OPENING is not shortened (%s)" % [up])
+	assert_eq(up.size(), 2, "support alive: a second launch")
+	assert_lte(absi((up[1] - up[0]) - _ticks(SHIPPED.launch_period * SHIPPED.supported_launch_scale)), 1, "the second OPENING 0.6 x 9 s = 5.4 s after the first")
+	assert_gte((up[1] - up[0]) * DT, 5.4 - 1e-4, "never before 5.4 s (boundary)")
+	assert_eq(_launches(run[0][2], PORT).map(func(l: Array) -> int: return l[1]), [2, 2], "supported: two launches of two")
+	assert_eq((run[0][0] as Carrier).hangars().children_of(PORT).size(), 4, "supported: 4 children of one hangar (cap 3 + 1)")
+	assert_eq(down.size(), 2, "support not alive: a second OPENING by 13 s")
+	assert_lte(absi((down[1] - down[0]) - _ticks(SHIPPED.launch_period)), 1, "support not alive: 9 s, as before")
+	assert_lte(absi(down[0] - up[0]), 1, "the first OPENING is the same either way")
+	assert_eq(toggled.size(), 2, "the support dying after the first OPENING changes nothing already due")
+	assert_eq((run[1][0] as Carrier).hangars().children_of(PORT).size(), 3, "unsupported: the second launch is clamped to the cap room (1): 3 children")
+
+
+func test_a_broken_formation_opens_the_next_hangar_within_a_tick_and_the_door_telegraph() -> void:
+	var h = _world("open_space")
+	var clock: Array[int] = [0]
+	var run: Array = []
+	for slot in [0.0, 60.0, 120.0, 180.0, 240.0, 300.0]:
+		var ch: SquadComms = null if slot == 60.0 else SquadComms.new()
+		var c := _comms_carrier(h, slot, ch)
+		run.append([c, ch, _log(c, clock)])
+	_part(run[4][0], "HangarPort").destroy()  # c5: the port hangar is gone before the break
+	var break_tick := 30
+	for i in _ticks(4.0):
+		clock[0] = i
+		_tick_all(run)
+		if i == break_tick:
+			_break(run[0][1])
+			_break(run[3][1])
+			_break(run[4][1])
+		if i == 60:
+			_break(run[3][1])  # c4: a second break while the port is mid-cycle pulls the STARBOARD hangar
+	var pulled: Array = _door_ticks(run[0][2], PORT, Door.OPENING)
+	assert_false(pulled.is_empty(), "the break opened the port hangar")
+	assert_lte(pulled[0], break_tick + 3, "within a tick (+ the flush) of the message, not at 3.0 s")
+	var launch: Array = _launches(run[0][2], PORT)
+	assert_false(launch.is_empty(), "and it launched")
+	assert_lte(launch[0][0] - pulled[0], _ticks(SHIPPED.door_open_seconds) + 1, "after the 0.8 s door telegraph, no sooner")
+	assert_gte(launch[0][0] - pulled[0], _ticks(SHIPPED.door_open_seconds) - 1)
+	assert_eq(launch[0][1], 2, "a normal launch of two (the caps still apply)")
+	assert_true(_door_ticks(run[2][2], PORT, Door.OPENING).is_empty() or _door_ticks(run[2][2], PORT, Door.OPENING)[0] > 150, "control (quiet channel): no early opening")
+	assert_eq(_door_ticks(run[1][2], PORT, Door.OPENING), _door_ticks(run[2][2], PORT, Door.OPENING), "differential: null and a quiet channel log the same")
+	assert_eq(_launches(run[1][2], STARBOARD), _launches(run[2][2], STARBOARD))
+	# A destroyed hangar never launches on it: the starboard one is pulled instead.
+	assert_true(_door_ticks(run[4][2], PORT, Door.OPENING).is_empty(), "the destroyed hangar opens no door")
+	assert_true(_launches(run[4][2], PORT).is_empty(), "and launches nothing")
+	var star: Array = _door_ticks(run[4][2], STARBOARD, Door.OPENING)
+	assert_false(star.is_empty(), "the starboard hangar answers the break")
+	assert_lte(star[0], break_tick + 3, "within a tick")
+	# The second break, with the port mid-cycle: the starboard hangar.
+	var star_second: Array = _door_ticks(run[3][2], STARBOARD, Door.OPENING)
+	assert_false(star_second.is_empty(), "c4: the next hangar opens")
+	assert_lte(star_second[0], 60 + 3, "c4: within a tick of the second break")
+	assert_lt(_door_ticks(run[3][2], PORT, Door.OPENING).size(), 2, "the port was not asked twice")
+
+
+func test_a_carrier_handed_the_channel_after_the_break_does_not_pull_a_hangar_forward() -> void:
+	var h = _world("open_space")
+	var clock: Array[int] = [0]
+	var ch := SquadComms.new()
+	_break(ch)
+	ch.flush(DT)  # live in the inbox, the way the reinforcement carrier meets it
+	var ch2 := SquadComms.new()
+	_break(ch2)  # still in the outbox
+	var late := _comms_carrier(h, 0.0, ch)
+	var late_outbox := _comms_carrier(h, 120.0, ch2)
+	var early := _comms_carrier(h, 240.0, SquadComms.new())  # on the channel before the break
+	var run: Array = [[late, ch, _log(late, clock)], [late_outbox, ch2, _log(late_outbox, clock)], [early, early.get_node("Brain").comms, _log(early, clock)]]
+	for i in _ticks(3.3):
+		clock[0] = i
+		_tick_all(run)
+		if i == 30:
+			_break(run[2][1])
+	var first: Array = _door_ticks(run[0][2], PORT, Door.OPENING)
+	assert_false(first.is_empty(), "the late carrier launches on its own schedule")
+	assert_true(_near_tick(first[0], SHIPPED.first_launch_delay), "at first_launch_delay, not at once")
+	assert_true(_near_tick(_door_ticks(run[1][2], PORT, Door.OPENING)[0], SHIPPED.first_launch_delay), "a break still in the outbox is no history either")
+	assert_lte(_door_ticks(run[2][2], PORT, Door.OPENING)[0], 33, "control: the carrier on the channel before the break is pulled forward")
+
+
+func test_a_break_read_outside_screen_or_panic_pulls_nothing_forward_when_screen_begins() -> void:
+	var h = _world("open_space")
+	var clock: Array[int] = [0]
+	var run: Array = []
+	for slot in [0.0, 120.0]:
+		var ch := SquadComms.new()
+		var c := _comms_carrier(h, slot, ch)
+		c.get_node("Brain").enter_phase(CarrierBrain.Phase.CRUISE)
+		run.append([c, ch, _log(c, clock)])
+	var screen_at := 20
+	for i in _ticks(3.6):
+		clock[0] = i
+		_tick_all(run)
+		if i == 4:
+			_break(run[0][1])  # read in CRUISE (tick 5): dropped
+		if i == screen_at - 1:
+			for r in run:
+				(r[0].get_node("Brain") as CarrierBrain).enter_phase(CarrierBrain.Phase.SCREEN)
+		if i == screen_at + 30:
+			_break(run[1][1])  # control: read in SCREEN
+	var dropped: Array = _door_ticks(run[0][2], PORT, Door.OPENING)
+	assert_false(dropped.is_empty(), "the clock runs in SCREEN, so the port opens on its own schedule")
+	assert_gte(dropped[0], screen_at + _ticks(SHIPPED.first_launch_delay) - 3, "a break read in CRUISE is dropped: first_launch_delay after SCREEN began")
+	var pulled: Array = _door_ticks(run[1][2], PORT, Door.OPENING)
+	assert_lte(pulled[0], screen_at + 30 + 3, "control: the same break read in SCREEN pulls the port forward")

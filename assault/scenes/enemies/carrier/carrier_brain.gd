@@ -128,6 +128,7 @@ func tick(delta: float) -> void:
 			Phase.SCREEN, Phase.IDLE: _tick_screen(delta, target)
 			Phase.PANIC: _tick_panic(delta, target)
 	_tick_weapons(delta, target)
+	_read_comms()
 	_tick_hangars(delta, target)
 
 
@@ -616,6 +617,21 @@ func bind_hangars(hangars: CarrierHangars) -> void:
 
 func hangars() -> CarrierHangars:
 	return _hangars
+
+
+## Phase 14 t8, once per tick (only with a channel, so the hangars stay today's without one): the channel's `support_alive` is handed to the
+## hangars (a shorter period and bigger caps while the support lives), and the inbox is drained in every phase. A `FORMATION_BROKEN` read in
+## SCREEN or PANIC pulls the earliest-due hangar forward once; read anywhere else it is dropped, so it never fires when SCREEN begins. A carrier
+## handed its channel after the break reads no history (the `comms` setter's floor).
+func _read_comms() -> void:
+	if comms == null or _hangars == null:
+		return
+	_hangars.set_support(comms.support_alive)
+	var broken := inbox(SquadComms.Type.FORMATION_BROKEN)
+	if broken.is_empty() or assault or (phase != Phase.SCREEN and phase != Phase.PANIC):
+		return
+	if _hangars.pull_forward() != &"":
+		reacted(SquadComms.Type.FORMATION_BROKEN)
 
 
 ## The hangar schedule runs in Assault from the hull centre's first tick inside the view (latched), in Open Space while it fights (SCREEN or PANIC

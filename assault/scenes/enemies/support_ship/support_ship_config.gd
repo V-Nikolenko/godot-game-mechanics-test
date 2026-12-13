@@ -41,6 +41,9 @@ extends ShipConfig
 @export var ward_switch_margin: float = 1.3
 ## How long it drifts without a ward before it gives up on supporting (s).
 @export var no_ward_grace: float = 1.5
+## Open Space (Phase 14 t8): a ward the support switched to on an ALLY_DAMAGED / RETREAT message is held (no reselection) until one
+## repair lands on it or this many seconds pass (s). 0 = no hold.
+@export var damaged_ward_hold: float = 5.0
 
 @export_group("Repair")
 @export var beam_range: float = 380.0

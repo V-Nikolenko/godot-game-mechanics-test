@@ -107,6 +107,10 @@ extends ShipConfig
 @export var first_launch_delay: float = 3.0
 ## ... and the starboard hangar's this long after that (s): 7.0 s. In Assault each hangar launches once per life.
 @export var starboard_launch_delay: float = 4.0
+## Open Space (Phase 14 t8), while the encounter's support ship lives (`SquadComms.support_alive`): the launch period is multiplied by this ...
+@export var supported_launch_scale: float = 0.6
+## ... and both live caps rise by this many children.
+@export var supported_cap_bonus: int = 1
 ## A child leaves the hangar mouth with this committed outward boost (px/s, s).
 @export var launch_boost_speed: float = 300.0
 @export var launch_boost_seconds: float = 0.4

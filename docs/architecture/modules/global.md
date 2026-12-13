@@ -658,7 +658,7 @@ the default `PI/2`, and correct for any other value (see "Facing, one rule" belo
 `SquadComms` (`class_name SquadComms extends RefCounted`) is the **encounter's message channel**: one per `Encounter` (`Encounter.comms`, built in
 `Encounter._init`, cleared by `cleanup()`), handed to every member's brain (`EnemyBrain.comms`) by `EncounterDirector` before `add_child()` in
 `_spawn_instance()` and in `_adopt()`. It is null for a scene-placed enemy, in Assault, and when the director's test-only `comms_enabled` export is
-false. It sits **beside** `SquadController` (the same-family role board, unchanged). The Fighter reacts since t4 (`FighterBrain._read_comms()`, [fighter ENEMY.md](../../../assault/scenes/enemies/fighter/ENEMY.md) -> *Squad reactions*); the Swarm Drone, Razor Drone and Sniper since t5 and the Bomber, Mine Layer and Missile Corvette since t6 (their ENEMY.md → *Squad reactions*); the rest follow in t7+.
+false. It sits **beside** `SquadController` (the same-family role board, unchanged). The Fighter reacts since t4 (`FighterBrain._read_comms()`, [fighter ENEMY.md](../../../assault/scenes/enemies/fighter/ENEMY.md) -> *Squad reactions*); the Swarm Drone, Razor Drone and Sniper since t5, the Bomber, Mine Layer and Missile Corvette since t6 and the Support Ship and Carrier since t8 (their ENEMY.md → *Squad reactions*); the rest follow later.
 
 - **Messages are facts, never orders.** `enum Type { TARGET_MARKED, BEGIN_ATTACK, PLAYER_BOOSTING, ALLY_DAMAGED, ALLY_DESTROYED, RETREAT,
   REPOSITION, FORMATION_BROKEN }` (append-only) with `DEFAULT_TTL` 3.0 / 1.5 / 1.5 / 1.0 / 3.0 / 3.0 / 3.0 / 5.0 s. A `SquadComms.Message` holds `seq`,
@@ -682,8 +682,8 @@ false. It sits **beside** `SquadController` (the same-family role board, unchang
   `adopted = false`; position = centroid of the live combat members) and `support_alive`.
 - **Brain-side posts (t3)**, one line at the phase entry, each family answering `comms_kind()`: Sniper LOCK `TARGET_MARKED` (claims 2) / BREAK_CONTACT `REPOSITION`;
   Hacker TELEGRAPH `TARGET_MARKED` / BREAK_OFF `REPOSITION`; Swarm WINDUP (LEAD or solo), Fighter RUN_IN (LEAD or solo), Bomber RUN, Missile Corvette TELEGRAPH, Ram
-  WIND_UP and Razor WINDUP `BEGIN_ATTACK`; Mine Layer BREAK_OFF `REPOSITION`; Heavy Gunship EMERGENCY and Carrier PANIC `RETREAT`. Gatling and Support Ship answer a kind
-  and post nothing; the Twin-Laser, Tender, bosses, turrets and the Salvage Drone post nothing this phase.
+  WIND_UP and Razor WINDUP `BEGIN_ATTACK`; Mine Layer BREAK_OFF `REPOSITION`; Heavy Gunship EMERGENCY and Carrier PANIC `RETREAT`. Gatling answers a kind
+  and posts nothing; the Twin-Laser, Tender, bosses, turrets and the Salvage Drone post nothing this phase.
 - Single writer of motion stays: the channel never writes `velocity` / `rotation` or calls `move_and_slide()`. Gates `tests/unit/test_squad_comms.gd`,
   `tests/integration/test_squad_comms_routing.gd`, `tests/integration/test_squad_comms_sensing.gd`.
 
