@@ -67,6 +67,12 @@ const WINDOW_MIN := 1.0
 const WINDOW_MAX := 2.0
 ## An attack pending on the lane waits at most this long, then goes anyway (s).
 const LANE_WAIT_MAX := 2.0
+## Phase 14 t5 (plan cmug256ua004pm52wdvir9jd0 §2.5), Open Space: for this long after the player's boost ends, a player who has
+## turned back against the boost is struck from behind: a pending attack starts only with its stop point inside `REAR_SECTOR_DEG`
+## of the player's rear (-velocity). Read from velocity (a movement event), never the player's facing (s / deg / px/s).
+const RAZOR_BLIND_WINDOW := 4.0
+const REAR_SECTOR_DEG := 60.0
+const TURN_BACK_MIN_SPEED := 60.0
 ## The lane check's inner margin at each end (deg): the hold tolerance plus prediction error. The
 ## lunge runs 28 ticks rather than 27 from float accumulation; this margin absorbs that — do not
 ## tighten it (task review round 2).
@@ -402,6 +408,8 @@ func _try_start_attack(target: TargetInfo) -> bool:
 					break
 		if not ok and _pending_wait < LANE_WAIT_MAX:
 			return false
+	elif _waits_for_rear_sector(stop, target):
+		return false
 	var choice := _pending
 	_pending = &""
 	_reverse_barred = false
@@ -411,6 +419,21 @@ func _try_start_attack(target: TargetInfo) -> bool:
 	else:
 		enter_phase(Phase.WINDUP)
 	return true
+
+
+## Phase 14 t5, Open Space: true while a turned-back player (see `RAZOR_BLIND_WINDOW`) has the stop point outside its rear sector, so
+## the attack waits like the Assault lane wait. Reads channel state, never the inbox; false without a channel, with the boost
+## still on, past the window, or with the player slow or still going the boost's way.
+func _waits_for_rear_sector(stop: Vector2, target: TargetInfo) -> bool:
+	if comms == null or comms.player_boosting or not target.has_target:
+		return false
+	if comms.time - comms.boost_ended_at >= RAZOR_BLIND_WINDOW - SquadComms.TTL_EPSILON:
+		return false
+	if target.velocity.length() < TURN_BACK_MIN_SPEED or target.velocity.dot(comms.boost_direction) >= 0.0:
+		return false
+	var rear := -target.velocity.normalized()
+	var off := stop - target.position
+	return off.length_squared() > 0.0 and absf(rear.angle_to(off)) > deg_to_rad(REAR_SECTOR_DEG)
 
 
 # ── FEINT ────────────────────────────────────────────────────────────────────────────────────────

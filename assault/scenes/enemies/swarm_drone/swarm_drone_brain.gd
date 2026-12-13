@@ -94,6 +94,10 @@ const HEADING_MIN_SPEED := 20.0
 const EXIT_OVERSHOOT := 64.0
 ## Slack on the WINDUP budget gate (s) — a few physics ticks of rounding on each phase.
 const ATTACK_GATE_MARGIN := 0.15
+## Phase 14 t5 (plan cmug256ua004pm52wdvir9jd0 §2.5): for this long after a `PLAYER_BOOSTING` message (channel time) an APPROACH
+## drone centres its corkscrew on where the player will be `SWARM_BOOST_LEAD` seconds from now, not where it is (s).
+const BOOST_REACT_SECONDS := 3.0
+const SWARM_BOOST_LEAD := 0.6
 
 @export_group("Movement")
 @export var max_speed: float = 220.0
@@ -159,6 +163,8 @@ var lead_time: float = 0.0
 var burst_count: int = 0
 ## The corkscrew phase (rad). Drawn from `rng` in `_ready()`, advanced every APPROACH tick.
 var cork_phase: float = 0.0
+## The point APPROACH centred its corkscrew on this tick: `target.position`, or the boost-window lead (Phase 14 t5). Read by tests.
+var approach_aim: Vector2 = Vector2.ZERO
 ## Built on the first tick (see the header). Null before it.
 var budget: EngagementBudget
 
@@ -179,6 +185,11 @@ var _pass_role: int = -1
 ## True once this FLANK has answered the currently open attack window; cleared whenever the window
 ## reads closed, so each window is answered once (the lead's second-pass burst re-opens nothing).
 var _answered_window: bool = false
+## The channel time a `PLAYER_BOOSTING` message was posted at, or -INF. The window is about the player's boost, not the drone's
+## phase, so it is recorded from a message read in any phase.
+var _boost_posted_at: float = -INF
+## True once this window has been counted on the channel (`note_reaction`), so a window counts once per drone.
+var _boost_noted: bool = false
 
 
 func _ready() -> void:
@@ -194,6 +205,7 @@ func tick(delta: float) -> void:
 		_start()
 	var target := TargetInfo.player(get_tree())
 	var squad := _squad()
+	_read_comms()
 	if target.has_target:
 		_last_target_pos = target.position
 		if squad != null:
@@ -219,6 +231,18 @@ func tick(delta: float) -> void:
 
 func comms_kind() -> StringName:
 	return &"swarm"
+
+
+## Drains the inbox once per tick, in every phase (plan §2.5): the newest `PLAYER_BOOSTING` starts (or restarts) the lead window.
+func _read_comms() -> void:
+	for msg: SquadComms.Message in inbox(SquadComms.Type.PLAYER_BOOSTING):
+		_boost_posted_at = msg.posted_at
+		_boost_noted = false
+
+
+## True while the boost window is open: `BOOST_REACT_SECONDS` of channel time after the message was posted.
+func _boost_window_open() -> bool:
+	return comms != null and comms.time - _boost_posted_at < BOOST_REACT_SECONDS - SquadComms.TTL_EPSILON
 
 
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
@@ -303,8 +327,14 @@ func _tick_approach(delta: float, target: TargetInfo) -> void:
 	if pos.distance_to(target.position) <= rear_orbit_radius + APPROACH_EXIT_MARGIN:
 		enter_phase(Phase.CLOSE_IN if _role() == SquadController.Role.LEAD else Phase.FORM)
 		return
+	approach_aim = target.position
+	if _boost_window_open():
+		approach_aim = target.predicted_position(SWARM_BOOST_LEAD)
+		if not _boost_noted:
+			_boost_noted = true
+			comms.note_reaction(SquadComms.Type.PLAYER_BOOSTING, get_instance_id())
 	mover.request_velocity(Steering.corkscrew(
-		pos, target.position - pos, max_speed, corkscrew_amplitude, cork_phase))
+		pos, approach_aim - pos, max_speed, corkscrew_amplitude, cork_phase))
 	cork_phase = fposmod(cork_phase + TAU * corkscrew_frequency * delta, TAU)
 	_apply_nudge(target)
 

@@ -1409,3 +1409,183 @@ func test_the_handover_from_noticing_to_combat_never_snaps() -> void:
 			left_noticing = true
 			break
 	assert_true(left_noticing, "sanity: leaves NOTICING within the window")
+
+
+# ── Phase 14 t5: the swarm aims where a boosting player is going ─────────────────────────────────────────────────────
+# (docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.5). Open Space only: Assault has no channel. A message posted between
+# two ticks is read on the tick after the next flush; the channel is flushed at the end of every tick, as
+# `Encounter.tick()` does. The player is a pure prediction input unless a row integrates it (`_p14_step`).
+
+const _T14 := SquadComms.Type
+const _BOOST := 450.0
+
+
+## Drones (hand-ticked) round a player at the origin moving `_BOOST` px/s along +x; [param with_channel] false = `comms` null.
+func _p14_world(positions: Array, with_channel: bool, seeds: Array = []) -> Dictionary:
+	var h := _harness("open_space")
+	h.player.global_position = Vector2.ZERO
+	h.player.velocity = Vector2(_BOOST, 0.0)
+	var ch: SquadComms = SquadComms.new() if with_channel else null
+	var drones: Array[SwarmDrone] = []
+	for i in positions.size():
+		var d := _spawn(h, positions[i], func(c: SwarmDroneConfig) -> void: _budget_rule(c), int(seeds[i]) if i < seeds.size() else SEED + i)
+		_brain(d).comms = ch
+		drones.append(d)
+	var sender := Node.new()
+	add_child_autofree(sender)
+	return {"h": h, "ch": ch, "drones": drones, "sender": sender}
+
+
+## One tick of every drone, the flush, then the player moves by its velocity (`integrate` false holds it still).
+func _p14_step(w: Dictionary, integrate: bool = true) -> void:
+	for d: SwarmDrone in w["drones"]:
+		_tick(d)
+	if w["ch"] != null:
+		(w["ch"] as SquadComms).flush(DT)
+	if integrate:
+		var p: CharacterBody2D = w["h"].player
+		p.global_position += p.velocity * DT
+
+
+func _p14_boost_message(w: Dictionary) -> void:
+	(w["ch"] as SquadComms).post(_T14.PLAYER_BOOSTING, w["sender"], &"encounter", Vector2.ZERO, Vector2.RIGHT)
+
+
+func _p14_expected(w: Dictionary) -> Vector2:
+	var p: CharacterBody2D = w["h"].player
+	return p.global_position + p.velocity * SwarmDroneBrain.SWARM_BOOST_LEAD
+
+
+func test_a_boost_message_makes_approach_aim_at_the_predicted_point_for_three_seconds() -> void:
+	var w := _p14_world([Vector2(0.0, 1500.0)], true)
+	var d: SwarmDrone = w["drones"][0]
+	_p14_boost_message(w)
+	_p14_step(w)  # posted; delivered by this tick's flush
+	var led := 0
+	for _i in int(2.9 / DT):
+		var expect := _p14_expected(w)
+		_p14_step(w)
+		assert_eq(_brain(d).phase, P.APPROACH, "sanity: far away, still approaching")
+		assert_almost_eq(_brain(d).approach_aim, expect, Vector2(0.001, 0.001))
+		led += 1
+	assert_gt(led, 150, "sanity: a long window was checked")
+	assert_eq((w["ch"] as SquadComms).reactions(_T14.PLAYER_BOOSTING), 1, "counted once for the drone")
+
+
+func test_the_control_without_a_channel_aims_at_the_player() -> void:
+	var w := _p14_world([Vector2(0.0, 1500.0)], false)
+	var d: SwarmDrone = w["drones"][0]
+	for _i in 60:
+		var pos: Vector2 = w["h"].player.global_position
+		_p14_step(w)
+		assert_eq(_brain(d).approach_aim, pos, "control: the aim is the player's position")
+
+
+## The boundary is channel time since the message was posted: 2.99 s is still led, 3.0 s is not.
+func test_the_boost_window_ends_at_three_seconds() -> void:
+	var w := _p14_world([Vector2(0.0, 1500.0)], true)
+	var ch: SquadComms = w["ch"]
+	var d: SwarmDrone = w["drones"][0]
+	_p14_boost_message(w)
+	_p14_step(w, false)
+	_p14_step(w, false)  # read here
+	ch.flush(2.99 - ch.time)
+	var pos: Vector2 = w["h"].player.global_position
+	_tick(d)
+	assert_almost_eq(_brain(d).approach_aim, pos + Vector2(_BOOST, 0.0) * 0.6, Vector2(0.001, 0.001), "2.99 s: still led")
+	ch.flush(3.0 - ch.time)
+	_tick(d)
+	assert_eq(_brain(d).approach_aim, pos, "3.0 s: the window is over")
+
+
+## The swarm as a whole ends up further along the boost than the control's, because it leads the player.
+func test_a_swarm_that_leads_gets_further_along_the_boost_than_one_that_does_not() -> void:
+	var start := [Vector2(240.0, 500.0), Vector2(300.0, 520.0), Vector2(360.0, 540.0)]
+	var centroids: Array[float] = []
+	for with_channel in [false, true]:
+		var w := _p14_world(start, with_channel)
+		if with_channel:
+			_p14_boost_message(w)
+		for _i in int(1.0 / DT):
+			_p14_step(w)
+		var sum := 0.0
+		for d: SwarmDrone in w["drones"]:
+			assert_eq(_brain(d).phase, P.APPROACH, "sanity: still approaching")
+			sum += d.global_position.x
+		centroids.append(sum / start.size())
+		w["h"].root.free()  # the next world must be the only player the drones can find
+	prints("t5 swarm centroid x after 1 s: control %.1f, led %.1f, boost %.0f px/s" % [centroids[0], centroids[1], _BOOST])
+	assert_gte(centroids[1] - centroids[0], 0.2 * SwarmDroneBrain.SWARM_BOOST_LEAD * _BOOST, "the led swarm is clearly further along the boost")
+
+
+## The drain rule: the window comes from a message read in any phase. A drone that read it in CLOSE_IN and drops to APPROACH
+## one second later leads for the rest of the window.
+func test_a_drone_that_read_the_boost_in_close_in_leads_when_it_drops_to_approach() -> void:
+	var w := _p14_world([Vector2(0.0, 340.0)], true)
+	var d: SwarmDrone = w["drones"][0]
+	_p14_boost_message(w)
+	_p14_step(w, false)
+	_p14_step(w, false)
+	assert_eq(_brain(d).phase, P.CLOSE_IN, "sanity: it read the message in CLOSE_IN")
+	for _i in 58:
+		_p14_step(w, false)
+	_brain(d).enter_phase(P.APPROACH)
+	w["h"].player.global_position = Vector2(0.0, -2000.0)  # far enough that it stays in APPROACH
+	var led := 0
+	for _i in int(1.8 / DT):
+		var expect := _p14_expected(w)
+		_p14_step(w, false)
+		assert_eq(_brain(d).phase, P.APPROACH)
+		assert_almost_eq(_brain(d).approach_aim, expect, Vector2(0.001, 0.001))
+		led += 1
+	assert_gt(led, 100)
+	var ch: SquadComms = w["ch"]
+	ch.flush(3.0 - ch.time)
+	_tick(d)
+	assert_eq(_brain(d).approach_aim, w["h"].player.global_position, "and stops at 3.0 s")
+
+
+## Only APPROACH reacts: a squad's FORM members (and a LEAD in CLOSE_IN) fly exactly as they do with no message.
+func test_form_and_close_in_are_unchanged_by_the_boost_message() -> void:
+	var finals: Array = []
+	for with_message in [false, true]:
+		var h := _harness("open_space")
+		h.player.global_position = MID
+		h.player.velocity = Vector2(_BOOST, 0.0)
+		var drones := _squad_of(h, _row_of_five(MID), _frozen)
+		var ch := SquadComms.new()
+		for d in drones:
+			_brain(d).comms = ch
+		var sender := Node.new()
+		add_child_autofree(sender)
+		if with_message:
+			ch.post(_T14.PLAYER_BOOSTING, sender, &"encounter", MID, Vector2.RIGHT)
+		var seen := {}
+		for _i in 90:
+			_tick_all(drones)
+			ch.flush(DT)
+			for d in drones:
+				seen[_brain(d).phase] = true
+		assert_true(seen.has(P.FORM) and seen.has(P.CLOSE_IN), "sanity: FORM and CLOSE_IN were flown")
+		var pos: Array[Vector2] = []
+		for d in drones:
+			pos.append(d.global_position)
+		finals.append(pos)
+		h.root.free()
+	assert_eq(finals[0], finals[1], "every position matches the run without the message")
+
+
+## Differential: with no other member a quiet channel changes nothing a drone does, from APPROACH through a whole pass.
+func test_a_quiet_channel_leaves_the_swarm_drone_bit_identical() -> void:
+	var traces: Array[int] = []
+	for with_channel in [false, true]:
+		var w := _p14_world([Vector2(0.0, 900.0)], with_channel)
+		var d: SwarmDrone = w["drones"][0]
+		var trace := PackedStringArray()
+		for _i in 600:
+			_p14_step(w, false)
+			trace.append("%d %s" % [_brain(d).phase, d.global_position])
+		traces.append("\n".join(trace).hash())
+		assert_gt(_brain(d).burst_count, 0, "sanity: it ran a pass")
+		w["h"].root.free()
+	assert_eq(traces[0], traces[1])

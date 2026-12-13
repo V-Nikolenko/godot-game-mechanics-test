@@ -173,6 +173,7 @@ func tick(delta: float) -> void:
 		_start()
 	_phase_time += delta
 	_sense(delta)
+	_read_comms()
 	if budget.update(delta) and not _budget_seen:
 		_budget_seen = true
 		_request_disengage()
@@ -196,6 +197,36 @@ func tick(delta: float) -> void:
 
 func comms_kind() -> StringName:
 	return &"sniper"
+
+
+## Drains the inbox once per tick, in every phase (Phase 14 t5, plan cmug256ua004pm52wdvir9jd0 §2.5). A swarm `BEGIN_ATTACK` read in
+## RELOCATE at a legal spot (inside the range band, line of sight clear) stops the sniper there and hands over to SETTLE now, so it
+## shoots while the drones commit; SETTLE still brakes to `settle_epsilon` before AIM. Read in any other phase it is consumed and
+## dropped, so a message posted earlier and still live never fires at RELOCATE's entry.
+func _read_comms() -> void:
+	var seen_swarm := false
+	for msg: SquadComms.Message in inbox(SquadComms.Type.BEGIN_ATTACK):
+		if msg.kind == &"swarm":
+			seen_swarm = true
+	if not seen_swarm or phase != Phase.RELOCATE or not react_ready(SquadComms.Type.BEGIN_ATTACK):
+		return
+	if not _at_legal_spot():
+		return
+	reacted(SquadComms.Type.BEGIN_ATTACK)
+	target_point = actor.global_position
+	arrived = true
+	enter_phase(Phase.SETTLE)
+
+
+## The current spot passes the firing-point checks: inside the range band round the player (plus the arrival radius the
+## sniper stops short by) and a clear line to it.
+func _at_legal_spot() -> bool:
+	if not _target.has_target:
+		return false
+	var slack := _range_jitter() + config.arrive_radius
+	if absf(actor.global_position.distance_to(_target.position) - _preferred_range()) > slack:
+		return false
+	return can_see_player()
 
 
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
