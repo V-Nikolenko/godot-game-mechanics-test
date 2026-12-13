@@ -190,6 +190,23 @@ var idle_phase_offset: float = 0.0
 ## `member_index × TAU / member_count` spacing (same idea as the Swarm's `MAX_PHASE_OFFSET`).
 const MAX_IDLE_PHASE_OFFSET := 0.35
 
+# ── Squad reactions (Phase 14 t4; docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.4) ──────────────
+## The lead a reaction flies a pass with (s), applied WITHOUT the distance clamp: every comms-off latch already sits at `LEAD_MAX`
+## (a fighter at its station is past the 240 px where the clamp reaches it), so a reaction lead equal to `LEAD_MAX` would be a no-op.
+const REACTION_LEAD := 1.2
+## The safety bound (s): an unspent reaction is dropped this long after its last landed write. Empirical: the §42 calibration
+## (DECISIONS.md, Phase 14 t4) measured the boost -> next counting latch interval; this is `max(24.0, ceil(measured max + 2 s))`.
+const REACTION_HOLD := 24.0
+## A mark, bomber or corvette message is answered only within this of the fighter (px).
+const MARK_RESPONSE_RANGE := 1800.0
+## A corvette salvo makes the next RUN_IN entry wait until this long after the message (s).
+const CORVETTE_FOLLOW_DELAY := 1.0
+## Reaction precedence per field: a write to a set field lands only from a strictly higher one (granted mark > corvette > bomber side > boost).
+const PREC_BOOST := 1
+const PREC_BOMBER := 2
+const PREC_CORVETTE := 3
+const PREC_MARK := 4
+
 var phase: Phase = Phase.APPROACH
 ## Built on the first tick. Null before it.
 var budget: EngagementBudget
@@ -227,6 +244,45 @@ var _next_solo_kind: int = -1
 var _frontal_sigma: float = 0.0
 var _regroup_pending: bool = false
 var _loiter_time: float = -1.0
+
+# Squad reactions (Phase 14 t4): ONE slot, written by `_read_comms()`, consulted by `_kind_for()` and `_derive_pass()`, spent at the
+# RUN_IN latch it shaped. Every field is empty at -1 / 0 / -INF.
+## Test seam (like `forced_pass_kind`, written only by tests): the safety bound `REACTION_HOLD`.
+var reaction_hold: float = REACTION_HOLD
+var _reaction_kind: int = -1
+## -1 / +1 (FLANK_LEFT / FLANK_RIGHT) when `_reaction_kind` is a flank, else 0.
+var _reaction_side: float = 0.0
+var _reaction_lead: float = -1.0
+var _reaction_sigma: float = 0.0
+var _reaction_type: int = -1
+## Channel time of the last landed write (the bound's clock).
+var _reaction_read_at: float = -INF
+## A corvette salvo: no RUN_IN entry from APPROACH / REPOSITION before this channel time.
+var _reaction_hold_until: float = -INF
+var _prec_kind: int = 0
+var _prec_lead: int = 0
+var _prec_sigma: int = 0
+var _prec_hold: int = 0
+## True when the last `_derive_pass()` used any slot field; the RUN_IN latch then spends the slot.
+var _pass_from_reaction: bool = false
+## Recorded on the tick a solo's REPOSITION arrives and the loiter starts: whether the slot shaped S then. While `_loiter_time >= 0` the
+## slot is frozen when true and ignored altogether when false.
+var _loiter_uses_slot: bool = false
+## A solo that reached its S while a corvette hold ran waits there (holding the station) until it ends.
+var _reaction_waiting: bool = false
+## The solo reaction flank flies the outer lane; written by `_kind_for()`, read by `_derive_pass()`.
+var _slot_lane_outer: bool = false
+## The mark claim in flight (requested on one tick, read on a later one), and live marks read in combat but not yet in range.
+var _claim_msg: SquadComms.Message = null
+var _marks: Array = []
+## Set by `_begin_breach_pass()`, read by the next `_enter_run_in()`.
+var _breach_pending: bool = false
+## Test probes: what the last spend recorded, and what the last latch was.
+var reaction_flown_kind: int = -1
+var reaction_flown_lead: float = -1.0
+var reactions_flown: int = 0
+var latch_was_breach: bool = false
+var latch_skipped_slot: bool = false
 
 # Squad state.
 ## ≥ 0 while a FLANK / REAR holds at S waiting for the LEAD's window (s held).
@@ -329,6 +385,8 @@ func _ready() -> void:
 func tick(delta: float) -> void:
 	if not _started:
 		_start()
+	if comms != null:
+		_read_comms()
 	_phase_time += delta
 	_since_burst += delta
 	var target := TargetInfo.player(get_tree())
@@ -374,11 +432,13 @@ func enter_phase(p: Phase) -> void:
 		_release_cover()  # every exit from COVER, in one place (epic review N3)
 	phase = p
 	_phase_time = 0.0
+	_reaction_waiting = false
 	match p:
 		Phase.APPROACH, Phase.REPOSITION:
 			_deadline = config.reposition_max
 			_deadline_from_plan = false
 			_loiter_time = -1.0
+			_loiter_uses_slot = false
 			_hold_time = -1.0
 			if p == Phase.REPOSITION and not _path_pts.is_empty():
 				_set_deadline_from_path()
@@ -532,6 +592,7 @@ func _enter_calm() -> void:
 	_leg_b_open = false
 	_regroup_pending = false
 	_loiter_time = -1.0
+	_loiter_uses_slot = false
 	_hold_time = -1.0
 	_stagger_left = -1.0
 	_wait_time = 0.0
@@ -594,7 +655,14 @@ func _derive_pass(target: TargetInfo) -> void:
 	if _latched or not target.has_target:
 		return
 	var pos := actor.global_position
-	_lead = Steering.clamped_lead_time(pos.distance_to(target.position), config.max_speed, LEAD_MIN, LEAD_MAX)
+	_pass_from_reaction = false
+	_slot_lane_outer = false
+	var use_slot := not _slot_ignored()
+	if use_slot and _reaction_lead >= 0.0:
+		_lead = _reaction_lead
+		_pass_from_reaction = true
+	else:
+		_lead = Steering.clamped_lead_time(pos.distance_to(target.position), config.max_speed, LEAD_MIN, LEAD_MAX)
 	var anchor := target.predicted_position(_lead)
 	var h := heading_ref(target)
 	var right := h.rotated(PI / 2.0)
@@ -609,11 +677,13 @@ func _derive_pass(target: TargetInfo) -> void:
 	match kind:
 		PassKind.FLANK_LEFT:
 			b = h.rotated(-PI / 2.0)
-			l = h * config.pass_offset
+			l = h * (config.pass_offset + (2.0 * config.flank_lane_gap if _slot_lane_outer else 0.0))
 		PassKind.FLANK_RIGHT:
 			b = right
 			var lane := config.pass_offset
-			if _role_shaped():
+			if _slot_lane_outer:
+				lane += 2.0 * config.flank_lane_gap  # a solo's reaction flank: the index-0 REAR lane, clear of a squad flank's
+			elif _role_shaped():
 				lane += config.flank_lane_gap
 			l = h * lane
 		PassKind.REAR:
@@ -635,6 +705,9 @@ func _derive_pass(target: TargetInfo) -> void:
 			if _frontal_sigma == 0.0:
 				_frontal_sigma = -1.0 if right.dot(pos - anchor) < 0.0 else 1.0
 			side = _frontal_sigma
+			if use_slot and _reaction_sigma != 0.0:
+				side = _reaction_sigma  # a bomber's far side, for this one pass
+				_pass_from_reaction = true
 			l = right * side * config.pass_offset
 	var rect := _corridor()
 	if rect.has_area():
@@ -664,6 +737,12 @@ func _derive_pass(target: TargetInfo) -> void:
 func _kind_for(right: Vector2, offset: Vector2) -> int:
 	if forced_pass_kind >= 0:
 		return forced_pass_kind
+	if _reaction_kind >= 0 and not _slot_ignored():
+		if _slot_kind_legal(_reaction_kind):
+			_pass_from_reaction = true
+			_slot_lane_outer = not _in_squad()
+			return _reaction_kind
+		_drop_slot_kind()  # the role changed since the read, or the mate's side is now the slot's: the role pass, the lead kept
 	if _in_squad():
 		match _role():
 			SquadController.Role.FLANK_LEFT: return PassKind.FLANK_LEFT
@@ -673,6 +752,276 @@ func _kind_for(right: Vector2, offset: Vector2) -> int:
 	if _next_solo_kind >= 0:
 		return _next_solo_kind
 	return PassKind.FLANK_LEFT if right.dot(offset) < 0.0 else PassKind.FLANK_RIGHT
+
+
+# ── Squad reactions (Phase 14 t4; plan §2.4) ─────────────────────────────────────────────────────
+
+## True while the slot is out of play: a loiter that began with the slot unused ignores it altogether.
+func _slot_ignored() -> bool:
+	return _loiter_time >= 0.0 and not _loiter_uses_slot
+
+
+## True while the slot is frozen: a loiter that began with the slot shaping S. Nothing lands on it, no claim is made, the bound waits.
+func _slot_frozen() -> bool:
+	return _loiter_time >= 0.0 and _loiter_uses_slot
+
+
+func _reaction_set() -> bool:
+	return _reaction_kind >= 0 or _reaction_lead >= 0.0 or _reaction_sigma != 0.0 or _reaction_hold_until > -INF
+
+
+## A corvette salvo's hold: no RUN_IN entry from APPROACH / REPOSITION / a loiter until it has run out. Never with the slot out of play.
+func _reaction_holds() -> bool:
+	return comms != null and _reaction_hold_until > comms.time and not _slot_ignored()
+
+
+## A solo that has reached S while the hold runs holds the station there (the loiter's request) until it ends, then runs.
+## True while it keeps the tick. A breach on the deadline ignores the hold.
+func _wait_for_reaction(target: TargetInfo) -> bool:
+	if not _reaction_holds():
+		return false
+	_reaction_waiting = true
+	return _keep_waiting(target)
+
+
+func _keep_waiting(target: TargetInfo) -> bool:
+	if _phase_time >= _deadline:
+		_begin_breach_pass(target)
+		return true
+	if _reaction_holds():
+		_hold_station(target)
+		return true
+	enter_phase(Phase.RUN_IN)
+	return true
+
+
+## May [param kind] (a flank) come out of the slot for this fighter now? A solo may; a squad FLANK / REAR never; a squad LEAD only into the
+## flank opposite its one live flank mate (two flank mates: never; none: like a solo).
+func _slot_kind_legal(kind: int) -> bool:
+	if kind != PassKind.FLANK_LEFT and kind != PassKind.FLANK_RIGHT:
+		return false
+	if not _in_squad():
+		return true
+	if _role() != SquadController.Role.LEAD:
+		return false
+	var sides := _flank_sides()
+	if sides.size() >= 2:
+		return false
+	if sides.size() == 1:
+		return (-1 if kind == PassKind.FLANK_LEFT else 1) == -sides[0]
+	return true
+
+
+## The sides (-1 = FLANK_LEFT, +1 = FLANK_RIGHT) of the squad's live flank members other than this fighter.
+func _flank_sides() -> Array[int]:
+	var out: Array[int] = []
+	var squad := _squad()
+	if squad == null:
+		return out
+	for m in squad.members():
+		if m == actor:
+			continue
+		match squad.role_of(m):
+			SquadController.Role.FLANK_LEFT: out.append(-1)
+			SquadController.Role.FLANK_RIGHT: out.append(1)
+	return out
+
+
+func _drop_slot_kind() -> void:
+	if OS.is_stdout_verbose():
+		print("[fighter] reaction kind %d dropped: the role pass instead" % _reaction_kind)
+	_reaction_kind = -1
+	_reaction_side = 0.0
+	_prec_kind = 0
+
+
+## Writes the fields of one reaction, field by field: a write to an empty field lands, to a set one only from a strictly higher precedence.
+## [param kind] -1, [param lead] false, [param sigma] 0 and [param hold_until] -INF write nothing. True when any field landed (which
+## restarts the bound's clock). Nothing lands on a frozen slot.
+func _write_slot(type: int, prec: int, kind: int, side: float, lead: bool, sigma: float, hold_until: float) -> bool:
+	if comms == null or _slot_frozen():
+		return false
+	var landed := false
+	if kind >= 0 and (_reaction_kind < 0 or prec > _prec_kind):
+		_reaction_kind = kind
+		_reaction_side = side
+		_prec_kind = prec
+		landed = true
+	if lead and (_reaction_lead < 0.0 or prec > _prec_lead):
+		_reaction_lead = REACTION_LEAD
+		_prec_lead = prec
+		landed = true
+	if sigma != 0.0 and (_reaction_sigma == 0.0 or prec > _prec_sigma):
+		_reaction_sigma = sigma
+		_prec_sigma = prec
+		landed = true
+	if hold_until > -INF and (_reaction_hold_until == -INF or prec > _prec_hold):
+		_reaction_hold_until = hold_until
+		_prec_hold = prec
+		landed = true
+	if landed:
+		_reaction_type = type
+		_reaction_read_at = comms.time
+	return landed
+
+
+func _clear_reaction() -> void:
+	_reaction_kind = -1
+	_reaction_side = 0.0
+	_reaction_lead = -1.0
+	_reaction_sigma = 0.0
+	_reaction_type = -1
+	_reaction_read_at = -INF
+	_reaction_hold_until = -INF
+	_prec_kind = 0
+	_prec_lead = 0
+	_prec_sigma = 0
+	_prec_hold = 0
+
+
+## The RUN_IN latch that a reaction shaped uses it up: the pass is frozen from here to EXTEND's end, so it is flown as shaped.
+func _spend_reaction() -> void:
+	reaction_flown_kind = pass_kind
+	reaction_flown_lead = _lead
+	reactions_flown += 1
+	_pass_from_reaction = false
+	_clear_reaction()
+
+
+func _in_combat_phase() -> bool:
+	return phase == Phase.APPROACH or phase == Phase.RUN_IN or phase == Phase.EXTEND or phase == Phase.TURN \
+			or phase == Phase.REPOSITION or phase == Phase.COVER
+
+
+## Once per brain tick, at its start, in every phase: clears the slot when the fight is really over, drains the inbox, and acts only on
+## what it reads in a combat phase (the rest is consumed and dropped). A SEARCHING interlude keeps the slot. Needs `comms`.
+func _read_comms() -> void:
+	var frozen := _slot_frozen()
+	if not frozen and _reaction_set():
+		if anchor_idle != null:
+			var lc := anchor_idle.lifecycle()
+			if lc == AnchorIdle.Lifecycle.IDLE or lc == AnchorIdle.Lifecycle.RETURNING or lc == AnchorIdle.Lifecycle.LEASHED:
+				_clear_reaction()
+		if comms.time - _reaction_read_at >= reaction_hold - SquadComms.TTL_EPSILON:
+			_clear_reaction()  # the safety bound
+	var acts := _in_combat_phase()
+	var id := get_instance_id()
+	var target: TargetInfo = null
+	# A claim read on the tick after it was requested.
+	if _claim_msg != null:
+		var result := comms.claim_result(_claim_msg, id)
+		if result != SquadComms.CLAIM_PENDING:
+			_claim_msg = null
+			if acts and not frozen and result != SquadComms.CLAIM_NONE:
+				_land_mark_grant(result)
+	var marks := inbox(SquadComms.Type.TARGET_MARKED)
+	var boosts := inbox(SquadComms.Type.PLAYER_BOOSTING)
+	var attacks := inbox(SquadComms.Type.BEGIN_ATTACK)
+	var relocations := inbox(SquadComms.Type.REPOSITION)
+	if not acts or frozen:
+		_marks.clear()
+		return
+	for m: SquadComms.Message in relocations:
+		comms.refresh(m.sender_id, SquadComms.Type.TARGET_MARKED)  # "flank while the sniper relocates": the mark stays claimable
+	_marks.append_array(marks)
+	if not _marks.is_empty():
+		_answer_marks()
+	if not boosts.is_empty() and react_ready(SquadComms.Type.PLAYER_BOOSTING):
+		var kind := -1
+		var side := 0.0
+		if _in_squad() and _role() == SquadController.Role.LEAD:
+			var sides := _flank_sides()
+			if sides.size() == 1:
+				side = -float(sides[0])
+				kind = PassKind.FLANK_LEFT if side < 0.0 else PassKind.FLANK_RIGHT
+		if _write_slot(SquadComms.Type.PLAYER_BOOSTING, PREC_BOOST, kind, side, true, 0.0, -INF):
+			reacted(SquadComms.Type.PLAYER_BOOSTING)
+	for m: SquadComms.Message in attacks:
+		if (m.kind == &"bomber" or m.kind == &"corvette") and react_ready(SquadComms.Type.BEGIN_ATTACK) \
+				and actor.global_position.distance_to(m.position) <= MARK_RESPONSE_RANGE:
+			if target == null:
+				target = TargetInfo.player(get_tree())
+			if m.kind == &"bomber":
+				_react_to_bomber(m, target)
+			else:
+				_react_to_corvette(m)
+
+
+## Claims a live mark in range (a request: resolved at the channel's flush, read next tick). Marks out of range stay while they live.
+func _answer_marks() -> void:
+	var target := TargetInfo.player(get_tree())
+	var kept: Array = []
+	for m: SquadComms.Message in _marks:
+		if not m.live:
+			continue
+		if m.claims != 2 or _claim_msg != null or not react_ready(SquadComms.Type.TARGET_MARKED):
+			continue
+		if actor.global_position.distance_to(m.position) > MARK_RESPONSE_RANGE:
+			kept.append(m)
+			continue
+		var side := 0
+		var required := true
+		if _in_squad():
+			var role := _role()
+			if role == SquadController.Role.FLANK_LEFT:
+				side = -1
+			elif role == SquadController.Role.FLANK_RIGHT:
+				side = 1
+			elif role == SquadController.Role.LEAD:
+				var sides := _flank_sides()
+				if sides.size() == 1:
+					side = -sides[0]
+				elif sides.is_empty():
+					required = false
+		else:
+			required = false
+		if required and side == 0:
+			continue  # a REAR, or a LEAD with both flanks manned: never claims
+		if side == 0:
+			side = _mark_line_side(m, target)
+		comms.claim(m, get_instance_id(), side, required)
+		_claim_msg = m
+		reacted(SquadComms.Type.TARGET_MARKED)
+	_marks = kept
+
+
+## The side of the marker's line (the sniper -> aim point direction through the mark) this fighter is on, as -1 / +1 against that direction
+## (the player's heading with no line).
+func _mark_line_side(m: SquadComms.Message, target: TargetInfo) -> int:
+	var along := m.direction
+	if along == Vector2.ZERO:
+		along = heading_ref(target)
+	var rel := actor.global_position - m.position
+	return -1 if along.cross(rel) < 0.0 else 1
+
+
+## A granted claim: the flank on the granted side (a squad FLANK keeps its role kind, so only the lead lands) with the reaction lead.
+func _land_mark_grant(side: int) -> void:
+	var kind := PassKind.FLANK_LEFT if side < 0 else PassKind.FLANK_RIGHT
+	var legal := _slot_kind_legal(kind)
+	_write_slot(SquadComms.Type.TARGET_MARKED, PREC_MARK, kind if legal else -1, float(side) if legal else 0.0, true, 0.0, -INF)
+
+
+## A bomber's run line: a solo takes the far side of the player on the outer lane, a squad LEAD flies its FRONTAL pass from the far side
+## (σ); flank members are unchanged.
+func _react_to_bomber(m: SquadComms.Message, target: TargetInfo) -> void:
+	if not target.has_target:
+		return
+	var h := heading_ref(target)
+	var far := -1.0 if h.rotated(PI / 2.0).dot(m.position - target.position) >= 0.0 else 1.0
+	var landed := false
+	if not _in_squad():
+		landed = _write_slot(SquadComms.Type.BEGIN_ATTACK, PREC_BOMBER, PassKind.FLANK_LEFT if far < 0.0 else PassKind.FLANK_RIGHT, far, false, 0.0, -INF)
+	elif _role() == SquadController.Role.LEAD:
+		landed = _write_slot(SquadComms.Type.BEGIN_ATTACK, PREC_BOMBER, -1, 0.0, false, far, -INF)
+	if landed:
+		reacted(SquadComms.Type.BEGIN_ATTACK)
+
+
+## A corvette salvo: the next RUN_IN entry waits until the salvo has been out for `CORVETTE_FOLLOW_DELAY`, and that pass leads the new rocket line.
+func _react_to_corvette(m: SquadComms.Message) -> void:
+	if _write_slot(SquadComms.Type.BEGIN_ATTACK, PREC_CORVETTE, -1, 0.0, true, 0.0, m.posted_at + CORVETTE_FOLLOW_DELAY):
+		reacted(SquadComms.Type.BEGIN_ATTACK)
 
 
 ## Clamps S along the run axis only (so it stays on the pass line), into the corridor shrunk by the
@@ -737,12 +1086,16 @@ func _tick_approach(delta: float, target: TargetInfo) -> void:
 	elif actor.global_position.distance_to(target.position) < clear - BREACH_MARGIN:
 		_begin_breach_pass(target)
 		return
+	if _reaction_waiting and _keep_waiting(target):
+		return
 	_fly_to_start(delta, target, clear, -1.0)
 	if _at_start():
 		if _waits_for_window():
 			enter_phase(Phase.REPOSITION)
 			_begin_hold()
 		else:
+			if _wait_for_reaction(target):
+				return
 			enter_phase(Phase.RUN_IN)
 	elif _phase_time >= _deadline:
 		_begin_breach_pass(target)
@@ -769,6 +1122,8 @@ func _begin_breach_pass(target: TargetInfo) -> void:
 	pass_start = pos
 	_run_heading = _ground_run_heading(u, target.velocity)
 	_pass_prepared = true
+	_pass_from_reaction = false  # a breach never spends the slot
+	_breach_pending = true
 	enter_phase(Phase.RUN_IN)
 
 
@@ -925,13 +1280,19 @@ func _inside_other_hazard(point: Vector2, own: HazardInfo) -> bool:
 
 func _enter_run_in() -> void:
 	_clear_path()
+	latch_was_breach = _breach_pending
+	_breach_pending = false
+	latch_skipped_slot = _slot_ignored()  # a loiter's run that began with the slot unused
 	if not _pass_prepared:
 		_derive_pass(TargetInfo.player(get_tree()))
 	_pass_prepared = false
 	_latched = true
+	if _pass_from_reaction:
+		_spend_reaction()
 	_leg_a_open = true
 	_regroup_pending = false
 	_loiter_time = -1.0
+	_loiter_uses_slot = false
 	_hold_time = -1.0
 	_stagger_left = -1.0
 	_wait_time = 0.0
@@ -1058,13 +1419,18 @@ func _tick_reposition(delta: float, target: TargetInfo) -> void:
 	if _hold_time >= 0.0:
 		_tick_hold(delta, target)
 		return
+	if _reaction_waiting and _keep_waiting(target):
+		return
 	_fly_to_start(delta, target, config.reposition_min_radius, -1.0)
 	if _at_start():
 		if _waits_for_window():
 			_begin_hold()
 		elif _regroup_pending:
 			_loiter_time = 0.0
+			_loiter_uses_slot = _pass_from_reaction  # S is frozen from here on if the slot shaped it
 		else:
+			if _wait_for_reaction(target):
+				return
 			enter_phase(Phase.RUN_IN)
 	elif _phase_time >= _deadline:
 		_begin_breach_pass(target)
@@ -1075,7 +1441,7 @@ func _tick_reposition(delta: float, target: TargetInfo) -> void:
 func _tick_loiter(delta: float, target: TargetInfo) -> void:
 	_loiter_time += delta
 	_hold_station(target)
-	if _loiter_time >= config.regroup_seconds:
+	if _loiter_time >= config.regroup_seconds and not _reaction_holds():
 		enter_phase(Phase.RUN_IN)
 
 
@@ -1162,7 +1528,7 @@ func _tick_hold(delta: float, target: TargetInfo) -> void:
 	if not _lead_holding():
 		_wait_time += delta
 	var is_rear := role == SquadController.Role.REAR
-	if squad.attack_window_open and not _answered_window:
+	if squad.attack_window_open and not _answered_window and not _reaction_holds():
 		_answered_window = true
 		if not is_rear:
 			_go()
@@ -1189,6 +1555,8 @@ func _own_wait_max() -> float:
 ## lines within `flank_stagger` of this fighter — that much later (re-checked when the wait ends).
 ## Never once the run's closest approach no longer fits the budget (`run_budget_slack()`).
 func _go() -> void:
+	if _reaction_holds():
+		return  # a corvette salvo is still out: the run waits for it
 	if run_budget_slack() <= 0.0:
 		return  # Assault: too late for this run; it holds and leaves with the budget
 	var wait := _crossing_stagger()
@@ -1696,6 +2064,7 @@ func _request_disengage() -> void:
 # ── DISENGAGE (the Swarm and Razor Drones' exit, curved) ─────────────────────────────────────────
 
 func _enter_disengage() -> void:
+	_clear_reaction()  # DISENGAGE drops the slot
 	var squad := _squad()
 	if squad != null:
 		squad.leave(actor)

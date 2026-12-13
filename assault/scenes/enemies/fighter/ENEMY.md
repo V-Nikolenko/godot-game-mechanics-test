@@ -318,3 +318,26 @@ never do. `idle_phase_offset` is drawn from `rng` only when idle starts, so a se
 ## Encounter lifecycle (Phase 13)
 
 In the Open Space hub this ship is a member of an `Encounter` (`open_space/systems/encounters/`), and its brain builds its idle through `EnemyBrain.new_anchor_idle()`. When the director gives the brain an `EncounterTether` it gains, on top of the hub idle above: a 2.0 s **track grace** after losing the player (it keeps chasing), a 5.0 s **search** at the last-seen point (cut short by the player re-entering `perceive_radius`: REENGAGE, a notice of `notice_time` x 0.5), a **leash** round the encounter anchor (past it the ship is LEASHED, goes home and ignores re-notice until it arrives; the group is ordered home on the tick a member enters LEASHED, and a hit re-engages members inside 0.75 x leash) and a **regroup slot**: RETURNING goes through `EnemyBrain.return_home()` -> `mover.regroup()`, so a squad spreads on a ring round its post instead of stacking. It is never despawned by the camera; only a dynamic encounter's cleanup frees it. With `tether == null` (Assault, any test that builds the brain alone) it behaves exactly as before. Gates: `tests/integration/test_encounter_lifecycle_brains.gd`, `test_encounter.gd`. Nothing here was play-tested.
+
+## Squad reactions (Phase 14 t4, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.4)
+
+Open Space only: the fighter answers its encounter's `SquadComms` channel; with `comms == null` (Assault, a scene-placed fighter) every line below is skipped
+and the brain is bit-identical. **One reaction slot** (`_reaction_kind` / `_reaction_side` / `_reaction_lead` / `_reaction_sigma` / `_reaction_hold_until`,
+written only by `_read_comms()`, which runs at the start of every brain tick) is consulted in `_kind_for()` (after `forced_pass_kind`, before the squad role)
+and `_derive_pass()` (as `_lead`, unclamped, and the FRONTAL σ). A message is stored only when read in a combat phase (APPROACH, RUN_IN, EXTEND, TURN,
+REPOSITION, COVER); in DISENGAGE, IDLE, NOTICING or RETURNING it is consumed and dropped.
+
+| Message | Reaction |
+|---|---|
+| `TARGET_MARKED` (in range 1800 px, `react_ready`) | `claim()`: a FLANK its role side (required), a LEAD with one flank the side opposite its mate (required), a LEAD with both flanks never, a solo (or a LEAD with no flank) the side of the mark line it is on (preferred). Granted: the flank on that side + `REACTION_LEAD`; a solo flies the **outer lane** (`pass_offset + 2 x flank_lane_gap`). A marker's `REPOSITION` refreshes the mark once. |
+| `PLAYER_BOOSTING` | `_reaction_lead = REACTION_LEAD` 1.2 s (unclamped: every comms-off latch sits at `LEAD_MAX` 0.8); a LEAD with exactly one flank also takes the flank opposite its mate (pincer). |
+| `BEGIN_ATTACK` bomber | a solo: the far-side flank on the outer lane; a squad LEAD: σ on the far side; flanks unchanged. |
+| `BEGIN_ATTACK` corvette | the next RUN_IN entry waits until message + `CORVETTE_FOLLOW_DELAY` 1.0 s (a breach ignores it), and that pass leads by `REACTION_LEAD`. |
+
+Merging is field by field with precedence granted mark > corvette > bomber > boost. The slot is **spent at the RUN_IN latch it shaped** (`reactions_flown`,
+`reaction_flown_kind`, `reaction_flown_lead`), never by `_begin_breach_pass()` (probe `latch_was_breach`) nor by a solo loiter's run that began with the slot
+unused (`latch_skipped_slot`). A solo's loiter **freezes** the slot if it shaped S on arrival (nothing lands, no claim, a claim granted inside is `CLAIM_NONE`, the bound
+waits) and ignores it otherwise. Cleared by: DISENGAGE, an `AnchorIdle` lifecycle IDLE / RETURNING / LEASHED (a SEARCHING interlude keeps it), a role change that
+makes the kind illegal (the lead is kept), and the safety bound `REACTION_HOLD` 24.0 s after the last landed write (test seam `reaction_hold`). Side rule: a FLANK /
+REAR never changes kind or side; a LEAD only into the flank opposite its one live mate. Gate `tests/integration/test_fighter_reactions.gd` (rows 1-19, both the
+comms-on run and its comms-null control), helper `tests/helpers/fighter_reaction_pair.gd` (a director-spawned pair on the §42 player script).
