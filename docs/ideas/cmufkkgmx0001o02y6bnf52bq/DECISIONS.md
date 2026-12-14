@@ -5292,3 +5292,26 @@ Task plan `docs/plans/cmxl2g0u902qmqs2y8qhkouf4/3-plan.md` (revision 2 + *As bui
 - **A7's control is read at the latches**: without a channel nothing can claim (a "no claims" check would be true by construction), so the row
   asserts the control LEAD flies FRONTAL and the comms-on claimant (the FLANK_RIGHT mate) its role pass FLANK_RIGHT, both at `LEAD_MAX` 0.8
   (control latches 996 and 1287); for the mate the difference is the lead value alone.
+
+## Phase 14 - as built (2026-12-14)
+
+Plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` (revision 7, six review rounds; §9-§14 list their changes); dossier `docs/epics-done/cmug256ua004pm52wdvir9jd0/`. Per-task notes above (*Phase 14, built in tN*).
+**Nothing in this phase was play-tested.**
+
+**Built as planned:** `SquadComms` (eight append-only messages, deferred delivery, claim slots, read floor for late joiners), encounter sensors, reactions in the fighter, swarm, Razor, sniper, bomber, Mine Layer,
+Missile Corvette, Support Ship and Carrier, `AnchorIdle.Lifecycle.REGROUPING`, eight appended definitions, the carrier reinforcement, `IdleProfile` and its 13 families, the idle think tier and the §42 replay.
+
+**Deviations (each also in its task note):**
+- t3: sensors connect through a `_CommsTap` helper, not to the encounter (Phase 13 wiring-count rows stay unedited).
+- t4: small row-list changes (row 13 asserted on row 4's run, row 14's far joiner at 12.0 s); `REACTION_HOLD` 24.0 s.
+- t5 / t6: test thresholds changed because the plan's were unreachable (swarm centroid gain, bomber line crossing); production numbers unchanged.
+- t14: a hangar child with an `idle_host` is never tiered; the hot path pays one null check (rule 4); hub idle motion is no longer bit-identical to Phase 13.
+- t15: seed 9 (7 fails A4, 8 and 10 fail A9); owner decisions: turn-back stays 300 px/s with A8's control dropped, P1 waits for the corvette's HOLD_ARC; A3 and A7 share the LEAD's latch (boost-owned span asserted separately).
+- Review rounds (plan §9-§14): read floor for joiners, trailing `ALLY_DAMAGED` post, `damaged_ward_hold`, claim resolution at `flush()`, `REACTION_HOLD` calibration, the `T_MOVE` 6.0 s player script and re-priced allotments (t4 3.5 s, t7 0.8 s).
+
+**Gate time:** baseline 228.31 s; t1 -5.64 s; closing run GUT `Time` **233.82 s**, 3822 tests (rows in `tests/README.md` -> *Gate time*). The t1 surplus pool (1.64 s) was never drawn.
+
+**Gaps for Ph15-Ph20 (plan §2.18):** Assault gets no channel (`comms` null, idle tier off; Ph15 decides wave groups); attack tokens (H1) and morale (F4) -> Ph16; a third Gatling's REAR rule not built;
+squad cover / hull LOS (H3) and Razor "inspect debris" -> Ph19; ring round a structure, the `Hazards` pre-filter, barks / HUD tells, the §43 audit -> Ph17; defense-site encounters, squad beams, re-pairing lone Twin-Laser drones -> Ph17 / Ph18;
+dormancy (H7) not built; no reactions for the Gatling, Twin-Laser, Tender, Ram, Hacker / Gunship as receivers, bosses, turrets; `ALLY_DESTROYED` avoidance (F1) and real hangar docking not built.
+A fighter reaction is flown on its next attack run (10-12.5 s after a boost); a lever if play-testing finds it unreadable: let a reaction cut REPOSITION's hold short.
