@@ -112,7 +112,8 @@ static func leash_for(scenes: Array) -> float:
 
 ## The **only** place a member's tether is built. A bespoke scene gets an all-default tether whatever [param enc]'s numbers
 ## (leash, grace and search 0, not inbound, one slot); any other scene gets the encounter's leash, the definition's grace /
-## search / inbound flag, the re-engage factor, the no-search disc round the encounter's origin and its slot.
+## search / inbound flag, the re-engage factor, the no-search disc round the encounter's origin, its slot and the idle cost tier
+## (Phase 14 t14, plan cmug256ua004pm52wdvir9jd0 §2.14: a calm far IDLE member thinks every `EnemyBrain.IDLE_THINK_TICKS` ticks).
 static func tether_for(scene_path: String, enc: Encounter, slot_index: int, slot_count: int) -> EncounterTether:
 	var t := EncounterTether.new()
 	if is_bespoke(scene_path) or enc == null:
@@ -127,6 +128,7 @@ static func tether_for(scene_path: String, enc: Encounter, slot_index: int, slot
 	t.no_search_radius = NO_SEARCH_RADIUS
 	t.slot_index = slot_index
 	t.slot_count = maxi(1, slot_count)
+	t.idle_tier = true
 	return t
 
 

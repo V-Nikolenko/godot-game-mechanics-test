@@ -713,6 +713,9 @@ func _adopt(enemy: Node, enc: Encounter) -> void:
 		if typeof(launcher) == TYPE_OBJECT and is_instance_valid(launcher) and launcher is Node2D \
 				and (launcher as Node).has_method(&"dock_point"):
 			brain.set(&"idle_host", launcher)
+			# Phase 14 t14: no idle cost tier for a child that idles round a moving host. A request held for up to 5 ticks drifts off
+			# the moving escort ring and a dock leg's mouth, and the host's last position at its death is read on the child's own tick.
+			tether.idle_tier = false
 	enc.add_member(node, tether, true)
 
 

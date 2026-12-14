@@ -263,6 +263,77 @@ func tick(_delta: float) -> void:
 	pass
 
 
+# ── The idle cost tier (Phase 14 t14, docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.14) ───────────────────────────────────
+
+## A tiered member that is IDLE, not held home and far from the player thinks once in this many ticks; on the ticks between, the
+## mover repeats its last request (`EnemyMover.repeat_last_request()`) and still steps.
+const IDLE_THINK_TICKS := 6
+## The fastest the player is assumed to close on a member, px/s: a tick is skipped only while the player would still be beyond the
+## band had it closed at this speed ever since the last think.
+const IDLE_CLOSING_SPEED := 1000.0
+## The band = max(IDLE_BAND_PERCEIVE_FACTOR x the idle's `perceive_radius`, IDLE_BAND_MIN) px (1400 > the 1200 px view floor).
+const IDLE_BAND_PERCEIVE_FACTOR := 1.5
+const IDLE_BAND_MIN := 1400.0
+
+## Test counters, kept by `idle_tier_skip()`, so only for a brain with a `tether` (the owner never asks a brain without one, which
+## thinks every tick): brain ticks run and brain ticks skipped by the tier.
+var thinks: int = 0
+var skipped: int = 0
+## The delta the owner passes to `tick()` on a think: the frame's own plus every one skipped since the last think. Written by
+## `idle_tier_skip()` whenever it returns false.
+var think_delta: float = 0.0
+## True once the first tiered tick has told the mover to keep its last requests (`EnemyMover.keeps_last_request`).
+var _tier_armed: bool = false
+var _skip_run: int = 0
+var _skipped_delta: float = 0.0
+## The player distance measured at the last think of a calm IDLE tick; -1 = none, so the next tick thinks.
+var _think_distance: float = -1.0
+
+
+## Asked by `BaseEnemy._physics_process` before every `tick()` of a brain with a `tether` (the EMP and rail branches never reach it;
+## a brain without one is ticked with `delta` and never asked). True = skip this think: the owner then calls
+## `mover.repeat_last_request()` and `mover.step(delta)`, and the skipped `delta` is added to the next think's `think_delta`. It skips
+## only when **all** hold: `tether.idle_tier`; the duck-typed `anchor_idle` is IDLE and not `hold_home`; the player distance measured at
+## the last think, minus `IDLE_CLOSING_SPEED` x the seconds since, is beyond the band; and fewer than `IDLE_THINK_TICKS - 1` ticks in a
+## row were skipped. With no tether or the tier off it never skips and `think_delta` is `delta` itself, so the brain runs exactly as
+## before.
+func idle_tier_skip(delta: float) -> bool:
+	if tether == null or not tether.idle_tier:
+		thinks += 1
+		think_delta = delta
+		return false
+	if not _tier_armed:
+		_tier_armed = true
+		if mover != null:
+			mover.keeps_last_request = true  # this tick always thinks (nothing measured yet), so its requests are kept for a skip
+	if _idle_tier_may_skip(delta):
+		skipped += 1
+		_skip_run += 1
+		_skipped_delta += delta
+		return true
+	thinks += 1
+	think_delta = delta + _skipped_delta
+	_skipped_delta = 0.0
+	_skip_run = 0
+	return false
+
+
+## The tier's test for a tethered brain. A calm IDLE tick that thinks measures the player distance for the ticks after it; any
+## other state forgets it, so the first calm tick after one always thinks.
+func _idle_tier_may_skip(delta: float) -> bool:
+	var idle := get(&"anchor_idle") as AnchorIdle
+	if idle == null or actor == null or idle.hold_home or idle.lifecycle() != AnchorIdle.Lifecycle.IDLE:
+		_think_distance = -1.0
+		return false
+	if _think_distance >= 0.0 and _skip_run < IDLE_THINK_TICKS - 1:
+		var band := maxf(IDLE_BAND_PERCEIVE_FACTOR * idle.perceive_radius, IDLE_BAND_MIN)
+		if _think_distance - IDLE_CLOSING_SPEED * (_skipped_delta + delta) > band:
+			return true
+	var p := TargetInfo.player_position(actor.get_tree())
+	_think_distance = INF if p == Vector2.INF else actor.global_position.distance_to(p)
+	return false
+
+
 ## Virtual: the enemy's AI was suspended (a rail took it over). Called once.
 func on_suspended() -> void:
 	pass

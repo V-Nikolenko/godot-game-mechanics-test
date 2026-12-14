@@ -64,7 +64,7 @@ global/
 │   ├── dubins_path.gd         # DubinsPath (RefCounted) — shortest turn-radius-limited path between two poses
 │   ├── squad_controller.gd    # SquadController (RefCounted) — event-driven lead/flank/rear role board
 │   ├── anchor_idle.gd         # AnchorIdle (RefCounted) — generic idle-around-an-anchor → combat handover; opt-in encounter lifecycle (Ph13 t2)
-│   ├── encounter_tether.gd    # EncounterTether (RefCounted) — the leash / grace / search / slot numbers an encounter hands a member (Ph13 t2)
+│   ├── encounter_tether.gd    # EncounterTether (RefCounted) — the leash / grace / search / slot numbers an encounter hands a member (Ph13 t2), + idle_tier (Ph14 t14)
 │   ├── squad_comms.gd         # SquadComms (RefCounted) — the encounter's message channel: 8 append-only message types, deferred double-buffered delivery, claim slots (Ph14 t2)
 │   ├── idle_profile.gd        # IdleProfile (RefCounted) — shared idle motion: LOOP / FIGURE_EIGHT / BURSTS (PERCH, ENGINE_TEST) / FORMATION / ESCORT (+ dock legs) through mover requests (Ph14 t11-t13)
 │   └── enemy_world.gd         # EnemyWorld — the one lookup of the &"assault_arena" mode provider
@@ -781,6 +781,22 @@ func tick(delta: float) -> void:
   drops the constraint for good (a field write, not a motion write — see the Assault exit below).
 - **Single writer:** with a mover present, nothing else writes the body's `velocity`/`rotation` or
   calls `move_and_slide()` — gated by `tests/integration/test_enemy_mover_single_writer.gd`.
+- **The idle cost tier (Phase 14 t14, plan cmug256ua004pm52wdvir9jd0 §2.14).** Before every `tick()` (past the EMP and rail branches)
+  of a brain with a `tether`, `BaseEnemy._physics_process` asks `EnemyBrain.idle_tier_skip(delta) -> bool` (a brain with none is
+  ticked with `delta` and never asked: one null check on the hot path). It skips the think only when **all** hold: the brain's
+  `tether` has `EncounterTether.idle_tier` (true from `EncounterCatalog.tether_for()` for every non-bespoke scene, so only
+  Open Space encounter members; `EncounterDirector._adopt()` turns it off for a hangar child it gives an `idle_host`, whose escort
+  ring and dock legs follow a moving carrier); the duck-typed `anchor_idle` is IDLE (`lifecycle()`) and not `hold_home`; the player distance measured
+  at the last think (`TargetInfo.player_position(tree)`, allocation-free, `Vector2.INF` with no player), minus `IDLE_CLOSING_SPEED`
+  1000 px/s × the seconds since, is beyond the band `max(IDLE_BAND_PERCEIVE_FACTOR 1.5 × perceive_radius, IDLE_BAND_MIN 1400)`; and
+  fewer than `IDLE_THINK_TICKS − 1` (5) ticks in a row were skipped. On a skip the owner calls `EnemyMover.repeat_last_request()` (the
+  previous step's primary request, nudge and facing request, saved by `step()` before it clears them once the first tiered tick has
+  set `EnemyMover.keeps_last_request`; `halt()` forgets them) and `step(delta)`, so drift, avoidance and the constraint still run every
+  tick; the next think is `tick(think_delta)`, its own delta plus every skipped one. Only a calm IDLE think measures the distance, so the
+  first calm tick after any other state thinks (a member that starts IDLE thinks 101 times in 600 ticks). Counters for tests:
+  `thinks`, `skipped` (kept by `idle_tier_skip()`, so only for a tethered brain). With no tether (Assault, scene-placed enemies, most
+  tests) or the tier off, every tick thinks with `delta` itself, bit-identical to before. Gate `tests/integration/test_idle_tier.gd`
+  (it prints the mean µs per idle ship-tick on the real hub, throttled against unthrottled: ≈ 15 against ≈ 22 µs, 18 tiered ships).
 - **Ally hooks (Ph5 t3):** `BaseEnemy.repair(amount) -> int` restores HP silently (hit flash and burst only play when
   health goes *down*; `can_be_repaired()` is false on the Carrier and the Space Fortress); `accept_tow(v)` nudges the enemy's own mover only if
   `is_ai_driven()` (brain + mover, not suspended), not boosting, and `EnemyBrain.accepts_tow()` — false in every committed or

@@ -24,3 +24,6 @@ var slot_count: int = 1
 ## A disc where the member never tracks or searches (the director sets the hub origin, radius 1000).
 var no_search_center: Vector2 = Vector2.ZERO
 var no_search_radius: float = 0.0
+## The idle cost tier (Phase 14 t14, docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.14): while IDLE, calm and far from the player,
+## the member's brain thinks once every `EnemyBrain.IDLE_THINK_TICKS` ticks (`EnemyBrain.idle_tier_skip()`). Off = every tick, as before.
+var idle_tier: bool = false

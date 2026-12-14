@@ -81,6 +81,14 @@ var _drift := HazardDrift.new()
 var _last_drift: Vector2 = Vector2.ZERO
 ## The avoidance stage's previous heading (its `prev_dir`): cleared whenever the stage does not run.
 var _avoid_prev: Vector2 = Vector2.ZERO
+## Set (never cleared) by the idle cost tier's first tick (`EnemyBrain.idle_tier_skip()`, Phase 14 t14): from then on `step()` keeps
+## each step's requests for `repeat_last_request()`. False on every ship that is never tiered, which then saves nothing.
+var keeps_last_request: bool = false
+## The previous step's requests, saved before they were cleared (only while `keeps_last_request`): what `repeat_last_request()` re-applies.
+var _last_primary: Vector2 = Vector2.ZERO
+var _last_nudge: Vector2 = Vector2.ZERO
+var _last_face_point: Vector2 = Vector2.ZERO
+var _last_has_face_point: bool = false
 
 
 func _ready() -> void:
@@ -117,6 +125,17 @@ func boost(dir: Vector2, speed: float, duration: float) -> void:
 	_boost_left = duration
 
 
+## The idle cost tier's skipped tick (Phase 14 t14, docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.14): re-applies the previous
+## step's primary request, nudge and facing request once, as if the brain had made them again (`BaseEnemy._physics_process` calls
+## it, then `step()`). Kept only while `keeps_last_request` (else it repeats nothing). A running boost goes on by its own clock;
+## after `halt()` there is nothing to repeat.
+func repeat_last_request() -> void:
+	_primary = _last_primary
+	_nudge = _last_nudge
+	_face_point = _last_face_point
+	_has_face_point = _last_has_face_point
+
+
 func is_boosting() -> bool:
 	return _boost_left > 0.0
 
@@ -150,6 +169,9 @@ func constraint_released() -> bool:
 ## `BaseEnemy.suspend_ai()`, so the mover stays the only writer of velocity.
 func halt() -> void:
 	_clear_requests()
+	_last_primary = Vector2.ZERO
+	_last_nudge = Vector2.ZERO
+	_last_has_face_point = false
 	_boost_left = 0.0
 	_boost_velocity = Vector2.ZERO
 	_drift.reset()
@@ -282,6 +304,11 @@ func step(delta: float) -> void:
 
 	if boosting:
 		_boost_left -= delta
+	if keeps_last_request:  # what `repeat_last_request()` re-applies on an idle-tier skip (Phase 14 t14)
+		_last_primary = _primary
+		_last_nudge = _nudge
+		_last_face_point = _face_point
+		_last_has_face_point = _has_face_point
 	# _clear_requests(), written out
 	_primary = Vector2.ZERO
 	_nudge = Vector2.ZERO

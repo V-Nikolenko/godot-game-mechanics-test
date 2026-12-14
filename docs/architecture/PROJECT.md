@@ -119,7 +119,10 @@ Detail and APIs: [global.md](modules/global.md).
   the fight is on), and a squad-wide version of it (`SquadController.set_engaged`/`is_engaged`)
   is how a whole hub patrol wakes and returns together. Its encounter lifecycle (track grace, search, re-engage, a leash with an
   anti-flap return, a regroup slot) is **opt-in through an `EncounterTether`** the encounter director sets on the brain, and a
-  brain builds its idle with `EnemyBrain.new_anchor_idle()` (Phase 13 t2; no tether = bit-identical to before). Recipes:
+  brain builds its idle with `EnemyBrain.new_anchor_idle()` (Phase 13 t2; no tether = bit-identical to before). Since Phase 14 t14
+  a tether's `idle_tier` (every non-bespoke encounter member) also makes a calm IDLE member far from the player think once in
+  6 ticks (`EnemyBrain.idle_tier_skip()`, asked by `BaseEnemy._physics_process`), its mover repeating the last request and still
+  stepping in between; never in Assault. Recipes:
   [global.md](modules/global.md) → *SquadController*, *AnchorIdle*.
 - **A shooter taken off its brain by a rail keeps firing its legacy weapon (Ph3).** `FighterBrain` and
   `GatlingInterceptorBrain` implement `on_suspended()` to leave their squad, switch their `StateLight` off, hand their
