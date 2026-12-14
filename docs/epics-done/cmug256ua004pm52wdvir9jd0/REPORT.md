@@ -20,7 +20,7 @@ Epic `cmug256ua004pm52wdvir9jd0`. Plan: `docs/plans/cmug256ua004pm52wdvir9jd0/3-
 | t11-t13 idle | `IdleProfile` and its use by 13 families, escort and dock legs | `idle_profile.gd`, brains |
 | t14 idle tier | far calm IDLE members think every 6 ticks | `enemy_brain.gd`, `base_enemy.gd`, `enemy_mover.gd` |
 | t15 acceptance | the §42 chain with a comms-off control | `tests/integration/test_emergent_strike_group.gd` |
-| t16 docs | module docs, ENEMY.md files, CLAUDE.md, dossier, DECISIONS | docs only |
+| t16 docs | dossier, DECISIONS, tests/README.md, PROJECT.md convention, CLAUDE.md bullet closed (module docs and ENEMY.md files were updated by the tasks that built each part) | docs only |
 
 ## How it was verified
 
