@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+idle_profile = 2
 max_health = 140
 collision_damage = 25
 score_value = 60

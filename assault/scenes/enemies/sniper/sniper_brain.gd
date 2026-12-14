@@ -180,7 +180,7 @@ func tick(delta: float) -> void:
 	if anchor_idle != null:
 		_tick_anchor_idle(delta)
 	match phase:
-		Phase.IDLE: _tick_idle()
+		Phase.IDLE: _tick_idle(delta)
 		Phase.NOTICING: _tick_noticing()
 		Phase.RETURNING: _tick_returning()
 		Phase.ENTER: _tick_enter()
@@ -235,6 +235,8 @@ func enter_phase(p: Phase) -> void:
 		_start()
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		reset_idle_profile()
 	_set_light(StateLight.State.OFF)
 	if telegraph != null:
 		telegraph.hide_line()
@@ -312,8 +314,9 @@ func _tick_returning() -> void:
 	return_home(anchor_idle, patrol_anchor, config.relocate_speed)
 
 
-func _tick_idle() -> void:
-	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.relocate_speed)
+func _tick_idle(delta: float) -> void:
+	if not tick_idle_profile(delta, config.idle_profile, config.idle_burst_preset, patrol_anchor, config.idle_radius, config.idle_speed, config.relocate_speed):
+		mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.relocate_speed)
 
 
 ## The budget ran out: leave now, unless a shot is already being shown (AIM / LOCK), which is finished first.

@@ -134,3 +134,7 @@ Open Space only; with `comms == null` the brain is bit-identical. `_read_comms()
 next salvo's kind to DUMB (`_forced_kind`, predicted-path aim; a test-seam force already set wins) and cuts `salvo_cooldown` to at most the new config field
 `boost_salvo_cooldown` (1.0 s); TELEGRAPH still needs the launch cone and `_attack_allowed()`. Read in TELEGRAPH, SALVO or any other phase it is consumed and dropped, so a boost
 posted in SALVO never fires at HOLD_ARC's entry. Gate: `tests/integration/test_ordnance_reactions.gd`. Nothing here was play-tested.
+
+## Idle profile (Phase 14 t12, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12)
+
+The shipped `missile_corvette_config.tres` sets **LOOP**: a lopsided patrol ellipse round `patrol_anchor` at the ring's own speed, capped at `max_speed`; it never fires while idle. `config.idle_profile` (an `IdleProfile.Kind`, default `RING` = the brain's own `mover.orbit(...)` line) is built lazily by `EnemyBrain.tick_idle_profile()` on the first IDLE tick (after every draw the brain makes at start, from its own `IdleProfile` rng, so the brain `rng` never moves), reset on IDLE entry and ticked only from `_tick_idle()`: NOTICING, combat and RETURNING never touch it. Open Space only (Assault has no IDLE). Reach is the ring's: within `idle_radius` + 30 px. Gate `tests/integration/test_idle_profile_families.gd` (kind from the shipped config, 60 s reach, the handover rows from two profile moments, the snapping negative control). Nothing in it was play-tested.

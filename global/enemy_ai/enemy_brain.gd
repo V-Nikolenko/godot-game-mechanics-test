@@ -101,6 +101,30 @@ func new_anchor_idle(anchor: Vector2, perceive: float, lose: float, notice: floa
 	return idle
 
 
+## The idle motion profile of a brain whose config says `idle_profile != RING` (Phase 14 t12, plan cmug256ua004pm52wdvir9jd0
+## §2.12); null while it flies its own ring line. Built lazily by `tick_idle_profile()`; ticked only from a brain's `_tick_idle()`.
+var idle_profile: IdleProfile = null
+
+
+## The IDLE tick of a brain with a profile in its config: builds the profile on the first call (after every draw the brain
+## makes at start, from its own `rng_seed`; the brain `rng` is never touched), ticks it and returns true. Returns false for
+## `Kind.RING` (the caller flies its own `mover.orbit(...)` line, exactly as before) and with no `mover`. Never call it from
+## NOTICING, COMBAT or RETURNING: the profile stops at NOTICING.
+func tick_idle_profile(delta: float, kind: int, burst: int, anchor: Vector2, radius: float, idle_speed: float, cap_speed: float) -> bool:
+	if kind == IdleProfile.Kind.RING or mover == null or actor == null:
+		return false
+	if idle_profile == null:
+		idle_profile = IdleProfile.new(kind, anchor, radius, idle_speed, cap_speed, rng_seed, burst)
+	idle_profile.tick(delta, mover, actor.global_position)
+	return true
+
+
+## IDLE entry: the profile carries on from where the ship is. No-op without one.
+func reset_idle_profile() -> void:
+	if idle_profile != null:
+		idle_profile.reset()
+
+
 ## The RETURNING request of a plain-shape brain (replaces `mover.arrive(patrol_anchor, speed)`): no idle helper or no
 ## tether -> `arrive(fallback)`, exactly as before; regrouping (Phase 14 t7: the encounter's formation broke) -> `regroup()` about
 ## `idle.regroup_point`; searching -> `arrive(idle.last_known)`; a regroup ring of more than one -> `regroup()` to this member's

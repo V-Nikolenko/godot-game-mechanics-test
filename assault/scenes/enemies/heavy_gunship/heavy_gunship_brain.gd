@@ -229,6 +229,8 @@ func enter_phase(p: Phase) -> void:
 		_close_vents()
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		reset_idle_profile()
 	match p:
 		Phase.DISENGAGE:
 			_enter_disengage()
@@ -476,7 +478,8 @@ func _tick_anchor_idle(delta: float) -> void:
 
 
 func _tick_idle(delta: float) -> void:
-	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
+	if not tick_idle_profile(delta, config.idle_profile, IdleProfile.Burst.PERCH, patrol_anchor, config.idle_radius, config.idle_speed, config.max_speed):
+		mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
 	_scan_mounts(delta)
 
 

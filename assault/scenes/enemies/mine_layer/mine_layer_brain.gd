@@ -167,7 +167,7 @@ func tick(delta: float) -> void:
 	_read_comms()
 	_tick_tail(delta, target)
 	match phase:
-		Phase.IDLE: _tick_idle()
+		Phase.IDLE: _tick_idle(delta)
 		Phase.NOTICING: _tick_noticing(target)
 		Phase.RETURNING: _tick_returning()
 		Phase.APPROACH: _tick_approach(delta, target)
@@ -213,6 +213,8 @@ func enter_phase(p: Phase) -> void:
 		_setup()
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		reset_idle_profile()
 	if p != Phase.LAY:
 		_end_wake()
 	match p:
@@ -396,8 +398,9 @@ func _tick_anchor_idle(delta: float, target: TargetInfo) -> void:
 				enter_phase(Phase.RETURNING)
 
 
-func _tick_idle() -> void:
-	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
+func _tick_idle(delta: float) -> void:
+	if not tick_idle_profile(delta, config.idle_profile, IdleProfile.Burst.PERCH, patrol_anchor, config.idle_radius, config.idle_speed, config.max_speed):
+		mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
 
 
 func _tick_noticing(target: TargetInfo) -> void:

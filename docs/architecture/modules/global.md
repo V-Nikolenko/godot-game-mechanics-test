@@ -687,7 +687,7 @@ false. It sits **beside** `SquadController` (the same-family role board, unchang
 - Single writer of motion stays: the channel never writes `velocity` / `rotation` or calls `move_and_slide()`. Gates `tests/unit/test_squad_comms.gd`,
   `tests/integration/test_squad_comms_routing.gd`, `tests/integration/test_squad_comms_sensing.gd`.
 
-### IdleProfile — `idle_profile.gd` (Phase 14 t11; no brain uses it yet, t12 / t13 migrate the families)
+### IdleProfile — `idle_profile.gd` (Phase 14 t11; the six solo families use it since t12, the fighters, support ship and hangar children in t13)
 
 `IdleProfile` (`class_name IdleProfile extends RefCounted`) is the shared idle motion a brain can use **instead of** its `mover.orbit(...)` ring line while `AnchorIdle`
 says IDLE. `enum Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }` and `enum Burst { PERCH, ENGINE_TEST }` are append-only; RING is "no profile object".
@@ -703,6 +703,7 @@ says IDLE. `enum Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }` a
 - **FORMATION** `mover.formation_slot()` behind `host` (the squad lead) by `slot_index` rank; **ESCORT** a ring of `escort_radius` 220 round `host` spaced by `Steering.ring_slot()`.
   A freed or queued-for-deletion `host` (or none) falls back: FORMATION to its own LOOP, ESCORT to the ring round the anchor (`mover.orbit`).
 - Dock legs for ESCORT are t13. Gate `tests/unit/test_idle_profile.gd`.
+- **Brain side (t12):** `EnemyBrain.idle_profile` / `tick_idle_profile(delta, kind, burst, anchor, radius, idle_speed, cap_speed) -> bool` (builds lazily on the first IDLE tick from `rng_seed`, ticks, returns false for RING so the caller flies its own `mover.orbit` line) / `reset_idle_profile()` (IDLE entry). A family config carries `@export var idle_profile: int = IdleProfile.Kind.RING` (and `idle_burst_preset` for BURSTS); the shipped `.tres` of the Bomber, Missile Corvette and Heavy Gunship set LOOP, the Mine Layer FIGURE_EIGHT, the Sniper BURSTS PERCH, the Ram Corvette BURSTS ENGINE_TEST. Only `_tick_idle()` ticks it. Gate `tests/integration/test_idle_profile_families.gd`.
 
 ### Enemy AI — `enemy_brain.gd` + `enemy_mover.gd` (`global/enemy_ai/`)
 

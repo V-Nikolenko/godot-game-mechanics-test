@@ -125,7 +125,7 @@ func tick(delta: float) -> void:
 		_tick_anchor_idle(delta)
 	_read_comms()
 	match phase:
-		Phase.IDLE: _tick_idle()
+		Phase.IDLE: _tick_idle(delta)
 		Phase.NOTICING: _tick_noticing()
 		Phase.RETURNING: _tick_returning()
 		Phase.APPROACH: _tick_approach()
@@ -161,6 +161,8 @@ func enter_phase(p: Phase) -> void:
 		_start()
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		reset_idle_profile()
 	match p:
 		Phase.HOLD_ARC:
 			_set_light(StateLight.State.OFF)
@@ -305,8 +307,9 @@ func _enter_calm(p: Phase) -> void:
 		salvo_cooldown = rng.randf_range(config.salvo_period_min, config.salvo_period_max)
 
 
-func _tick_idle() -> void:
-	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
+func _tick_idle(delta: float) -> void:
+	if not tick_idle_profile(delta, config.idle_profile, IdleProfile.Burst.PERCH, patrol_anchor, config.idle_radius, config.idle_speed, config.max_speed):
+		mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
 
 
 func _tick_noticing() -> void:
