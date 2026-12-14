@@ -7,7 +7,12 @@ extends GutTest
 ## same in both runs); damage is real `HurtBox.received_damage` emits standing in for shots. The replay runs twice on the same
 ## `encounter_seed`, once as shipped and once with `EncounterDirector.comms_enabled = false` (no channel: no sensor, post, reaction, regroup
 ## or reinforcement), both in `before_all()`; every message-driven row asserts the comms-on behaviour AND that the control did something
-## observably different. Form: FULL (both runs to their §2.16 ends; the measurement that chose it is in DECISIONS.md, Phase 14 t15).
+## observably different, except A8's control claim, dropped by owner decision (the test's comment). Form: FULL (both runs to their §2.16
+## ends; the measurement that chose it is in DECISIONS.md, Phase 14 t15).
+##
+## Two owner-approved script details (2026-12-14): P1 also waits for the missile corvette to enter HOLD_ARC (it reads the boost only there;
+## in APPROACH the drain rule drops it on every seed), and P3 is the approved -H x 300 px/s turn-back. Seed 9 is the first that shows
+## every other row both ways (seed 7: the bomber is already MINE before the read, A4; seeds 8 / 10: no repair inside the 5.0 s hold, A9).
 ##
 ## Hand-ticked at 1/60 s in an Open Space harness world (physics off, `collision_mask` 0, position integrated from `velocity`, the director
 ## by `tick()`), never a frame yielded: pooled rounds are recycled synchronously every 30 ticks. The event log (channel posts and reactions,
@@ -24,7 +29,7 @@ const Door := CarrierHangars.Door
 
 const DT := 1.0 / 60.0
 ## The pinned seed (DECISIONS.md, Phase 14 t15: why this one).
-var SEED := OS.get_environment("T15_SEED").to_int() if OS.get_environment("T15_SEED") != "" else 7  # DEBUG-T15
+const SEED := 9
 const PLAYER_START := Vector2.ZERO
 ## The anchor 1400 px ahead of the player (the strike group's own `anchor_distance`).
 const ANCHOR := Vector2(0.0, -1400.0)
@@ -37,7 +42,7 @@ const BOOST_FAST := 700.0
 const BOOST_FAST_S := 1.5
 const BOOST_SLOW := 420.0
 const BOOST_SLOW_S := 1.0
-var TURN_BACK := OS.get_environment("T15_TB").to_float() if OS.get_environment("T15_TB") != "" else 150.0  # DEBUG-T15
+const TURN_BACK := 300.0
 const P3_MAX := 6.0
 const P4_NO_CANDIDATE_MAX := 4.0
 const HIT_GAP_TICKS := 12  # 0.2 s
@@ -75,10 +80,6 @@ func before_all() -> void:
 	_off = _replay(false)
 	for r: Dictionary in [_on, _off]:
 		gut.p(_run_summary(r))
-		if OS.get_environment("T15_DUMP") != "":  # DEBUG-T15
-			var fh := FileAccess.open("/tmp/t15/ev_%s.txt" % r.label, FileAccess.WRITE)  # DEBUG-T15
-			for e: Array in r.events:  # DEBUG-T15
-				fh.store_line("%d %s" % [e[0], e[1]])  # DEBUG-T15
 		if OS.is_stdout_verbose():
 			for e: Array in r.events:
 				print("[%s %d] %s" % [r.label, e[0], e[1]])
@@ -255,14 +256,15 @@ func _script_step(run: Run, s: Dictionary) -> bool:
 	var t := run.tick
 	run.player.velocity = Vector2.ZERO
 	match int(s.stage):
-		1:  # P1 hold until engaged and >= 3 combat members within 900 px
-			if run.enc.engaged() and _near_count(run) >= P1_NEAR_COUNT and (OS.get_environment("T15_P1C") == "" or int(r.get("corvette_rearmed", -1)) >= 0):
+		1:  # P1 hold until engaged, >= 3 combat members within 900 px and the corvette holding at range (owner decision, DECISIONS t15)
+			if run.enc.engaged() and _near_count(run) >= P1_NEAR_COUNT and int(r.get("corvette_holding", -1)) >= 0:
 				s.stage = 2
 				r.p2 = t
 				r.h = (run.enc.anchor - run.player.global_position).normalized().rotated(PI / 2.0)
 				_event(run, "P2 boost, H (%.2f, %.2f)" % [r.h.x, r.h.y])
 			elif float(t) * DT > P1_MAX:
-				return _script_fail(run, "P1: not engaged with %d within %.0f px after %.0f s" % [P1_NEAR_COUNT, P1_NEAR, P1_MAX])
+				return _script_fail(run, "P1: not engaged with %d within %.0f px and the corvette in HOLD_ARC after %.0f s" % [
+						P1_NEAR_COUNT, P1_NEAR, P1_MAX])
 	if int(s.stage) == 2:
 		var e := float(t - int(r.p2)) * DT
 		if e < BOOST_FAST_S - 1e-9:
@@ -405,11 +407,15 @@ func _p6_due(run: Run) -> bool:
 		return true
 	if run.tick < int(r.p5) + int(round(CONTROL_END_AFTER_P5 / DT)):
 		return false
-	# Never before the LEAD's first non-breach latch after the first sniper LOCK, so A7 has a control latch.
+	# Never before the LEAD's and every comms-on claimant's first non-breach latch after the first sniper LOCK, so A7 has control
+	# latches (the comms-on run is replayed first; labels follow the spawn order, the same in both runs).
 	if not (r.sniper_locks as Array).is_empty() and r.lead != "":
 		var lock: int = r.sniper_locks[0]
-		if _first_counting_latch(r, r.lead, lock).is_empty() and run.tick - lock < cap:
-			return false
+		var labels: Array = [r.lead]
+		labels.append_array(_on.get("first_grant", {}).get("grantees", []))
+		for label: String in labels:
+			if _first_counting_latch(r, label, lock).is_empty() and run.tick - lock < cap:
+				return false
 	return true
 
 
@@ -515,9 +521,6 @@ func _record_post(run: Run, live: Array[Node2D]) -> void:
 		elif m is Carrier and int(r.carrier.get("first_phase", 0)) == -1:
 			r.carrier.first_phase = ph
 	_record_fighters(run)
-	if OS.get_environment("T15_DUMP") != "" and run.tick % 30 == 0:  # DEBUG-T15
-		for m: Node2D in live:  # DEBUG-T15
-			if is_instance_valid(m): _event(run, "DBG %s at (%.0f,%.0f) d %.0f v %.0f lc %s" % [run.seen.get(m), m.global_position.x, m.global_position.y, m.global_position.distance_to(run.player.global_position), (m as CharacterBody2D).velocity.length(), str(_lifecycles(run).get(run.seen.get(m)))])  # DEBUG-T15
 	# The support's ward, from P4 on.
 	if int(r.p4) >= 0:
 		(r.ward as Array).append([t, _ward_label(run)])
@@ -546,9 +549,8 @@ func _on_phase_entered(run: Run, m: Node2D, b: EnemyBrain, label: String, ph: in
 				"ppos": run.player.global_position, "pvel": run.player.velocity, "kind": ph})
 	elif m is MissileCorvette and ph == MissileCorvetteBrain.Phase.TELEGRAPH:
 		(r.telegraphs as Array).append([t, (b as MissileCorvetteBrain).salvo_kind])
-	elif m is MissileCorvette and ph == MissileCorvetteBrain.Phase.HOLD_ARC and (OS.get_environment("T15_P1C") == "2" or not (r.telegraphs as Array).is_empty()) \
-			and int(r.get("corvette_rearmed", -1)) < 0:
-		r.corvette_rearmed = t
+	elif m is MissileCorvette and ph == MissileCorvetteBrain.Phase.HOLD_ARC and int(r.get("corvette_holding", -1)) < 0:
+		r.corvette_holding = t
 	elif m is Sniper and ph == SniperBrain.Phase.LOCK:
 		(r.sniper_locks as Array).append(t)
 
@@ -578,7 +580,8 @@ func _record_fighters(run: Run) -> void:
 		var role := _role(f)
 		var prev: Array = r.slots[label]
 		var was_latched := not prev.is_empty() and bool(prev.back()[3])
-		(r.slots[label] as Array).append([t, b._reaction_kind, b._pass_from_reaction, b._latched, b.pass_kind, role])
+		(r.slots[label] as Array).append([t, b._reaction_kind, b._pass_from_reaction, b._latched, b.pass_kind, role,
+				b._reaction_type, b._reaction_lead])
 		if b._latched and not was_latched:
 			(r.latches[label] as Array).append({"tick": t, "kind": b.pass_kind, "lead": b._lead, "breach": b.latch_was_breach,
 					"flown": b.reactions_flown, "role": role})
@@ -766,8 +769,7 @@ func test_both_runs_play_the_whole_script() -> void:
 func _events_before(r: Dictionary, tick: int) -> PackedStringArray:
 	var out: PackedStringArray = []
 	for e: Array in r.events:
-		if int(e[0]) < tick and not String(e[1]).begins_with("post:") and not String(e[1]).begins_with("react:") \
-				and not String(e[1]).begins_with("DBG"):
+		if int(e[0]) < tick and not String(e[1]).begins_with("post:") and not String(e[1]).begins_with("react:"):
 			out.append("%d %s" % [e[0], e[1]])
 	return out
 
@@ -862,6 +864,27 @@ func test_a3_the_lead_flies_the_pincer_at_its_first_non_breach_latch_after_the_b
 				bad = t
 	_check(r, n == 0, "the slot kept %s and no derivation flew FRONTAL from read to latch (first bad tick %d, %d ticks)" % [
 			FK.keys()[want], bad, n], bad)
+	# The boost's own reaction, apart from anything merged into the slot later. On seed 9 the LEAD's own mark grant (tick 241, a higher
+	# precedence, §2.4) takes the slot's type over with the SAME kind and lead, so the A3 latch spends both and is also its A7 latch;
+	# this span (read .. the first tick the type changes, the latch at the latest) is where only the boost wrote the slot.
+	var span := 0
+	var span_end := int(l.tick)
+	bad = -1
+	n = 0
+	for s: Array in r.slots[r.lead]:
+		var t := int(s[0])
+		if t < read or t >= span_end:
+			continue
+		if int(s[6]) != T.PLAYER_BOOSTING:
+			span_end = t
+			break
+		span += 1
+		if int(s[1]) != want or not is_equal_approx(float(s[7]), FighterBrain.REACTION_LEAD):
+			n += 1
+			if bad < 0:
+				bad = t
+	_check(r, span > 0 and n == 0, "the boost alone wrote %s with REACTION_LEAD from the read (%d) to tick %d (%d ticks; first bad tick %d, %d bad)" % [
+			FK.keys()[want], read, span_end, span, bad, n], bad if bad >= 0 else read)
 
 
 func test_a3_control_the_lead_flies_frontal_at_lead_max() -> void:
@@ -893,8 +916,11 @@ func test_a4_the_bomber_switches_to_mines_the_tick_after_reading_the_boost() -> 
 	_check(_on, kind_before >= 0 and kind_before != EnemyOrdnance.Kind.MINE,
 			"its kind before the read is not already MINE (%d)" % kind_before, read - 1)
 	_check(_on, _bomber_kind_at(_on, read + 1) == EnemyOrdnance.Kind.MINE, "MINE the tick after the read", read + 1)
+	# The control's own kind before the read tick (the identical-before-boost guard compares phase changes, not the ordnance kind).
+	var off_before := _bomber_kind_at(_off, read - 1)
+	_check(_off, off_before == kind_before, "control: its own kind before the read is the comms-on one (%d / %d)" % [off_before, kind_before], read - 1)
 	var after := _bomber_kind_at(_off, read + 1)
-	_check(_off, after == kind_before, "control: its kind is unchanged at that tick (%d -> %d)" % [kind_before, after], read + 1)
+	_check(_off, after == off_before, "control: its kind is unchanged at that tick (%d -> %d)" % [off_before, after], read + 1)
 
 
 # ── A5 the corvette fires a predicted salvo ──────────────────────────────────────────────────────
@@ -949,19 +975,37 @@ func test_a7_the_first_granted_mark_is_flown_by_its_claimants() -> void:
 		_check(r, is_equal_approx(float(l.lead), FighterBrain.REACTION_LEAD), "%s with REACTION_LEAD (%.3f)" % [label, l.lead], int(l.tick))
 
 
-func test_a7_control_no_claims_and_the_lead_flies_frontal_after_the_lock() -> void:
+## Without a channel nothing can claim, so the control's difference is read at the latches: the LEAD flies FRONTAL and every comms-on
+## claimant flies its role pass (a FLANK keeps its role kind) with LEAD_MAX, never REACTION_LEAD.
+func test_a7_control_the_claimants_fly_their_role_passes_at_lead_max_after_the_lock() -> void:
 	var r := _off
-	_check(r, (r.marks as Array).is_empty(), "control: no claims", int(r.end))
 	_check(r, not (r.sniper_locks as Array).is_empty(), "control: the sniper locked", int(r.end))
 	if (r.sniper_locks as Array).is_empty():
 		return
 	var lock: int = r.sniper_locks[0]
 	var l := _first_counting_latch(r, r.lead, lock)
 	_check(r, not l.is_empty(), "control: a LEAD latch after the first LOCK (%d)" % lock, lock)
-	if l.is_empty():
-		return
-	_check(r, int(l.kind) == FK.FRONTAL and is_equal_approx(float(l.lead), FighterBrain.LEAD_MAX),
-			"control: FRONTAL at LEAD_MAX (%s, %.3f)" % [FK.keys()[l.kind], l.lead], int(l.tick))
+	if not l.is_empty():
+		_check(r, int(l.kind) == FK.FRONTAL and is_equal_approx(float(l.lead), FighterBrain.LEAD_MAX),
+				"control: the LEAD flies FRONTAL at LEAD_MAX (%s, %.3f)" % [FK.keys()[l.kind], l.lead], int(l.tick))
+	for label: String in _on.first_grant.get("grantees", []):
+		var c := _first_counting_latch(r, label, lock)
+		_check(r, not c.is_empty(), "control: %s latched after the first LOCK" % label, lock)
+		if c.is_empty():
+			continue
+		_check(r, int(c.kind) == _role_pass(int(c.role)) and is_equal_approx(float(c.lead), FighterBrain.LEAD_MAX),
+				"control: %s flies its role pass at LEAD_MAX (%s, %.3f)" % [label, FK.keys()[c.kind], c.lead], int(c.tick))
+
+
+func _role_pass(role: int) -> int:
+	match role:
+		SquadController.Role.FLANK_LEFT:
+			return FK.FLANK_LEFT
+		SquadController.Role.FLANK_RIGHT:
+			return FK.FLANK_RIGHT
+		SquadController.Role.REAR:
+			return FK.REAR
+	return FK.FRONTAL
 
 
 # ── A8 the Razor strikes from the blind side ─────────────────────────────────────────────────────
@@ -981,11 +1025,15 @@ func _razor_after(r: Dictionary, t: int) -> Dictionary:
 	return {}
 
 
-func test_a8_the_razor_attacks_from_the_rear_sector_and_the_control_does_not() -> void:
+## Comms on only (owner decision, 2026-12-14, DECISIONS.md Phase 14 t15): at the approved 300 px/s turn-back the player flies past the
+## Razor, which then chases from behind, so the control's first attack also stops inside the rear sector on every seed measured (1-16).
+## That the rear-sector rule is caused by the channel rests on `test_razor_drone.gd`'s eight-seed rows and their comms-null controls.
+## The control's attack is still recorded (the summary line and a dump show it), never asserted.
+func test_a8_the_razor_attacks_from_the_rear_sector() -> void:
 	var on := _razor_after(_on, int(_on.p3))
-	var off := _razor_after(_off, int(_off.p3))
 	_check(_on, not on.is_empty() and _razor_in_rear(on), "the first attack after P3 starts stops inside ±60° of -v: %s" % [on], int(_on.p3))
-	_check(_off, not off.is_empty() and not _razor_in_rear(off), "control: the first attack after P3 starts stops outside it: %s" % [off], int(_off.p3))
+	_check(_on, (_off.razor_attacks as Array).size() > 0 and not _razor_after(_off, int(_off.p3)).is_empty(),
+			"the control's Razor attacked after P3 too (recorded, its sector not asserted)", int(_off.p3))
 
 
 # ── A9 the support repairs the wounded fighter ───────────────────────────────────────────────────
@@ -1092,14 +1140,14 @@ func test_a11_one_carrier_joins_in_the_break_tick_arrives_and_launches_on_schedu
 	var rising := -1
 	for i: int in range(1, d.size()):
 		if float(d[i]) > float(d[i - 1]) + 1e-3:
-			rising = spawn + 1 + i
+			rising = spawn + i
 			break
 	_check(r, rising < 0 and d.size() > 1 and float(d.back()) < float(c.d0), "its distance to the player falls (%.0f -> %.0f; rises at %d)" % [
 			c.d0, d.back() if not d.is_empty() else -1.0, rising], rising)
 	var opening := _door_tick(r, &"hangar_port", Door.OPENING)
 	var launch := _door_tick(r, &"hangar_port", Door.LAUNCH)
 	# The carrier's clock starts on its first tick (spawn + 1): an event at its own s lands on tick spawn + s / DT.
-	_check(r, opening < 0 or float(opening - spawn) * DT >= CARRIER_DOORS - DT - 1e-9,
+	_check(r, opening < 0 or float(opening - spawn) * DT >= CARRIER_DOORS - 1e-9,
 			"the port doors do not open before 3.0 s (%.3f s)" % (float(opening - spawn) * DT), opening)
 	_check(r, launch >= 0 and absi(launch - spawn - int(round(CARRIER_LAUNCH / DT))) <= 1,
 			"port LAUNCH at 3.8 s ± 1 tick (%.3f s)" % (float(launch - spawn) * DT), launch)

@@ -5253,3 +5253,42 @@ Task plan `docs/plans/cmxl2g0u902qmqs2y8qhkouf4/3-plan.md` (revision 2 + *As bui
 - **Hub motion changed, as the plan said:** every non-bespoke ambient member is tiered. `test_sector_hub_patrol.gd`, `test_encounter_director.gd`, `test_encounter_cleanup.gd`, `test_spawn_placement_hub.gd`, `test_open_space_no_camera_despawn.gd` and `test_encounter_lifecycle_brains.gd` stayed green unedited.
 - **Measured (nothing play-tested):** a far bomber 5.09 px from the unthrottled run after 600 ticks (bound 12); a 900 px/s closing player noticed on the same tick as the control (166); real hub, 18 tiered ships, ≈ 15 µs per idle ship-tick throttled against ≈ 22 µs unthrottled (printed, not asserted).
 - **Gate time:** see `tests/README.md` -> Gate time (Ph14 t14 row).
+
+### Phase 14, built in t15 (the §42 acceptance replay) (2026-12-14)
+- **Room, measured before the file was built:** suite two-run mean at the task's start 232.518 / 232.764 s → **232.64 s** (`scripts/gate-time.sh` on a clean
+  `git archive HEAD` copy), so the budget under 237 s was **4.36 s** (plan §2.15 expected ≈ 1.7 s; t1–t14 landed under their allotments).
+- **Prototype** (`/tmp`, a throw-away copy of the comms-on run): 53.7 µs per ship-tick over 300 ticks, 59.5 µs over 1 500 (another core busy), i.e.
+  ≈ 0.06 ms, under §2.16's 0.1 ms floor. **Projection:** ≈ 29 000 ship-ticks for both runs ⇒ ≈ 2.2 s (≈ 2.8 s with every `REACTION_HOLD` cap);
+  fallback A ≈ 2.0 s, B ≈ 1.9 s. **Chosen form: FULL** (both runs to their §2.16 ends).
+- **Measured, the built file:** seed 9, comms on 1 807 ticks / 18 117 ship-ticks, control 1 387 / 13 800, together **31 917 ship-ticks in 2.45 s**
+  alone (≈ 77 µs per ship-tick including the two world builds, recording and GUT start-up). **After-figure:** 233.15 s (233.292 / 233.005, a clean
+  `git archive HEAD` copy, interleaved) → **234.14 s** (234.270 / 234.004), +0.99 s, 2.86 s under 237 s; `tests/README.md` -> Gate time (Ph14 t15 row).
+- **Owner decision 1 (2026-12-14): P3 stays −H × 300 px/s and A8's control claim is dropped.** At 300 px/s the player flies past the Razor, which
+  then chases from behind, so the control Razor's first attack after P3 also stops inside the ±60° rear sector on every seed measured (1–16; at
+  100–250 px/s the Razor reaches ORBIT ≈ 3.7 s into P3 and rolls at or after the end of `RAZOR_BLIND_WINDOW` 4.0 s, so neither speed shows A8 both
+  ways without a production change). The replay asserts the comms-on rear strike and that the control Razor attacked too (sector recorded, not
+  asserted); "differs without messages" rests on `test_razor_drone.gd`'s eight-seed rear-sector rows and their comms-null controls (t5).
+  No production number was changed.
+- **Owner decision 2 (2026-12-14): P1 also waits for the missile corvette to enter HOLD_ARC.** At §2.16's P1 trigger (tick 134 on every seed) the
+  corvette is still in APPROACH ≈ 940 px out and drops the boost by the drain rule (t6 reacts only in HOLD_ARC), so A5 could never happen. With the
+  wait the boost starts on tick 191 (3.18 s).
+- **Seed 9, and why:** the first seed counting up from 7 on which every asserted row holds. Rejected: 7 (A4: the bomber's kind is already MINE
+  before its boost read, so the control does not differ), 8 and 10 (A9: no repair lands inside the 5.0 s `damaged_ward_hold`; the wounded fighter
+  outruns the support's beam). With A8's control dropped no other seed was needed.
+- **A5's tolerance:** the corvette reads the post one tick later and cuts its cooldown to `boost_salvo_cooldown` 1.0 s there, so its DUMB TELEGRAPH
+  lands at post + 61 ticks; the row asserts ≤ 1.0 s + 1 tick from the post, and the control's first TELEGRAPH after the post strictly later.
+- **Measured windows on seed 9** (ticks of 1/60 s; nothing play-tested): boost post 191, read by 3 swarm drones, both fighters, the bomber and the
+  corvette on 192; the corvette's DUMB TELEGRAPH 252 (control 273); the sniper's first LOCK 239 and its mark granted on 240 to the LEAD (−1) and its
+  FLANK_RIGHT mate (+1); the LEAD's breach-free A3 latch 930 (FLANK_LEFT, lead 1.2, 12.3 s after its read; the mate's only earlier latch, 420, was
+  a breach); the mate's A7 latch 1389 (FLANK_RIGHT, 1.2, 19.15 s after the grant, under `REACTION_HOLD` 24.0); P3 341–586 (the Razor's FEINT_WINDUP);
+  P4 1390 (wounding the LEAD, the support's ward then the bomber); trailing ALLY_DAMAGED 0.60 at 1420 (P4 + 30), the support switched on 1421 and
+  repaired it on 1548; the kill 1549 with FORMATION_BROKEN and the carrier in the same tick; port doors OPENING 1729 (3.0 s), LAUNCH 1777 (3.8 s).
+  Control: the LEAD's first non-breach latch after P2 996 (FRONTAL, 0.8), P4 997, the kill 1327, the end 1387.
+- **A3 and A7 share the LEAD's latch on seed 9 (review round 2, disclosed).** The boost reaction writes the LEAD's slot at its read (tick 192: the
+  flank opposite its FLANK_RIGHT mate, lead 1.2, type PLAYER_BOOSTING); the LEAD's own mark grant (tick 241, precedence higher than the boost's,
+  §2.4's merge rule) takes the slot's type over with the **same** kind and lead, so the tick-930 latch spends both reactions and is also the
+  LEAD's A7 latch. The replay therefore also asserts the **boost-owned span** (ticks 192–240: type PLAYER_BOOSTING, that flank, `REACTION_LEAD`
+  on every tick), so a regression in the boost reaction alone fails A3 even though the mark would still produce the same latch.
+- **A7's control is read at the latches**: without a channel nothing can claim (a "no claims" check would be true by construction), so the row
+  asserts the control LEAD flies FRONTAL and the comms-on claimant (the FLANK_RIGHT mate) its role pass FLANK_RIGHT, both at `LEAD_MAX` 0.8
+  (control latches 996 and 1287); for the mate the difference is the lead value alone.
