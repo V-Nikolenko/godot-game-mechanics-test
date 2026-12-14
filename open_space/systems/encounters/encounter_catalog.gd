@@ -55,6 +55,10 @@ const CONVOY_ANCHOR_SPREAD_DEG := 160.0
 const ANCHOR_ENTRY_SPREAD_DEG := 360.0
 ## Fighters and Gatlings patrol in pairs, a squad of two each (Phase 3 plan §2.10).
 const SHOOTER_SQUAD_SIZE := 2
+## The carrier reinforcement (Phase 14 t10, plan §2.10): placed OUTSIDE_VIEW at 1300 px, spread 120 degrees, never beyond 1600 px.
+const CARRIER_REINFORCE_DISTANCE := 1300.0
+const CARRIER_REINFORCE_SPREAD_DEG := 120.0
+const CARRIER_REINFORCE_MAX_DISTANCE := 1600.0
 
 ## resource_path -> {threat, reach, lose}
 static var _info_cache: Dictionary = {}
@@ -203,7 +207,7 @@ static func hub_dynamic() -> Array[EncounterDefinition]:
 	]))
 	# The seven §37 combinations and the rare full strike group (plan §2.9, Phase 14 t9), appended in plan order so the four above
 	# keep their slots. A PLAYER_BEHIND sniper stays outside the view like the ambush's; the squad keys give one controller per
-	# key per encounter. The strike group's reinforcement is wired by t10.
+	# key per encounter.
 	var behind := SpawnPlacement.RelativeTo.PLAYER_BEHIND
 	defs.append(_dynamic(&"swarm_sniper", 0.5, ahead, 1400.0, 40.0, [
 		_placed(SWARM_DRONE, 3, &"swarm", round_anchor, 120.0),
@@ -234,7 +238,7 @@ static func hub_dynamic() -> Array[EncounterDefinition]:
 		_placed(SUPPORT_SHIP, 1, &"", round_anchor, 160.0),
 		_placed(SWARM_DRONE, 3, &"swarm", round_anchor, 160.0),
 	]))
-	defs.append(_dynamic(&"strike_group", 0.25, ahead, 1400.0, 40.0, [
+	var strike := _dynamic(&"strike_group", 0.25, ahead, 1400.0, 40.0, [
 		_placed(SWARM_DRONE, 3, &"swarm", round_anchor, 120.0),
 		_placed(FIGHTER, SHOOTER_SQUAD_SIZE, &"fighters", round_anchor, 160.0),
 		_placed(BOMBER, 1, &"", round_anchor, 160.0),
@@ -242,8 +246,20 @@ static func hub_dynamic() -> Array[EncounterDefinition]:
 		_placed(MISSILE_CORVETTE, 1, &"", round_anchor, 160.0),
 		_placed(RAZOR_DRONE, 1, &"", round_anchor, 120.0),
 		_placed(SUPPORT_SHIP, 1, &"", round_anchor, 160.0),
-	]))
+	])
+	strike.reinforcement = carrier_reinforcement()
+	defs.append(strike)
 	return defs
+
+
+## The strike group's reinforcement (Phase 14 t10, plan §2.10): one Carrier placed on the player's course 1300 px away (spread 120 degrees,
+## never beyond 1600 px, so its 900 px SCREEN leash reaches the 775 px band), already fighting. Not in `hub_dynamic()`: it is never rolled.
+static func carrier_reinforcement() -> EncounterDefinition:
+	var def := _dynamic(&"carrier_reinforcement", 0.0, SpawnPlacement.RelativeTo.OUTSIDE_VIEW, CARRIER_REINFORCE_DISTANCE,
+			CARRIER_REINFORCE_SPREAD_DEG, [_placed(CARRIER, 1, &"", SpawnPlacement.RelativeTo.ANCHOR, 0.0)])
+	def.max_from_player = CARRIER_REINFORCE_MAX_DISTANCE
+	def.start_engaged = true
+	return def
 
 
 ## The Salvage / Emergency Cache event (§2.14): one drone on its anchor, 1250 px ahead of the player. Kind EVENT: it never

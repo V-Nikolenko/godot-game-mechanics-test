@@ -25,6 +25,14 @@ var respawn_seconds: float = 0.0
 ## DYNAMIC: the weight of this definition in the roll.
 var weight: float = 1.0
 var engage_on_spawn: bool = false
+## DYNAMIC: the encounter this one summons once when its formation breaks (`EncounterDirector.request_reinforcement()`, Phase 14 t10);
+## null = none. A reinforcement is never in the roll and joins the summoning encounter.
+var reinforcement: EncounterDefinition = null
+## True: a member spawned by a reinforcement request is placed already fighting (`start_engaged` on its brain, its `patrol_anchor` its own
+## spawn point), not inbound or idle.
+var start_engaged: bool = false
+## The farthest an anchor / reinforcement may be placed from the player (0 = the director's `anchor_max_player_distance`).
+var max_from_player: float = 0.0
 
 
 ## The sum of `EncounterCatalog.threat_of(entry.scene) x entry.count` (a twin spawner already counts its two drones).

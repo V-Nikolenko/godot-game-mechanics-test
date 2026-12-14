@@ -24,7 +24,7 @@ extends Node
 
 ## Append-only. `PACING` is reserved for a pacing clock that refuses on its own (the Salvage event's cooldown, §2.14): `try_spawn()` never
 ## returns it, the dynamic clock lives in `tick()`.
-enum SpawnResult { SPAWNED, NO_PLAYER, PACING, SAFE_ZONE, CONCURRENCY, LIVE_CAP, TYPE_CAP, THREAT, NO_PLACEMENT }
+enum SpawnResult { SPAWNED, NO_PLAYER, PACING, SAFE_ZONE, CONCURRENCY, LIVE_CAP, TYPE_CAP, THREAT, NO_PLACEMENT, ALREADY_REINFORCED }
 
 ## Meta a launcher sets on a child it announces on `enemy_spawned_orphan`, naming itself (route 3).
 const LAUNCHED_BY_META := &"launched_by"
@@ -40,6 +40,9 @@ const RELAX_SECONDS := 40.0
 const SALVAGE_INTERVAL_MIN := 120.0
 const SALVAGE_INTERVAL_MAX := 200.0
 const SALVAGE_RETRY_SECONDS := 10.0
+## A broken formation asks for its reinforcement for this long (retrying a refusal every `RETRY_SECONDS`), then gives up (Phase 14 t10).
+const REINFORCEMENT_WINDOW := 30.0
+const REINFORCE_SEED_SALT := 0x2E1F0C3
 
 ## Tests tick it by hand.
 @export var manual_tick: bool = false
@@ -48,6 +51,8 @@ const SALVAGE_RETRY_SECONDS := 10.0
 @export var encounter_seed: int = 0
 ## Test-only: false hands no squad channel to anyone (`Encounter.comms` is null and every member's `comms` stays null).
 @export var comms_enabled: bool = true
+## Threat above `difficulty_budget` a reinforcement may add (the Carrier is 16).
+@export var reinforcement_allowance: int = 16
 
 @export_group("Spawn budget")
 ## A dynamic spawn is refused while the player is this near the hub centre (the sector's safe zone) or beyond `sector_radius`.
@@ -95,6 +100,8 @@ var _cleared_pending: bool = false
 ## The Salvage event's own stream (never the dynamic one: its draws must not move a dynamic seed) and clock.
 var _event_rng := RandomNumberGenerator.new()
 var _salvage_clock: float = SALVAGE_INTERVAL_MAX
+## The reinforcement placement stream (never the dynamic one: no seeded roll moves), seeded `encounter_seed ^ REINFORCE_SEED_SALT`.
+var _reinforce_rng := RandomNumberGenerator.new()
 ## The definition the event clock spawns; `EncounterCatalog.salvage_event()` until a caller sets its own.
 var salvage_def: EncounterDefinition = null
 
@@ -112,6 +119,10 @@ func setup(container: Node2D, reward_parent: Node2D, p_origin: Vector2 = Vector2
 		_event_rng.seed = encounter_seed ^ 0x5A17A6E
 	else:
 		_event_rng.randomize()
+	if encounter_seed != 0:
+		_reinforce_rng.seed = encounter_seed ^ REINFORCE_SEED_SALT
+	else:
+		_reinforce_rng.randomize()
 	_salvage_clock = _event_rng.randf_range(SALVAGE_INTERVAL_MIN, SALVAGE_INTERVAL_MAX)
 	if not EventBus.enemy_spawned_orphan.is_connected(_on_orphan):
 		EventBus.enemy_spawned_orphan.connect(_on_orphan)
@@ -165,6 +176,7 @@ func tick(delta: float) -> void:
 	var cruise := _player_cruise()
 	for enc: Encounter in _encounters.duplicate():
 		enc.tick(delta, player, cruise)
+	_tick_reinforcements(delta)
 	_tick_cleanup(delta, player)
 	_tick_pacing(delta)
 	_tick_event(delta)
@@ -335,6 +347,65 @@ func spawn_at(def: EncounterDefinition, anchor: Vector2, rng: RandomNumberGenera
 	_encounters.append(enc)
 	_with_capture(enc, _spawn_placed.bind(enc, jobs, rng))
 	return enc
+
+
+# ── Reinforcements (Phase 14 t10, plan §2.10) ────────────────────────────────────────────────────
+
+## For every ACTIVE encounter whose formation broke (`comms.formation_broken`), with a `definition.reinforcement` and none summoned yet:
+## asks `request_reinforcement()` in the tick the break was flushed, retries a refusal every `RETRY_SECONDS` and gives up
+## `REINFORCEMENT_WINDOW` seconds after the break. Runs after the encounters' ticks, so the carrier it spawns is handed a channel on which the
+## summoning FORMATION_BROKEN is already history (the `EnemyBrain.comms` setter floors its cursor at `last_seq`).
+func _tick_reinforcements(delta: float) -> void:
+	if not comms_enabled:
+		return
+	for enc: Encounter in _encounters.duplicate():
+		if enc.reinforced or enc.status != Encounter.Status.ACTIVE or enc.comms == null or not enc.comms.formation_broken \
+				or enc.definition == null or enc.definition.reinforcement == null:
+			continue
+		if enc.age - enc.broken_at >= REINFORCEMENT_WINDOW:
+			continue
+		enc.reinforce_retry -= delta
+		if enc.reinforce_retry > 0.0:
+			continue
+		if request_reinforcement(enc) != SpawnResult.SPAWNED:
+			enc.reinforce_retry = RETRY_SECONDS
+
+
+## Spawns [param enc]'s reinforcement into it if the budgets allow, else returns the first refusal: no player, one already summoned
+## (`ALREADY_REINFORCED`), the member caps, a type cap, threat (engaged + live dynamic threat + the reinforcement's over `difficulty_budget`
+## + `reinforcement_allowance`), the placement (`_reinforce_rng` only). A refusal changes nothing. The new members join [param enc]
+## (its `comms`, leash and capture) and are placed already fighting when the definition says `start_engaged`.
+func request_reinforcement(enc: Encounter) -> int:
+	var player := TargetInfo.player(get_tree())
+	if not player.has_target:
+		return SpawnResult.NO_PLAYER
+	if enc == null or enc.reinforced or enc.definition == null or enc.definition.reinforcement == null:
+		return SpawnResult.ALREADY_REINFORCED
+	var def := enc.definition.reinforcement
+	var added := def.member_count()
+	if owned_count() + added > max_owned_members or dynamic_member_count() + added > max_dynamic_members:
+		return SpawnResult.LIVE_CAP
+	if _over_type_cap(def):
+		return SpawnResult.TYPE_CAP
+	if engaged_threat() + dynamic_threat_not_engaged() + def.threat() > difficulty_budget + reinforcement_allowance:
+		return SpawnResult.THREAT
+	var ctx := _placement_context(player)
+	var max_dist := def.max_from_player if def.max_from_player > 0.0 else ctx.anchor_max_player_distance
+	var found := SpawnPlacement.find(def.anchor_rule, def.anchor_distance, def.anchor_spread_deg, def.reach(), ctx, _reinforce_rng, 8,
+			max_dist)
+	if not found.ok:
+		return SpawnResult.NO_PLACEMENT
+	enc.reinforced = true
+	_with_capture(enc, _spawn_reinforcement.bind(enc, def, found.point))
+	return SpawnResult.SPAWNED
+
+
+func _spawn_reinforcement(enc: Encounter, def: EncounterDefinition, point: Vector2) -> void:
+	var squads: Dictionary = {}
+	var slots: Dictionary = {}
+	for entry: EncounterEntry in def.entries:
+		for i: int in entry.count:
+			_spawn_instance(enc, entry, point, _reinforce_rng, squads, slots, def.start_engaged)
 
 
 ## The one place an `Encounter` is built: its squad channel is dropped here when `comms_enabled` is off.
@@ -551,7 +622,7 @@ func _roll_dynamic() -> EncounterDefinition:
 ## One instance of [param entry] at [param point]: instantiate, position, seed, anchor and tether on the brain, shared squad, then
 ## `add_child()` and registration. A `TwinLaserPairSpawn` is seeded on the spawner and its pair is spawned at once, captured.
 func _spawn_instance(enc: Encounter, entry: EncounterEntry, point: Vector2, rng: RandomNumberGenerator, squads: Dictionary,
-		slots: Dictionary) -> void:
+		slots: Dictionary, start_engaged: bool = false) -> void:
 	if EncounterCatalog.is_twin_spawn(entry.scene):
 		var spawner := entry.scene.instantiate() as TwinLaserPairSpawn
 		spawner.global_position = point
@@ -571,6 +642,10 @@ func _spawn_instance(enc: Encounter, entry: EncounterEntry, point: Vector2, rng:
 		brain.set(&"patrol_anchor", enc.anchor)
 		brain.set(&"tether", tether)
 		brain.set(&"comms", enc.comms)
+		if start_engaged:
+			# Already fighting: the brain skips its idle and enters its combat phase on the first tick, its anchor the spawn point.
+			brain.set(&"start_engaged", true)
+			brain.set(&"patrol_anchor", point)
 	if entry.scene.resource_path == EncounterCatalog.SALVAGE_DRONE:
 		node.set(&"reward_parent", _reward_parent)
 	if entry.squad != &"":

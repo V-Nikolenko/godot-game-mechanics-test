@@ -76,6 +76,10 @@ var comms: SquadComms = null
 ## Sensor state (Phase 14 t3): seconds the player has been below cruise while `comms.player_boosting`; combat members added and killed.
 var _boost_below: float = 0.0
 var _combat_added: int = 0
+## Phase 14 t10: the one reinforcement this encounter may summon. `reinforce_retry` counts down the refusal retry, `broken_at` is `age` at the break.
+var reinforced: bool = false
+var reinforce_retry: float = 0.0
+var broken_at: float = 0.0
 var _combat_killed: int = 0
 ## The signal target of the channel sensors (a member's `Health.amount_changed` and `died`). A separate object on purpose: the Phase 13
 ## rows count the connections whose target is the encounter itself as its damage wiring, which these are not.
@@ -442,6 +446,7 @@ func _break_formation(dying_id: int) -> void:
 		n += 1
 	var at: Vector2 = sum / float(n) if n > 0 else (_members[dying_id].node as Node2D).global_position
 	comms.formation_broken = true
+	broken_at = age
 	comms.post(SquadComms.Type.FORMATION_BROKEN, null, &"", at)
 	_regroup_survivors(dying_id, at)
 
