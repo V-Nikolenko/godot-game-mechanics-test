@@ -52,6 +52,7 @@ lose_radius = 900.0
 notice_time = 0.35
 idle_radius = 150.0
 idle_speed = 0.5
+idle_profile = 1
 cover_search_radius = 500.0
 cover_gap = 40.0
 cover_hold = 1.2

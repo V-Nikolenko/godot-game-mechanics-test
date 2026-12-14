@@ -18,6 +18,8 @@
 ##                           ward's ProjectedShield is a 360° bubble. Ends at `escort_release_ratio` of health, a lost ward,
 ##                           `escort_safe_distance` from the player or `escort_max_seconds`; the ward's cooldown starts then.
 ##   IDLE       [SEARCH]     Open Space only (t15): a slow ring orbit of `idle_radius` round `patrol_anchor`; no ward, the dish folded.
+##                           Phase 14 t13: with `idle_profile` ESCORT it circles the best ward candidate instead (no claim; re-chosen
+##                           every `idle_host_period` s), and the ring only while there is none.
 ##   NOTICING   [SEARCH]     a beat (`notice_time`): it stops and faces the player, then SEEK_WARD.
 ##   RETURNING  [REPOSITION] `arrive` back at `patrol_anchor`, then IDLE. It has no protected phase, so nothing delays it (an
 ##                           escort in progress ends and its bubble is undone). Hub idle (epic §2.16): `AnchorIdle` runs ahead of
@@ -147,6 +149,10 @@ var _damage_hold: bool = false
 var _damage_hold_since: float = 0.0
 ## `_clock` of the last damage-switch (any message type); the cooldown is `SquadComms.REACT_COOLDOWN`.
 var _damage_switch_at: float = -INF
+## Phase 14 t13 (plan §2.12): the ally the IDLE ESCORT circles (`best_candidate()`, never claimed), or null (the ring line), and the
+## time left until it is chosen again (0 = on the next IDLE tick).
+var _idle_escort_host: BaseEnemy = null
+var _idle_host_left: float = 0.0
 
 
 func tick(delta: float) -> void:
@@ -168,7 +174,7 @@ func tick(delta: float) -> void:
 		_tick_anchor_idle(delta)
 	if _is_calm():
 		match phase:
-			Phase.IDLE: _tick_idle()
+			Phase.IDLE: _tick_idle(delta)
 			Phase.NOTICING: _tick_noticing()
 			Phase.RETURNING: _tick_returning()
 		_tick_support(delta)
@@ -220,6 +226,9 @@ func enter_phase(p: Phase) -> void:
 		_end_escort_effects()
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		_idle_host_left = 0.0  # the idle escort host is chosen on IDLE entry (Phase 14 t13)
+		reset_idle_profile()
 	if p == Phase.DISENGAGE:
 		_enter_disengage()
 	elif p == Phase.IDLE or p == Phase.NOTICING or p == Phase.RETURNING:
@@ -280,7 +289,23 @@ func _is_calm() -> bool:
 	return phase == Phase.IDLE or phase == Phase.NOTICING or phase == Phase.RETURNING
 
 
-func _tick_idle() -> void:
+## Phase 14 t13 (plan §2.12): with `config.idle_profile` ESCORT, circles the best ward candidate at `idle_escort_radius` (chosen on
+## IDLE entry and every `idle_host_period` s; no claim is taken, so a working support is never refused a ward), and flies the ring
+## line while there is none. RING: the ring line.
+func _tick_idle(delta: float) -> void:
+	if config.idle_profile == IdleProfile.Kind.ESCORT:
+		_idle_host_left -= delta
+		if _idle_host_left <= 1e-6:
+			_idle_host_left = config.idle_host_period
+			_idle_escort_host = best_candidate()
+		if is_instance_valid(_idle_escort_host) and not _idle_escort_host.is_queued_for_deletion():
+			if idle_profile == null:
+				idle_profile = IdleProfile.new(IdleProfile.Kind.ESCORT, patrol_anchor, config.idle_radius, config.idle_speed,
+						config.max_speed, rng_seed)
+				idle_profile.escort_radius = config.idle_escort_radius
+			idle_profile.host = _idle_escort_host
+			idle_profile.tick(delta, mover, actor.global_position)
+			return
 	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
 
 

@@ -119,10 +119,89 @@ func tick_idle_profile(delta: float, kind: int, burst: int, anchor: Vector2, rad
 	return true
 
 
+## The IDLE tick of a squad member (Fighter / Gatling pairs, Phase 14 t13 §2.12): the squad's LEAD, a member alone in its squad
+## and a ship with no squad fly [param kind] (LOOP); every other member flies FORMATION on the LEAD, its slot its join order among the
+## non-LEAD members. The profile is rebuilt (from `rng_seed`) only when the kind this ship needs changes (a new LEAD). Returns false
+## for `Kind.RING` (the caller flies its own ring line).
+func tick_idle_squad(delta: float, kind: int, squad: SquadController, anchor: Vector2, radius: float, idle_speed: float,
+		cap_speed: float) -> bool:
+	if kind == IdleProfile.Kind.RING or mover == null or actor == null:
+		return false
+	var lead: Node2D = null
+	var slot := 0
+	if squad != null and squad.member_count() > 1 and squad.role_of(actor) != SquadController.Role.LEAD:
+		for m: Node2D in squad.members():
+			if m == actor:
+				continue
+			if squad.role_of(m) == SquadController.Role.LEAD:
+				lead = m
+			elif squad.member_index(m) < squad.member_index(actor):
+				slot += 1
+	var want := kind if lead == null else IdleProfile.Kind.FORMATION
+	if idle_profile == null or idle_profile.kind != want:
+		idle_profile = IdleProfile.new(want, anchor, radius, idle_speed, cap_speed, rng_seed)
+	if lead != null:
+		idle_profile.host = lead
+		idle_profile.slot_index = slot
+	idle_profile.tick(delta, mover, actor.global_position)
+	return true
+
+
 ## IDLE entry: the profile carries on from where the ship is. No-op without one.
 func reset_idle_profile() -> void:
 	if idle_profile != null:
 		idle_profile.reset()
+
+
+## Leaving IDLE (NOTICING, COMBAT, RETURNING...): a dock leg in flight ends at once and its claim on the host is released (§2.13).
+## No-op without a profile.
+func release_idle_dock() -> void:
+	if idle_profile != null:
+		idle_profile.release_dock()
+
+
+## The node this brain idles round (Phase 14 t13, plan cmug256ua004pm52wdvir9jd0 §2.13): the carrier that launched it, set by
+## `EncounterDirector._adopt()` when the launcher answers duck-typed `dock_point(member)`; null everywhere else (and then every brain
+## is what it was). Read by the swarm, fighter and Gatling brains through `follow_idle_host()` and `tick_idle_escort()`.
+var idle_host: Node2D = null:
+	set(value):
+		idle_host = value
+		if value != null:
+			has_idle_host = true
+## True once an `idle_host` was set, and still true after it died: the child keeps circling the host's last position.
+var has_idle_host: bool = false
+
+
+## The top of a hangar child's tick (swarm, fighter, Gatling): while `idle_host` lives, puts [param idle]'s anchor on it and returns
+## its position (the caller writes its own `patrol_anchor` from it), so RETURNING goes to the carrier and IDLE circles it. With no
+## host, or once it is gone, returns `Vector2.INF` and moves nothing: the children keep the carrier's last position.
+func follow_idle_host(idle: AnchorIdle) -> Vector2:
+	if not has_idle_host or not is_instance_valid(idle_host) or idle_host.is_queued_for_deletion():
+		return Vector2.INF
+	var at := idle_host.global_position
+	if idle != null:
+		idle.anchor = at
+	return at
+
+
+## The IDLE tick of a hangar child (§2.13): ESCORT round `idle_host` at [param escort_radius] with dock legs, slot
+## [param slot_index] of [param slot_count]; once the host is gone, the profile's ring round [param anchor] (the host's last
+## position). Returns false for a brain that never had a host (the caller flies its own idle). Built on the first call from
+## `rng_seed`, like `tick_idle_profile()`.
+func tick_idle_escort(delta: float, anchor: Vector2, escort_radius: float, idle_speed: float, cap_speed: float,
+		slot_index: int, slot_count: int) -> bool:
+	if not has_idle_host or mover == null or actor == null:
+		return false
+	if idle_profile == null or idle_profile.kind != IdleProfile.Kind.ESCORT:
+		idle_profile = IdleProfile.new(IdleProfile.Kind.ESCORT, anchor, escort_radius, idle_speed, cap_speed, rng_seed)
+		idle_profile.escort_radius = escort_radius
+		idle_profile.member = actor
+	idle_profile.anchor = anchor
+	idle_profile.host = idle_host if is_instance_valid(idle_host) else null
+	idle_profile.slot_index = slot_index
+	idle_profile.slot_count = slot_count
+	idle_profile.tick(delta, mover, actor.global_position)
+	return true
 
 
 ## The RETURNING request of a plain-shape brain (replaces `mover.arrive(patrol_anchor, speed)`): no idle helper or no

@@ -102,3 +102,9 @@ extends ShipConfig
 ## The patrol ring's radius round `patrol_anchor` (px) and its angular speed (rad/s).
 @export var idle_radius: float = 150.0
 @export var idle_speed: float = 0.5
+## Idle motion (Phase 14 t13): ESCORT circles the best ward candidate (`best_candidate()`, chosen on IDLE entry and every
+## `idle_host_period` s, never claimed) at `idle_escort_radius`, and flies the ring line while there is none; RING is always the
+## ring line. The shipped .tres sets ESCORT.
+@export var idle_profile: int = IdleProfile.Kind.RING
+@export var idle_escort_radius: float = 220.0
+@export var idle_host_period: float = 5.0

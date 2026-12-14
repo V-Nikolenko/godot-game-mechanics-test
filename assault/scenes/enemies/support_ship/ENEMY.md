@@ -154,3 +154,7 @@ and dropped, so one posted earlier never fires at a later phase's entry.
   0 = no hold) has passed, and the hold ends at once when the ward dies, is freed or stops being a candidate. After it the normal rules apply (`min_ward_seconds` is
   spent, so the margin test decides and the bomber may win back). Why: `_set_ward()` resets `ward_held_for` and `_repair_clock`; a repair needs 1.5 s of supporting time within `beam_range` 380, which from 600 px lands at about 2.5-2.8 s, while the margin test returns to a bomber from 2.0 s.
 - Gate: `tests/integration/test_support_ship.gd` (rows after "Phase 14 t8"). Nothing here was play-tested.
+
+## Idle profile (Phase 14 t13, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12 / §2.13)
+
+The shipped `support_ship_config.tres` sets `idle_profile` **ESCORT**: in IDLE the support circles `best_candidate()` (chosen on IDLE entry and every `idle_host_period` 5.0 s; **no ward or claim is taken**, so the dish stays folded and nothing is refused another support) at `idle_escort_radius` 220 px, and flies its ring line while there is no candidate (or the chosen one is gone, until the next choice). `RING` is always the ring line. NOTICING, combat and RETURNING never touch the profile. Gate `tests/integration/test_idle_escort.gd` (within `idle_escort_radius` +- 40 of a looping bomber over 30 s, the ring with no candidate, the handover rows). Nothing in it was play-tested.

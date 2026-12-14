@@ -18,7 +18,8 @@
 ## hangar's `Mouth`, spread along the hull axis, seeded from the carrier brain's rng, `start_engaged` where its brain has it, given the payload's
 ## squad (one `SquadController` per payload scene, held here), collision exceptions both ways with the carrier, added as a SIBLING of the carrier,
 ## put in the carrier's owner group (its ring passes them), pushed outward by a committed `boost`, and announced once with
-## `EventBus.enemy_spawned_orphan`. Children keep their own config, never dock, and outlive the carrier.
+## `EventBus.enemy_spawned_orphan`. Children keep their own config, never dock (are never freed or taken back), and outlive the carrier;
+## an idle child's dock leg (Phase 14 t13) only visits a live hangar's `Mouth` (`nearest_live_hangar()`) and changes no count.
 ##
 ## EMERGENCY DEPLOYMENT (`emergency_deploy()`, PANIC entry, once): every live hangar that may still launch (Open Space: room under the caps;
 ## Assault: not launched yet) launches at once from whatever door state it is in, without the telegraph, then holds OPEN.
@@ -209,6 +210,45 @@ func clock() -> float:
 func hangar_ids() -> Array:
 	return _bays.keys()
 
+
+## Phase 14 t13 (plan §2.13): the live hangar whose `Mouth` is nearest [param from], or `&""` when none lives. A destroyed hangar's mouth is
+## never offered (an idle child's dock leg goes only to a live one).
+func nearest_live_hangar(from: Vector2) -> StringName:
+	var best: StringName = &""
+	var best_d := INF
+	for bay: Bay in _bays.values():
+		if not _dockable(bay):
+			continue
+		var d := from.distance_squared_to(bay.mouth.global_position)
+		if d < best_d:
+			best_d = d
+			best = bay.module.module_id
+	return best
+
+
+## True while hangar [param id] lives and has a mouth.
+func is_live(id: StringName) -> bool:
+	var bay: Bay = _bays.get(id)
+	return bay != null and _dockable(bay)
+
+
+## The `Mouth` of live hangar [param id] (global), or `Vector2.INF`.
+func mouth_position(id: StringName) -> Vector2:
+	var bay: Bay = _bays.get(id)
+	return bay.mouth.global_position if bay != null and _dockable(bay) else Vector2.INF
+
+
+## The unit direction out of hangar [param id]'s mouth (hangar centre -> mouth), or `Vector2.ZERO`.
+func mouth_outward(id: StringName) -> Vector2:
+	var bay: Bay = _bays.get(id)
+	if bay == null or bay.mouth == null:
+		return Vector2.ZERO
+	var d := bay.mouth.global_position - bay.module.global_position
+	return d.normalized() if d.length_squared() > 1e-6 else Vector2.ZERO
+
+
+func _dockable(bay: Bay) -> bool:
+	return not bay.dead and bay.mouth != null and not bay.module.is_destroyed()
 
 func _may_launch(bay: Bay) -> bool:
 	if assault:

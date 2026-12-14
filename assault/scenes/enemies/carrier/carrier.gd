@@ -58,6 +58,9 @@ const OUTER_ROLES: Array = [EnemyModule.Role.ENGINE, EnemyModule.Role.WEAPON, En
 
 var _owner_group: StringName = &""
 var _core_exposed: bool = false
+## The idle child holding the dock claim (instance id, 0 = none) and the hangar it claimed (Phase 14 t13, `dock_claim()`).
+var _dock_member_id: int = 0
+var _dock_bay: StringName = &""
 
 @onready var _carrier_brain: CarrierBrain = $Brain
 @onready var _carrier_mover: EnemyMover = $EnemyMover
@@ -225,6 +228,59 @@ func can_be_repaired() -> bool:
 ## Duck-typed, read by `SupportShipBrain.is_candidate()` (owner choice 7): a shield on an armoured hull would never absorb.
 func accepts_ward() -> bool:
 	return false
+
+
+## Duck-typed idle-host question (Phase 14 t13, plan §2.13; read by `IdleProfile` ESCORT and `EncounterDirector._adopt()`): where an
+## idle hangar child [param member] docks - the `Mouth` of the hangar it holds the dock claim on while that hangar lives, else of the
+## live hangar nearest it; `Vector2.INF` when no hangar lives. Docking frees nothing and changes no launch count or cap.
+func dock_point(member: Node2D) -> Vector2:
+	var id := _dock_hangar(member)
+	return hangars().mouth_position(id) if id != &"" else Vector2.INF
+
+
+## The unit direction out of the mouth `dock_point(member)` names (the back-out leg's), or `Vector2.ZERO`.
+func dock_outward(member: Node2D) -> Vector2:
+	var id := _dock_hangar(member)
+	return hangars().mouth_outward(id) if id != &"" else Vector2.ZERO
+
+
+## One idle child docked at a time: true when [param member] now holds the claim (it is free, held by a freed or queued member, or
+## already [param member]'s) and a hangar lives; false otherwise.
+func dock_claim(member: Node2D) -> bool:
+	var holder := docked_member()
+	if holder != null and holder != member:
+		return false
+	var id := hangars().nearest_live_hangar(member.global_position)
+	if id == &"":
+		return false
+	_dock_member_id = member.get_instance_id()
+	_dock_bay = id
+	return true
+
+
+## Releases [param member]'s claim (no-op for any other node).
+func dock_release(member: Node2D) -> void:
+	if member != null and _dock_member_id == member.get_instance_id():
+		_dock_member_id = 0
+		_dock_bay = &""
+
+
+## The member holding the dock claim, or null (a freed or queued holder counts as none).
+func docked_member() -> Node2D:
+	if _dock_member_id == 0:
+		return null
+	var holder := instance_from_id(_dock_member_id) as Node2D
+	if holder == null or holder.is_queued_for_deletion():
+		_dock_member_id = 0
+		_dock_bay = &""
+		return null
+	return holder
+
+
+func _dock_hangar(member: Node2D) -> StringName:
+	if member != null and _dock_member_id == member.get_instance_id() and hangars().is_live(_dock_bay):
+		return _dock_bay
+	return hangars().nearest_live_hangar(member.global_position) if member != null else &""
 
 
 ## Duck-typed launcher question (a rocket mount, t7): the hull's own velocity.

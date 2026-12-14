@@ -1737,6 +1737,9 @@ func test_idle_stays_on_its_ring_and_picks_no_ward() -> void:
 	var anchor := Vector2(500.0, -400.0)
 	_candidate(h, anchor + Vector2(60.0, 0.0), 80)  # a candidate right beside it: patrolling ignores it
 	var ship := _cold(h, anchor + Vector2(20.0, 0.0), FAR_AWAY, anchor)
+	# Phase 14 t13: this row pins the exact ring, so the idle profile is off (RING) on the private config copy; the shipped ESCORT round
+	# that candidate (and still no ward) is gated by `test_idle_escort.gd`.
+	_brain(ship).config.idle_profile = IdleProfile.Kind.RING
 	var worst := 0.0
 	for _i in int(20.0 / DT):
 		_tick(ship, DT)

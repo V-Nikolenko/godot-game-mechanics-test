@@ -761,6 +761,13 @@ func _idle_squad(h: RefCounted, anchor: Vector2, offsets: Array) -> Array[Gatlin
 	return out
 
 
+## Phase 14 t13: these rows pin the exact shared ring line, so they turn the idle profile off (RING) on each Gatling's private config copy;
+## the LOOP / FORMATION idle the shipped `.tres` sets is gated by `test_idle_escort.gd`.
+func _ring_line(gatlings: Array) -> void:
+	for g in gatlings:
+		_brain(g).config.idle_profile = IdleProfile.Kind.RING
+
+
 func _tick_all(gatlings: Array[GatlingInterceptor]) -> void:
 	for g in gatlings:
 		_tick(g)
@@ -827,6 +834,7 @@ func test_idle_stays_on_the_ring_over_20_seconds() -> void:
 	h.player.global_position = FAR_AWAY
 	var anchor := Vector2(500.0, -400.0)
 	var gatlings := _idle_squad(h, anchor, [Vector2(20, 0), Vector2(-15, 10)])
+	_ring_line(gatlings)  # pins the exact ring (Phase 14 t13)
 	var worst := 0.0
 	for _i in int(20.0 / DT):
 		_tick_all(gatlings)
@@ -841,6 +849,7 @@ func test_a_pair_sits_opposite_each_other_on_the_ring() -> void:
 	var h := _harness("open_space")
 	h.player.global_position = FAR_AWAY
 	var pair := _idle_squad(h, Vector2(-800.0, 300.0), [Vector2.ZERO, Vector2.ZERO])
+	_ring_line(pair)  # pins the ring spacing (Phase 14 t13)
 	for _i in int(8.0 / DT):
 		_tick_all(pair)
 	var gap := pair[0].global_position.distance_to(pair[1].global_position)

@@ -187,3 +187,7 @@ records the `posted_at` of the newest `PLAYER_BOOSTING` message: the window is a
 CLOSE_IN and drops to APPROACH inside the window still leads. For `BOOST_REACT_SECONDS` 3.0 s of channel time after the message, a drone in **APPROACH**
 centres its corkscrew on `target.predicted_position(SWARM_BOOST_LEAD)` (0.6 s) instead of `target.position`; `approach_aim` holds the aim used this tick (read by
 tests). The APPROACH exit test, CLOSE_IN, FORM, WINDUP and BURST are unchanged. One `note_reaction` per window per drone.
+
+## Carrier hangar child idle (Phase 14 t13, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12 / §2.13)
+
+A hub Swarm Drone keeps its own signature idle (the shared ring + flocking). **A Carrier's hangar child** (`idle_host` set by the director's `_adopt()`) instead follows the carrier at the top of its tick (`follow_idle_host()`) and, in IDLE, circles it on **ESCORT** (`escort_radius` 220 from the config, copied to the brain; slot = its squad's `member_index()`; flocking nudges still on top) with a dock leg every 3-5 laps into a live hangar's `Mouth`, one child per carrier at a time. Nothing is freed and no cap or launch count changes; after the carrier's death it circles the last position. Gate `tests/integration/test_idle_escort.gd`. Nothing in it was play-tested.

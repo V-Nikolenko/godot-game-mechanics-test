@@ -158,6 +158,10 @@ func _ready() -> void:
 func tick(delta: float) -> void:
 	if not _started:
 		_start()
+	if has_idle_host:
+		var host_at := follow_idle_host(anchor_idle)  # a carrier's hangar child idles round its carrier (Phase 14 t13)
+		if host_at.is_finite():
+			patrol_anchor = host_at
 	_phase_time += delta
 	var target := TargetInfo.player(get_tree())
 	if budget.update(delta) and phase != Phase.DISENGAGE:
@@ -170,7 +174,7 @@ func tick(delta: float) -> void:
 	if anchor_idle != null:
 		_tick_anchor_idle(delta, target, squad)
 	match phase:
-		Phase.IDLE: _tick_idle()
+		Phase.IDLE: _tick_idle(delta)
 		Phase.NOTICING: _tick_noticing(target)
 		Phase.RETURNING: _tick_returning()
 		Phase.APPROACH: _tick_approach(delta, target)
@@ -193,6 +197,10 @@ func enter_phase(p: Phase) -> void:
 	var from := phase
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		reset_idle_profile()
+	else:
+		release_idle_dock()  # a dock leg ends, its claim released, the moment the ship leaves IDLE (Phase 14 t13)
 	match p:
 		Phase.SWING_IN:
 			_set_light(StateLight.State.CHARGING)
@@ -347,7 +355,18 @@ func _tick_returning() -> void:
 	return_home(anchor_idle, patrol_anchor, config.max_speed)
 
 
-func _tick_idle() -> void:
+## Phase 14 t13 (plan §2.12, §2.13): a carrier's hangar child circles its carrier (ESCORT, dock legs); otherwise a squad LEAD or a
+## solo flies `config.idle_profile` (LOOP) and a wingman FORMATION on its LEAD. RING keeps the shared ring line.
+func _tick_idle(delta: float) -> void:
+	if config.idle_profile != IdleProfile.Kind.RING:
+		var squad := _squad()
+		if has_idle_host:
+			var index := maxi(squad.member_index(actor), 0) if squad != null else 0
+			var n := maxi(squad.member_count(), 1) if squad != null else 1
+			if tick_idle_escort(delta, patrol_anchor, config.escort_radius, config.idle_speed, config.max_speed, index, n):
+				return
+		if tick_idle_squad(delta, config.idle_profile, squad, patrol_anchor, config.idle_radius, config.idle_speed, config.max_speed):
+			return
 	mover.orbit(patrol_anchor, config.idle_radius, _idle_ring_angle(), config.max_speed)
 
 

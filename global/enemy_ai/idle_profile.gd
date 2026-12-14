@@ -1,11 +1,13 @@
 ## Idle motion for an Open Space ship that is not yet in a fight: a lopsided patrol loop, a figure-eight, hop-and-hold
-## perches, a formation slot behind a leader, or a circle round a host. Pure motion through the `EnemyMover`'s
-## request API (`seek`, `arrive`, `orbit`, `formation_slot`, `request_velocity`); it writes no `velocity` or `rotation`
-## and never calls `move_and_slide()` (`test_enemy_mover_single_writer.gd`).
+## perches, a formation slot behind a leader, or a circle round a host (with dock legs into a carrier's hangars). Pure
+## motion through the `EnemyMover`'s request API (`seek`, `arrive`, `orbit`, `formation_slot`, `request_velocity`, and
+## `face_toward` while docked or backing out); it writes no `velocity` or `rotation` and never calls `move_and_slide()`
+## (`test_enemy_mover_single_writer.gd`).
 ##
 ## A brain whose config says `idle_profile != RING` builds one lazily on its first IDLE tick, calls `reset()` where it
 ## zeroes its IDLE clock and ticks it **only** from its `_tick_idle()` (docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md
-## §2.11 / §2.12). `RING` is not a profile: the brain keeps its own `mover.orbit(...)` line.
+## §2.11 / §2.12 / §2.13); leaving IDLE it calls `release_dock()`. `RING` is not a profile: the brain keeps its own
+## `mover.orbit(...)` line.
 ##
 ## Rules it keeps:
 ## - Speeds are the family's own: `travel = idle_speed x radius` (px/s, what its ring flies today) and every request is
@@ -59,10 +61,30 @@ const ENGINE_HOLD_MAX := 0.8
 const FORMATION_BACK := 70.0
 const FORMATION_SPACING := 90.0
 const FORMATION_CATCH_UP := 1.4
+## The slot frame turns toward the leader's heading at most this x `idle_speed` (rad/s).
+const FORMATION_TURN_FACTOR := 2.0
 ## A host slower than this keeps the last heading it had.
 const HEADING_MIN_SPEED := 20.0
 
 const ESCORT_RADIUS := 220.0
+
+## ESCORT dock legs (§2.13): every 3-5 laps (profile rng) a member flies IN to the host's `dock_point(member)`, holds 2-4 s facing
+## the hull, then backs OUT along the mouth's outward direction and rejoins its slot. One member per host at a time
+## (`dock_claim(member)` / `dock_release(member)`); nothing is freed.
+const DOCK_LAPS_MIN := 3
+const DOCK_LAPS_MAX := 5
+const DOCK_HOLD_MIN := 2.0
+const DOCK_HOLD_MAX := 4.0
+const DOCK_BACK_OUT := 120.0
+## IN becomes HOLD within this of the mouth (px).
+const DOCK_REACH := 12.0
+## A leg that has not got in / out after this long gives up and rejoins the ring (s).
+const DOCK_IN_TIMEOUT := 15.0
+const DOCK_OUT_TIMEOUT := 6.0
+## The project clock rule: a limit is reached at >= limit - this.
+const CLOCK_EPS := 1e-6
+
+enum Dock { CIRCLE, IN, HOLD, OUT }
 
 enum Leg { HOP, HOLD, SURGE }
 
@@ -75,6 +97,8 @@ var cap_speed: float
 
 ## ESCORT: the node circled. FORMATION: the leader.
 var host: Node2D
+## ESCORT: the ship that docks (the brain's actor); no dock legs without one.
+var member: Node2D
 var slot_index := 0
 var slot_count := 1
 var escort_radius := ESCORT_RADIUS
@@ -110,6 +134,14 @@ var _angle := 0.0
 var _fallback: IdleProfile
 var _fallback_angle := 0.0
 var _fallback_phased := false
+var _dock := Dock.CIRCLE
+var _dock_time := 0.0
+var _dock_hold := 0.0
+## Escort angle flown since the last dock leg (rad), and the laps due before the next (-1 = not drawn yet).
+var _lap_angle := 0.0
+var _laps_to_dock := -1.0
+## OUT's goal in the host's frame (the mouth + 120 px outward at HOLD's end), so it moves with the host.
+var _back_out_local := Vector2.ZERO
 
 
 func _init(p_kind: int, p_anchor: Vector2, p_radius: float, p_idle_speed: float, p_cap_speed: float, p_seed: int, p_burst := Burst.PERCH) -> void:
@@ -142,7 +174,8 @@ func _init(p_kind: int, p_anchor: Vector2, p_radius: float, p_idle_speed: float,
 
 
 ## Called where the brain zeroes its IDLE clock: the next tick picks the curve phase nearest the ship (so the ship
-## carries on from where it is) and a hopper starts with a fresh hop. Shape parameters are kept.
+## carries on from where it is), a hopper starts with a fresh hop and a dock leg is dropped (its claim released). Shape
+## parameters are kept.
 func reset() -> void:
 	_needs_phase = true
 	_needs_hop = true
@@ -151,6 +184,8 @@ func reset() -> void:
 	_fallback_phased = false
 	if _fallback != null:
 		_fallback.reset()
+	if _dock != Dock.CIRCLE:
+		release_dock()  # an IDLE entry never resumes a dock leg: it rejoins the ring
 
 
 ## Exactly one primary request on `mover`. `pos` is the ship's position.
@@ -285,12 +320,16 @@ func _tick_formation(delta: float, mover: EnemyMover, pos: Vector2) -> void:
 		_tick_fallback(delta, mover, pos, Kind.LOOP)
 		return
 	var host_velocity := _host_velocity()
-	if host_velocity.length() > HEADING_MIN_SPEED:
-		_heading = host_velocity.normalized()
+	var host_speed := host_velocity.length()
+	if host_speed > HEADING_MIN_SPEED:
+		# The slot frame turns at most FORMATION_TURN_FACTOR x idle_speed (Phase 14 t13): a LOOP's tight ends would otherwise swing the
+		# slot round the leader faster than a wingman can fly.
+		var step := FORMATION_TURN_FACTOR * idle_speed * delta
+		_heading = _heading.rotated(clampf(_heading.angle_to(host_velocity), -step, step))
 	var rank := (slot_index >> 1) + 1
 	var side := 1.0 if slot_index % 2 == 0 else -1.0
 	var offset := Vector2(-FORMATION_BACK * rank, side * FORMATION_SPACING * rank)
-	mover.formation_slot(host.global_position, _heading, offset, minf(_travel * FOLLOW_FACTOR * FORMATION_CATCH_UP, cap_speed))
+	mover.formation_slot(host.global_position, _heading, offset, minf(_travel * FOLLOW_FACTOR * FORMATION_CATCH_UP + host_speed, cap_speed))
 
 
 func _host_velocity() -> Vector2:
@@ -302,14 +341,122 @@ func _host_velocity() -> Vector2:
 
 func _tick_escort(delta: float, mover: EnemyMover, pos: Vector2) -> void:
 	if not _host_valid():
+		_dock = Dock.CIRCLE  # the host's claim went with it
 		_tick_fallback(delta, mover, pos, Kind.RING)
 		return
+	var speed := _escort_speed()
+	if _dock != Dock.CIRCLE:
+		_tick_dock(delta, mover, pos, speed)
+		return
 	_angle += idle_speed * delta
+	if _docks():
+		if _laps_to_dock < 0.0:
+			_laps_to_dock = float(_rng.randi_range(DOCK_LAPS_MIN, DOCK_LAPS_MAX))
+		_lap_angle += idle_speed * delta
+		if _lap_angle >= _laps_to_dock * TAU - CLOCK_EPS and _begin_dock():
+			_tick_dock(0.0, mover, pos, speed)
+			return
 	var slot := Steering.ring_slot(slot_index, slot_count, escort_radius)
 	if slot_count <= 1:
 		slot = Vector2.RIGHT * escort_radius
-	var speed := minf(maxf(_travel, idle_speed * escort_radius) * FOLLOW_FACTOR + _host_velocity().length(), cap_speed)
 	mover.seek(host.global_position + slot.rotated(_angle + LOOKAHEAD_RAD), speed)
+
+
+func _escort_speed() -> float:
+	return minf(maxf(_travel, idle_speed * escort_radius) * FOLLOW_FACTOR + _host_velocity().length(), cap_speed)
+
+
+# ── ESCORT dock legs (§2.13) ───────────────────────────────────────────────────────────────────────────
+
+## True when the host takes dockers (answers duck-typed `dock_point(member)`) and this profile has a member to dock.
+func _docks() -> bool:
+	return is_instance_valid(member) and host.has_method(&"dock_point")
+
+
+## Claims the host's dock for `member` and flies IN. Refused (another member is docked, or no live hangar): one more lap first.
+func _begin_dock() -> bool:
+	if host.dock_point(member) != Vector2.INF and host.dock_claim(member):
+		_dock = Dock.IN
+		_dock_time = 0.0
+		return true
+	_lap_angle -= TAU
+	return false
+
+
+func _tick_dock(delta: float, mover: EnemyMover, pos: Vector2, speed: float) -> void:
+	_dock_time += delta
+	var mouth: Vector2 = host.dock_point(member)
+	match _dock:
+		Dock.IN:
+			if mouth == Vector2.INF or _dock_time >= DOCK_IN_TIMEOUT:
+				release_dock()  # the hangar died under it (a dead mouth is never used), or it could not get in
+				_tick_escort(0.0, mover, pos)
+				return
+			if pos.distance_to(mouth) <= DOCK_REACH:
+				_dock = Dock.HOLD
+				_dock_time = 0.0
+				_dock_hold = _rng.randf_range(DOCK_HOLD_MIN, DOCK_HOLD_MAX)
+		Dock.HOLD:
+			if mouth == Vector2.INF:
+				release_dock()
+				_tick_escort(0.0, mover, pos)
+				return
+			if _dock_time >= _dock_hold - CLOCK_EPS:
+				_dock = Dock.OUT
+				_dock_time = 0.0
+				_back_out_local = host.to_local(mouth + _dock_outward() * DOCK_BACK_OUT)
+	match _dock:
+		Dock.IN:
+			mover.arrive(mouth, speed)
+		Dock.HOLD:
+			mover.arrive(mouth, speed)  # at the mouth: an ordinary zero request (it keeps station on a moving host)
+			mover.face_toward(host.global_position)
+		Dock.OUT:
+			var out := host.to_global(_back_out_local)
+			if pos.distance_to(out) <= ARRIVE_DISTANCE or _dock_time >= DOCK_OUT_TIMEOUT:
+				release_dock()
+				_tick_escort(0.0, mover, pos)
+				return
+			mover.arrive(out, speed)
+			mover.face_toward(host.global_position)  # it backs out, nose on the hull
+
+
+## The hangar's outward direction (the host's duck-typed `dock_outward(member)`, else away from the host's centre).
+func _dock_outward() -> Vector2:
+	if host.has_method(&"dock_outward"):
+		var d: Vector2 = host.dock_outward(member)
+		if d != Vector2.ZERO:
+			return d
+	var away: Vector2 = host.dock_point(member) - host.global_position
+	return away.normalized() if away.length_squared() > 1e-6 else Vector2.RIGHT
+
+
+## Leaves any dock leg at once and releases the host's claim; the next dock is 3-5 laps away (the brain calls it on leaving IDLE,
+## `reset()` calls it too). Safe when not docking, and when the host is gone.
+func release_dock() -> void:
+	_lap_angle = 0.0
+	_laps_to_dock = -1.0
+	if _dock == Dock.CIRCLE:
+		return
+	_dock = Dock.CIRCLE
+	if _host_valid() and is_instance_valid(member) and host.has_method(&"dock_release"):
+		host.dock_release(member)
+
+
+## True while a dock leg (in, hold or back out) is flown.
+func is_docking() -> bool:
+	return _dock != Dock.CIRCLE
+
+
+## True while holding at the mouth.
+func is_docked() -> bool:
+	return _dock == Dock.HOLD
+
+
+## Test seam: the next ESCORT tick starts a dock leg (if the host grants the claim).
+func dock_now() -> void:
+	_laps_to_dock = 0.0
+	_lap_angle = 0.0
 
 
 # ── Fallbacks ──────────────────────────────────────────────────────────────────────────────────────────

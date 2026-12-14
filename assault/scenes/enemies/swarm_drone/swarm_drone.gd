@@ -82,6 +82,7 @@ func _apply_config(cfg: SwarmDroneConfig) -> void:
 	_drone_brain.notice_time = cfg.notice_time
 	_drone_brain.idle_radius = cfg.idle_radius
 	_drone_brain.idle_speed = cfg.idle_speed
+	_drone_brain.escort_radius = cfg.escort_radius
 
 
 ## A registered touch (only ever while armed — EXPLOSIVE): the profile has already detonated; the

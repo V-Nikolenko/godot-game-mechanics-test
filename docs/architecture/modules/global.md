@@ -66,7 +66,7 @@ global/
 │   ├── anchor_idle.gd         # AnchorIdle (RefCounted) — generic idle-around-an-anchor → combat handover; opt-in encounter lifecycle (Ph13 t2)
 │   ├── encounter_tether.gd    # EncounterTether (RefCounted) — the leash / grace / search / slot numbers an encounter hands a member (Ph13 t2)
 │   ├── squad_comms.gd         # SquadComms (RefCounted) — the encounter's message channel: 8 append-only message types, deferred double-buffered delivery, claim slots (Ph14 t2)
-│   ├── idle_profile.gd        # IdleProfile (RefCounted) — shared idle motion: LOOP / FIGURE_EIGHT / BURSTS (PERCH, ENGINE_TEST) / FORMATION / ESCORT through mover requests; no brain uses it yet (Ph14 t11)
+│   ├── idle_profile.gd        # IdleProfile (RefCounted) — shared idle motion: LOOP / FIGURE_EIGHT / BURSTS (PERCH, ENGINE_TEST) / FORMATION / ESCORT (+ dock legs) through mover requests (Ph14 t11-t13)
 │   └── enemy_world.gd         # EnemyWorld — the one lookup of the &"assault_arena" mode provider
 ├── hazards/                   # shared hazard description + registry (enemy rework phase 6): HazardInfo, Hazards, HazardField, HazardDrift
 ├── boss/                      # shared boss machinery (enemy rework phase 11): BossPhase, BossPhaseDriver, ShieldSector, BossDeathSequence, ReinforcementBay, BossReinforcements, EscortContainer (free of any one boss's names)
@@ -700,10 +700,25 @@ says IDLE. `enum Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }` a
 - **LOOP** an ellipse (aspect 1.4-2.0, centre up to 0.2 r off the anchor, semi-major `r - |c|`, quicker round the ends), **FIGURE_EIGHT** a 1 : 2 lissajous of half-width `r`,
   both followed by a point `LOOKAHEAD_RAD` 0.35 ahead; the first tick after `reset()` picks the curve phase nearest the ship. **BURSTS** hop to a perch (0.6-1.0 r out, 60-150 degrees round),
   hold (`PERCH` 2-4 s, `ENGINE_TEST` 0.4-0.8 s) and, for ENGINE_TEST, surge 0.4 s along the ring. Requested points of these three stay within `radius` of the anchor.
-- **FORMATION** `mover.formation_slot()` behind `host` (the squad lead) by `slot_index` rank; **ESCORT** a ring of `escort_radius` 220 round `host` spaced by `Steering.ring_slot()`.
+- **FORMATION** `mover.formation_slot()` behind `host` (the squad lead) by `slot_index` rank, at `min(1.75 x travel + host speed, cap_speed)`; the slot frame turns toward the
+  leader's heading at most `FORMATION_TURN_FACTOR` 2.0 x `idle_speed` rad/s (t13: a LOOP's tight ends would otherwise swing the slot faster than a wingman flies).
+  **ESCORT** a ring of `escort_radius` 220 round `host` spaced by `Steering.ring_slot()`.
   A freed or queued-for-deletion `host` (or none) falls back: FORMATION to its own LOOP, ESCORT to the ring round the anchor (`mover.orbit`).
-- Dock legs for ESCORT are t13. Gate `tests/unit/test_idle_profile.gd`.
+- **ESCORT dock legs (t13, §2.13):** on when `host` answers duck-typed `dock_point(member)` and `member` (the ship) is set. Every 3-5 escort laps (profile rng) the member claims
+  the host's dock (`dock_claim(member)`; refused = one more lap), flies IN (`arrive` at the mouth; `DOCK_REACH` 12 px), HOLDs 2-4 s keeping station on the mouth and facing
+  the hull (`face_toward`), backs OUT 120 px along `dock_outward(member)` (kept in the host's frame) still facing the hull, then releases the claim and rejoins its slot.
+  A mouth that turns `Vector2.INF` (the hangar died) or a 15 s IN / 6 s OUT timeout ends the leg. `release_dock()` (the brain calls it on leaving IDLE, `reset()` too) ends any
+  leg at once and releases the claim; `is_docking()` / `is_docked()`; `dock_now()` is a test seam. Gate `tests/integration/test_idle_escort.gd`.
 - **Brain side (t12):** `EnemyBrain.idle_profile` / `tick_idle_profile(delta, kind, burst, anchor, radius, idle_speed, cap_speed) -> bool` (builds lazily on the first IDLE tick from `rng_seed`, ticks, returns false for RING so the caller flies its own `mover.orbit` line) / `reset_idle_profile()` (IDLE entry). A family config carries `@export var idle_profile: int = IdleProfile.Kind.RING` (and `idle_burst_preset` for BURSTS); the shipped `.tres` of the Bomber, Missile Corvette and Heavy Gunship set LOOP, the Mine Layer FIGURE_EIGHT, the Sniper BURSTS PERCH, the Ram Corvette BURSTS ENGINE_TEST. Only `_tick_idle()` ticks it. Gate `tests/integration/test_idle_profile_families.gd`.
+- **Brain side (t13):** `EnemyBrain.tick_idle_squad(delta, kind, squad, anchor, radius, idle_speed, cap_speed)` (Fighter / Gatling pairs: the squad LEAD, a lone member and a
+  squadless ship fly `kind`, every other member FORMATION on the LEAD, slot = join order among the non-LEADs; rebuilt from `rng_seed` only when the needed kind changes);
+  `idle_host` (set by `EncounterDirector._adopt()` on a child whose launcher answers `dock_point(member)`, i.e. a Carrier's hangar child; `has_idle_host` stays true after
+  the host dies), `follow_idle_host(idle) -> Vector2` (the swarm, fighter and Gatling brains call it at the top of their tick: while the host lives `patrol_anchor` and
+  `anchor_idle.anchor` follow it, so RETURNING goes to the carrier; after its death they keep its last position), `tick_idle_escort(...)` (ESCORT round the host at the
+  family's `escort_radius`, slot = the payload squad's `member_index()`, `member` = the ship, so dock legs run) and `release_idle_dock()` (every non-IDLE `enter_phase`).
+  The Fighter / Gatling configs carry `idle_profile` (shipped LOOP) and `escort_radius` 220; the Swarm Drone config `escort_radius` 220 (copied to the brain); the
+  Support Ship config `idle_profile` (shipped ESCORT), `idle_escort_radius` 220 and `idle_host_period` 5.0 s: it circles `best_candidate()` (chosen on IDLE entry and
+  every 5 s, no claim taken) and flies its ring line while there is none. Gate `tests/integration/test_idle_escort.gd`.
 
 ### Enemy AI — `enemy_brain.gd` + `enemy_mover.gd` (`global/enemy_ai/`)
 

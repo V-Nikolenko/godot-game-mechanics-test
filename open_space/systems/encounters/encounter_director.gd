@@ -708,6 +708,11 @@ func _adopt(enemy: Node, enc: Encounter) -> void:
 		brain.set(&"patrol_anchor", enc.anchor)
 		brain.set(&"tether", tether)
 		brain.set(&"comms", enc.comms)
+		# Phase 14 t13 (plan §2.13): a child of a launcher that answers duck-typed `dock_point(member)` (the Carrier) idles round it.
+		var launcher: Variant = node.get_meta(LAUNCHED_BY_META) if node.has_meta(LAUNCHED_BY_META) else null
+		if typeof(launcher) == TYPE_OBJECT and is_instance_valid(launcher) and launcher is Node2D \
+				and (launcher as Node).has_method(&"dock_point"):
+			brain.set(&"idle_host", launcher)
 	enc.add_member(node, tether, true)
 
 
