@@ -5315,3 +5315,92 @@ Missile Corvette, Support Ship and Carrier, `AnchorIdle.Lifecycle.REGROUPING`, e
 squad cover / hull LOS (H3) and Razor "inspect debris" -> Ph19; ring round a structure, the `Hazards` pre-filter, barks / HUD tells, the §43 audit -> Ph17; defense-site encounters, squad beams, re-pairing lone Twin-Laser drones -> Ph17 / Ph18;
 dormancy (H7) not built; no reactions for the Gatling, Twin-Laser, Tender, Ram, Hacker / Gunship as receivers, bosses, turrets; `ALLY_DESTROYED` avoidance (F1) and real hangar docking not built.
 A fighter reaction is flown on its next attack run (10-12.5 s after a boost); a lever if play-testing finds it unreadable: let a reaction cut REPOSITION's hold short.
+
+## Phase 15 - Enemy rework, phase 15: Assault migration to spawn layouts and corridor-constrained AI (2026-12-14)
+
+Plan: `docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md` (research in `1-context.md` / `2-research.md` beside it); tasks t1–t25 in `tasks.json`.
+**Nothing in this phase is play-tested**; numbers marked *(judgement)* in the plan are untested starting values.
+
+**Scope as re-validated.** Every level-1 *enemy* line was already off rails (Ph2–Ph11). Ph15 is mostly a retirement: the last rail consumers are
+asteroids (40 lines), allies (9) and the Bonus Drone (4 per run) plus the unreachable level 2; §12's controller exists since Ph1, so §12 becomes a
+gate; the real behaviour work is §20 (sniper + fighters, carrier, ram pins), §35 / §17 roles for seven more families, and an Assault comms channel.
+
+**Architecture and names later phases build on.**
+- **No rails anywhere.** `EnemyPathMover`, the 8 `global/resources/movement/` classes, `WaveBuilder.move()` / `.free_after()` / movement helpers /
+  `EXIT_SCREEN`, `SpawnEntryResource.movement` / `exit_mode` / `exit_time` / `look_*` are deleted (t8); `tests/integration/test_no_rails.gd` fails on
+  any return. **`WORLD_SCALE` is read in production only by `arena_camera.gd` (the constant) and `wave_manager.gd` (the spawn-layout conversion).**
+  Formation resources and the V / W / wedge / line / diagonal / cluster helpers stay: they are spawn layouts only.
+- **`LinearDrift`** (`global/components/linear_drift.gd`): constant world velocity by position write, optional facing (`atan2(-v.x, v.y)`), freed once
+  it has been inside `EnemyWorld.projectile_world_rect()` and left it, or at `max_life`. For hosts with **no** `EnemyMover` only (asteroids, allies, the
+  Bonus Drone, asteroid shards). Spawned by `WaveBuilder.SpawnConfig.drift(speed, angle := 0.0, life := 0.0)` (design u/s, angle from straight down)
+  and added by `WaveManager` before `add_child()`. A brain-driven enemy never gets one.
+- **The Bonus Drone stays a no-brain `BaseEnemy`** (Ph11 owner choice 7 kept): `LinearDrift` from `BonusDroneConfig` (`movement_speed` 560 du/s now live,
+  `life_seconds` 4.0, `spawn_offset` (340, 30)), spawned through `WaveManager.spawn_now(spawn, -1)`.
+- **Rail fallbacks deleted** (t6 / t7): every rail weapon, root rail clock, `aim_mode`, `shoot_forward()` / `shoot_at_player()`, `RAIL_SPAWN_OFFSET`,
+  `SniperTelegraph.start_rail_cycle()` and path-rail config field. **Kept:** `BaseEnemy.suspend_ai()` / `EnemyBrain.on_suspended()` (fortress death),
+  the sniper's rail *shot* (`rail_speed`, `rail_damage`, `RailTrail`), and every shipped pool size (pool size is behaviour).
+- **Spawn placement** is `WaveManager.spawn_position(tree, design_offset, world_anchored_x := false)` (static): the view centre from
+  `EnemyWorld.view_rect()` (= the old `cam.global_position + cam.offset`) + offset × `WORLD_SCALE`; `world_anchored_x` x from the world rect's centre
+  (= `640 + 2·x`). **Entities no longer subtract the camera pan themselves**; `world_anchored_x` stays an export that `WaveManager` reads. Tests place
+  through the helper, never a copied formula. `.at()` keeps meaning "relative to the current view centre" (Ph13's `SpawnPlacement` is not used in Assault).
+- **`BulletPool` container:** explicit `container` export / `set_container()` → nearest ancestor in group `BulletPool.CONTAINER_GROUP`
+  (`&"projectile_container"`) → the old grandparent. A container joins the group only where a differential row proves it equals the old grandparent.
+  **No global projectile container**: in-flight rounds keep holding an `ENEMIES_CLEARED` section open.
+- **One exit rule:** `EnemyWorld.exit_point(tree, from, overshoot := 64.0)` / `EnemyWorld.is_past_exit(tree, position, margin := 0.0)` replace the
+  brains' `EXIT_OVERSHOOT` copies (bit-identical folds only). The free boundary stays `projectile_world_rect()` (not the 450 px hard band).
+  `ArenaCamera.enemy_cull_rect()` and `EnemyWorld.cull_rect()` / `has_cull_rect()` are deleted. **No `get_camera_2d()` / `get_visible_rect()` in enemy,
+  hazard, ally, projectile or structure scripts or `global/{components,enemy_ai,boss,hazards}`** (`test_assault_no_camera_despawn.gd`).
+  Reading `EnemyWorld.view_rect()` stays legal: it is "what the player can see" (fire gates, holds), never a spawn or free rule.
+- **Projectile lifetime gate** (`test_enemy_projectile_lifetime_sweep.gd`): every enemy projectile scene (root extends `EnemyBullet`, `EnemyRocket`,
+  `EnemyOrdnance`, `EnemyMine`, `HijackPulse`, `DebrisFragment`) has a `ProjectileLifetime` with `max_time > 0`; owner-ticked emitters are listed as
+  clock-bounded; a new projectile root class fails until classified. `max_distance_from_owner` / `_from_player` remain unbuilt (Ph13's reason).
+- **Squads for every family:** `BaseEnemy.squad: SquadController` (setter hook `_on_squad_set()`); `EnemyBrain.squad_role()` is NONE with no board, a board
+  of one, or a **mixed-family board** (a policy reads roles only when every member shares its `comms_kind()`). A family joins its board only through a
+  role policy. **The Support Ship reads a board, never joins it.** `SquadController.set_station()` / `clear_station()` / `stations(except)` hold a
+  member's station (a sniper's firing point). Roles are bounded biases of an existing choice, re-read only at decision points (never mid-AIM/LOCK, CHARGE,
+  dash): Sniper FLANK stations ≥ 45° from mates; Ram (Assault) FLANK sides fixed, LEAD opposite; Razor and Missile Corvette orbit direction from the role;
+  Bomber FLANK on the far side of the LEAD's line; Heavy Gunship broadside side; Support `lead_ward_bonus`. **Not roles:** Mine Layer, Hacker, Tender,
+  Twin pair, Carrier, Fortress, Dreadnought, turrets (own coordination or solo by design). **Roles never grant permission to attack** — attack tokens stay Ph16.
+  Open Space catalog entries of those families keep `squad == &""`, so Open Space is unchanged.
+- **Assault comms channel:** `WaveBuilder.SpawnConfig.group(id)` (spawn key `"comms_group"`); `WaveManager` owns one `SquadComms` per
+  `"<section load>:<id>"`, sets it on the `Brain` child before `add_child()` (read floor applies), flushes each once per physics tick, drops them on
+  `load_section()`. **Opt-in per spawn line**; an ungrouped line keeps `comms == null`. **No Assault sensors**: brain posts only (no `PLAYER_BOOSTING`,
+  `ALLY_DAMAGED`, `ALLY_DESTROYED`, `FORMATION_BROKEN` in Assault). Only level 1's deep_space 29.0 s wave is grouped this phase (`&"s20"`).
+- **Fairness rule (F2):** an Assault shooter changed in this phase fires only with its hull inside `EnemyWorld.view_rect()`; later phases keep it for
+  any shooter that can leave the view.
+
+**Recorded decisions this phase changes (owner choices, default taken).**
+- **Ph4 sniper rule** (Assault firing points inside `inner_rect().grow(−fire_margin)`, BREAK_CONTACT stopping before the corridor edge) → firing points
+  also inside `view_rect().grow(−view_fire_margin 48)`; AIM only after `view_grace` 1.0 s visible; a round withheld if the hull left the view;
+  **`SniperBrain.Phase.HIDE` (appended)**: out past the view's upper corner on its own side (`hide_depth` 80 px), wait `hide_seconds` 0.8 s, re-enter from
+  there — only when the leg fits `budget.remaining()`. Open Space unchanged.
+- **Ph10 carrier CROSS** ("no budget, no DISENGAGE") → **`CarrierBrain.Phase.ENTER_VIEW`, `HOLD`, `LEAVE` (appended)**: hold the hull centre at view top +
+  0.30 × view height (tracked at ≤ `assault_max_speed` 110 px/s) for `assault_hold_seconds` 14.0 s, counted by the root so an EMP never lengthens it; PANIC
+  starts LEAVE. `CROSS` stays in the enum, unused in Assault.
+- **Ph12 deferral closed:** the Fortress `assault_hold_y` and the Dreadnought's legs (160 / 400) are offsets from the **view top** (bit-identical at the
+  resting camera); x stays world-anchored.
+- **Ph14 gate "comms null in Assault"** becomes "null unless the line is grouped".
+- **Ph3 "a rail shooter is a brain with a fallback"** is retired with the rails.
+
+**Other choices:** level 2 deleted (unreachable, plain `Camera2D`); `base_enemy.gd` moves to `global/entities/` (roster directories stay); level 1's sniper
+pairs and ram groups get `.squad()` keys wherever every frozen gate stays green (dropped keys are listed in the task report). Asteroids are freed
+leaving the world rect (y > 1164) instead of the resting screen + 80, allies at y < −444 instead of −80 (recorded characterization changes).
+
+**Conventions kept / added.** Every frozen level-1 pin, density, deadline and hub gate stays green unedited; a red gate allows only the lever the plan
+names for that task, else ESCALATE. With no board of its family, no `.group()` and in Open Space, every enemy is the Ph14 machine (differential rows).
+Gate room first (t1 frees ≥ 12 s by rules 1–4), per-task allotments in plan §4.1.
+
+**Deliberately deferred.**
+
+| Item | To | Note |
+|---|---|---|
+| Attack tokens / turn-taking between squads, morale | Ph16 | roles are preferences only |
+| Difficulty tiers | Ph16 | |
+| Placed wells, anomalies, minefields, jammers, EMP zones, structures in Assault levels | owner request / later | capability exists (spawn through `WaveBuilder`, `world_anchored_x` in the spawn step) |
+| Dreadnought level placement | owner request / later | would be a third allowlisted persistent-ordnance `ENEMIES_CLEARED` exception |
+| Corvette / Support in `ENEMIES_CLEARED` sections | not planned | deadline risk |
+| `ProjectileLifetime.max_distance_from_owner` / `_from_player` | not planned | Ph13's reason |
+| Assault sensors and the idle tier in Assault | not planned | Assault has no IDLE; brain posts only |
+| More grouped Assault waves | Ph16 / Ph17 | one wave this phase |
+| Moving the roster directories to `global/` | Ph17 if ever | churn |
+| Intro cutscene / Voeter mission point to a missing `res://assault/scenes/levels/level_1.tscn`; Fortuna race mission's absolute path | follow-up | not enemy work |
