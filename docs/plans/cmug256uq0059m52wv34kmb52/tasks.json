@@ -2,23 +2,24 @@
   "tasks": [
     {
       "key": "t1",
-      "title": "Free at least 12 s of test-suite time so this phase's new checks fit under the 240 s limit",
-      "description": "Gate room before any other Phase 15 task lands (plan 2.2). GUT closed Phase 14 at 233.82 s; the phase spends about 21 s. Use only tests/README.md -> Gate time rules 1-4 (faster clock for tick-paced files, memoised probes, strip unread work, bit-identical production speed-up proven by a differential run). Rank files with scripts/gate-time.sh, separate waiting from computing files by wall vs CPU time. No tick count, duration, grid, start set or bound lowered; no assertion touched.",
-      "acceptanceCriteria": "- Two-run interleaved GUT Time mean drops by >= 12 s (target 18 s), same test count, all green, no leak lines (scripts/check-test-leaks.sh).\n- Every changed file and its before/after time listed in tests/README.md -> Gate time.\n- If < 12 s can be found: stop, report what was found, and say the owner must choose which of t20, t22, t24 to drop.\n- Gate output < 1 MiB; bash /agent/verify.sh green.",
+      "title": "Free about 10-13 s of test-suite time first, and fix which optional tasks this phase can afford",
+      "description": "Gate room before any other Phase 15 task lands (plan 2.2). Measure B (two-run interleaved mean on a clean git archive HEAD copy) and the deletion credit C (summed JUnit testcase time of the rows listed in plan 2.8, read from the before runs' -gjunit_xml_file). Free F by tests/README.md -> Gate time rules 1-4 only (faster clock for tick-paced files, memoise replayed scenarios, strip unread bookkeeping, bit-identical production speed-up with the (a) printed-figures and (b) three-control differential proofs). Candidates: the Ph14 files added after Ph14 t1 (test_fighter_reactions.gd, test_emergent_strike_group.gd, test_idle_escort.gd, test_idle_tier.gd, test_encounter_reinforcement.gd) and the slowest-15 list. No tick count, duration, grid, start set or bound lowered; no assertion touched. Then pick the drop level from the plan 2.2 table and record B, A, F, C and the level. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Two runs before and two after, interleaved; same test count, all green, scripts/check-test-leaks.sh clean, gate output < 1 MiB.\n- Every changed file with its before/after in tests/README.md -> Gate time; rule-4 proofs recorded there and in DECISIONS.md.\n- C measured and listed row by row.\n- Drop level chosen by the table: level 0 if F >= B - 220.70 - C, 1 (drop t25) if >= B - 221.70 - C, 2 (also t23) if >= B - 222.50 - C, 3 (also t21) if >= B - 223.20 - C, 4 (also t20) if >= B - 223.90 - C; recorded in tests/README.md and DECISIONS.md (\"Phase 15, built in t1\"), dropped tasks named in the report.\n- Below level 4: Result ESCALATE with B, F, C and owner question 9 (default: drop t15 too, floor B - 225.40 - C; or accept a close up to 239 s).\n- bash /agent/verify.sh green.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [],
       "planSections": [
         "2.2",
+        "2.8",
         "4.1"
       ],
-      "effort": "high"
+      "effort": "xhigh"
     },
     {
       "key": "t2",
       "title": "Asteroids, allies and bonus drones keep arriving exactly when, where and how fast they do today (frozen baselines before their rails go)",
-      "description": "New tests/integration/test_level1_rail_consumers.gd pinning, from Level1Director._build_sections() / _build_schedules(): EXPECTED_ALLIES (9 b.ally() lines), EXPECTED_ASTEROIDS (40 asteroid_belt lines), EXPECTED_BONUS_DRONES (schedule, side, +-680/60 px, 560 du/s, 4.0 s). Motion read through one local helper _line_motion() so t4/t5 swap only the reader. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- The three tables pin section, trigger, offset, delay, speed and angle of every line.\n- A boundary row shows a changed speed fails the pin.\n- No production file changed; verify.sh green.",
+      "description": "New tests/integration/test_level1_rail_consumers.gd (plan 2.3): EXPECTED_ALLIES (9 b.ally() lines), EXPECTED_ASTEROIDS (40 asteroid_belt lines) read from Level1Director._build_sections(); EXPECTED_BONUS_DRONES as frozen constants (offset (+-680, 60) px, 560 design u/s, angles +-PI/2, FREE_ON_DURATION 4.0 s) plus the schedule read from a director instance's _build_schedules() by Callable.get_method(), plus a read-back row that spawns one drone per side in an ArenaCamera world and checks position and motion against the constants. Motion read through one local helper _line_motion(entry) that later tasks switch to the drift fields. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- All three pins green on today's code; a boundary row shows a changed speed fails.\n- The bonus-drone read-back spawns one drone per side and matches the constants.\n- Allotment 0.2 s; bash /agent/verify.sh green.",
       "type": "test",
       "complexity": "small",
       "dependsOn": [
@@ -34,8 +35,8 @@
     {
       "key": "t3",
       "title": "Remove the unreachable level 2 and its eight leftover rail spawns",
-      "description": "Owner choice 3 (default delete). Delete assault/scenes/levels/level_2.tscn, level_2_waves.gd and their .uid sidecars, every test row that loads them (grep level_2) and their mentions in docs/. If the owner chose \"migrate\" instead, stop and report: that is a separate medium task. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- No reference to level_2 left outside docs history.\n- test_project_load_integrity.gd, test_resource_uid_integrity.gd, test_suite_integrity.gd green.\n- verify.sh green.",
+      "description": "Owner choice 3 (default delete, plan 2.4): delete assault/scenes/levels/level_2.tscn, level_2_waves.gd and their .uid sidecars, every test row that loads them (grep level_2) and their mentions in docs/. Nothing references level 2 (no scene, menu, mission or project.godot). Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- No file or test references level_2; test_project_load_integrity.gd and test_resource_uid_integrity.gd green.\n- Every deleted test row listed in the report.\n- bash /agent/verify.sh green.",
       "type": "chore",
       "complexity": "small",
       "dependsOn": [
@@ -43,6 +44,7 @@
       ],
       "planSections": [
         "2.4",
+        "2.8",
         "4.2"
       ],
       "effort": "low"
@@ -50,8 +52,8 @@
     {
       "key": "t4",
       "title": "Asteroids drift through the belt exactly as before, without the old path mover or a camera-based despawn",
-      "description": "Add LinearDrift (global/components/linear_drift.gd): constant world velocity by position write, optional facing, freed after leaving the projectile world rect once seen or at max_life. Add WaveBuilder SpawnConfig.drift(speed, angle, life) and SpawnEntryResource drift fields; WaveManager adds the LinearDrift child before add_child, scaling by WORLD_SCALE once. Write the rail-vs-drift differential row FIRST, then move the 40 asteroid_belt lines to .drift(), remove big_asteroid.tscn's scene EnemyPathMover, give split shards a LinearDrift, delete SmallAsteroid._check_off_screen(). Plan 2.5. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- tests/unit/test_linear_drift.gd covers per-tick position, facing, seen-then-out free, never-seen backstop, Open Space (no rect) and no double free.\n- test_asteroid_drift_matches_rail: positions within one tick of motion and rotation within 1e-4 rad at every tick for all 40 lines over 6 s.\n- Big asteroid split row: shards inherit split_speed_factor x the drift velocity within the cone.\n- t2 pins green with only _line_motion() switched; no camera read left in the asteroid scripts.\n- The free-moment change (world rect instead of resting screen + 80) recorded in DECISIONS.md.",
+      "description": "Generalise the existing global/components/assault_drift.gd in place (plan 2.5; no new LinearDrift): appended exports drift (Vector2, ZERO = today's (0, speed) code verbatim), face_motion, FreeRule { BELOW_RECT, LEFT_RECT, LIFE_ONLY } free_rule, max_life; velocity() returns drift when set. WaveBuilder.SpawnConfig.drift(speed, angle := 0.0, life := 0.0) -> spawn keys drift / drift_life; WaveManager adds the AssaultDrift child before add_child (drift x WORLD_SCALE, face_motion true, LIFE_ONLY + max_life when life > 0 else LEFT_RECT); SpawnEntryResource drift / drift_life. Switch the 40 asteroid_belt lines; remove big_asteroid.tscn's movement-less EnemyPathMover; BigAsteroid._last_velocity reads the drift; split shards get an AssaultDrift; SmallAsteroid loses drift_velocity, its move_and_slide fallback and _check_off_screen. Write the rail-vs-drift differential row first, while the rail exists. Switch test_level1_rail_consumers.gd's _line_motion() for asteroids. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Differential: every asteroid line rail vs drift, 6 s at 1/60 s: positions within one tick of motion, rotation within 1e-4 rad after the first tick, contact_hit_box.damage equal.\n- Structures bit-identical: test_defense_turret.gd, test_laser_fence.gd, test_turret_group.gd, test_jamming_structure.gd green unedited; a default-export trace row in tests/unit/test_assault_drift.gd.\n- tests/unit/test_assault_drift.gd rows for every new export (LEFT_RECT seen-then-out, never-seen not freed, LIFE_ONLY, Open Space no-op, no double free).\n- Split row: shards inherit split_speed_factor x the drift velocity within the cone.\n- Only the pre-approved lever (set_physics_process(false) on an asteroid with an AssaultDrift child, Big and Small) if the differential fails.\n- Allotment 0.6 s.",
       "type": "refactor",
       "complexity": "medium",
       "dependsOn": [
@@ -59,15 +61,16 @@
       ],
       "planSections": [
         "2.5",
+        "2.3",
         "4.1",
         "4.2"
       ]
     },
     {
       "key": "t5",
-      "title": "Allies and the bonus drone fly their old lines without rails; the bonus drone keeps its 4-second dash and EMP freeze",
-      "description": "Move the 9 b.ally() lines to .drift(); delete AllyFighter's own motion and camera cull (an ally without a drift adds LinearDrift (0, -speed)). Bonus Drone: BonusDroneConfig.movement_speed live at 560.0, new life_seconds 4.0 and spawn_offset (340, 30); Level1Director builds b.bonus_drone().at(+-340, 30).drift(560, +-PI/2, 4.0) and spawns it through the new WaveManager.spawn_now(spawn, -1). It stays a no-brain BaseEnemy with the legacy EMP freeze (Ph11 owner choice 7). Differential rows before switching. Plan 2.6. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Differential rows: 9 ally lines and 4 bonus drones, rail vs drift, positions per tick within one tick of motion; the bonus drone freed at 4.0 s +- one tick.\n- An EMP on the bonus drone still freezes it (row).\n- enemy_spawned(entity, -1) still emitted for the bonus drone (ScoreTracker row green).\n- No EnemyPathMover, StraightMovement or camera read left in ally_fighter.gd or the director's bonus code.\n- Ally lifetime change (world rect instead of y < -80) recorded in DECISIONS.md.",
+      "title": "Allies and the bonus drone fly their old lines without rails; the bonus drone keeps its 4-second life and EMP freeze",
+      "description": "Plan 2.6. Allies: the 9 b.ally() lines become .drift(speed, angle) (LEFT_RECT); AllyFighter loses its own motion and camera cull and adds a default AssaultDrift (0, -speed) when standalone. Bonus Drone stays a no-brain BaseEnemy: BonusDroneConfig.movement_speed live at 560.0, new life_seconds 4.0, spawn_offset (340, 30); WaveBuilder.bonus_drone(); Level1Director._spawn_bonus_drone() builds b.bonus_drone().at(+-340, 30).drift(560, +-PI/2, 4.0) (LIFE_ONLY, max_life 4.0) and spawns through the new WaveManager.spawn_now(spawn, -1). No EnemyPathMover or camera read left in the director's bonus code. Switch test_level1_rail_consumers.gd's _line_motion() and bonus-drone read-back to the drift fields. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Differential rows (rail vs drift): the 9 ally lines and the 4 bonus spawns, positions within one tick of motion, rotation within 1e-4 rad; the bonus drone freed at 4.0 s +- one tick in both halves.\n- Allies freed leaving the world rect (recorded characterization change in DECISIONS.md).\n- Bonus drone still freezes under EMP (its drift child too) and emits enemy_spawned(entity, -1).\n- Allotment 0.3 s.",
       "type": "refactor",
       "complexity": "medium",
       "dependsOn": [
@@ -75,6 +78,8 @@
       ],
       "planSections": [
         "2.6",
+        "2.5",
+        "2.3",
         "4.1",
         "4.2"
       ]
@@ -82,8 +87,8 @@
     {
       "key": "t6",
       "title": "Fighters, Gatling Interceptors and Snipers lose the dead \"on a rail\" fallback weapons (behaviour unchanged)",
-      "description": "Owner choice 2 (default now). Delete the rail fallback weapons in FighterBrain / GatlingInterceptorBrain on_suspended(), aim_mode, WaveBuilder shoot_forward()/shoot_at_player(), RAIL_SPAWN_OFFSET, SniperTelegraph.start_rail_cycle(), the sniper path-rail fields (rail_shot_count, rail_aim_seconds, rail_lock_seconds, rail_track_rate, rail_fallback_speed, rail_fallback_damage) and the fighter / Gatling rail_* fields from .gd and .tres. KEEP SniperConfig.rail_speed / rail_damage (the rail shot) and suspend_ai()/on_suspended(). Pool sizes stay as shipped; pins drop only their rail-cadence term. Delete the rows that railed these enemies and list them. Plan 2.7. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- No rail fallback code or path-rail config field left in the three families; flat-config gate green.\n- A new row per family: suspend_ai() stops the brain and nothing fires.\n- Every deleted row listed in the report; no row pinning non-rail behaviour deleted.\n- test_enemy_bullet_lifetime.gd still reads every live shooter speed from config.",
+      "description": "Plan 2.7, t6 half: delete the fighter / Gatling rail weapons in on_suspended(), aim_mode, WaveBuilder shoot_forward() / shoot_at_player(), RAIL_SPAWN_OFFSET, SniperTelegraph.start_rail_cycle() and the path-rail config fields (keep SniperConfig.rail_speed / rail_damage, the rail shot). Pool sizes stay as shipped. Delete the rail rows of these families. Sanctioned frozen-file edits (plan 2.7): drop the aim_mode pin column and parameters in test_level1_fighter_spawns.gd and the aim_mode read in test_level1_specialist_spawns.gd and tests/helpers/level1_drone_concurrency.gd. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- No rail weapon, aim_mode, shoot_*() or path-rail field left in the three families (.gd and .tres).\n- New row per family: suspend_ai() stops the brain and fires nothing.\n- Pool-size pins still assert pool_size >= pool_size_for(AI cadence); round-lifetime sweep reads only live speeds.\n- Every deleted row and every sanctioned pin edit listed in the report; no trigger/offset/delay column or _LEGACY_PEAK_* literal touched.\n- Allotment <= 0 (with t7 0.1 s for new rows).",
       "type": "refactor",
       "complexity": "medium",
       "dependsOn": [
@@ -91,6 +96,7 @@
       ],
       "planSections": [
         "2.7",
+        "2.8",
         "4.1",
         "4.2"
       ],
@@ -99,8 +105,8 @@
     {
       "key": "t7",
       "title": "Bombers, Missile Corvettes, Mine Layers and the other brains lose their dead rail fallbacks (behaviour unchanged)",
-      "description": "Delete the root rail clocks (bomber.gd, missile_corvette.gd, mine_layer.gd), their rail_* fields (.gd and .tres), and the rail branches / paragraphs of the other ten on_suspended() overrides (swarm, razor, ram, support, hacker, tender, twin, heavy gunship, carrier, salvage), keeping what they do on a non-rail suspension. Pool sizes stay as shipped. Delete the rows that railed these enemies (e.g. test_missile_corvette.gd ~:305, test_mine_layer.gd ~:260, test_swarm_drone.gd ~:612/:1142, test_enemy_dual_mode.gd ~:793) and list them. Plan 2.7. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- No rail clock or path-rail field left; suspend_ai() rows per family green (stops the brain, no fire, non-rail side effects kept).\n- Every deleted row listed; persistent-ordnance and pool-size pins still assert the AI need.",
+      "description": "Plan 2.7, t7 half: delete the root rail clocks (bomber, missile corvette, mine layer), their rail_* fields, and the rail branches of the remaining on_suspended() overrides (swarm, razor, ram, support, hacker, tender, twin, heavy gunship, carrier, salvage), keeping their non-rail suspension behaviour. Delete the rows that rail an enemy (test_missile_corvette.gd ~:305, test_mine_layer.gd ~:260, test_swarm_drone.gd ~:612/:1142, test_enemy_dual_mode.gd ~:793, test_attack_patterns_forward.gd ~:294, test_enemy_brain_contract.gd ~:129, and each family's rail rows). Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- No rail clock or rail_* path field left in those families.\n- Rows pinning non-rail suspension (e.g. support projector fold) stay green; a new suspend_ai() row per family.\n- Every deleted row listed in the report.\n- bash /agent/verify.sh green.",
       "type": "refactor",
       "complexity": "medium",
       "dependsOn": [
@@ -108,6 +114,7 @@
       ],
       "planSections": [
         "2.7",
+        "2.8",
         "4.1",
         "4.2"
       ],
@@ -116,8 +123,8 @@
     {
       "key": "t8",
       "title": "The old path mover is gone for good, and a check stops rails or movement scaling from ever coming back",
-      "description": "Delete EnemyPathMover, the 8 movement resource classes, WaveBuilder .move()/.free_after()/movement helpers/EXIT_SCREEN/ArcDirection aliases, the SpawnEntryResource rail fields, WaveManager's mover branch, test_enemy_path_mover.gd, path_mover_actor.gd, ai_state_machine_* helpers, the rail-lifetime models in the level-1 spawn files and level1_drone_concurrency.gd, and the rail halves of t4/t5's differential rows (they become drift pins). Formation resources and helpers stay. New tests/integration/test_no_rails.gd with two sweeps. Plan 2.8. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- test_no_rails.gd: (1) no EnemyPathMover / MovementResource / movement-class name / WaveBuilder .move( outside docs and addons; (2) WORLD_SCALE referenced in production code only in arena_camera.gd and wave_manager.gd; each sweep has a synthetic boundary proving it fires.\n- The existing \"no .move()\" source checks still pass without widening.\n- t4/t5 drift pins still green.",
+      "description": "Plan 2.9: delete EnemyPathMover, the movement resource classes, WaveBuilder .move() / .free_after() / movement helpers / EXIT_SCREEN / LEFT-RIGHT aliases, SpawnEntryResource rail fields, WaveManager's mover branch, test_enemy_path_mover.gd and its helpers, and the rail halves of t4/t5's differential rows. Formation resources and helpers stay. Make exactly the sanctioned frozen-file edits plan 2.9 lists (fighter / drone / heavy / specialist pins, level1_drone_concurrency.gd callbacks, station section assert). New tests/integration/test_no_rails.gd: sweep 1 (no rail API, comments stripped, patterns built by concatenation, empty allowlist, the three moved .move() boundaries as synthetic cases) and sweep 2 (WORLD_SCALE only in arena_camera.gd and wave_manager.gd). Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- No production reference to the deleted API; test_no_rails.gd green with an empty allowlist and its boundary cases failing on synthetic input.\n- Pin files keep every trigger/offset/delay/formation column; _LEGACY_PEAK_* literals unchanged; absence checks replace the rail columns.\n- Every edit and deleted row listed in the report.\n- Allotment 0.2 s.",
       "type": "refactor",
       "complexity": "medium",
       "dependsOn": [
@@ -128,6 +135,7 @@
         "t7"
       ],
       "planSections": [
+        "2.9",
         "2.8",
         "4.1",
         "4.2"
@@ -136,28 +144,12 @@
     {
       "key": "t9",
       "title": "Enemies still appear exactly where they do today, but spawn math goes through one helper and no entity reads the camera pan itself",
-      "description": "Add static WaveManager.spawn_position(tree, design_offset, world_anchored_x) using EnemyWorld.view_rect() / projectile_world_rect() (legacy camera formula only with no provider). _spawn_ship() reads the duck-typed world_anchored_x before add_child; the six entities (carrier, fortress, dreadnought, jamming structure, turret group, laser fence) stop subtracting the pan in _ready(). Point the test copies of the formula at the helper. Laser columns' origin y -380 read from the corridor top via the provider. Plan 2.9. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Differential row over every level-1 spawn line x camera offsets (0,0), (100,380), (-100,-380), (37,-211): helper == legacy formula exactly; anchored lines == 640 + 2x.\n- Each of the six entities spawned by WaveManager lands where it does today with the camera panned.\n- No world_anchored_x pan subtraction left in entity scripts; test_spawn_camera_pan.gd and all level-1 replays green unedited.",
+      "description": "Plan 2.10: static WaveManager.spawn_position(tree, design_offset, world_anchored_x := false) via EnemyWorld.view_rect() / projectile_world_rect(), legacy camera formula only without a provider; _spawn_ship() and spawn_now() read world_anchored_x before add_child; the six entities (carrier, space fortress, dreadnought, jamming structure, turret group, laser fence) stop subtracting the pan; test copies of the formula call the helper; laser columns' origin y from inner_rect(). Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Differential over every level-1 spawn line x offsets {(0,0), (100,380), (-100,-380), (37.3,-211.7)}: helper == legacy formula within 1e-3 px; anchored lines == 640 + 2x within 1e-3 px.\n- Each of the six entities spawned by WaveManager lands where it does today with the camera panned; test_spawn_camera_pan.gd green.\n- Allotment 0.3 s.",
       "type": "refactor",
       "complexity": "medium",
       "dependsOn": [
         "t8"
-      ],
-      "planSections": [
-        "2.9",
-        "4.1",
-        "4.2"
-      ]
-    },
-    {
-      "key": "t10",
-      "title": "Enemy bullets belong to an explicitly named container instead of \"whatever is two levels up\"",
-      "description": "BulletPool resolves its container: explicit export / set_container() -> nearest ancestor in group BulletPool.CONTAINER_GROUP (&\"projectile_container\") -> today's grandparent (silent). WaveManager.enemy_container and the Open Space EnemyContainer join the group only where a differential row proves they equal today's grandparent for every pool. No global projectile container (in-flight rounds must still hold an ENEMIES_CLEARED section). Plan 2.10. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Rows: explicit wins; a group ancestor one level deeper than the grandparent is found; fallback unchanged.\n- Differential row per spawner kind (wave enemy scene pool, turret-mount host, fortress core ring, ally, racer, Open Space encounter member): resolved container == old grandparent.\n- The LevelDirector clear poll still counts an in-flight round (row).",
-      "type": "refactor",
-      "complexity": "medium",
-      "dependsOn": [
-        "t1"
       ],
       "planSections": [
         "2.10",
@@ -166,10 +158,10 @@
       ]
     },
     {
-      "key": "t11",
-      "title": "Every enemy leaves the battle through one shared exit rule, and nothing in Assault is ever freed for leaving the camera",
-      "description": "Add EnemyWorld.exit_point(tree, from, overshoot := 64.0) and EnemyWorld.is_past_exit(tree, position, margin := 0.0); fold every bit-identical EXIT_OVERSHOOT copy (fighter, gatling, sniper, ram, swarm, razor, bomber, corvette, support, hacker); document and fold the variants (heavy gunship, tender, twin, mine layer) only if identical. Delete ArenaCamera.enemy_cull_rect() and EnemyWorld.cull_rect()/has_cull_rect() with their rows. New permanent sweep test_assault_no_camera_despawn.gd. Plan 2.11. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Every existing exit, deadline and measured-probe row green unedited (the memoised probes re-run through the helper).\n- No EXIT_OVERSHOOT left in a folded brain; the unfolded variants named in the helper's comment.\n- test_assault_no_camera_despawn.gd: no get_camera_2d( / get_visible_rect( in the swept directories, empty allowlist, synthetic boundary fires.",
+      "key": "t10",
+      "title": "Enemy bullets belong to an explicitly named container instead of \"whatever is two levels up\", boss escorts' bullets included",
+      "description": "Plan 2.11: BulletPool resolves explicit container -> nearest ancestor in BulletPool.CONTAINER_GROUP -> old grandparent. WaveManager.enemy_container, Open Space EnemyContainer and every boss escort container (EscortContainer.ensure() joins the group too) join the group. No global projectile container. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Rows: explicit wins; deeper group ancestor found; fallback unchanged.\n- Differential per spawner kind (wave enemy, turret-mount host, fortress core ring, ally, racer, Open Space member, fortress BossReinforcements escort, dreadnought ON_OWN_DESTROYED bay interceptor): resolved container == today's grandparent.\n- Killing the boss still frees its escorts' in-flight rounds with the escort container; the clear poll still counts an in-flight round.\n- test_boss_reinforcements.gd green.\n- Allotment 0.4 s.",
       "type": "refactor",
       "complexity": "medium",
       "dependsOn": [
@@ -179,18 +171,17 @@
         "2.11",
         "4.1",
         "4.2"
-      ],
-      "effort": "medium"
+      ]
     },
     {
-      "key": "t12",
-      "title": "A check guarantees every enemy projectile, present and future, expires on its own",
-      "description": "New tests/integration/test_enemy_projectile_lifetime_sweep.gd: every .tscn under assault/scenes/ whose root extends EnemyBullet, EnemyRocket, EnemyOrdnance, EnemyMine, HijackPulse or DebrisFragment (from the global class list, inheritance walked) has a ProjectileLifetime child with max_time > 0, read through PackedScene.get_state(); owner-ticked emitters listed in CLOCK_BOUNDED with their gate; an unknown projectile root class fails until classified. Plan 2.12.",
-      "acceptanceCriteria": "- Sweep green on today's roster; a synthetic EnemyBullet PackedScene without a lifetime fails it.\n- No hand-written scene list; no production change.\n- DECISIONS records max_distance_from_owner / _from_player as still not built (Ph13 reason).",
-      "type": "test",
-      "complexity": "small",
+      "key": "t11",
+      "title": "Every enemy leaves the battle through one shared exit rule, and nothing in Assault is ever freed for leaving the camera",
+      "description": "Plan 2.12: EnemyWorld.exit_point() / is_past_exit(); fold only the bit-identical EXIT_OVERSHOOT copies (variants documented); delete ArenaCamera.enemy_cull_rect() and EnemyWorld.cull_rect() / has_cull_rect() with their rows; new tests/integration/test_assault_no_camera_despawn.gd sweep. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Every exit / deadline / measured-probe row green unedited.\n- Sweep: no get_camera_2d( / get_visible_rect( in the listed directories (comments stripped), empty allowlist, a synthetic source proves it fires.\n- Allotment 0.2 s.",
+      "type": "refactor",
+      "complexity": "medium",
       "dependsOn": [
-        "t1"
+        "t8"
       ],
       "planSections": [
         "2.12",
@@ -200,17 +191,34 @@
       "effort": "medium"
     },
     {
+      "key": "t12",
+      "title": "A check guarantees every enemy projectile, present and future, expires on its own",
+      "description": "Plan 2.13: tests/integration/test_enemy_projectile_lifetime_sweep.gd over assault/scenes/projectiles, enemies and hazards, via PackedScene.get_state() with instanced bases walked; every class_name under projectiles/ classified into ENEMY_LIFETIME_BASES / PLAYER_OWNED / CLOCK_BOUNDED / NOT_A_PROJECTILE; every enemy-lifetime scene has a ProjectileLifetime with max_time > 0. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Sweep green, matched >= 20 scenes and >= 5 inherited ones.\n- Boundary: a synthetic EnemyBullet scene without a lifetime fails; an unclassified class name fails.\n- Allotment 0.3 s.",
+      "type": "test",
+      "complexity": "small",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.13",
+        "4.1",
+        "4.2"
+      ],
+      "effort": "medium"
+    },
+    {
       "key": "t13",
       "title": "Any enemy type can be spawned as a squad; the three existing squad families behave exactly as before",
-      "description": "BaseEnemy gains squad: SquadController with a virtual _on_squad_set(value) hook; Fighter, SwarmDrone, GatlingInterceptor drop their own declarations (Fighter keeps roster_epoch / squad_written() through the hook). EnemyBrain helpers squad_role() (NONE with no board, a board of one, or a mixed-family board) and squad_mates(). The Support Ship reads a board, never joins. SquadController gains set_station()/clear_station()/stations(except), cleared on leave(). No new family joins a board yet. Plan 2.13. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- test_fighter_squad.gd, test_gatling_convergence.gd and the swarm squad rows green unedited.\n- squad settable before add_child() on every BaseEnemy scene (row); squad_role() NONE for a mixed board and a board of one.\n- Station API rows in tests/unit/test_squad_controller.gd.\n- Every Open Space / hub row green unedited.",
+      "description": "Plan 2.14: BaseEnemy.squad with an _on_squad_set() hook (Fighter / SwarmDrone / GatlingInterceptor move their setter side effects into it, keeping the Ph14 t1 roster_epoch / squad_written() contract); EnemyBrain.squad_role() / squad_mates(); SquadController.set_station() / clear_station() / stations(except). No family joins a board yet. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- test_fighter_squad.gd, test_gatling_convergence.gd and swarm rows green unedited.\n- squad settable before add_child on every BaseEnemy; squad_role() NONE for no board, a board of one and a mixed board; station API rows in tests/unit/test_squad_controller.gd.\n- Every Open Space / hub row green unedited.\n- Allotment 0.3 s.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
         "t1"
       ],
       "planSections": [
-        "2.13",
+        "2.14",
         "4.1",
         "4.2"
       ]
@@ -218,17 +226,18 @@
     {
       "key": "t14",
       "title": "Sniper pairs pick firing spots apart, ram pairs charge from opposite sides, razor pairs orbit both ways, and a survivor takes the lead",
-      "description": "Role policies for Sniper (FLANK firing points >= squad_bearing_sep 45 deg from mates' stations, filter dropped when nothing is legal; every sniper writes set_station()), Ram Corvette (Assault: FLANK_LEFT side -1, FLANK_RIGHT +1, a LEAD with one flank the opposite) and Razor Drone (FLANK orbit_dir from the role, LEAD the opposite of a single flank). Roles re-read only at decision points, never mid-commit. squad_role() NONE = bit-identical. Plan 2.14. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Dual-mode rows (where the choice exists): sniper pair stations >= 45 deg apart over 8 seeds with a solo control that is not; ram pair on opposite sides; razor pair on opposite orbits.\n- Survivor takes LEAD after the other is killed and its next choice follows the new role.\n- Squad of one == squad null (differential) per family; every existing family row green unedited.",
+      "description": "Plan 2.15: role policies for Sniper (FLANK / REAR stations >= squad_bearing_sep 45 deg from every mate's station, fallback when nothing is legal), Ram Corvette (Assault side from the role; REAR the side with fewer mates), Razor Drone (orbit direction from the role). Bounded biases re-read only at decision points; squad_role() NONE = today. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Differential per family: squad of one == squad null.\n- Sniper pair stations >= 45 deg apart over 4 seeds (solo control is not); a four-sniper board's REAR keeps 45 deg from all three; ram pair on opposite sides; razor pair on opposite orbits; survivor takes LEAD and its next choice follows the new role.\n- Dual-mode where the behaviour exists in both; every existing family row green unedited.\n- Allotment 1.5 s (<= 24 000 ship-ticks).",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
         "t13",
-        "t7"
+        "t7",
+        "t6"
       ],
       "planSections": [
-        "2.13",
         "2.14",
+        "2.15",
         "4.1",
         "4.2"
       ]
@@ -236,8 +245,8 @@
     {
       "key": "t15",
       "title": "Bomber, Missile Corvette and Heavy Gunship pairs split around the player, and a Support Ship prefers to guard the squad leader",
-      "description": "Role policies: Bomber FLANK lays on the far side of the player's predicted path from the LEAD's last line; Missile Corvette HOLD_ARC orbit direction from the role; Heavy Gunship BROADSIDE station side from the role (inside the Assault +-70 deg arc); Support Ship never joins, gives a board LEAD lead_ward_bonus (new config, 0.25 of the score, judgement). Same rules as t14 (bounded bias, NONE = today, decision points only). Plan 2.15. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Per family: the pair's split over seeds with a solo control; the support prefers a LEAD over an equal FLANK, control without a board.\n- Survivor rows and differential rows per family; existing rows green unedited.",
+      "description": "Plan 2.16 (shared rules in 2.15): Bomber FLANK on the far side of the LEAD's run line; Missile Corvette HOLD_ARC orbit direction from the role; Heavy Gunship broadside side from the role (inside the Assault +-70 deg arc); Support Ship never joins, a board's LEAD gets lead_ward_bonus 0.25 in its ward score. Dropped to Phase 17 only if t1 escalated below its floor and the owner took question 9's default. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Per family: pair split over 4 seeds with a solo control; differential squad-of-one == null; survivor rows.\n- Support picks a LEAD over an equal FLANK; control without a board.\n- Existing rows green unedited.\n- Allotment 1.5 s (<= 24 000 ship-ticks).",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -245,8 +254,9 @@
         "t7"
       ],
       "planSections": [
-        "2.13",
+        "2.14",
         "2.15",
+        "2.16",
         "4.1",
         "4.2"
       ]
@@ -254,29 +264,12 @@
     {
       "key": "t16",
       "title": "Enemies spawned as a group in Assault can share squad messages (a sniper can mark the player for its fighters), opt-in per spawn line",
-      "description": "WaveBuilder SpawnConfig.group(id) -> spawn[\"comms_group\"]; WaveManager keeps one SquadComms per \"<section load>:<id>\", sets it on the entity's Brain before add_child (the EncounterDirector seam; the read floor applies), flushes every live channel once per physics tick, drops them on load_section(). No Assault sensors (brain posts only). Lines without .group() keep comms == null; edit Ph14's \"null in Assault\" row to \"null unless grouped\", with the reason. No level line grouped here. Plan 2.16. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Grouped pair shares one channel; ungrouped line has none; a post is read on the next tick, never the same one; section reload drops channels.\n- A grouped run with no reader is bit-identical to ungrouped.\n- Every level-1 gate green unedited.",
+      "description": "Plan 2.17: WaveBuilder.SpawnConfig.group(id) -> spawn key comms_group; WaveManager keeps one SquadComms per \"<section load>:<id>\", sets it on the Brain child before add_child (also in spawn_now), flushes each once per physics tick, drops them on load_section(). No Assault sensors. Edit Ph14's \"comms null in Assault\" row to \"null unless grouped\" (logged). No level line grouped by this task. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Grouped pair shares one channel; ungrouped line has none; a post is read next tick, never the same tick; section reload drops channels.\n- A grouped run with no reader is bit-identical to ungrouped.\n- Every level-1 gate green.\n- Allotment 0.3 s.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
-        "t1"
-      ],
-      "planSections": [
-        "2.16",
-        "4.1",
-        "4.2"
-      ]
-    },
-    {
-      "key": "t17",
-      "title": "Snipers never shoot from off-screen: they wait a moment after appearing, and between shots slip out past an upper corner and come back from there",
-      "description": "Changes the Ph4 rule (owner choice 4); Assault only, Open Space bit-identical. Firing points inside view_rect().grow(-view_fire_margin 48) intersected with the old rect; SETTLE waits view_grace 1.0 s of continuous visibility before AIM; the FIRE tick withholds the round with the hull outside the view; appended Phase.HIDE: to the view's upper corner on its own side, hide_depth 80 px outside, wait hide_seconds 0.8 s, then RELOCATE in from that corner; only when _hide_fits() against budget.remaining(). New config fields view_fire_margin, view_grace, hide_depth, hide_seconds, hide_reserve. Log the decision change. Plan 2.17. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Every round of a 60 s panning-camera run fired with the hull in view; old-rect control fires from outside at least once.\n- AIM never before 1.0 s visible; a shot whose view pans away is withheld.\n- With budget room: leaves the view after a shot, waits, re-enters through an upper corner on its side; short-budget control does not hide.\n- Open Space rows bit-identical; cloud_descent sniper deadline rows and the specialist 2.5x gate green unedited (probes re-run).\n- Only the pre-approved levers (view_grace 0.6, then hide_seconds 0.4) used if a gate goes red.",
-      "type": "feature",
-      "complexity": "large",
-      "dependsOn": [
-        "t6",
-        "t14"
+        "t9"
       ],
       "planSections": [
         "2.17",
@@ -285,10 +278,28 @@
       ]
     },
     {
+      "key": "t17",
+      "title": "Snipers never shoot from off-screen: they fire at a range the screen can hold, wait a moment after appearing, and between shots slip out past an upper corner and come back",
+      "description": "Changes the Ph4 rule (owner choice 4); Assault only, Open Space bit-identical. Plan 2.18: fire rect R = inner_rect().grow(-fire_margin) intersected with view_rect().grow(-view_fire_margin 48); each candidate's range clamped to r_max(bearing) inside R, dropped below assault_min_fire_range 360 px; view_grace 1.0 s before AIM; FIRE withheld with the hull outside the view; appended Phase.HIDE (upper corner on its own side, hide_depth 80, hide_seconds 0.8) only when _hide_fits(). New config fields view_fire_margin, assault_min_fire_range, view_grace, hide_depth, hide_seconds, hide_reserve. Log the decision change. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Choice rate: >= 90 % of choose_firing_point() calls return a point inside R (player at view centre and deadzone corners, 4 seeds x 20), >= 4 of 7 seed sectors used; unclamped control INF > 50 %.\n- Panning run (offset driven at 360 px/s) over 3 spawn classes x 4 seeds: every round fired with the hull in view, >= 1 round per life, total >= 0.75 x the old-rule control.\n- AIM never before 1.0 s visible; a shot whose view pans away is withheld.\n- With budget room it hides and re-enters through an upper corner on its side; short-budget control does not.\n- Green, never edited: test_sniper.gd::test_every_level1_sniper_spawn_class_aims_inside_its_budget and test_the_attack_in_budget_row_can_fail, cloud_descent sniper deadline rows, the specialist 2.5x gate; Open Space rows bit-identical.\n- Only the pre-approved levers (view_grace 0.6, hide_seconds 0.4, assault_min_fire_range 300) if a gate goes red.\n- Allotment 2.0 s.",
+      "type": "feature",
+      "complexity": "large",
+      "dependsOn": [
+        "t6",
+        "t14"
+      ],
+      "planSections": [
+        "2.18",
+        "2.15",
+        "4.1",
+        "4.2"
+      ]
+    },
+    {
       "key": "t18",
-      "title": "When a sniper marks the player, its fighter swings low and attacks from the lower-left or lower-right; level 1's last deep-space wave plays this out",
-      "description": "Assault only: a granted TARGET_MARKED claim flies its flank pass on the lower lane (l = -h x lane, S below the player), mirrored to the ahead lane when it does not fit above the corridor bottom; other reactions and Open Space unchanged. Level 1: .group(&\"s20\") on the deep_space 29.0 s wave's two snipers and fighter (not the twin pair), trigger/offset/delay unchanged. New tests/integration/test_assault_sniper_fighters.gd replay. Plan 2.18. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Hand-ticked rows: lower-lane pass on the granted side; bottom-edge mirror; comms-null control on today's lane.\n- Replay deep_space 28-42 s: every sniper round from inside the view; the fighter's first counted latch after a mark is a lower flank; the ungrouped control flies today's lane; HIDE legs counted and printed.\n- Fighter density (<= 1.25x shots), deadline and pin rows green unedited; only the pre-approved lever (group the 11.0/13.5 s waves instead) if 29.0 s turns a gate red.",
+      "title": "When a sniper marks the player, its fighter swings low and attacks from the lower-left or lower-right, always on screen; level 1's deep-space 29 s wave plays this out",
+      "description": "Plan 2.19: in Assault, a granted TARGET_MARKED flank pass uses the lower lane lane_low = min(lane, view.end.y - low_lane_view_margin 48 - hull - anchor.y) (and the corridor bottom), falling back to the ahead lane below low_lane_min 100 px; rounds of that pass withheld while the hull is outside view_rect(). Level 1 deep_space 29.0 s: .group(&\"s20\") on the two snipers and the fighter (trigger/offset/delay unchanged). Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Hand-ticked: a mark grant gives a lower-lane pass on the granted side; a solo's outer lane with the player at the view centre and 30 px into the lower deadzone keeps the whole run in view with zero rounds from outside; ahead-lane fallback near the corridor bottom; comms-null control unchanged.\n- tests/integration/test_assault_sniper_fighters.gd (deep_space 28-42 s, 16x): every sniper round in view and >= 1 fired; every lower-pass fighter round in view; first latch after a mark is a lower flank; ungrouped control flies today's lane; HIDE legs printed.\n- Fighter density (<= 1.25x), deadline and pin rows green.\n- Only the pre-approved lever (group 11.0 s / 13.5 s instead) if 29.0 s turns a gate red.\n- Allotment 1.5 s.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -297,7 +308,8 @@
         "t17"
       ],
       "planSections": [
-        "2.16",
+        "2.19",
+        "2.17",
         "2.18",
         "4.1",
         "4.2"
@@ -306,26 +318,10 @@
     {
       "key": "t19",
       "title": "The carrier comes in from the top, parks in the upper third of the view while you circle it, then leaves instead of just crossing the screen",
-      "description": "Changes the Ph10 CROSS decision (owner choice 5). Appended CarrierBrain phases ENTER_VIEW (today's 90 px/s descent with sway), HOLD (hold_y = view top + assault_hold_view_frac 0.30 x view height, vy capped at assault_max_speed 110 px/s, today's sway, for assault_hold_seconds 14.0 s counted by Carrier._physics_process so an EMP never lengthens it), LEAVE (down at assault_max_speed, freed below the world rect). PANIC starts LEAVE; an EMP during HOLD holds. Re-derive tests/helpers/level1_carrier_timeline.gd. Log the decision change. Plan 2.19. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Hull centre inside the view every HOLD tick while a camera stub pans down 380 px; leaves after the hold and is freed; an EMP chain does not lengthen the life; PANIC starts LEAVE.\n- Open Space rows bit-identical; EXPECTED_PH10_CARRIER pin green.\n- _carrier_column_conflicts() re-run with the new measured life (incl. the 98.0 s set if reached); spill-over row: never alive at planet_approach's end.\n- Only the pre-approved levers (hold 14 -> 10 s, then view frac 0.30 -> 0.20) if a gate goes red.",
+      "description": "Changes Ph10's Assault CROSS (owner choice 5). Plan 2.20: appended CarrierBrain phases ENTER_VIEW / HOLD (hold_y = view top + assault_hold_view_frac 0.30 x view height, tracked at <= assault_max_speed 110 px/s, sway as today, assault_hold_seconds 14.0 counted by Carrier._physics_process) / LEAVE; PANIC starts LEAVE. Re-derive tests/helpers/level1_carrier_timeline.gd and measure the worst life. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Panning row (offset down 380 px at 360 px/s during HOLD): hull bounding rect intersects the view every tick; centre back in view within 380/110 + 0.5 s, then at hold_y +- 8 px.\n- Leaves after the hold, freed below the rect; EMP during HOLD does not lengthen the life; PANIC starts LEAVE; Open Space bit-identical.\n- Measured worst life <= 35.0 s from 65.0 s (gone before the 98.0 s laser set turns lethal at 101.0 s, 1 s margin); _carrier_column_conflicts() re-run green; never alive at planet_approach's end; EXPECTED_PH10_CARRIER green.\n- Levers in order: assault_hold_seconds 14 -> 10 s (expected if the life measures over 35 s), then assault_hold_view_frac 0.30 -> 0.20.\n- Allotment 1.5 s.",
       "type": "feature",
       "complexity": "large",
-      "dependsOn": [
-        "t9"
-      ],
-      "planSections": [
-        "2.19",
-        "4.1",
-        "4.2"
-      ]
-    },
-    {
-      "key": "t20",
-      "title": "The Space Fortress and the Dreadnought stay on screen when you fly low and the camera pans down",
-      "description": "Fortress assault_hold_y 180 and Dreadnought assault_leg_high_y 160 / assault_leg_low_y 400 become offsets from the view top (bit-identical at the resting camera), followed at most at their Assault speed. Update the Dreadnought ENEMY.md Known Assault limits. Plan 2.20. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Differential rows: at the resting camera both are bit-identical to today.\n- Camera stub panned down 380 px: the hull follows and stays in view.\n- test_level1_fortress_section.gd, test_dreadnought_density.gd and every fortress/dreadnought row green unedited; only the assault_follow_max 200 px lever if needed.",
-      "type": "feature",
-      "complexity": "medium",
       "dependsOn": [
         "t9"
       ],
@@ -336,27 +332,59 @@
       ]
     },
     {
+      "key": "t20",
+      "title": "The Space Fortress stays on screen when you fly low and the camera pans down",
+      "description": "Ph12 deferral, fortress half (owner choice 5). Plan 2.21: assault_hold_y read as an offset from the view top (bit-identical at the resting camera), followed at <= assault_enter_speed 90 px/s; x world-anchored. Droppable at t1's drop level 4: do not work it if t1 dropped it. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Resting camera: differential over the existing fortress movement rows' traces, bit-identical.\n- Panning row (380 px at 360 px/s): hull rect intersects the view every tick; centre at hold_y +- 8 px within 380/90 + 0.5 s.\n- test_level1_fortress_section.gd, test_space_fortress.gd, test_fortress_weapons.gd and the frozen fortress bounds green.\n- Only the lever assault_follow_max 200 px.\n- Allotment 0.7 s.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t9"
+      ],
+      "planSections": [
+        "2.21",
+        "4.1",
+        "4.2"
+      ]
+    },
+    {
       "key": "t21",
+      "title": "The Dreadnought stays on screen when you fly low and the camera pans down",
+      "description": "Ph12 deferral, Dreadnought half (owner choice 5). Plan 2.22: assault_leg_high_y 160 / assault_leg_low_y 400 read as offsets from the view top (bit-identical at the resting camera); x world-anchored; the brain still owns the heading. Spawn through tests/helpers/dreadnought_fixture.gd. Update the Dreadnought ENEMY.md Known Assault limits. Droppable at t1's drop level 3: do not work it if t1 dropped it. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Resting camera: differential over test_dreadnought_movement.gd's Assault rows, bit-identical.\n- Panning row: hull rect intersects the view every tick; leg target reached within 380/speed + 0.5 s.\n- test_dreadnought_density.gd, test_dreadnought_ram.gd and every dreadnought row green.\n- Only the lever assault_follow_max 200 px.\n- Allotment 0.7 s.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t9"
+      ],
+      "planSections": [
+        "2.22",
+        "4.1",
+        "4.2"
+      ]
+    },
+    {
+      "key": "t22",
       "title": "Pin that the Ram Corvette leads a player moving sideways or diagonally in Assault",
-      "description": "New rows in test_ram_corvette.gd: player at +-300 px/s on x and (212, 212) diagonal -> the frozen charge point lies ahead along the velocity by lead x speed (+- one tick of motion), charge heading 20-60 deg off vertical; stationary control has no lead; charge point inside inner_rect(). No production change; if a row fails, stop with ESCALATE. Plan 2.21.",
-      "acceptanceCriteria": "- Horizontal (both directions), diagonal and stationary-control rows green in the Assault harness (Open Space twin where meaningful).\n- No production file changed.",
+      "description": "Plan 2.23: rows in test_ram_corvette.gd (Assault, an Open Space twin for the lead), the ram on a fixed side: aim_point at the freeze tick vs the recomputed clamped_lead_time prediction, charge_dir within the windup_track_rate turn-rate bound, the diagonal angle derived from geometry. No production change. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- +x, -x and diagonal (212, 212) players at 300 px/s: aim_point == recomputed prediction within 1e-3 px (or the corridor clamp); x lead sign follows the motion; charge_dir within windup_track_rate x wind_up_seconds x windup_track_fraction + 1e-3 rad of aim_point - pos; diagonal angle > 0.\n- Stationary control has zero lead; charge point inside inner_rect().\n- A failing row ends the task with Result ESCALATE.\n- Allotment 0.4 s.",
       "type": "test",
       "complexity": "small",
       "dependsOn": [
         "t1"
       ],
       "planSections": [
-        "2.21",
+        "2.23",
         "4.1",
         "4.2"
       ],
       "effort": "medium"
     },
     {
-      "key": "t22",
+      "key": "t23",
       "title": "Level 1's sniper pairs and ram groups fight as teams wherever that keeps the level's pacing checks green",
-      "description": "Owner choice 7. Add .squad(&\"<wave id>\") to the listed sniper pairs and ram pairs/triples (a support in such a wave gets the same key and reads the board). Trigger, offset, delay never change. Drop the key from any wave that turns a frozen gate red and list it. A replay row prints roles per grouped wave. Plan 2.22. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Every level-1 gate green unedited with the kept keys; every dropped key listed with the gate it broke.\n- Replay print shows roles and side splits per grouped wave.",
+      "description": "Owner choice 7, plan 2.24: .squad(&\"<wave id>\") on level 1's sniper pairs and ram pairs/triples (support in such a wave gets the key and reads the board); trigger/offset/delay unchanged; drop the key from any wave that turns a frozen gate red. Droppable at t1's drop level 2: do not work it if t1 dropped it. If t15 was dropped, only sniper and ram waves get keys. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Every level-1 gate green; dropped keys listed in the report.\n- Replay row prints, per grouped wave, the roles and whether the pair split sides.\n- Allotment 0.8 s.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -365,50 +393,72 @@
         "t18"
       ],
       "planSections": [
-        "2.13",
-        "2.22",
+        "2.24",
+        "2.14",
         "4.1",
         "4.2"
       ]
     },
     {
-      "key": "t23",
+      "key": "t24",
       "title": "The shared enemy base class lives with the other shared code",
-      "description": "Owner choice 8. Move assault/scenes/enemies/base_enemy.gd (+ its .uid, unchanged) to global/entities/base_enemy.gd; class_name unchanged. Update path references (test_base_enemy_debt.gd, test_enemy_mover_single_writer.gd, roster-sweep exception lists, comments, docs). Never run update_project_uids. Plan 2.23. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- No reference to the old path outside docs history; uid / load / suite integrity and the roster sweeps green.",
+      "description": "Owner choice 8, plan 2.25: move assault/scenes/enemies/base_enemy.gd (+ .uid unchanged) to global/entities/base_enemy.gd; update path references in tests and docs; roster sweep exception lists lose base_enemy.gd. Never run the MCP update_project_uids. If t23 was dropped, depend only on t13. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- test_resource_uid_integrity.gd, test_project_load_integrity.gd, test_enemy_hurtbox_geometry.gd, test_enemy_contact_damage.gd, test_base_enemy_debt.gd and test_enemy_mover_single_writer.gd green.\n- bash /agent/verify.sh green.",
       "type": "chore",
       "complexity": "small",
       "dependsOn": [
         "t13",
-        "t22"
+        "t23"
       ],
       "planSections": [
-        "2.23",
+        "2.25",
         "4.2"
       ],
       "effort": "low"
     },
     {
-      "key": "t24",
+      "key": "t25",
       "title": "Optional: swarm drones stop flying into level 1's lit laser columns as often",
-      "description": "Only if gate room remains after t1-t23. Measured row (level1_slice_replay.gd with light_lasers) printing AI kills per section; one lever: the swarm's Assault laser_wall avoidance weight raised until deep_space kills halve, every level-1 gate green unedited. Otherwise record the kills as accepted in DECISIONS.md and stop. Plan 2.24. Keep every frozen level-1 pin, density, deadline and hub gate green unedited; record the interleaved before/after GUT time in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
-      "acceptanceCriteria": "- Either: deep_space column kills at most half of today's with every gate green; or: a DECISIONS entry recording them as accepted and why.",
+      "description": "Ph8 deferral, plan 2.26. First to drop (t1's drop level 1): do not work it if t1 dropped it, or if the room under 237 s is below 1.0 s when it starts. Measured row with level1_slice_replay.gd light_lasers printing kills per section; one lever: the swarm's Assault laser_wall avoidance weight raised until deep_space kills halve. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Kills per section printed before/after; deep_space kills at most half, every level-1 gate green.\n- Otherwise the kills recorded as accepted in DECISIONS.md and the task stops.\n- Allotment 1.0 s.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
-        "t1"
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t10",
+        "t11",
+        "t12",
+        "t13",
+        "t14",
+        "t15",
+        "t16",
+        "t17",
+        "t18",
+        "t19",
+        "t20",
+        "t21",
+        "t22",
+        "t23",
+        "t24"
       ],
       "planSections": [
-        "2.24",
+        "2.26",
         "4.1",
         "4.2"
       ]
     },
     {
-      "key": "t25",
+      "key": "t26",
       "title": "Phase 15 is documented as built and closed",
-      "description": "Run updating-project-docs over everything the phase changed (CLAUDE.md rails/WORLD_SCALE/gates/sniper/carrier/squad/channel rules, assault.md, global.md, enemy-roster.md, each touched ENEMY.md / HAZARD.md). Append \"## Phase 15 - as built (<date>)\" to DECISIONS.md; write docs/epics-done/cmug256uq0059m52wv34kmb52/ (PRD.md, SOURCES.md, REPORT.md); run the gate and record the closing GUT time. Plan 2.25.",
-      "acceptanceCriteria": "- Docs and CLAUDE.md describe the code as built (no EnemyPathMover / .move() left in them except as history).\n- DECISIONS as-built section lists deviations and gaps for Ph16-Ph20; dossier written; verify.sh green; closing GUT time recorded.",
+      "description": "Plan 2.27: run updating-project-docs over everything t1-t25 changed (skip dropped tasks): CLAUDE.md, assault.md / global.md, enemy-roster.md, touched ENEMY.md / HAZARD.md. Append \"## Phase 15 - as built (<date>)\" to DECISIONS.md with the drop level and dropped tasks; write docs/epics-done/cmug256uq0059m52wv34kmb52/ (PRD.md, SOURCES.md, REPORT.md); run the gate and record the closing GUT time against plan 2.2's projection. Frozen level-1 pins, _LEGACY_PEAK_* literals, deadline, attack-in-budget and hub gates stay green (their files edited only where the plan sanctions it by name); record the interleaved before/after GUT time and any pool draw in tests/README.md -> Gate time; log deviations in DECISIONS.md under \"Phase 15, built in <key>\"; run the updating-project-docs skill for structural changes.",
+      "acceptanceCriteria": "- Docs reflect the shipped code (no LinearDrift, AssaultDrift's new exports, no rails, the new gates).\n- DECISIONS.md as-built section and the dossier written; dropped tasks and known gaps named honestly (nothing play-tested).\n- bash /agent/verify.sh green with the closing GUT time recorded.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -435,11 +485,12 @@
         "t21",
         "t22",
         "t23",
-        "t24"
+        "t24",
+        "t25"
       ],
       "planSections": [
         "2.1",
-        "2.25",
+        "2.27",
         "4.1",
         "5",
         "6",
