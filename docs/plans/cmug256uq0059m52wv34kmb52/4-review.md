@@ -298,3 +298,112 @@ design y 400 / 500. The pin reads the real values, so only the prose is wrong; f
 write the deleted `look_*` fields; add them to §2.9.
 
 **M7. t19's `HOLD_GAIN` is a new tuning literal** (`3-plan.md:564`). By the plan's own convention (`:76–77`) it should be a `CarrierConfig` field.
+
+---
+# Round 3 (re-plan 2912ebe)
+
+VERDICT: CHANGES_REQUESTED
+
+Re-review of `3-plan.md` revision 3, `tasks.json` (t1–t26) and the Phase 15 section of `DECISIONS.md` (≈ :5319), checked against the code at `2912ebe`.
+Every Round-2 finding is answered, and the answers hold against the code:
+- the sniper's leave now fits its 9 s budget, and the return is exercised at the shipped budget;
+- the four replay files are sanctioned line by line;
+- the carrier's life is capped by construction.
+
+I re-ran two gates' arithmetic in a scratch probe (`/tmp`, nothing in the repo touched). The C3 drone gate stays green with the longer carrier life:
+planet_approach all-drones peak 13 against a limit of 15, attack-capable 9 against 12, at a worst life of either 20.61 s or 30.53 s. The
+gate-time figures agree everywhere:
+- §4.1 core sums to 11.6 s and the droppables to 3.2 s;
+- every §2.2 threshold equals `B − (237 − 1.5 − kept)`;
+- the summary's "about 15 s / about 10 s / 13 s" matches;
+- the worked question-9 example is arithmetically right.
+
+Three new problems remain, each with a short fix. Two are in the §20 patterns revision 3 reworked; one is in t19's carrier work.
+
+## Round-2 findings
+
+| # | Finding (round 2) | Status | Evidence |
+|---|---|---|---|
+| N1 | Sniper HIDE never fits the budget | resolved | `3-plan.md:560–592`. I re-derived the top-spawn timeline from `sniper_config.gd` (`relocate_speed` 260, `break_speed` 320, accel 520, `break_min` 1.0, `break_cap` 2.0, aim 1.3, lock 0.5, `engage_seconds` 9.0, no `.tres` override): first shot ≈ 4.6 s, leg (−540,−312)→(−720,−440) = 221 px ends at `break_min`, remaining ≈ 3.4 s ≥ `t_back` 1.76 + 0.5. `sniper_brain.gd:322–329` confirms an expiry in AIM/LOCK waits for the shot, and `EngagementBudget.remaining()` exists (`engagement_budget.gd:50`). The return row runs at the shipped budget with a sanctioned fallback, so it is not vacuous. |
+| N2 | Four replay files call deleted classes | resolved | `3-plan.md:338–354`. These match the code: `test_level1_fighter_exit.gd:148–150, 229, 242, 308, 320–341, 398`; `test_level1_specialist_exit.gd:212, 284, 295–333`; `test_level1_drone_exit.gd:139, 202, 210–237`; `test_level1_fighter_fire_density.gd:201, 302`. A project-wide grep finds no other unlisted code consumer. The `move_state.move(` hits in `test_player_hazards.gd:297` and `test_player_boost_disruption.gd:416` are outside sweep 1's "WaveBuilder / SpawnConfig chain" scope. |
+| N3 | Carrier life vs the real window, camera stretch | resolved (see new B2) | `3-plan.md:675–695`. I re-derived it: `y_hold_min` = 360 − 380 − 360 − 8 + 216 − 8 = −180, and 1164 + 140 + 180 = 1484 px at 110 px/s = 13.49 s, so the worst life is ≈ 30.53 s and 65 + 30.53 < 98.0. The carrier root's `_physics_process` (`carrier.gd:91–101`) runs outside the brain tick, so the cap is EMP-proof. An early LEAVE from PANIC is shorter (≤ 19.9 s). |
+| M1 | Q9 options may not close | resolved | `3-plan.md:136–143` (prefix order, both thresholds, worked example). |
+| M2 | t11 vs t14/t15/t17/t18 order | resolved | `tasks.json`: t14, t15, t17 and t18 all list t11. |
+| M3 | ±π facing wrap | resolved | `3-plan.md:233–235, 253–254, 263–264`. |
+| M4 | Rounds-per-life row levers | resolved | `3-plan.md:612–615`. |
+| M5 | Ally prose numbers | resolved | `3-plan.md:164–166`. |
+| M6 | `look_*` builder helpers | resolved | `3-plan.md:310, 358–359`. |
+| M7 | `HOLD_GAIN` literal | resolved | `CarrierConfig.assault_hold_gain` (`3-plan.md:665`). |
+
+**10 of 10 resolved.**
+
+## New findings
+
+### Blocking
+
+**B1. t16 / t18: the only grouped wave loses its channel 1 s after it spawns, so the §20 sniper + fighter pattern never happens in the real level.**
+Checked:
+- `3-plan.md:505` / t16's description and acceptance ("cleared in `load_section()`", "section reload drops channels");
+- `DECISIONS.md` Phase 15 ("drops them on `load_section()`");
+- `level_1_director.gd:335–336` (deep_space is a 30.0 s DURATION section) and `:548–553` (the grouped wave is "29.0 s — last burst");
+- `level_director.gd:99–100` (`wave_manager.load_section()` runs at every section start);
+- `squad_comms.gd:118–137` (a post is delivered, and a claim resolved, only by `flush()`).
+
+The sequence:
+1. The snipers spawn at 29.0 s. At 30.0 s asteroid_belt loads and `_group_comms` is cleared, so `WaveManager` never flushes `s20` again.
+2. The brains still hold that `SquadComms`. The sniper's first `TARGET_MARKED` comes at LOCK, ≈ 33.6 s (§2.18's own arithmetic), so it is never delivered, and the fighter never takes its lower lane.
+3. t18's replay cannot see this: `level1_slice_replay.gd:303` calls `load_section()` once and never crosses the section boundary. It goes green on a level where the pattern is dead.
+
+**Fix:**
+- A channel outlives `load_section()` while any member lives. The key already carries the section-load count, so nothing collides. Prune a channel in the flush loop once every member is freed.
+- t16 replaces "section reload drops channels" with two rows: a post made after a reload is still delivered next tick to a pair grouped before it; a channel with no live member is dropped.
+- t18's replay calls `load_section()` at deep_space's 30.0 s end, or asserts the mark → lower pass after a reload.
+- Alternatively, make the 11.0 s / 13.5 s waves (`level_1_director.gd:429–444`, mid-section) the default instead of the lever.
+- Update the DECISIONS line.
+
+**B2. t19: the lit carrier replay in frozen `test_level1_heavy_spawns.gd` goes red, and t19 has no sanction to edit it, so t19 escalates.**
+Checked:
+- `test_level1_heavy_spawns.gd:1196–1201`: `_carrier_run()` records `rec["anchor"]` and `rec["max_sway"]` only while `brain.phase == CarrierBrain.Phase.CROSS`;
+- `:1236–1239`: it asserts `anchor ≈ 750` and `lived ∈ [worst_life − 0.5, worst_life + TICK]`;
+- `3-plan.md:39–41` and §4.2 (`test_level1_*` files are edited only where §2.7 / §2.9 sanction it; t19's only sanction is `worst_life()`);
+- I ran the row today: "lived 20.50 s, worst 20.61 s, stub at the highest view".
+
+After t19:
+- The Assault carrier never enters CROSS, so `anchor` stays NaN and `assert_almost_eq(NaN, 750)` fails.
+- At the high stub (view top −380, spawn y −540, `hold_y` −164) the life is ENTER 4.18 s + HOLD 12 s + LEAVE 1468 / 110 = 13.35 s ≈ 29.5 s. That is below the band's floor of 30.03 s.
+- No lever repairs the anchor assert.
+
+**Fix:**
+- Add this row to t19's sanctioned edits in §2.20 and *For every task*:
+  - record anchor and sway in ENTER_VIEW, HOLD and LEAVE;
+  - replace the lived band with `lived ≤ worst_life() + TICK` plus a floor computed from config for the high-stub path (ENTER + `assault_hold_seconds` + LEAVE − 0.5).
+- Name the other rows that pin the old CROSS: `test_enemy_dual_mode.gd:1494–1497` ("assault: crossing") and `test_carrier.gd:744–755, 822` (they are intent rows of the decision t19 changes).
+- Note for the allotment: the longer replay (~22.6 s → ~31.5 s of game time) cost about +0.9 s here, measured as 2.3 s now. Count it inside t19's 1.5 s.
+
+**B3. t19: the HOLD parks the hull's bottom edge on the player's own line, so the player can never be above or below the carrier, and directly beneath it is in contact.**
+Checked:
+- `carrier.tscn:37` (hull 176 × 280; contact box `damage` 15, ARMOR shove, `carrier.gd:34`);
+- `arena_camera.gd:58–62, 131–145` (the camera keeps the player within ±30 px of the view's vertical centre, `deadzone_half_size` (40, 30), limit ±380);
+- `player_fighter.tscn:340–343` (player hurtbox r 5 × 2.7 = 13.5 px);
+- `3-plan.md:664` (`hold_y` = view top + 0.30 × 720 = 216).
+
+The geometry:
+- The hull spans view y 76–356. The player sits at view y 330–390, so the hull's bottom edge is at the player's height, and any player x-aligned with x ≈ 632–868 above view y ≈ 369 overlaps the contact box.
+- `hold_y` follows the view, and the view follows the player. Whenever the player stops, the hull re-settles at the same relative height, at up to 110 px/s. The player can only ever be beside the carrier, never above or below it, except at the corridor extremes.
+- That contradicts the owner summary ("lets you circle it") and t19's own heading ("hold partly in view"). No row or lever catches it: the 0.30 → 0.20 lever fires only on a red gate.
+
+**Fix:**
+- Derive the hold from a player clearance, not a fraction. For example, hull bottom ≤ view centre − `deadzone_half_size.y` − player hurtbox − `assault_hold_clearance` (new config field, e.g. 48 px). That puts the centre near view y ≤ 120 (fraction ≈ 0.17), or partly above the view top, which also reads literally as "partly inside".
+- Re-derive `y_hold_min` / `worst_life()`. It only shrinks.
+- Add a row: a player parked at the view centre directly under the held carrier for the whole HOLD takes zero contact hits, and a control at 0.30 does.
+
+### Minor
+
+**m1. t19 adversarial row cannot reach both worst cases in one life.** `3-plan.md:705–708`.
+- Starting at offset −380 and panning to +380 at once gives ENTER_VIEW ≈ 1136 / 90 = 12.6 s.
+- Panning back "just before" 17 s cannot lift the hull to the highest hold: 760 px at ≤ 110 px/s is ≈ 6.9 s.
+- The row passes as an upper bound, but it never approaches the bound.
+
+Fix: split it into two rows. One is a long ENTER. The other holds at the top, with the pan-up starting ≥ 7 s before the cap, and asserts life ≥ bound − 0.5.
+
+**m2. t16 description and acceptance in `tasks.json` say "drops them on `load_section()`" / "section reload drops channels".** Change both with B1, and state the channel-lifetime rule in §2.19 too, because the t18 builder sees only §2.17 / §2.18 / §2.19.
