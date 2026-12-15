@@ -5318,8 +5318,9 @@ A fighter reaction is flown on its next attack run (10-12.5 s after a boost); a 
 
 ## Phase 15 - Enemy rework, phase 15: Assault migration to spawn layouts and corridor-constrained AI (2026-12-15)
 
-Plan: `docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md`, revision 2 (after the 2026-12-15 review, `4-review.md`); research in `1-context.md` /
-`2-research.md` beside it; tasks t1–t26 in `tasks.json` (design section 2.(N+1) is task tN's). This section replaces the revision-1 section of 2026-12-14.
+Plan: `docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md`, revision 3 (after the second 2026-12-15 review, `4-review.md` Round 2, and the owner's
+CHANGES_REQUESTED); research in `1-context.md` /
+`2-research.md` beside it; tasks t1–t26 in `tasks.json` (design section 2.(N+1) is task tN's). This section replaces the revision-1 and revision-2 sections.
 **Nothing in this phase is play-tested**; numbers marked *(judgement)* in the plan are untested starting values.
 
 **Scope as re-validated.** Every level-1 *enemy* line was already off rails (Ph2–Ph11). Ph15 is mostly a retirement: the last rail consumers are
@@ -5329,7 +5330,8 @@ gate; the real behaviour work is §20 (sniper + fighters, carrier, ram pins), §
 **Gate-time budget (t1 decides the drop level).** Phase 14 closed at 233.82 s. Ph15 allotments: core 11.6 s (t2–t19, t22, t24, t26), droppable 3.2 s
 (t25 1.0, t23 0.8, t21 0.7, t20 0.7, dropped in that order), pool 1.5 s. t1 measures B (before mean), F (freed) and the deletion credit C (JUnit time of
 the rows plan §2.8 lists) and picks the lowest drop level with `F ≥ B − 220.70 − C` (all) … `F ≥ B − 223.90 − C` (floor, all four dropped); below the
-floor it escalates (owner question 9, default: drop t15 to Phase 17). The chosen level is recorded under "Phase 15, built in t1".
+floor it escalates with, at its measured F, the shortest prefix of [t15, t14, t22, t18 + t16, t19, t17] that closes ≤ 237 s (owner question 9
+default) and the one that closes ≤ 239 s. B is a fresh two-run mean (the 233.82 s Ph14 close was one run). The chosen level is recorded under "Phase 15, built in t1".
 
 **Architecture and names later phases build on.**
 - **No rails anywhere.** `EnemyPathMover`, the `global/resources/movement/` classes, `WaveBuilder.move()` / `.free_after()` / movement helpers /
@@ -5349,7 +5351,9 @@ floor it escalates (owner question 9, default: drop t15 to Phase 17). The chosen
   `SniperTelegraph.start_rail_cycle()` and path-rail config field. **Kept:** `BaseEnemy.suspend_ai()` / `EnemyBrain.on_suspended()` (fortress death),
   the sniper's rail *shot* (`rail_speed`, `rail_damage`, `RailTrail`), and every shipped pool size (pool size is behaviour).
 - **Frozen pin files lose their rail columns, never their numbers** (t6 / t8, sanctioned by name in plan §2.7 / §2.9): `aim_mode`, `free_after`,
-  `movement` columns become absence checks, the `.move()` boundaries live in `test_no_rails.gd`, legacy recomputes from rail data are deleted, and every
+  `movement` columns become absence checks; the four level-1 replay files (`test_level1_fighter_exit.gd`, `_specialist_exit.gd`, `_drone_exit.gd`,
+  `_fighter_fire_density.gd`) lose their `path_mover` probe (the DISENGAGE assert proves "left under AI"); all seven `.move()` / rail-wave boundaries
+  are deleted and their intent lives in `test_no_rails.gd`'s synthetic cases; legacy recomputes from rail data are deleted, and every
   `_LEGACY_PEAK_*` literal stays the frozen divisor. `level1_drone_concurrency.gd` callbacks become `lifetime_fn(path, offset)` / `rate_fn(path, offset)`.
 - **Spawn placement** is `WaveManager.spawn_position(tree, design_offset, world_anchored_x := false)` (static): the view centre from
   `EnemyWorld.view_rect()` + offset × `WORLD_SCALE` (equal to the old `cam.global_position + cam.offset` form within 1e-3 px); `world_anchored_x` x from
@@ -5385,14 +5389,23 @@ floor it escalates (owner question 9, default: drop t15 to Phase 17). The chosen
 **Recorded decisions this phase changes (owner choices, default taken).**
 - **Ph4 sniper rule** (Assault firing points inside `inner_rect().grow(−fire_margin)` at 680 ± 80 px) → fire rect also inside
   `view_rect().grow(−view_fire_margin 48)`, and each candidate's **range clamped to the view** (`r_max(bearing)`, dropped below `assault_min_fire_range`
-  360 px), because at 680 px only the view's corners survive; AIM only after `view_grace` 1.0 s visible; a round withheld if the hull left the view;
-  **`SniperBrain.Phase.HIDE` (appended)**: out past the view's upper corner on its own side (`hide_depth` 80 px), wait `hide_seconds` 0.8 s, re-enter from
-  there — only when the leg fits `budget.remaining()`. Open Space unchanged.
+  360 px), because at 680 px only the view's corners survive; AIM only after `view_grace` 1.0 s visible; a round withheld if the hull left the view.
+  **No new sniper phase:** in Assault the post-shot BREAK_CONTACT leg itself goes out past the view's upper corner on the sniper's side of the player
+  (`hide_depth` 80 px; ends at `break_min` once outside the view or at today's `break_cap`, so a break is never longer than before; today's break if the
+  leg would pass within `assault_min_fire_range` of the player), counted in `SniperBrain.assault_leaves`. It then RELOCATEs back in from that corner
+  (`assault_returns`, `last_return_point`) only if `budget.remaining() ≥ t_back + return_reserve` 0.5 s — AIM merely has to start before expiry, because an
+  expiry in AIM / LOCK already waits for the shot — else it DISENGAGEs from outside the view. **The Assault sniper budget stays 9.0 s** (owner question 4
+  default): in level 1 a sniper leaves after its first shot whenever the leg is legal, and comes back mostly from the top spawns. A separate hide wait
+  (revision 2's `HIDE` + `hide_seconds`) was rejected: it could never fit a 9 s life. Open Space unchanged.
 - **Ph14 t4 fighter mark reaction, Assault:** the granted flank flies the **lower** lane, sized to the view (`lane_low ≤ view.end.y −
   low_lane_view_margin 48 − hull − anchor.y`, ahead lane below `low_lane_min` 100), with an in-view fire gate on that pass.
 - **Ph10 carrier CROSS** ("no budget, no DISENGAGE") → **`CarrierBrain.Phase.ENTER_VIEW`, `HOLD`, `LEAVE` (appended)**: hold the hull centre at view top
-  + 0.30 × view height (tracked at ≤ `assault_max_speed` 110 px/s) for `assault_hold_seconds` 14.0 s, counted by the root so an EMP never lengthens it;
-  PANIC starts LEAVE; its level-1 worst life must stay ≤ 35.0 s (gone before the 98.0 s laser set is lethal). `CROSS` stays in the enum, unused in Assault.
+  + `assault_hold_view_frac` 0.30 × view height (gain `assault_hold_gain` 2.0 /s, capped at `assault_max_speed` 110 px/s) for at most
+  `assault_hold_seconds` 12.0 s; **the life is capped by construction**: `Carrier._physics_process` counts `assault_age()` from the first Assault tick
+  (EMP-proof) and at `CarrierConfig.assault_leave_by` 17.0 s calls `CarrierBrain.begin_leave()` from any phase; LEAVE is straight down at 110 px/s. Worst
+  life on any camera path = `assault_leave_by + 1484 / 110` + 2 ticks ≈ 30.53 s, which is what `level1_carrier_timeline.gd::worst_life()` now returns;
+  level 1 requires `65.0 + worst_life() < 98.0` (the 98.0 s column set's **spawn**, the window `_carrier_column_conflicts()` opens). Any later change to
+  the hold must keep that bound. PANIC starts LEAVE. `CROSS` stays in the enum, unused in Assault.
 - **Ph12 deferral closed (droppable):** the Fortress `assault_hold_y` (t20) and the Dreadnought's legs 160 / 400 (t21) are offsets from the **view top**
   (bit-identical at the resting camera); x stays world-anchored.
 - **Ph14 gate "comms null in Assault"** becomes "null unless the line is grouped".
@@ -5413,7 +5426,8 @@ player's 360 px/s and assert "the hull intersects the view" plus a bounded lag.
 |---|---|---|
 | Attack tokens / turn-taking between squads, morale | Ph16 | roles are preferences only |
 | Difficulty tiers | Ph16 | |
-| Four-family roles (t15) | Ph17 | only if t1 lands below its floor and the owner takes question 9's default |
+| Any of t15 / t14 / t22 / t18 + t16 / t19 / t17 | Ph16 / Ph17 | only if t1 lands below its floor and the owner picks that drop set (question 9) |
+| A longer Assault sniper budget so it always returns | owner request | not this phase (question 4); would need the cloud_descent deadline rows re-run |
 | Any of t25 / t23 / t21 / t20 dropped by t1's drop level | Ph16 / Ph17 | named in t1's report and the as-built section |
 | Placed wells, anomalies, minefields, jammers, EMP zones, structures in Assault levels | owner request / later | capability exists |
 | Dreadnought level placement | owner request / later | would be a third allowlisted persistent-ordnance `ENEMIES_CLEARED` exception |
