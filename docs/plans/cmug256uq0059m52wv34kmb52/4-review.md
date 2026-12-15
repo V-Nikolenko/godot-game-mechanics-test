@@ -407,3 +407,112 @@ The geometry:
 Fix: split it into two rows. One is a long ENTER. The other holds at the top, with the pan-up starting ≥ 7 s before the cap, and asserts life ≥ bound − 0.5.
 
 **m2. t16 description and acceptance in `tasks.json` say "drops them on `load_section()`" / "section reload drops channels".** Change both with B1, and state the channel-lifetime rule in §2.19 too, because the t18 builder sees only §2.17 / §2.18 / §2.19.
+
+# Round 4 (re-plan 65a983a)
+
+VERDICT: CHANGES_REQUESTED
+
+This round re-reviews `3-plan.md` revision 4, `tasks.json` (t1–t26) and the Phase 15 section of `DECISIONS.md`, checked against the code at `65a983a`. Two independent reviewers worked in parallel:
+- **(A)** the squad channel, the sniper/fighter pattern, and a fresh pass over every task's `planSections`, dependencies and complexity;
+- **(B)** the carrier and the gate-time arithmetic. B re-ran the frozen carrier gates on a scratch copy in `/tmp`, with the revision-4 `worst_life()`.
+
+All five Round-3 findings are fixed as written, and the fixes hold against the code. One new blocking problem sits behind B1. The channel now survives the 30.0 s section load, but the 29.0 s fighter's own Assault budget runs out before it can fly the lower pass the mark sets up. So the §20 sniper-and-fighter pattern still never shows in level 1, and t18's replay is either vacuous or red. Everything else is minor.
+
+## Round-3 findings
+
+| # | Finding (round 3) | Status | Evidence |
+|---|---|---|---|
+| B1 | The grouped wave's channel is dropped at the 30.0 s section load | **resolved as mechanics**; the pattern is still unreachable (new N1) | §2.17 (`3-plan.md:505–525`), §2.19 (`:617–622`), *For every task*, DECISIONS Phase 15 and t16/t18 all state the lifetime rule. `wave_manager.gd:85–100` (`load_section()`) clears only `_waves` / `_squads`. Nothing outside tests disables WaveManager physics. `level_director.gd:99–100` reloads at every section start. `squad_comms.gd:117–134` delivers only in `flush()`. Pruning by WeakRef plus `is_queued_for_deletion()` is safe, and a post into a pruned channel is harmless (RefCounted). `reload_at` is feasible: `level1_slice_replay.gd:302–313` owns the `wm` and the physics loop. |
+| B2 | The frozen lit carrier replay goes red; t19 has no sanction | resolved | The stub sits at world y −100 (`level1_slice_replay.gd:288`, `test_level1_heavy_spawns.gd:1167`), so the view centre clamps to −20 (`arena_camera.gd:133–145`). `high_view_life()` = 288.5 ÷ 90 + 12.0 + 1555.5 ÷ 110 = **29.35 s**, inside the new band [28.85, 31.34]. In the scratch run with `worst_life()` = 31.32 s: `test_the_carrier_clears_every_lit_column` passes (window 65.00–96.32, overlapping only the 78.0 s set); `_carrier_spills` passes (rockets gone by 102.32 s, drones by 104.60 s, limit 110); the C3 drone gate passes (planet_approach all-drones 13 of 15, attack-capable 9 of 12). The anchor/sway recording edit is sanctioned (§2.20 item 1). |
+| B3 | The hold sits on the player's line | resolved for the resting case (see m-D, m-E) | The hurtbox is 13.5 px (`player_fighter.tscn:340–343`) and the deadzone 30 (`arena_camera.gd:60`). `hold_y` = 360 − 43.5 − 48 − 140 = **128.5**, so the hull spans view y −11.5 to 268.5 against the player's highest resting y of 316.5: a 48 px gap. The control (clearance −120) hits both probes. `y_hold_min` = **−267.5**, LEAVE 1571.5 ÷ 110 = 14.29 s, worst life **31.32 s**, and 65 + 31.32 = 96.32 < 98.0. A simulated panning row (gain 2, ±110 px/s, 380 px pan at 360 px/s): hull bottom at most 2.5 px above the view top (limit 16), centre back in view at 2.37 s, at the hold ±8 px at 3.98 s. `carrier.tscn:132` (`constraint_mode` NONE) allows a hold above y −380. |
+| m1 | One adversarial row cannot reach both worst cases | resolved | Row A: ENTER 1048.5 ÷ 90 = 11.65 s, cap at 17 s, LEAVE 795.5 ÷ 110 = 7.23 s, life ≈ 24.2 s. Row B: settles ≈ 4 s after the pan-up at 9.5 s, life = 17 + 1555.5 ÷ 110 = 31.14 s, inside [30.82, 31.32], so not vacuous. The hand-tick helper calls the root `_physics_process` (`test_carrier.gd:118–121`), so `assault_age` advances. |
+| m2 | t16's task text is stale | resolved | t16's description and acceptance state the lifetime rule and its rows. t18 names the boundary-crossing replay. §2.19 restates the rule. |
+
+**5 of 5 resolved** (B1 only as mechanics; see N1).
+
+**Gate-time arithmetic is consistent:**
+- Core sums to 12.1 s and the droppables to 3.2 s.
+- The thresholds 220.20 / 221.20 / 222.00 / 222.70 / 223.40 each equal `B − 223.4 − C + kept droppables`.
+- The question-9 example checks out: 233.82 − 5.64 − 0.5 + 13.6 = 241.28.
+- The summary's "about 15 / 10 / 14 s" and t1's acceptance text match.
+
+**tasks.json pass:**
+- Every `planSections` id resolves to a real heading.
+- Each task's sections are enough for an agent that sees only *For every task* plus those sections.
+- There are no dependency cycles, and nothing stalls on a dropped task.
+- Complexity ratings are sensible.
+
+## New findings
+
+### Blocking
+
+**N1. t18: the 29.0 s fighter's Assault budget ends before the mark-shaped lower pass can be flown, so the §20 pattern still never shows in level 1.**
+
+Checked:
+- `level_1_director.gd` (`assault/scenes/levels/edelia/1/`) `:548–553`: the fighter is `.at(0, -400).delay(0.3)`, so it spawns at 29.3 s.
+- `fighter_config.tres:42`: `engage_seconds = 6.0`, with no per-line override. `fighter_config.tres:22`: `passes = 2`.
+- `fighter_brain.gd:403, 543` and `engagement_budget.gd:36–42`: the budget counts from the brain's first tick, i.e. from spawn, not from view entry. So DISENGAGE comes at 35.3 s (≤ 36.1 s with the burst deferral, `:2073–2080`), and DISENGAGE clears the reaction slot (`:2086`).
+- `sniper_brain.gd:770`: `TARGET_MARKED` is posted at LOCK entry, i.e. the first shot minus `lock_seconds` 0.5. §2.18's first shot at ≈ 4.6 s after spawn puts the mark at **≈ 33.1 s**, leaving the fighter ≈ 2.2 s.
+
+At 33.1 s the fighter is already latched on pass 1:
+- It spawns ≈ 830 px above the player and flies ≈ 824 px to its solo FLANK start point at 300 px/s (700 px/s² acceleration), so RUN_IN starts ≈ 32.0 s.
+- The run is ≈ 480 px / 1.6 s, and `_derive_pass` returns early while latched (`:673–675`).
+
+So the grant can shape only pass 2. That pass needs EXTEND (≥ 0.6 s, `:1365`), then a TURN, then the flight to a lower start point (possibly on the far side), then a new RUN_IN. None of it fits in the ≈ 1.4 s left. Besides, `run_budget_slack()` (`:1575–1580`, `:1629`) refuses a run whose closest approach no longer fits the budget.
+
+Consequences:
+- The summary ("in level 1 this plays out in the last deep-space wave and carries on into the asteroid belt"), DECISIONS and §9 B1 claim a pattern the level cannot produce.
+- t18's replay rows ("first latch after a mark is a lower flank", "every lower-pass round in view") are vacuous. Written non-vacuously, as *For every task* requires, they are red.
+- §9 B1's reason for keeping 29.0 s as the default is wrong. It says those are "the two top-spawn snipers", but the 11.0 s snipers are top spawns too (`.at(±185, -400)`, `:430–431`).
+
+**Fix:**
+- Add the fighter-side timeline to §2.19: spawn, budget end, mark time, latch state, and travel to the granted lower start point on either side.
+- Make the default the placement where the pass fits. That is likely the 11.0 s sniper pair plus the 13.5 s fighter: the fighter's budget runs to 19.5 s, the mark comes ≈ 15.1 s while it is still in APPROACH, but `_mark_line_side` (`:1008–1014`) can grant the far side, so check the travel. That placement needs no `reload_at`, and t16's own rows still cover the section boundary.
+- Assert non-vacuously in the replay: at least one lower-flank RUN_IN latch after a mark, and at least one fighter round on it.
+- If no placement fits, the task ESCALATEs (or the owner allows a longer budget on the grouped fighter line).
+- Correct the summary, DECISIONS and §9.
+
+### Minor
+
+**N2. t16: the group key is read at spawn time, so a delayed spawn can land in a different channel after a reload.**
+- §2.17 resolves `"<section load count>:<id>"` in `_spawn_ship()` / `spawn_now()`.
+- A `.delay()`'d spawn waits on an idle timer (`wave_manager.gd:170–175`) that `load_section()` does not cancel.
+- At 1× this is harmless. In a 16× replay, an idle frame is ≈ 0.3 game s (`level1_slice_replay.gd:17–18`), so a delayed member can spawn after a physics-time `reload_at` and join a new channel.
+- **Fix:** stamp the key at `_trigger_wave()`, as `squad_key` already is (`:131–139`).
+
+**N3. §2.17 / §2.19 / t18: the mark time is given as ≈ 33.6 s.** That is the first shot; the mark is posted at LOCK entry (`sniper_brain.gd:770`), ≈ 33.1 s. **Fix:** use shot − `lock_seconds`.
+
+**N4. t10/t9/t16 and t22/t14/t7: unordered tasks edit the same files.**
+- t10 edits `wave_manager.gd` (§2.11), as do t9 and t16, but t10 is ordered with neither.
+- t22 (ram rows, depends only on t1), t14 (ram-role rows) and t7 (ram rail rows) all edit `test_ram_corvette.gd`, unordered.
+- The edits are additive, so this is a merge risk only under parallel runs.
+- **Fix:** t10 → t9, t16 → t10, t22 → t14 (and t7).
+
+**m-A. t19: row 15's panic carrier is outside the sanction.**
+- `test_carrier.gd:713–714, 742–755`: car k=3 starts with its core exposed, so it is in PANIC from tick 1. The row asserts "every tick at 90 ± 1" and phase `PANIC`.
+- Under §2.20 a panicked Assault carrier "starts LEAVE at once" at 110 px/s, and the sanction covers only spawn height and CROSS → ENTER_VIEW.
+- `carrier_brain.gd:116–117` re-enters PANIC on every tick where `phase != PANIC`, so a separate LEAVE phase would flip between the two each tick, and the pulse-factor check at `:528` would alternate with it.
+- **Fix:** state that a panicked Assault carrier keeps reporting `PANIC` and moves as LEAVE (or guard the re-entry), and sanction k=3 to expect 110 px/s.
+
+**m-B. t19's 2.0 s allotment undercounts.**
+- By the plan's own figures: 8,400 ship-ticks ≈ 0.5 s, plus the no-contact pair (2 × 4 s at 8×) ≈ 1.0 s, plus the replay's +0.9 s, which is ≈ 2.4 s.
+- Measured, the carrier costs ≈ 130–170 µs per tick (row 15: 3,780 ticks in 0.647 s), so ≈ 2.9 s, at the 1.5× ceiling.
+- **Fix:** run the no-contact rows at 16× and spawn them at `hold_y` with ≈ 2 s of HOLD, or raise t19 to 2.5 s and every threshold by 0.5.
+
+**m-C. t19: the no-contact row cannot tell a contact hit from gunfire.**
+- `received_damage` carries no source (`hurtbox_component.gd:4`).
+- The batteries, the bow Heavy Shell and the ring can all hit layer-128 probes at the player's spot.
+- **Fix:** keep the brain's target outside the 340 px trigger and the guns' arcs (as `test_carrier_hangars.gd:597–598` does), or attribute hits by `damage == collision_damage`.
+
+**m-D. §2.20 / summary: the player under the hold is inside the anti-approach ring and the bow's arc.**
+- At the view centre the player is 231.5 px from the hull centre: inside `pulse_trigger_range` 340 (it triggers for |dx| < 249) and the ring's 420 px reach (`carrier_pulse_ring.tscn`). That is a 14-damage ring every 5 s, ≈ 4 per life where the crossing gave ≈ 2.
+- The 70° bow cannon points straight down at the player for the whole 12 s hold.
+- "Fly underneath without touching it" is true only for contact.
+- **Fix:** one sentence in the summary and §2.20 saying this is intended hull-hugger pressure, or keep the ring's trigger off in HOLD.
+
+**m-E. §2.20: "view y 316.5 is the highest the player reaches" holds only at rest.**
+- A player climbing at 360 px/s sits ≈ 60 px above the view centre (30 deadzone + 30 lerp lag), and the hold can climb at only 110 px/s.
+- A player who climbs past the hull's side and stops above it is rammed by the hull rising back to its hold.
+- **Fix:** document it, or stop HOLD's climb while the player is within the hull's x-span above it.
+
+**Nit.** "Nose 11.5 px above the view top" (§2.20, summary): the carrier is drawn nose-down (bow at +116, `carrier.tscn:143`), so the part above the view top is the stern and its engines.
