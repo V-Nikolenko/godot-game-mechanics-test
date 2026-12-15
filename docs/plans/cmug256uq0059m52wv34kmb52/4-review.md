@@ -163,3 +163,138 @@ Fix: drop the `move_and_slide()` fallback (and `drift_velocity`) once `LinearDri
 **18. t14: the sniper REAR role is unspecified.** cloud_descent 32.0 s spawns four snipers (`level_1_director.gd:970–973`), so one gets REAR. §2.14 defines only LEAD and FLANK. Specify REAR (e.g. the FLANK filter).
 
 **19. t2: the bonus-drone pin has no data to read.** `_build_schedules()` holds only callables. The drone's speed, offset and life are literals inside `_spawn_bonus_drone()` (`level_1_director.gd:186–223`), so `_line_motion(spawn: Dictionary)` has no dict for it today. Say how the pin reads them: spawn one and read its mover, or freeze the literals.
+
+---
+# Round 2 (re-plan b848977)
+
+VERDICT: CHANGES_REQUESTED
+
+Re-review of `3-plan.md` revision 2, `tasks.json` (t1–t26) and the Phase 15 section of `DECISIONS.md` (≈ :5319). I checked them against the code at
+`b848977`. The re-plan is a real improvement. The gate-time arithmetic now closes. The escort-container hole is closed, and the code confirms that
+every scene-authored `BulletPool` is a direct root child (18 nodes, none deeper). `AssaultDrift` is reused. The bonus drone keeps its 4.0 s life. The
+sniper geometry is stated and the range is clamped. The fighter lane is bounded by the view. The task keys match the renumbering, the dependencies
+asked for are in, and every `planSections` heading exists.
+
+Three problems would still make tasks fail, or build something the player never sees:
+- the sniper's §20 "leave and return" cannot happen within the shipped sniper budget;
+- t8 would break four frozen level-1 replay files that it is not allowed to edit;
+- the carrier's worst-life arithmetic does not close against the real conflict gate.
+
+All three fixes are short plan edits.
+
+## Round-1 findings
+
+| # | Finding (round 1) | Status | Evidence |
+|---|---|---|---|
+| 1 | Gate-time arithmetic | resolved | Recomputed §4.1 (`3-plan.md:688–716`): core = 0.2+0.6+0.3+0.1+0.2+0.3+0.4+0.2+0.3+0.3+1.5+1.5+0.3+2.0+1.5+1.5+0.4 = **11.6**; droppable 0.7+0.7+0.8+1.0 = **3.2**; the §2.2 thresholds (`:126–133`) follow exactly from `A − C + 11.6 + kept + 1.5 ≤ 237`. One figure everywhere (summary `:17`, DECISIONS ≈ :5330). See new minor M1 on question 9. |
+| 2 | Rule 2 moves escort rounds | resolved | `3-plan.md:357–360, 367–369`. `escort_container.gd:20–33` is the single place to join; every `*Pool*` node in a `.tscn` has `parent="."`, and the code-built pools (`turret_mount_builder.gd:33–38`, `space_fortress.gd:138`, `ally_fighter.gd:34`) are host children, so rule 2 resolves today's grandparent. |
+| 3 | Bonus drone freed at ≈ 1.3 s | resolved | `FreeRule.LIFE_ONLY` + `max_life` 4.0 (`3-plan.md:186–189, 241–243`); the EMP process-disable also freezes the child `Node` (`base_enemy.gd` has no rail-side stepping; `emp_blast_module.gd:66`). |
+| 4 | Sniper in-view geometry / vacuity / named gates | resolved (but see N1) | `3-plan.md:482–494` (the 60/90/135/180° ranges check out: 312/cos60 = 624, 592, 312/cos45 = 441, 312), choice-rate row with a control (`:511–513`), rounds-per-life floor (`:514–516`), and the `test_sniper.gd` rows named (`:520–523`). |
+| 5 | Fighter lower lane under the view | resolved | `3-plan.md:532–544`; the lane geometry matches `fighter_brain.gd:698–707` (FLANK passes run along ±`right` at `anchor.y + l.y`), so bounding `l.y` by `view.end.y` is the right clamp; there is a fire gate for that pass. |
+| 6 | `LinearDrift` duplicates `AssaultDrift` | resolved | `3-plan.md:176–195`; the ZERO branch keeps `assault_drift.gd:27–35` verbatim; the structure gates and a trace row are named. |
+| 7 | Deleted APIs break frozen pin files | **partly** | §2.7 / §2.9 (`3-plan.md:269–273, 295–312`) list the four pin files, the concurrency helper and the station assert. Four more frozen level-1 files call the deleted API and are not listed (N2). |
+| 8 | planSections gaps | resolved | `tasks.json`: t4 [2.5, 2.3], t5 [2.6, 2.5, 2.3], t15 [2.14, 2.15, 2.16], t17 [2.18, 2.15], t18 [2.19, 2.17, 2.18]; all heading strings exist. |
+| 9 | Missing dependencies | resolved | t14 → t6, t16 → t9, t10 → t8, t24 → t13 / t23, t25 → every implementation task. See M2 for one ordering left open. |
+| 10 | Ram tolerances | resolved | `3-plan.md:617–626` assert `aim_point` at the freeze tick (set before the freeze in the same tick, `ram_corvette_brain.gd:534–541`), a turn-rate bound read from config, and a fixed side. |
+| 11 | Panning rows assume a slow camera | resolved | Pan at 360 px/s, "hull rect intersects the view" plus a bounded lag (`3-plan.md:580–583, 594–596, 605–607`). |
+| 12 | Carrier vs the 98.0 s set | **partly** | An acceptance is now stated (`3-plan.md:574–577`), but against the wrong window and a static camera (N3). |
+| 13 | Lifetime-sweep universe | resolved | `3-plan.md:390–404`; the 20 `class_name`s under `assault/scenes/projectiles/` are each in exactly one set (checked with grep). |
+| 14 | No-rails sweep matches comments / itself | resolved | `3-plan.md:315–319`. |
+| 15 | Small asteroids unfrozen | resolved | `3-plan.md:209–214` (`small_asteroid.gd:12–33` loses the fallback and the cull). |
+| 16 | float32 "exactly" | resolved | `3-plan.md:327–329, 345–346`. |
+| 17 | t20 complexity | resolved | Split into t20 (fortress) and t21 (dreadnought), each medium and droppable. |
+| 18 | Sniper REAR | resolved | `3-plan.md:428–433`, plus a four-sniper row. |
+| 19 | Bonus-drone pin data | resolved | `3-plan.md:156–161` (literals frozen; schedule read by `Callable.get_method()`; read-back spawn). |
+
+**17 resolved, 2 partly (7, 12), 0 not resolved.**
+
+## New findings
+
+### Blocking
+
+**N1. t17 / t18: HIDE, the §20 "sniper leaves and returns", can never run within the shipped Assault budget.** Checked `3-plan.md:500–507` (HIDE,
+`_hide_fits()`), `:11` (owner summary), and `sniper_config.gd:19, 30, 45, 80, 83, 94`. The `.tres` overrides none of these, so: `engage_seconds` 9.0,
+`relocate_speed` 260, `break_min` 1.0, `aim_seconds` 1.3, `lock_seconds` 0.5.
+- `_hide_fits()` needs `budget.remaining() ≥ t_out + hide 0.8 + t_back (680/260 = 2.62) + grace 1.0 + aim 1.3 + lock 0.5 + reserve 0.5 = t_out + 6.72 s`.
+- That is checked after `break_min`, i.e. at shot + 1.0 s.
+- The earliest possible shot is grace + AIM + LOCK = 2.8 s after the hull first shows. Realistically it is 4–5 s after spawn: every level-1 sniper
+  spawns 440–460 px outside the view. So at the check `remaining ≤ 9 − 3.8 ≈ 5.2 s` at the very best, which is less than 6.72 s.
+- HIDE is therefore dead code in every Assault life. t17's "with budget room it hides" row can pass only on a hand-raised budget.
+- t18's replay will print 0 HIDE legs ("else the print says why", `:554`).
+- The owner summary nonetheless promises "between shots it slips out past an upper corner and comes back".
+- R5 / §20 ("sniper leaves visible play area temporarily … returns from upper-left or upper-right") is not delivered to the player.
+
+**Fix:** do the budget arithmetic in §2.18 and choose one of these:
+- (a) Make the post-shot BREAK_CONTACT → RELOCATE route itself go out past the upper corner. Drop the separate wait and the conservative `t_back`,
+  and size `_hide_fits()` to a 9 s life.
+- (b) Give an Assault sniper a longer budget where the deadline allows it. Only cloud_descent is `ENEMIES_CLEARED`; that needs an owner choice and
+  the deadline rows re-run.
+- (c) Tell the owner plainly that the leave-and-return is a mechanism only and never happens in level 1, and add an owner question.
+
+Under (a) or (b), t18's replay must assert ≥ 1 HIDE leg in the grouped 29.0 s wave instead of printing.
+
+**N2. t8 (round-1 #7 left open): four frozen level-1 replay files call the deleted API and are not in §2.9's sanctioned list.** Checked
+`3-plan.md:39–43, 295–312`. These are code lines, not comments:
+- `test_level1_fighter_exit.gd:150, 229, 242, 339–341` (`entry.movement = StraightMovement.new()`, `child is EnemyPathMover`, the "a .move()
+  fighter must carry an EnemyPathMover" boundary);
+- `test_level1_specialist_exit.gd:212, 313, 331–333`;
+- `test_level1_drone_exit.gd:139, 220, 235–237`;
+- `test_level1_fighter_fire_density.gd:201, 302`.
+
+Once `EnemyPathMover` and `StraightMovement` are gone these files no longer compile. `test_suite_integrity.gd` fails, and §4.2 says "every
+`test_level1_*` file (edited only as §2.7 / §2.9 sanction)". Under *For every task* ("otherwise it stops with `Result: ESCALATE`") t8 escalates.
+There are also **six** `.move()` boundary rows, not three (the three above plus fighter :521, drone :272, heavy :341, specialist :340).
+
+**Fix:** add these four files to §2.9:
+- each `is EnemyPathMover` exit flag becomes an absence check, or is dropped;
+- the three replay boundaries move into `test_no_rails.gd`;
+- add them to the §2.8 credit list.
+
+**N3. t19 (round-1 #12 left open): the carrier's life does not close against the real gate, and HOLD makes it camera-dependent.**
+- **(a) Wrong window.** I checked `test_level1_heavy_spawns.gd:1002–1004, 1012–1015`. `_carrier_column_conflicts()` opens a column window at
+  `row["time"]`, i.e. **98.0 s, the column's spawn, not 101.0 s lethal**. Column 850 is inside the 620–880 sweep. So the frozen gate needs worst life
+  ≤ 33.0 s, not the ≤ 35.0 s that `3-plan.md:575` and t19's acceptance state.
+- **(b) The life grows with camera pans.** I checked `3-plan.md:562–566, 571` against `level1_carrier_timeline.gd:77–82`, whose `worst_life()`
+  is a worst-camera model ("highest view, shake included").
+  - `hold_y` tracks the view during ENTER_VIEW and HOLD. Spawn at the highest view (y ≈ −550), then the player flies low (`hold_y` = 380 + 216 =
+    596): ENTER_VIEW ≈ 1146 / 90 ≈ 12.7 s, not ≤ 4.5 s.
+  - HOLD is 14 s. Pan back up during HOLD, and LEAVE runs from `hold_y` −164 to 1164 + ≈ 140 px half-height: ≈ 1468 / 110 ≈ 13.3 s.
+  - Worst ≈ **40 s**.
+  - With both pre-approved levers (hold 10 s, view fraction 0.20) it is still ≈ 35.9 s, which is over 33 s.
+  - An honest re-derivation therefore escalates. A static one (≈ 31.5 s) passes the gate, but hides a real overlap with the 98.0 s set.
+
+**Fix:**
+- Bound the life by construction. For example, add a config field `assault_max_life` counted from spawn by `Carrier._physics_process` (LEAVE
+  starts at min(hold end, cap)), or freeze ENTER_VIEW's target at the spawn-time view.
+- State the acceptance as "worst life (adversarial camera) + 65.0 < 98.0 s" against the gate's real window.
+- Re-derive the levers from that.
+
+### Minor
+
+**M1. Question 9 may offer no option that closes** (`3-plan.md:28, 134–137`; `tests/README.md:839`).
+- If t1 frees about what Ph14 t1 found (5.64 s), "drop t15 too" needs F ≥ 8.42 − C.
+- "Accept up to 239 s" with all droppables gone needs F ≥ 7.92 − C with the pool drawn, or 6.42 − C without it. Neither closes.
+- Have t1's ESCALATE report state the smallest set that closes at the measured F (e.g. also defer t18 or t19), not only the two fixed options.
+- Also: the 233.82 s baseline is a single `verify.sh` run (`tests/README.md:1300`), not a two-run mean. t1 re-measures B anyway.
+
+**M2. The order between t11 and t14 / t15 / t17 / t18 is open.** t11 folds the exit code of the sniper, fighter, ram, razor, bomber, corvette and
+support brains (`3-plan.md:375–378`). t14 / t15 / t17 / t18 edit the same brains, and none of them depends on t11 or the reverse. Make t13 (or t14)
+depend on t11, so the fold lands on code that has not yet grown HIDE or role branches.
+
+**M3. `face_motion` vs the rail rotation wraps at ±π** (`3-plan.md:184, 236`; `enemy_path_mover.gd:94`).
+- `atan2(−vx, vy)` equals the rail's `vel.angle() − sprite_forward_angle_of()` only modulo 2π. This holds because asteroids, allies and the bonus
+  drone keep the default PI/2.
+- For an ally flying straight up (angle PI) the rail writes −π and the drift writes +π.
+- t5's "within 1e-4 rad" must compare with `angle_difference()`; say so.
+
+**M4. t17's new "≥ 1 round per life in every life" row** (`3-plan.md:514–516`) is not a frozen gate, so the levers (`:524`, "only if a named gate
+goes red") do not cover it. A budget can expire mid-AIM, and the frozen row only pins reaching AIM. Name the levers for this row too, or state its
+fallback.
+
+**M5. §2.3's ally data is inaccurate** (`3-plan.md:153–154`). `level_1_director.gd:399–513, 903–907` have speeds 145–185, angles up to PI ± 0.32 and
+design y 400 / 500. The pin reads the real values, so only the prose is wrong; fix it so a reviewer of t2 is not confused.
+
+**M6. t8's deletion list misses two builder methods.** `WaveBuilder.look_in_travel_direction()` / `look_at_angle()` (`wave_builder.gd:68, 74`)
+write the deleted `look_*` fields; add them to §2.9.
+
+**M7. t19's `HOLD_GAIN` is a new tuning literal** (`3-plan.md:564`). By the plan's own convention (`:76–77`) it should be a `CarrierConfig` field.
