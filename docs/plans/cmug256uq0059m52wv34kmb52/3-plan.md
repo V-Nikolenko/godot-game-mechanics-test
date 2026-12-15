@@ -1,32 +1,33 @@
 # Enemy rework, phase 15: Assault migration to spawn layouts and corridor-constrained AI
 
-Plan stage, task `cmug256uy005hm52w6djlk4ut`, epic `cmug256uq0059m52wv34kmb52`. Revision 4 (2026-12-15) after the third plan review
-(`4-review.md` Round 3, CHANGES_REQUESTED: 3 blocking, 2 minor) and the owner's CHANGES_REQUESTED; revision 3 answered round 2 (3 blocking, 7 minor),
-revision 2 the first review's 19 findings. Every finding of all three rounds is answered in §9. Code read at `c29b654`.
+Plan stage, task `cmug256uy005hm52w6djlk4ut`, epic `cmug256uq0059m52wv34kmb52`. Revision 5 (2026-12-15) after the fourth plan review
+(`4-review.md` Round 4, CHANGES_REQUESTED: 1 blocking, 9 minor) and the owner's CHANGES_REQUESTED; revision 4 answered round 3 (3 blocking, 2 minor),
+revision 3 round 2 (3 blocking, 7 minor), revision 2 the first review's 19 findings. Every finding of all four rounds is answered in §9. Code read at
+`ab06623`.
 Builds on `1-context.md` (inventory, requirements R1–R16) and `2-research.md` (scope check, findings F1–F7, options) in this directory, and on
 `docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECISIONS.md` Phases 1–14. Tasks are `t1`–`t26` in `tasks.json`; **design section 2.(N+1) belongs to task tN** (except: t6 and t7 share 2.7, and 2.8 is the list of rows the deletion tasks remove)
 (2.2 → t1 … 2.27 → t26).
 
 ## Summary for the owner
 
-**What changes for the player.** Every Assault enemy already flies on its own AI, so most of this phase retires the old "path" movement that is left. What you will notice: a sniper no longer shoots from outside the screen; it waits a moment after it appears, and after a shot it breaks away out past the upper corner on its side. It comes back in from that corner for another shot only when its 9-second stay leaves time for one (in level 1, usually from the top spawns and rarely from the side ones); otherwise the player sees it leave and it is gone. When a sniper marks you, the fighter flying with it swings low and attacks from the lower-left or lower-right, always on screen; in level 1 this plays out in the last deep-space wave and carries on into the asteroid belt that follows it. The carrier no longer just drifts down the screen: it comes in from the top and parks at the top of whatever you can see, its nose partly above the screen edge, high enough that you can fly underneath it from side to side without touching it, then leaves. It always starts leaving 17 seconds after it appears, however you move the camera, so it is gone before the level's next laser columns. The fortress and the dreadnought also stay on screen when the camera pans down. Snipers, ram ships, razor drones, bombers, missile corvettes, heavy gunships and support ships spawned as a group work as a team: they split sides, and a survivor takes over when the leader dies. Asteroids, allies and the bonus drone move exactly as before.
+**What changes for the player.** Every Assault enemy already flies on its own AI, so most of this phase retires the old "path" movement that is left. What you will notice: a sniper no longer shoots from outside the screen; it waits a moment after it appears, and after a shot it breaks away out past the upper corner on its side. It comes back in from that corner for another shot only when its 9-second stay leaves time for one (in level 1, usually from the top spawns and rarely from the side ones); otherwise the player sees it leave and it is gone. When a sniper marks you, the fighter grouped with it swings low and attacks from the lower-left or lower-right, always on screen; in level 1 this plays out with the deep-space sniper pair at 11 seconds and the lone fighter that arrives from the left at 13.5 seconds (the last deep-space wave was the first choice, but its fighter's 6-second stay ends before it can answer a mark). The carrier no longer just drifts down the screen: it comes in from the top and parks at the top of whatever you can see, its stern and engines partly above the screen edge, high enough that you can fly underneath it from side to side without touching it, then leaves. Under it you are still inside its short-range pulse ring and its bow gun's arc, so passing underneath is safe from collision, not from fire (about four pulses per stay instead of two). It always starts leaving 17 seconds after it appears, however you move the camera, so it is gone before the level's next laser columns. The fortress and the dreadnought also stay on screen when the camera pans down. Snipers, ram ships, razor drones, bombers, missile corvettes, heavy gunships and support ships spawned as a group work as a team: they split sides, and a survivor takes over when the leader dies. Asteroids, allies and the bonus drone move exactly as before.
 
 **What gets built.** The existing "drift" component that moves turrets with the scroll is extended to carry asteroids, allies and the bonus drone; the old path mover and its leftovers are deleted; enemy spawn positions, bullet ownership and the "leave the battle" rule each go through one shared helper; checks that every enemy projectile expires and that no rail or camera-based despawn ever comes back; team roles for seven more families; a squad message channel in Assault for waves that opt in; the three Assault patterns asked for (sniper with fighters, carrier, ram corvette).
 
 **Left out.** New hazards, minefields or structures in level 1; placing the Dreadnought; difficulty tiers and attack turn-taking (phase 16); the broken intro-cutscene level path (a follow-up). Nothing will be play-tested.
 
-**Main risks.** Test time: the suite sits 3 s under its 237 s warning line and this phase adds about 15 s of checks, so the first task must free about 10 s just for the core work (about 14 s for everything). The last such task found under 6 s. If it falls short, four optional tasks are dropped in a fixed order (laser-column lever, level-1 squads, dreadnought follow, fortress follow); if that is still not enough, it stops and tells you the smallest further set to drop (question 9). Longer enemy lives (carrier hold, sniper's wait) could break the level's frozen pacing checks; the carrier's stay is capped by construction, and each change has a named fallback lever.
+**Main risks.** Test time: the suite sits 3 s under its 237 s warning line and this phase adds about 16 s of checks, so the first task must free about 11 s just for the core work (about 14 s for everything). The last such task found under 6 s. If it falls short, four optional tasks are dropped in a fixed order (laser-column lever, level-1 squads, dreadnought follow, fortress follow); if that is still not enough, it stops and tells you the smallest further set to drop (question 9). Longer enemy lives (carrier hold, sniper's wait) could break the level's frozen pacing checks; the carrier's stay is capped by construction, and each change has a named fallback lever. The sniper-and-fighter scene in level 1 rests on timing estimates (the fighter must still be on its way in when the sniper marks you, about one second of margin); if the replay shows otherwise, that task stops and reports rather than changing the level.
 
 **Your choices (default taken in brackets):**
 1. Delete the old path mover completely, rather than keeping it for asteroids and allies? [delete]
 2. Delete the enemies' "on a rail" fallback weapons now, rather than in the phase 17 cleanup? [now]
 3. Delete the unreachable level 2, rather than migrating it? [delete]
 4. Sniper fires only from inside the screen, at a range the screen can hold, and breaks away past an upper corner after each shot (changes a phase 4 rule)? [yes] And should it come back only when its 9-second stay leaves time for another shot, or should snipers stay longer in Assault so they always come back (this would need the level's pacing checks re-run and may fail them)? [only when it fits; stay unchanged]
-5. Carrier enters, holds at the top of the view with room for you to pass underneath, then leaves (changes the phase 10 "crossing")? Fortress and dreadnought follow the camera's vertical pan too? [yes, yes]
-6. Squad messages in Assault only for waves that opt in, and only the deep-space 29 s wave this phase? [yes]
+5. Carrier enters, holds at the top of the view with room for you to pass underneath, then leaves (changes the phase 10 "crossing")? Its pulse ring keeps firing at a player underneath it (more often than during today's crossing)? Fortress and dreadnought follow the camera's vertical pan too? [yes, keep the ring, yes]
+6. Squad messages in Assault only for spawn lines that opt in, and only the deep-space 11 s sniper pair with the 13.5 s fighter this phase? [yes]
 7. Give level 1's sniper pairs and ram groups team roles wherever the level checks stay green? [yes]
 8. Move the shared enemy base class into the shared code folder? [yes]
-9. If the first task cannot free even the core 10 s, it stops and reports the smallest further set of tasks to drop, in this order: four-family team roles, sniper/ram/razor team roles, the ram prediction pins, then (only if still short) one of the three Assault patterns; or you may let the suite close up to 239 s instead (above the warning line, under the hard 240 s limit). Which? [drop in that order, stopping as soon as it fits]
+9. If the first task cannot free even the core 11 s, it stops and reports the smallest further set of tasks to drop, in this order: four-family team roles, sniper/ram/razor team roles, the ram prediction pins, then (only if still short) one of the three Assault patterns; or you may let the suite close up to 239 s instead (above the warning line, under the hard 240 s limit). Which? [drop in that order, stopping as soon as it fits]
 
 ## For every task
 
@@ -41,7 +42,7 @@ Builds on `1-context.md` (inventory, requirements R1–R16) and `2-research.md` 
   row and hub gate. Their files are edited **only** where a section of this plan sanctions it by name (rail columns, `.move()` boundaries and legacy
   recomputes: §2.7 for t6, §2.9 for t8, the four level-1 replay files' path-mover flags included; for t19, §2.20: the carrier timeline helper's `worst_life()` and
   new `high_view_life()`, the lit carrier replay's CROSS-only recording and lived band, and the Assault CROSS rows of `test_carrier.gd` /
-  `test_enemy_dual_mode.gd`; for t18, §2.19: the replay helper's opt-in `reload_at`); a `_LEGACY_PEAK_*` value is never changed. A measured number is re-measured through its memoised probe
+  `test_enemy_dual_mode.gd` (the panicking car's 110 px/s included); t18 edits no frozen file); a `_LEGACY_PEAK_*` value is never changed. A measured number is re-measured through its memoised probe
   (`tests/helpers/ph*_exit_keys.gd`, `specialist_exit_probe.gd`, `level1_carrier_timeline.gd`), never hand-typed. A task that turns a frozen gate red
   may use only the pre-approved lever its section names; otherwise it stops with `Result: ESCALATE`.
 - **Bit-identity rule.** With no squad board of its family, no `.group()` channel and in Open Space, every enemy is today's machine. Each behaviour
@@ -57,14 +58,15 @@ Builds on `1-context.md` (inventory, requirements R1–R16) and `2-research.md` 
   -> Vector2` (static, t9); `WaveManager.spawn_now(spawn: Dictionary, wave_index := -1) -> Node` (t5); `BulletPool.container` export +
   `BulletPool.CONTAINER_GROUP := &"projectile_container"` (t10); `EnemyWorld.exit_point()` / `is_past_exit()` (t11); `BaseEnemy.squad` (t13);
   `SquadController.set_station()` / `clear_station()` / `stations()` (t13); `WaveBuilder.SpawnConfig.group(id)` and spawn key `"comms_group"` (t16);
-  `SniperBrain.assault_leaves` / `assault_returns` counters (t17); `level1_slice_replay.gd` `reload_at` (t18); `CarrierConfig.assault_leave_by` (17.0 s
-  from spawn, the hard cap on HOLD), `assault_hold_band` 43.5 / `assault_hold_clearance` 48 px (the hold's gap above the player) and `Carrier.assault_age()` (t19).
+  `SniperBrain.assault_leaves` / `assault_returns` counters (t17); `FighterConfig.low_lane_view_margin` / `low_lane_min` (t18); `CarrierConfig.assault_leave_by` (17.0 s
+  from spawn, the hard cap on HOLD), `assault_hold_band` 43.5 / `assault_hold_clearance` 48 px (the hold's gap above the player) `Carrier.assault_age()`, `CarrierBrain.begin_leave()` / `is_leaving()` (t19; an Assault PANIC keeps reporting `PANIC` and moves as LEAVE).
   Deleted: `EnemyPathMover`, the 8 movement resource classes, `.move()`, `.free_after()`, `.look_in_travel_direction()`, `.look_at_angle()`,
   `EXIT_SCREEN`, `SpawnEntryResource.movement` / `exit_mode` / `exit_time` / `look_*`, `ArenaCamera.enemy_cull_rect()`, `EnemyWorld.cull_rect()` / `has_cull_rect()`, every rail fallback weapon and `rail_*` path field.
 - **Squads (t13+):** `BaseEnemy.squad: SquadController` is set by `WaveManager` / `EncounterDirector` before `add_child()`. A family's brain joins the
   board only once its role policy exists (t14 / t15); a policy reads `squad_role()` only when every member shares its `comms_kind()`, else it acts solo.
   **The Support Ship reads a board, never joins it.** Roles are preferences, never permission to attack (attack tokens are Phase 16).
-- **Assault channel (t16+):** a spawn line with `.group(&"id")` gets the wave group's `SquadComms`, owned and flushed by `WaveManager` once per physics
+- **Assault channel (t16+):** a spawn line with `.group(&"id")` gets the group's `SquadComms` (one per `"<section load count>:<id>"`, the key stamped
+  when the line's wave **triggers**, as `squad_key` is, so lines of different waves of one section share it), owned and flushed by `WaveManager` once per physics
   tick, set on the `Brain` child before `add_child()`; every other Assault enemy keeps `comms == null`. No Assault sensors: brain posts only.
   **A channel lives while any of its members lives**: `load_section()` never drops it (a wave spawned late in a section keeps talking in the next);
   the flush loop prunes a channel once every member is freed; the key carries the section-load count, so a later section's same id is a new channel.
@@ -121,7 +123,7 @@ they would pop rounds in view, and nothing needs them). Corvette / Support in `E
 
 **The arithmetic.** GUT closed Phase 14 at 233.82 s (`tests/README.md` line ≈ 1300; a **single** `verify.sh` run, not a two-run mean, so t1's own
 two-run mean B replaces it in every formula below; ceiling 240 s, escalation line 237 s). This phase's
-allotments (§4.1, the one table every task reads) are **core 12.1 s** (t2–t19, t22, t24, t26), **droppable 3.2 s** (t20 0.7, t21 0.7, t23 0.8,
+allotments (§4.1, the one table every task reads) are **core 12.6 s** (t2–t19, t22, t24, t26), **droppable 3.2 s** (t20 0.7, t21 0.7, t23 0.8,
 t25 1.0) and a **1.5 s overrun pool**. Deleted rows give a credit **C** back (t3, t6, t7, t8 delete `test_enemy_path_mover.gd`, the level-2 rows, the
 rail-fallback rows and the rail recomputes listed in §2.8 and §2.9).
 
@@ -133,23 +135,23 @@ and legacy-recompute rows of §2.9's list). `before_all()` time is not counted (
 
 | Drop level | Tasks worked | F needed (B = 233.82) | General form |
 |---|---|---|---|
-| 0 | all | ≥ 13.62 − C s | F ≥ B − 220.20 − C |
-| 1 | drop t25 (laser-column lever) | ≥ 12.62 − C s | F ≥ B − 221.20 − C |
-| 2 | also drop t23 (level-1 squads) | ≥ 11.82 − C s | F ≥ B − 222.00 − C |
-| 3 | also drop t21 (dreadnought follow) | ≥ 11.12 − C s | F ≥ B − 222.70 − C |
-| 4 (floor) | also drop t20 (fortress follow) | ≥ 10.42 − C s | F ≥ B − 223.40 − C |
+| 0 | all | ≥ 14.12 − C s | F ≥ B − 219.70 − C |
+| 1 | drop t25 (laser-column lever) | ≥ 13.12 − C s | F ≥ B − 220.70 − C |
+| 2 | also drop t23 (level-1 squads) | ≥ 12.32 − C s | F ≥ B − 221.50 − C |
+| 3 | also drop t21 (dreadnought follow) | ≥ 11.62 − C s | F ≥ B − 222.20 − C |
+| 4 (floor) | also drop t20 (fortress follow) | ≥ 10.92 − C s | F ≥ B − 222.90 − C |
 
 t1 picks the lowest drop level its F satisfies, records it (B, A, F, C, level) in `tests/README.md` → *Gate time* and in `DECISIONS.md` under
 `### Phase 15, built in t1`, and names the dropped tasks in its report (the owner closes them on the board). **Below the floor, t1 ends
 `Result: ESCALATE`** with the measured figures (B, A, F, C) and owner question 9 answered **as numbers at the measured F**, so the owner picks from options
 that are known to close:
 - **(a) the smallest further drop set that closes ≤ 237 s with the pool drawn**: the shortest prefix of this order whose allotments sum to at least
-  `(A − C + 12.1 + 1.5) − 237`: t15 (four-family roles, 1.5 s), t14 (sniper / ram / razor roles, 1.5 s; t17 then skips the §2.15 station filter),
-  t22 (ram pins, 0.4 s), then one §20 pattern — t18 + its t16 channel (1.8 s), else t19 (2.0 s), else t17 (2.0 s; t18 falls with it). Name the prefix and
+  `(A − C + 12.6 + 1.5) − 237`: t15 (four-family roles, 1.5 s), t14 (sniper / ram / razor roles, 1.5 s; t17 then skips the §2.15 station filter),
+  t22 (ram pins, 0.4 s), then one §20 pattern — t18 + its t16 channel (1.8 s), else t19 (2.5 s), else t17 (2.0 s; t18 falls with it). Name the prefix and
   the close it gives. If even the whole order does not close, say so.
-- **(b) the drop set that closes ≤ 239 s with the pool drawn**: the same order, shortest prefix for `(A − C + 12.1 + 1.5) − 239`.
-- Default (owner question 9): (a). Example at Ph14 t1's 5.64 s with C = 0.5 s: the close at drop level 4 is 233.82 − 5.64 − 0.5 + 13.6
-  ≈ 241.3 s, so (a) needs ≥ 4.3 s: t15 + t14 + t22 = 3.4 s is short, so t15 + t14 + t22 + t18/t16 = 5.2 s; (b) needs ≥ 2.3 s: t15 + t14 = 3.0 s.
+- **(b) the drop set that closes ≤ 239 s with the pool drawn**: the same order, shortest prefix for `(A − C + 12.6 + 1.5) − 239`.
+- Default (owner question 9): (a). Example at Ph14 t1's 5.64 s with C = 0.5 s: the close at drop level 4 is 233.82 − 5.64 − 0.5 + 14.1
+  ≈ 241.78 s, so (a) needs ≥ 4.78 s: t15 + t14 + t22 = 3.4 s is short, so t15 + t14 + t22 + t18/t16 = 5.2 s; (b) needs ≥ 2.78 s: t15 + t14 = 3.0 s.
 Every row of the table closes at ≤ 237 s even with the whole pool drawn; at no pool draw it closes ≤ 235.5 s.
 
 **How t1 frees time**, by `tests/README.md` → *Gate time* rules 1–4 only: no tick count, duration, sample grid, start set or bound lowered, no assertion
@@ -502,26 +504,34 @@ If t1's drop level is "below the floor" and the owner took the default, this tas
 
 ### 2.17 The Assault wave-group channel (t16)
 
-`WaveBuilder.SpawnConfig.group(id: StringName)` writes `spawn["comms_group"] = id`. `WaveManager` keeps `_group_comms: Dictionary`
-(`"<section load count>:<id>"` → `{ "comms": SquadComms, "members": Array[WeakRef] }`), created on first use. In `_spawn_ship()` (and `spawn_now()`),
-before `add_child()`, an entity's `Brain` child (`get_node_or_null("Brain")`) gets `set(&"comms", channel)` — the `EncounterDirector` seam; the `comms`
-setter's read floor means a later joiner reads no history — and the entity is appended to the channel's `members`. `WaveManager._physics_process(delta)`
-(enabled for the manager's whole life, independent of the `set_process()` that `load_section()` toggles for wave triggers) calls `flush(delta)` on
-every channel once per tick (delivery is one tick late whichever side of the enemies the manager ticks, because posts are double-buffered).
-**Channel lifetime — a channel lives while any member lives.** `load_section()` does **not** touch `_group_comms`: level 1's only grouped wave (deep_space
-29.0 s) spawns 1.0 s before its 30.0 s section ends, and its sniper's first `TARGET_MARKED` (≈ 33.6 s) is posted in asteroid_belt; `SquadComms` delivers
-and resolves claims only in `flush()` (`squad_comms.gd` ≈ :118–137), so a channel dropped at the section load would leave the brains posting into a channel
-nobody flushes. The flush loop prunes an entry once none of its `members` is a valid, not-queued-for-deletion node (checked after that tick's flush), and `_exit_tree()` clears the dictionary. The section-load count in the key means the same id in a later
-section opens a new channel, never the old one. **No sensors in Assault**: the channel carries brain
-posts only (`TARGET_MARKED`, `BEGIN_ATTACK`, `REPOSITION`, `RETREAT`); `PLAYER_BOOSTING`, `ALLY_DAMAGED`, `ALLY_DESTROYED` and `FORMATION_BROKEN` are
-encounter sensors and stay Open Space only.
+`WaveBuilder.SpawnConfig.group(id: StringName)` writes `spawn["comms_group"] = id` (`SpawnEntryResource` gains `comms_group: StringName` beside
+`squad_id`, written by `WaveBuilder._config_to_entry()` and mapped by `WaveManager._entry_to_dict()`). `WaveManager` keeps `_group_comms: Dictionary`
+(`"<section load count>:<id>"` → `{ "comms": SquadComms, "members": Array[WeakRef] }`), created on first use.
+**The key is stamped when the line's wave triggers** (`_trigger_wave()`, beside the existing `squad_key` stamp ≈ :131–139): the spawn dictionary gets
+`"comms_key"` = the current section-load count + id there, and `_spawn_ship()` / `spawn_now()` only look it up. (A `.delay()`'d spawn waits on an idle-time
+timer that `load_section()` does not cancel; at a 16× replay clock one idle frame is ≈ 0.3 game s, so a key read at spawn time could put a member
+triggered before a reload into the next section's channel.) Lines of **different waves of one section** with the same id share one channel (level 1's
+§20 pair: the 11.0 s snipers and the 13.5 s fighter). In `_spawn_ship()` (and `spawn_now()`), before `add_child()`, an entity's `Brain` child
+(`get_node_or_null("Brain")`) gets `set(&"comms", channel)` — the `EncounterDirector` seam; the `comms` setter's read floor means a later joiner reads no
+history — and the entity is appended to the channel's `members`. `WaveManager._physics_process(delta)` (enabled for the manager's whole life,
+independent of the `set_process()` that `load_section()` toggles for wave triggers) calls `flush(delta)` on every channel once per tick (delivery is one
+tick late whichever side of the enemies the manager ticks, because posts are double-buffered).
+**Channel lifetime — a channel lives while any member lives.** `load_section()` does **not** touch `_group_comms`: a grouped line spawned late in a
+section keeps talking in the next (`SquadComms` delivers and resolves claims only in `flush()`, `squad_comms.gd` ≈ :118–137, so a channel dropped at
+the section load would leave its brains posting into a channel nobody flushes). The flush loop prunes an entry once none of its `members` is a valid,
+not-queued-for-deletion node (checked after that tick's flush), and `_exit_tree()` clears the dictionary. The section-load count in the key means the
+same id in a later section opens a new channel, never the old one. (Level 1's grouped lines, t18, live inside deep_space and do not need the rule; it is
+kept because it is the correct lifetime and costs nothing.) **No sensors in Assault**: the channel carries brain
+posts only (`TARGET_MARKED` — a sniper posts it at LOCK entry, i.e. its shot time minus `lock_seconds` 0.5 s —, `BEGIN_ATTACK`, `REPOSITION`,
+`RETREAT`); `PLAYER_BOOSTING`, `ALLY_DAMAGED`, `ALLY_DESTROYED` and `FORMATION_BROKEN` are encounter sensors and stay Open Space only.
 **Opt-in only:** a line without `.group()` has `comms == null` (Ph14's gate becomes "null unless grouped"; edit that row with the reason, logged). This
-phase opts in exactly one wave (t18). Every reaction a family already has runs in Assault on a grouped line; its Assault-only lane or limits are each
+phase opts in exactly one group, three lines of two deep_space waves (t18). Every reaction a family already has runs in Assault on a grouped line; its Assault-only lane or limits are each
 family's own task.
 Tests: a grouped pair shares one channel, an ungrouped line has none; flush once per tick (a post read next tick, never the same tick); **a pair grouped
 before a `load_section()` call: a post made after the reload is delivered on the next tick and a claim made after it resolves** (the channel survived);
 **a channel whose members are all freed is pruned within one tick** (`_group_comms` empty) while one with a live member is kept; the same id grouped in the
-next section gets a different `SquadComms` from a still-live old one; a grouped run with no reader is bit-identical to ungrouped (a sniper alone in a
+next section gets a different `SquadComms` from a still-live old one; **two waves of one section with the same id share one channel**; **a delayed spawn
+whose wave triggered before a `load_section()` call joins the old channel** (its key was stamped at trigger; the reload falls between trigger and spawn); a grouped run with no reader is bit-identical to ungrouped (a sniper alone in a
 group); every level-1 gate green (no level line grouped by this task). Design budget: ≤ 0.3 s.
 
 ### 2.18 Sniper: fire from inside the view, at a range the view holds, leave and return (t17)
@@ -575,6 +585,8 @@ In Assault only (`_assault()` true):
   ≈ 0.7 s, so the leg ends at `break_min`: **leave at ≈ 5.6 s**, remaining ≈ 3.4 s. Next point ≥ 45° away (e.g. bearing 90° at ≈ (−592, 0)): 458 px
   → `t_back` ≈ 1.8 s, + reserve 0.5 = 2.3 s ≤ 3.4 s → **returns**, re-entering through the left edge ≈ 195 px below the view top (upper third), AIM at ≈
   7.9 s < 9.0 s, **second shot ≈ 9.7 s** (expiry during AIM waits), then DISENGAGE.
+- The deep_space **11.0 s** pair (design (±185, −400): 370 px aside, the same height) gives the same figures within ≈ 0.2 s: marks (LOCK entry,
+  shot − `lock_seconds` 0.5) ≈ 4.1 s after spawn; t18 builds its §20 scene on it.
 - **Side spawn** (design (±500, 50): ≈ 460 px outside the view's side): first shot ≈ 5.5–6.0 s, leave ≈ 6.5–7.0 s, remaining 2.0–2.5 s against a need of
   ≈ 2.3 s → **returns in some seeds, leaves for good in the others**.
 - So in level 1 every sniper whose leg is legal leaves after its first shot; top-spawned ones usually come back. The previous revision's separate
@@ -610,16 +622,14 @@ In Assault only (`_assault()` true):
   and logs in `DECISIONS.md` that level 1 shows the leave only.
 A sniper budget change is never pre-approved. Design budget: ≤ 2.0 s.
 
-### 2.19 Fighters hold the lower corridor, on screen; the §20 wave (t18)
+### 2.19 Fighters hold the lower corridor, on screen; the §20 sniper-and-fighter group (t18)
 
-Uses §2.17's channel (`.group()`, `"comms_group"`, `WaveManager` flush) and §2.18's sniper rules (in-view fire rect, `view_grace` 1.0 s, the
-Assault BREAK_CONTACT leg out past the view's upper corner counted in `SniperBrain.assault_leaves`, the budget-gated return counted in
-`assault_returns`; the replay below reads its rounds, leaves and returns).
-**Channel lifetime (§2.17, restated):** a wave-group channel lives while any of its members lives. `WaveManager.load_section()` does not drop it; the
-manager's flush loop prunes it once every member is freed; the key carries the section-load count. This is what lets the 29.0 s wave below work at all:
-deep_space is a 30.0 s DURATION section (`level_1_director.gd` ≈ :335–336), so the wave's snipers spawn 1.0 s before asteroid_belt is loaded, and their
-first `TARGET_MARKED` (at LOCK, ≈ 33.6 s) is posted, flushed and answered in asteroid_belt. If t16 shipped without that rule, this task stops and
-reports rather than working around it.
+Uses §2.17's channel: `.group(&"id")` → spawn key `"comms_group"`, the channel key `"<section load count>:<id>"` stamped when the line's wave
+**triggers**, so lines of two waves of one section with the same id share one channel; a channel lives while any member lives (`load_section()` never
+drops it); `WaveManager` flushes every channel once per physics tick, so a post is read one tick later. Uses §2.18's sniper rules: the in-view fire rect,
+`view_grace` 1.0 s, the Assault BREAK_CONTACT leg out past the view's upper corner counted in `SniperBrain.assault_leaves`, the budget-gated return
+counted in `assault_returns`. A sniper posts `TARGET_MARKED` at **LOCK entry** (`sniper_brain.gd` ≈ :770), i.e. its shot time minus `lock_seconds` 0.5 s;
+the message's `position` is the lock point and its `direction` sniper → lock point.
 
 **Lower lane, sized by the view.** In Assault only, a fighter's **granted `TARGET_MARKED` claim** (Ph14 t4's mark reaction, `fighter_brain.gd`
 `_answer_marks()` ≈ :970 / `_land_mark_grant()` ≈ :1018) flies its flank pass on the **lower** lane. In `_derive_pass()` (≈ :673), when the pass is a
@@ -635,24 +645,59 @@ into the lower deadzone ≈ 250 px; near the corridor bottom with the camera at 
 (the pass is not cancelled). Other passes, boost / bomber / corvette reactions and Open Space are unchanged. The reaction is still spent at the RUN_IN
 latch it shaped (Ph14 rule).
 
-**Level 1:** the deep_space 29.0 s wave (`level_1_director.gd` ≈ :549–553: snipers at (−260, −400) and (260, −400), a fighter at (0, −400) +0.3 s) gets
-`.group(&"s20")` on its two snipers and its fighter (not the twin pair); trigger, offset and delay unchanged. The fight itself happens mostly in the
-asteroid_belt section that follows (30.0 s DURATION, 40 asteroid spawns from its 0.0 s wave and no other enemy).
+**Near side in Assault (new).** A solo's claim side today is `_mark_line_side()` (≈ :1009): the side of the marker's line it is on. For a fighter left
+of the player and a mark from either upper corner that is +1, **the far side**: for the 13.5 s fighter below at ≈ (−610, −110) from the player,
+`along.cross(rel)` is ≈ +204 for a line from the upper-left (0.87, 0.5) and ≈ +396 from the upper-right (−0.87, 0.5), a ≈ 1 100 px lead-in that never
+fits a 6 s budget (round-4 review). In Assault (`_corridor().has_area()`), a fighter that claims **without a role-required side** (a solo, or a squad LEAD
+with no flank mate) asks for **its own side of the player** instead: −1 when `heading_ref(target).rotated(PI / 2).dot(pos − target.position) < 0`, else +1
+— the side `_kind_for()` already gives a solo — so the granted pass starts lower-left for a fighter on the left and lower-right on the right. Role-required
+claims (a squad FLANK, a LEAD opposite its one flank mate) and Open Space are unchanged (differential rows).
 
-**Tests:** hand-ticked Assault rows — a mark grant gives a lower-lane pass on the granted side (`pass_lane.y > 0`, S below the player); **a solo's outer
-lane with the player at the view centre and 30 px into the lower deadzone: the whole run segment inside the view and zero rounds fired from outside it**;
-the fallback to the ahead lane near the corridor bottom; a comms-null control on today's lane. A replay row `tests/integration/
-test_assault_sniper_fighters.gd` over level time 28–42 s (`level1_slice_replay.gd`, rule-1 clock), **crossing the section boundary**: the slice is
-deep_space's waves from 28.0 s, and at slice time 2.0 s (level 30.0 s) the helper calls `load_section([])` on its own `WaveManager`, exactly the call the
-director makes at a section start. That is a new opt-in on the helper, `reload_at: float` (slice physics time; default −1 = never, so every other caller
-runs the unchanged path; a sanctioned helper edit). The asteroid_belt waves (asteroids only) are not replayed (a stated simplification: no rocks to block a line of sight; the
-arrival count is unaffected because no deep_space wave triggers after 29.0 s). The row asserts `reload_at` fired before the first mark was posted (print both times), then: every sniper round fired from inside the
-view **and at least one fired**, every fighter round of the lower pass fired from inside the view, the fighter's first counted latch after a mark is a
-lower flank (print it), and the same slice without the group flies today's lane; **and at least one sniper leave** (`assault_leaves` summed over the wave's two snipers ≥ 1:
-both are top spawns, design (±260, −400), whose first leg §2.18 shows is legal), with the count of returns printed (expected ≥ 1 from the §2.18
-arithmetic; asserted only through §2.18's own return row). Every level-1 fighter density (shots ≤ 1.25×), deadline and pin row green.
-**Pre-approved lever:** group the 11.0 s / 13.5 s sniper + fighter waves instead of 29.0 s, if 29.0 s turns a gate red. Design budget: ≤ 1.5 s (one
-14 s slice twice at 16×).
+**Level 1 placement.** deep_space (a 30.0 s DURATION section): `.group(&"s20")` on the 11.0 s wave's two snipers (`.at(−185, −400)` and
+`.at(185, −400).delay(0.3)`, `level_1_director.gd` ≈ :430–431) and on the 13.5 s wave's fighter (`.at(−500, 30)`, ≈ :443); not on the 11.0 s drone or
+missile corvette. Trigger, offset and delay unchanged. **The 29.0 s wave is not grouped** (revision 4's default, round-4 review N1): its fighter spawns at
+29.3 s with `engage_seconds` 6.0 counted from spawn (`fighter_brain.gd` ≈ :403, :543, DISENGAGE ≈ 35.3 s), latches its first pass ≈ 32.0 s, and the
+snipers' first mark comes ≈ 33.1 s, so a grant could shape only pass 2, which needs EXTEND ≥ 0.6 s + TURN + a new lead-in + a run and is refused by
+`run_budget_slack()`. (Both the 11.0 s and the 29.0 s pairs are top spawns; the difference is the fighter's timing.)
+
+**The fighter-side timeline (estimates; the replay prints the measured ones).** Coordinates from the player. The replay's stub sits 250 px below the
+camera centre (`level1_slice_replay.gd` `PLAYER_OFFSET`), so the camera settles with the player 30 px into the lower deadzone (view centre 30 px above
+the player, view bottom 330 px below it).
+- **Snipers:** spawn 11.0 s and 11.3 s, ≈ 370 px aside and ≈ 830 px above the player. ENTER ≈ 2.3 s, hull visible from ≈ 1.8 s, `view_grace` over ≈ 2.8 s,
+  AIM 1.3 s → LOCK entry ≈ 4.1 s after spawn: **marks ≈ 15.1 s and ≈ 15.4 s** (first shots 0.5 s later).
+- **Fighter:** spawns 13.5 s at ≈ (−1000, +30), 360 px outside the view's left edge, nose down (rotation 0, `sprite_forward_angle` PI/2), solo; budget 6.0 s
+  → DISENGAGE ≈ 19.5 s. Unmarked, its first pass is FLANK_LEFT on the ahead lane: S0 ≈ (−480, −160), run heading +x; the Dubins lead-in from a nose-down
+  start (turn radius 300 / 1.8 × 1.1 ≈ 183 px) is ≈ 800–900 px → **unmarked first latch ≈ 16.4–16.7 s**. The APPROACH deadline is set from that first
+  plan (path time + `reposition_max` 3.0 s ≈ 19.4 s) and a re-plan does not reset it.
+- **Grant:** the fighter reads the 15.1 s mark one tick later and claims; the claim resolves at that tick's flush and is read the next: **≈ 15.15 s**
+  (≈ 15.45 s if the right sniper marks first), 1.0–1.5 s before the unmarked latch. The pass is not latched (`_derive_pass()` re-derives it every
+  APPROACH tick), so the grant reshapes **pass 1**.
+- **Granted lower pass** (near side −1 → FLANK_LEFT): `lane` = 160 + 2 × 100 = 360 (a solo's outer lane); `lane_low` = 330 − 48 − hull 28 = **254 px** →
+  S1 ≈ (−480, +254), run heading +x. At the grant the fighter is ≈ 450–540 px along its lead-in, round (−800, +150) heading roughly east, ≈ 300–400 px
+  from S1 → **latch ≈ 16.3–16.8 s**.
+- **Budget at the latch:** `run_budget_slack()` needs `remaining ≥ 480 / 300 + BUDGET_RUN_MARGIN 0.25 = 1.85 s`, i.e. a latch by ≈ 17.65 s: **margin
+  ≈ 0.85–1.35 s**. Closest approach ≈ 17.9–18.4 s. Fire: an aimed burst opens on RUN_IN once the player is within `fire_range` 520 (≈ 543 at S1, so
+  ≈ 0.1 s in), telegraph 0.3 s, 3–5 rounds; the hull is then at view x ≈ 160–400, inside the view.
+- The two comparisons that decide it: **grant before the unmarked latch** (≈ 15.15–15.45 s vs ≈ 16.4–16.7 s) and **lower latch by ≈ 17.65 s**.
+
+**Tests.** Hand-ticked Assault rows: a mark grant gives a lower-lane pass on the granted side (S below the player, `pass_lane.y > 0`); **the near-side
+claim**: a solo left of the player claims −1 for a mark line from either upper corner, one right of the player +1 (controls: Open Space and a role-required
+squad FLANK keep today's side); a solo's outer lane with the player at the view centre and 30 px into the lower deadzone: the whole run segment inside the
+view, **≥ 1 round fired and zero from outside it**; the fallback to the ahead lane near the corridor bottom; a comms-null control on today's lane.
+**Replay row** `tests/integration/test_assault_sniper_fighters.gd` (`level1_slice_replay.gd` unedited, rule-1 clock 16×): `slice_waves(deep_space,
+10.0, 21.5)` **filtered to the three grouped lines** (a stated simplification: the other ships of those waves share no channel, and with a hurtbox-less
+stub nothing dies, so nothing else can reach the channel or leave a wreck in a line of sight), run until the three are freed (≈ 13 s of slice). It prints
+the timeline (spawns, each mark post, the grant, the first latch with its kind and lane, the budget end, each round with the hull's in-view flag) and
+asserts: **≥ 1 `TARGET_MARKED` posted before the fighter's first latch**; **the first latch is a mark-granted flank on the lower lane**
+(`reactions_flown ≥ 1`, `reaction_flown_kind` FLANK_LEFT or FLANK_RIGHT, `pass_lane.y > 0` at the latch); **≥ 1 fighter round on that pass, every one
+with the hull inside the view**; **every sniper round fired from inside the view and ≥ 1 fired**; **≥ 1 sniper leave** (`assault_leaves` summed over the
+two snipers), returns printed (asserted only by §2.18's own return row). Control: the same slice with `comms_group` stripped from the copies — the
+fighter's first latch is on today's ahead lane (`pass_lane.y < 0`). Every level-1 fighter density (shots ≤ 1.25×), deadline and pin row green (the pins
+compare trigger / offset / delay / formation; `comms_group` is not a pinned column).
+**No pre-approved lever.** If the replay misses one of the first two asserts (the latch comes before the grant, or the lower run is refused by the
+budget), the task stops with `Result: ESCALATE` and the printed timeline; the owner then chooses a per-line `engage_seconds` override on the grouped
+fighter (the fighter density gates re-run), another placement, or the mechanism with its hand-ticked rows only. No frozen number or level timing is
+changed to make it pass. Design budget: ≤ 1.5 s.
 
 ### 2.20 Carrier: enter, hold at the top of the view with room underneath, leave (t19)
 
@@ -671,11 +716,17 @@ vertically, player can move laterally around it, carrier remains partially insid
     (`player_fighter.tscn` `HurtBox` circle r 5 × scale 2.7; its +1 px offset lowers it, ignored on the safe side). An invariant row reads both from the
     real scenes and fails if either grows past the field.
   - `assault_hold_clearance` 48 px *(judgement)*: the gap between the hull's bottom edge (= its contact box's bottom) and the top of that band.
-  - At the resting camera: view centre y 360 → `hold_y` = 360 − 43.5 − 48 − 140 = **128.5**; the hull spans view y −11.5 … 268.5, so its nose sits 11.5 px
-    above the view top (partly in view, partly in the corridor above it), and the highest the player's hurtbox reaches while the camera can follow is
+  - At the resting camera: view centre y 360 → `hold_y` = 360 − 43.5 − 48 − 140 = **128.5**; the hull spans view y −11.5 … 268.5, so its stern and engines sit
+    11.5 px above the view top (the carrier is drawn nose-down, bow at +116, `carrier.tscn` ≈ :143; partly in view, partly in the corridor above it), and the highest the player's hurtbox reaches while the camera can follow is
     view y 316.5: a 48 px gap. The player can fly the whole width of the view **under** the carrier and round its sides without a contact hit
     (contact 15 damage + ARMOR shove, `carrier.gd` ≈ :34). Only with the camera pinned at its upper `V_LIMIT` can the player fly above the deadzone and
-    into the hull — flying into a ship, as with any enemy.
+    into the hull — flying into a ship, as with any enemy. The 48 px gap holds **at rest**: a player climbing at 360 px/s sits ≈ 60 px above the view
+    centre (deadzone 30 + follow lag 30) while the hold climbs at ≤ 110 px/s, so a player who climbs past the hull's side and stops above its bottom edge
+    can be touched by the hull rising back to its hold. Documented, not guarded (the round-4 review's first option): it is a player flying into a ship's path.
+  - **Collision-safe, not fire-safe.** A player under the hold is ≈ 231.5 px from the hull centre: inside `pulse_trigger_range` 340 (the anti-approach
+    ring, 14 damage, every `pulse_cooldown` 5 s, ≈ 4 per stay against ≈ 2 in today's crossing) and the bow `HEAVY_CANNON`'s 70° arc, which points straight
+    down for the whole hold. That is the intended pressure on a hull-hugger (§20: "the player can move laterally around it"); "pass underneath" means
+    without a contact hit. The ring is not switched off in HOLD (owner question 5).
   - `vy = clamp((hold_y − y) × assault_hold_gain, −assault_max_speed, assault_max_speed)` (new `assault_hold_gain` 2.0 /s *(judgement)*;
     `assault_max_speed` 110 px/s, so a camera pan never drags the hull faster; the Assault mover's acceleration / braking stay 0 = immediate, as in CROSS
     today, so there is no overshoot); the x sway exactly as today (leash ±30 px round the spawn x, keep the player in a live battery's arc).
@@ -683,7 +734,10 @@ vertically, player can move laterally around it, carrier remains partially insid
 - **LEAVE** — straight down at `assault_max_speed` 110 px/s until the root's existing free (hull top edge below the projectile world rect's bottom,
   y 1164). An EMP during LEAVE commits `mover.boost(DOWN, assault_max_speed, window)` (today's `_boost_through_emp()` with the phase's speed: 90 in
   ENTER_VIEW, 110 in LEAVE; during HOLD a zero-speed boost, the hull holds).
-- PANIC in Assault (core exposed) applies its weapon factors as today and starts LEAVE at once. Hangars, weapons and "nothing fires with the hull centre
+- PANIC in Assault (core exposed) applies its weapon factors as today and **moves as LEAVE at once while its phase stays `PANIC`** (`tick()` re-enters
+  PANIC on every tick whose phase is not PANIC, `carrier_brain.gd` ≈ :116–117, so a separate LEAVE phase would flip with it every tick, and the
+  pulse-factor check ≈ :528 with it). The Assault motion branch reads `is_leaving()` (= phase LEAVE, or phase PANIC in Assault); `begin_leave()` in PANIC
+  only sets the leaving flag. A panicking carrier's life is no longer than a LEAVE from the same height, so the bound below holds. Hangars, weapons and "nothing fires with the hull centre
   outside the view" are unchanged (the hull centre at view y 128.5 is inside the view).
 
 **The life is bounded by construction, not by the camera.** The hold height follows the camera, so an adversarial player can stretch ENTER_VIEW (spawn
@@ -732,7 +786,9 @@ shipped value; if red, the first lever below applies (15.0 s gives 29.32 s).
    the doc comment says ENTER_VIEW; the test name may stay.
 3. `test_carrier.gd`, the rows whose subject is the CROSS motion: `test_the_config_the_builder_and_the_phase_order` (the new fields and the appended
    phases join its expected lists; nothing removed); `test_the_assault_crossing_holds_90_px_s_through_everything` (≈ :705–760: the carriers spawn high
-   enough to stay in ENTER_VIEW for every tick of the row, and the expected phase `CROSS` becomes `ENTER_VIEW`); `test_the_sway_stays_on_its_leash_and_
+   enough to stay in ENTER_VIEW for every tick of the row, and the expected phase `CROSS` becomes `ENTER_VIEW`; the panicking car, k = 3 "panic then no
+   engine", keeps expecting phase `PANIC` and, from the tick its PANIC begins, `assault_max_speed` 110 ± 1 px/s instead of 90 ± 1: its PANIC moves as
+   LEAVE); `test_the_sway_stays_on_its_leash_and_
    is_capped_by_the_engines` (≈ :762–812: the "whole crossing" loop's 1500-tick cap becomes `ceil(worst_life() × 60) + 60`, the resting life being
    ≈ 25.9 s); `test_it_frees_below_the_projectile_rect_even_inside_an_emp` (≈ :818–850: each carrier calls `begin_leave()` before its first tick and
    `y0` uses `assault_max_speed` instead of `assault_cross_speed`). Any other Assault row of `test_carrier.gd` that goes red only because the carrier now
@@ -742,10 +798,13 @@ shipped value; if red, the first lever below applies (15.0 s gives 29.32 s).
 **Tests** (`test_carrier.gd`, Assault, hand-ticked unless stated):
 - **invariant:** `assault_hold_band ≥ ArenaCamera deadzone_half_size.y + the player hurtbox radius × scale`, both read from the real
   `arena_camera.gd` default and `player_fighter.tscn` (`PackedScene.get_state()` or one instance), so a retune of either fails here first;
-- **no contact under the held carrier** (real physics, 8× clock, ≈ 4 s of HOLD at the resting camera): a probe `HurtBox` on layer 128 shaped as the
-  player's (r 13.5) parked at x = the carrier's spawn x and at the top of the band (view y 330), held there for the whole window, and a second at the
-  view centre (view y 360): **zero** `received_damage` from the carrier's `ContactHitBox`; **control:** the same with `assault_hold_clearance` −120 on the
-  private config copy (the hull bottom then at view y 436.5, so the hull covers both probes) takes ≥ 1 hit;
+- **no contact under the held carrier** (real physics, 8× clock, the carrier spawned at `hold_y` so it enters HOLD on its first tick, ≈ 2 s of HOLD at
+  the resting camera): two probes, each a bare `Area2D` on layer 128 with mask 256 and the player's circle (r 13.5), at x = the carrier's spawn x, one at
+  the top of the band (view y 330) and one at the view centre (view y 360), held there for the whole window, record every `area_entered` area.
+  **Attribution by identity:** a contact hit is an entered area that *is* the carrier's `ContactHitBox` (`area == carrier.contact_hit_box`), so battery
+  rounds, the bow shell and the ring (a direct `EnergyHitScan` emit, no area) can never be miscounted as contact. Assert **zero** contact entries;
+  **control:** the same with `assault_hold_clearance` −120 on the private config copy (the hull bottom then at view y 436.5, covering both probes) records
+  ≥ 1 contact entry on each probe;
 - a panning row — the `ArenaCamera` offset driven down 380 px at 360 px/s (the player's cruise speed, `assault/scenes/player/states/move_state.gd`)
   during HOLD, then held: **the hull's bottom edge never rises more than 16 px above the view top** (the hold sits high, so a full-speed 380 px pan
   can lift the hull out for a moment: ≈ 4 px with the gain-2.0 lag), the hull centre is back inside the view within `380 / assault_max_speed + 0.5` s
@@ -758,14 +817,15 @@ shipped value; if red, the first lever below applies (15.0 s gives 29.32 s).
   before 17.0 s), and an EMP window spans `assault_leave_by`; assert LEAVE started at `assault_leave_by` ± one tick and
   **`worst_life() − 0.5 ≤ life ≤ worst_life()`** (≈ 31.15 s against 31.32 s, the bound approached, not just respected); **no-cap control:** the same with
   `assault_leave_by` 1e6 is still alive at `worst_life() + 1.0` s (the cap is what bounds it);
-- an EMP chain during HOLD does not lengthen the life; PANIC starts LEAVE; it leaves after the hold and is freed below the rect; the sway keeps a moving
+- an EMP chain during HOLD does not lengthen the life; a PANIC during HOLD moves the hull down at 110 px/s on the next tick while `phase` reads `PANIC`
+  on every tick (no flip) and the pulse cooldown factor stays applied; it leaves after the hold and is freed below the rect; the sway keeps a moving
   player in a battery arc as today; Open Space rows bit-identical;
 - level 1: `_carrier_column_conflicts()` re-run reading the new `worst_life()`; a new row asserting `65.0 + worst_life() < 98.0` with the 98.0 s set read
   from `Level1Director.laser_column_schedule()` (not typed); the lit replay as edited above; the spill-over row "never alive at planet_approach's end";
   the `EXPECTED_PH10_CARRIER` pin green; the C3 drone gate green.
 **Pre-approved levers, in order** (only if one of the rows above or a frozen level-1 gate goes red): `assault_leave_by` 17.0 → 15.0 → 13.0 s; then
 `assault_hold_clearance` 48 → 32 px (lowers the hold 16 px, shortening LEAVE; the no-contact row must stay green). Design budget:
-≤ 2.0 s (§4.1).
+≤ 2.5 s (§4.1; revision 4's 2.0 s undercounted: the round-4 reviewer measured ≈ 130–170 µs per carrier tick).
 
 ### 2.21 Space Fortress follows the view's vertical pan (t20)
 
@@ -812,7 +872,8 @@ No production change. If a row fails, the task stops with `Result: ESCALATE` (it
 Owner choice 7. Droppable at t1's drop level 2. Uses §2.14 (`BaseEnemy.squad`, `squad_role()`, Support reads never joins) and the §2.15 / §2.16 role
 policies. Add `.squad(&"<wave id>")` to level 1's sniper pairs (deep_space 0.5 / 11.0 / 29.0 s; planet_approach 44.0 / 65.0 / 75.0 / 92.0 s; cloud_descent
 32.0 (the four) / 53.0 / 62.0 s) and ram pairs / triples (every wave with more than one `b.ram()`; a support in such a wave gets the same key and reads the
-board). Trigger, offset and delay never change. Run every level-1 gate; **drop the key from any wave that turns a frozen gate red** and list it in the
+board). Trigger, offset and delay never change. The deep_space 11.0 s pair is also t18's `.group(&"s20")`: its squad roles shift the sniper stations,
+ so `test_assault_sniper_fighters.gd` is one of the gates kept green. Run every level-1 gate; **drop the key from any wave that turns a frozen gate red** and list it in the
 report (no other lever). A replay row prints, per grouped wave, the roles assigned and whether the pair split sides. The pins gain a `squad` column only if
 the pin files compare the whole spawn dict (else no pin edit). Design budget: ≤ 0.8 s.
 
@@ -848,14 +909,14 @@ and record the closing GUT time against §2.2's projection.
 3. **t3** delete level 2; **t4** generalise `AssaultDrift` + `.drift()` + asteroids (after t2); **t5** allies + Bonus Drone (after t4).
 4. **t6**, **t7** delete the rail fallbacks (after t3; independent of t4 / t5).
 5. **t8** delete `EnemyPathMover`, the movement resources and the rail surface; the no-rails sweeps (after t3–t7).
-6. **t9** spawn placement through the provider (after t8: one `_spawn_ship()` edit at a time); **t10** pool container (after t8, which also edits
+6. **t9** spawn placement through the provider (after t8: one `_spawn_ship()` edit at a time); **t10** pool container (after t8 and t9, which also edit
    `wave_manager.gd`); **t11** shared exit + camera-despawn sweep (after t8); **t12** lifetime sweep (after t1).
 7. **t13** squads on `BaseEnemy` (after t1); **t14** roles (after t13, t7, t11, and t6, which edits the same sniper files); **t15** roles (after t13,
    t7, t11). t11 folds the exit code of the sniper, fighter, ram, razor, bomber, corvette and support brains, so every task that grows those brains
    (t14, t15, t17, t18) lands after the fold.
-8. **t16** Assault channel (after t9: `wave_manager.gd`); **t17** sniper view rules, leave and return (after t6, t11, t14: same sniper files and
+8. **t16** Assault channel (after t9 and t10: `wave_manager.gd`); **t17** sniper view rules, leave and return (after t6, t11, t14: same sniper files and
    firing-point filter); **t18** fighter lower lane + the §20 wave (after t6, t11, t16, t17).
-9. **t19** carrier hold (after t9: both edit `carrier.gd`); **t20** fortress, **t21** dreadnought (after t9); **t22** ram pins (after t1).
+9. **t19** carrier hold (after t9: both edit `carrier.gd`); **t20** fortress, **t21** dreadnought (after t9); **t22** ram pins (after t14 and t7, which edit `test_ram_corvette.gd` too).
 10. **t23** level-1 squads (after t14, t15, t18); **t24** `BaseEnemy` move (after t13, t23, to avoid churn in the same file); **t25** laser-column lever
     (optional, after every other implementation task); **t26** docs and close (after all).
 Dropped tasks (t1's drop level) are skipped; a task that depends on a dropped one depends on nothing it needs from it (t24 needs only t13 if t23 is dropped;
@@ -887,8 +948,8 @@ Allotment = new GUT seconds; design budget in hand-ticked ship-ticks at ≈ 60 �
 | t15 | 1.5 s | core (dropped only by owner question 9) | ≤ 24 000 ship-ticks |
 | t16 | 0.3 s | core | |
 | t17 | 2.0 s | core | panning grid 3 classes × 4 seeds × 2 (control) ≈ 24 lives; leave / return rows ≈ 16 resting-camera lives (≈ 9 600 ship-ticks); ≈ 30 000 ship-ticks in all |
-| t18 | 1.5 s | core | one 14 s slice twice at 16× + hand-ticked rows |
-| t19 | 2.0 s | core | panning hold, two adversarial-camera lives + no-cap control (≈ 5 300 ship-ticks), the CROSS rows rewritten to run to the free (≈ 3 100), the no-contact row and its control (real physics, ≈ 2 × 4 s at 8×), the frozen lit replay now ≈ 29.4 s of game time (≈ +0.9 s, measured by the round-3 reviewer), column conflicts |
+| t18 | 1.5 s | core | one ≈ 11 s three-ship slice (the grouped lines only) twice at 16× + hand-ticked rows |
+| t19 | 2.5 s | core | panning hold, two adversarial-camera lives + no-cap control (≈ 5 300 ship-ticks), the CROSS rows rewritten to run to the free (≈ 3 100), the no-contact row and its control (real physics, spawned at `hold_y`, ≈ 2 × 2 s at 8×), the frozen lit replay now ≈ 29.4 s of game time (≈ +0.9 s, measured by the round-3 reviewer), column conflicts; the round-4 reviewer measured the carrier at ≈ 130–170 µs per tick (≈ 2.9 s for revision 4's rows), so 2.5 s with the shorter no-contact rows |
 | t20 | 0.7 s | droppable (level 4) | |
 | t21 | 0.7 s | droppable (level 3) | |
 | t22 | 0.4 s | core | |
@@ -897,7 +958,7 @@ Allotment = new GUT seconds; design budget in hand-ticked ship-ticks at ≈ 60 �
 | t25 | 1.0 s | droppable (level 1) | |
 | t26 | 0 | core | |
 
-**Core 12.1 s, droppable 3.2 s, pool 1.5 s.** Closing figure at drop level L: `A − C + 12.1 + (droppables kept) + pool drawn ≤ 237 s` by §2.2's
+**Core 12.6 s, droppable 3.2 s, pool 1.5 s.** Closing figure at drop level L: `A − C + 12.6 + (droppables kept) + pool drawn ≤ 237 s` by §2.2's
 construction. A task over its allotment draws on the pool up to 1.5× its allotment; beyond that, or if the suite's two-run mean passes 237 s, it stops and
 reports. Each task records its before / after pair and any pool draw in `tests/README.md` → *Gate time* (Ph15 table, the Ph14 layout).
 
@@ -911,7 +972,7 @@ clean. After t8: `test_no_rails.gd`; after t11: `test_assault_no_camera_despawn.
 
 ## 5. Risks
 
-1. **Gate time** (largest): t1 must free ≈ 10 s for the core work and the last gate-room task found 5.64 s. Mitigation: the drop table (§2.2) closes at
+1. **Gate time** (largest): t1 must free ≈ 11 s for the core work and the last gate-room task found 5.64 s. Mitigation: the drop table (§2.2) closes at
    every level under 237 s with the pool drawn; below the floor t1 escalates with the smallest further drop set that closes at the
    measured F (question 9, §2.2); the baseline is re-measured as a two-run mean (233.82 s was one run); allotments are tied to ship-tick design
    budgets.
@@ -920,9 +981,10 @@ clean. After t8: `test_no_rails.gd`; after t11: `test_assault_no_camera_despawn.
    is capped by construction (`assault_leave_by` 17.0 s from spawn, worst life 31.32 s on any camera path) against the gate's real window
    (`65.0 + worst_life() < 98.0`, the 98.0 s column set's spawn); the sniper's leave never lengthens a break past today's `break_cap` and its return
    runs only when AIM can still start inside the 9 s budget.
-3. **The Assault channel turns reactions on** for every family on a grouped line. Mitigation: opt-in per line, one wave this phase. A channel lives while
-   any member lives, across a section load (the 29.0 s wave fights in the next section); t16 pins the reload and prune rows, t18's replay crosses the
-   30.0 s boundary.
+3. **The Assault channel turns reactions on** for every family on a grouped line. Mitigation: opt-in per line, one group of three lines this phase. A
+   channel lives while any member lives, across a section load; its key is stamped at wave trigger; t16 pins the reload, prune and delayed-spawn rows.
+   **The §20 scene in level 1 rests on a timing estimate** (§2.19: the grant ≈ 1.0–1.5 s before the fighter's unmarked first latch, the lower latch
+   ≈ 0.85–1.35 s inside its budget); the replay prints the measured timeline and a miss is an ESCALATE, never a quiet retune.
 4. **Asteroid bit-identity** if unfrozen `AsteroidBase` physics changes a rock: the differential row decides; lever in §2.5 for both asteroid classes.
 5. **Deleting rails deletes tests and edits frozen files**: every deletion and every frozen-file edit is listed by name (§2.7, §2.8, §2.9, §2.19's helper opt-in, §2.20's carrier rows)
    and in the task report; nothing that pins non-rail behaviour goes; `_LEGACY_PEAK_*` literals never change.
@@ -954,7 +1016,7 @@ clean. After t8: `test_no_rails.gd`; after t11: `test_assault_no_camera_despawn.
 | R2 | `EnemyPathMover` retired or a documented exception (I §3.1, §38) | t6, t7, t8 (retired) |
 | R3 | Formation helpers are spawn layouts only → roles for every remaining type (I §35) | t13, t14, t15, t23; structures / bosses / Mine Layer / Hacker / Tender / Twin pair join no role (own coordination or solo by design); t15 → Phase 17 only if the owner takes question 9's default |
 | R4 | Dynamic groups and regrouping project-wide (I §17) | t13–t15 (`_reassign()` contraction, survivor LEAD); Open Space REGROUPING exists (Ph14) |
-| R5 | §20 Sniper + Fighters | t16, t17, t18 (leave after every legal shot; return when the 9 s budget leaves room: usually top spawns, §2.18 arithmetic) |
+| R5 | §20 Sniper + Fighters | t16, t17, t18 (leave after every legal shot; return when the 9 s budget leaves room: usually top spawns, §2.18 arithmetic; the fighter's lower-corner pass shown in level 1 by the deep_space 11.0 s snipers + 13.5 s fighter, §2.19) |
 | R6 | §20 Carrier partly inside the corridor | t19 (and t20 / t21 for the other capital ships, droppable) |
 | R7 | §20 Ram predicts horizontal / diagonal movement | t22 (built Ph4) |
 | R8 | Same machine in both modes (I §20, §1.3) | Ph1–Ph14 + bit-identity rule; t14 / t15 roles in both modes where the choice exists |
@@ -979,8 +1041,9 @@ clean. After t8: `test_no_rails.gd`; after t11: `test_assault_no_camera_despawn.
 4. Sniper fires only from inside the view at a view-bounded range and breaks away past the view's upper corner after a shot (changes Ph4)? **Default:
    yes** (t17). Returns only when AIM still fits the shipped 9 s budget, vs a longer Assault sniper budget so it always returns (needs the cloud_descent
    deadline rows re-run, may fail them)? **Default: only when it fits; budget unchanged.**
-5. Carrier ENTER → HOLD → LEAVE (changes Ph10 CROSS); Fortress / Dreadnought follow the vertical pan? **Default: yes, yes** (t19, t20, t21).
-6. Assault channel opt-in per line, one wave this phase? **Default: yes** (t16, t18).
+5. Carrier ENTER → HOLD → LEAVE (changes Ph10 CROSS); its anti-approach ring keeps firing at a player under the hold (≈ 4 pulses per stay, ≈ 2 today);
+   Fortress / Dreadnought follow the vertical pan? **Default: yes, keep the ring, yes** (t19, t20, t21).
+6. Assault channel opt-in per line, one group this phase (deep_space 11.0 s snipers + 13.5 s fighter)? **Default: yes** (t16, t18).
 7. Level-1 sniper pairs and ram groups get squad keys where the gates stay green? **Default: yes** (t23).
 8. Move `base_enemy.gd` to `global/entities/`? **Default: yes** (t24).
 9. Below t1's floor: t1 escalates with (a) the smallest prefix of [t15, t14, t22, t18 + t16, t19, t17] that closes ≤ 237 s and (b) the one that closes
@@ -1042,3 +1105,21 @@ reviewer's suggested fixes were taken):
 | B3 | The 30 % hold parks the hull's bottom edge on the player's line; the player can never pass under it | §2.20 HOLD is placed by clearance: `hold_y = view centre − assault_hold_band (43.5 = deadzone 30 + hurtbox 13.5) − assault_hold_clearance (48) − 140`, i.e. view y 128.5, nose 11.5 px above the view top, 48 px over the highest the player reaches while the camera follows. `assault_hold_view_frac` is gone. New rows: an invariant reading the deadzone and hurtbox from the real scenes, and a real-physics no-contact row (two probes under the held hull, zero hits) with a control that is hit. Worst life re-derived: `y_hold_min` −267.5, LEAVE 1571.5 px, **≈ 31.32 s** (grows by 0.80 s, because the hold is higher; the reviewer's "only shrinks" holds for ENTER only); `65 + 31.32 = 96.32 < 98.0` (1.68 s margin, `assault_leave_by` max ≈ 18.68 s); C3 drone gate re-run with lever 15.0 s. The panning row's "rect intersects the view every tick" becomes "bottom edge never more than 16 px above the view top" (a full-speed pan lifts the high hold out by ≈ 4 px for a moment). Lever `assault_hold_view_frac` 0.30 → 0.20 replaced by `assault_hold_clearance` 48 → 32. |
 | m1 | One adversarial row cannot reach both worst cases | Split (§2.20): row A, the long entry (≈ 11.65 s ENTER, LEAVE at the cap, life ≈ 24.2 s ≤ bound); row B, the top hold at the cap (`assault_hold_seconds` 1e6 on the copy, pan-up at 9.5 s, EMP over the cap) asserting `worst_life() − 0.5 ≤ life ≤ worst_life()`; the no-cap control on row B alive at `worst_life() + 1.0 s`. |
 | m2 | t16's task text still says reloads drop channels; t18 sees only §2.17–§2.19 | `tasks.json` t16 description / acceptance rewritten for the lifetime rule; t18's acceptance names the boundary-crossing replay; the rule is restated in §2.19. |
+
+**Round 4** (`4-review.md` → Round 4, CHANGES_REQUESTED: 1 blocking, 9 minor; then the owner's CHANGES_REQUESTED with no further text, so the
+reviewer's suggested fixes were taken). Correction to Round 3's B1 row: its reason for keeping 29.0 s as the default ("the wave with two top-spawn
+snipers") was wrong — the 11.0 s pair are top spawns too (`.at(±185, −400)`); what decides is the fighter's timing.
+
+| # | Finding | Change |
+|---|---|---|
+| N1 | The 29.0 s fighter's 6.0 s budget ends before a mark-shaped lower pass can fly (latch ≈ 32.0 s, mark ≈ 33.1 s, budget end ≈ 35.3 s) | Reviewer's fix. §2.19: the group moves to the deep_space **11.0 s sniper pair + 13.5 s fighter** (one id across two waves of one section, which §2.17's trigger-time key allows); the fighter-side timeline is written out (marks ≈ 15.1 / 15.4 s, grant ≈ 15.15 s in APPROACH vs an unmarked first latch ≈ 16.4–16.7 s, lower latch ≈ 16.3–16.8 s against the budget's latest ≈ 17.65 s). New Assault rule: a claim without a role-required side asks for the fighter's **own** side of the player, because `_mark_line_side()` grants a left-side fighter the far side for a mark from either upper corner (a ≈ 1 100 px lead-in). The replay is a three-line filtered slice (no `reload_at`, helper unedited) asserting a mark before the first latch, a mark-granted lower first latch, ≥ 1 in-view fighter round on it, every sniper round in view and ≥ 1, ≥ 1 sniper leave; ungrouped control. No lever: a miss is ESCALATE with the printed timeline. Summary, *For every task*, §5, §7, §8 and DECISIONS corrected. |
+| N2 | Group key read at spawn time; a delayed spawn can join a new channel after a reload | §2.17: the key is stamped in `_trigger_wave()` beside `squad_key`; a delayed-spawn-across-a-reload row and a two-waves-one-id row. |
+| N3 | Mark time given as the shot | §2.17 / §2.19: the mark is posted at LOCK entry = shot − `lock_seconds` 0.5 s; the new timeline uses it. |
+| N4 | Unordered tasks edit the same files | t10 → t9; t16 → t10; t22 → t14, t7 (§3, `tasks.json`). |
+| m-A | The panicking carrier row (k = 3) is outside the sanction; a separate LEAVE phase would flip with PANIC each tick | §2.20: an Assault PANIC keeps reporting `PANIC` and moves as LEAVE (`is_leaving()`); `begin_leave()` in PANIC only sets the flag; the k = 3 car's expected speed becomes 110 ± 1 px/s from its PANIC tick (sanctioned by name); a no-flip row. |
+| m-B | t19's 2.0 s allotment undercounts (≈ 2.4–2.9 s) | No-contact rows spawn at `hold_y` and run ≈ 2 s of HOLD; t19's allotment 2.0 → 2.5 s; core 12.1 → 12.6 s; every §2.2 threshold −0.5 s (floor `F ≥ B − 222.90 − C`, all `B − 219.70 − C`); question-9 example re-done (same prefixes). |
+| m-C | The no-contact row cannot tell contact from gunfire | The probes are bare `Area2D`s recording entered areas; a contact hit is the carrier's own `ContactHitBox` by identity. |
+| m-D | A player under the hold is inside the ring's trigger and the bow cannon's arc | Stated in the summary, §2.20 and owner question 5 ("collision-safe, not fire-safe"; ≈ 4 pulses per stay); the ring stays on by default. |
+| m-E | The 48 px gap holds only at rest | Documented in §2.20 (a player who climbs past the hull's side and stops above it can be touched as the hull rises back); not guarded. |
+| Nit | The part above the view top is the stern, not the nose | Corrected in the summary and §2.20. |
+
