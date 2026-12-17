@@ -516,3 +516,149 @@ Consequences:
 - **Fix:** document it, or stop HOLD's climb while the player is within the hull's x-span above it.
 
 **Nit.** "Nose 11.5 px above the view top" (§2.20, summary): the carrier is drawn nose-down (bow at +116, `carrier.tscn:143`), so the part above the view top is the stern and its engines.
+
+# Round 5 (re-plan 58af952)
+
+VERDICT: CHANGES_REQUESTED
+
+**How the re-plan handles the owner's feedback and earlier rounds.** Revision 6 answers the owner's 2026-12-17 request. Every non-boss ship in an Assault level flies a `Curve2D` route drawn with Godot's own `Path2D` tool, with stops, cues and timers set in the Inspector. A timeline dock sits on top, level time runs on the physics tick, lint rules replace content pins, and Open Space is left alone. §2.1 and §7 say which original Phase-15 items are kept (§12, §38, §31, ENEMIES §7, §20 as authored routes), which are transformed, and which are dropped for Assault and why (§34, §35/§17, squad messages, R3/R4/R9). DECISIONS records the reversal. §8 is honest that the round 1–4 AI findings are superseded, and it carries over the one geometric point that still applies (the 48 px gap under the carrier). The plan reuses the existing seams it should: the suspension sequence, `SpawnEntryResource`/`WaveResource`/`LevelSection`, `FormationResource`, the roots' fire seams (all of them exist: `bomber.gd:69`, `mine_layer.gd:80`, `missile_corvette.gd:96`, `hacker_frigate.gd:95`, `carrier.gd:195`, `laser_tender.gd:107`, `twin_laser_pair.gd:254`), `Steering.clamped_lead_time` (`steering.gd:185`), `EnemyWorld`, and `AssaultDrift` for structures. The gate-time arithmetic checks out (233.82 s at the Phase 14 close, `tests/README.md:1300`; the t1 candidates add up to about 35 s, so F ≥ 12 s is safe). The direction is right. But five problems would break a task, a gate, or the owner's main deliverable, and they need fixing in the plan first.
+
+## Blocking
+
+**B1. The editor cannot get a ship's action list: it would call a method on a placeholder script instance (t4, t7, t8, t9).**
+- §2.5 (`3-plan.md:234–237`) builds `RouteActions` through the ship root's duck-typed `make_route_actions()` and says "the lint and the editor call [`describe()`] without a live ship". §2.8 (`:323`) builds the cue's `action` enum hint from "the spawn's `describe()`", and the dock (§2.10) shows `LayoutLint` output (L4, L5, L6 and L8 all read `describe()`).
+- Enemy root scripts are not `@tool`. In the editor, an instantiated `fighter.tscn` root holds a **placeholder** script instance.
+- I tested this in a scratch Godot 4.6.3 project with an enabled `EditorPlugin`, `--headless --editor`. `NonToolActions.new().describe()` works from tool code. `load("ship.tscn").instantiate().make_route_actions()` fails with `SCRIPT ERROR: Invalid call ... Attempt to call a method on a placeholder instance`.
+- So in the editor every cue dropdown is empty, and every L4/L5/L6/L8 result is an error or a crash. GUT passes, because GUT runs scripts. The §2.10 smoke script (`--editor --quit-after 120`) opens no layout scene, so it cannot see this.
+- **Fix:**
+  - Resolve scene → actions script without instantiating the ship: a static `RouteActions.script_for(scene: PackedScene) -> Script`, read from the root script's path (convention `<dir>/<dir>_route_actions.gd`) or from a `const ROUTE_ACTIONS` via `Script.get_script_constant_map()`. Then `.new().describe()`; a RefCounted created with `.new()` runs fine in the editor.
+  - The lint and the compiler never instantiate an enemy scene: hull radius already goes through `get_state()`.
+  - `make_route_actions()` stays as the runtime path.
+  - Make the smoke script open a fixture layout (`godot --headless --editor --path . <fixture>_layout.tscn --quit-after N`) and fail on any `SCRIPT ERROR`.
+
+**B2. The template-to-spawn contract is undefined, so t20's conversion cannot land in one session (t19, t20).**
+- §2.21.1 (`:572–573`) translates "the family template … so point 0 = today's spawn point" and mirrors when x > 640.
+- Level 1 spawns mostly at design y −400, which is view y −440: 30 + 14 + 5 lines `.at(0, -400)` and dozens more at `(±x, -400)`. Others come from the sides at `(±500, y)` = view x −360 / 1640, and some from below at `(x, 400)` = view y 1160 (`level_1_director.gd`, `grep -o '\.at(...)'`).
+- §2.20 never says where a template's point 0 sits. t19 lints each template in a one-spawn fixture, so its builder will put point 0 just outside the frame, e.g. y ≈ −60 for `fighter_dive`. Translating that to y = −440 shifts the whole dive up 380 px, so the stop and `aimed_burst` land off-screen (L6). The same happens to every side or bottom spawn translated from a top template.
+- §2.21.4 then says "fix that spawn's route or cue time, never the rule", for about 300 lines and 400+ ships once formations expand. That cannot be bounded in one xhigh session. t20 also bundles the converter, the director switch, the retirement of six or more gate files, and the CLAUDE.md edits.
+- **Fix:**
+  - In §2.20, fix the contract. Every template declares its entry edge (TOP / LEFT / BOTTOM; RIGHT = mirror) and has point 0 on that level's canonical spawn line (view y −440, x −360, y 1160). The converter picks the template by edge and family and translates **only along the edge** (Δx for TOP/BOTTOM, Δy for sides).
+  - Add a converter boundary: if more than N spawns (say 10) need a hand fix, ESCALATE.
+  - Split t20 into:
+    - **t20a**: converter, `level_1_layout.tscn`, equivalence check, layout lint-clean. The director is untouched, so the old pins stay green.
+    - **t20b**: the director reads the layout, plus the named gate retirement. These must land together, because the old pins go red the moment `_build_sections()` changes.
+
+**B3. A route ship would take the legacy EMP stun: intangible for 5 s, timed by an idle-frame timer (t3, t4, t10).**
+- `RouteFollower` calls `suspend_ai()`, so `is_ai_driven()` is false and `answers_emp()` is false (`base_enemy.gd:184–186, 253–254`).
+- The player's EMP Blast then takes `_stun_enemy()`: `set_process_mode(DISABLED)` for `_STUN_DURATION` 5.0 s, ended by a `SceneTreeTimer` (`emp_blast_module.gd:5, 43–47, 63–70`).
+- A disabled `CharacterBody2D`, with its `HurtBox` children inheriting, is removed from physics (`CollisionObject2D.disable_mode` defaults to REMOVE). Every EMP'd route ship becomes unshootable for 5 s.
+- That reverses the Phase 9 intent that an EMP'd enemy "stays tangible" (CLAUDE.md, `test_emp_blast_module.gd:2, 64`) for every level enemy, which today are all brain-driven.
+- The resume lands on an idle frame, so the pause length is not tick-exact, which breaks the plan's own determinism rule.
+- §2.4 (`:213`) says "Nothing extra to build", and owner choice 8 asks about "freezes in place", not "becomes intangible".
+- **Fix:**
+  - A route ship answers EMP: `BaseEnemy.answers_emp()` is true when a `RouteFollower` drives it. `apply_emp()` tells the follower to hold its clock and positions for the window, counted on the follower's physics tick (`x -= delta`, the Phase 9 clock rule), and cancels or holds a running action.
+  - The hull stays tangible.
+  - Pin it in t3/t4 with a real `EmpBlastModule` row: the ship can be hit during the window, and the route resumes on the exact tick.
+
+**B4. Retiring `test_engagement_deadline.gd` silently drops intent gates that L8 does not replace (t8, t20).**
+- §2.21.5 (`:584–585`) retires "every row that reads a level-1 section", and says the "no ENEMIES_CLEARED section contains X" rows are "replaced by lint L8". But L8 (`:361`) only checks **route ships**.
+- Rows lost with no replacement:
+  - `test_no_enemies_cleared_section_spawns_a_turret_group` / `_laser_fence` / `_jammer` (`:819, :925, :1106`). These are OWN structures with no route end; one placed in an ENEMIES_CLEARED section stalls to the timeout, and L7 allows them.
+  - The Phase 9 EMP bans `test_no_assault_section_spawns_a_sector_jammer`, `test_no_section_spawns_an_emp_zone_or_an_emp_mine`, `test_no_assault_level_source_places_emp_or_a_sector_jammer` and its synthetic boundary (`:1124, :1189, :1292, :1309`). CLAUDE.md names these as gates.
+  - `test_the_space_fortress_tail_fits_the_station_assault_timeout` and the persistent-ordnance allowlist (`:1585, :1620`). The fortress is OWN, so L8 does not see it.
+- **Fix:**
+  - L8 also errors on any OWN scene in an ENEMIES_CLEARED section, except an allowlisted boss whose declared tail (`death_duration` + its persistent ordnance's `max_time`) fits the timeout.
+  - Add **L13 `no_emp_in_assault`** (no `EmpZone`, EMP mine, EMP-laying minefield or sector jammer in any layout), with a synthetic failing layout.
+  - In §2.21.5, list by name which deadline rows become which lint rule, so nothing disappears by inference.
+
+**B5. Level 1's turret group is unseeded, so t22's determinism gate goes red on deep_space 0–12 s (t5, t22).**
+- §2.6 (`:265–267`) seeds only "every spawned node whose `Brain` child has `rng_seed`".
+- Level 1 places `b.turret_group(...)` in deep_space's 3.0 s wave (`level_1_director.gd:386`). `TurretGroup` instantiates and adds its members itself (`turret_group.gd:94–108`), with no seed.
+- Each `DefenseTurret` hands its brain's rng to its mounts (`defense_turret.gd:148`). With `rng_seed` 0 the brain calls `rng.randomize()` (`enemy_brain.gd:76–80`), and the mount draws its scan offset and scan direction from that rng (`turret_mount.gd:92–97`).
+- So the turrets' aim, and with it their first fire tick and round positions, differs per run. t22 hashes "every enemy round's position" over exactly this slice. No task owns the fix.
+- **Fix:**
+  - In t5, a seeded launcher forwards a derived seed to what it spawns. `TurretGroup` gets an `rng_seed` that `WaveManager` stamps; members get `hash([seed, slot])`. Apply the same to any other OWN spawner with brained members.
+  - Add a t5 row: two turret-group spawns with the same level seed give identical mount scan offsets.
+  - Extend t22's source sweep to fail on a `rng.randomize()` reachable from a level spawn path (or at least list the known ones).
+
+## Minor
+
+**m1. "Same trajectory ⇒ same run on any frame rate" still has idle-frame and random holes (t5, t22).**
+- After an ENEMIES_CLEARED section, `_advance()` runs from `_wait_tick`, which is emitted on `process_frame` (`level_director.gd:51, 198–201`). The next section therefore starts on an idle frame, so planet_approach's start tick depends on frame timing.
+- `LaserRay` warn and active use `create_timer` (`laser_ray.gd:189, 225`).
+- `in_view()` and the end rule read `EnemyWorld.view_rect()`, which includes `CameraShake`'s `randf_range` offset (`arena_camera.gd:104, 146`; `camera_shake.gd:48–49`).
+- `BigAsteroid` splits with the global `randi_range` / `randf_range` (`big_asteroid.gd:54–58`).
+- t22 covers only deep_space 0–12 s, so it sees none of these.
+- **Fix:**
+  - Drive the director's waits from `physics_frame`, keeping the `_cancelled` / `_exit_tree` seam.
+  - Use the shake-free frame for `in_view()` and the end rule.
+  - Put the column lasers on a physics clock (or state that they are exempt).
+  - Seed splits from the level seed.
+  - Add a t22 row that crosses one ENEMIES_CLEARED → next-section boundary on a short fixture layout.
+
+**m2. The lint computes "camera at rest", so L8 under-counts the exit (t8).**
+- L3 puts the route's end outside the at-rest frame. But a VIEW_AT_SPAWN route is fixed in the world at the spawn-time pan, which can be up to ±100 / ±380 px from rest.
+- At route end the end point can be in view, and the overrun runs to the projectile rect. For a spawn at pan +380 that is ≈ 380 px more, which at the 120 px/s floor is ≈ 3.2 s more than L8's at-rest figure, against cloud_descent's 10 s timeout.
+- L2 has the same hole for WORLD / WORLD_X_VIEW_Y anchors (pop-in), and L9's pan case is only a WARNING.
+- **Fix:** take the worst case over the pan range in L2/L3/L8. Add one cheap runtime row to t20 or t21: cloud_descent at 16× with the stub parked at the top and at the bottom of the corridor, container empty before the timeout. This is the empirical replacement for the retired `test_level1_*_exit.gd`.
+
+**m3. `RouteTimeline` details that the t2 tests cannot catch (t2).**
+- Point offsets from `get_closest_offset(point)` (`:184–185`) are wrong for a self-crossing or looping curve, which razor loops and figure-eights produce: a later point near an earlier segment gets the earlier offset.
+- `mirrored()` says "x' = 1280 − x on every point **and handle**". Handles are relative, so they must become (−hx, hy).
+- The planned "mirror round-trip" row is an identity for both the right and the wrong formula, so it cannot fail.
+- **Fix:** compute cumulative offsets from sub-curve baked lengths, or by a monotonic search over `get_baked_points()`. Add a loop route whose later point lies on an earlier segment. Assert a mirrored route's `sample(t).position.x == 1280 − original.x` at several t on a route with non-zero handles.
+
+**m4. "Added as a child of the ship before or after `add_child()`" is unsafe (t3).**
+- `BaseEnemy` resolves `_brain` and `_mover` (`_resolve_ai`) and `contact_profile` in its own `_ready()` (`base_enemy.gd:85–93`), which runs **after** its children's `_ready()`.
+- A follower added before `add_child()` would call `suspend_ai()` with `_brain` and `contact_profile` still null: contact is never armed, `on_suspended()` is never called, and `_rotate_sprite()` later overwrites the follower's rotation.
+- **Fix:** set the follower up on the actor's `ready` (`if not actor.is_node_ready(): await actor.ready`), or require "after `add_child()`" as `EnemyPathMover` does (`wave_manager.gd:217–229`). Add a row that adds the follower first.
+
+**m5. The family tasks lack t11's test sanction (t12–t17), and t1's wording misses two files (t1).**
+- Deleting the rail fallbacks breaks compiled rows in:
+  - `test_bomber.gd:122–150`;
+  - `test_missile_corvette.gd:159, 233–304, 1024`;
+  - `test_mine_layer.gd`;
+  - `test_enemy_bullet_lifetime.gd:236, 312, 389, 589` (sniper `rail_fallback_speed`, bomber `rail_bomb_speed`);
+  - `test_enemy_emp.gd` (`on_suspended`).
+
+  Only t11 sanctions edits.
+- t1 retires rows that replay "through `level1_slice_replay.gd`" in `test_sniper.gd` / `test_ram_corvette.gd`, but those rows read `Level1Director._build_sections()` directly (`test_sniper.gd:965–1083`, `test_ram_corvette.gd:1292–1429`), not the helper.
+- `test_level1_heavy_spawns.gd`'s remaining lit replays emulate the director on an **idle** clock (`level1_slice_replay.gd` header), and t5 moves that clock to physics.
+- **Fix:**
+  - Give each family task the t11 sentence: delete its own rail rows and update its shooter-speed rows in `test_enemy_bullet_lifetime.gd` / `test_enemy_rounds.gd`.
+  - Define t1's target as "every row that reads `Level1Director` or `level1_slice_replay.gd` and replays AI", and retire the heavy-spawns lit replays in t1 too.
+
+**m6. t10's "EMP pause" row cannot be reached (t10).** The player's EMP skips asteroids (`emp_blast_module.gd:9`, `_IMMUNE_CLASSES`), and allies are in `allies`, not `enemies` (`ally_fighter.gd:30`). **Fix:** move the row to a route `BaseEnemy` (after B3) and drop it for asteroids and allies.
+
+**m7. Launch routes cannot be drawn and break the flat-params rule (t16, t17, t18).**
+- `RouteCue.params` is "flat values only" (`:175, :231`), yet `CarrierRouteActions.launch(..., route: EnemyRoute)` (`:520`) takes a route. The tender passes `.tres` paths "saved under the layout's folder" (`:512`), and bay `assault_routes` live on the boss scene.
+- The owner cannot draw any of these in the layout.
+- **Fix:** add a `RouteLaunchPath` (`Path2D`) child of a `LayoutSpawn`, referenced by node name in the cue's params and compiled to an `EnemyRoute` relative to the launch point.
+
+**m8. t18 authors Dreadnought bay routes for a boss that is in no level.** That changes `test_dreadnought_reinforcements.gd::test_assault_escorts_fire_within_three_seconds_of_launch` (`:314`) without a sanction. **Fix:** author only the fortress bays. An empty `assault_routes` keeps today's `start_engaged`, so the Dreadnought gates stay untouched.
+
+**m9. `planSections` gaps.**
+- t7 needs 2.5 (`describe()` for the cue enum) and 2.9 (`LayoutBudget` is the type of `AssaultLayout.budget`, and the no-`enemy` case is "a lint error").
+- t8 needs 2.4 (the end rule and `min_exit_speed` behind L3/L8).
+- t18 needs 2.12 (escorts fire through fighter / Gatling cues).
+- t21 needs 2.12 (`fighter_low_sweep` / `aimed_burst`).
+- t9 lists 2.20, but the templates arrive in t19: say t9 tests its picker on a fixture template.
+
+**m10. The converter "kept in the repo for reference" will not survive (t20, t23).**
+- `test_project_load_integrity.gd` compiles every `.gd` outside `addons/` (`SKIPPED_DIRS` `:61`), and that includes `tools/` and `docs/`.
+- After t20 the converter's source (`_build_section_*()`) is gone, and after t23 it names `StraightMovement` / `EnemyPathMover`.
+- **Fix:** delete it at the end of t20; git keeps it.
+- Also state that the Carrier, the one world-anchored-x route ship, converts with anchor `WORLD_X_VIEW_Y`.
+
+**m11. `test_no_rails.gd`'s `.move(` pattern hits `move_state.move(...)`** at `test_player_hazards.gd:297, 301` and `test_player_boost_disruption.gd:416`. **Fix:** match a `SpawnConfig` / `b.` receiver, or exclude `move_state`.
+
+**m12. Unexamined reuse: the old movement can already express "fly here, stop, leave".**
+- `CurveMovement` (`global/resources/movement/curve_movement.gd`, an editor-drawn `Curve2D` at constant baked speed), `HoldMovement` and `SequenceMovement` already do this, so §1's claim that the old tool "cannot express 'fly here, stop, shoot, leave'" is true only for *shoot*.
+- Replacing them is defensible (pixel coordinates without `WORLD_SCALE`, stop-indexed cues, a pure timeline for the lint and the editor, the phase's retirement mandate).
+- **Fix:** add the alternative and that reasoning to §2.1.
+
+**m13. §2.16 misstates the Heavy Gunship.** Its mounts and the overheat/VENT logic are ticked by the brain (`heavy_gunship_brain.gd:653–660`), not by the mounts themselves, so with the brain suspended nothing runs "off the mounts". **Fix:** say the action ticks the mounts (and owns heat/VENT, or drops it on routes), and say whether a route gunship vents.
+
+**m14. No scoring row for route ships (t6).** **Fix:** add a `ScoreTracker` row: a route ship killed counts as a kill, a route end counts as an escape (×0.75 combo), and mirror and train copies each enter the wave tally.
+
+**m15. t5 changes the timing semantics behind three wall-clock tests.** The ENEMIES_CLEARED timeout moves from wall time to physics time, and `test_station_assault_section.gd` (header `:12–16`), `test_level_director_polling.gd:53–72` and `test_level1_fortress_section.gd:63, 129` are sized to the old wall-clock semantics. **Fix:** name them in t5, with edits limited to budgets and comments, or ESCALATE.
