@@ -5424,3 +5424,11 @@ replayable**; dynamic AI stays an Open Space feature.
 - **EMP:** `cancel()` is called once per window (the flag clears on the tick a window ends), a refresh inside a window does not cancel again. `BaseEnemy.apply_emp()` returns after the overlay when `_ai_suspended` (no `mover.halt()`, no `on_emp_started()`); `Carrier.apply_emp()` skips `on_emp_refreshed()` while suspended. No other `apply_emp()` override calls a brain.
 - **The real-module EMP row runs at 16×**, not §2.4's 4× (README rule 1 light-file allowance; its ±1 tolerance is in ticks). `ArenaCamera` writes `offset` in `_physics_process` (not `_process` as §2.4 said).
 
+### Phase 15, built in t4
+
+- **`face_turn_rate` stays on `RouteFollower`** (3.0 rad/s, judgement), not on `RouteActions` (§2.5 / §2.4 named it there): the follower writes the rotation, so `face_player` is a follower mode (`RouteFollower.set_face_player(on)`), turned on and off by the base action; leaving it turns the hull back to the route's face at the same rate before rejoining it.
+- **`ends_route` closes the cue list when the action starts** (the follower reads `describe()[action].ends_route` after a successful `start()`); the action calls `follower.finish_route()` itself when it is done. A later family's action that ends the route must do both.
+- **`RouteFollower.cancel` points:** route end (`finish_route()`), the actor's `tree_exiting`, and the first tick of an EMP window (t3). `cancel()` is idempotent; actions must be too.
+- **`RouteFollower.launch_routes: Dictionary`** (StringName -> `EnemyRoute`) exists from t4 (empty); `RouteActions.launch_route(name)` reads it. t6's `WaveManager` fills it.
+- **`RouteActions.script_for_script()`** compares against `res://assault/scenes/enemies/base_enemy.gd` by path (no class reference), and loads the base actions script by path (a self-reference to the class name would leak at exit).
+- **Fixture files for the resolution rows:** `tests/helpers/fixture_enemy_route_actions.gd` (recording actions of `fixture_enemy.gd`), `fixture_enemy_sub.{gd,tscn}`, `fixture_enemy_inherited.tscn`, `fixture_plain_enemy.{gd,tscn}`.

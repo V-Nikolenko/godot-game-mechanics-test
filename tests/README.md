@@ -942,6 +942,8 @@ Required: F ≥ 13 s and F ≥ B + 13.5 − 237 = 10.97 s: both met (the plan ex
 
 **Phase 15 t3 (`AssaultFrame`, `RouteFollower`, EMP on route ships, 2026-12-21).** Interleaved A, B, A (GUT `Time`; B on a clean `git archive HEAD` copy under `/tmp`): A 189.738 s (`/agent/verify.sh`) / 190.155 s (`scripts/check-test-leaks.sh`), mean 189.95 s, 3823 tests; B 189.385 s, 3797 tests. Δ ≈ +0.56 s against the 0.6 s allotment (× 1.5 = 0.9 s). New `tests/integration/test_route_follower.gd`, 26 tests in 0.61 s alone: all hand-ticked at 1/64 except the real-module EMP row, which runs ≈ 305 real ticks at **16×** (rule 1, light file; its ±1 tolerance is in ticks). `check-test-leaks.sh` clean (the follower awaits its actor's `ready`).
 
+**Phase 15 t4 (route cues and `RouteActions`, 2026-12-21).** Before = t3's recorded after (189.74 / 190.16 s, 3823 tests; only code for this task landed since); after 190.395 s (`/agent/verify.sh`) / 189.9 s (`scripts/check-test-leaks.sh`), mean 190.15 s, 3856 tests. Δ ≈ +0.2 s on the mean (+0.65 s on the single higher run, inside the ±1 s run noise) against the 0.4 s allotment. New `tests/integration/test_route_cues.gd`, 27 tests in 0.43 s alone: all hand-ticked at 1/64, no await. `check-test-leaks.sh` clean.
+
 **Phase 5 helpers.** `tests/helpers/rocket_launcher_fixture.gd` (a launcher with pools for every rocket kind),
 `tests/helpers/level1_slice_replay.gd` (replays one window of a level-1 section through a real `WaveManager`, stops on a condition
 and waits until every spawn of a triggered wave has arrived before freeing the world; see *The third half* below), `tests/helpers/fixture_enemy_unrepairable.gd` (`can_be_repaired()` false),

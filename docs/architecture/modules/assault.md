@@ -229,7 +229,7 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   `RouteActions`; the clock still runs) or the sampled point; facing (TRAVEL heading − `sprite_forward_angle_of`, FIXED `PI/2 +
   face_angle − sprite_forward`, PLAYER turns at `face_turn_rate` by `angle_difference`); due cues (`cue_fired(index)`, time order);
   the actions' `tick()`; the actor's duck-typed `route_tick(delta)`. Signals `route_finished()`, `cue_fired(index: int)`; read-only
-  `route_time()`, `origin()`, `timeline()`, `is_exiting()`; `finish_route()` ends it early (t4's `ends_route`).
+  `route_time()`, `origin()`, `timeline()`, `is_exiting()`; `finish_route()` ends it early (an `ends_route` action), `actions()`, `set_face_player(on)`, the `launch_routes` dictionary.
 - **The end rule** (replaces every camera cull for route ships): at the end (`total - t <= 1e-6`) the ship is freed at once if its hull
   rect (first `CollisionShape2D` child's shape rect × global scale) misses `EnemyWorld.view_rect()`; otherwise it keeps its last heading
   at `max(exit_speed(), min_exit_speed)` until the hull leaves the view or its centre leaves `projectile_world_rect()`. No cue fires
@@ -239,6 +239,29 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   skips its refresh call the same way). The follower counts the window (`BaseEnemy.step_emp(delta)`, now public), calls `cancel()` on
   its actions once per window, holds position, rotation and clock, and resumes on the tick the window ends; the hull stays shootable.
 - Gate `tests/integration/test_route_follower.gd` (hand-ticked at 1/64; the real-module EMP row on real physics at 16×).
+
+### Cues and route actions — `RouteActions` (Phase 15 t4)
+
+- **A cue is the only way a route ship acts.** `RouteFollower._fire_cues()` starts a cue's action (`RouteActions.start(action, params)`)
+  on the first tick `route_time() >= RouteTimeline.cue_time(cue)` (time order, ties in array order), then emits `cue_fired(index)`.
+  A refused start is skipped, never retried; an action whose `describe()` entry has `ends_route` closes the cue list once started
+  (it calls `follower.finish_route()` itself when it is done). Route end (`finish_route()`), the actor's `tree_exiting` and the start
+  of an EMP window each call `cancel()`; a cue after `total_time` never fires.
+- **`RouteActions`** (`routes/route_actions.gd`, `RefCounted`): `setup(actor, follower)`, `describe()` (`{ action: { duration, needs_stop,
+  fires, ends_route, ordnance_tail, params } }`, static data, `RouteActions.entry()` builds one), `start()`, `tick()`, `cancel()`,
+  `busy()`, the motion-override trio, and the helpers `player()`, `aim_point(lead)`, `in_view()` (hull centre in the shake-free
+  `EnemyWorld.view_rect()`), `fan(dir, count, spread_deg)` (symmetric, no RNG), `pool_fire(pool, from, dir, speed, damage)`
+  (`BulletPool.acquire()` re-arms the round's own `ProjectileLifetime`) and `launch_route(name)` (reads `RouteFollower.launch_routes`,
+  filled by `WaveManager` in t6). Generic actions of the base class: `face_player(seconds)` (the follower turns the hull at
+  `face_turn_rate`, then back to the route's face at the same rate), `light(state)` (name or `StateLight.State` value) and `wait`.
+- **Finding a ship's actions (editor-safe).** `<root script basename>_route_actions.gd` beside the root script (`fighter.gd` ->
+  `fighter_route_actions.gd`); `RouteActions.script_for_script()` walks the root script and its bases for the first that exists, a chain
+  reaching `base_enemy.gd` with none gets the base class, any other chain (allies, asteroids) gets null. `script_for_scene()` reads the
+  root's `script` through `PackedScene.get_state()` (walking `get_base_scene_state()`), `describe_scene()` builds a fresh off-tree
+  instance of the actions script. **Nothing editor-side ever calls `instantiate()` on an enemy scene** (a non-`@tool` root is a
+  placeholder there); gated by a source sweep.
+- Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
+  `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).
 
 ### Enemy AI in Assault — the `ArenaCamera` provider and the corridor constraint
 
