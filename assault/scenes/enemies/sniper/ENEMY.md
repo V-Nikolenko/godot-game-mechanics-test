@@ -132,3 +132,18 @@ sniper/
 ├── sniper_telegraph.gd
 └── sniper_config.gd / .tres
 ```
+
+## Encounter lifecycle (Phase 13)
+
+In the Open Space hub this ship is a member of an `Encounter` (`open_space/systems/encounters/`), and its brain builds its idle through `EnemyBrain.new_anchor_idle()`. When the director gives the brain an `EncounterTether` it gains, on top of the hub idle above: a 2.0 s **track grace** after losing the player (it keeps chasing), a 5.0 s **search** at the last-seen point (cut short by the player re-entering `perceive_radius`: REENGAGE, a notice of `notice_time` x 0.5), a **leash** round the encounter anchor (past it the ship is LEASHED, goes home and ignores re-notice until it arrives; the group is ordered home on the tick a member enters LEASHED, and a hit re-engages members inside 0.75 x leash) and a **regroup slot**: RETURNING goes through `EnemyBrain.return_home()` -> `mover.regroup()`, so a squad spreads on a ring round its post instead of stacking. It is never despawned by the camera; only a dynamic encounter's cleanup frees it. With `tether == null` (Assault, any test that builds the brain alone) it behaves exactly as before. Gates: `tests/integration/test_encounter_lifecycle_brains.gd`, `test_encounter.gd`. Nothing here was play-tested.
+
+## Squad reactions (Phase 14 t5, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.5)
+
+Open Space only; `comms == null` is bit-identical. `_read_comms()` drains the inbox every tick in every phase. A `BEGIN_ATTACK` of kind `&"swarm"` **read in RELOCATE**
+at a legal spot (the range band round the player plus arrival radius, and `can_see_player()`) sets `target_point` to the sniper's own position, marks it arrived
+and enters SETTLE now, so it shoots while the drones commit. SETTLE still brakes to `settle_epsilon` before AIM: it never aims while moving. Read in any other
+phase, or at an illegal spot, the message is consumed and dropped (so one posted in BREAK_CONTACT and still live never fires at RELOCATE's entry).
+
+## Idle profile (Phase 14 t12, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12)
+
+The shipped `sniper_config.tres` sets **BURSTS** with `idle_burst_preset` = `PERCH`: hop to a perch on the ring, hold 2-4 s, hop again, capped at `relocate_speed`. `config.idle_profile` (an `IdleProfile.Kind`, default `RING` = the brain's own `mover.orbit(...)` line) is built lazily by `EnemyBrain.tick_idle_profile()` on the first IDLE tick (after every draw the brain makes at start, from its own `IdleProfile` rng, so the brain `rng` never moves), reset on IDLE entry and ticked only from `_tick_idle()`: NOTICING, combat and RETURNING never touch it. Open Space only (Assault has no IDLE). Reach is the ring's: within `idle_radius` + 30 px. Gate `tests/integration/test_idle_profile_families.gd` (kind from the shipped config, 60 s reach, the handover rows from two profile moments, the snapping negative control). Nothing in it was play-tested.

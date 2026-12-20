@@ -60,3 +60,9 @@ bonus_drone/
 ├── bonus_drone.gd
 └── bonus_drone_config.gd / .tres
 ```
+
+---
+
+## Open Space variant
+
+The Bonus Drone stays the rail-driven Assault score medal and is untouched by Phase 13. Its Open Space reuse is a separate entity, the brain-driven **Salvage / Emergency Cache Drone** with its own sprite: see [`../salvage_drone/ENEMY.md`](../salvage_drone/ENEMY.md).

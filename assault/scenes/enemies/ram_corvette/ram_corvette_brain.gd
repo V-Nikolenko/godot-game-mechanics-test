@@ -161,7 +161,7 @@ func tick(delta: float) -> void:
 	if anchor_idle != null:
 		_tick_anchor_idle(delta)
 	match phase:
-		Phase.IDLE: _tick_idle()
+		Phase.IDLE: _tick_idle(delta)
 		Phase.NOTICING: _tick_noticing()
 		Phase.RETURNING: _tick_returning()
 		Phase.APPROACH: _tick_approach(delta)
@@ -173,6 +173,10 @@ func tick(delta: float) -> void:
 		Phase.DISENGAGE: _tick_disengage(delta)
 
 
+func comms_kind() -> StringName:
+	return &"ram"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -180,6 +184,8 @@ func enter_phase(p: Phase) -> void:
 	var was := phase
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		reset_idle_profile()
 	if was == Phase.CHARGE and p != Phase.CHARGE and exposed:
 		_set_armed(false)
 	# The hard brake only while it is stopping to aim; the post-charge slow-down and the wide turn keep the
@@ -269,7 +275,7 @@ func _start() -> void:
 	if not patrol_anchor.is_finite():
 		patrol_anchor = actor.global_position
 	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 		idle_phase_offset = rng.randf_range(-MAX_IDLE_PHASE_OFFSET, MAX_IDLE_PHASE_OFFSET)
 		enter_phase(Phase.IDLE)
 
@@ -318,8 +324,9 @@ func _enter_calm() -> void:
 	mover.max_speed = cruise_speed()
 
 
-func _tick_idle() -> void:
-	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, cruise_speed())
+func _tick_idle(delta: float) -> void:
+	if not tick_idle_profile(delta, config.idle_profile, config.idle_burst_preset, patrol_anchor, config.idle_radius, config.idle_speed, cruise_speed()):
+		mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, cruise_speed())
 
 
 func _tick_noticing() -> void:
@@ -330,7 +337,7 @@ func _tick_noticing() -> void:
 
 
 func _tick_returning() -> void:
-	mover.arrive(patrol_anchor, cruise_speed())
+	return_home(anchor_idle, patrol_anchor, cruise_speed())
 
 
 # ── APPROACH ──────────────────────────────────────────────────────────────────────────────────────
@@ -516,6 +523,7 @@ func _enter_wind_up() -> void:
 		aim_dir = _heading()
 	_set_light(StateLight.State.CHARGING)
 	_wind_up_glow_from = glow
+	post(SquadComms.Type.BEGIN_ATTACK, actor.global_position, aim_dir)
 
 
 func _tick_wind_up(delta: float) -> void:

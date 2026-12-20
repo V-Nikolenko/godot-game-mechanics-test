@@ -122,6 +122,11 @@ const ROSTER: Array[Dictionary] = [
 		"no_hitbox": true,
 	},
 	{
+		"name": "salvage_drone",
+		"scene": "res://assault/scenes/enemies/salvage_drone/salvage_drone.tscn",
+		"no_hitbox": true,
+	},
+	{
 		"name": "razor_drone",
 		"scene": "res://assault/scenes/enemies/razor_drone/razor_drone.tscn",
 	},

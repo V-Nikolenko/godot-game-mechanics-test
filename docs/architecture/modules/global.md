@@ -63,7 +63,10 @@ global/
 │   ├── burst_clock.gd         # BurstClock (RefCounted) — counts down an exact-size, evenly-spaced burst
 │   ├── dubins_path.gd         # DubinsPath (RefCounted) — shortest turn-radius-limited path between two poses
 │   ├── squad_controller.gd    # SquadController (RefCounted) — event-driven lead/flank/rear role board
-│   ├── anchor_idle.gd         # AnchorIdle (RefCounted) — generic idle-around-an-anchor → combat handover
+│   ├── anchor_idle.gd         # AnchorIdle (RefCounted) — generic idle-around-an-anchor → combat handover; opt-in encounter lifecycle (Ph13 t2)
+│   ├── encounter_tether.gd    # EncounterTether (RefCounted) — the leash / grace / search / slot numbers an encounter hands a member (Ph13 t2), + idle_tier (Ph14 t14)
+│   ├── squad_comms.gd         # SquadComms (RefCounted) — the encounter's message channel: 8 append-only message types, deferred double-buffered delivery, claim slots (Ph14 t2)
+│   ├── idle_profile.gd        # IdleProfile (RefCounted) — shared idle motion: LOOP / FIGURE_EIGHT / BURSTS (PERCH, ENGINE_TEST) / FORMATION / ESCORT (+ dock legs) through mover requests (Ph14 t11-t13)
 │   └── enemy_world.gd         # EnemyWorld — the one lookup of the &"assault_arena" mode provider
 ├── hazards/                   # shared hazard description + registry (enemy rework phase 6): HazardInfo, Hazards, HazardField, HazardDrift
 ├── boss/                      # shared boss machinery (enemy rework phase 11): BossPhase, BossPhaseDriver, ShieldSector, BossDeathSequence, ReinforcementBay, BossReinforcements, EscortContainer (free of any one boss's names)
@@ -148,7 +151,7 @@ Static-only helper (`RefCounted`, never instantiated) that swaps the OS mouse ar
 > `ProjectileLifetime` → `test_projectile_lifetime.gd` (+ `tests/integration/test_enemy_bullet_lifetime.gd`
 > for the `EnemyBullet` migration), `TargetInfo` → `test_target_info.gd`,
 > `SquadController` → `test_squad_controller.gd` (+ `tests/integration/test_wave_squads.gd` for how
-> Assault spawns get one), `AnchorIdle` → `test_anchor_idle.gd`, `EngagementBudget` →
+> Assault spawns get one), `AnchorIdle` → `test_anchor_idle.gd` (+ `test_encounter_tether.gd` for `EncounterTether` and `EnemyBrain.new_anchor_idle()` / `return_home()`), `EngagementBudget` →
 > `test_engagement_budget.gd` (+ `tests/integration/test_engagement_deadline.gd`, the level-timing
 > proof), `BurstClock` → `test_burst_clock.gd`, `DubinsPath` → `test_dubins_path.gd`, `StateLight` → `test_state_light.gd`, `Steering` → `test_steering.gd` (+ `test_context_avoidance.gd` for `context_avoid`),
 > `Overheat` → `test_overheat_component.gd`, the state machine → `test_state_machine.gd`, and the
@@ -561,6 +564,43 @@ var state := anchor_idle.update(delta, actor.global_position, TargetInfo.player(
 - `hold_combat` is an external reason to keep fighting (a squad mate is still engaged) — while
   true, COMBAT never drops to RETURNING regardless of distance. `force_notice()` moves IDLE or
   RETURNING straight to NOTICING (a squad mate perceived first).
+- **The encounter lifecycle is opt-in (Phase 13 t2).** `EnemyBrain.new_anchor_idle(anchor, perceive, lose, notice, home)`
+  builds the idle (every brain should call it instead of `AnchorIdle.new(...)`) and applies `EnemyBrain.tether` — an
+  `EncounterTether` (`encounter_tether.gd`, plain fields, written by the encounter director before the first tick, never by a
+  brain: `leash_radius`, `track_grace`, `search_seconds`, `reengage_notice_factor`, `engage_on_spawn`, `slot_index` /
+  `slot_count`, `no_search_center` / `no_search_radius`; every default is off). **With no tether, or an all-default one, the
+  machine is exactly the four transitions above** (tests/unit/test_anchor_idle.gd's differential row: 4000 ticks x 3 seeds
+  against a reference model). `update()` still returns the four-state `State`; `lifecycle()` is the richer view,
+  `Lifecycle { IDLE, NOTICING, VISIBLE, FAR, SEARCHING, REENGAGE, RETURNING, LEASHED, REGROUPING }` (append-only; SEARCHING, LEASHED
+  and REGROUPING report RETURNING, REENGAGE reports NOTICING). Transitions, in order:
+  1. **Leash first** (`leash_radius > 0`; NOTICING / COMBAT / SEARCHING / REENGAGE, actor beyond the leash from `anchor`) →
+     LEASHED, overriding `hold_combat`. LEASHED ignores `perceive_radius` and `force_notice()` and ends **only within
+     `home_radius`** of the anchor (→ IDLE): returning inside the leash circle is not home, which is the anti-flap rule.
+  2. **Track grace, then search:** COMBAT, `hold_combat` false, target beyond `lose_radius`, not inbound → keep COMBAT (FAR) for
+     `track_grace` s (re-entering `lose_radius` restarts it); then, with `search_seconds > 0` → SEARCHING at `last_known` (the
+     target's position that tick, pulled onto 0.9 x leash when beyond it), else RETURNING. No target, or a target inside the
+     no-search disc → straight to RETURNING.
+  3. **SEARCHING:** target inside `perceive_radius` → REENGAGE (NOTICING for `notice_time x reengage_notice_factor`); after
+     `search_seconds` → an ordinary RETURNING.
+  4. RETURNING and IDLE as before, except IDLE with `hold_home` true (written only by `Encounter`'s unit leash) never notices.
+  5. **REGROUPING (Phase 14 t7, plan §2.7):** `regroup(point, seconds)` (called only by `Encounter`, on `FORMATION_BROKEN`) turns a NOTICING / VISIBLE / FAR / REENGAGE member into a
+     pulled-together RETURNING one: `regroup_point`, `is_regrouping()`, and `lifecycle()` reports **REGROUPING as its own value, never RETURNING** (the fighter's stored
+     reaction slot survives exactly the interludes that are not IDLE / home-bound RETURNING / LEASHED). It is a no-op from IDLE, RETURNING, SEARCHING and LEASHED; it does not
+     perceive (a player inside `perceive_radius` does not end it); `force_notice()` / `notify_damaged()` leave it alone; the leash still applies (beyond it → LEASHED, which clears
+     it, as does `order_return()` and `force_combat()`); and it ends by its own clock (`seconds` of ticked time, 2.5 s from the encounter) into REENGAGE. `EnemyBrain.return_home()`
+     flies `mover.regroup()` to `regroup_point` (this member's ring slot about it) while `is_regrouping()`; a committed phase (a ram's CHARGE, a burst) finishes first, as for any RETURNING.
+     With no `regroup()` call the machine is exactly Phase 13's. `Encounter` lists REGROUPING in `_ENGAGED_LIFECYCLES` only (engaged, boost sensor running, never calm, never a unit-re-engage trigger)
+     and calls `regroup(centroid of the live combat members, REGROUP_SECONDS)` on every live member with a leash on the tick it posts `FORMATION_BROKEN`; a bespoke member (no leash) is never ordered, and with
+     `comms_enabled` false nothing breaks, so nothing regroups. Tests: `test_anchor_idle.gd` (REGROUPING rows), `test_encounter_tether.gd`, `test_encounter_lifecycle_brains.gd` (stub, scout + fighter + support, comms-off twin, ram, regrouping fighter).
+  Calls: `force_notice()` (SEARCHING → REENGAGE; no-op while LEASHED), `force_combat()` (any state → COMBAT, an adopted
+  engaged child), `engage_inbound()` (IDLE → NOTICING and COMBAT does not drop on `lose_radius` until the target first comes
+  within it, or 20 s from the call), `order_return()` (any state but IDLE → LEASHED; the encounter calls it only on the tick another
+  member *enters* LEASHED), `notify_damaged(actor_pos)` (SEARCHING / RETURNING / LEASHED → REENGAGE, but only with no leash or
+  inside 0.75 x leash). `return_point()` is `last_known` while searching, else `anchor + Steering.ring_slot(slot_index,
+  slot_count, slot_spacing)`; a plain-shape brain's RETURNING request is `EnemyBrain.return_home(idle, patrol_anchor, speed)`
+  (no tether → `arrive(patrol_anchor)` as before, searching → `arrive(last_known)`, a ring of more than one →
+  `EnemyMover.regroup()`). Open Space only (Assault never builds an `AnchorIdle`). All 17 brains build their idle through it; the 13 plain-shape families request RETURNING through `return_home()`.
+- **Phase 13 movement primitives and threat (t1, t4).** `Steering.regroup(pos, vel, anchor, index, count, spacing, speed, decel)` arrives at `anchor + Steering.ring_slot(...)` (a ring of more than one, so a squad spreads instead of stacking; `EnemyMover.regroup()` wraps it, consumer `EnemyBrain.return_home()`); `Steering.lead_target(pos, target: TargetInfo, speed, t_min, t_max)` is the intercept point (`EnemyMover.lead_target()`; no migrated consumer, fighters keep `TargetInfo.aim_direction()`); `formation_slot` is Ph2's. `ShipConfig.threat_cost` (Scoring group, 0 = non-combatant) is the cost the encounter director's difficulty budget reads (table in `docs/enemy-roster.md`). Tests: `test_steering.gd`, `test_enemy_mover.gd`, `test_threat_cost.gd`.
 - **It never snaps a velocity.** The handover is a state change only; the brain's own request and
   the mover's `acceleration`/`braking` produce the actual turn. Idle ticks are a squared-distance
   check only — no `TargetInfo` prediction, no squad query — so idling is cheap.
@@ -612,6 +652,73 @@ already had it), so both patterns jitter the same way. Their non-aimed (`aim_at_
 branch is `Vector2.RIGHT.rotated(ship.rotation + EnemyMover.sprite_forward_angle_of(ship))` — equal
 to the legacy `Vector2.DOWN.rotated(ship.rotation)` only when the actor's `sprite_forward_angle` is
 the default `PI/2`, and correct for any other value (see "Facing, one rule" below).
+
+### SquadComms — `squad_comms.gd` (Phase 14 t2)
+
+`SquadComms` (`class_name SquadComms extends RefCounted`) is the **encounter's message channel**: one per `Encounter` (`Encounter.comms`, built in
+`Encounter._init`, cleared by `cleanup()`), handed to every member's brain (`EnemyBrain.comms`) by `EncounterDirector` before `add_child()` in
+`_spawn_instance()` and in `_adopt()`. It is null for a scene-placed enemy, in Assault, and when the director's test-only `comms_enabled` export is
+false. It sits **beside** `SquadController` (the same-family role board, unchanged). The Fighter reacts since t4 (`FighterBrain._read_comms()`, [fighter ENEMY.md](../../../assault/scenes/enemies/fighter/ENEMY.md) -> *Squad reactions*); the Swarm Drone, Razor Drone and Sniper since t5, the Bomber, Mine Layer and Missile Corvette since t6 and the Support Ship and Carrier since t8 (their ENEMY.md → *Squad reactions*); the rest follow later.
+
+- **Messages are facts, never orders.** `enum Type { TARGET_MARKED, BEGIN_ATTACK, PLAYER_BOOSTING, ALLY_DAMAGED, ALLY_DESTROYED, RETREAT,
+  REPOSITION, FORMATION_BROKEN }` (append-only) with `DEFAULT_TTL` 3.0 / 1.5 / 1.5 / 1.0 / 3.0 / 3.0 / 3.0 / 5.0 s. A `SquadComms.Message` holds `seq`,
+  `type`, `sender` (a `Variant`: it may be freed), `sender_id`, `kind`, `position`, `direction`, `value`, `posted_at`, `ttl`, `claims`.
+- **Deferred, double-buffered delivery.** `post()` goes to an outbox; `Encounter.tick()` calls `flush(delta)` **last**, which resolves queued claims, advances
+  `time`, drops messages with `time - posted_at >= ttl - 1e-6` and appends the outbox in post order. A receiver reads on the next tick; a sender never reads its
+  own (`unread()` skips `sender_id == reader_id`). `last_seq` counts the outbox too.
+- **Claims** (`claims` 2 = two side slots −1 / +1): `claim(msg, reader_id, side, required := false)` only queues; `flush()` grants required requests first,
+  then preferred ones, each in request order (a required one is refused without taking a slot when its side is taken; a preferred one falls back to the other
+  free slot), so two grants never share a side. `claim_result()` is `CLAIM_PENDING` (2) until the flush, then the side or `CLAIM_NONE` (0).
+- **Brain side** (`EnemyBrain`): `comms` (its setter floors the read cursor at the channel's `last_seq`: **a brain handed a channel reads no history**, so a
+  reinforcement or adopted hangar child never reacts to the message that summoned it), `comms_kind()` (virtual, default `&""`), `post()`, `inbox(type)`,
+  `react_ready(type)` / `reacted(type)` (per-receiver cooldown `REACT_COOLDOWN` 3.0 s of channel time, counted by `note_reaction()`). With `comms == null` every
+  brain is exactly what it was.
+- **Encounter-side sensors (t3, `Encounter.tick(delta, player, player_cruise)`, all skipped with `comms == null`, `flush()` last):** `PLAYER_BOOSTING` (only while
+  `engaged()`: speed > `BOOST_START_FACTOR` 1.15 x cruise posts once and sets `player_boosting` / `boost_direction` / `boost_started_at`; below cruise for
+  `BOOST_END_HOLD` 0.5 s ends it, state only; no second start before an end; the director reads the player node's duck-typed `cruise_speed()` once per tick, else
+  `DEFAULT_CRUISE` 420), `ALLY_DAMAGED` (a second `Health.amount_changed` connection per member: a leading post, then one trailing post per `DAMAGE_COALESCE` 0.5 s
+  window carrying the latest lower fraction; a repair back to the last post cancels it), `ALLY_DESTROYED` (the member's `died`, never a cleanup free),
+  `FORMATION_BROKEN` (once: a `LINCHPIN_KINDS` (`support`) death, or killed combat members >= `BREAK_LOSS_FRACTION` 0.5 x the combat members added with
+  `adopted = false`; position = centroid of the live combat members) and `support_alive`.
+- **Brain-side posts (t3)**, one line at the phase entry, each family answering `comms_kind()`: Sniper LOCK `TARGET_MARKED` (claims 2) / BREAK_CONTACT `REPOSITION`;
+  Hacker TELEGRAPH `TARGET_MARKED` / BREAK_OFF `REPOSITION`; Swarm WINDUP (LEAD or solo), Fighter RUN_IN (LEAD or solo), Bomber RUN, Missile Corvette TELEGRAPH, Ram
+  WIND_UP and Razor WINDUP `BEGIN_ATTACK`; Mine Layer BREAK_OFF `REPOSITION`; Heavy Gunship EMERGENCY and Carrier PANIC `RETREAT`. Gatling answers a kind
+  and posts nothing; the Twin-Laser, Tender, bosses, turrets and the Salvage Drone post nothing this phase.
+- Single writer of motion stays: the channel never writes `velocity` / `rotation` or calls `move_and_slide()`. Gates `tests/unit/test_squad_comms.gd`,
+  `tests/integration/test_squad_comms_routing.gd`, `tests/integration/test_squad_comms_sensing.gd`.
+
+### IdleProfile — `idle_profile.gd` (Phase 14 t11; the six solo families use it since t12, the fighters, support ship and hangar children in t13)
+
+`IdleProfile` (`class_name IdleProfile extends RefCounted`) is the shared idle motion a brain can use **instead of** its `mover.orbit(...)` ring line while `AnchorIdle`
+says IDLE. `enum Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }` and `enum Burst { PERCH, ENGINE_TEST }` are append-only; RING is "no profile object".
+`IdleProfile.new(kind, anchor, radius, idle_speed, cap_speed, seed, burst)`; the brain calls `reset()` on IDLE entry and `tick(delta, mover, pos)` from `_tick_idle()` only
+(**exactly one request per tick**, through `seek` / `arrive` / `orbit` / `formation_slot` / `request_velocity(ZERO)`; it never writes `velocity` / `rotation`).
+
+- **Speeds are the family's own:** path speed `travel = idle_speed x radius`; a followed curve or hop requests `min(1.25 x travel, cap_speed)`, a SURGE `min(1.6 x travel, cap_speed)`;
+  `cap_speed` is the speed the brain's RING line passes today. Nothing is clipped by the mover.
+- **Own rng**, seeded `seed ^ SEED_SALT` (0 randomizes); the shape is drawn at construction and the legs on the same stream, so a brain's `rng` never moves.
+- **LOOP** an ellipse (aspect 1.4-2.0, centre up to 0.2 r off the anchor, semi-major `r - |c|`, quicker round the ends), **FIGURE_EIGHT** a 1 : 2 lissajous of half-width `r`,
+  both followed by a point `LOOKAHEAD_RAD` 0.35 ahead; the first tick after `reset()` picks the curve phase nearest the ship. **BURSTS** hop to a perch (0.6-1.0 r out, 60-150 degrees round),
+  hold (`PERCH` 2-4 s, `ENGINE_TEST` 0.4-0.8 s) and, for ENGINE_TEST, surge 0.4 s along the ring. Requested points of these three stay within `radius` of the anchor.
+- **FORMATION** `mover.formation_slot()` behind `host` (the squad lead) by `slot_index` rank, at `min(1.75 x travel + host speed, cap_speed)`; the slot frame turns toward the
+  leader's heading at most `FORMATION_TURN_FACTOR` 2.0 x `idle_speed` rad/s (t13: a LOOP's tight ends would otherwise swing the slot faster than a wingman flies).
+  **ESCORT** a ring of `escort_radius` 220 round `host` spaced by `Steering.ring_slot()`.
+  A freed or queued-for-deletion `host` (or none) falls back: FORMATION to its own LOOP, ESCORT to the ring round the anchor (`mover.orbit`).
+- **ESCORT dock legs (t13, §2.13):** on when `host` answers duck-typed `dock_point(member)` and `member` (the ship) is set. Every 3-5 escort laps (profile rng) the member claims
+  the host's dock (`dock_claim(member)`; refused = one more lap), flies IN (`arrive` at the mouth; `DOCK_REACH` 12 px), HOLDs 2-4 s keeping station on the mouth and facing
+  the hull (`face_toward`), backs OUT 120 px along `dock_outward(member)` (kept in the host's frame) still facing the hull, then releases the claim and rejoins its slot.
+  A mouth that turns `Vector2.INF` (the hangar died) or a 15 s IN / 6 s OUT timeout ends the leg. `release_dock()` (the brain calls it on leaving IDLE, `reset()` too) ends any
+  leg at once and releases the claim; `is_docking()` / `is_docked()`; `dock_now()` is a test seam. Gate `tests/integration/test_idle_escort.gd`.
+- **Brain side (t12):** `EnemyBrain.idle_profile` / `tick_idle_profile(delta, kind, burst, anchor, radius, idle_speed, cap_speed) -> bool` (builds lazily on the first IDLE tick from `rng_seed`, ticks, returns false for RING so the caller flies its own `mover.orbit` line) / `reset_idle_profile()` (IDLE entry). A family config carries `@export var idle_profile: int = IdleProfile.Kind.RING` (and `idle_burst_preset` for BURSTS); the shipped `.tres` of the Bomber, Missile Corvette and Heavy Gunship set LOOP, the Mine Layer FIGURE_EIGHT, the Sniper BURSTS PERCH, the Ram Corvette BURSTS ENGINE_TEST. Only `_tick_idle()` ticks it. Gate `tests/integration/test_idle_profile_families.gd`.
+- **Brain side (t13):** `EnemyBrain.tick_idle_squad(delta, kind, squad, anchor, radius, idle_speed, cap_speed)` (Fighter / Gatling pairs: the squad LEAD, a lone member and a
+  squadless ship fly `kind`, every other member FORMATION on the LEAD, slot = join order among the non-LEADs; rebuilt from `rng_seed` only when the needed kind changes);
+  `idle_host` (set by `EncounterDirector._adopt()` on a child whose launcher answers `dock_point(member)`, i.e. a Carrier's hangar child; `has_idle_host` stays true after
+  the host dies), `follow_idle_host(idle) -> Vector2` (the swarm, fighter and Gatling brains call it at the top of their tick: while the host lives `patrol_anchor` and
+  `anchor_idle.anchor` follow it, so RETURNING goes to the carrier; after its death they keep its last position), `tick_idle_escort(...)` (ESCORT round the host at the
+  family's `escort_radius`, slot = the payload squad's `member_index()`, `member` = the ship, so dock legs run) and `release_idle_dock()` (every non-IDLE `enter_phase`).
+  The Fighter / Gatling configs carry `idle_profile` (shipped LOOP) and `escort_radius` 220; the Swarm Drone config `escort_radius` 220 (copied to the brain); the
+  Support Ship config `idle_profile` (shipped ESCORT), `idle_escort_radius` 220 and `idle_host_period` 5.0 s: it circles `best_candidate()` (chosen on IDLE entry and
+  every 5 s, no claim taken) and flies its ring line while there is none. Gate `tests/integration/test_idle_escort.gd`.
 
 ### Enemy AI — `enemy_brain.gd` + `enemy_mover.gd` (`global/enemy_ai/`)
 
@@ -674,6 +781,22 @@ func tick(delta: float) -> void:
   drops the constraint for good (a field write, not a motion write — see the Assault exit below).
 - **Single writer:** with a mover present, nothing else writes the body's `velocity`/`rotation` or
   calls `move_and_slide()` — gated by `tests/integration/test_enemy_mover_single_writer.gd`.
+- **The idle cost tier (Phase 14 t14, plan cmug256ua004pm52wdvir9jd0 §2.14).** Before every `tick()` (past the EMP and rail branches)
+  of a brain with a `tether`, `BaseEnemy._physics_process` asks `EnemyBrain.idle_tier_skip(delta) -> bool` (a brain with none is
+  ticked with `delta` and never asked: one null check on the hot path). It skips the think only when **all** hold: the brain's
+  `tether` has `EncounterTether.idle_tier` (true from `EncounterCatalog.tether_for()` for every non-bespoke scene, so only
+  Open Space encounter members; `EncounterDirector._adopt()` turns it off for a hangar child it gives an `idle_host`, whose escort
+  ring and dock legs follow a moving carrier); the duck-typed `anchor_idle` is IDLE (`lifecycle()`) and not `hold_home`; the player distance measured
+  at the last think (`TargetInfo.player_position(tree)`, allocation-free, `Vector2.INF` with no player), minus `IDLE_CLOSING_SPEED`
+  1000 px/s × the seconds since, is beyond the band `max(IDLE_BAND_PERCEIVE_FACTOR 1.5 × perceive_radius, IDLE_BAND_MIN 1400)`; and
+  fewer than `IDLE_THINK_TICKS − 1` (5) ticks in a row were skipped. On a skip the owner calls `EnemyMover.repeat_last_request()` (the
+  previous step's primary request, nudge and facing request, saved by `step()` before it clears them once the first tiered tick has
+  set `EnemyMover.keeps_last_request`; `halt()` forgets them) and `step(delta)`, so drift, avoidance and the constraint still run every
+  tick; the next think is `tick(think_delta)`, its own delta plus every skipped one. Only a calm IDLE think measures the distance, so the
+  first calm tick after any other state thinks (a member that starts IDLE thinks 101 times in 600 ticks). Counters for tests:
+  `thinks`, `skipped` (kept by `idle_tier_skip()`, so only for a tethered brain). With no tether (Assault, scene-placed enemies, most
+  tests) or the tier off, every tick thinks with `delta` itself, bit-identical to before. Gate `tests/integration/test_idle_tier.gd`
+  (it prints the mean µs per idle ship-tick on the real hub, throttled against unthrottled: ≈ 15 against ≈ 22 µs, 18 tiered ships).
 - **Ally hooks (Ph5 t3):** `BaseEnemy.repair(amount) -> int` restores HP silently (hit flash and burst only play when
   health goes *down*; `can_be_repaired()` is false on the Carrier and the Space Fortress); `accept_tow(v)` nudges the enemy's own mover only if
   `is_ai_driven()` (brain + mover, not suspended), not boosting, and `EnemyBrain.accepts_tow()` — false in every committed or

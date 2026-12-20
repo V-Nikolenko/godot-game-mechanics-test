@@ -217,6 +217,10 @@ func tick(delta: float) -> void:
 	_update_light()
 
 
+func comms_kind() -> StringName:
+	return &"gunship"
+
+
 ## Test seam and the one place a transition happens: closes a VENT being left, runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -225,6 +229,8 @@ func enter_phase(p: Phase) -> void:
 		_close_vents()
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		reset_idle_profile()
 	match p:
 		Phase.DISENGAGE:
 			_enter_disengage()
@@ -235,6 +241,7 @@ func enter_phase(p: Phase) -> void:
 		Phase.VENT:
 			_open_vents()
 		Phase.EMERGENCY:
+			post(SquadComms.Type.RETREAT, actor.global_position)
 			_emergency_clock = config.emergency_period
 	phase_changed.emit(p)
 
@@ -377,7 +384,7 @@ func _start() -> void:
 	_drift_period = rng.randf_range(DRIFT_PERIOD_MIN, DRIFT_PERIOD_MAX)
 	_drift_phase = 0.0 if rng.randf() < 0.5 else PI
 	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 		idle_phase_offset = rng.randf_range(-MAX_IDLE_PHASE_OFFSET, MAX_IDLE_PHASE_OFFSET)
 		enter_phase(Phase.IDLE)
 
@@ -471,7 +478,8 @@ func _tick_anchor_idle(delta: float) -> void:
 
 
 func _tick_idle(delta: float) -> void:
-	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
+	if not tick_idle_profile(delta, config.idle_profile, IdleProfile.Burst.PERCH, patrol_anchor, config.idle_radius, config.idle_speed, config.max_speed):
+		mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
 	_scan_mounts(delta)
 
 
@@ -483,7 +491,7 @@ func _tick_noticing(delta: float, target: TargetInfo) -> void:
 
 
 func _tick_returning(delta: float) -> void:
-	mover.arrive(patrol_anchor, config.max_speed)
+	return_home(anchor_idle, patrol_anchor, config.max_speed)
 	_scan_mounts(delta)
 
 

@@ -184,3 +184,19 @@ carrier/
 ```
 
 Gates: `tests/integration/test_carrier.gd`, `tests/integration/test_carrier_hangars.gd` (the hangars), `tests/integration/test_level1_heavy_spawns.gd` (level 1).
+
+## Squad reactions (Phase 14 t8, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.8)
+
+Open Space only; with `comms == null` (Assault, a scene-placed carrier) the hangars are exactly the ones above. `CarrierBrain._read_comms()` runs once per tick before the hangars tick.
+
+- **A living support** (`comms.support_alive`, channel state refreshed by `Encounter` every tick): the brain calls `CarrierHangars.set_support(alive)` each tick; while true, each `_open()` sets the
+  next due time `launch_period x supported_launch_scale` (config, 0.6: 9 s -> 5.4 s) after it, and both live caps rise by `supported_cap_bonus` (config, 1: 3 -> 4 per hangar, 6 -> 7).
+  A period already set is not recomputed. Never called (no channel), the hangars are today's.
+- **FORMATION_BROKEN:** read in SCREEN or PANIC, `CarrierHangars.pull_forward()` gives the earliest-due live, closed hangar that may launch `due = min(due, clock)` once; its 0.8 s door telegraph still runs and the caps
+  still apply, so it opens within a tick and launches 0.8 s later. A destroyed hangar never launches. Read in any other phase the message is dropped (it never fires when SCREEN begins), and
+  a carrier handed the channel after the break (the reinforcement carrier) reads no history, so its first launch stays at `first_launch_delay`.
+- Gate: `tests/integration/test_carrier_hangars.gd` (rows after "Phase 14 t8"). Nothing here was play-tested.
+
+## Idle escort and docking (Phase 14 t13, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12 / §2.13)
+
+The carrier is the idle host of its hangar children in Open Space: `EncounterDirector._adopt()` sets each adopted child's `EnemyBrain.idle_host` because the carrier answers duck-typed `dock_point(member)`. The children circle it while idle and, every 3-5 laps, one at a time, fly a dock leg to a live hangar's `Mouth`. The API: `dock_point(member)` (the claimed hangar's mouth while it lives, else the live hangar nearest the member; `Vector2.INF` with none), `dock_outward(member)` (hangar centre -> mouth), `dock_claim(member) -> bool` (one holder; a freed or queued holder counts as none), `dock_release(member)`, `docked_member()`; `CarrierHangars.nearest_live_hangar()` / `is_live()` / `mouth_position()` / `mouth_outward()` never offer a destroyed hangar. **Docking frees nothing and changes no launch count or cap: Ph10 t8's "children never dock" (are never taken back) stands.** Gate `tests/integration/test_idle_escort.gd`. Nothing in it was play-tested.

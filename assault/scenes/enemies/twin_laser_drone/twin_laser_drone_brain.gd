@@ -146,7 +146,7 @@ func _setup() -> void:
 		patrol_anchor = actor.global_position
 	if not budget.active and not start_engaged and (pair == null or pair.controller == null):
 		# `home_radius` is the ring plus `slot_tolerance`: the leader returns to a point on the ring, not to the anchor.
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time,
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time,
 				config.idle_radius + config.slot_tolerance)
 
 

@@ -41,6 +41,9 @@ extends ShipConfig
 @export var ward_switch_margin: float = 1.3
 ## How long it drifts without a ward before it gives up on supporting (s).
 @export var no_ward_grace: float = 1.5
+## Open Space (Phase 14 t8): a ward the support switched to on an ALLY_DAMAGED / RETREAT message is held (no reselection) until one
+## repair lands on it or this many seconds pass (s). 0 = no hold.
+@export var damaged_ward_hold: float = 5.0
 
 @export_group("Repair")
 @export var beam_range: float = 380.0
@@ -99,3 +102,9 @@ extends ShipConfig
 ## The patrol ring's radius round `patrol_anchor` (px) and its angular speed (rad/s).
 @export var idle_radius: float = 150.0
 @export var idle_speed: float = 0.5
+## Idle motion (Phase 14 t13): ESCORT circles the best ward candidate (`best_candidate()`, chosen on IDLE entry and every
+## `idle_host_period` s, never claimed) at `idle_escort_radius`, and flies the ring line while there is none; RING is always the
+## ring line. The shipped .tres sets ESCORT.
+@export var idle_profile: int = IdleProfile.Kind.RING
+@export var idle_escort_radius: float = 220.0
+@export var idle_host_period: float = 5.0

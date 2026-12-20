@@ -23,6 +23,7 @@
 [ext_resource type="PackedScene" uid="uid://cvnfy2iwb4n5s" path="res://global/pickups/scenes/lore_log_pickup.tscn" id="20_lore"]
 [ext_resource type="PackedScene" uid="uid://bgtlo5mhub0mh" path="res://global/interactables/scenes/info_log_interactable.tscn" id="21_ilog"]
 [ext_resource type="PackedScene" path="res://global/pickups/scenes/ship_boost_up_pickup.tscn" id="22_sbu"]
+[ext_resource type="Script" path="res://open_space/systems/encounters/encounter_objective.gd" id="34_objective"]
 
 [ext_resource type="PackedScene" path="res://assault/scenes/hazards/gravity_well/gravity_well.tscn" id="23_well"]
 [ext_resource type="PackedScene" path="res://assault/scenes/hazards/energy_anomaly/energy_anomaly.tscn" id="24_anomaly"]
@@ -98,6 +99,11 @@ position = Vector2(2260, 980)
 
 [node name="PulsedJammer" parent="EnemyContainer" instance=ExtResource("32_pjam")]
 position = Vector2(2900, 0)
+
+[node name="EncounterObjective" type="Node2D" parent="." groups=["encounter_objective"]]
+position = Vector2(2520, 1040)
+script = ExtResource("34_objective")
+objective_id = &"derelict_site"
 
 [node name="HazardContainer" type="Node2D" parent="." groups=["hazard_container"]]
 

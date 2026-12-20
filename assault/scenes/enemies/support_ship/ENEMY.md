@@ -82,7 +82,7 @@
 
 `SupportShipConfig` carries the whole plan §2.11 table in groups: Base (`max_health` 55, `collision_damage` 0, `score_value` 60),
 Movement, Follow, Ward (`ward_min_score` 20, `ward_search_radius` 900, `ward_keep_radius` 1100, `min_ward_seconds` 2.0,
-`ward_switch_margin` 1.3, `no_ward_grace` 1.5), Repair, Shield, Escort and Assault. t10 reads Movement, `follow_distance` and the
+`ward_switch_margin` 1.3, `no_ward_grace` 1.5, `damaged_ward_hold` 5.0), Repair, Shield, Escort and Assault. t10 reads Movement, `follow_distance` and the
 Assault group; t11 reads Follow, Ward and the view fields; Repair, Shield and Escort are read by t12-t13. The Idle group (`perceive_radius` 600, `lose_radius` 1300, `notice_time` 0.35, `idle_radius` 150, `idle_speed` 0.5) is read by t15. See `support_ship_config.gd` for the meaning of each.
 
 ---
@@ -135,3 +135,26 @@ facing and the Assault view clamp, dual-mode) plus the roster rows in `test_enem
 | Armour / shields | None of its own; it projects one |
 | Alone / combined | Alone: an inert evader; with a Ram (§37) it is the ward's shield and healer |
 | Deterministic tests | Yes (seeded rng, hand-ticked in both harnesses) |
+
+## Encounter lifecycle (Phase 13)
+
+In the Open Space hub this ship is a member of an `Encounter` (`open_space/systems/encounters/`), and its brain builds its idle through `EnemyBrain.new_anchor_idle()`. When the director gives the brain an `EncounterTether` it gains, on top of the hub idle above: a 2.0 s **track grace** after losing the player (it keeps chasing), a 5.0 s **search** at the last-seen point (cut short by the player re-entering `perceive_radius`: REENGAGE, a notice of `notice_time` x 0.5), a **leash** round the encounter anchor (past it the ship is LEASHED, goes home and ignores re-notice until it arrives; the group is ordered home on the tick a member enters LEASHED, and a hit re-engages members inside 0.75 x leash) and a **regroup slot**: RETURNING goes through `EnemyBrain.return_home()` -> `mover.regroup()`, so a squad spreads on a ring round its post instead of stacking. It is never despawned by the camera; only a dynamic encounter's cleanup frees it. With `tether == null` (Assault, any test that builds the brain alone) it behaves exactly as before. Gates: `tests/integration/test_encounter_lifecycle_brains.gd`, `test_encounter.gd`. Nothing here was play-tested.
+
+## Squad reactions (Phase 14 t8, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.8)
+
+Open Space only; with `comms == null` (Assault, a scene-placed support) the brain is bit-identical. `_read_comms()` drains `ALLY_DAMAGED` and `RETREAT` once per tick, in
+every phase, and **acts only on what it reads in SEEK_WARD or FOLLOW** (combat, outside ESCORT): a message read in ESCORT, DISENGAGE, IDLE, NOTICING or RETURNING is consumed
+and dropped, so one posted earlier never fires at a later phase's entry.
+
+- **The direct switch.** An `ALLY_DAMAGED` with `value` (health fraction) <= `DAMAGED_WARD_FRACTION` 0.75, or any `RETREAT`, from a sender that passes `is_candidate()` and is not
+  already the ward makes the sender the ward at once (`_set_ward()`), **bypassing `min_ward_seconds` and the 1.3x `ward_switch_margin`**: in the strike group the margin
+  keeps a 60 % fighter (score 35 x closeness) off a bomber (80) for good. One switch per `REACT_COOLDOWN` 3.0 s of the brain's own clock, whichever type; a claimed or out-of-range
+  sender is no candidate.
+- **The hold.** A damage-switched ward is held: `_update_selection()` is skipped until one repair pulse lands on it (`_tick_repair`) or `damaged_ward_hold` (config, 5.0 s,
+  0 = no hold) has passed, and the hold ends at once when the ward dies, is freed or stops being a candidate. After it the normal rules apply (`min_ward_seconds` is
+  spent, so the margin test decides and the bomber may win back). Why: `_set_ward()` resets `ward_held_for` and `_repair_clock`; a repair needs 1.5 s of supporting time within `beam_range` 380, which from 600 px lands at about 2.5-2.8 s, while the margin test returns to a bomber from 2.0 s.
+- Gate: `tests/integration/test_support_ship.gd` (rows after "Phase 14 t8"). Nothing here was play-tested.
+
+## Idle profile (Phase 14 t13, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12 / §2.13)
+
+The shipped `support_ship_config.tres` sets `idle_profile` **ESCORT**: in IDLE the support circles `best_candidate()` (chosen on IDLE entry and every `idle_host_period` 5.0 s; **no ward or claim is taken**, so the dish stays folded and nothing is refused another support) at `idle_escort_radius` 220 px, and flies its ring line while there is no candidate (or the chosen one is gone, until the next choice). `RING` is always the ring line. NOTICING, combat and RETURNING never touch the profile. Gate `tests/integration/test_idle_escort.gd` (within `idle_escort_radius` +- 40 of a looping bomber over 30 s, the ring with no candidate, the handover rows). Nothing in it was play-tested.

@@ -954,7 +954,9 @@ func test_the_hub_idle_patrols_notices_fights_and_goes_home() -> void:
 	var h = _world("open_space")
 	var anchor := Vector2(500.0, -400.0)
 	h.player.global_position = anchor + Vector2(0.0, 5000.0)
-	var g := _spawn(h, anchor + Vector2(SHIPPED.idle_radius, 0.0), {}, 1, false)
+	# This row pins the exact ring (worst 40 px off it), so it flies the RING line: the shipped config's LOOP profile (Phase 14 t12) is
+	# gated by test_idle_profile_families.gd. Set on this private config copy, never on the shared .tres.
+	var g := _spawn(h, anchor + Vector2(SHIPPED.idle_radius, 0.0), {"idle_profile": IdleProfile.Kind.RING}, 1, false)
 	var brain := _brain(g)
 	brain.patrol_anchor = anchor
 	var worst := 0.0

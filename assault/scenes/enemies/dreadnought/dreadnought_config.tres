@@ -101,3 +101,4 @@ wake_spacing = 48.0
 wake_max_live = 40
 listing_wake_radius_factor = 1.3
 listing_wake_life_factor = 1.3
+threat_cost = 30

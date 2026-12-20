@@ -133,6 +133,7 @@ func launch_pair(points: PackedVector2Array) -> TwinLaserPair:
 	_set_docked(0)
 	for drone in drones:
 		_launched.append(drone)
+		drone.set_meta(&"launched_by", self)  # EncounterDirector.LAUNCHED_BY_META: the tender's encounter adopts it
 		EventBus.enemy_spawned_orphan.emit(drone)
 	return rig
 

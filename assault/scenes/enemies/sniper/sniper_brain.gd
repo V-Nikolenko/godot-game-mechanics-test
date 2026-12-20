@@ -173,13 +173,14 @@ func tick(delta: float) -> void:
 		_start()
 	_phase_time += delta
 	_sense(delta)
+	_read_comms()
 	if budget.update(delta) and not _budget_seen:
 		_budget_seen = true
 		_request_disengage()
 	if anchor_idle != null:
 		_tick_anchor_idle(delta)
 	match phase:
-		Phase.IDLE: _tick_idle()
+		Phase.IDLE: _tick_idle(delta)
 		Phase.NOTICING: _tick_noticing()
 		Phase.RETURNING: _tick_returning()
 		Phase.ENTER: _tick_enter()
@@ -194,12 +195,48 @@ func tick(delta: float) -> void:
 	_tick_barrel(delta)
 
 
+func comms_kind() -> StringName:
+	return &"sniper"
+
+
+## Drains the inbox once per tick, in every phase (Phase 14 t5, plan cmug256ua004pm52wdvir9jd0 §2.5). A swarm `BEGIN_ATTACK` read in
+## RELOCATE at a legal spot (inside the range band, line of sight clear) stops the sniper there and hands over to SETTLE now, so it
+## shoots while the drones commit; SETTLE still brakes to `settle_epsilon` before AIM. Read in any other phase it is consumed and
+## dropped, so a message posted earlier and still live never fires at RELOCATE's entry.
+func _read_comms() -> void:
+	var seen_swarm := false
+	for msg: SquadComms.Message in inbox(SquadComms.Type.BEGIN_ATTACK):
+		if msg.kind == &"swarm":
+			seen_swarm = true
+	if not seen_swarm or phase != Phase.RELOCATE or not react_ready(SquadComms.Type.BEGIN_ATTACK):
+		return
+	if not _at_legal_spot():
+		return
+	reacted(SquadComms.Type.BEGIN_ATTACK)
+	target_point = actor.global_position
+	arrived = true
+	enter_phase(Phase.SETTLE)
+
+
+## The current spot passes the firing-point checks: inside the range band round the player (plus the arrival radius the
+## sniper stops short by) and a clear line to it.
+func _at_legal_spot() -> bool:
+	if not _target.has_target:
+		return false
+	var slack := _range_jitter() + config.arrive_radius
+	if absf(actor.global_position.distance_to(_target.position) - _preferred_range()) > slack:
+		return false
+	return can_see_player()
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
 		_start()
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		reset_idle_profile()
 	_set_light(StateLight.State.OFF)
 	if telegraph != null:
 		telegraph.hide_line()
@@ -229,7 +266,7 @@ func _start() -> void:
 	if not patrol_anchor.is_finite():
 		patrol_anchor = actor.global_position
 	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 		idle_phase_offset = rng.randf_range(-MAX_IDLE_PHASE_OFFSET, MAX_IDLE_PHASE_OFFSET)
 		enter_phase(Phase.IDLE)
 
@@ -274,11 +311,12 @@ func _tick_noticing() -> void:
 
 
 func _tick_returning() -> void:
-	mover.arrive(patrol_anchor, config.relocate_speed)
+	return_home(anchor_idle, patrol_anchor, config.relocate_speed)
 
 
-func _tick_idle() -> void:
-	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.relocate_speed)
+func _tick_idle(delta: float) -> void:
+	if not tick_idle_profile(delta, config.idle_profile, config.idle_burst_preset, patrol_anchor, config.idle_radius, config.idle_speed, config.relocate_speed):
+		mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.relocate_speed)
 
 
 ## The budget ran out: leave now, unless a shot is already being shown (AIM / LOCK), which is finished first.
@@ -729,6 +767,7 @@ func _tick_aim(delta: float) -> void:
 func _enter_lock() -> void:
 	lock_point = aim_point
 	lock_origin = _muzzle_pos()
+	post(SquadComms.Type.TARGET_MARKED, lock_point, (lock_point - actor.global_position).normalized(), 0.0, 2)
 	_set_light(StateLight.State.COMMIT)
 	if telegraph != null:
 		telegraph.show_line(lock_point, true)
@@ -805,6 +844,7 @@ func _muzzle_pos() -> Vector2:
 ## Fixes the lateral side: the side of the player's line (the player frame through the player) the sniper is
 ## already on, so the break never cuts across the player's nose. On the line itself, the positive side.
 func _enter_break_contact() -> void:
+	post(SquadComms.Type.REPOSITION, actor.global_position)
 	_release_cover()
 	_break_side = 1.0
 	_break_time = 0.0

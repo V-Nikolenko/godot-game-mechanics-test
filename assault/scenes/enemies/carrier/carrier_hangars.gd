@@ -10,13 +10,16 @@
 ##     from its previous OPENING, and only with room under the caps (`hangar_live_cap` live children of this hangar, `carrier_live_cap` of the
 ##     carrier): a hangar at its cap keeps its doors shut until a child is gone.
 ##   Assault: the same two first times, and ONE launch per hangar per life.
+##   Phase 14 t8 (Open Space, with a squad channel only): `set_support(true)` scales the period by `supported_launch_scale` and raises both caps by
+##     `supported_cap_bonus`; `pull_forward()` brings the earliest-due closed hangar's `due` up to the clock once (FORMATION_BROKEN).
 ## A DESTROYED HANGAR NEVER LAUNCHES AGAIN: its cycle stops where it was, its doors hang open and broken; killed mid-OPENING, nothing comes out.
 ##
 ## SPAWNING (the `LaserTender.launch_pair()` rule): synchronous, from the brain's tick, never from a physics callback. Each child is placed at the
 ## hangar's `Mouth`, spread along the hull axis, seeded from the carrier brain's rng, `start_engaged` where its brain has it, given the payload's
 ## squad (one `SquadController` per payload scene, held here), collision exceptions both ways with the carrier, added as a SIBLING of the carrier,
 ## put in the carrier's owner group (its ring passes them), pushed outward by a committed `boost`, and announced once with
-## `EventBus.enemy_spawned_orphan`. Children keep their own config, never dock, and outlive the carrier.
+## `EventBus.enemy_spawned_orphan`. Children keep their own config, never dock (are never freed or taken back), and outlive the carrier;
+## an idle child's dock leg (Phase 14 t13) only visits a live hangar's `Mouth` (`nearest_live_hangar()`) and changes no count.
 ##
 ## EMERGENCY DEPLOYMENT (`emergency_deploy()`, PANIC entry, once): every live hangar that may still launch (Open Space: room under the caps;
 ## Assault: not launched yet) launches at once from whatever door state it is in, without the telegraph, then holds OPEN.
@@ -57,6 +60,9 @@ class Bay extends RefCounted:
 
 ## True in Assault; written by the brain's `_start()`.
 var assault: bool = false
+## Open Space (Phase 14 t8): the encounter's support ship lives (`CarrierBrain` writes it each tick through `set_support()`): the launch period is
+## multiplied by `supported_launch_scale` and both live caps rise by `supported_cap_bonus`. False = today's hangars.
+var _supported: bool = false
 
 var _host: Node2D
 var _config: CarrierConfig
@@ -128,8 +134,28 @@ func emergency_deploy() -> void:
 			if bay.light != null:
 				bay.light.set_state(StateLight.State.CHARGING)
 		if not assault:
-			bay.due = _clock + _config.launch_period
+			bay.due = _clock + _period()
 		_launch(bay)
+
+
+## The brain's per-tick setter for the support bonus (Open Space; the brain calls it only with a channel). Read at each `_open()` / `_room()`.
+func set_support(alive: bool) -> void:
+	_supported = alive and not assault
+
+
+## FORMATION_BROKEN (Phase 14 t8): the earliest-due live hangar that is closed and may launch gets `due = min(due, clock)`, once per call; its
+## door telegraph still runs and the caps still apply. Returns that hangar's `module_id`, or `&""` when none qualified.
+func pull_forward() -> StringName:
+	var best: Bay = null
+	for bay: Bay in _bays.values():
+		if bay.dead or bay.door != Door.CLOSED or not _may_launch(bay):
+			continue
+		if best == null or bay.due < best.due:
+			best = bay
+	if best == null:
+		return &""
+	best.due = minf(best.due, _clock)
+	return best.module.module_id
 
 
 ## Test hook: the doors of [param id] open for `door_hold_seconds` (hittable) without a launch and without spending one.
@@ -185,6 +211,45 @@ func hangar_ids() -> Array:
 	return _bays.keys()
 
 
+## Phase 14 t13 (plan §2.13): the live hangar whose `Mouth` is nearest [param from], or `&""` when none lives. A destroyed hangar's mouth is
+## never offered (an idle child's dock leg goes only to a live one).
+func nearest_live_hangar(from: Vector2) -> StringName:
+	var best: StringName = &""
+	var best_d := INF
+	for bay: Bay in _bays.values():
+		if not _dockable(bay):
+			continue
+		var d := from.distance_squared_to(bay.mouth.global_position)
+		if d < best_d:
+			best_d = d
+			best = bay.module.module_id
+	return best
+
+
+## True while hangar [param id] lives and has a mouth.
+func is_live(id: StringName) -> bool:
+	var bay: Bay = _bays.get(id)
+	return bay != null and _dockable(bay)
+
+
+## The `Mouth` of live hangar [param id] (global), or `Vector2.INF`.
+func mouth_position(id: StringName) -> Vector2:
+	var bay: Bay = _bays.get(id)
+	return bay.mouth.global_position if bay != null and _dockable(bay) else Vector2.INF
+
+
+## The unit direction out of hangar [param id]'s mouth (hangar centre -> mouth), or `Vector2.ZERO`.
+func mouth_outward(id: StringName) -> Vector2:
+	var bay: Bay = _bays.get(id)
+	if bay == null or bay.mouth == null:
+		return Vector2.ZERO
+	var d := bay.mouth.global_position - bay.module.global_position
+	return d.normalized() if d.length_squared() > 1e-6 else Vector2.ZERO
+
+
+func _dockable(bay: Bay) -> bool:
+	return not bay.dead and bay.mouth != null and not bay.module.is_destroyed()
+
 func _may_launch(bay: Bay) -> bool:
 	if assault:
 		return bay.launches == 0
@@ -194,7 +259,13 @@ func _may_launch(bay: Bay) -> bool:
 ## Open Space: how many more children this hangar may have out now.
 func _room(bay: Bay) -> int:
 	_prune(bay)
-	return mini(_config.hangar_live_cap - bay.children.size(), _config.carrier_live_cap - live_count())
+	var bonus := _config.supported_cap_bonus if _supported else 0
+	return mini(_config.hangar_live_cap + bonus - bay.children.size(), _config.carrier_live_cap + bonus - live_count())
+
+
+## Open Space: the wait to the next OPENING, scaled while supported.
+func _period() -> float:
+	return _config.launch_period * (_config.supported_launch_scale if _supported else 1.0)
 
 
 func _open(bay: Bay) -> void:
@@ -202,7 +273,7 @@ func _open(bay: Bay) -> void:
 	if bay.light != null:
 		bay.light.set_state(StateLight.State.CHARGING)
 	if not assault:
-		bay.due = _clock + _config.launch_period
+		bay.due = _clock + _period()
 	_set_door(bay, Door.OPENING)
 
 
@@ -259,6 +330,7 @@ func _spawn(bay: Bay, scene: PackedScene, path: String, n: int, parent: Node) ->
 		var mover := child.get_node_or_null(^"EnemyMover") as EnemyMover
 		if mover != null:
 			mover.boost(outward, _config.launch_boost_speed, _config.launch_boost_seconds)
+		child.set_meta(&"launched_by", _host)  # EncounterDirector.LAUNCHED_BY_META: the host's encounter adopts it
 		EventBus.enemy_spawned_orphan.emit(child)
 	return out
 

@@ -123,6 +123,10 @@ func _ready() -> void:
 ## brain (a structure's `answers_emp()` override) still comes out of it. While it runs the brain is not ticked and the
 ## mover still steps (hazard drift and the corridor keep working; nothing requests a velocity). The brain ticks again on
 ## the tick the window ends.
+##
+## Past the EMP and rail branches, a brain with an encounter tether asks `EnemyBrain.idle_tier_skip()` (Phase 14 t14, the idle cost
+## tier), which may skip the think of a calm, far IDLE member: the mover then repeats its last request and steps. A brain with no
+## tether (Assault, scene-placed enemies) is ticked with `delta` itself and never asks, so the hot path pays one null check.
 func _physics_process(delta: float) -> void:
 	if _ai_suspended:
 		return
@@ -134,7 +138,17 @@ func _physics_process(delta: float) -> void:
 			return
 	if _brain == null:
 		return
-	_brain.tick(delta)
+	if _brain.tether == null:
+		_brain.tick(delta)  # no encounter (Assault, scene-placed, most tests): today's line, no tier bookkeeping on the hot path
+	elif _brain.idle_tier_skip(delta):
+		# The idle cost tier (Phase 14 t14): a calm, far IDLE member skips this think; the mover repeats its last request and still
+		# steps, so drift, avoidance and the constraint run every tick. The next think gets the skipped time.
+		if _mover != null:
+			_mover.repeat_last_request()
+			_mover.step(delta)
+		return
+	else:
+		_brain.tick(_brain.think_delta)
 	if _mover != null:
 		_mover.step(delta)
 

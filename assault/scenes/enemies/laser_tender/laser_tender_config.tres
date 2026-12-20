@@ -37,3 +37,4 @@ idle_radius = 160.0
 idle_speed = 0.5
 engage_seconds = 10.0
 exit_speed = 380.0
+threat_cost = 4

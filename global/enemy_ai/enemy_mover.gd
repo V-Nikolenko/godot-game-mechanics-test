@@ -81,6 +81,14 @@ var _drift := HazardDrift.new()
 var _last_drift: Vector2 = Vector2.ZERO
 ## The avoidance stage's previous heading (its `prev_dir`): cleared whenever the stage does not run.
 var _avoid_prev: Vector2 = Vector2.ZERO
+## Set (never cleared) by the idle cost tier's first tick (`EnemyBrain.idle_tier_skip()`, Phase 14 t14): from then on `step()` keeps
+## each step's requests for `repeat_last_request()`. False on every ship that is never tiered, which then saves nothing.
+var keeps_last_request: bool = false
+## The previous step's requests, saved before they were cleared (only while `keeps_last_request`): what `repeat_last_request()` re-applies.
+var _last_primary: Vector2 = Vector2.ZERO
+var _last_nudge: Vector2 = Vector2.ZERO
+var _last_face_point: Vector2 = Vector2.ZERO
+var _last_has_face_point: bool = false
 
 
 func _ready() -> void:
@@ -117,6 +125,17 @@ func boost(dir: Vector2, speed: float, duration: float) -> void:
 	_boost_left = duration
 
 
+## The idle cost tier's skipped tick (Phase 14 t14, docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.14): re-applies the previous
+## step's primary request, nudge and facing request once, as if the brain had made them again (`BaseEnemy._physics_process` calls
+## it, then `step()`). Kept only while `keeps_last_request` (else it repeats nothing). A running boost goes on by its own clock;
+## after `halt()` there is nothing to repeat.
+func repeat_last_request() -> void:
+	_primary = _last_primary
+	_nudge = _last_nudge
+	_face_point = _last_face_point
+	_has_face_point = _last_has_face_point
+
+
 func is_boosting() -> bool:
 	return _boost_left > 0.0
 
@@ -150,6 +169,9 @@ func constraint_released() -> bool:
 ## `BaseEnemy.suspend_ai()`, so the mover stays the only writer of velocity.
 func halt() -> void:
 	_clear_requests()
+	_last_primary = Vector2.ZERO
+	_last_nudge = Vector2.ZERO
+	_last_has_face_point = false
 	_boost_left = 0.0
 	_boost_velocity = Vector2.ZERO
 	_drift.reset()
@@ -211,14 +233,25 @@ func formation_slot(anchor: Vector2, heading: Vector2, slot_offset: Vector2, spe
 	request_velocity(Steering.formation_slot(_pos(), _vel(), anchor, heading, slot_offset, speed, _decel()))
 
 
+func regroup(anchor: Vector2, index: int, count: int, spacing: float, speed: float) -> void:
+	request_velocity(Steering.regroup(_pos(), _vel(), anchor, index, count, spacing, speed, _decel()))
+
+
+func lead_target(target: TargetInfo, speed: float, t_min: float, t_max: float) -> void:
+	request_velocity(Steering.lead_target(_pos(), target, speed, t_min, t_max))
+
+
 # ── The step (called by the owner after the brain's tick) ──────────────────────────────────────
 
+## Runs for every AI ship on every tick, so `is_boosting()`, `own_velocity()` (the actor is not null past the first
+## test) and `_clear_requests()` are written out in it (Phase 14 t1, tests/README.md rule 4): a change to one of them
+## is made here too.
 func step(delta: float) -> void:
 	if actor == null:
 		_clear_requests()
 		return
 
-	var boosting := is_boosting()
+	var boosting := _boost_left > 0.0
 	var hazards_live := Hazards.count() > 0 or _drift.velocity != Vector2.ZERO
 	var desired: Vector2
 	if boosting:
@@ -238,7 +271,7 @@ func step(delta: float) -> void:
 
 	var v := desired
 	if not boosting:
-		var current := own_velocity()
+		var current := actor.velocity if _last_drift == Vector2.ZERO else actor.velocity - _last_drift
 		var rate := acceleration
 		if braking > 0.0 and desired.length() < current.length():
 			rate = braking
@@ -261,7 +294,7 @@ func step(delta: float) -> void:
 	var own_heading := v if d == Vector2.ZERO else v - d
 	var heading := (_face_point - actor.global_position) if _has_face_point else own_heading
 	if heading.length_squared() > 0.000001:
-		var target := heading.angle() - _sprite_forward_angle()
+		var target := heading.angle() - sprite_forward_angle_of(actor)
 		var current_rotation := actor.rotation
 		var next := target if turn_lerp <= 0.0 else lerp_angle(current_rotation, target, delta * turn_lerp)
 		if max_turn_rate > 0.0:
@@ -271,7 +304,15 @@ func step(delta: float) -> void:
 
 	if boosting:
 		_boost_left -= delta
-	_clear_requests()
+	if keeps_last_request:  # what `repeat_last_request()` re-applies on an idle-tier skip (Phase 14 t14)
+		_last_primary = _primary
+		_last_nudge = _nudge
+		_last_face_point = _face_point
+		_last_has_face_point = _has_face_point
+	# _clear_requests(), written out
+	_primary = Vector2.ZERO
+	_nudge = Vector2.ZERO
+	_has_face_point = false
 
 
 ## The avoidance stage (plan §2.4): `Steering.context_avoid()` over every hazard in reach. A line-of-sight
@@ -316,10 +357,6 @@ func _vel() -> Vector2:
 
 func _decel() -> float:
 	return braking if braking > 0.0 else acceleration
-
-
-func _sprite_forward_angle() -> float:
-	return sprite_forward_angle_of(actor)
 
 
 ## `node`'s `sprite_forward_angle`, read duck-typed; `PI / 2` (nose-down) when it has none. The one

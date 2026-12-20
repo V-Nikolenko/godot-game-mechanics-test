@@ -13,3 +13,4 @@ hazard_avoidance = 0.0
 hazard_margin = 0.0
 hazard_resistance = 0.0
 wreck_chance = 0.0
+threat_cost = 2

@@ -18,6 +18,8 @@
 ##                           ward's ProjectedShield is a 360° bubble. Ends at `escort_release_ratio` of health, a lost ward,
 ##                           `escort_safe_distance` from the player or `escort_max_seconds`; the ward's cooldown starts then.
 ##   IDLE       [SEARCH]     Open Space only (t15): a slow ring orbit of `idle_radius` round `patrol_anchor`; no ward, the dish folded.
+##                           Phase 14 t13: with `idle_profile` ESCORT it circles the best ward candidate instead (no claim; re-chosen
+##                           every `idle_host_period` s), and the ring only while there is none.
 ##   NOTICING   [SEARCH]     a beat (`notice_time`): it stops and faces the player, then SEEK_WARD.
 ##   RETURNING  [REPOSITION] `arrive` back at `patrol_anchor`, then IDLE. It has no protected phase, so nothing delays it (an
 ##                           escort in progress ends and its bubble is undone). Hub idle (epic §2.16): `AnchorIdle` runs ahead of
@@ -80,6 +82,11 @@ const BUBBLE_ARC_DEG := 360.0
 ## `idle_phase_offset` is drawn from ±this (rad).
 const MAX_IDLE_PHASE_OFFSET := 0.35
 
+## An `ALLY_DAMAGED` message switches the ward directly when its health fraction is at most this (Phase 14 t8).
+const DAMAGED_WARD_FRACTION := 0.75
+## The clock rule: a hold or cooldown is over at `>= limit - this`.
+const CLOCK_EPS := 1e-6
+
 ## Set by `support_ship.gd` before the first tick. A fresh default keeps a bare brain steppable.
 var config: SupportShipConfig = SupportShipConfig.new()
 ## Built on the first tick. Null before it. Inactive (never expires) outside Assault.
@@ -136,6 +143,16 @@ var _escort_ready_at: Dictionary = {}
 ## Instance id of the ward being escorted (0 when none): the escort's side effects (the bubble, the cooldown) are undone
 ## exactly once, by `_end_escort_effects()`.
 var _escort_ward_id: int = 0
+## True from a damage-switch (`_read_comms()`) until one repair lands on that ward, `config.damaged_ward_hold` passes, or the ward is
+## lost or stops being a candidate: `_update_selection()` is skipped meanwhile.
+var _damage_hold: bool = false
+var _damage_hold_since: float = 0.0
+## `_clock` of the last damage-switch (any message type); the cooldown is `SquadComms.REACT_COOLDOWN`.
+var _damage_switch_at: float = -INF
+## Phase 14 t13 (plan §2.12): the ally the IDLE ESCORT circles (`best_candidate()`, never claimed), or null (the ring line), and the
+## time left until it is chosen again (0 = on the next IDLE tick).
+var _idle_escort_host: BaseEnemy = null
+var _idle_host_left: float = 0.0
 
 
 func tick(delta: float) -> void:
@@ -143,6 +160,7 @@ func tick(delta: float) -> void:
 		_start()
 	_phase_time += delta
 	_clock += delta
+	_read_comms()
 	if budget.update(delta) and not _expiry_seen:
 		_expiry_seen = true
 		if phase != Phase.DISENGAGE:
@@ -156,7 +174,7 @@ func tick(delta: float) -> void:
 		_tick_anchor_idle(delta)
 	if _is_calm():
 		match phase:
-			Phase.IDLE: _tick_idle()
+			Phase.IDLE: _tick_idle(delta)
 			Phase.NOTICING: _tick_noticing()
 			Phase.RETURNING: _tick_returning()
 		_tick_support(delta)
@@ -166,7 +184,9 @@ func tick(delta: float) -> void:
 		_set_ward(null)
 		if phase == Phase.ESCORT:
 			enter_phase(Phase.FOLLOW)  # the ward is lost: the escort is over, the retarget below picks the next one
-	if phase != Phase.ESCORT:  # an escort keeps its ward whatever scores higher
+	if _damage_hold and not _damage_hold_holds():
+		_damage_hold = false
+	if phase != Phase.ESCORT and not _damage_hold:  # an escort keeps its ward whatever scores higher; so does a damage-switch
 		_update_selection()
 
 	if has_ward():
@@ -194,6 +214,10 @@ func tick(delta: float) -> void:
 	_tick_support(delta)
 
 
+func comms_kind() -> StringName:
+	return &"support"
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
@@ -202,6 +226,9 @@ func enter_phase(p: Phase) -> void:
 		_end_escort_effects()
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		_idle_host_left = 0.0  # the idle escort host is chosen on IDLE entry (Phase 14 t13)
+		reset_idle_profile()
 	if p == Phase.DISENGAGE:
 		_enter_disengage()
 	elif p == Phase.IDLE or p == Phase.NOTICING or p == Phase.RETURNING:
@@ -231,7 +258,7 @@ func _start() -> void:
 	if not patrol_anchor.is_finite():
 		patrol_anchor = actor.global_position
 	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 		idle_phase_offset = rng.randf_range(-MAX_IDLE_PHASE_OFFSET, MAX_IDLE_PHASE_OFFSET)
 		enter_phase(Phase.IDLE)
 
@@ -262,7 +289,23 @@ func _is_calm() -> bool:
 	return phase == Phase.IDLE or phase == Phase.NOTICING or phase == Phase.RETURNING
 
 
-func _tick_idle() -> void:
+## Phase 14 t13 (plan §2.12): with `config.idle_profile` ESCORT, circles the best ward candidate at `idle_escort_radius` (chosen on
+## IDLE entry and every `idle_host_period` s; no claim is taken, so a working support is never refused a ward), and flies the ring
+## line while there is none. RING: the ring line.
+func _tick_idle(delta: float) -> void:
+	if config.idle_profile == IdleProfile.Kind.ESCORT:
+		_idle_host_left -= delta
+		if _idle_host_left <= 1e-6:
+			_idle_host_left = config.idle_host_period
+			_idle_escort_host = best_candidate()
+		if is_instance_valid(_idle_escort_host) and not _idle_escort_host.is_queued_for_deletion():
+			if idle_profile == null:
+				idle_profile = IdleProfile.new(IdleProfile.Kind.ESCORT, patrol_anchor, config.idle_radius, config.idle_speed,
+						config.max_speed, rng_seed)
+				idle_profile.escort_radius = config.idle_escort_radius
+			idle_profile.host = _idle_escort_host
+			idle_profile.tick(delta, mover, actor.global_position)
+			return
 	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
 
 
@@ -274,7 +317,58 @@ func _tick_noticing() -> void:
 
 
 func _tick_returning() -> void:
-	mover.arrive(patrol_anchor, config.max_speed)
+	return_home(anchor_idle, patrol_anchor, config.max_speed)
+
+
+# ── Squad reactions (Phase 14 t8) ───────────────────────────────────────────────────────────────
+
+## Drains the inbox once per tick, in every phase. `ALLY_DAMAGED` (health fraction at most `DAMAGED_WARD_FRACTION`) and `RETREAT` switch the
+## ward straight to a legal candidate sender, bypassing `min_ward_seconds` and `ward_switch_margin`, and hold it (`damaged_ward_hold`).
+## Acted on only in combat and outside ESCORT (SEEK_WARD / FOLLOW); read anywhere else (calm, ESCORT, DISENGAGE) it is consumed and
+## dropped, so a message posted earlier never fires at a later phase's entry. One switch per `REACT_COOLDOWN`, whichever type.
+func _read_comms() -> void:
+	if comms == null:
+		return
+	var damaged := inbox(SquadComms.Type.ALLY_DAMAGED)
+	var retreating := inbox(SquadComms.Type.RETREAT)
+	if phase != Phase.SEEK_WARD and phase != Phase.FOLLOW:
+		return
+	if _clock - _damage_switch_at < SquadComms.REACT_COOLDOWN - CLOCK_EPS:
+		return
+	for msg: SquadComms.Message in damaged:
+		if msg.value <= DAMAGED_WARD_FRACTION + CLOCK_EPS and _switch_to_sender(msg, SquadComms.Type.ALLY_DAMAGED):
+			return
+	for msg: SquadComms.Message in retreating:
+		if _switch_to_sender(msg, SquadComms.Type.RETREAT):
+			return
+
+
+## The direct switch: true when the message's sender was a legal, different ward and is now held.
+func _switch_to_sender(msg: SquadComms.Message, type: int) -> bool:
+	if not is_instance_valid(msg.sender):
+		return false
+	# A brain's own post names the brain (`EnemyBrain.post()`), the encounter's names the ship.
+	var node: Node = msg.sender
+	if node is EnemyBrain:
+		node = (node as EnemyBrain).actor
+	if not is_instance_valid(node):
+		return false
+	var sender := node as BaseEnemy
+	if sender == null or sender == ward or not is_candidate(sender):
+		return false
+	reacted(type)
+	_damage_switch_at = _clock
+	_set_ward(sender)
+	_damage_hold = config.damaged_ward_hold > 0.0
+	_damage_hold_since = _clock
+	return true
+
+
+## The hold is still on: the ward is a candidate and `damaged_ward_hold` has not passed. A repair ends it (`_tick_repair`).
+func _damage_hold_holds() -> bool:
+	if not has_ward() or not is_candidate(ward):
+		return false
+	return _clock - _damage_hold_since < config.damaged_ward_hold - CLOCK_EPS
 
 
 # ── The ward ────────────────────────────────────────────────────────────────────────────────────
@@ -404,6 +498,7 @@ func _set_ward(new_ward: BaseEnemy) -> void:
 	if old == new_ward and new_ward != null:
 		return
 	_end_escort_effects()
+	_damage_hold = false  # any change of ward ends the hold; `_switch_to_sender()` sets it after this call
 	if old != null:
 		if _ward_exit_cb.is_valid() and old.tree_exiting.is_connected(_ward_exit_cb):
 			old.tree_exiting.disconnect(_ward_exit_cb)
@@ -615,6 +710,7 @@ func _tick_repair(delta: float, line_clear: bool) -> void:
 	if gained <= 0:
 		return
 	repair_spent += gained
+	_damage_hold = false  # the damage-switched ward got its repair
 	_repair_flash_left = REPAIR_FLASH_SECONDS
 	repaired.emit(ward, gained)
 

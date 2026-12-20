@@ -18,6 +18,8 @@ extends Resource
 ## unkilled. Independent of `counts_toward_wave_clear` — a reinforcement squad, for example, is
 ## exempt from wave-clear bonuses but is meant to keep paying the escape penalty.
 @export var counts_as_escape: bool = true
+## The encounter director's difficulty weight for one live ship of this type (EncounterDirector difficulty budget). 0 = non-combatant (never budgeted).
+@export var threat_cost: int = 0
 
 @export_group("Hazards")
 ## How strongly this ship steers round hazards, 0..1. Copied onto its `EnemyMover` by `BaseEnemy._ready()`.

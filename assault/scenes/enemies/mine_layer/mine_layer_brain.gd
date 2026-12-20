@@ -164,9 +164,10 @@ func tick(delta: float) -> void:
 		_request_disengage()
 	if anchor_idle != null:
 		_tick_anchor_idle(delta, target)
+	_read_comms()
 	_tick_tail(delta, target)
 	match phase:
-		Phase.IDLE: _tick_idle()
+		Phase.IDLE: _tick_idle(delta)
 		Phase.NOTICING: _tick_noticing(target)
 		Phase.RETURNING: _tick_returning()
 		Phase.APPROACH: _tick_approach(delta, target)
@@ -177,12 +178,43 @@ func tick(delta: float) -> void:
 	_ease_hatch(delta)
 
 
+func comms_kind() -> StringName:
+	return &"mine_layer"
+
+
+## Drains the inbox once per tick, in every phase (Phase 14 t6, plan cmug256ua004pm52wdvir9jd0 §2.6). A `PLAYER_BOOSTING` read in
+## REPOSITION goes to APPROACH at once; read in APPROACH with a frozen FENCE plan (made for a standing player) and no run-in
+## started, it unfreezes the plan so the planner re-plans for the now-moving player (its own LEAD form, never a new one). Read in
+## any other phase, LAY included, it is consumed and dropped, so a boost posted in LAY never fires at REPOSITION's entry.
+func _read_comms() -> void:
+	var boosted := false
+	for _msg in inbox(SquadComms.Type.PLAYER_BOOSTING):
+		boosted = true
+	if not boosted or not react_ready(SquadComms.Type.PLAYER_BOOSTING):
+		return
+	match phase:
+		Phase.REPOSITION:
+			reacted(SquadComms.Type.PLAYER_BOOSTING)
+			enter_phase(Phase.APPROACH)
+		Phase.APPROACH:
+			if plan_frozen and pass_form == &"fence" and not run_in_active:
+				reacted(SquadComms.Type.PLAYER_BOOSTING)
+				plan_frozen = false
+				_frame_latched = false
+				pass_spread_fallback = false
+				_approach_time = 0.0
+				_freeze_time = -1.0
+				_near_time = -1.0
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
 		_setup()
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		reset_idle_profile()
 	if p != Phase.LAY:
 		_end_wake()
 	match p:
@@ -195,6 +227,7 @@ func enter_phase(p: Phase) -> void:
 		Phase.BREAK_OFF:
 			_set_light(StateLight.State.OFF)
 			_enter_break_off()
+			post(SquadComms.Type.REPOSITION, actor.global_position)
 		Phase.REPOSITION:
 			_set_light(StateLight.State.OFF)
 			_enter_reposition()
@@ -365,8 +398,9 @@ func _tick_anchor_idle(delta: float, target: TargetInfo) -> void:
 				enter_phase(Phase.RETURNING)
 
 
-func _tick_idle() -> void:
-	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
+func _tick_idle(delta: float) -> void:
+	if not tick_idle_profile(delta, config.idle_profile, IdleProfile.Burst.PERCH, patrol_anchor, config.idle_radius, config.idle_speed, config.max_speed):
+		mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
 
 
 func _tick_noticing(target: TargetInfo) -> void:
@@ -376,7 +410,7 @@ func _tick_noticing(target: TargetInfo) -> void:
 
 
 func _tick_returning() -> void:
-	mover.arrive(patrol_anchor, config.max_speed)
+	return_home(anchor_idle, patrol_anchor, config.max_speed)
 
 
 func _blink() -> void:
@@ -394,7 +428,7 @@ func _setup() -> void:
 	if not patrol_anchor.is_finite():
 		patrol_anchor = actor.global_position
 	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 		idle_phase_offset = rng.randf_range(-MAX_IDLE_PHASE_OFFSET, MAX_IDLE_PHASE_OFFSET)
 
 

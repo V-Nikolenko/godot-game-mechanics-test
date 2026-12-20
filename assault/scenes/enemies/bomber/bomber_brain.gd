@@ -129,6 +129,8 @@ var _drop_rect: Rect2 = Rect2()
 
 # APPROACH
 var _needs_choice: bool = true
+## The kind the next choice takes instead of the rule's (a boost reaction, `_read_comms()`); -1 = none. Consumed by the choice.
+var _forced_kind: int = -1
 var _side: float = 1.0
 var _mine_side: float = 1.0
 var _angled_dir: Vector2 = Vector2.DOWN
@@ -160,8 +162,9 @@ func tick(delta: float) -> void:
 		_request_disengage()
 	if anchor_idle != null:
 		_tick_anchor_idle(delta, target)
+	_read_comms()
 	match phase:
-		Phase.IDLE: _tick_idle()
+		Phase.IDLE: _tick_idle(delta)
 		Phase.NOTICING: _tick_noticing(target)
 		Phase.RETURNING: _tick_returning()
 		Phase.APPROACH: _tick_approach(delta, target)
@@ -171,12 +174,33 @@ func tick(delta: float) -> void:
 		Phase.DISENGAGE: _tick_disengage(delta)
 
 
+func comms_kind() -> StringName:
+	return &"bomber"
+
+
+## Drains the inbox once per tick, in every phase (Phase 14 t6, plan cmug256ua004pm52wdvir9jd0 §2.6). A `PLAYER_BOOSTING` read in
+## APPROACH, short of the capture stretch, forces a MINE re-choice on the next choice step, so `_replan()` lays the wall across the
+## predicted retreat route. Read in any other phase it is consumed and dropped (a RUN is never changed, and a boost posted in
+## ESCAPE never fires at APPROACH's entry).
+func _read_comms() -> void:
+	var boosted := false
+	for _msg in inbox(SquadComms.Type.PLAYER_BOOSTING):
+		boosted = true
+	if not boosted or phase != Phase.APPROACH or _capturing() or not react_ready(SquadComms.Type.PLAYER_BOOSTING):
+		return
+	reacted(SquadComms.Type.PLAYER_BOOSTING)
+	_needs_choice = true
+	_forced_kind = EnemyOrdnance.Kind.MINE
+
+
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
 	if not _started:
 		_start()
 	phase = p
 	_phase_time = 0.0
+	if p == Phase.IDLE:
+		reset_idle_profile()
 	match p:
 		Phase.APPROACH:
 			_set_light(StateLight.State.OFF)
@@ -261,7 +285,7 @@ func _start() -> void:
 	if not patrol_anchor.is_finite():
 		patrol_anchor = actor.global_position
 	if not budget.active and not start_engaged:
-		anchor_idle = AnchorIdle.new(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
+		anchor_idle = new_anchor_idle(patrol_anchor, config.perceive_radius, config.lose_radius, config.notice_time, config.idle_radius)
 		idle_phase_offset = rng.randf_range(-MAX_IDLE_PHASE_OFFSET, MAX_IDLE_PHASE_OFFSET)
 		enter_phase(Phase.IDLE)
 
@@ -306,8 +330,9 @@ func _tick_anchor_idle(delta: float, target: TargetInfo) -> void:
 				enter_phase(Phase.RETURNING)
 
 
-func _tick_idle() -> void:
-	mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
+func _tick_idle(delta: float) -> void:
+	if not tick_idle_profile(delta, config.idle_profile, IdleProfile.Burst.PERCH, patrol_anchor, config.idle_radius, config.idle_speed, config.max_speed):
+		mover.orbit(patrol_anchor, config.idle_radius, idle_phase_offset + config.idle_speed * _phase_time, config.max_speed)
 
 
 func _tick_noticing(target: TargetInfo) -> void:
@@ -317,7 +342,7 @@ func _tick_noticing(target: TargetInfo) -> void:
 
 
 func _tick_returning() -> void:
-	mover.arrive(patrol_anchor, config.max_speed)
+	return_home(anchor_idle, patrol_anchor, config.max_speed)
 
 
 func _blink() -> void:
@@ -330,6 +355,7 @@ func _blink() -> void:
 
 func _enter_approach() -> void:
 	_needs_choice = true
+	_forced_kind = -1
 	_approach_time = 0.0
 	_clear_path()
 
@@ -420,10 +446,15 @@ func _tick_approach(delta: float, target: TargetInfo) -> void:
 		mover.request_velocity(Vector2.ZERO)
 		return
 	if _needs_choice:
-		var kind := choose_kind(_v_bar.length(), actor.global_position.distance_to(target.position))
-		if rng.randf() < config.choice_jitter:
-			kind = _next_kind(kind)
-		_choose(target, kind)
+		if _forced_kind >= 0:
+			var forced := _forced_kind
+			_forced_kind = -1
+			_choose(target, forced)
+		else:
+			var kind := choose_kind(_v_bar.length(), actor.global_position.distance_to(target.position))
+			if rng.randf() < config.choice_jitter:
+				kind = _next_kind(kind)
+			_choose(target, kind)
 	_approach_time += delta
 	if _approach_time >= config.approach_cap:
 		# The line could not be reached: take the next kind in the cycle rather than chase the same one (F5).
@@ -696,6 +727,7 @@ func _clear_path() -> void:
 
 func _enter_run() -> void:
 	runs_started += 1
+	post(SquadComms.Type.BEGIN_ATTACK, line_start, line_dir)
 	drops_this_run = 0
 	_single_dropped = false
 	_next_mine = 0

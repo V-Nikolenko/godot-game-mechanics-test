@@ -85,3 +85,5 @@ extends ShipConfig
 @export var idle_radius: float = 140.0
 ## Open Space only: the patrol ring's angular speed (rad/s).
 @export var idle_speed: float = 0.6
+## A carrier's hangar child circles its carrier at this radius while idle, with dock legs (Phase 14 t13, px).
+@export var escort_radius: float = 220.0

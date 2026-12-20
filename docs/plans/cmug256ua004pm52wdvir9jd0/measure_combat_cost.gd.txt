@@ -1,0 +1,55 @@
+extends SceneTree
+# Combat cost sample: the player ship parked 350 px from the swarm anchor (0,1300) and the fighter anchor (-1500,0) in two runs;
+# after 150 frames, brain/mover usec per tick for the families that engaged.
+var hub: Node
+var frames := 0
+var enemies: Array = []
+var brain_us := {}
+var mover_us := {}
+var count := {}
+var states := {}
+const N := 240
+var spot := Vector2.ZERO
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	spot = Vector2(0, 950) if args.has("swarm") else Vector2(-1150, 0)
+	hub = (load("res://open_space/scenes/levels/sector_hub.tscn") as PackedScene).instantiate()
+	root.add_child(hub)
+func _physics_process(d: float) -> bool:
+	frames += 1
+	var ps := hub.get_node("PlayerShip") as CharacterBody2D
+	ps.global_position = spot
+	ps.velocity = Vector2.ZERO
+	if frames < 150:
+		return false
+	if frames == 150:
+		for e in hub.get_node("EnemyContainer").get_children():
+			if e is CharacterBody2D and e.get_node_or_null("Brain") != null:
+				var k: String = e.scene_file_path.get_file().get_basename()
+				if k == "swarm_drone" or k == "fighter":
+					enemies.append(e)
+					e.disable_mode = CollisionObject2D.DISABLE_MODE_KEEP_ACTIVE
+					e.process_mode = Node.PROCESS_MODE_DISABLED
+		return false
+	for e in enemies:
+		if not is_instance_valid(e):
+			continue
+		var b = e.get_node("Brain")
+		var k: String = e.scene_file_path.get_file().get_basename() + ":" + str(b.get("anchor_idle").lifecycle() if b.get("anchor_idle") != null else -1)
+		var m = null
+		for c in e.get_children():
+			if c is EnemyMover:
+				m = c
+		var t0 := Time.get_ticks_usec()
+		b.tick(d)
+		var t1 := Time.get_ticks_usec()
+		m.step(d)
+		var t2 := Time.get_ticks_usec()
+		brain_us[k] = brain_us.get(k, 0) + (t1 - t0)
+		mover_us[k] = mover_us.get(k, 0) + (t2 - t1)
+		count[k] = count.get(k, 0) + 1
+	if frames == 150 + N:
+		for k in count:
+			print("%-26s brain %6.1f us  mover %6.1f us  (%d samples)" % [k, float(brain_us[k]) / count[k], float(mover_us[k]) / count[k], count[k]])
+		quit()
+	return false

@@ -96,6 +96,11 @@ extends ShipConfig
 ## The patrol ring's radius round `patrol_anchor` (px) and its angular speed (rad/s).
 @export var idle_radius: float = 150.0
 @export var idle_speed: float = 0.5
+## Idle motion (Phase 14 t13): the `IdleProfile.Kind` a squad LEAD or a solo flies while patrolling (the squad's other members fly
+## FORMATION on the LEAD); RING is the brain's own ring line. The shipped .tres sets LOOP.
+@export var idle_profile: int = IdleProfile.Kind.RING
+## A carrier's hangar child circles its carrier at this radius while idle, with dock legs (Phase 14 t13, px).
+@export var escort_radius: float = 220.0
 
 @export_group("Cover")
 ## Phase 6 t14 (task plan docs/plans/cmvg30aba0087qs2xwv86aq35/3-plan.md): a solo fighter or a squad LEAD

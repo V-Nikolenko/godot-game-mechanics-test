@@ -932,3 +932,165 @@ func test_the_handover_from_noticing_to_combat_never_snaps() -> void:
 			left_noticing = true
 			break
 	assert_true(left_noticing, "sanity: leaves NOTICING within the window")
+
+
+# ── Phase 14 t5: the Razor strikes from behind a player who turned back ──────────────────────────────────────────────
+# (docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.5). Open Space only. The channel state a boost leaves behind
+# (`boost_direction`, `boost_ended_at`) is written here by hand, as `Encounter` does; the drone reads the channel, never the
+# inbox, and the player's VELOCITY (a pure input here, the player never moves), never its facing.
+
+const _T14 := SquadComms.Type
+const _EIGHT_SEEDS := [1, 2, 3, 4, 5, 6, 7, 8]
+const _TURNED_BACK := Vector2(-300.0, 0.0)  ## against a boost along +x; the rear sector is therefore centred on +x
+
+
+## The first attack of a drone that starts on the ring at a bearing drawn from [param rng_seed], the player moving with
+## [param velocity]. [param with_channel] false = the control (`comms` null). Returns {started, ticks, stop, offset_deg, in_window}.
+func _p14_first_attack(rng_seed: int, with_channel: bool, velocity: Vector2) -> Dictionary:
+	var h := _harness("open_space")
+	h.player.velocity = velocity
+	var drone := _orbiter(h, rng_seed, float(rng_seed) * 0.9)
+	var brain := _brain(drone)
+	var ch: SquadComms = null
+	if with_channel:
+		ch = SquadComms.new()
+		ch.boost_direction = Vector2.RIGHT
+		ch.boost_ended_at = ch.time
+		brain.comms = ch
+	brain.force_next_choice(&"real")
+	var out := {"started": false, "ticks": 0, "stop": Vector2.ZERO, "offset_deg": 0.0, "in_window": false}
+	for i in 600:
+		_tick(drone)
+		if ch != null:
+			ch.flush(DT)
+		if brain.phase == P.WINDUP:
+			out["started"] = true
+			out["ticks"] = i + 1
+			out["stop"] = brain._hold_at
+			# Compared with the player's rear (the opposite of its velocity).
+			out["offset_deg"] = rad_to_deg(absf((-velocity).angle_to(brain._hold_at - MID)))
+			out["in_window"] = ch != null and ch.time - ch.boost_ended_at < RazorDroneBrain.RAZOR_BLIND_WINDOW
+			break
+	h.root.free()
+	return out
+
+
+func test_a_turned_back_player_is_struck_from_the_rear_sector_on_eight_seeds() -> void:
+	var outside_in_control := 0
+	for s in _EIGHT_SEEDS:
+		var got := _p14_first_attack(s, true, _TURNED_BACK)
+		assert_true(got["started"], "seed %d: it attacks" % s)
+		assert_true(got["in_window"], "seed %d: inside the 4 s window" % s)
+		assert_lte(got["offset_deg"], RazorDroneBrain.REAR_SECTOR_DEG + 0.01, "seed %d: the stop point is inside +-60 deg of the player's rear" % s)
+		var control := _p14_first_attack(s, false, _TURNED_BACK)
+		assert_true(control["started"], "seed %d control: it attacks" % s)
+		if control["offset_deg"] > RazorDroneBrain.REAR_SECTOR_DEG:
+			outside_in_control += 1
+	assert_gt(outside_in_control, 0, "control: without the channel at least one of the eight starts outside the sector")
+
+
+func test_no_reaction_when_the_player_did_not_turn_back() -> void:
+	for s in _EIGHT_SEEDS:
+		var control := _p14_first_attack(s, false, Vector2(300.0, 0.0))
+		var got := _p14_first_attack(s, true, Vector2(300.0, 0.0))
+		assert_eq(got["ticks"], control["ticks"], "seed %d: still going the boost's way, the attack starts exactly when the control's does" % s)
+		assert_eq(got["stop"], control["stop"])
+
+
+func test_a_slow_player_is_not_a_turn_back() -> void:
+	for s in [2, 5]:
+		var control := _p14_first_attack(s, false, Vector2(-30.0, 0.0))
+		var got := _p14_first_attack(s, true, Vector2(-30.0, 0.0))
+		assert_eq(got["ticks"], control["ticks"], "seed %d: under 60 px/s there is no direction to read" % s)
+
+
+## The boundary, called directly so the stop point stays put: the drone on the player's front side waits at 3.99 s and
+## starts at 4.0 s; on the rear side it starts at once.
+func test_the_rear_sector_wait_ends_with_the_window_at_four_seconds() -> void:
+	var h := _harness("open_space")
+	h.player.velocity = _TURNED_BACK
+	var drone := _spawn(h, MID + Vector2(-CONFIG.orbit_radius + 1.0, 0.0))  # in front of the turned-back player
+	var brain := _brain(drone)
+	_tick(drone)
+	var ch := SquadComms.new()
+	ch.boost_direction = Vector2.RIGHT
+	ch.boost_ended_at = 0.0
+	brain.comms = ch
+	var target := TargetInfo.player(get_tree())
+	brain._pending = &"real"
+	ch.flush(3.99)
+	assert_false(brain._try_start_attack(target), "3.99 s: the stop point is in front, it waits")
+	assert_eq(brain._pending, &"real", "and the attack stays pending")
+	ch.flush(0.01)
+	assert_true(brain._try_start_attack(target), "4.0 s: the window is over, today's rule")
+	assert_eq(brain.phase, P.WINDUP)
+	h.root.free()
+
+
+func test_a_drone_already_on_the_rear_side_starts_at_once_and_a_boost_still_running_does_not_wait() -> void:
+	var h := _harness("open_space")
+	h.player.velocity = _TURNED_BACK
+	var drone := _spawn(h, MID + Vector2(CONFIG.orbit_radius - 1.0, 0.0))  # behind the player
+	var brain := _brain(drone)
+	_tick(drone)
+	var ch := SquadComms.new()
+	ch.boost_direction = Vector2.RIGHT
+	ch.boost_ended_at = 0.0
+	brain.comms = ch
+	brain._pending = &"real"
+	assert_true(brain._try_start_attack(TargetInfo.player(get_tree())), "on the rear side: no wait")
+	h.root.free()
+	# A boost that has not ended is no turn-back.
+	var h2 := _harness("open_space")
+	h2.player.velocity = _TURNED_BACK
+	var drone2 := _spawn(h2, MID + Vector2(-CONFIG.orbit_radius + 1.0, 0.0))
+	var brain2 := _brain(drone2)
+	_tick(drone2)
+	var ch2 := SquadComms.new()
+	ch2.boost_direction = Vector2.RIGHT
+	ch2.boost_ended_at = 0.0
+	ch2.player_boosting = true
+	brain2.comms = ch2
+	brain2._pending = &"real"
+	assert_true(brain2._try_start_attack(TargetInfo.player(get_tree())), "boosting again: today's rule")
+	h2.root.free()
+
+
+func test_the_wait_never_changes_a_windup_in_progress() -> void:
+	var h := _harness("open_space")
+	h.player.velocity = _TURNED_BACK
+	var drone := _spawn(h, MID + Vector2(-CONFIG.orbit_radius + 1.0, 0.0))
+	var brain := _brain(drone)
+	var ch := SquadComms.new()
+	ch.boost_direction = Vector2.RIGHT
+	ch.boost_ended_at = 0.0
+	brain.comms = ch
+	_tick(drone)
+	brain.enter_phase(P.WINDUP)
+	for _i in 10:
+		_tick(drone)
+		ch.flush(DT)
+	assert_eq(brain.phase, P.WINDUP, "a committed WINDUP runs on")
+	h.root.free()
+
+
+## Differential: with no other member a quiet channel changes nothing the drone does.
+func test_a_quiet_channel_leaves_the_razor_bit_identical() -> void:
+	var traces: Array[int] = []
+	for with_channel in [false, true]:
+		var h := _harness("open_space")
+		var drone := _orbiter(h, 7, 1.3)
+		var brain := _brain(drone)
+		var ch: SquadComms = null
+		if with_channel:
+			ch = SquadComms.new()
+			brain.comms = ch
+		var trace := PackedStringArray()
+		for _i in 900:
+			_tick(drone)
+			if ch != null:
+				ch.flush(DT)
+			trace.append("%d %s" % [brain.phase, drone.global_position])
+		traces.append("\n".join(trace).hash())
+		h.root.free()
+	assert_eq(traces[0], traces[1])

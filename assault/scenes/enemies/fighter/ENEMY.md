@@ -127,6 +127,9 @@ is a solo fighter (every rule below is gated on two or more members). Gated by `
   a mate's run within that time, and a parallel same-way run trails by `flank_stagger × max_speed`. A holding member
   slides off a moving mate's planned track (`predicted_position(t)`); a member on a lead-in slows along its own track,
   and slides aside when no speed keeps clear of a mate on a pass. RUN_IN, EXTEND, TURN and DISENGAGE never give way. `FighterBrain.predicted_track(times, scale)` is the batch form of `predicted_position` the give-way samples with (value for value the same).
+  The mates it gives way to (`_mates()`) are kept between ticks and re-scanned only when `FighterBrain.roster_epoch` moves (a brain
+  entering the tree, any write of `Fighter.squad`, `Fighter._ready()` joining `enemies`); anything else that could add a mate bumps it
+  too, and the kept list is read, never written (Phase 14 t1, `DECISIONS.md`).
   Measured 0 overlaps over a full cycle on 168 V3/W5 layouts; **after a member dies** the recomputed roles can still
   bring two fighters together (not asserted; see the task plan's §Risks).
 - **Assault budget.** Holds are bounded by the `EngagementBudget`: a member never starts a run that would not reach its
@@ -311,3 +314,35 @@ LEAD's window and clears the path.
 IDLE, NOTICING and RETURNING never interrupt a telegraph or burst: the phase change is retried every tick until
 `is_bursting()` is false. Assault skips idle. `start_engaged` is a test seam that every combat test sets; real spawns
 never do. `idle_phase_offset` is drawn from `rng` only when idle starts, so a seeded combat sequence is unchanged.
+
+## Encounter lifecycle (Phase 13)
+
+In the Open Space hub this ship is a member of an `Encounter` (`open_space/systems/encounters/`), and its brain builds its idle through `EnemyBrain.new_anchor_idle()`. When the director gives the brain an `EncounterTether` it gains, on top of the hub idle above: a 2.0 s **track grace** after losing the player (it keeps chasing), a 5.0 s **search** at the last-seen point (cut short by the player re-entering `perceive_radius`: REENGAGE, a notice of `notice_time` x 0.5), a **leash** round the encounter anchor (past it the ship is LEASHED, goes home and ignores re-notice until it arrives; the group is ordered home on the tick a member enters LEASHED, and a hit re-engages members inside 0.75 x leash) and a **regroup slot**: RETURNING goes through `EnemyBrain.return_home()` -> `mover.regroup()`, so a squad spreads on a ring round its post instead of stacking. It is never despawned by the camera; only a dynamic encounter's cleanup frees it. With `tether == null` (Assault, any test that builds the brain alone) it behaves exactly as before. Gates: `tests/integration/test_encounter_lifecycle_brains.gd`, `test_encounter.gd`. Nothing here was play-tested.
+
+## Squad reactions (Phase 14 t4, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.4)
+
+Open Space only: the fighter answers its encounter's `SquadComms` channel; with `comms == null` (Assault, a scene-placed fighter) every line below is skipped
+and the brain is bit-identical. **One reaction slot** (`_reaction_kind` / `_reaction_side` / `_reaction_lead` / `_reaction_sigma` / `_reaction_hold_until`,
+written only by `_read_comms()`, which runs at the start of every brain tick) is consulted in `_kind_for()` (after `forced_pass_kind`, before the squad role)
+and `_derive_pass()` (as `_lead`, unclamped, and the FRONTAL σ). A message is stored only when read in a combat phase (APPROACH, RUN_IN, EXTEND, TURN,
+REPOSITION, COVER); in DISENGAGE, IDLE, NOTICING or RETURNING it is consumed and dropped.
+
+| Message | Reaction |
+|---|---|
+| `TARGET_MARKED` (in range 1800 px, `react_ready`) | `claim()`: a FLANK its role side (required), a LEAD with one flank the side opposite its mate (required), a LEAD with both flanks never, a solo (or a LEAD with no flank) the side of the mark line it is on (preferred). Granted: the flank on that side + `REACTION_LEAD`; a solo flies the **outer lane** (`pass_offset + 2 x flank_lane_gap`). A marker's `REPOSITION` refreshes the mark once. |
+| `PLAYER_BOOSTING` | `_reaction_lead = REACTION_LEAD` 1.2 s (unclamped: every comms-off latch sits at `LEAD_MAX` 0.8); a LEAD with exactly one flank also takes the flank opposite its mate (pincer). |
+| `BEGIN_ATTACK` bomber | a solo: the far-side flank on the outer lane; a squad LEAD: σ on the far side; flanks unchanged. |
+| `BEGIN_ATTACK` corvette | the next RUN_IN entry waits until message + `CORVETTE_FOLLOW_DELAY` 1.0 s (a breach ignores it), and that pass leads by `REACTION_LEAD`. |
+
+Merging is field by field with precedence granted mark > corvette > bomber > boost. The slot is **spent at the RUN_IN latch it shaped** (`reactions_flown`,
+`reaction_flown_kind`, `reaction_flown_lead`), never by `_begin_breach_pass()` (probe `latch_was_breach`) nor by a solo loiter's run that began with the slot
+unused (`latch_skipped_slot`). A solo's loiter **freezes** the slot if it shaped S on arrival (nothing lands, no claim, a claim granted inside is `CLAIM_NONE`, the bound
+waits) and ignores it otherwise. Cleared by: DISENGAGE, an `AnchorIdle` lifecycle IDLE / RETURNING / LEASHED (a SEARCHING interlude keeps it), a role change that
+makes the kind illegal (the lead is kept), and the safety bound `REACTION_HOLD` 24.0 s after the last landed write (test seam `reaction_hold`). Side rule: a FLANK /
+REAR never changes kind or side; a LEAD only into the flank opposite its one live mate. Gate `tests/integration/test_fighter_reactions.gd` (rows 1-19, both the
+comms-on run and its comms-null control), helper `tests/helpers/fighter_reaction_pair.gd` (a director-spawned pair on the §42 player script).
+
+## Idle profile (Phase 14 t13, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12 / §2.13)
+
+The shipped `fighter_config.tres` sets `idle_profile` **LOOP**. In IDLE (Open Space only) `EnemyBrain.tick_idle_squad()` flies it: the squad's LEAD, a member alone in its squad and a fighter with no squad fly the lopsided LOOP round `patrol_anchor` (within `idle_radius` + 30 px); every other member flies **FORMATION** on the LEAD (70 px back and 90 px aside per rank, the slot frame turning at most 2 x `idle_speed` rad/s), measured within 28 px of its slot while the lead loops. A new LEAD rebuilds the profile (from `rng_seed`; the brain `rng` never moves). `RING` keeps the shared ring line (`_idle_ring_angle()`).
+**A Carrier's hangar child** (the director's `_adopt()` sets `idle_host` to the carrier) follows the carrier at the top of its tick (`follow_idle_host()`: `patrol_anchor` and `anchor_idle.anchor` move with it, so RETURNING goes to the carrier) and idles on **ESCORT**: a ring of `escort_radius` 220 round the carrier, slot = its squad's `member_index()`, with a dock leg every 3-5 laps into a live hangar's `Mouth` (one child per carrier at a time; it holds 2-4 s, backs out 120 px and rejoins; nothing is freed and no launch count or cap changes). Once the carrier is gone it circles its last position. Leaving IDLE (`enter_phase` of any other phase) ends a dock leg and releases the claim. The profile is ticked only from `_tick_idle()`. Gate `tests/integration/test_idle_escort.gd`. Nothing in it was play-tested.

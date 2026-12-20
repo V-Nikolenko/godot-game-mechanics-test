@@ -1737,6 +1737,9 @@ func test_idle_stays_on_its_ring_and_picks_no_ward() -> void:
 	var anchor := Vector2(500.0, -400.0)
 	_candidate(h, anchor + Vector2(60.0, 0.0), 80)  # a candidate right beside it: patrolling ignores it
 	var ship := _cold(h, anchor + Vector2(20.0, 0.0), FAR_AWAY, anchor)
+	# Phase 14 t13: this row pins the exact ring, so the idle profile is off (RING) on the private config copy; the shipped ESCORT round
+	# that candidate (and still no ward) is gated by `test_idle_escort.gd`.
+	_brain(ship).config.idle_profile = IdleProfile.Kind.RING
 	var worst := 0.0
 	for _i in int(20.0 / DT):
 		_tick(ship, DT)
@@ -1906,3 +1909,296 @@ func test_a_level1_support_with_a_2_5_s_budget_never_shields_in_it() -> void:
 	assert_true(seen.has("expired"), "sanity: its budget ran out inside the run")
 	assert_false(seen.has("supporting_at"), "no shield on a ward with budget left")
 	assert_eq(SHIPPED.engage_seconds, 9.0, "the shipped config is untouched")
+
+
+# ══ Phase 14 t8: the support answers ALLY_DAMAGED / RETREAT (plan cmug256ua004pm52wdvir9jd0 §2.8) ═════════════════════════════════════════════
+## Real strike-group ships (a Bomber ward, a Fighter), the shipped support config, Open Space, hand-ticked at 1/60. Player at the origin.
+## The ward is switched DIRECTLY (bypassing `min_ward_seconds` and the 1.3x margin) and then HELD until one repair lands or `damaged_ward_hold`.
+
+const COMMS_SEED := 0x5EED
+## Row geometry: the fighter holds 300 px from the player; the hold row's support starts 600 px from it (> `beam_range` 380).
+const FIGHTER_AT := Vector2(0.0, 300.0)
+const HOLD_BOMBER_AT := Vector2(600.0, 0.0)
+const HOLD_SUPPORT_AT := Vector2(600.0, 300.0)
+const FAR_BOMBER_AT := Vector2(800.0, 0.0)
+const NEAR_SUPPORT_AT := Vector2(400.0, 150.0)
+
+
+## [param props] are written on the support's private config before its first tick. Returns the world as a Dictionary.
+func _strike_world(with_channel: bool, support_at: Vector2, bomber_at: Vector2, props: Dictionary = {}) -> Dictionary:
+	var harness = _harness("open_space")
+	harness.player.global_position = Vector2.ZERO
+	var fighter := _real(harness, FIGHTER_SCENE, FIGHTER_AT)
+	var bomber := _real(harness, BOMBER_SCENE, bomber_at)
+	var ship := _spawn(harness, support_at)
+	var brain := _brain(ship)
+	brain.rng.seed = COMMS_SEED
+	for key in props:
+		brain.config.set(key, props[key])
+	var ch := SquadComms.new() if with_channel else null
+	brain.comms = ch
+	var repairs: Array = []
+	brain.repaired.connect(func(w: Node, _n: int) -> void: repairs.append(w))
+	return {"harness": harness, "fighter": fighter, "bomber": bomber, "ship": ship, "brain": brain, "ch": ch, "repairs": repairs,
+			"ticks": 0}
+
+
+## One support tick, then the channel's flush (the `Encounter.tick()` order).
+func _step(w: Dictionary, n: int = 1) -> void:
+	for _i in n:
+		_tick(w["ship"], DT)
+		w["ticks"] += 1
+		if w["ch"] != null:
+			(w["ch"] as SquadComms).flush(DT)
+
+
+## [param ally] is hit down to [param fraction] of its health and posts the `ALLY_DAMAGED` the encounter would; flushed, so the very next tick reads it.
+func _wound(w: Dictionary, ally: BaseEnemy, fraction: float, type: int = SquadComms.Type.ALLY_DAMAGED) -> void:
+	ally.health.current_health = roundi(float(ally.health.max_health) * fraction)
+	if w["ch"] != null:
+		var ch: SquadComms = w["ch"]
+		ch.post(type, ally, &"fighter", ally.global_position, Vector2.ZERO, float(ally.health.current_health) / float(ally.health.max_health))
+		ch.flush(DT)
+
+
+func test_the_damaged_ward_hold_is_authored() -> void:
+	assert_eq(SHIPPED.damaged_ward_hold, 5.0)
+
+
+func test_ally_damaged_switches_the_ward_to_a_60_percent_fighter_the_tick_after_where_the_margin_never_would() -> void:
+	var w := _strike_world(true, NEAR_SUPPORT_AT, FAR_BOMBER_AT)
+	var brain: SupportShipBrain = w["brain"]
+	var fighter: BaseEnemy = w["fighter"]
+	var bomber: BaseEnemy = w["bomber"]
+	_step(w, 20)
+	assert_eq(brain.ward, bomber, "sanity: the bomber (80) is the first ward")
+	_wound(w, fighter, 0.6)
+	assert_lt(brain.threat_score(fighter), SHIPPED.ward_switch_margin * brain.threat_score(bomber), "the margin test would never pick the 60 % fighter")
+	assert_lt(brain.ward_held_for, SHIPPED.min_ward_seconds, "and the bomber has not been held min_ward_seconds either: the switch is the direct one")
+	_step(w)
+	assert_eq(brain.ward, fighter, "the tick after ALLY_DAMAGED the fighter is the ward")
+	assert_eq((w["ch"] as SquadComms).reactions(SquadComms.Type.ALLY_DAMAGED), 1)
+	# It repairs it.
+	_step(w, 300)
+	assert_false((w["repairs"] as Array).is_empty(), "a repair pulse landed")
+	assert_eq((w["repairs"] as Array)[0], fighter, "on the fighter")
+	assert_gt(fighter.health.current_health, roundi(float(fighter.health.max_health) * 0.6), "which gained HP")
+
+
+func test_comms_null_control_keeps_the_bomber_for_three_seconds() -> void:
+	var w := _strike_world(false, NEAR_SUPPORT_AT, FAR_BOMBER_AT)
+	var brain: SupportShipBrain = w["brain"]
+	_step(w, 20)
+	_wound(w, w["fighter"], 0.6)
+	for _i in 200:
+		_step(w)
+		assert_eq(brain.ward, w["bomber"], "without a channel the bomber stays (tick %d)" % w["ticks"])
+		if brain.ward != w["bomber"]:
+			break
+
+
+func _hold_run(props: Dictionary, wound_tick: int, seconds: float) -> Dictionary:
+	var w := _strike_world(true, HOLD_SUPPORT_AT, HOLD_BOMBER_AT, props)
+	var brain: SupportShipBrain = w["brain"]
+	_step(w, wound_tick)
+	assert_eq(brain.ward, w["bomber"], "sanity: the bomber is the first ward")
+	_wound(w, w["fighter"], 0.6)
+	_step(w)
+	w["switch_tick"] = w["ticks"]
+	w["wards"] = []  # the ward after each tick from the switch
+	w["first_repair_tick"] = -1
+	for _i in roundi(seconds / DT):
+		_step(w)
+		(w["wards"] as Array).append(brain.ward)
+		if w["first_repair_tick"] < 0 and not (w["repairs"] as Array).is_empty():
+			w["first_repair_tick"] = w["ticks"]
+	return w
+
+
+func test_the_hold_keeps_the_fighter_until_its_first_repair_where_no_hold_goes_back_to_the_bomber() -> void:
+	var held := _hold_run({}, 10, 6.0)
+	var control := _hold_run({&"damaged_ward_hold": 0.0}, 10, 3.0)
+	var fighter: BaseEnemy = held["fighter"]
+	var bomber: BaseEnemy = held["bomber"]
+	assert_eq((held["brain"] as SupportShipBrain).wards_selected >= 2, true, "sanity: it switched")
+	var first: int = held["first_repair_tick"]
+	assert_gt(first, 0, "a repair landed on the fighter")
+	assert_eq((held["repairs"] as Array)[0], fighter)
+	var since: float = float(first - int(held["switch_tick"])) * DT
+	assert_gt(since, 2.2, "the first repair cannot land before 2.2 s (%.2f s after the switch)" % since)
+	assert_lt(since, 5.0, "and lands before the hold's own 5.0 s (%.2f s)" % since)
+	var wards: Array = held["wards"]
+	for i in (first - int(held["switch_tick"]) - 1):
+		assert_eq(wards[i], fighter, "held: the fighter is the ward on every tick from the switch until the repair (tick %d)" % i)
+		if wards[i] != fighter:
+			break
+	var at_2_2 := roundi(2.2 / DT) - 1
+	assert_eq(wards[at_2_2], fighter, "held: still the fighter at 2.2 s")
+	assert_eq((control["wards"] as Array)[at_2_2], control["bomber"], "control (damaged_ward_hold 0): back on the bomber by 2.2 s")
+	var back := -1
+	for i in (control["wards"] as Array).size():
+		if (control["wards"] as Array)[i] == control["bomber"]:
+			back = i
+			break
+	assert_between(float(back + 1) * DT, 2.0, 2.2, "the control returns once min_ward_seconds is spent (about 2.03 s)")
+	# Once the repair has landed the normal selection resumes: the bomber wins back.
+	var after: int = first - int(held["switch_tick"]) + 2
+	assert_eq(wards[after], bomber, "after the repair the normal rules apply and the bomber is the ward again")
+
+
+func test_without_a_repair_the_hold_ends_at_five_seconds() -> void:
+	var w := _hold_run({&"repair_budget": 0}, 10, 5.5)
+	var wards: Array = w["wards"]
+	assert_true((w["repairs"] as Array).is_empty(), "sanity: nothing was repaired")
+	assert_eq(wards[297], w["fighter"], "4.97 s after the switch: still the fighter")
+	assert_eq(wards[298], w["fighter"], "4.98 s")
+	assert_eq(wards[299], w["bomber"], "5.0 s (the 300th tick after the switch): the hold is over and the bomber (score 40 vs 23) is the ward")
+
+
+func test_the_fighter_dying_ends_the_hold_at_once() -> void:
+	var w := _hold_run({}, 10, 0.5)
+	var brain: SupportShipBrain = w["brain"]
+	assert_eq(brain.ward, w["fighter"], "sanity: held")
+	assert_true(brain._damage_hold)
+	w["fighter"].health.current_health = 0
+	_step(w)
+	assert_eq(brain.ward, w["bomber"], "the next tick the support is back on the bomber")
+	assert_false(brain._damage_hold, "and the hold is over")
+	w["fighter"].free()
+	_step(w, 5)
+	assert_eq(brain.ward, w["bomber"])
+
+
+func test_the_boundary_is_0_75_not_0_76() -> void:
+	for pair in [[0.75, true], [0.76, false]]:
+		var w := _strike_world(true, NEAR_SUPPORT_AT, FAR_BOMBER_AT)
+		_step(w, 20)
+		var fighter: BaseEnemy = w["fighter"]
+		fighter.health.current_health = roundi(float(fighter.health.max_health) * float(pair[0]))
+		(w["ch"] as SquadComms).post(SquadComms.Type.ALLY_DAMAGED, fighter, &"fighter", fighter.global_position, Vector2.ZERO, float(pair[0]))
+		(w["ch"] as SquadComms).flush(DT)
+		_step(w, 3)
+		assert_eq((w["brain"] as SupportShipBrain).ward == fighter, pair[1], "value %s" % pair[0])
+
+
+## A real Heavy Gunship (a legal ward) at [param at], its brain handed the channel. Its own EMERGENCY entry posts the RETREAT: `EnemyBrain.post()` names the
+## BRAIN as the sender, not the ship, which is what the support's switch has to resolve.
+func _gunship_world(with_channel: bool, at: Vector2) -> Dictionary:
+	var w := _strike_world(true, NEAR_SUPPORT_AT, FAR_BOMBER_AT)
+	var gunship := _real(w["harness"], HEAVY_GUNSHIP_SCENE, at)
+	gunship.score_value = 30  # a gunship (300) would out-score the bomber on its own: the row is about the direct switch, not the margin
+	var gbrain := gunship.get_node("Brain") as EnemyBrain
+	gbrain.comms = (w["ch"] as SquadComms) if with_channel else null
+	w["gunship"] = gunship
+	w["gbrain"] = gbrain
+	return w
+
+
+func test_retreat_switches_the_ward_too_and_holds_it() -> void:
+	var w := _gunship_world(true, Vector2(0.0, 400.0))
+	var brain: SupportShipBrain = w["brain"]
+	var gunship: BaseEnemy = w["gunship"]
+	_step(w, 20)
+	assert_eq(brain.ward, w["bomber"], "sanity: the bomber is the first ward")
+	assert_true(brain.is_candidate(gunship), "sanity: a Heavy Gunship is a legal candidate")
+	(w["gbrain"] as HeavyGunshipBrain).enter_phase(HeavyGunshipBrain.Phase.EMERGENCY)
+	(w["ch"] as SquadComms).flush(DT)
+	var posted := (w["ch"] as SquadComms).unread(SquadComms.Type.RETREAT, 0, 0)
+	assert_eq(posted.size(), 1, "sanity: the gunship's EMERGENCY entry posted one RETREAT")
+	assert_eq((posted[0] as SquadComms.Message).sender, w["gbrain"], "and its sender is the brain, the way every real poster names itself")
+	_step(w)
+	assert_eq(brain.ward, gunship, "a RETREAT from a legal candidate covers its retreat")
+	assert_true(brain._damage_hold)
+	assert_eq((w["ch"] as SquadComms).reactions(SquadComms.Type.RETREAT), 1)
+
+
+func test_retreat_control_without_a_channel_the_gunship_posts_nothing_and_the_bomber_stays() -> void:
+	var w := _gunship_world(false, Vector2(0.0, 400.0))
+	var brain: SupportShipBrain = w["brain"]
+	_step(w, 20)
+	(w["gbrain"] as HeavyGunshipBrain).enter_phase(HeavyGunshipBrain.Phase.EMERGENCY)
+	_step(w, 30)
+	assert_eq(brain.ward, w["bomber"], "no channel, no RETREAT: the bomber stays")
+	assert_false(brain._damage_hold)
+
+
+func test_a_retreat_from_a_plain_node_switches_nothing() -> void:
+	var w := _gunship_world(true, Vector2(0.0, 400.0))
+	var brain: SupportShipBrain = w["brain"]
+	_step(w, 20)
+	var stray := Node.new()
+	(w["harness"].root as Node).add_child(stray)
+	(w["ch"] as SquadComms).post(SquadComms.Type.RETREAT, stray, &"gunship", Vector2.ZERO)
+	(w["ch"] as SquadComms).flush(DT)
+	_step(w, 5)
+	assert_eq(brain.ward, w["bomber"], "a sender that is neither a ship nor a brain is ignored")
+
+
+func test_no_switch_to_a_claimed_or_out_of_range_sender() -> void:
+	var claimed := _strike_world(true, NEAR_SUPPORT_AT, FAR_BOMBER_AT)
+	var other := Node.new()
+	(claimed["harness"].root as Node).add_child(other)
+	_step(claimed, 20)
+	claimed["fighter"].set_meta(SupportShipBrain.CLAIM_META, other.get_instance_id())
+	_wound(claimed, claimed["fighter"], 0.6)
+	_step(claimed, 30)
+	assert_eq((claimed["brain"] as SupportShipBrain).ward, claimed["bomber"], "a ward another support claimed is no candidate")
+	var far := _strike_world(true, NEAR_SUPPORT_AT, FAR_BOMBER_AT)
+	_step(far, 20)
+	far["fighter"].global_position = NEAR_SUPPORT_AT + Vector2(SHIPPED.ward_search_radius + 50.0, 0.0)
+	_wound(far, far["fighter"], 0.6)
+	_step(far, 30)
+	assert_eq((far["brain"] as SupportShipBrain).ward, far["bomber"], "a sender beyond ward_search_radius is no candidate")
+
+
+func test_a_second_switch_within_three_seconds_is_refused() -> void:
+	var w := _strike_world(true, NEAR_SUPPORT_AT, FAR_BOMBER_AT)
+	var second := _real(w["harness"], FIGHTER_SCENE, FIGHTER_AT + Vector2(80.0, 0.0))
+	var brain: SupportShipBrain = w["brain"]
+	_step(w, 20)
+	_wound(w, w["fighter"], 0.6)
+	_step(w)
+	assert_eq(brain.ward, w["fighter"])
+	_step(w, 178)
+	_wound(w, second, 0.5)
+	_step(w)  # read 179 ticks after the switch: 2.983 s
+	assert_ne(brain.ward, second, "2.983 s after the switch: refused")
+	_wound(w, second, 0.5)
+	_step(w)  # read at 3.0 s
+	assert_eq(brain.ward, second, "3.0 s: the cooldown has run")
+
+
+func test_a_damage_read_during_escort_is_dropped_and_never_fires_when_it_ends() -> void:
+	var w := _strike_world(true, HOLD_SUPPORT_AT, HOLD_BOMBER_AT)
+	var brain: SupportShipBrain = w["brain"]
+	var bomber: BaseEnemy = w["bomber"]
+	bomber.health.current_health = roundi(float(bomber.health.max_health) * 0.3)
+	_step(w, 20)
+	assert_eq(brain.phase, SupportShipBrain.Phase.ESCORT, "sanity: a 30 % bomber is escorted")
+	_wound(w, w["fighter"], 0.6)
+	_step(w, 3)
+	assert_eq(brain.ward, bomber, "no switch during ESCORT")
+	bomber.health.current_health = bomber.health.max_health  # the escort ends next tick
+	_step(w, 10)
+	assert_ne(brain.phase, SupportShipBrain.Phase.ESCORT, "sanity: the escort is over")
+	assert_eq(brain.ward, bomber, "the message was read during ESCORT, so it fires at no later phase's entry (still live: 0.2 s of its 1.0 s)")
+	assert_eq((w["ch"] as SquadComms).reactions(SquadComms.Type.ALLY_DAMAGED), 0)
+	# Twin: the same message posted after the ESCORT ended switches.
+	_wound(w, w["fighter"], 0.6)
+	_step(w)
+	assert_eq(brain.ward, w["fighter"], "twin: posted after the escort, it switches")
+
+
+func test_a_quiet_channel_changes_nothing_differential() -> void:
+	var traces: Array = []
+	for with_channel in [false, true]:
+		var w := _strike_world(with_channel, HOLD_SUPPORT_AT, HOLD_BOMBER_AT)
+		var trace: Array = []
+		for i in 300:
+			_step(w)
+			if i % 10 == 0:
+				trace.append([(w["ship"] as Node2D).global_position, (w["brain"] as SupportShipBrain).ward == w["bomber"]])
+		trace.append((w["brain"] as SupportShipBrain).wards_selected)
+		trace.append((w["brain"] as SupportShipBrain).repair_spent)
+		traces.append(hash(trace))
+	assert_eq(traces[0], traces[1], "a quiet channel and none run the same")

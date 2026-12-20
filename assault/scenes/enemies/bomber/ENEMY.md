@@ -89,3 +89,19 @@ bomber/
 ├── bomber_brain.gd
 └── bomber_config.gd / .tres
 ```
+
+## Encounter lifecycle (Phase 13)
+
+In the Open Space hub this ship is a member of an `Encounter` (`open_space/systems/encounters/`), and its brain builds its idle through `EnemyBrain.new_anchor_idle()`. When the director gives the brain an `EncounterTether` it gains, on top of the hub idle above: a 2.0 s **track grace** after losing the player (it keeps chasing), a 5.0 s **search** at the last-seen point (cut short by the player re-entering `perceive_radius`: REENGAGE, a notice of `notice_time` x 0.5), a **leash** round the encounter anchor (past it the ship is LEASHED, goes home and ignores re-notice until it arrives; the group is ordered home on the tick a member enters LEASHED, and a hit re-engages members inside 0.75 x leash) and a **regroup slot**: RETURNING goes through `EnemyBrain.return_home()` -> `mover.regroup()`, so a squad spreads on a ring round its post instead of stacking. It is never despawned by the camera; only a dynamic encounter's cleanup frees it. With `tether == null` (Assault, any test that builds the brain alone) it behaves exactly as before. Gates: `tests/integration/test_encounter_lifecycle_brains.gd`, `test_encounter.gd`. Nothing here was play-tested.
+
+## Squad reactions (Phase 14 t6, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.6)
+
+Open Space only; with `comms == null` (Assault, a scene-placed bomber) the brain is bit-identical. `_read_comms()` drains the inbox every tick in every phase. A
+`PLAYER_BOOSTING` read in **APPROACH**, outside the capture stretch (`_capturing()` false), sets `_needs_choice` with `_forced_kind = MINE`: the next choice step takes a
+mine (no jitter draw) and `_replan()` lays the wall across the predicted retreat route; RUN still begins only when `_on_line()` holds. Read in any other phase (RUN,
+ESCAPE, REPOSITION, calm) it is consumed and dropped, so a boost posted in ESCAPE never re-chooses at APPROACH's entry (`_enter_approach()` also clears the forced kind).
+One `note_reaction` per 3.0 s. Gate: `tests/integration/test_ordnance_reactions.gd`. Nothing here was play-tested.
+
+## Idle profile (Phase 14 t12, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12)
+
+The shipped `bomber_config.tres` sets **LOOP**: a lopsided patrol ellipse round `patrol_anchor` (aspect 1.4-2.0) at the ring's own speed, capped at `max_speed`. `config.idle_profile` (an `IdleProfile.Kind`, default `RING` = the brain's own `mover.orbit(...)` line) is built lazily by `EnemyBrain.tick_idle_profile()` on the first IDLE tick (after every draw the brain makes at start, from its own `IdleProfile` rng, so the brain `rng` never moves), reset on IDLE entry and ticked only from `_tick_idle()`: NOTICING, combat and RETURNING never touch it. Open Space only (Assault has no IDLE). Reach is the ring's: within `idle_radius` + 30 px. Gate `tests/integration/test_idle_profile_families.gd` (kind from the shipped config, 60 s reach, the handover rows from two profile moments, the snapping negative control). Nothing in it was play-tested.

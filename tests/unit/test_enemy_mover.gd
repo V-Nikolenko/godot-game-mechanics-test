@@ -449,6 +449,26 @@ func test_formation_slot_wrapper() -> void:
 	assert_eq(mover.actor.velocity, expected)
 
 
+func test_regroup_wrapper() -> void:
+	var mover := _wrapper_rig()
+	var expected := Steering.regroup(Vector2(100, 200), Vector2.ZERO, Vector2(300, 300), 2, 4, 90.0, 200.0, 0.0)
+	mover.regroup(Vector2(300, 300), 2, 4, 90.0, 200.0)
+	mover.step(DT)
+	assert_eq(mover.actor.velocity, expected)
+
+
+func test_lead_target_wrapper() -> void:
+	var mover := _wrapper_rig()
+	var t := TargetInfo.new()
+	t.has_target = true
+	t.position = Vector2(500, 200)
+	t.velocity = Vector2(0, 100)
+	var expected := Steering.lead_target(Vector2(100, 200), t, 200.0, 0.4, 0.8)
+	mover.lead_target(t, 200.0, 0.4, 0.8)
+	mover.step(DT)
+	assert_eq(mover.actor.velocity, expected)
+
+
 # ── Bad parents ────────────────────────────────────────────────────────────────
 
 ## Boundary: a mover under a non-CharacterBody2D warns (never errors — load integrity and GUT's

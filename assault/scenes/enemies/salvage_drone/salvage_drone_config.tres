@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SalvageDroneConfig" format=3]
+
+[ext_resource type="Script" path="res://assault/scenes/enemies/salvage_drone/salvage_drone_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+max_health = 120
+collision_damage = 0
+score_value = 0
+counts_toward_wave_clear = false
+counts_as_escape = false
+threat_cost = 0
+hazard_avoidance = 1.0
+hazard_margin = 60.0
+hazard_resistance = 0.0
+acceleration = 1200.0
+max_turn_rate = 8.0
+flee_speed = 370.0
+burst_speed = 520.0
+burst_seconds = 1.5
+roam_radius = 1500.0
+idle_speed = 60.0
+idle_radius = 80.0
+perceive_radius = 700.0
+idle_life = 60.0
+idle_warp_distance = 1200.0
+escape_after = 18.0
+escape_telegraph = 2.0
+interrupt_reset = 6.0
+payout_scenes = PackedStringArray("res://global/pickups/scenes/health_tank_pickup.tscn", "res://global/pickups/scenes/armor_tank_pickup.tscn", "res://global/pickups/scenes/temporary_shield_up_pickup.tscn", "res://global/pickups/scenes/temporary_damage_up_pickup.tscn", "res://global/pickups/scenes/temporary_health_up_pickup.tscn")
+payout_min = 1
+payout_max = 2

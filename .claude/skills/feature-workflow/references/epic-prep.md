@@ -73,7 +73,11 @@ designed. Two outputs.
 ### `1-context.md` — what is already here
 
 Read the code first. You cannot judge whether an industry pattern fits until you know what exists.
-Read `CLAUDE.md`, `docs/architecture/PROJECT.md`, and the module docs involved.
+Read `CLAUDE.md` and `docs/architecture/PROJECT.md`; from the module docs read the sections that
+matter, not whole files (they are 100+ KB). Map the code with the code graph rather than grep:
+`tools/codegraph/q query "<the feature>" --budget 2000` to find the area, `q explain <Class>` for
+each class involved, and `q affected <Class>` for the *Dependencies and blast radius* section —
+cite the callers, signals and tests it lists.
 
 ```markdown
 # Context
@@ -281,8 +285,10 @@ each); then each finding's detail under its number. The full evidence stays in `
 > You are reviewing an implementation plan for a Godot 4.6 game, and the task breakdown generated
 > from it. Read `<epic plan directory>/3-plan.md`, its siblings `1-context.md` and
 > `2-research.md`, and the proposed tasks in `tasks.json`, then read the **actual code** they
-> reference — do not take the plan's claims about the codebase on trust. You are the last check
-> before hours of unattended implementation.
+> reference — do not take the plan's claims about the codebase on trust. Check them with the code
+> graph (`tools/codegraph/q explain|callers|affected <Name>`): it shows existing classes the plan
+> may be reinventing and callers its blast radius misses. You are the last check before hours of
+> unattended implementation.
 >
 > Request changes or reject if any of these hold:
 > - It does not actually solve the original idea (pasted at the end of this prompt), or it drops a

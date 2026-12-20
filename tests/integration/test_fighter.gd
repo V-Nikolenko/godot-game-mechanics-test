@@ -1141,6 +1141,13 @@ func _idle_squad(h: RefCounted, anchor: Vector2, offsets: Array) -> Array[Fighte
 	return out
 
 
+## Phase 14 t13: these rows pin the exact shared ring line, so they turn the idle profile off (RING) on each fighter's private config copy;
+## the LOOP / FORMATION idle the shipped `.tres` sets is gated by `test_idle_escort.gd`.
+func _ring_line(fighters: Array[Fighter]) -> void:
+	for f in fighters:
+		_brain(f).config.idle_profile = IdleProfile.Kind.RING
+
+
 func _tick_all(fighters: Array[Fighter]) -> void:
 	for f in fighters:
 		_tick(f)
@@ -1207,6 +1214,7 @@ func test_idle_stays_on_the_ring_over_20_seconds() -> void:
 	h.player.global_position = FAR_AWAY
 	var anchor := Vector2(500.0, -400.0)
 	var fighters := _idle_squad(h, anchor, [Vector2(20, 0), Vector2(-15, 10)])
+	_ring_line(fighters)  # pins the exact ring (Phase 14 t13)
 	var worst := 0.0
 	for _i in int(20.0 / DT):
 		_tick_all(fighters)
@@ -1222,6 +1230,7 @@ func test_a_pair_sits_opposite_each_other_on_the_ring() -> void:
 	h.player.global_position = FAR_AWAY
 	var anchor := Vector2(-800.0, 300.0)
 	var pair := _idle_squad(h, anchor, [Vector2.ZERO, Vector2.ZERO])
+	_ring_line(pair)  # pins the ring spacing (Phase 14 t13)
 	for _i in int(8.0 / DT):
 		_tick_all(pair)
 	var gap := pair[0].global_position.distance_to(pair[1].global_position)
@@ -1233,6 +1242,7 @@ func test_a_trio_is_spread_a_third_of_the_ring_apart() -> void:
 	h.player.global_position = FAR_AWAY
 	var anchor := Vector2(-800.0, 300.0)
 	var trio := _idle_squad(h, anchor, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	_ring_line(trio)  # pins the ring spacing (Phase 14 t13)
 	for _i in int(8.0 / DT):
 		_tick_all(trio)
 	for a in 3:

@@ -53,6 +53,8 @@ extends ShipConfig
 @export var salvo_period_max: float = 5.0
 ## Each rocket of a salvo leads the player by this much more (s), so the salvo covers where it is heading.
 @export var salvo_lead_step: float = 0.25
+## Open Space: a player boosting away (`PLAYER_BOOSTING`) cuts the wait to the next salvo to at most this (s); that salvo is Dumb.
+@export var boost_salvo_cooldown: float = 1.0
 ## A warhead is aimed this far to either side of the player (px) and is chosen inside `warhead_range`.
 @export var warhead_offset: float = 90.0
 @export var warhead_range: float = 420.0
@@ -83,3 +85,5 @@ extends ShipConfig
 ## The patrol ring's radius round `patrol_anchor` (px) and its angular speed (rad/s).
 @export var idle_radius: float = 150.0
 @export var idle_speed: float = 0.5
+## Idle motion (Phase 14 t12): the `IdleProfile.Kind` flown while patrolling; RING is the brain's own ring line. The shipped .tres sets LOOP.
+@export var idle_profile: int = IdleProfile.Kind.RING

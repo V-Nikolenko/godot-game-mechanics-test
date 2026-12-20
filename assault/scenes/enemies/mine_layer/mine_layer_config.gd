@@ -59,6 +59,8 @@ extends ShipConfig
 ## The patrol ring's radius round `patrol_anchor` (px) and its angular speed (rad/s).
 @export var idle_radius: float = 160.0
 @export var idle_speed: float = 0.5
+## Idle motion (Phase 14 t12): the `IdleProfile.Kind` flown while patrolling; RING is the brain's own ring line. The shipped .tres sets FIGURE_EIGHT.
+@export var idle_profile: int = IdleProfile.Kind.RING
 
 @export_group("Rail")
 ## While a rail owns the layer: a proximity mine at the dispenser every `rail_mine_interval` seconds.

@@ -300,6 +300,7 @@ const _AUTHORED_CONTACT_MODES := {
 	"ram_corvette": ContactProfile.Mode.ARMOR,
 	"missile_corvette": ContactProfile.Mode.COLLISION,
 	"support_ship": ContactProfile.Mode.NONE,
+	"salvage_drone": ContactProfile.Mode.NONE,
 	"defense_turret": ContactProfile.Mode.NONE,
 	"power_source": ContactProfile.Mode.NONE,
 	"shield_generator": ContactProfile.Mode.NONE,

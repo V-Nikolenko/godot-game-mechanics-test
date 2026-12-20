@@ -1,0 +1,55 @@
+extends SceneTree
+# Per enemy family in the live hub (all idle): mean usec per tick of brain.tick and mover.step, called by hand
+# with the body's own processing disabled. Then the player is moved onto each family (combat) for comparison is out of scope.
+var hub: Node
+var frames := 0
+var enemies: Array = []
+var brain_us := {}
+var mover_us := {}
+var count := {}
+const N := 240
+func _initialize() -> void:
+	hub = (load("res://open_space/scenes/levels/sector_hub.tscn") as PackedScene).instantiate()
+	root.add_child(hub)
+func _physics_process(d: float) -> bool:
+	frames += 1
+	if frames < 30:
+		return false
+	if frames == 30:
+		for e in hub.get_node("EnemyContainer").get_children():
+			if e is CharacterBody2D and e.get_node_or_null("Brain") != null:
+				enemies.append(e)
+				e.disable_mode = CollisionObject2D.DISABLE_MODE_KEEP_ACTIVE
+				e.process_mode = Node.PROCESS_MODE_DISABLED
+				e.get_node("Brain").process_mode = Node.PROCESS_MODE_DISABLED
+		return false
+	for e in enemies:
+		if not is_instance_valid(e):
+			continue
+		var k: String = e.scene_file_path.get_file().get_basename()
+		var b = e.get_node("Brain")
+		var m = null
+		for c in e.get_children():
+			if c is EnemyMover:
+				m = c
+		var t0 := Time.get_ticks_usec()
+		b.tick(d)
+		var t1 := Time.get_ticks_usec()
+		if m != null:
+			m.step(d)
+		var t2 := Time.get_ticks_usec()
+		brain_us[k] = brain_us.get(k, 0) + (t1 - t0)
+		mover_us[k] = mover_us.get(k, 0) + (t2 - t1)
+		count[k] = count.get(k, 0) + 1
+	if frames == 30 + N:
+		var tb := 0.0
+		var tm := 0.0
+		for k in count:
+			var cb: float = float(brain_us[k]) / count[k]
+			var cm: float = float(mover_us[k]) / count[k]
+			tb += cb * count[k] / N
+			tm += cm * count[k] / N
+			print("%-22s brain %6.1f us  mover %6.1f us  (x%d)" % [k, cb, cm, count[k] / N])
+		print("per frame total: brain %.0f us, mover %.0f us; Hazards.count %d" % [tb, tm, Hazards.count()])
+		quit()
+	return false

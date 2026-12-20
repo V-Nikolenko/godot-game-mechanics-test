@@ -31,6 +31,17 @@ static func player(tree: SceneTree) -> TargetInfo:
 	return TargetInfo.of(first as Node2D)
 
 
+## Where the player is, without building a snapshot: `Vector2.INF` with no player (or no tree). Allocation-free, for the idle cost
+## tier's distance check (Phase 14 t14, `EnemyBrain.idle_tier_skip()`); a brain's perception still goes through `player()`.
+static func player_position(tree: SceneTree) -> Vector2:
+	if tree == null:
+		return Vector2.INF
+	var first := tree.get_first_node_in_group(&"player") as Node2D
+	if first == null:
+		return Vector2.INF
+	return first.global_position
+
+
 ## A snapshot of any Node2D. velocity is read when node is a CharacterBody2D, else ZERO.
 static func of(node: Node2D) -> TargetInfo:
 	var info := TargetInfo.new()

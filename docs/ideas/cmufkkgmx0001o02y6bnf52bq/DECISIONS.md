@@ -4814,3 +4814,578 @@ Epic `cmug256tc003lm52wbdoxucrr`; dossier `docs/epics-done/cmug256tc003lm52wbdox
 - **Ph17:** no boss or part HUD, per-part score or audio; the §43 checklist is answered in `dreadnought/ENEMY.md`, audit is theirs.
 - **Ph18 / Ph19:** enemy beams and rings do not damage parts, wrecks do not block LOS, no capital wreck (`wreck_chance` 0), the chunk is visual only, EMP does not drop the bubble.
 - **Follow-ups:** a permanent `SquadController` row for a member joined outside the tree then freed (t1); `ListSmoke`, `EmergencyLights` and the 16 × 16 chunk art were judged on stills, never in motion.
+
+## Phase 13 - Enemy rework, phase 13: Open Space EncounterDirector and encounter-owned enemy lifecycle (2026-12-04)
+
+Plan: `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` (revision 4, answering the three CHANGES_REQUESTED review rounds in `4-review.md` and the owner's), research in `1-context.md` / `2-research.md` (scope check S1–S18) in the same directory, tasks t1–t14 in
+`tasks.json`. These are *planned* decisions; check this phase's *as built* section, once written, before relying on them.
+
+### Changes to earlier decisions
+- **Ph1 roadmap "`regroup` → Ph14"** is overridden by this phase's scope: `Steering.regroup()` / `ring_slot()` / `lead_target()` and the `EnemyMover` wrappers are built here
+  (t1). Ph14 still owns squad *messages*. `lead_target` has no consumer migration (Ph3 decision 20 stands: fighters keep `TargetInfo.aim_direction()`).
+- **Ph2 "`SectorHub._spawn_patrol()` spawns the hub patrol"**: the method stays as a one-line delegate to `EncounterDirector.spawn_ambient(EncounterCatalog.hub_ambient(self),
+  patrol_seed)`; every ring / bearing / `patrol_seed` / `squad_size` export stays on the hub and the 22 frame-0 draws are unchanged.
+- **Ph10 t8 "carrier children never dock and outlive the carrier"**: they still outlive it, but are members of its encounter and go home to its anchor on losing the
+  player. The hub's Carrier, Space Fortress and Dreadnought encounters are all-bespoke (leash / grace / search 0), so their children get a **zero tether**: they return on
+  `lose_radius` and never search, leash or get damage-wired (intended: a leash round the Dreadnought's anchor would recall its escorts while it hunts). A child of a
+  Carrier in an encounter with numbers (a dynamic convoy) gets that encounter's leash, grace and search. Only a dynamic encounter's cleanup frees children.
+- **Ph12 "RETURNING ends only at home"** is generalised to every *leashed* member: LEASHED ignores perceive re-notice and squad `force_notice()` until home. An ordinary
+  (lose-radius) return still re-notices as before.
+
+### Architecture, names and interfaces later phases build on
+- **Encounter ownership is the Open Space lifetime rule.** Every hub ship is a member of an `Encounter` held by the hub's `EncounterDirector`
+  (`open_space/systems/encounters/`, child of the hub, never of `EnemyContainer`). Ships stay flat in `EnemyContainer`; membership is a registry (a per-encounter parent
+  would break `BulletPool`'s grandparent container). **The director's cleanup is the only non-death removal of an Open Space enemy** (a dynamic / event encounter after a 30 s dwell with
+  nobody engaged, nobody within 1200 px of the player and the player beyond `Encounter.reach` + 1200 from the anchor, `reach` = the largest member `idle_radius +
+  perceive_radius`, deliberately not the leash); nothing is ever freed by camera, screen or distance (gated by `test_open_space_no_camera_despawn.gd`, allowlist exactly `enemy_path_mover.gd`, Assault only).
+- **Definitions are code-built immutable data** (`EncounterDefinition` / `EncounterEntry`, built by the static `EncounterCatalog`): `Kind { AMBIENT, DYNAMIC, EVENT }`
+  (append-only). AMBIENT = the hub's 17 fixed groups, 16 encounters (Ram and Support share one; same order, same seeds, never cleaned, non-boss groups respawn 150 s after CLEARED out of reach + view);
+  DYNAMIC = the §19 compositions `scout`, `sniper_ambush`, `heavy_patrol`, `convoy`; EVENT = the Salvage Drone. Two rng streams: `patrol_seed` (frame-0 ambient draws,
+  append-only as before) and `encounter_seed` (dynamic, respawn, event). **A later ambient group is appended to `hub_ambient()` with the next `order`** and must still
+  be listed in `test_sector_hub_patrol.gd::_patrol_groups()` (enforced by a roster-completeness row in `test_encounter_director.gd`).
+- **The lifecycle lives in `AnchorIdle`, opt-in through `EncounterTether`** (`global/enemy_ai/encounter_tether.gd`): `AnchorIdle.Lifecycle { IDLE, NOTICING, VISIBLE, FAR,
+  SEARCHING, REENGAGE, RETURNING, LEASHED }` (append-only); `update()` still returns `State` (SEARCHING / LEASHED report RETURNING, REENGAGE reports NOTICING), so no
+  brain phase enum changed. API: `apply_tether`, `lifecycle`, `return_point`, `is_searching`, `is_leashed`, `last_known`, `force_combat`, `engage_inbound`,
+  `order_return`, `notify_damaged`, `hold_home` (written only by `Encounter`, only on members whose tether has `leash_radius > 0`: while any member is LEASHED,
+  members already home stay IDLE and ignore perceive / `force_notice()`, then the group notices together). With no tether the machine is today's (pinned by a differential row). **Every brain builds its `AnchorIdle` through
+  `EnemyBrain.new_anchor_idle()`** and a plain-shape brain's RETURNING request is `EnemyBrain.return_home(anchor_idle, patrol_anchor, speed)`; a later family must do the
+  same. `EnemyBrain.tether` is set by the director before the first tick and is null everywhere else (Assault never builds `AnchorIdle`, so a tether is inert there).
+- **Leash rules:** actor → encounter anchor beyond the **encounter instance** `leash_radius` → LEASHED. Definition leash = clamp(max non-bespoke member `lose_radius` + 800,
+  1800, 3000); a DYNAMIC / EVENT instance takes `Encounter.leash_for_placement(def_leash, anchor, points, player_pos, max_lose)` = min(max(definition leash,
+  farthest non-bespoke member spawn distance from the anchor + 800, anchor → player at spawn + the members' largest non-bespoke `lose_radius` + 300), 4500), so
+  no member is leashed on its first tick **nor while fighting round where the player was** (worst: scout 2750, sniper ambush 4175, heavy patrol 3800, convoy
+  3600). **Every DYNAMIC / EVENT anchor is placed 1200–2000 px from the player** (`SpawnPlacement.find(..., max_from_player)`,
+  `PlacementContext.anchor_max_player_distance`); a later definition must keep its fight inside that geometry or its leash hits the cap. A player who boosts
+  away from an inbound encounter drags it past its leash and it goes home (intended; no re-anchor on contact). LEASHED overrides `hold_combat`, never
+  interrupting a committed attack (brains still enter RETURNING only when not bursting / charging); the encounter leashes its members as a unit, **edge-triggered**: `order_return()` goes to
+  the other members (leash > 0 only) only on the tick a member *enters* LEASHED, never every tick, so a member re-engaged by damage stays engaged until it crosses the
+  leash itself; re-engage on damage only within 0.75 × leash, wired by `Encounter` only for tethers with a leash or a search, on a `Health.amount_changed` decrease
+  (modular-part hits count), with `anchor_idle` resolved at signal time, and a hit on one wired member calls `notify_damaged()` on every wired member at its own
+  position (the group answers fire together); a leashed member keeps its damage. `force_notice()` from SEARCHING enters REENGAGE. **Tethers are per member, built
+  only by `EncounterCatalog.tether_for()`**: the bespoke scenes (`EncounterCatalog.BESPOKE_SCENES`: Carrier, Space Fortress, Dreadnought, Twin-Laser Drone,
+  `TwinLaserPairSpawn`) always get the all-default tether (leash 0, search 0, not inbound) in any encounter, and keep their own leashes and returns; a later
+  family with its own leash joins that list.
+- **Runtime children** are adopted by the launcher's encounter: capture during the director's own spawn call, `EventBus.boss_escort_spawned`'s boss, or meta
+  `&"launched_by"` (`EncounterDirector.LAUNCHED_BY_META`) set by `carrier_hangars.gd` and `laser_tender.gd` before `enemy_spawned_orphan`. **A later launcher that
+  should be owned sets that meta**; anything unattributed stays unowned. Capture is the director's `_with_capture(encounter, spawn)` helper; every director spawn path
+  (ambient, `try_spawn`, respawn, event) runs inside it. Adopted `start_engaged` swarm / fighter / gatling children build an `AnchorIdle` in COMBAT
+  (`force_combat()`) when tethered.
+- **Semantic placement** is `SpawnPlacement` (pure, `PlacementContext`): `RelativeTo { PLAYER_AHEAD, PLAYER_BEHIND, PLAYER_LEFT, PLAYER_RIGHT, ABOVE, BELOW, ANCHOR,
+  OUTSIDE_VIEW, OBJECTIVE }` (append-only); ahead = velocity at ≥ 60 px/s else facing; ANCHOR / OBJECTIVE place on the bearing from their centre toward the
+  player; `find()`'s OUTSIDE_VIEW fallback tries its 8 bearings nearest the requested direction first; member placement reach = `EncounterCatalog.reach_of(scene)` = config `idle_radius` + `perceive_radius` (a later family names its fields so);
+  `EncounterDirector.spawn_at(def, anchor)` is the budget-free spawn step (and test seam) under `try_spawn()`; ABOVE / BELOW are world up / down; view floor 1200 px in every mode (**a deliberate deviation from IDEAS §32's own
+  examples, flank 500 / rear 1000 px, which would spawn in view**); sector disc
+  6000 round the hub origin; interactables cleared by reach; OBJECTIVE = nodes in group `encounter_objective` (`EncounterObjective`, one at the derelict site, the group authored in `sector_hub.tscn`), used only within 2500 px
+  of the player, else PLAYER_AHEAD; `other_anchors` = every active encounter anchor, ambient included.
+  Ph15 may reuse the enum for Assault layouts but not the view floor (corridor rules differ).
+- **Budgets:** `ShipConfig.threat_cost` (Scoring group; 0 = non-combatant; a roster gate requires > 0 for every combat scene) feeds a difficulty budget of 30 engaged +
+  dynamic threat (one Normal value — **Ph16 scales `difficulty_budget`, the pacing numbers and the lifecycle numbers; it must not add a second budget**). Spawn
+  budget: 48 owned members, 2 dynamic encounters, 12 dynamic members, per-scene type caps. `EncounterDirector.try_spawn()` returns `SpawnResult { SPAWNED, NO_PLAYER,
+  PACING, SAFE_ZONE, CONCURRENCY, LIVE_CAP, TYPE_CAP, THREAT, NO_PLACEMENT }` (append-only).
+- **Salvage Drone** (`assault/scenes/enemies/salvage_drone/`, `SalvageDrone extends BaseEnemy`): Open Space world event, never combat (`counts_toward_wave_clear` false,
+  `threat_cost` 0, no `ContactHitBox`, a scene-authored `ContactProfile` NONE listed in `test_base_enemy.gd::_AUTHORED_CONTACT_MODES`, config `idle_radius` 80 /
+  `perceive_radius` 700 so its placement reach is 780), pays 1–2 `PickupBase` scenes with an empty `persistent_id` into the director's `reward_parent`; the Assault Bonus Drone is
+  unchanged and stays the Assault reward.
+
+### Deliberately not built / deferred
+| Item | Decision / owner |
+|---|---|
+| `ProjectileLifetime.max_distance_from_player` (Ph1 / Ph5 hand-over) | not built: every projectile already has `max_time` + `max_distance`; a player-distance rule would pop rounds in view |
+| A `HazardContainer` per encounter (Ph6 note) | not built: the global lookup suffices; mines outliving a cleaned encounter are intended |
+| No-damage leash timer (WoW-style) | not built: the anchor-distance leash bounds dragging |
+| Dormancy / streaming of far ambient groups (IDEAS §18.5) | Ph14 (idle profiles) |
+| Squad messages, encounter-level tactics, damage reactions beyond `notify_damaged` | Ph14 |
+| Assault spawn layouts (`WaveManager`, `EnemyPathMover`, `cull_rect()`) | Ph15 |
+| Difficulty tiers over the budgets and lifecycle numbers | Ph16 |
+| Salvage off-screen indicator, encounter HUD / audio, §43 audit of the Salvage Drone | Ph17 |
+| The hub Dreadnought dragged into a neighbour's fight (Ph12 note) | still intended. While hunting it nulls its `AnchorIdle` (the Carrier does in PANIC), so `Encounter.engaged()` counts it engaged only within 1500 px of the player; a Dreadnought hunting farther away does **not** block dynamic spawns (accepted; Ph14 / Ph16 may revisit) |
+| A player far outside the 6000 px sector gets no dynamic encounters | accepted; owner may revisit |
+
+### Phase 13, built in t2 (the lifecycle in `AnchorIdle`) (2026-12-04)
+No deviation from plan §2.3; these are the points the plan left open, which t3 / t5 / t6 build on:
+- **A vanished target gets no grace and no search.** With `has_target` false (the player died or was freed) a COMBAT member beyond `lose_radius` goes straight to an ordinary
+  RETURNING: there is no position to pursue or search. The same rule applies to a target inside the no-search disc, which is checked every tick (a target entering the disc
+  mid-grace sends the member home at once).
+- **The inbound 20 s counts from the `engage_inbound()` call** (notice time included), is checked first in every `update()` (so inbound ends the tick it expires and that tick's COMBAT
+  rule already applies), and is cleared by entering LEASHED. `engage_inbound()` is a no-op outside IDLE.
+- **`slot_index`, `slot_count` and `slot_spacing` are public `AnchorIdle` fields** (`slot_spacing` = min(90, 0.6 x `home_radius`), set in `_init` and again by `apply_tether()`), which is what
+  `EnemyBrain.return_home()` reads for `mover.regroup()`. `return_home()` falls back to `arrive(fallback)` when there is no tether **or** no idle; with a tether and `slot_count` 1 it
+  arrives at `idle.anchor`, not at the fallback (the two are the same point for every brain that builds its idle from `patrol_anchor`).
+- **LEASHED ends only inside `home_radius` of the anchor** (not on re-entering the leash circle); a leashed member also clears its inbound / re-engage / search flags. An ordinary
+  RETURNING beyond the leash is not leashed (it is already going home); it is leashed if it re-notices (NOTICING) and is still beyond the leash.
+- `AnchorIdle.lifecycle()` reports FAR for a COMBAT member that has not yet had an `update()` (`force_combat()` before the first tick), VISIBLE only once a tick saw the target inside `perceive_radius`.
+
+### Phase 13, built in t3 (brain migration) (2026-12-04)
+No deviation from plan §2.5. Points t5 / t6 rely on:
+- All 17 brains build their idle through `new_anchor_idle()`; the 13 plain-shape families request RETURNING through `return_home(anchor_idle, patrol_anchor, <speed>)`. Carrier, Space Fortress, Dreadnought and the Twin-Laser Drone changed only the factory line.
+- Swarm drone, fighter and gatling interceptor: with `start_engaged` **and** a tether, `_start()` builds the idle helper, calls `force_combat()` and returns (no IDLE entry and no `idle_phase_offset` draw, so an adopted child's rng sequence is today's). Without a tether nothing changed.
+- `tests/integration/test_encounter_lifecycle_brains.gd` (1.4 s) hand-ticks and frees its worlds at once (`free()`, not `queue_free()`): a queued world's fake player still answers the `player` group for the next world in the same test.
+
+### Phase 13, built in t7 (semantic spawn placement) (2026-12-04)
+One deviation from plan §2.10: `PlacementContext` is its own file, `open_space/systems/encounters/placement_context.gd` (`class_name PlacementContext`), not an inner class of `spawn_placement.gd` (so `PlacementContext.new()` works everywhere). Points t8 / t9 rely on:
+- `SpawnPlacement.find(rel, distance, spread_deg, reach, ctx, rng, tries := 8, max_from_player := 0.0)` returns `{ok, point, fallback, rule}`; draws per call: 2 per jittered candidate (`randf_range` offset, then distance scale), 1 per ± fallback pair (k = 1..3), none when the exact point is valid. A `reach` of 0 disables only the interactable test.
+- An OBJECTIVE / ANCHOR request's exact point lies `distance` from the centre toward the player, so at the exact distance it is usually inside the view floor and a jittered candidate or the OUTSIDE_VIEW fallback is what lands; give those requests a spread (160).
+- `EncounterObjective` (`derelict_site`, (2520, 1040)) is a direct child of `sector_hub.tscn`, group authored in the scene. The hub sweep (`test_spawn_placement_hub.gd`) measured the PLAYER_AHEAD fallback share at 2.3 % (12 of 512), mean 78.8° from ahead, 0 failures of 4608.
+
+### Phase 13, built in t5 (encounters, the director, the hub migration) (2026-12-04)
+No change to an interface of plan §2.7–§2.9. Judgement calls and additions t6 / t8 / t9 rely on:
+- **Unit re-engage skips Twin-Laser Drones** (`EncounterCatalog.UNIT_NOTICE_EXEMPT_SCENES`, the drone scene only): only a pair's leader updates its own `AnchorIdle`, so a `force_notice()` on the follower would leave it NOTICING forever and `engaged()` stuck true. The Carrier, Space Fortress and Dreadnought are **not** exempt: their brains tick their own idles, so in t8's convoy an escort that notices the player still wakes the convoy's Carrier (it is never leashed, held or damage-wired, all of which key on `tether.leash_radius > 0` / `search_seconds > 0`).
+- **`engaged()` for a member with no `AnchorIdle`** uses the player as last seen by `Encounter.tick()`; before the first tick it does not count (the swarm and razor anchors lie 1300 px from the hub spawn, so the literal rule reported every hub encounter engaged on frame 0).
+- **Tick order:** members tick before `Encounter.tick()` (on real physics the director is the hub's last child and nothing sets a physics priority; hand-ticked rows tick members first). A member whose idle is null records `last_lifecycle = -1`, never a trigger and never calm, whenever the idle is null (the Carrier and Dreadnought null theirs mid-life).
+- **`Encounter.no_search_center`** carries the director's `origin` into `tether_for()` (the §2.7 signature has no origin); `Encounter.new(def, anchor, origin)`.
+- Added helpers: `EncounterCatalog.is_bespoke(path)`, `is_twin_spawn(scene)`, `lose_of(scene)`, `SHOOTER_SQUAD_SIZE` (moved from the hub); `EncounterDefinition.scenes()`; `EncounterEntry.member_count()` (a twin spawner is 2); `Encounter.has_member()`, `tether_of()`, `is_adopted()`. `SectorHub.director` is the built director.
+- The catalog **loads scenes by path at call time** (no preloads anywhere in `open_space/systems/encounters/`), so t6's `EncounterDirector.LAUNCHED_BY_META` reference from `carrier_hangars.gd` / `laser_tender.gd` cannot close a load cycle. Off-tree reads are cached in a `static var` by `resource_path` and read `config` first.
+- `spawn_ambient()` adds each `TwinLaserPairSpawn` itself (seeded, one draw) and runs `spawn_pair()` inside `_with_capture()`; the spawner is never a member. `_with_capture()` restores the outer capture on return, so nested spawn calls are safe.
+- `tests/integration/test_sector_hub_patrol.gd` is green unedited. Its GUT-reported time rose about 0.95 s in isolation (2.4 → 3.35 s), mostly because the enemy scenes are now loaded inside the timed tests rather than by the hub script's preloads at script load (wall clock +0.4 s).
+
+### Phase 13, built in t10 (Salvage Drone entity) (2026-12-06)
+No deviation from plan §2.13. Points t11 / t12 / t13 rely on:
+- `SalvageDrone` has `reward_parent` (set before `add_child()`; null -> its parent) and `warp_out()`; `SalvageDroneBrain` has `home` (defaults to the spawn on the first tick), `notify_damaged()` and `Phase { IDLE, FLEE, ESCAPE, GONE }`. The brain never touches `AnchorIdle`, so an `EncounterTether` is irrelevant to it.
+- One config field beyond the §2.13 table: `idle_warp_distance` 1200 (the plan's "view floor", named). Also `acceleration` 1200 and `max_turn_rate` 8 for the mover; the mover's `max_speed` is `burst_speed`.
+- A warp-out plays a teal `ExplosionEffect` burst as well as the `HitEffect` burst (a `HitEffect` child alone dies with the drone and shows nothing).
+- Sprite stays `drone.png` modulated, `Sprite2D` scaled 1.3, hurtbox r 22 (frozen for t12).
+
+### Phase 13, built in t8 (dynamic encounters) (2026-12-06)
+No change to an interface of plan §2.11. Judgement calls and additions t9 / t11 / t13 rely on:
+- **An ANCHOR entry's jitter is the full circle** (`EncounterCatalog.ANCHOR_ENTRY_SPREAD_DEG` 360, set by `_placed()`; the plan left the entries' spread unspecified). An ANCHOR request's exact point lies on the player's side of the anchor, and the convoy's anchor (1300 px from the player) puts its 160 px members inside the 1200 px view floor, so a ±15° cone round that bearing would never find a valid point, spend 14 draws and stack every member on the Carrier. Members still stay within `distance × 1.25` of the anchor, so the leash's spawn term is unchanged.
+- **`interactables` is read once, in `setup()`** (`EncounterDirector.interactables`, public so a test or t9 can replace it): the hub's `MissionTrigger` / `PickupBase` children plus `PlayerShip`'s position *at setup*, i.e. the spawn point. Reading the live ship every spawn would put an interactable on the player and block the whole 1200-2000 px band with the Carrier's 1320 px reach. A collected pickup stays in the list (conservative).
+- **Budget numbers are `@export`s of the director** (`safe_radius`, `sector_radius`, `max_owned_members`, `max_dynamic_encounters`, `max_dynamic_members`, `difficulty_budget`), the pacing numbers are consts (`FIRST_DYNAMIC_SECONDS` 45, `DYNAMIC_INTERVAL_MIN` / `MAX` 90 / 150, `RETRY_SECONDS` 5, `RELAX_SECONDS` 40). `SpawnResult.PACING` is declared but **never returned by `try_spawn()`** (the dynamic clock is in `tick()`); t11's Salvage event may use it.
+- **Accessors t9 / t11 can use:** `owned_count()`, `dynamic_member_count()`, `engaged_threat()`, `dynamic_threat_not_engaged()`, `seconds_until_dynamic()`, `pending_dynamic_id()`, `dynamic_defs` (the roll table, `hub_dynamic()` until set), `EncounterDefinition.reach()` (the anchor's reach; `Encounter.reach` is now `def.reach()`).
+- **A live dynamic encounter** (concurrency, member caps, type caps, threat, `other_anchors`) is a DYNAMIC encounter with status ACTIVE or CLEARED that still holds a live member; a DYNAMIC one with no live member holds nothing, and its anchor is free again. An ambient encounter's anchor always stays in `other_anchors` until t9 cleans it.
+- **Ambient spawn refactored, not changed:** `spawn_ambient()` and `spawn_at()` share `_spawn_instance()` (same operation order, same `_next_seed()` draws); `test_encounter_director.gd` and `test_sector_hub_patrol.gd` are green unedited.
+- **Measured (§4.8 row 11):** the 15 s fights are deterministic: the scout's farthest member reaches 2075 px from the anchor (revision-2 leash 1800, instance leash 2750), the heavy patrol's 2649 px (2300 / 3800), so both rows fail on the revision-2 leash. The hand-ticked fight expires pooled ordnance every 30 ticks and yields a frame (the pool recycles deferred), else the missile corvette's pool runs dry.
+- `tests/integration/test_encounter_dynamic.gd` is 43 rows, about 2.7 s of GUT time beyond a cold scene cache (allotment 2.0 s; the 32-seed B1 / N1 sweep is 1.2 s of it, one shared run).
+
+### Phase 13, built in t9 (cleanup and respawn) (2026-12-06)
+No change to an interface of plan §2.7 / §2.12. Judgement calls t11 / t14 rely on:
+- **The dwell lives on `Encounter`** (`tick_dwell(delta, player, view_floor, cleanup_seconds) -> bool`, fields `dwell` and `cleared_seconds`); the director's `_tick_cleanup()` calls it after every encounter's own `tick()` and calls `cleanup()` when it fires. `EncounterDirector` exports `cleanup_seconds` (30) and `view_floor` (1200). A `Health` decrease on a wired member also zeroes `dwell` (explicit, on top of `engaged()`). The comparison is strict: the player at exactly `reach + 1200` does not run the dwell.
+- **Only `DYNAMIC` encounters are cleaned this task.** `EVENT` cleanup (`event_life` 90 s, `cleanup_seconds` 10, ENDED on the drone's exit) is the Salvage event's (t11); `_tick_cleanup()` is where it joins.
+- **A dynamic encounter leaves `_encounters` the tick its status is no longer ACTIVE** (CLEARED, CLEANED, ENDED), so `encounters()` no longer grows; the pacing clock still relaxes for it (`_cleared_pending` is set before the drop). Any non-combat survivor of a CLEARED dynamic encounter is simply unregistered, not freed (the catalog has none).
+- **Ambient respawn replaces the cleared `Encounter` object** in the list (same slot, same definition and anchor, fresh `Encounter` with a new leash / reach / tethers), `cleared_seconds >= respawn_seconds` and player beyond `reach + view_floor`, retried every tick; refused while `owned_count() + member_count()` would pass `max_owned_members`. Seeds come from the dynamic `_rng`; the whole spawn runs inside `_with_capture()`. The difficulty budget is ignored.
+- `tests/integration/test_encounter_cleanup.gd`: 16 rows, about 1.2 s (allotment 1.0 s).
+
+### Phase 13, built in t11 (the Salvage event) (2026-12-06)
+No change to a plan §2.14 interface. Judgement calls later tasks rely on:
+- **The event draws from its own rng** (`_event_rng`, seeded `encounter_seed ^ 0x5A17A6E`, randomized at 0), a third stream beside the ambient `patrol_seed` and dynamic `_rng` ones, so adding the event moves no existing dynamic seed (every pinned `test_encounter_dynamic.gd` row is unedited). The first interval is drawn in `setup()`. `spawn_at()` gained an optional `rng` parameter (default the dynamic stream); `try_spawn_event()` passes the event stream.
+- **`try_spawn_event(def = salvage_definition()) -> SpawnResult`** refuses, in order: `NO_PLAYER`, `SAFE_ZONE`, `CONCURRENCY` (an EVENT is live), `PACING` (any encounter `engaged()`; this is the one place `PACING` is returned), `LIVE_CAP` (owned cap only), `NO_PLACEMENT`. `_tick_event()` runs the clock under `dynamic_enabled`: a spawn rolls the next 120-200 s, a refusal retries in 10 s. `seconds_until_salvage()` reads the clock.
+- **`Encounter.engaged()` is always false for an EVENT** (the drone has no `AnchorIdle`, so the "within 1500 px of the player" fallback would otherwise make a fleeing reward count as a fight), and `Encounter` gained `age` (seconds ticked). `_tick_cleanup()`'s EVENT branch starts the dwell only once `age >= event_life` (90 s, `@export`), then needs `event_cleanup_seconds` 10 s; an ENDED / CLEANED event leaves `_encounters` the same tick. The drone's own `idle_life` 60 s warp-out normally comes first; the dwell is the backstop for a drone the player lingers near.
+- **`reward_parent`** is set by `_spawn_instance()` to the director's `_reward_parent` (the hub) for the salvage scene only, before `add_child()`.
+- Rows: 15 appended to `tests/integration/test_encounter_dynamic.gd` (about 0.3 s).
+
+- Ph13 t13: `test_open_space_no_camera_despawn.gd` has an Open Space control row (the scout only, real spawn plus a launcher-meta orphan adopted, stopping at the first adoption) so the Assault row (100 ticks of 2.5 s, an orphan announced every tick, none adopted) can fail. Alone the file runs ~1.0 s of which the control is ~0.6 s (cold scene loads), over the 0.3 s allotment; in the full suite scenes are cached. `scripts/gate-time.sh` after: GUT 228.5 s (ceiling 240, Ph12 close 222.3), the file not among the 15 slowest (< 3.7 s). Not measured before; the pre-change baseline is the Ph13 t9 close.
+
+## Phase 13 - as built (2026-12-07)
+
+Epic `cmug256tu0045m52w1pbuu54i`; dossier `docs/epics-done/cmug256tu0045m52w1pbuu54i/`. **Nothing in this phase was play-tested**: every behaviour is verified by hand-ticked, measured and real-physics GUT rows, and every number the plan marks *judgement* is an untested starting value. The per-task notes above (*Phase 13, built in t2 … t11, t13*) carry the detail.
+
+**What was built.** `EncounterDirector` / `Encounter` / `EncounterCatalog` / `SpawnPlacement` under `open_space/systems/encounters/`; the opt-in `AnchorIdle` lifecycle through `EncounterTether`; the 17 brains migrated (13 plain-shape on `return_home()`); `Steering.regroup()` / `ring_slot()` / `lead_target()`; `ShipConfig.threat_cost`; the hub's 16 ambient encounters (17 entries) reproduced with the same seeds; four dynamic definitions; cleanup and ambient respawn; runtime children and escorts adopted; the Salvage Drone entity, its EVENT encounter and its sprite; the no-camera-despawn gate.
+
+**Deviations from the plan.**
+- **View floor overrides the spec's example distances.** `SpawnPlacement` keeps every spawn at least 1200 px from the player (half-diagonal while boosting + lead + body), not the IDEAS §32 500 / 1000 px examples (t7).
+- **Dynamic leash fight term and the 2000 px anchor bound.** A DYNAMIC / EVENT instance leash is `min(max(def, farthest non-bespoke member + 800, anchor to player + max lose + 300), 4500)`, and every such anchor lies 1200-2000 px from the player, so the leash covers the fight round the player (worst 2750 scout, 4175 sniper ambush, 3800 heavy patrol, 3600 convoy). The 15 s fight rows fail on the revision-2 leash (t8).
+- **`hold_home`.** While any leashed member is LEASHED, members already home stay IDLE (no perceive, no `force_notice()`) and are released together; set only on members whose tether has a leash, so a bespoke Carrier is never held. The unit leash is edge-triggered (t2, t5).
+- **Bespoke members get the all-default tether** in every encounter, so a hub Carrier's, Fortress's and Dreadnought's children return on `lose_radius` and never leash or search (intended: a leash on the Dreadnought's anchor would recall its escorts).
+- **`PlacementContext` is its own file; ANCHOR entries jitter the full circle** (`ANCHOR_ENTRY_SPREAD_DEG` 360); `interactables` is read once in `setup()` (t7, t8).
+- **The Salvage event draws from its own rng** (`encounter_seed ^ 0x5A17A6E`), not the dynamic stream, and returns `SpawnResult.PACING` while anything is engaged; `Encounter.engaged()` is always false for an EVENT (t11).
+- **Twin-Laser Drones are exempt from unit re-engage** (only the leader's idle ticks) (t5). `EnemyBrain.tether`, `EncounterCatalog.is_bespoke()` / `lose_of()` and others were added as helpers.
+- **Salvage sprite drawn by a throwaway Godot script, not PixelLab** (four PixelLab attempts gave fighters or a dark 28 px chevron): a departure from the project art rule; the owner may ask for a regeneration (t12). The beacon is baked in; no child beacon sprite.
+- **Dreadnought and `engaged()` (plan §5 risk 7, corrected).** The Dreadnought sets `anchor_idle = null` in HUNT and the Carrier in PANIC, so `Encounter.engaged()` uses its proximity rule for them: engaged only within 1500 px of the player. A Dreadnought hunting farther away counts as not engaged and its 30 threat does not block a dynamic spawn meanwhile. Accepted.
+- **`test_open_space_no_camera_despawn.gd` runs over its 0.3 s allotment** alone (~1.0 s, cold scene loads); in the full suite it is not among the slowest files. No before-baseline was measured (t13).
+- **Gate:** GUT `Time` 232.131 s at the close (3540 tests; Ph12 close 222.3 s; ceiling 240 s, escalation line 237 s). One run.
+
+**Recorded, not built (plan §2.17).** `ProjectileLifetime.max_distance_from_player` (every round already expires on `max_time` and `max_distance`; a player-distance rule would pop rounds in view); a `HazardContainer` per encounter; streaming / dormancy of far ambient groups (Ph14); a no-damage leash timer (the distance leash bounds dragging); encounter-level damage reactions beyond `notify_damaged` and squad messages (Ph14). A player beyond the 6000 px sector gets no dynamic encounters (accepted).
+
+**Gaps left for later phases.**
+- **Ph14:** squad messages, idle profiles and dormancy; a player who boosts away drags an inbound fight past the leash and the encounter goes home unseen (intended; no re-anchor on contact).
+- **Ph15:** Assault is untouched (the director and lifecycle are inert there, gated); `lead_target` has no consumer (fighters keep `TargetInfo.aim_direction()`).
+- **Ph16:** every budget, pacing and lifecycle number is an untuned judgement value; a playtest may shrink the ambush geometry (leashes up to 4500 px).
+- **Ph17:** Salvage off-screen indicator, encounter HUD, audio, §43 audit; the sprite was judged on stills only.
+- **Follow-ups:** nothing checks a real 120-200 s Salvage cadence through `SectorHub` over a long run; the hub Dreadnought can still be dragged into a neighbour's fight (Ph12 note, still intended).
+
+## Phase 14 - Enemy rework, phase 14: squad communication, idle profiles and emergent encounters (2026-12-08, revised 2026-12-13)
+
+Plan: `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` (revision 7, answering the round-6 review in `4-review.md` and the owner's fifth send-back; §9 / §10 / §11 / §12 / §13 / §14
+list every change); tasks t1–t16 in `tasks.json`.
+**Nothing in this phase is play-tested**; every number marked *(judgement)* in plan §8 is an untested starting value.
+
+**Architecture and names later phases build on.**
+- **`SquadComms`** (`global/enemy_ai/squad_comms.gd`, `RefCounted`), one per `Encounter` (`Encounter.comms`). `enum Type { TARGET_MARKED, BEGIN_ATTACK,
+  PLAYER_BOOSTING, ALLY_DAMAGED, ALLY_DESTROYED, RETREAT, REPOSITION, FORMATION_BROKEN }` **append-only**. Delivery is deferred and double-buffered
+  (`post()` to an outbox; `Encounter.tick()` calls `comms.flush(delta)` last; read next tick; no self-read; post order). Messages are **facts, never orders**;
+  the only arbitration is claim slots on `TARGET_MARKED`: **two side slots (−1, +1)**; `claim(msg, reader_id, side, required := false)` only queues a request,
+  **`flush()` resolves required requests before preferred ones** and the result is read next tick through `claim_result()` (`CLAIM_PENDING` 2 / side /
+  `CLAIM_NONE` 0); a required request whose side is taken is refused without taking a slot, a preferred one takes the other free slot, so two grants never
+  share a side in any order and a squad's required sides beat a solo's preferred request made in the same tick. Channel time is accumulated `delta`. No `EventBus`
+  signal, no member-to-member signal wiring. `EncounterDirector.comms_enabled` (test-only export, default true) turns the whole channel off.
+- **`SquadController` is unchanged** (Ph2 "engagement is shared state, not a message bus" stands): the channel sits beside it, across families.
+- **Brain API:** `EnemyBrain.comms` (null unless `EncounterDirector._spawn_instance()` / `_adopt()` set it), `comms_kind()`, `post()`, `inbox(type)`,
+  `react_ready(type)` / `reacted(type)` (per-receiver cooldown 3.0 s). **With `comms == null` every brain is bit-identical to Ph13** (differential rows).
+  **A brain handed a channel reads no history:** the `EnemyBrain.comms` setter floors its read cursor at `SquadComms.last_seq` (outbox included), so a late
+  joiner — the reinforcement Carrier, an adopted hangar child — never reacts to a message posted before it joined (else the summoning `FORMATION_BROKEN`
+  would pull the reinforcement's first launch from 3.8 s to ≈ 0.8 s).
+- **A reaction is a bounded, one-decision impulse** read where the brain decides anyway; never interrupts a committed or telegraphed phase, never changes
+  `accepts_tow()`, draws from the brain rng only when a message is consumed, shows only through motion or `StateLight`. **Squad members keep their role's
+  side**; only a squad LEAD's FRONTAL pass may become the flank opposite its mate (a pincer), and **a LEAD whose squad has both flanks manned never claims
+  or changes side**. **A fighter reaction is spent by the attack run it shapes:** every unlatched pass derivation applies it (the start point stays at the reacting
+  station, no dithering; **its use is frozen at a solo's loiter entry** — `_loiter_uses_slot` records whether the arrival derivation used it; if so the
+  loiter keeps it, nothing lands on it during the loiter and the loiter's run spends it, else the loiter ignores it — so a loiter never launches from a moved
+  station; a safety bound falling due in a frozen loiter waits for its end, and a frozen loiter makes no mark claim and treats a grant read then as none,
+  the side staying reserved until the mark expires) and it is cleared at the RUN_IN latch whose pass it
+  shaped (`_pass_from_reaction`; the latched pass is frozen to EXTEND's end). The breach pass never spends it, so **"the next latch" means the next counting
+  latch** in every test: not a breach latch and, for a solo, not the run of a loiter that began with the slot unused. **It survives a SEARCHING or REGROUPING interlude:** `_enter_calm()` does not clear it; it is cleared on a tick whose
+  `anchor_idle.lifecycle()` is IDLE, home-bound RETURNING or LEASHED, on DISENGAGE, when a role change makes its kind illegal, or at `REACTION_HOLD` **24.0 s**
+  (measured against the §42 player script: boost → next non-breach latch 10.15–12.5 s, max 20.9 s, + 2 s; the pass ladder has no closed-form bound; t4
+  recalibrates over 24 runs, turn-backs of 4 s and 6 s, to `max(24.0, ceil(max + 2 s))`, never lower; tests reach it through the `reaction_hold` seam). **`AnchorIdle.lifecycle()` must keep reporting SEARCHING and REGROUPING as their own values** — a later phase that folds either into RETURNING
+  silently clears every stored fighter reaction. Reactions **merge field by field** (an empty field takes the write, a set one only from higher precedence:
+  granted mark > corvette > bomber side > boost). A reaction that leads uses **`REACTION_LEAD` 1.2 s, unclamped** (every comms-off latch already sits at
+  `LEAD_MAX` 0.8). **A solo's reaction flank flies the outer lane** `pass_offset + 2 × flank_lane_gap` (360 px), never a squad flank's lane. A granted mark
+  claim is flown at the first non-breach latch after the grant even if the mark expired. **Tests read the flown pass and `_lead` at the RUN_IN latch, never
+  the derived one.** Every reaction row has a behavioural comms-null control. Two different squads can still share a lane (Phase 3 strangers never give
+  way) → Ph16 attack tokens.
+- **Receivers drain their inbox every tick and act only on what they read in their reacting phase** (a message read elsewhere is dropped, so a live message
+  from an earlier phase never fires at a phase entry). Exceptions by design: the fighter stores what it reads in any combat phase for its next pass, and
+  the swarm / Razor boost windows are time windows. Later receivers (Ph15–Ph18) follow the same rule.
+- **Sensors live on `Encounter`:** `PLAYER_BOOSTING` is velocity-based (start > 1.15 × cruise, end after 0.5 s below cruise); cruise is read by
+  `EncounterDirector.tick()` from the player node's duck-typed `cruise_speed()` (> 0, else 420) and passed as `Encounter.tick(delta, player, player_cruise)`.
+  `ALLY_DAMAGED` is a leading + trailing post per member per 0.5 s window (the latest, lower fraction is posted when the window closes; a repair above
+  the last post cancels it; ≤ 2 per second), `ALLY_DESTROYED` on `died` only, `FORMATION_BROKEN` once (a `&"support"` linchpin dies or 50 % of the spawned
+  combat members are killed). Ph13's unit re-engage / damage re-engage / leash / `hold_home` are unchanged; `PLAYER_BOOSTING` never re-anchors a leash.
+- **"Turned back" and the blind side are read from the player's velocity**, never its facing (the Open Space ship's facing follows the mouse). The Razor's
+  reaction: a pending attack starts only from the player's rear sector (±60° of −v̂) for 4 s after a turn-back.
+- **Swarm boost lead is applied in APPROACH** (corkscrew centred on `predicted_position(0.6)`, exposed as `approach_aim`), not in CLOSE_IN. **The Mine Layer's
+  boost reaction is "re-plan now"** (its planner already lays the LEAD line for a moving player; FENCE is for a standing one). **The Sniper's swarm reaction stops
+  a RELOCATE at a legal spot and SETTLEs** (it still brakes before AIM: stationary while aiming stands).
+- **Support Ship:** `ALLY_DAMAGED` (≤ 0.75 health) or `RETREAT` from a legal candidate switches the ward **directly**, bypassing `min_ward_seconds` and the 1.3×
+  `ward_switch_margin` (with `score_value` bomber 80 / corvette 70 / fighter 25 the margin alone never lets it pick a wounded fighter), and **holds** that ward
+  until one repair lands or `damaged_ward_hold` 5.0 s passes (new config field; the ward dying ends it).
+- **`AnchorIdle.Lifecycle.REGROUPING`** appended (reports `State.RETURNING`): `regroup(point, seconds)` from NOTICING / VISIBLE / FAR / REENGAGE only, no perceive
+  while regrouping, ends by its own clock into REENGAGE; in `Encounter` it is in `_ENGAGED_LIFECYCLES` only (not calm, not a unit re-engage trigger). Written
+  only by `Encounter` (2.5 s to the survivors' centroid on `FORMATION_BROKEN`, members with a leash only).
+- **Reinforcements:** `EncounterDefinition.reinforcement`, `.start_engaged`, `.max_from_player`; `EncounterDirector.request_reinforcement(enc)`;
+  `SpawnResult.ALREADY_REINFORCED` (appended); `reinforcement_allowance` 16 over `difficulty_budget`; once per encounter; a separate rng stream
+  `encounter_seed ^ 0x2E1F0C3`. The reinforcement **Carrier spawns `start_engaged` with `patrol_anchor` at its own spawn point, 1200–1600 px from the player**
+  (a merely placed bespoke carrier never arrives: default tether, 70 px/s CRUISE, 1100 px perceive, hangars only in SCREEN / PANIC). It joins the parent
+  encounter (same comms and leash); first launch 3.8 s after spawn (it reads no history, above). The reinforcement task runs after the Carrier-reaction task. **Ph13 "bespoke members get the all-default tether" stands.**
+- **Definitions appended** to `EncounterCatalog.hub_dynamic()` after the §19 four: `swarm_sniper`, `bomber_fighters`, `support_ram`, `carrier_sniper`,
+  `gunship_swarm`, `corvette_fighters`, `carrier_escort` (0.5 each) and `strike_group` (0.25; reinforcement `carrier_reinforcement()`, wired by t10). The
+  catalog row is updated deliberately; a pinned seeded row that moves is pinned to `slice(0, 4)`, never widened. Roll-frequency rows use a per-id
+  tolerance `5 × sqrt(p (1 − p) / n)`, never a flat bound.
+- **`IdleProfile`** (`global/enemy_ai/idle_profile.gd`, `RefCounted`), `enum Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }` and
+  `enum Burst { PERCH, ENGINE_TEST }` append-only, chosen by a config `idle_profile` field (default RING = today's code), **own rng** (`seed ^ SEED_SALT`), speeds
+  from the family's own `idle_speed × radius` under the cap its RING line passes, mover requests only, ticked only from `_tick_idle()`. Swarm, Razor, Hacker,
+  Twin-Laser, Tender, Carrier, Fortress, Dreadnought and turrets keep their own idle signatures.
+- **Escort / dock:** `EnemyBrain.idle_host` set in `_adopt()` when the launcher answers duck-typed `dock_point(member)`; carrier children re-anchor on their
+  carrier. "Docking" is motion only (`Carrier.dock_claim` / `dock_release`, one at a time): **Ph10 t8 "children never dock" stands.**
+- **Idle cost tier:** opt-in `EncounterTether.idle_tier` (true from `tether_for()` for non-bespoke scenes); a calm far IDLE member thinks every 6 ticks
+  (`EnemyBrain.IDLE_THINK_TICKS`, `idle_tier_skip()` in `BaseEnemy._physics_process`, `EnemyMover.repeat_last_request()`), hazard drift every tick; band
+  max(1.5 × perceive, 1400 px) with a 1000 px/s closing allowance. **Hub idle motion is no longer bit-identical** (a held velocity for up to 5 ticks); no
+  tether = today. "Idle cheaper than combat" is proved by think counters, not timing.
+- **Acceptance:** `tests/integration/test_emergent_strike_group.gd` replays the §42 chain from one director-spawned `strike_group`, only the player scripted
+  (reactive script), **twice on one seed — comms on and `comms_enabled = false`** — and asserts for every message-driven step both the behaviour and a
+  difference from the control (a two-fighter squad already flies LEAD + FLANK and the bomber already leads its line, so counters alone prove nothing).
+  Its collapse step asserts REGROUPING only for survivors that were NOTICING / VISIBLE / FAR / REENGAGE at the break; its flank steps assert the kind and lead at
+  the first non-breach RUN_IN latch, and **its wound step waits for those latches** (capped at `REACTION_HOLD`) so the collapse never pre-empts them; its
+  wound step never picks the support's current ward; **the player holds still from the end of the turn-back until the wound step** (the script the
+  `REACTION_HOLD` calibration measured). One summary line per run; **at most one 200-line dump per run** around the first failing step, and a per-tick check is one assertion; the full
+  log only in verbose mode — the gate output must stay under 1 MiB.
+- **Gate time (measured 2026-12-08):** baseline GUT 228.263 s (one run ≈ ±2 s). **GUT's headless repaint pause is not a lever** (`-gpaint_after=0`:
+  −1.76 s and 8 failing tests; frames between tests are load-bearing). **The `Hazards` pre-filter is not a gate lever** (under 2 s suite-wide). **A memo on
+  the fighter's REPOSITION `_derive_pass()` is not a lever** (once per tick, inputs change every tick). Measured whole-file costs in
+  `test_fighter_squad.gd` (one call doubled): mates' `predicted_track()` 2.3 s, `_mates()` 1.8 s, `_squad()` 0.6 s, own track 0.7 s, `_derive_pass()` 3.0 s;
+  so rule 4 on the fighter tick plus the probes is worth ≈ 4–6 s. **Measured fighter tick (round-5 review):** ≈ 20 µs solo, 33–44 µs in a pair or trio
+  against a straight or still player, 58–75 µs against a turning one — **size a hand-ticked test file from a counted run list at these costs**, with one
+  shared comms-null control per geometry in `before_all()`, test-posted messages where routing is not under test, runs stopped at their first evidence and
+  a seam for any long timer (t4: ≈ 3.4–3.8 s for twenty-one rows; a round-number allotment was 3× short). **A hand-ticked fighter test's player must not
+  move all run** (round-6 measurement: against a constant 200 px/s every squad-LEAD and 29 of 30 solo attack runs were breach passes and a solo never
+  loitered); Ph14 rows move it at 200 px/s for `T_MOVE` 6.0 s, then hold still, in every run including the controls (counting latches then from ≈ 20 s,
+  ≈ 10 s apart). Allotments: t2–t14 **11.0 s** (t4 3.5, t7 0.8). t1 targets
+  ≥ 4 s (aim 6); **t1 under 2 s ends ESCALATE** (owner choice; t15 could not fit at all). t2–t14 escalate only past a **239 s** two-run mean (a backstop:
+  they land ≈ 235.3 s with t1's 4 s) or at 1.5× allotment **net of t1's surplus pool above 4 s** (each draw logged). **t15 has no fixed allotment:** its
+  budget is 237 s minus the suite at its start (expected ≈ 1.7 s, ≈ 3.7 s at t1's aim); it measures a prototype first and builds the full replay (2.8–5.8 s estimated at
+  0.1–0.2 ms per ship-tick over ≈ 28 000 ship-ticks) or fallback A / B with a shorter control run (B ≈ 2.4–5.1 s) — **ESCALATE with the figures is the
+  most likely outcome, then fallback B**; 237 s, not 239 s, so the next phase does not start at the ceiling. **Every gate-time figure, the 240 s ceiling included, is a two-run
+  mean** (240 s is the project rule; the gate's GUT timeout is 1800 s).
+- **Single writer of motion, accumulated-delta clocks, `TargetInfo` perception (new `TargetInfo.player_position(tree)`), `test_sector_hub_patrol.gd`
+  unedited and GUT ≤ 240 s** all hold. Throw-away measurement scripts run from `/tmp`, never inside `/workspaces`.
+
+**Deferred.** General attack tokens and morale / panic spread → Ph16 (difficulty levers). Squad cover and hull LOS → Ph19. The Razor's "inspect nearby
+debris" idle leg → Ph19 (needs an idle wreck query; its leg roll is pinned by hub rows). A ring round an actual structure (derelict site,
+`EncounterObjective`) → Ph17 (no encounter anchors on one; moving a hub anchor moves pinned draws). The `Hazards` rule-4 pre-filter → Ph17 cleanup candidate
+(hub CPU, ≈ 130 µs of a ≈ 200 µs mover tick with 21 hazards). Dormancy of far groups: not built (owner choice). Defense-site encounters, squad beams,
+re-pairing lone Twin-Laser drones → Ph17 / Ph18. Assault channels and wave-group messages → Ph15 (the channel is null in Assault, gated). Barks, audio and
+HUD tells → Ph17. Reactions for Gatling, Twin-Laser, Tender, Ram, Heavy Gunship and Hacker as receivers, bosses and turrets: none this phase (Hacker, Gunship
+and Carrier post only). `ALLY_DESTROYED` "avoid where an ally died" not built. Real docking not built.
+
+### Phase 14, built in t1 (gate room) (2026-12-13)
+Task plan `docs/plans/cmxl2g0u902qmqs2y8qhkouf4/3-plan.md` (revision 2 + *As built*; round 2 `VERDICT: APPROVED`, `4-review.md`).
+- **GUT `Time` 228.366 / 228.255 s (mean 228.31) → 222.801 / 222.541 s (mean 222.67), −5.64 s** (two runs each way in `/tmp` copies on one filesystem;
+  floor 4 s, aim 6 s; a same-session third HEAD run read 229.349 s). Tests (3540), scripts (203) and asserts (299 710) are unchanged; no tick count, duration,
+  sample count, start grid or bound was changed, no assertion was touched, no clock moved. `scripts/check-test-leaks.sh` clean. Result: DONE (≥ 4 s).
+- **The surplus pool starts at 1.64 s** (the saving above 4 s, plan §2.15). A task t2–t14 that costs more than 1.5× its allotment draws the excess from
+  it before escalating; log each draw here (task, cost, allotment, draw, pool left) and in `tests/README.md` → *Gate time*'s Phase 14 table. At the counted
+  allotments (11.0 s) t2–t14 land at ≈ 233.7 s; t15's room is 237 s minus the suite's two-run mean when it starts (≈ 3.3 s if t2–t14 land on their allotments).
+- **Scope (review R4):** rule 4 only, in four production files — `fighter_brain.gd` and `fighter.gd` (L2 / L3 need a hook on the writer side of
+  `Fighter.squad`), `global/enemy_ai/squad_controller.gd` (L5) and `global/enemy_ai/enemy_mover.gd` (M1, every probe tick and every hand-ticked fight runs
+  `step()`; ≈ 1.5 s of the saving is outside any testcase, in the `before_all()` probes).
+- **What shipped (each bit-identical for every caller):**
+  - **L2** `FighterBrain._mates()` keeps its group scan per brain, keyed on the squad's instance id and **`FighterBrain.roster_epoch`** (static, never a
+    frame counter), bumped in `FighterBrain._enter_tree()` (host-agnostic), by `Fighter`'s `squad` setter and right after `add_to_group("enemies")` in
+    `Fighter._ready()`. A read drops a kept mate that is freed, out of the tree or whose actor is queued for deletion, keeping the scan's order (the give-way
+    sums over mates, which is order-sensitive in floating point). A squad's membership version would not have been exact: a DISENGAGE mate leaves the
+    board but stays a mate through its `squad` property.
+  - **L3** `Fighter.squad` has a setter that hands every write to the brain (`FighterBrain.squad_written(value)`), and `_ready()` hands the value it entered
+    with; `_squad()` returns the handed value once handed, else `actor.get(&"squad")` as before.
+  - **L5** the nine `SquadController` reads test `if not _outside.is_empty()` before calling `_prune()` (its own first line).
+  - **M1** `EnemyMover.step()` writes out `is_boosting()`, `own_velocity()` and `_clear_requests()` (marker `# _clear_requests(), written out`) and calls
+    `sprite_forward_angle_of(actor)` itself; the private `_sprite_forward_angle()` wrapper is gone.
+- **Tried and dropped (not to be retried in these forms):** **L1**, a per-mate memo of the give-way track (`give_way_track()`, keyed per
+  `predicted_track()` branch on the mate's own inputs): −0.33 / −0.52 s on the round-1 prototype, but the reviewed form that keeps `predicted_track()`'s order of
+  evaluation (the board read before `lead_in`) saves nothing (35.90 vs 35.80 s, three interleaved runs each), so it was dropped (review N1); `predicted_track()`,
+  `_slide_aside()`, `_slow_for_mates()` and `_closest_on_horizon()` are unchanged. **L4**, pruning the fighter's own track in `_closest_on_horizon()`:
+  +0.72 s (two halves) and +0.06 s (test after each mate). The fire-density file moved nothing (18.31 → 18.32 s). `EnemyWorld.projectile_world_rect()` was
+  already one lookup (Ph12 t1).
+- **Contracts later code keeps** (also in the code comments):
+  1. Anything that can make a node a fighter's mate without a brain entering the tree, a `Fighter.squad` write or `Fighter._ready()` — a host other than
+     `Fighter` joining `enemies` or writing `squad` on its own, an enemy moved within its parent or reparented, one taken out of `enemies` — bumps
+     `FighterBrain.roster_epoch`. (Nothing in the project does any of these today.)
+  2. `_mates()` returns its kept array: callers read it, never write it (a write would change every later read).
+  3. A host that calls `squad_written()` calls it on every write of its board; one that never calls it is read through `actor.get(&"squad")`.
+  4. A new `SquadController` read tests `_outside` before `_prune()`, or calls `_prune()` (Ph12 t1's in-tree contract stands).
+  5. `EnemyMover.step()` repeats three helpers' bodies: a change to `is_boosting()`, `own_velocity()` or `_clear_requests()` is made in `step()` too. **t14's
+     `repeat_last_request()` saves the request before the `# _clear_requests(), written out` lines.**
+- **Proof.** (a) The suite's 439 `gut.p` figure lines (GUT's wall-clock `--- Awaiting ---` notices left out) on HEAD ×3 and the changed tree ×2: 44 lines vary
+  among the HEAD runs; the changed tree differs from all of them on 5 / 3 more, all real-clock `WaveManager` replay rows shifted by one physics tick
+  (cloud_descent heavy spawns 61.93 → 61.92 / 62.70 → 62.68 s, the level-1 sniper's AIM 2.62 → 2.60 s), inside their bounds; every hand-ticked figure is
+  byte-identical (the sweep's 69.3 / 109.3 px / 0 held and 67.4 / 121.9 px / 7 held, every probe's worst exit and run count). (b) Differential, `--fixed-fps 60`
+  and `8`, shipped tree ×2 against HEAD ×2: 168 sweep layouts + 22 `_run()` traces, 15 probe keys, 12 late-join and 36 kill traces (the review's: the suite
+  never adds or kills a mate mid-fight) — **A/A 0, A/B 0 on all 253 digests**; negative controls: the queued-for-deletion clause removed 18 / 48 traces and
+  every epoch bump removed 6 / 48 (all tests green: the suite misses both), `step()` facing with the default angle 1 / 15 probes, `step()` without the boost
+  countdown 0 / 15 digests but 11 probe-file tests red. Details in `tests/README.md` → *Gate time*.
+- **Follow-up (not built; counts had to stay):** the late-join and kill traces are throw-away; a permanent row "a fighter that joins a squad mid-fight, and one
+  killed and left queued, are given way to / dropped exactly as a fresh scan would" would gate L2's cache without a differential.
+
+### Phase 14, built in t2 (SquadComms) (2026-12-13)
+- `SquadComms` (`global/enemy_ai/squad_comms.gd`), `Encounter.comms`, `EncounterDirector.comms_enabled` + `_new_encounter()` (the one `Encounter.new` site), `EnemyBrain.comms` / `comms_kind()` / `post()` / `inbox()` / `react_ready()` / `reacted()` as planned (§2.2); no brain reacts.
+- **Small choices later tasks rely on:** `Message.sender` is a `Variant` (a typed `Node` field errors on a freed instance); a message's `posted_at` is the channel `time` at `post()` (before the flush that delivers it adds its delta); `claim()` ignores a message that is not `live` (still in the outbox, expired or cleared) and a non-claimable one (`claims != 2`); `react_ready()` is false with no channel; the brain's reaction stamps are cleared with its read cursors whenever `comms` is set; `Encounter.tick(delta, player)` is unchanged (t3 adds `player_cruise`).
+- **Gate time:** GUT `Time` 222.382 / 222.642 s (mean 222.51) → 222.290 / 221.813 s (mean 222.05); +47 tests, +168 asserts; no draw on the pool (1.64 s left). Two files added: `tests/unit/test_squad_comms.gd` 0.006 s, `tests/integration/test_squad_comms_routing.gd` 0.68 s alone (cold scene loads).
+
+### Phase 14, built in t3 (sensors and brain-side posts) (2026-12-13)
+- `Encounter.tick(delta, player, player_cruise := SquadComms.DEFAULT_CRUISE)` runs the sensors (PLAYER_BOOSTING, the ALLY_DAMAGED trailing post, `support_alive`) before `comms.flush()`; `EncounterDirector._player_cruise()` reads the player node's duck-typed `cruise_speed()` once per tick (else 420). ALLY_DAMAGED / ALLY_DESTROYED / FORMATION_BROKEN are driven by each member's `Health.amount_changed` and `died`; `SquadComms.LINCHPIN_KINDS` is `[&"support"]`. Fourteen families answer `comms_kind()`; the posts are one line each at the plan §2.3 phase entries; nothing reacts.
+- **Deviation (small, later tasks rely on it):** the encounter's sensor connections go to a `_CommsTap` helper (a `RefCounted` holding the encounter by `WeakRef`), **not** to the encounter itself. The Phase 13 rows `test_encounter_children.gd::_wired_to()` and `test_encounter_director.gd::_connected_to()` count the `amount_changed` connections whose target is the encounter as its damage wiring (a bespoke member must have 0), so a plan-literal second connection to `Encounter` failed four of them. Any later code that connects a member signal for the channel must do the same.
+- **Small choices:** FORMATION_BROKEN's 50 % rule counts *kills of members added with `adopted = false`* against the combat members added with `adopted = false` (an adopted hangar child dying neither helps nor hurts the ratio); a kill posts ALLY_DESTROYED only (the killing hit posts no ALLY_DAMAGED); `PLAYER_BOOSTING` and `FORMATION_BROKEN` have no sender (`sender_id` 0, kind `&""`), so every reader sees them; an ALLY_DAMAGED / ALLY_DESTROYED message's `sender` is the member **node** (not its brain), so a reaction that must skip its own ship compares `msg.sender` with `actor`; the boost end is processed even while the encounter is not engaged (only the start needs `engaged()`).
+- **Gate time:** GUT `Time` 222.836 / 223.373 s (mean 223.10) → 223.204 / 222.138 s (mean 222.67); +31 tests, +145 asserts; no draw on the pool (1.64 s left). One file added: `tests/integration/test_squad_comms_sensing.gd` 0.79 s alone and cold.
+
+### Phase 14, built in t11 (IdleProfile) (2026-12-13)
+- `IdleProfile` (`global/enemy_ai/idle_profile.gd`) as §2.11: `Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }`, `Burst { PERCH, ENGINE_TEST }`, `SEED_SALT` 0x1D1E, `_init(kind, anchor, radius, idle_speed, cap_speed, seed, burst)`, `host` / `slot_index` / `slot_count` / `escort_radius` / `hold_min` / `hold_max`, `reset()`, `tick(delta, mover, pos)`. No brain uses it yet (t12 / t13).
+- **Small choices later tasks rely on:** a request is `seek` (LOOP, FIGURE_EIGHT, ESCORT, SURGE), `arrive` (a BURSTS hop), `request_velocity(ZERO)` (a hold), `formation_slot` (FORMATION) or `orbit` (the ring fallback), so a probe or stub overrides those five on `EnemyMover`; `reset()` keeps the drawn shape and makes the next tick pick the curve phase nearest the ship (LOOP: parametric angle; FIGURE_EIGHT: nearest of 48 samples) and a hopper start a fresh hop; a hop that has not landed within `2 x distance / speed + 3 s` gives up and holds; a FORMATION wingman's slot is rank `(slot_index >> 1) + 1`, `FORMATION_BACK` 70 behind and `FORMATION_SPACING` 90 to alternating sides of the host's velocity heading (kept while the host is slower than 20 px/s), at `min(1.25 x 1.4 x travel, cap)`; the FORMATION fallback is its own LOOP (same seed), the ESCORT fallback is `mover.orbit()` round the anchor at `cap_speed`; a host that `is_queued_for_deletion()` counts as freed. ESCORT dock legs are not built (t13).
+- **Gate time:** GUT `Time` 222.444 / 222.234 s (mean 222.34) → 221.957 / 222.236 s (mean 222.10); +18 tests, +62 asserts; no draw on the pool (1.64 s left). One file added: `tests/unit/test_idle_profile.gd`, 0.08 s of testcase time.
+
+### Phase 14, built in t4 (fighter reactions) (2026-12-13)
+- `FighterBrain` (`assault/scenes/enemies/fighter/fighter_brain.gd`) as plan §2.4: one reaction slot (`_reaction_kind` / `_side` / `_lead` / `_sigma` / `_hold_until`) written by `_read_comms()` (start of every brain tick, `comms != null` only), consulted in `_kind_for()` and `_derive_pass()`, spent in `_enter_run_in()`; `REACTION_LEAD` 1.2, `MARK_RESPONSE_RANGE` 1800, `CORVETTE_FOLLOW_DELAY` 1.0, `reaction_hold` seam, probes `reactions_flown` / `reaction_flown_kind` / `reaction_flown_lead` / `latch_was_breach` / `latch_skipped_slot`. Assault and every comms-null run are bit-identical (`test_fighter.gd`, `test_fighter_squad.gd`, `test_encounter_dynamic.gd` unedited and green; a quiet channel hashes like no channel, row 8).
+- **REACTION_HOLD calibration (plan §2.4):** the full 24-run measurement (boost at 3.0 / 4.5 / 6.0 / 7.5 s x layouts 0-2 [anchor 1300 px from the player at 0 / +50 / -50 deg] x turn-back 4 s and 6 s, the §42 script, a director-spawned pair with its dynamic tether, `tests/helpers/fighter_reaction_pair.gd`, driven from a throw-away script in `/tmp`): boost -> each fighter's next counting latch, worst per run (s):
+
+  | layout | boost 3.0 (4 s / 6 s) | 4.5 | 6.0 | 7.5 |
+  |---|---|---|---|---|
+  | 0 | 11.25 / 16.90 | 12.52 / 14.47 | 17.07 / 19.02 | 12.12 / 14.10 |
+  | 1 | 15.60 / 19.47 | 17.52 / 17.42 | 15.83 / 17.48 | 13.02 / 15.05 |
+  | 2 | **21.32** / 15.70 | 13.22 / 15.02 | 11.28 / 13.28 | 15.57 / 14.77 |
+
+  Maximum 21.32 s, so `max(24.0, ceil(21.32 + 2)) = 24.0`: **`REACTION_HOLD` stays 24.0** (never lowered). The bound was never what ended a slot (none cleared unspent); two runs (layout 1, boost 6.0) went through a SEARCHING interlude and kept the slot. The suite keeps one run, the longest case (layout 2, boost 3.0 s, turn-back 4 s): 21.32 s, asserted <= `REACTION_HOLD` - 2 s (row 15).
+- **Deviations from the plan's row list (nothing a later phase depends on):** row 13 (a breach latch spends nothing) is asserted on row 4's run, whose boost already lands before the breach pass it flies, so no private-config C-breach run exists; row 14's *far* joiner arrives at 12.0 s instead of 10.0 s (until about 12 s the old LEAD, flying to its reaction station, is farther from the target hint than its mate, so any join re-sorted the roles and handed the lead over; the near case stays at 10.0 s and the control's role is read, not assumed); row 17's director pair is `layout 0` and its player jump is 2000 px (SEARCHING), then +4000 px more for the expiry case (the first jump alone is found again: the searchers go to `last_known`, which is where the player landed); the director-pair fixture is `tests/helpers/fighter_reaction_pair.gd` (shared with the calibration).
+- **Small choices later tasks rely on:** a mark read in combat but out of range is **kept** while it lives (`_marks`), so a squad that enters range while the mark lives still claims (row 1 late squad, row 2); a solo's mark side is the side of the marker's line (`m.direction` x offset), -1 / +1 as the flank sides; a bomber's far side and a boost's pincer side are taken against the heading at the read (a stored -1 / +1, applied against the heading at each derivation, so a heading that flips when the player stops mirrors the geometry, as for every stored side); a corvette hold on a solo at its S is a hold-station (`_hold_station()`, the loiter's request) until it ends, and a squad FLANK does not answer a window while a hold runs; a granted claim for a squad FLANK / REAR lands only the lead (its kind is its role's).
+- **Gate time:** GUT `Time` 222.742 / 222.438 s (mean 222.59, a clean `git archive HEAD` copy) -> 227.379 / 227.469 s (mean 227.42; +30 tests, +1418 asserts), +4.8 s against the 3.5 s allotment, inside the 5.25 s line, so no draw on the pool (1.64 s left). One file added: `tests/integration/test_fighter_reactions.gd` (4.8 s alone). **A hand-ticked rig with several kinds of ship zeroes every `collision_mask`** (a control run that met a stale spawn point differed by suite order).
+
+### Phase 14, built in t5 (swarm, Razor and sniper reactions) (2026-12-13)
+- `SwarmDroneBrain` (`BOOST_REACT_SECONDS` 3.0, `SWARM_BOOST_LEAD` 0.6, production `approach_aim`, `_read_comms()` recording the newest `PLAYER_BOOSTING` `posted_at` in any phase), `RazorDroneBrain` (`RAZOR_BLIND_WINDOW` 4.0, `REAR_SECTOR_DEG` 60, `TURN_BACK_MIN_SPEED` 60, `_waits_for_rear_sector()` read from channel state and the player's velocity inside `_try_start_attack()`'s Open Space branch) and `SniperBrain` (`_read_comms()`: a swarm `BEGIN_ATTACK` read in RELOCATE at a legal spot, `_at_legal_spot()` = range band + arrival radius + `can_see_player()`, sets `target_point` to its own position and enters SETTLE; read in any other phase or at an illegal spot it is dropped). Comms-null runs are bit-identical (three differential rows).
+- **Deviation (test threshold, nothing later depends on it):** the plan's "swarm centroid ≥ 0.5 × 0.6 × boost speed beyond the control after 1 s" is unreachable by a drone: the led drone's whole gain is bounded by its 220 px/s speed and by APPROACH ending at 360 px from the player. Over four start layouts (450 px/s boost) the measured gain was 9–75 px (best layout: 74.8 px, control 290.3 → led 365.1; 0.5 × 0.6 × 450 = 135). The row asserts ≥ 0.2 × 0.6 × boost speed (54 px), the per-tick `approach_aim == predicted_position(0.6)` rows being the exact evidence.
+- **Gate time:** 227.42 → 228.26 s (two-run means), +0.84 s against the 0.8 s allotment, inside the 1.2 s line: no draw on the pool (1.64 s left).
+
+### Phase 14, built in t6 (bomber, Mine Layer and Missile Corvette reactions) (2026-12-13)
+- `BomberBrain._read_comms()` (a `PLAYER_BOOSTING` read in APPROACH outside `_capturing()` sets `_needs_choice` and `_forced_kind = MINE`, consumed by the choice step without a jitter draw, cleared by `_enter_approach()`), `MineLayerBrain._read_comms()` (REPOSITION -> `enter_phase(APPROACH)`; APPROACH with `plan_frozen` and `pass_form == &"fence"` and no run-in -> unfreeze: frame un-latched, `_approach_time` / `_freeze_time` / `_near_time` reset so the backstop does not re-freeze at once) and `MissileCorvetteBrain._read_comms()` (HOLD_ARC: `_forced_kind = DUMB` unless a seam force is set, `salvo_cooldown = minf(.., config.boost_salvo_cooldown)`), new `MissileCorvetteConfig.boost_salvo_cooldown` 1.0. Each drains its inbox every tick and acts only in its reacting phase; every reaction goes through `react_ready` / `reacted` (3.0 s per receiver). Comms-null runs are bit-identical (three differential rows).
+- **Deviation (test geometry, nothing later depends on it):** the plan's "line at RUN entry crosses the boost track in a 4 s boost" can only be met by a bomber already roughly on its line: at 520 px/s the player outruns the 240 px/s bomber, whose wall (undamped lead, `mine_horizon` 3 s) sits 1500+ px ahead and was not reached in 10 s from 30 of 31 measured start positions. The geometry row uses the one measured start (player at the origin, bomber at (500, -200), nose-down on its pursuit line): with the message it is in RUN with a MINE wall at x = 500 within 2 ticks of the read, crossing the next 2 s of the track; the control (comms null) never reaches RUN in 4 s and keeps its pursuit kind. The GRAVITY and PURSUIT re-choice is asserted on the kind alone.
+- **Gate time:** 228.10 -> 228.46 s (two-run means), +0.36 s against the 0.6 s allotment: no draw on the pool (1.64 s left).
+
+### Phase 14, built in t7 (regroup on FORMATION_BROKEN) (2026-12-13)
+- `AnchorIdle.Lifecycle.REGROUPING` (appended), `regroup(point, seconds)`, `is_regrouping()`, `regroup_point`, as plan §2.7; `Encounter.REGROUP_SECONDS` 2.5, REGROUPING in `_ENGAGED_LIFECYCLES` only, `Encounter._regroup_survivors()` called from `_break_formation()` (so the survivors are REGROUPING in the same call that posts `FORMATION_BROKEN`, i.e. at the kill, before the next tick) on every live non-dead member whose tether has a leash; `EnemyBrain.return_home()` flies `mover.regroup(idle.regroup_point, slot_index, slot_count, slot_spacing, speed)` first while `is_regrouping()`. With `comms_enabled` false nothing posts `FORMATION_BROKEN`, so nothing regroups (the §42 replay's A10 control).
+- **Small choices later tasks rely on:** `regroup()` also clears `_reengage` / `_inbound` (a regrouping member is not "inbound" any more); `_enter_noticing()`, `_enter_leashed()` and `_clear_side_states()` (so `force_combat()`) clear the flag; the regroup clock is `_regroup_left -= delta`, over at `<= 1e-6` (160 ticks at 1/64 s, 150 at 1/60 s, the row reads 148-152 ticks); a survivor's regroup target is its own ring slot (`Steering.ring_slot`) about the centroid, not the centroid itself, so two survivors that were close together visibly spread to their slots (mean distance to the slot is what the scout row asserts shrinks); a SEARCHING / calm / LEASHED / bespoke member is never ordered.
+- **Test helper change:** `tests/helpers/fighter_reaction_pair.gd` `make(host, layout, comms := true, support := false)` adds a Support Ship (`others`, hand-ticked with the fighters); with `support` false every earlier caller is unchanged.
+- **Gate time:** interleaved stash A/B 228.90 -> 228.35 s (two-run means): no cost beyond noise against the 0.8 s allotment, no draw on the pool (1.64 s left). Four earlier sequential pairs read +3.6 to +4.4 s, which is machine drift (the same HEAD read 224.2-229.9 s over the afternoon); see `tests/README.md` -> Gate time.
+
+### Phase 14, built in t9 (the seven combinations and the strike group) (2026-12-14)
+- `EncounterCatalog.hub_dynamic()` now returns **twelve** definitions: the Phase 13 four in their old slots (0-3: `scout`, `sniper_ambush`, `heavy_patrol`, `convoy`), then `swarm_sniper`, `bomber_fighters`, `support_ram`, `carrier_sniper`, `gunship_swarm`, `corvette_fighters`, `carrier_escort` (0.5 each) and `strike_group` (0.25), as plan §2.9 tabled, all through `_dynamic()`. Total weight 12.75; the §19 four are 9.0 of it. **`strike_group` has no reinforcement**: t10 adds `EncounterDefinition.reinforcement` and sets it. Anything that indexes `hub_dynamic()` by position keeps the Phase 13 four at `[0..3]`; a test that needs the Phase 13 roll sets `director.dynamic_defs = EncounterCatalog.hub_dynamic().slice(0, 4)`.
+- **Deliberate test change:** `test_the_catalog_holds_the_four_dynamic_definitions` became `test_the_catalog_holds_the_phase_13_four_first_of_its_twelve_dynamic_definitions` (twelve ids, the first four still pinned by the unedited weights / threats / members / squads); the eight new ones are pinned by `test_the_catalog_rolls_twelve_definitions_the_phase_13_four_first`. `DYNAMIC_IDS` in `test_encounter_dynamic.gd` stays the four, so every Phase 13 sweep row (B1, N1, inbound, lifetime) still runs on exactly the Phase 13 four; the new definitions have their own `spawn_at()` rows. **No seeded row moved**, so none was pinned to the Phase 13 roll.
+- Roll frequencies: 10 000 `_roll_dynamic()` draws from `encounter_seed` 20261214 (one seed, no shopping) each within 5 sigma of `weight / 12.75`, the four together >= 0.60; a boundary row pushes each id 6 sigma either way and a starved-four table and asserts the check fails.
+- Type caps unchanged: `carrier_sniper` and `carrier_escort` are refused with `TYPE_CAP` while any carrier definition (`convoy` included) lives; `gunship_swarm` while a heavy gunship lives. A live `convoy` (25) also blocks every new combination (>= 7) on the 30 threat budget, which is by design, not a bug.
+- **Gate time:** 229.96 -> 229.85 s (two-run means, sequential runs), no cost beyond noise against the 0.6 s allotment, no draw on the pool (1.64 s left).
+
+### Phase 14, built in t10 (the carrier reinforcement) (2026-12-14)
+- `EncounterDefinition.reinforcement` / `start_engaged` / `max_from_player`, `EncounterCatalog.carrier_reinforcement()` and `strike_group.reinforcement`, `EncounterDirector.request_reinforcement(enc)` / `_tick_reinforcements()` / `reinforcement_allowance`, `SpawnResult.ALREADY_REINFORCED` (appended) and `_spawn_instance(..., start_engaged)` as plan §2.10. `Encounter` gains `reinforced`, `reinforce_retry` and `broken_at` (its `age` at the break).
+- **Small choices later tasks rely on:** a refused request arms `reinforce_retry` at `RETRY_SECONDS` and the retry clock counts director ticks; the window is read off `enc.age - enc.broken_at`; a request whose encounter has no reinforcement (or is already reinforced) answers `ALREADY_REINFORCED` after `NO_PLAYER`; the carrier is added with `adopted = false` (it counts as a combat member, which cannot matter: the formation is already broken). The reinforcement's own rng stream is `_reinforce_rng`, never `_rng` / `_event_rng` (a row pins their states across a request).
+- **The carrier reads no history:** proven by `test_the_reinforcement_carrier_reads_no_history` with a negative control (read floor forced to 0 opens the port doors within the first ticks).
+- **Gate time:** see `tests/README.md` -> Gate time (Ph14 t10 row).
+
+### Phase 14, built in t12 (idle profiles on the six solo families) (2026-12-14)
+- Bomber, Missile Corvette, Heavy Gunship (LOOP), Mine Layer (FIGURE_EIGHT), Sniper (BURSTS `PERCH`) and Ram Corvette (BURSTS `ENGINE_TEST`) carry `idle_profile` (and `idle_burst_preset` on the last two) in their config and shipped `.tres`; a brain's `_tick_idle(delta)` (the five that took none gained `delta`) calls the new `EnemyBrain.tick_idle_profile()` and keeps its `mover.orbit(...)` line only when it returns false (RING). The profile is built lazily on the first IDLE tick, seeded from the brain's `rng_seed` (not drawn from `rng`), and reset by `reset_idle_profile()` where `enter_phase(IDLE)` zeroes `_phase_time`.
+- **Small choices later tasks rely on:** `cap_speed` is fixed when the profile is built (the Ram's `cruise_speed()` at that moment); "wide" for the Bomber and "slow" for the Gunship are the config's own `idle_radius` / `idle_speed`, no per-family shape parameter was added; the profile stops at NOTICING because only `_tick_idle()` calls it (the test counts calls through a counting subclass swapped into `brain.idle_profile`).
+- **Existing row changed:** `test_heavy_gunship.gd::test_the_hub_idle_patrols_notices_fights_and_goes_home` pins the exact 180 px ring (worst 40 px off it), so it sets `idle_profile` to RING on its private config copy, with a comment; no bound widened. Every other existing row, `test_sector_hub_patrol.gd` included, passed unedited.
+- **Handover row 3 is read over the handover only** (from the profile moment to 0.5 s into combat): the Ram's CHARGE is a legitimate 600 px/s boost a little later in the window.
+- **Gate time:** see `tests/README.md` -> Gate time (Ph14 t12 row).
+
+### Phase 14, built in t13 (formation, support escort, hangar children circling and docking) (2026-12-14)
+- **Pairs:** `EnemyBrain.tick_idle_squad()` - the squad LEAD, a lone member and a squadless Fighter / Gatling fly the config's `idle_profile` (shipped LOOP), every other member FORMATION on the LEAD (slot = join order among the non-LEADs); the profile is rebuilt from `rng_seed` only when the kind a ship needs changes (a new LEAD).
+- **FORMATION changed (t11's helper):** the slot frame now turns toward the leader's heading at most `FORMATION_TURN_FACTOR` 2.0 x `idle_speed` rad/s, and the request speed adds the leader's speed (`min(1.75 x travel + host speed, cap)`): with the raw heading a LOOP's tight ends swung the slot round the leader at > 300 px/s and the wingman fell 155 px off it; now 28 px (fighter) / 20 px (Gatling) worst over 25 s. t11's unit rows are unchanged and green.
+- **Hangar children:** `EnemyBrain.idle_host` (setter also sets `has_idle_host`, which stays true after the host dies), `follow_idle_host(idle) -> Vector2` (returns the host position for the brain to write into its own `patrol_anchor`; base `EnemyBrain` has no `patrol_anchor`), `tick_idle_escort(...)`, `release_idle_dock()`. `EncounterDirector._adopt()` sets `idle_host` when the `launched_by` meta is a `Node2D` answering `dock_point`. Escort radius is the family's `escort_radius` (Fighter, Gatling, Swarm Drone configs, 220; the swarm copies it to a brain export). A Fighter / Gatling child with `idle_profile` RING keeps the ring line round the (moving) carrier: that is the handover rows' control.
+- **Carrier dock API (names later phases may use):** `Carrier.dock_point(member)`, `dock_outward(member)`, `dock_claim(member) -> bool`, `dock_release(member)`, `docked_member()`; `CarrierHangars.nearest_live_hangar(from)`, `is_live(id)`, `mouth_position(id)`, `mouth_outward(id)`. The claim is held from the start of IN to the end of OUT (so "one docked at a time" also means one dock leg in flight); a refused claim waits one more lap. The HOLD is an `arrive` at the mouth (station-keeping on a moving carrier) plus `face_toward(hull)`, not a bare zero request; OUT's goal is kept in the carrier's frame. Ph10 t8's "children never dock" stands: nothing is freed, no count changes.
+- **Children of a dead carrier** keep its last position (`patrol_anchor`, `anchor_idle.anchor`) and the ESCORT profile's own fallback ring round it at `escort_radius` (the escort profile is built with `radius = escort_radius`).
+- **Support:** config `idle_profile` (shipped ESCORT), `idle_escort_radius` 220 (named apart from the tow-phase `escort_*` fields), `idle_host_period` 5.0 s; no claim, no ward; a chosen host that dies leaves the ring line until the next choice.
+- **Existing rows changed:** `test_fighter.gd` and `test_gatling_interceptor.gd` hub-idle rows that pin the exact ring or its spacing (`test_idle_stays_on_the_ring_over_20_seconds`, `test_a_pair_sits_opposite_each_other_on_the_ring`, the fighter's trio row) set RING on their private config copies through a `_ring_line()` helper, with a comment; no bound widened.
+- **Handover test detail:** the RING control restores each ship's whole `transform`, not its `rotation`: a rotation read back from a body whose transform `move_and_slide()` wrote is decomposed and rebuilds the matrix one ulp off, which showed as 1e-6 velocity differences at the first combat tick.
+- **Gate time:** see `tests/README.md` -> Gate time (Ph14 t13 row).
+
+### Phase 14, built in t14 (the idle cost tier) (2026-12-14)
+- **As planned (§2.14):** `EncounterTether.idle_tier` (default false; `EncounterCatalog.tether_for()` sets it for every non-bespoke scene), `EnemyBrain.IDLE_THINK_TICKS` 6, `idle_tier_skip(delta) -> bool` asked by `BaseEnemy._physics_process` after the EMP / rail / no-brain branches, `EnemyMover.repeat_last_request()`, `TargetInfo.player_position(tree)` (`Vector2.INF` with no player), counters `thinks` / `skipped`. Constants named `IDLE_CLOSING_SPEED` 1000, `IDLE_BAND_PERCEIVE_FACTOR` 1.5, `IDLE_BAND_MIN` 1400.
+- **How the skipped time reaches the brain:** `EnemyBrain.think_delta` (written by `idle_tier_skip()` whenever it returns false: `delta` itself, or `delta` + every skipped delta since the last think); the owner calls `tick(think_delta)`. Anything else that ticks a brain (a Phase 15 wave owner, a test) and wants the tier must go through `idle_tier_skip()` the same way.
+- **When the distance is measured:** only on a calm IDLE think (`anchor_idle` IDLE, not `hold_home`); any other state forgets it, so the first calm tick after one always thinks. A member that starts IDLE therefore thinks on its first two ticks (no `anchor_idle` yet, then the first measure): 101 thinks in 600 ticks, the plan's bound. With no player the distance is `INF` and the member skips 5 in 6.
+- **Deviation: a hangar child with an `idle_host` is never tiered.** `EncounterDirector._adopt()` sets `tether.idle_tier = false` where it sets `idle_host` (beside its `engage_on_spawn = false`). With the tier on, three t13 rows of `test_idle_escort.gd` failed: a request held for 5 ticks (0.33 s at that file's 1/15 s tick) put children 69 px off the escort ring round a moving carrier (bound 40), a child that skipped the ticks before its carrier died kept an older carrier position than the last one, and a mid-dock handover diverged. Their idle is relative to a moving host and they are few (caps 3 / 6), so the saving is small; the plan's "every hub ambient ship except the bespoke ones" still holds (hangar children are runtime, not ambient). A later phase that wants them tiered must handle a moving host first.
+- **The hot path pays one null check (rule 4):** `BaseEnemy._physics_process` asks `idle_tier_skip()` only when `brain.tether != null`; a brain with none runs `_brain.tick(delta)`, the pre-t14 line. Measured per call: the plan's unconditional `idle_tier_skip()` + `tick(think_delta)` cost ≈ 206 ns more than `tick(delta)` alone, the null check ≈ 43 ns; on the first interleaved gate pair that version read +1.30 s (`test_fighter_squad.gd` +0.4 s). So **`thinks` / `skipped` are kept only for a tethered brain** (the plan wanted 600 of 600 for no tether too: `test_idle_tier.gd` counts that run's thinks off the bomber's own `_phase_time` instead, plus the bit-identical hash). Likewise `EnemyMover.step()` saves its requests only once `keeps_last_request` is set (by the first tiered tick, which always thinks), ≈ 5 ns instead of ≈ 26 ns per step.
+- **`halt()` forgets the saved requests** (an EMP or a rail never has a pre-halt request repeated after it). The skipped delta still owed at an EMP start is paid on the first think after the window (at most 5 ticks).
+- **"Identical to today"** (row 3 of `test_idle_tier.gd`) compares the no-tether and tier-off runs with a hand replay of the pre-t14 body (`brain.tick(delta)` then `mover.step(delta)`), not with a stored constant, so a later change to the bomber's own idle does not break it.
+- **Hub motion changed, as the plan said:** every non-bespoke ambient member is tiered. `test_sector_hub_patrol.gd`, `test_encounter_director.gd`, `test_encounter_cleanup.gd`, `test_spawn_placement_hub.gd`, `test_open_space_no_camera_despawn.gd` and `test_encounter_lifecycle_brains.gd` stayed green unedited.
+- **Measured (nothing play-tested):** a far bomber 5.09 px from the unthrottled run after 600 ticks (bound 12); a 900 px/s closing player noticed on the same tick as the control (166); real hub, 18 tiered ships, ≈ 15 µs per idle ship-tick throttled against ≈ 22 µs unthrottled (printed, not asserted).
+- **Gate time:** see `tests/README.md` -> Gate time (Ph14 t14 row).
+
+### Phase 14, built in t15 (the §42 acceptance replay) (2026-12-14)
+- **Room, measured before the file was built:** suite two-run mean at the task's start 232.518 / 232.764 s → **232.64 s** (`scripts/gate-time.sh` on a clean
+  `git archive HEAD` copy), so the budget under 237 s was **4.36 s** (plan §2.15 expected ≈ 1.7 s; t1–t14 landed under their allotments).
+- **Prototype** (`/tmp`, a throw-away copy of the comms-on run): 53.7 µs per ship-tick over 300 ticks, 59.5 µs over 1 500 (another core busy), i.e.
+  ≈ 0.06 ms, under §2.16's 0.1 ms floor. **Projection:** ≈ 29 000 ship-ticks for both runs ⇒ ≈ 2.2 s (≈ 2.8 s with every `REACTION_HOLD` cap);
+  fallback A ≈ 2.0 s, B ≈ 1.9 s. **Chosen form: FULL** (both runs to their §2.16 ends).
+- **Measured, the built file:** seed 9, comms on 1 807 ticks / 18 117 ship-ticks, control 1 387 / 13 800, together **31 917 ship-ticks in 2.45 s**
+  alone (≈ 77 µs per ship-tick including the two world builds, recording and GUT start-up). **After-figure:** 233.15 s (233.292 / 233.005, a clean
+  `git archive HEAD` copy, interleaved) → **234.14 s** (234.270 / 234.004), +0.99 s, 2.86 s under 237 s; `tests/README.md` -> Gate time (Ph14 t15 row).
+- **Owner decision 1 (2026-12-14): P3 stays −H × 300 px/s and A8's control claim is dropped.** At 300 px/s the player flies past the Razor, which
+  then chases from behind, so the control Razor's first attack after P3 also stops inside the ±60° rear sector on every seed measured (1–16; at
+  100–250 px/s the Razor reaches ORBIT ≈ 3.7 s into P3 and rolls at or after the end of `RAZOR_BLIND_WINDOW` 4.0 s, so neither speed shows A8 both
+  ways without a production change). The replay asserts the comms-on rear strike and that the control Razor attacked too (sector recorded, not
+  asserted); "differs without messages" rests on `test_razor_drone.gd`'s eight-seed rear-sector rows and their comms-null controls (t5).
+  No production number was changed.
+- **Owner decision 2 (2026-12-14): P1 also waits for the missile corvette to enter HOLD_ARC.** At §2.16's P1 trigger (tick 134 on every seed) the
+  corvette is still in APPROACH ≈ 940 px out and drops the boost by the drain rule (t6 reacts only in HOLD_ARC), so A5 could never happen. With the
+  wait the boost starts on tick 191 (3.18 s).
+- **Seed 9, and why:** the first seed counting up from 7 on which every asserted row holds. Rejected: 7 (A4: the bomber's kind is already MINE
+  before its boost read, so the control does not differ), 8 and 10 (A9: no repair lands inside the 5.0 s `damaged_ward_hold`; the wounded fighter
+  outruns the support's beam). With A8's control dropped no other seed was needed.
+- **A5's tolerance:** the corvette reads the post one tick later and cuts its cooldown to `boost_salvo_cooldown` 1.0 s there, so its DUMB TELEGRAPH
+  lands at post + 61 ticks; the row asserts ≤ 1.0 s + 1 tick from the post, and the control's first TELEGRAPH after the post strictly later.
+- **Measured windows on seed 9** (ticks of 1/60 s; nothing play-tested): boost post 191, read by 3 swarm drones, both fighters, the bomber and the
+  corvette on 192; the corvette's DUMB TELEGRAPH 252 (control 273); the sniper's first LOCK 239 and its mark granted on 240 to the LEAD (−1) and its
+  FLANK_RIGHT mate (+1); the LEAD's breach-free A3 latch 930 (FLANK_LEFT, lead 1.2, 12.3 s after its read; the mate's only earlier latch, 420, was
+  a breach); the mate's A7 latch 1389 (FLANK_RIGHT, 1.2, 19.15 s after the grant, under `REACTION_HOLD` 24.0); P3 341–586 (the Razor's FEINT_WINDUP);
+  P4 1390 (wounding the LEAD, the support's ward then the bomber); trailing ALLY_DAMAGED 0.60 at 1420 (P4 + 30), the support switched on 1421 and
+  repaired it on 1548; the kill 1549 with FORMATION_BROKEN and the carrier in the same tick; port doors OPENING 1729 (3.0 s), LAUNCH 1777 (3.8 s).
+  Control: the LEAD's first non-breach latch after P2 996 (FRONTAL, 0.8), P4 997, the kill 1327, the end 1387.
+- **A3 and A7 share the LEAD's latch on seed 9 (review round 2, disclosed).** The boost reaction writes the LEAD's slot at its read (tick 192: the
+  flank opposite its FLANK_RIGHT mate, lead 1.2, type PLAYER_BOOSTING); the LEAD's own mark grant (tick 241, precedence higher than the boost's,
+  §2.4's merge rule) takes the slot's type over with the **same** kind and lead, so the tick-930 latch spends both reactions and is also the
+  LEAD's A7 latch. The replay therefore also asserts the **boost-owned span** (ticks 192–240: type PLAYER_BOOSTING, that flank, `REACTION_LEAD`
+  on every tick), so a regression in the boost reaction alone fails A3 even though the mark would still produce the same latch.
+- **A7's control is read at the latches**: without a channel nothing can claim (a "no claims" check would be true by construction), so the row
+  asserts the control LEAD flies FRONTAL and the comms-on claimant (the FLANK_RIGHT mate) its role pass FLANK_RIGHT, both at `LEAD_MAX` 0.8
+  (control latches 996 and 1287); for the mate the difference is the lead value alone.
+
+## Phase 14 - as built (2026-12-14)
+
+Plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` (revision 7, six review rounds; §9-§14 list their changes); dossier `docs/epics-done/cmug256ua004pm52wdvir9jd0/`. Per-task notes above (*Phase 14, built in tN*).
+**Nothing in this phase was play-tested.**
+
+**Built as planned:** `SquadComms` (eight append-only messages, deferred delivery, claim slots, read floor for late joiners), encounter sensors, reactions in the fighter, swarm, Razor, sniper, bomber, Mine Layer,
+Missile Corvette, Support Ship and Carrier, `AnchorIdle.Lifecycle.REGROUPING`, eight appended definitions, the carrier reinforcement, `IdleProfile` and its 13 families, the idle think tier and the §42 replay.
+
+**Deviations (each also in its task note):**
+- t3: sensors connect through a `_CommsTap` helper, not to the encounter (Phase 13 wiring-count rows stay unedited).
+- t4: small row-list changes (row 13 asserted on row 4's run, row 14's far joiner at 12.0 s); `REACTION_HOLD` 24.0 s.
+- t5 / t6: test thresholds changed because the plan's were unreachable (swarm centroid gain, bomber line crossing); production numbers unchanged.
+- t14: a hangar child with an `idle_host` is never tiered; the hot path pays one null check (rule 4); hub idle motion is no longer bit-identical to Phase 13.
+- t15: seed 9 (7 fails A4, 8 and 10 fail A9); owner decisions: turn-back stays 300 px/s with A8's control dropped, P1 waits for the corvette's HOLD_ARC; A3 and A7 share the LEAD's latch (boost-owned span asserted separately).
+- Review rounds (plan §9-§14): read floor for joiners, trailing `ALLY_DAMAGED` post, `damaged_ward_hold`, claim resolution at `flush()`, `REACTION_HOLD` calibration, the `T_MOVE` 6.0 s player script and re-priced allotments (t4 3.5 s, t7 0.8 s).
+
+**Gate time:** baseline 228.31 s; t1 -5.64 s; closing run GUT `Time` **233.82 s**, 3822 tests (rows in `tests/README.md` -> *Gate time*). The t1 surplus pool (1.64 s) was never drawn.
+
+**Gaps for Ph15-Ph20 (plan §2.18):** Assault gets no channel (`comms` null, idle tier off; Ph15 decides wave groups); attack tokens (H1) and morale (F4) -> Ph16; a third Gatling's REAR rule not built;
+squad cover / hull LOS (H3) and Razor "inspect debris" -> Ph19; ring round a structure, the `Hazards` pre-filter, barks / HUD tells, the §43 audit -> Ph17; defense-site encounters, squad beams, re-pairing lone Twin-Laser drones -> Ph17 / Ph18;
+dormancy (H7) not built; no reactions for the Gatling, Twin-Laser, Tender, Ram, Hacker / Gunship as receivers, bosses, turrets; `ALLY_DESTROYED` avoidance (F1) and real hangar docking not built.
+A fighter reaction is flown on its next attack run (10-12.5 s after a boost); a lever if play-testing finds it unreadable: let a reaction cut REPOSITION's hold short.
+
+## Phase 15 - Enemy rework, phase 15: Assault migration to spawn layouts and corridor-constrained AI (2026-12-20)
+
+Plan: `docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md` (revision 7: revision 6's change of direction plus the answers to AI review round 5). **This
+revision replaces the earlier Phase 15 sections.** The owner reversed the phase's direction: Assault levels become **strict, editor-authored and
+replayable**; dynamic AI stays an Open Space feature.
+
+### Changes to earlier decisions
+- **Assault no longer runs enemy AI in levels.** Phases 2-12 put every level-1 enemy on its brain under the corridor constraint and pinned "no `.move()`" per family.
+  From this phase, every non-boss ship in an Assault level flies an authored route with its brain suspended for its whole life (layout lint rule L7). Bosses
+  (`SpaceFortress`, `Dreadnought`) and structures (turret groups, fences, jammers, turrets, emplacements, `LaserRay`) keep their own deterministic Assault logic
+  (`LayoutMotion.OWN`).
+- **The brains' Assault code stays** (corridor constraint, engagement budgets, exit probes, brain-level Assault-harness rows), unused by levels; Phase 17 decides
+  whether to delete it (owner choice 6).
+- **Ideas §34 / §35 / §17 / Assault squad messages are dropped for Assault** (Open Space keeps them). §20's three patterns are authored routes and cues in level 1,
+  not AI behaviour.
+- **Phase 9's EMP rule is extended, not reversed:** an EMP'd enemy stays tangible. A route-driven ship answers EMP (`BaseEnemy.answers_emp()` = `is_ai_driven() or
+  is_route_driven()`); its `RouteFollower` holds the route and counts the window on its physics tick. The legacy process-disable stun is never used on a level ship.
+- **Level-1 AI gates are retired**: the AI replays in t1; the director switch (t20b) retires the arithmetic pins and `test_engagement_deadline.gd` **row by row,
+  each mapped to its replacement** (lint L8 (a) for route ships, L8 (b) for OWN structures in ENEMIES_CLEARED sections, L13 for the Phase 9 EMP / sector-jammer
+  bans, `test_layout_boss_tails.gd` for the fortress tail). Deliberate change: the "no ENEMIES_CLEARED section spawns a gatling / bomber / corvette / support /
+  mine layer / twin pair / tender / carrier / hacker" bans become "may only if it provably clears" (a route ship's life is exact). The `_LEGACY_PEAK_*` values
+  survive as the starting ceilings in `level_1_budget.tres`.
+- **Tests check rules, not level content.** After t21 no gate pins a level's waves, offsets or paths; `LayoutLint` errors fail the gate. This replaces the "frozen
+  level-1 pins" convention of Phases 3-14.
+- **Coordinates:** new layouts are in view pixels (1280 x 720, origin top-left of the anchor frame); the CLAUDE.md "640 x 360 design units x `WORLD_SCALE`" rule
+  applies only to `WaveBuilder` code and `FormationResource`.
+- **The level clock is the physics tick** (`WaveManager.advance()` from `_physics_process`, tick-counted delays, the director's durations, waits and timeouts on
+  `physics_frame` / physics delta, `LaserRay.physics_clock` for level columns). Level decisions use the **steady view** (`ArenaCamera.steady_view_rect()`, camera
+  shake excluded).
+- **Seeds:** `WaveManager.level_seed` derives every spawned brain's `rng_seed`; every spawner of brained members (`TurretGroup`, `LaserFence`, `BigAsteroid` splits,
+  `LaserTender`, carrier hangars, `ReinforcementBay`) forwards `hash([its seed, index])`. Seed 0 keeps today's (Open Space / hub) behaviour bit-identical.
+- Revision 5's designs (sniper corner return under a 9 s budget, carrier ENTER_VIEW / HOLD / LEAVE brain phases, Assault `SquadComms` groups, seven-family squad roles,
+  `AssaultDrift` for asteroids / allies) are **withdrawn, never built**. `CurveMovement` / `HoldMovement` / `SequenceMovement` were considered and rejected (design
+  units, no stop index for cues, per-instance state, camera cull; plan §2.1).
+
+### Architecture, names and interfaces later phases build on
+- Runtime (`assault/scenes/systems/routes/`): `EnemyRoute` (Resource: `curve` in view px, `speed`, `stops: Array[RouteStop]`, `cues: Array[RouteCue]`, `face:
+  RouteFace { TRAVEL, FIXED, PLAYER }`, `face_angle`, `ease_legs`, template metadata `entry_edge: RouteEdge { TOP, LEFT, BOTTOM, NONE }` and `slide_range`),
+  `RouteStop` (`point`, `hold`, `speed_after`), `RouteCue` (`time` or `stop` + `offset`, `action: StringName`, flat `params`), `RouteTimeline` (pure:
+  `total_time()`, `sample(t) -> RouteSample`, `cue_time()`, `mirrored(axis)`, `translated()`, `with_point()`; point offsets from cumulative segment lengths),
+  `AssaultFrame.origin(tree, RouteSpawnAnchor)`, `RouteSpawnAnchor { VIEW_AT_SPAWN, WORLD_X_VIEW_Y, WORLD }`, `RouteFollower` (the only motion writer of a route
+  ship; awaits the actor's `ready`; the rail suspension sequence; physics-tick clock; **end rule** on the steady view: freed at route end when its hull is out of
+  view, else it continues along its last heading until out of view or out of the projectile rect; `overrun` off for the bonus drone; `origin_override` for
+  launched ships; `launch_routes`), `ArenaCamera.follow_offset()` / `steady_view_rect()`, `EnemyWorld.steady_view_rect()`.
+- Actions: `RouteActions` (RefCounted; `describe()` with `duration`, `needs_stop`, `fires`, `ends_route`, `ordnance_tail`, `params`, static data only;
+  `start/tick/cancel/busy`; `aim_point(lead)`, `in_view()`, fixed `fan()`, `pool_fire()`, `launch_route(name)`; generic `face_player`, `light`, `wait`). **Found
+  by naming rule, never by instantiating the ship:** `<root script basename>_route_actions.gd` beside the root script, walking base scripts
+  (`RouteActions.script_for_script()` / `script_for_scene()` / `describe_scene()`); the editor, compiler, lint and timeline model never instantiate an enemy
+  scene (enemy scripts are placeholders in the editor). Actions aim at the player when they fire, fire only in view, never draw a random number. Dashes / charges
+  lock their direction at telegraph end and end the route.
+- Spawning: `SpawnEntryResource.route / anchor / motion (LayoutMotion { ROUTE, OWN }) / spawn_name / mirror / train_count / train_spacing / rng_seed /
+  launch_routes`; `WaveManager.advance()`, `spawn_position()`, `spawn_now()`, `live_spawn(name)`, `level_seed`; `WaveBuilder.route() / named() / mirrored() /
+  train() / cue() / straight_route()`. `ReinforcementBay.assault_routes`, compiled from `Path2D` children of the bay in the boss scene (Space Fortress bays only;
+  the Dreadnought's stay empty).
+- Authoring (`assault/layout/`): `@tool` `AssaultLayout` > `LayoutSection` > `LayoutWave` > `LayoutSpawn extends Path2D` (+ `RouteStopMarker`, `RouteCueMarker`,
+  `RouteLaunchPath extends Path2D` for launched ships, named in cue params) and `LayoutEvent { LASER_COLUMNS, SKILL_CHALLENGE, BONUS_DRONE }`;
+  `LayoutCompiler.compile()` / `events()` / `route_from_path()` produce the existing `LevelSection` / `WaveResource` data; `LayoutLint` (rules L1-L13, view
+  rules evaluated over the camera pan box) + `LayoutBudget` (owner-editable ceilings, `own_allowlist`, `cleared_own_allowlist`); `LayoutTimelineModel` behind
+  the thin `addons/assault_layout/` editor dock. Templates in `assault/layout/templates/` (entry edge on level 1's canonical spawn line, slide range).
+  Level 1 lives in `assault/scenes/levels/edelia/1/level_1_layout.tscn` (written by a one-off converter in t20a, read by the director from t20b).
+- `BulletPool.container` + `CONTAINER_GROUP` (`&"projectile_container"`), joined by the enemy containers and every `EscortContainer`.
+
+### Conventions
+- Every enum above is append-only. A new Assault enemy family must ship a `<root>_route_actions.gd` before it can be placed in a level (lint L4 / L7).
+- Lint, not content pins: a new level rule is a lint rule with a synthetic failing layout. No EMP source or sector jammer in an Assault layout (L13).
+- Determinism: same level + same player trajectory = same enemy positions, rotations and fire, at any frame rate (`test_assault_determinism.gd`, including a
+  section-boundary row and a seeded-spawner sweep: a new spawner of brained members must forward a seed or be exempted with a reason).
+- Editor-safe code: anything the editor runs reads enemy scenes through `PackedScene.get_state()` and actions through `describe_scene()`.
+
+### Deliberately deferred
+- Difficulty variants of a layout (a `RouteCue.min_difficulty`-style hook) -> Phase 16, which must now express Assault difficulty as route / cue variants, not AI tuning.
+- Deleting the brains' Assault branches -> Phase 17 (owner choice 6). Placing the Dreadnought in a level; a player-input replay system; new art.
+- The editor dock and the drawn overlays are untested by eye (no display in the agent container); the default routes are unplayed judgement shapes.

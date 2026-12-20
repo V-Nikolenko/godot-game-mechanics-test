@@ -32,6 +32,10 @@ Create a TodoWrite item per applicable step, then work through them:
 
 1. **Identify the change.** Classify it (entity / component / module / mechanic /
    convention) and list which module(s) under `docs/architecture/modules/` it touches.
+   `tools/codegraph/q affected <Class>` lists every file that depends on what you changed — its
+   modules are the docs to check. Then Grep the doc for the class name and edit those sections;
+   don't read a 100 KB module doc end to end. (The code graph itself needs no update: it rebuilds
+   from the code on the next query.)
 2. **Update the module doc(s).** In `docs/architecture/modules/<module>.md`, update the
    **directory map** and the affected **mechanic** subsection with real file paths and
    measured values.

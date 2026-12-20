@@ -1740,3 +1740,181 @@ func test_on_real_physics_the_sniper_gets_round_its_wreck_to_the_cover_point(mod
 	assert_not_null(brain.claimed_cover, "%s: holding the wreck" % mode)
 	assert_gt(sniper.global_position.distance_to(wreck.global_position), 25.0, "%s: outside the wreck's body" % mode)
 	assert_eq(brain.refusals, 0, "%s: with no refusal on the way" % mode)
+
+
+# ── Phase 14 t5: a swarm BEGIN_ATTACK read in RELOCATE at a legal spot settles the sniper ────────────────────────────
+# (docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.5). Open Space only: Assault has no channel. A message is posted
+# between two ticks and the channel is flushed at the end of each tick, as `Encounter.tick()` does, so it is read on
+# the tick after the post.
+
+const _T14 := SquadComms.Type
+const _LEGAL_RANGE := 900.0  # `preferred_range`: the middle of the band
+
+
+## A hand-ticked Open Space sniper in RELOCATE, 900 px from a still player, travelling down at `relocate_speed`.
+## [param channel] false = `comms` null (the control). Returns {sniper, brain, ch, sender, player_pos}.
+func _p14_relocator(with_channel: bool, dist: float = _LEGAL_RANGE) -> Dictionary:
+	var harness = _harness("open_space")
+	harness.player.global_position = Vector2.ZERO
+	var sniper := _spawn(harness, Vector2(dist, 0.0))
+	var brain := sniper.get_node("Brain") as SniperBrain
+	var ch: SquadComms = null
+	if with_channel:
+		ch = SquadComms.new()
+		brain.comms = ch
+	_p14_step(sniper, ch)
+	brain.enter_phase(SniperBrain.Phase.RELOCATE)
+	brain.target_point = sniper.global_position + Vector2(0.0, 700.0)
+	for _i in 20:
+		_p14_step(sniper, ch)
+	var sender := Node.new()
+	add_child_autofree(sender)
+	return {"sniper": sniper, "brain": brain, "ch": ch, "sender": sender}
+
+
+func _p14_step(sniper: Sniper, ch: SquadComms) -> void:
+	_tick(sniper, DT)
+	if ch != null:
+		ch.flush(DT)
+
+
+func _p14_post_swarm(w: Dictionary, kind: StringName = &"swarm") -> void:
+	(w["ch"] as SquadComms).post(_T14.BEGIN_ATTACK, w["sender"], kind, Vector2.ZERO)
+
+
+func test_a_swarm_attack_settles_a_relocating_sniper_at_a_legal_spot_and_it_still_brakes_before_aim() -> void:
+	var w := _p14_relocator(true)
+	var sniper: Sniper = w["sniper"]
+	var brain: SniperBrain = w["brain"]
+	assert_eq(brain.phase, SniperBrain.Phase.RELOCATE, "sanity: relocating")
+	assert_gt(brain.mover.own_velocity().length(), 100.0, "sanity: travelling")
+	_p14_post_swarm(w)
+	_p14_step(sniper, w["ch"])
+	assert_eq(brain.phase, SniperBrain.Phase.RELOCATE, "a message is not read on the tick it was posted")
+	_p14_step(sniper, w["ch"])
+	assert_eq(brain.phase, SniperBrain.Phase.SETTLE, "read on the next tick: SETTLE")
+	assert_lt(brain.target_point.distance_to(sniper.global_position), 5.0, "it stops travelling where it is")
+	assert_eq((w["ch"] as SquadComms).reactions(_T14.BEGIN_ATTACK), 1)
+	var braked_in_settle := 0
+	for _i in 120:
+		var speed := brain.mover.own_velocity().length()
+		_p14_step(sniper, w["ch"])
+		if brain.phase == SniperBrain.Phase.AIM:
+			assert_lt(brain.mover.own_velocity().length(), brain.config.settle_epsilon, "AIM only once it is below settle_epsilon")
+			break
+		assert_eq(brain.phase, SniperBrain.Phase.SETTLE, "still settling")
+		if speed >= brain.config.settle_epsilon:
+			braked_in_settle += 1
+	assert_eq(brain.phase, SniperBrain.Phase.AIM, "it reaches AIM")
+	assert_gt(braked_in_settle, 0, "and braked in SETTLE first: it never aims while moving")
+
+
+func test_a_relocating_sniper_without_a_channel_keeps_travelling() -> void:
+	var w := _p14_relocator(false)
+	var sniper: Sniper = w["sniper"]
+	var brain: SniperBrain = w["brain"]
+	for _i in 4:
+		_p14_step(sniper, null)
+	assert_eq(brain.phase, SniperBrain.Phase.RELOCATE, "control: nothing to read, it keeps relocating")
+	assert_gt(brain.mover.own_velocity().length(), 100.0, "and keeps travelling")
+
+
+func test_a_non_swarm_attack_does_not_settle_a_relocating_sniper() -> void:
+	var w := _p14_relocator(true)
+	_p14_post_swarm(w, &"fighter")
+	for _i in 4:
+		_p14_step(w["sniper"], w["ch"])
+	assert_eq((w["brain"] as SniperBrain).phase, SniperBrain.Phase.RELOCATE, "only a swarm's attack counts")
+
+
+func test_an_out_of_band_spot_ignores_the_swarm_attack() -> void:
+	for dist in [500.0, 1300.0]:
+		var w := _p14_relocator(true, dist)
+		_p14_post_swarm(w)
+		for _i in 4:
+			_p14_step(w["sniper"], w["ch"])
+		assert_eq((w["brain"] as SniperBrain).phase, SniperBrain.Phase.RELOCATE, "%d px from the player is outside the range band" % dist)
+		assert_eq((w["ch"] as SquadComms).reactions(_T14.BEGIN_ATTACK), 0)
+
+
+func test_a_blocked_line_ignores_the_swarm_attack() -> void:
+	var w := _p14_relocator(true)
+	var harness_root := (w["sniper"] as Sniper).get_parent()
+	var rock := StaticBody2D.new()
+	rock.add_to_group(&"asteroids")
+	rock.collision_layer = CollisionLayers.ENVIRONMENT
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 60.0
+	shape.shape = circle
+	rock.add_child(shape)
+	rock.global_position = Vector2(450.0, 0.0)
+	harness_root.add_child(rock)
+	var sniper: Sniper = w["sniper"]
+	var brain: SniperBrain = w["brain"]
+	# Put the sniper back on the ray through the rock, still in the band.
+	sniper.global_position = Vector2(_LEGAL_RANGE, 0.0)
+	await wait_physics_frames(2)
+	assert_false(brain.can_see_player(), "sanity: the rock blocks the line")
+	_p14_post_swarm(w)
+	for _i in 4:
+		_p14_step(sniper, w["ch"])
+	assert_eq(brain.phase, SniperBrain.Phase.RELOCATE, "no line of sight: not a legal spot")
+
+
+func test_a_swarm_attack_in_aim_or_break_contact_changes_nothing() -> void:
+	for p in [SniperBrain.Phase.AIM, SniperBrain.Phase.BREAK_CONTACT]:
+		var w := _p14_relocator(true)
+		var brain: SniperBrain = w["brain"]
+		brain.enter_phase(p)
+		_p14_post_swarm(w)
+		for _i in 3:
+			_p14_step(w["sniper"], w["ch"])
+		assert_eq(brain.phase, p, "phase %d is left alone" % p)
+		assert_eq((w["ch"] as SquadComms).reactions(_T14.BEGIN_ATTACK), 0)
+
+
+## Phase-entry backlog: read in BREAK_CONTACT and dropped, so it never fires at RELOCATE's entry; its twin, posted after
+## the entry, does.
+func test_a_swarm_attack_posted_before_relocate_does_not_settle_it_on_entry_but_one_posted_after_does() -> void:
+	var w := _p14_relocator(true)
+	var sniper: Sniper = w["sniper"]
+	var brain: SniperBrain = w["brain"]
+	brain.enter_phase(SniperBrain.Phase.BREAK_CONTACT)
+	var posted_at: float = (w["ch"] as SquadComms).time
+	_p14_post_swarm(w)
+	_p14_step(sniper, w["ch"])
+	_p14_step(sniper, w["ch"])  # read here, in BREAK_CONTACT (dropped)
+	assert_eq(brain.phase, SniperBrain.Phase.BREAK_CONTACT, "sanity: still breaking contact when it read it")
+	assert_lt((w["ch"] as SquadComms).time - posted_at, 1.5 - 0.5, "sanity: the message is still live")
+	brain.enter_phase(SniperBrain.Phase.RELOCATE)
+	brain.target_point = sniper.global_position + Vector2(0.0, 700.0)
+	for _i in 30:
+		_p14_step(sniper, w["ch"])
+		assert_eq(brain.phase, SniperBrain.Phase.RELOCATE, "the old message never settles it")
+	_p14_post_swarm(w)
+	_p14_step(sniper, w["ch"])
+	_p14_step(sniper, w["ch"])
+	assert_eq(brain.phase, SniperBrain.Phase.SETTLE, "twin: posted after the entry, it does")
+
+
+## Differential: with no other member, a quiet channel changes nothing a sniper does (same seed, 10 s from ENTER).
+func test_a_quiet_channel_leaves_the_sniper_bit_identical() -> void:
+	var runs: Array[int] = []
+	for with_channel in [false, true]:
+		var harness = _harness("open_space")
+		var sniper := _cycle_sniper(harness, Vector2(1100.0, 300.0), 4242)
+		var brain := sniper.get_node("Brain") as SniperBrain
+		var ch: SquadComms = null
+		if with_channel:
+			ch = SquadComms.new()
+			brain.comms = ch
+		var trace := PackedStringArray()
+		for _i in 600:
+			_p14_step(sniper, ch)
+			_recycle_rounds(sniper)
+			trace.append("%d %s" % [brain.phase, sniper.global_position])
+		runs.append("\n".join(trace).hash())
+		assert_gt(brain.shots_fired + brain.refusals + int(brain.phase != SniperBrain.Phase.ENTER), 0, "sanity: it did something")
+		harness.root.free()
+	assert_eq(runs[0], runs[1], "null and quiet channel hash identically")
