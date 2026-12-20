@@ -18,7 +18,9 @@ enum RouteEdge { TOP, LEFT, BOTTOM, NONE }
 @export var stops: Array[RouteStop] = []
 @export var cues: Array[RouteCue] = []
 @export var face: RouteFace = RouteFace.TRAVEL
-## Radians, for FIXED (the follower applies `EnemyMover.sprite_forward_angle_of()`).
+## Radians, for FIXED: the nose's direction measured from **nose down** (0 = down, PI/2 = left, -PI/2 = right; the old
+## `EnemyPathMover.look_angle` convention). The follower applies `EnemyMover.sprite_forward_angle_of()`, so any sprite's nose
+## points that way, and `mirrored()`'s negation is a true reflection (Phase 15 t3).
 @export var face_angle: float = 0.0
 ## Each leg eases in and out (smoothstep on arc length); the leg time is unchanged.
 @export var ease_legs: bool = false

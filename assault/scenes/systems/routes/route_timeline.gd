@@ -55,6 +55,16 @@ func length() -> float:
 	return _length
 
 
+## The nominal speed (span / duration) of the last leg, px/s: the speed a `RouteFollower` keeps when it leaves past the route's
+## end (Phase 15 t3). A trailing hold is skipped (zero-length legs are never stored, so this is the last non-zero leg); with
+## `ease_legs` it is the leg's nominal speed, not the eased 0 at its end. 0 with no leg (fewer than two points).
+func exit_speed() -> float:
+	for i in range(_seg_hold.size() - 1, -1, -1):
+		if _seg_hold[i] == 0:
+			return _seg_span[i] / (_seg_t1[i] - _seg_t0[i])
+	return 0.0
+
+
 ## (arrival, departure) of `route.stops[i]`; (-1, -1) for an invalid stop or index.
 func time_at_stop(i: int) -> Vector2:
 	if i < 0 or i >= _stop_times.size():

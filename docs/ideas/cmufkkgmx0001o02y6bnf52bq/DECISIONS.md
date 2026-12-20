@@ -5414,3 +5414,13 @@ replayable**; dynamic AI stays an Open Space feature.
 - **Timeline conventions the plan left open:** during a hold on point p, `RouteSample.leg` is p (the leg about to be flown); `speed_after` persists to all later legs until another stop sets one; two stops on one point hold one after the other (array order); a stop's index in `time_at_stop()` / `RouteCue.stop` is its index in `route.stops` including rejected ones (those return (-1, -1)); `RouteSample.speed` is 0 once `done`. Heading is sampled strictly inside the leg, so a corner takes the leg's own tangent.
 - `with_point()` out of range is a `push_error` that returns an unchanged copy.
 
+### Phase 15, built in t3
+
+- **`RouteSpawnAnchor` is nested in `AssaultFrame`** (`AssaultFrame.RouteSpawnAnchor.VIEW_AT_SPAWN`), the t2 precedent; append-only. `AssaultFrame.camera()` finds the `ArenaCamera` through `EnemyWorld.arena()` (still the one lookup of the group).
+- **FIXED `face_angle` is measured from nose down** (0 = down, PI/2 = left; the old `EnemyPathMover.look_angle` convention): rotation = `PI/2 + face_angle - sprite_forward_angle_of(actor)`, so a nose-down sprite gets `rotation = face_angle` and t2's `mirrored()` negation is a true reflection for every sprite. Answers t2's follow-up.
+- **`face_turn_rate` (3.0 rad/s) is an export on `RouteFollower`**, not on `RouteActions` as §2.4 names it (that file is t4's); t4 may move it.
+- **Actions seam:** the follower holds its action set in `_actions` (RefCounted, null in t3) and duck-types `cancel()`, `tick(delta)`, `motion_override()`, `override_position(delta)`, `override_rotation()`; t4 builds it with `RouteActions.script_for_script()`. `finish_route()` is the public end (t4's `ends_route`): `route_finished`, then the end rule; no cue fires and no action ticks in exit mode.
+- **`RouteTimeline.exit_speed()`** (added): the last leg's nominal speed (trailing hold skipped, never the eased 0); a mid-route `finish_route()` uses the current sample speed when non-zero, else this.
+- **EMP:** `cancel()` is called once per window (the flag clears on the tick a window ends), a refresh inside a window does not cancel again. `BaseEnemy.apply_emp()` returns after the overlay when `_ai_suspended` (no `mover.halt()`, no `on_emp_started()`); `Carrier.apply_emp()` skips `on_emp_refreshed()` while suspended. No other `apply_emp()` override calls a brain.
+- **The real-module EMP row runs at 16×**, not §2.4's 4× (README rule 1 light-file allowance; its ±1 tolerance is in ticks). `ArenaCamera` writes `offset` in `_physics_process` (not `_process` as §2.4 said).
+

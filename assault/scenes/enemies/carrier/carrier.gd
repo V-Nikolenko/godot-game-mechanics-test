@@ -146,10 +146,11 @@ func _apply_config(cfg: CarrierConfig) -> void:
 
 ## A second EMP inside a running window only extends it (`BaseEnemy.apply_emp` tells the brain about a window's start alone): the brain re-commits its
 ## crossing for the longer window, or the boost would run out and stop the hull (acceleration 0 in Assault) for the rest of it.
+## A suspended brain (a route-driven carrier, Phase 15 t3) is never told, the base guard's rule.
 func apply_emp(seconds: float, source: Node) -> void:
 	var before := emp_seconds_left()
 	super.apply_emp(seconds, source)
-	if before > 0.0 and emp_seconds_left() > before:
+	if not is_ai_suspended() and before > 0.0 and emp_seconds_left() > before:
 		_carrier_brain.on_emp_refreshed()
 
 

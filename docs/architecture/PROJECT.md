@@ -531,7 +531,7 @@ Detail and APIs: [global.md](modules/global.md).
   3. **EMP disrupts systems, never the hull, and is routed by `answers_emp()` (t5).** `EmpPulse.emit(tree, at, radius, seconds, source,
      targets := TARGET_PLAYER) -> int` (`TARGET_PLAYER` 1, `TARGET_ENEMIES` 2, `TARGET_SEEKERS` 4, `TARGET_ALL` 7; one centre-distance `<=` rule; returns ships
      reached, seekers never counted). **Player:** `apply_emp()` = `apply_boost_disruption(1.0, s)` + `apply_ability_lock(s, source)` (the lock ends on tick
-     `round(s · 60)`, no stabilisation). **Enemies:** `BaseEnemy.answers_emp()` (default `is_ai_driven()`) is the one routing question every EMP source asks; an
+     `round(s · 60)`, no stabilisation). **Enemies:** `BaseEnemy.answers_emp()` (default `is_ai_driven()`, or `is_route_driven()` since Phase 15 t3) is the one routing question every EMP source asks; an
      answering enemy's `apply_emp(seconds, source)` (longest wins) calls `mover.halt()` then `EnemyBrain.on_emp_started()` once, shows a code-built blue-white
      `EmpStatic` (`global/components/emp_static.gd`), and for the window `_physics_process` skips `brain.tick()` (no fire, no decision, the Assault budget frozen)
      while the mover still steps; hurtbox, body and health are untouched, so **an EMP'd enemy can be shot**. The clock (`<= 1e-6` rule) runs ahead of the no-brain

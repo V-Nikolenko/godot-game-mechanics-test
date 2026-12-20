@@ -210,7 +210,35 @@ hold `leg` is the leg that follows), `time_at_stop(i)` (arrival, departure; (-1,
 `get_closest_offset`** (a looping or self-crossing path would put a later point on an earlier segment). `speed_after`
 persists to every later leg; `ease_legs` is a smoothstep on arc length with the same leg time. `EnemyRoute.mirrored(axis_x := 640)`
 mirrors points about the axis and **negates a handle's x** (handles are relative); `translated(offset)` moves points only;
-`with_point(i, p)` replaces one. The follower that flies a route is t3. Gate `tests/unit/test_route_timeline.gd`.
+`with_point(i, p)` replaces one. `exit_speed()` (t3) is the last leg's nominal speed (a trailing hold skipped, not the eased 0).
+`face_angle` (FIXED) is measured from **nose down** (0 = down, PI/2 = left, the old `look_angle`), so `mirrored()`'s negation is a true
+reflection. Gate `tests/unit/test_route_timeline.gd`.
+
+### Flying a route — `AssaultFrame` and `RouteFollower` (Phase 15 t3)
+
+- **`AssaultFrame`** (`routes/assault_frame.gd`, static): `origin(tree, anchor)` is the world position of a route's view pixel (0, 0):
+  `AssaultFrame.RouteSpawnAnchor { VIEW_AT_SPAWN, WORLD_X_VIEW_Y, WORLD }` (nested, append-only) = camera `global_position +
+  follow_offset() - (640, 360)`, its y part only, or (0, 0). The camera is the `ArenaCamera` (`EnemyWorld.arena()`), else the root
+  viewport's current plain `Camera2D` (its `offset`), else none (origin ZERO). `view_size()` = 1280 x 720.
+- **`RouteFollower`** (`routes/route_follower.gd`, a `Node` child of the ship) is the **only writer** of a route ship's position and
+  rotation. Exports `route`, `anchor`, `origin_override` (INF = use the frame; a launcher's world origin), `min_exit_speed` 120 and
+  `face_turn_rate` 3.0 rad/s (both judgement). Its `_ready()` awaits the actor's `ready` when needed, then runs the suspension sequence
+  on a `CharacterBody2D` (own `_physics_process` off, `AIStateMachine` disabled, `suspend_ai()`: brain `on_suspended()` once, mover
+  halted, contact armed), calls the duck-typed `set_route_driven(true)`, fixes the origin once (later pans never move the route) and
+  places the ship on point 0. Each tick: EMP hold; clock (`_t += delta`); exit mode, an actions motion override (`_actions`, t4's
+  `RouteActions`; the clock still runs) or the sampled point; facing (TRAVEL heading − `sprite_forward_angle_of`, FIXED `PI/2 +
+  face_angle − sprite_forward`, PLAYER turns at `face_turn_rate` by `angle_difference`); due cues (`cue_fired(index)`, time order);
+  the actions' `tick()`; the actor's duck-typed `route_tick(delta)`. Signals `route_finished()`, `cue_fired(index: int)`; read-only
+  `route_time()`, `origin()`, `timeline()`, `is_exiting()`; `finish_route()` ends it early (t4's `ends_route`).
+- **The end rule** (replaces every camera cull for route ships): at the end (`total - t <= 1e-6`) the ship is freed at once if its hull
+  rect (first `CollisionShape2D` child's shape rect × global scale) misses `EnemyWorld.view_rect()`; otherwise it keeps its last heading
+  at `max(exit_speed(), min_exit_speed)` until the hull leaves the view or its centre leaves `projectile_world_rect()`. No cue fires
+  and no action ticks in exit mode.
+- **EMP on a route ship:** `BaseEnemy.answers_emp()` is `is_ai_driven() or is_route_driven()`, so the player's EMP Blast calls
+  `apply_emp()` (never the process-disable stun): the overlay and window are set but a suspended brain is not told (`Carrier.apply_emp()`
+  skips its refresh call the same way). The follower counts the window (`BaseEnemy.step_emp(delta)`, now public), calls `cancel()` on
+  its actions once per window, holds position, rotation and clock, and resumes on the tick the window ends; the hull stays shootable.
+- Gate `tests/integration/test_route_follower.gd` (hand-ticked at 1/64; the real-module EMP row on real physics at 16×).
 
 ### Enemy AI in Assault — the `ArenaCamera` provider and the corridor constraint
 
@@ -228,7 +256,9 @@ provider" and "a legitimately empty `Rect2()`" are never confused:
   `EngagementBudget` instead, so nothing in production reads it. It is kept behind `EnemyWorld.cull_rect()`.
 - **`enemy_movement_constraint()`** — a fresh `AssaultCorridorConstraint` instance per call (a
   constraint holds a per-enemy "entered" latch, so `EnemyMover.AUTO` must get its own).
-- **`enemy_view_rect()`** (Phase 5, t4) — what the camera shows *right now*: centre `global_position + offset`, size
+- **`enemy_view_rect()`** (Phase 5, t4) — what the camera shows *right now*, **shake excluded since Phase 15 t3**: centre
+  `global_position + follow_offset()` (`offset` minus the `_applied_shake` the camera added on its last follow tick; bit-identical to
+  `offset` with no shake, so a hand-set `offset` still pans it), size
   `viewport size / zoom` (never `get_screen_center_position()`, which the pan limits distort). Read through
   `EnemyWorld.has_view_rect(tree)` / `EnemyWorld.view_rect(tree)` (see [global.md](./global.md)). The corridor rect is the whole
   1480 × 1480 pan range and does not stop a support from hiding above the screen; the Support Ship clamps into this one.

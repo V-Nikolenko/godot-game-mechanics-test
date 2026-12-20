@@ -65,6 +65,10 @@ const _CULL_MARGIN : float = 80.0
 ## per-frame shake noise never pollutes the lerp baseline.  Final offset =
 ## _follow_offset + CameraShake.get_offset().
 var _follow_offset : Vector2 = Vector2.ZERO
+## The shake this camera added to `offset` on its last follow tick (ZERO with no shake, and for an `offset` set by hand), so
+## `follow_offset()` and `enemy_view_rect()` can take it back out (Phase 15 t3: `CameraShake.get_offset()` draws fresh random
+## numbers per call, so a rect that included it would jitter every enemy that reads the view).
+var _applied_shake : Vector2 = Vector2.ZERO
 ## Cached CanvasLayer children of Level1Background — all anchored to world
 ## space (factor 1.0) so the background reveals new texture as the camera pans.
 var _bg_layers : Array[CanvasLayer] = []
@@ -96,12 +100,19 @@ func enemy_cull_rect() -> Rect2:
 	return Rect2(global_position - half, half * 2.0)
 
 
-## The rect this camera shows right now: centre global_position + offset (never
+## The rect this camera shows right now, **shake excluded**: centre global_position + `follow_offset()` (never
 ## get_screen_center_position(), which is cached at the last scroll update and stale in a
-## hand-ticked test), size the viewport's visible size / zoom.
+## hand-ticked test), size the viewport's visible size / zoom. With no shake `follow_offset()` is `offset` bit-for-bit, so a
+## test that sets `offset` by hand still pans it (Phase 15 t3).
 func enemy_view_rect() -> Rect2:
 	var size : Vector2 = get_viewport().get_visible_rect().size / zoom
-	return Rect2(global_position + offset - size * 0.5, size)
+	return Rect2(global_position + follow_offset() - size * 0.5, size)
+
+
+## The camera's pan without the screen shake: `offset` minus the shake this camera applied on its last follow tick (Phase 15
+## t3). What `AssaultFrame` anchors a route to and what `enemy_view_rect()` is built on.
+func follow_offset() -> Vector2:
+	return offset - _applied_shake
 
 
 ## A fresh AssaultCorridorConstraint (§2.5) — one instance per call, since a constraint holds a
@@ -143,7 +154,8 @@ func _physics_process(delta: float) -> void:
 	)
 
 	_follow_offset = _follow_offset.lerp(target, minf(follow_speed * delta, 1.0))
-	offset = _follow_offset + CameraShake.get_offset()
+	_applied_shake = CameraShake.get_offset()
+	offset = _follow_offset + _applied_shake
 
 	## Anchor every background CanvasLayer to world space.  Shake is excluded
 	## so the background doesn't jitter when the screen shakes.
