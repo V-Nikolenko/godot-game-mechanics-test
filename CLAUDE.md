@@ -126,7 +126,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   body"), `test_wreck_spawning.gd` (death rolls, caps, no container -> no rng, real-physics deferred spawn),
   `test_hazard_projectiles.gd` (rockets / bombs / missiles bend, bullets fly true), `test_hazard_art.gd`, the Sniper / Fighter /
   Ram cover and well rows, and the level-1 exit guard
-  `test_level1_fighter_exit.gd::test_cloud_descent_clears_in_time_with_wrecks_left_behind` (pre-approved levers: Assault wreck
+  `test_level1_fighter_exit.gd::test_cloud_descent_clears_in_time_with_wrecks_left_behind` *(retired in Phase 15 t1, level 1 is strict)* (pre-approved levers: Assault wreck
   `avoid_weight` 0.3, then halving Assault `wreck_chance`; never the timeout).
   **Mines are one family, `EnemyMine extends EnemyOrdnance` (Phase 7)** — `enemy_ordnance/mines/enemy_mine.gd`, `Variant { PROXIMITY, DRIFTING, HOMING, CHAIN, PULSE, EMP }`
   (append-only; PROXIMITY is the Bomber's `mine.tscn`, same path). A mine **registers as a `&"mine"` hazard on `launch()`, not in `_enter_tree()`** (a pooled mine idles in its
@@ -162,7 +162,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   **Level 1 (t19)** places an `assault_pair` turret group (`.at(64, -220)`, deep_space 3.0 s: world x 718 / 768 / 818, clear of every scheduled column *and* the
   level-start `LaserWallWave`, x 0–672, which the plan's −64 sat in), a twin pair (deep_space 29.0 s) and a tender (planet_approach 2.0 s), pinned as `EXPECTED_PH8` and
   counted per ship in the frozen 2.5× gate of `test_level1_specialist_spawns.gd` (with `test_ph8_static_members_clear_every_lit_column`); attacks replayed at 16× in
-  `test_level1_ph8_attacks.gd`.
+  `test_level1_ph8_attacks.gd` *(retired in Phase 15 t1, level 1 is strict)*.
   **The ability lock (Phase 9 t1) locks H abilities and K rockets only, and is read in exactly three seams** — both ships' `_input` H loops and
   `RocketState._on_action` (`special_weapon`, after the cooldown check) — each through `PlayerBase.allow_ability_press()`; a refused press spends nothing.
   Movement, Shift boost, dash, warp, primary fire (`WeaponState` never reads it), `switch_weapon` and module `tick()` are never locked. Sources: a lit jammer
@@ -176,7 +176,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   **Its Hijack Pulse (t9):** TELEGRAPH 0.9 s (any damage, an EMP or the Assault expiry cancels it) then PULSE 1.6 s, in which `HijackPulse` darts (`assault/scenes/projectiles/hijack_pulse/`: **no collision areas**, claim by distance, pooled in `DartPool` with no `persist_after_owner_death`, so killing the Hacker cancels them) fly from the hull centre at up to 3 `SeekingOrdnance.eligible` rockets within `hijack_range` 650 in sight; the player must be within `pulse_trigger_range` 870 in sight; LOS is cast on the physics step only (a hand-ticked row counts it clear). One pulse per Assault life. **The Disruptor hook** is `pulse_lock_seconds` (0 on the base Hacker) applied at PULSE end through `HackerFrigate.lock_player_abilities()`. **A long Hacker movement row must write `first_pulse_delay = 1000`** or expect the pulse. Gate `tests/integration/test_hijack_pulse.gd`.
   **Level 1 (t14)** places one Hacker (planet_approach 42.0 s, alive 42.00–58.30 s) and, after it has gone, one local jammer (62.0 s, `.at(-80, -220)`: world x 480,
   alive 62.00–89.23 s, clear of every lit column), pinned as `EXPECTED_PH9` and counted in the frozen 2.5× gate (peak stays 7 of 7.5); replayed at 16× in
-  `test_level1_ph9_attacks.gd`. `test_engagement_deadline.gd` keeps the Disruptor out of `ENEMIES_CLEARED` and scans every Assault level source for an EMP zone, an EMP mine,
+  `test_level1_ph9_attacks.gd` *(retired in Phase 15 t1, level 1 is strict)*. `test_engagement_deadline.gd` keeps the Disruptor out of `ENEMIES_CLEARED` and scans every Assault level source for an EMP zone, an EMP mine,
   a non-zero `w_emp` or a sector jammer.
   **Phase 9 gates not named above:** `tests/integration/test_homing_missile_lifetime.gd` (the player homing missile's `ProjectileLifetime` replaces the Assault-only box, so it
   flies anywhere in Open Space and still expires in Assault), `test_emp_blast_module.gd` (the player's EMP Blast routes by `answers_emp()`: brain-driven ships and jammers stay
@@ -380,7 +380,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   (an `EnemyBullet` with a `ProjectileLifetime`, `reset()` restoring the scene's own speed and
   damage, the Scatter round expiring at 450 px) and `EnemyRounds.pool_size_for()`; the Heavy Shell,
   which no enemy fires yet, is exercised by a fixture shooter.
-  `tests/integration/test_level1_fighter_spawns.gd` and `test_level1_fighter_fire_density.gd` are a
+  `tests/integration/test_level1_fighter_spawns.gd` and `test_level1_fighter_fire_density.gd` *(retired in Phase 15 t1, level 1 is strict)* are a
   nineteenth and twentieth, the level-1 **fighter pin and density gates**: the pin freezes all 64
   fighter / Gatling spawn rows (trigger, offset, delay, formation, and that none has `.move()`,
   `.free_after()` or an `aim_mode` any more), so the migration off rails can only change *how* they
@@ -397,7 +397,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   *curved-exit* bound of 5.37 s, gated on the real `fighter.tscn` over 404 starts — the straight-line
   Razor term would under-report by 2.5 s), a boundary derived from the config rather than a fixed
   delay, and a Gatling boundary plus a "no `ENEMIES_CLEARED` section contains a Gatling" row.
-  `tests/integration/test_level1_fighter_exit.gd` replays cloud_descent through a real
+  `tests/integration/test_level1_fighter_exit.gd` *(retired in Phase 15 t1, level 1 is strict)* replayed cloud_descent through a real
   `WaveManager`: the container is empty 9.07 s after `waves_complete` of a 10 s timeout.
   `tests/integration/test_fortress_reinforcements.gd::test_assault_escorts_fire_soon_after_launch` is a twenty-first,
   the **escort-fire test** (it replaced the retired space station's rail-fire test): a fighter pair and a Gatling pair the
@@ -425,10 +425,10 @@ below know *why* — read the doc section the graph points you to, not the whole
   under-reports it by about 2 s. The 73.2 s ram is the tight row (9.60 s of 10, after both pre-approved levers: ram
   `exit_speed` 560, `engage_seconds` 4.0). Boundaries: a ram at 76.0 + 1.2 s, a ram forced to expire on its first
   LINE_UP tick, and a Bomber in an ENEMIES_CLEARED section (none may contain one).
-  `tests/integration/test_level1_specialist_exit.gd` replays the whole of cloud_descent from 0.0 s with only its 9 snipers
+  `tests/integration/test_level1_specialist_exit.gd` *(retired in Phase 15 t1, level 1 is strict)* replayed the whole of cloud_descent from 0.0 s with only its 9 snipers
   and 6 rams, through a real `WaveManager` at 8× clock. The container must empty inside the timeout, and every ship
   must leave in DISENGAGE with no `EnemyPathMover`.
-  **Every Phase 4 specialist also has an attack-in-budget row** (`test_sniper.gd`, `test_ram_corvette.gd`,
+  **Every Phase 4 specialist also had an attack-in-budget row** (the Sniper and Ram rows, which read the director, retired in Phase 15 t1; `test_sniper.gd`, `test_ram_corvette.gd`,
   `test_bomber.gd`): from every level-1 spawn class, through a real `WaveManager`, it reaches its attack state (Sniper
   AIM, Ram WIND_UP, Bomber RUN) before its Assault budget expires, one attack per life. A budget counts from spawn, so a
   density or deadline lever (ram `exit_speed` / `engage_seconds`) is legal only while those rows stay green. Behaviour
@@ -460,6 +460,16 @@ below know *why* — read the doc section the graph points you to, not the whole
   A few characterization files also carry individually-marked intent tests
   (`test_health_component.gd`, `test_state_machine.gd`, `test_ship_module_state.gd`); each says
   so in a comment.
+  **Phase 15 t1 retired level 1's AI replay gates** (level 1 becomes a strict route layout, so a replay of a brain flying it is meaningless; arithmetic pins stay for t20b). One line each:
+  - `test_level1_fighter_fire_density.gd`: retired in Phase 15 t1, level 1 is strict (the three measured `WaveManager` runs and the schedule row; the file is gone).
+  - `test_level1_fighter_exit.gd`: retired in Phase 15 t1, level 1 is strict (file deleted).
+  - `test_level1_specialist_exit.gd`: retired in Phase 15 t1, level 1 is strict (file deleted).
+  - `test_level1_drone_exit.gd`: retired in Phase 15 t1, level 1 is strict (file deleted).
+  - `test_level1_ph8_attacks.gd`: retired in Phase 15 t1, level 1 is strict (file deleted).
+  - `test_level1_ph9_attacks.gd`: retired in Phase 15 t1, level 1 is strict (file deleted).
+  - `test_sniper.gd` / `test_ram_corvette.gd`: the "attack in budget from every level-1 spawn class" rows and their `_budget_run` harness retired in Phase 15 t1, level 1 is strict.
+  - `test_mine_layer.gd`, `test_missile_corvette.gd`, `test_support_ship.gd`: the `level1_slice_replay.gd` attack-in-budget rows (and their boundaries) retired in Phase 15 t1, level 1 is strict. `test_heavy_gunship.gd`: `test_the_deep_space_heavy_fires_a_battery_inside_its_budget` retired the same way. (`test_bomber.gd`, `test_twin_laser_drones.gd` and `test_laser_tender.gd` carried no director read; their WaveManager rows build their own waves and stay.)
+  - `test_level1_heavy_spawns.gd`: every slice replay (deep_space lit, kill boundary, carried-over column, cloud_descent, the carrier's lit run, the fire-density and lasers-off rows) retired in Phase 15 t1, level 1 is strict; its arithmetic pins stay for t20b. `tests/helpers/level1_slice_replay.gd` stays (the heavy gunship's window row, the fortress section replay and the heavy pins still read its data helpers); t20b retires it.
   **Read [`tests/README.md`](tests/README.md) before writing a
   test** — it covers the `user://` save-file sandbox, the signal-arity trap, and the
   `LevelDirector` coroutine-leak trap, all of which cause failures (or silent leaks) unrelated to

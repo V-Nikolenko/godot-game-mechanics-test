@@ -1078,33 +1078,6 @@ func test_in_assault_it_never_opens_fire_from_outside_the_view() -> void:
 			assert_gt(log.size(), 0, "control: inside the view the cannon telegraphs")
 
 
-## Review M2 (N10), measured for t11: the deep_space 3.5 s heavy from its real spawn point (read from the director through the replay helper,
-## placed by `WaveManager`'s formula: camera centre + offset x WORLD_SCALE) against the replays' player stub. Its first battery FIRE lands
-## inside the 9 s budget; the time is printed and recorded in DECISIONS.
-func test_the_deep_space_heavy_fires_a_battery_inside_its_budget() -> void:
-	var rows: Array = REPLAY.placed(WaveBuilder.HEAVY_GUNSHIP).filter(func(r: Dictionary) -> bool: return r["section"] == &"deep_space")
-	assert_eq(rows.size(), 1, "one deep_space heavy")
-	if rows.is_empty():
-		return
-	var h = _world("assault")
-	var cam := h.root.get_node("ArenaCamera") as ArenaCamera
-	h.player.global_position = cam.global_position + REPLAY.PLAYER_OFFSET
-	var spawn: Vector2 = cam.global_position + cam.offset + (rows[0]["offset"] as Vector2) * ArenaCamera.WORLD_SCALE
-	var g := _spawn(h, spawn, {"engage_seconds": SHIPPED.engage_seconds})
-	var fired := [-1.0]
-	var t := [0.0]
-	for id in [HeavyGunshipBrain.BATTERY_PORT, HeavyGunshipBrain.BATTERY_STARBOARD]:
-		for mount in g.modular_hull().mounts_of(id):
-			mount.phase_changed.connect(func(p: int) -> void:
-				if p == TurretMount.Phase.FIRE and fired[0] < 0.0:
-					fired[0] = t[0])
-	while t[0] < SHIPPED.engage_seconds and fired[0] < 0.0:
-		_tick(g)
-		t[0] += DT
-	gut.p("deep_space heavy from %s: first battery FIRE at %.2f s of a %.1f s budget" % [spawn, fired[0], SHIPPED.engage_seconds])
-	assert_between(fired[0], 0.0, SHIPPED.engage_seconds, "a battery fires inside the budget")
-
-
 # ── Phases (t5): hull bands, heat and VENT, weak points, EMERGENCY, rear missiles, the cannon shield ─────────────────────────────
 # Task plan docs/plans/cmwafsrb400abqs2yt38khcyu/3-plan.md (rows numbered as there). Long hand-ticked scenarios run once per harness and are
 # shared by several rows (`_heat_run`, `_emergency_run`; tests/README.md -> Gate time rule 2: plain data only).
