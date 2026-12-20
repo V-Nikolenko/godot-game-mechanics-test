@@ -194,6 +194,24 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   correct in angle and palette is `./scripts/strip-sprite-bg.sh` (border flood fill) rather than a
   regeneration.
 
+### Enemy routes — the drawn-path data and its math (Phase 15 t2)
+
+`assault/scenes/systems/routes/`. An Assault ship's path is authored as an `EnemyRoute` (`enemy_route.gd`, a `Resource`):
+a `Curve2D` in **view pixels** ((0, 0) = top-left of the 1280 x 720 frame it is anchored to, +y down, no `WORLD_SCALE`),
+`speed` (240 px/s, judgement), `stops: Array[RouteStop]` (`point` 1 … n-2, `hold`, `speed_after`; a stop on the first or
+last point is rejected with `push_error` and ignored), `cues: Array[RouteCue]` (plain data in t2: `time` or `stop` +
+`offset`, `action`, flat `params`; behaviour comes in t4), `face` (`EnemyRoute.RouteFace { TRAVEL, FIXED, PLAYER }`),
+`face_angle`, `ease_legs`, and the template metadata `entry_edge` (`EnemyRoute.RouteEdge { TOP, LEFT, BOTTOM, NONE }`) and
+`slide_range`, never read at runtime. Both enums are append-only and nested in `EnemyRoute`.
+`RouteTimeline` (`route_timeline.gd`, `RefCounted`, `RouteTimeline.new(route)` bakes once) is the pure math:
+`total_time()`, `sample(t) -> RouteSample` (`position`, `heading`, `speed`, `leg`, `holding`, `done`; t clamped; during a
+hold `leg` is the leg that follows), `time_at_stop(i)` (arrival, departure; (-1, -1) if invalid), `time_at_point(i)`,
+`cue_time(cue)`, `length()`. **Point offsets along the baked length are the cumulative sum of segment lengths, never
+`get_closest_offset`** (a looping or self-crossing path would put a later point on an earlier segment). `speed_after`
+persists to every later leg; `ease_legs` is a smoothstep on arc length with the same leg time. `EnemyRoute.mirrored(axis_x := 640)`
+mirrors points about the axis and **negates a handle's x** (handles are relative); `translated(offset)` moves points only;
+`with_point(i, p)` replaces one. The follower that flies a route is t3. Gate `tests/unit/test_route_timeline.gd`.
+
 ### Enemy AI in Assault — the `ArenaCamera` provider and the corridor constraint
 
 The mode-neutral enemy AI stack (`global/enemy_ai/`, see [global.md](global.md) → *Enemy AI*)
