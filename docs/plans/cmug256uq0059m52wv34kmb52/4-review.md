@@ -662,3 +662,137 @@ VERDICT: CHANGES_REQUESTED
 **m14. No scoring row for route ships (t6).** **Fix:** add a `ScoreTracker` row: a route ship killed counts as a kill, a route end counts as an escape (×0.75 combo), and mirror and train copies each enter the wave tally.
 
 **m15. t5 changes the timing semantics behind three wall-clock tests.** The ENEMIES_CLEARED timeout moves from wall time to physics time, and `test_station_assault_section.gd` (header `:12–16`), `test_level_director_polling.gd:53–72` and `test_level1_fortress_section.gd:63, 129` are sized to the old wall-clock semantics. **Fix:** name them in t5, with edits limited to budgets and comments, or ESCALATE.
+
+# Round 6 (re-plan 2ea990e)
+
+VERDICT: CHANGES_REQUESTED
+
+**How revision 7 handled round 5.** Well, and checked against the code. B1: actions are now found from the root script's path and built with `.new()`. I re-ran the editor case in a scratch Godot 4.6.3 project (`--headless --editor` with an enabled `EditorPlugin`). A `@tool` plugin calling a **static** method of a non-tool class, `PackedScene.get_state()`, `Script.get_base_script()`, `.new()` on a non-tool `RefCounted` and its `describe()` all work. Reading the exported fields of a non-tool `.tres` works too, defaults included. So the resolution design holds. B2: the template contract (entry edge, slide range, slide only along the edge), the 10-fix escalation line and the t20a / t20b split are in place. B3: `answers_emp()`, the follower-counted window and the real-module row all match `base_enemy.gd:184–223` and `emp_blast_module.gd:39–47`. B4: I listed all 45 `test_*` functions of `test_engagement_deadline.gd`, and every one is in the §2.21.2 map at the right line. B5: `TurretGroup` seed forwarding plus the t5 row. Most minors are fixed as asked. m1 is only partly fixed (see N2 and m8 below). One new problem would stop a task. Level 1's lasers kill enemies, routes cannot dodge them, and L9 makes that an error, so the t20a conversion will pass the 10-hand-fix escalation line by construction. Everything else is minor and fits into the named tasks.
+
+## Round-5 findings
+
+| # | Status | Evidence (plan / code) |
+|---|---|---|
+| B1 placeholder enemy scripts in the editor | **Resolved** | *For every task* (`3-plan.md:49–54`), §2.5 `script_for_script` / `script_for_scene` / `describe_scene` (`:290–301`), the non-instantiation sweep (`:326–327`), and the smoke script opening a fixture layout with a real `fighter.tscn` spawn (`:528–531`). Reproduced in a scratch 4.6.3 editor: static call, `get_state()`, `get_base_script()`, `.new().describe()` and exported-field reads of a loaded non-tool `.tres` all work. A residual for non-tool **resources with methods** is new minor m1 |
+| B2 template contract, t20 size | **Resolved** (new problems in the conversion: N1, m3) | `entry_edge` / `slide_range` (`:195–196`), the contract and placement rule (§2.20, `:719–735`), the escalation line (`:777–778`), the t20a / t20b split (§2.21, `tasks.json`) |
+| B3 legacy EMP stun on route ships | **Resolved** (small residual, m10) | §2.4 (`:254–263`); `base_enemy.gd:184–223` has everything it relies on (`_emp_left`, `_step_emp`, `EMP_CLOCK_EPSILON`, `apply_emp` → `on_emp_started`); the real-module row (`:276–279`) |
+| B4 deadline rows dropped | **Resolved** | L8 (b) and L13 (`:480, :485`), the row-by-row map (`:802–811`), all 45 functions of `test_engagement_deadline.gd` accounted for at the cited lines, `test_layout_boss_tails.gd` (`:825–827`) |
+| B5 unseeded turret group | **Resolved** | §2.6 seeds (`:345–352`), t5 row (`:368–369`), t22 spawner sweep (`:865–869`). Note: `LaserFence` spawns nothing (posts are scene children `$PostA` / `$PostB`, "a post has no brain", `laser_fence.gd:64–65, :185`), so its forwarding is a no-op (m12) |
+| m1 idle-frame and random holes | **Partly** | The director's waits, the steady view, seeded splits and the boundary / shake rows are in. Still open: the `LaserRay` lethal transition is animation-driven (N2), allies fire on `_process`, `Level1Director` runs `PROCESS_MODE_ALWAYS`, and bosses read the shaken `view_rect()` (m8) |
+| m2 lint at rest | **Resolved** | the pan box (`:465–469`), L2 / L8 / L9 over it, t20b's parked high / low replays (`:828–831`) |
+| m3 closest offset, mirrored handles | **Resolved** | `:210–216`, the rows at `:220–223` |
+| m4 follower before the actor's ready | **Resolved** | `:234–237`, row `:275–276` |
+| m5 family test sanctions, t1 wording | **Resolved** | `:155–167`, sanction paragraphs in §2.13–§2.18 |
+| m6 unreachable EMP row | **Resolved** | `:556–557` |
+| m7 launch routes | **Resolved** | `RouteLaunchPath` (`:428`), §2.17–§2.19 |
+| m8 Dreadnought bays | **Resolved** | `:706–707` |
+| m9 planSections | **Resolved** (t22 now lacks 2.8, m12) | `tasks.json` t7 / t8 / t18 / t21; t9 fixture template (`:522–524`) |
+| m10 converter vs load test | **Resolved** | `:783–785`; Carrier `WORLD_X_VIEW_Y` (`:773`) |
+| m11 `.move(` pattern | **Resolved** | `:885–889`. I grepped every `.move(` in `*.gd` that does not follow `.at(`: all are comments, which the sweep blanks |
+| m12 reuse of the curve / hold / sequence movements | **Resolved** | §2.1 rejected alternative (`:127–133`) |
+| m13 gunship mounts brain-ticked | **Resolved** | `:641–647` matches `heavy_gunship_brain.gd:642–660` |
+| m14 scoring row | **Resolved** | `:410–413` |
+| m15 wall-clock tests | **Resolved** | `:356–360` |
+| §8 note | n/a (no finding) | the §8 table answers every round-5 item |
+
+Count: **19 resolved, 1 partly (m1), 0 not resolved.**
+
+## Blocking
+
+**N1. Level 1's lasers kill route ships, routes cannot avoid them, and L9 makes every crossing an ERROR. Converting level 1 then needs far more than 10 hand fixes, so t20a escalates by construction (t8, t20a; also t5, t21).**
+- **The lasers kill enemies.**
+  - `laser_ray.gd:76, :79, :85`: beam width 56 px, damage 9999, `_HIT_MASK = 128 | 256 | 512`. The fighter's hurtbox is layer 512 (`fighter.tscn:87`).
+  - A column is 12 × 128 px long from y −380, so it covers the whole world height.
+  - Phase 8 handled this with avoidance (`registers_hazard`, CLAUDE.md *Level 1's laser columns*). A route ship cannot avoid anything.
+- **deep_space is nearly un-routable.**
+  - It has 84 spawn lines, with waves about every second from 0 to 29 s.
+  - The column sets at 6 / 14 / 22 s (`level_1_director.gd:115–119`) keep a warning or lit column on screen from 6 s to about 30 s.
+  - L9 (`3-plan.md:481`) errors on any overlap while a column is warning or lit, and widens a `VIEW_AT_SPAWN` route's x by ±100 px (the pan box). For the 6.0 s set (x 128 / 640 / 1152) the forbidden bands are then x ≈ [−29, 285] ∪ [483, 797] ∪ [995, 1309].
+  - A ship may live only in two strips about 200 px wide, and the 14.0 s set's free strips do not overlap them.
+  - The default templates cross the bands by design: `fighter_dive` "curves out past the far upper corner", and `fighter_side_pass` crosses the whole screen.
+  - planet_approach (six sets) and cloud_descent (three) are the same over long spans.
+- **L9 never sees the wall at the start of the level.**
+  - `LaserWallWave` is placed in `level_1.tscn:46`, not by the director. It has 12 rays at x 28–644, auto-start, warn 3 s, active 4 s (`laser_wall.tscn`).
+  - It walls off the left half of the screen for deep_space 0–8 s. It is not a `LayoutEvent`, §2.21.1 never mentions it, and route ships flying through it simply die.
+- **Fix.** Decide this in the plan, as owner choice 10:
+  - **Default (simplest, and Phase 8's own intent that columns should not kill enemies):**
+    - Level lasers do not hit route ships. Set `hit_mask_override` to the player's hurtbox layer on the director's columns and on `laser_wall.tscn`'s rays (in t5, beside `physics_clock`).
+    - L9 becomes a WARNING (readability only).
+    - In t20a, the `LaserWallWave` becomes a `LayoutEvent` (a new append-only `LayoutEventKind`).
+  - **Alternative (keep the kill):**
+    - L9 checks only the lethal span (N2).
+    - Spawns alive during a column window use `WORLD_X_VIEW_Y` so the ±100 px uncertainty disappears.
+    - The wall becomes a `LayoutEvent`.
+    - L9 hand fixes get their own counted budget in §2.21.1, and t19 ships column-aware variants of the templates.
+  - Either way, reword t21's carrier sentence (`:839–840`) to match.
+
+## Minor
+
+**m1. Editor safety stops at enemy scenes, but the editor also calls methods on non-tool resources (t7, t8, t9).**
+- In my scratch run, calling a method on a non-tool `.tres` loaded in the editor gives `SCRIPT ERROR: … Attempt to call a method on a placeholder instance`. Reading its fields works.
+- `FormationResource` has no stored slots: they exist only through `compute_slots()`, which each of its six subclasses overrides (`global/resources/formation/formation_resource.gd:19`).
+- L8's slot offsets, L9's per-copy sweep, L10's counts and the model's `alive_at()` all need the slots, so on any formation spawn (level 1 has several) the dock's lint and preview hit a script error.
+- The smoke fixture has no formation, so it cannot see this.
+- **Fix:** add `@tool` to `formation_resource.gd` and its six subclasses (pure math), and to any data script whose methods the editor calls (`EnemyRoute`, `RouteStop`, `RouteCue`, `LayoutBudget` if they gain methods). Extend *Editor-safe code* to "resources: fields only, or `@tool`". Add a formation spawn and an "add spawn from template" call to the t9 smoke fixture.
+
+**m2. `LaserRay.physics_clock` misses the transition that makes the beam lethal, and L9's window is short by it (t5, t8).**
+- The beam becomes lethal when the `laser_increase` animation finishes (`laser_ray.gd:203–225`), which runs on idle frames: 7 frames × 0.4 at 5 fps ≈ 0.56 s.
+- Re-hits come from a `Timer` on the idle clock (`:131–134`).
+- So t5's row "turns lethal on the tick its warn time is used up" fails against the real ray.
+- L9's window `time .. time + warn + active` (`:481`) misses the tail of the lethal span. The existing replay helper already knows that span ends at warn + increase + active (`tests/helpers/level1_slice_replay.gd:177–202`).
+- **Fix:** with `physics_clock`, count INIT / INCREASE / IDLE / DISSOLVE on physics, taking the INCREASE and DISSOLVE lengths from the `SpriteFrames` as `level1_slice_replay.ray_timing()` does, and run the re-hit timer with `TIMER_PROCESS_PHYSICS`. L9 reads the same timings. Reword t5's row to "lethal on the tick warn + increase is used up".
+
+**m3. Some legacy spawn points fail L2, but the equivalence check pins every point to 0.01 px and the hand-fix list omits L2 (t8, t20a).**
+- The Laser Tender at `.at(-300, -200)` is view (40, −40) with radius 40 (`laser_tender.tscn:15`). It is 40 px out and needs 56.
+- The Carrier at `.at(55, -260)` is view y −160. Its "half diagonal" radius of the 176 × 280 rectangle is 165, so it needs 181 px; its real rectangle is 20 px out.
+- §2.20's counts are also off: BOTTOM spawns are 32, not about 6; side spawns are 45, not about 30; and 19 TOP spawns are off the −440 line, at y −40 to −640.
+- **Fix:**
+  - L2 uses the hull's rectangle AABB for rectangles (as the end rule does), not the circle.
+  - t20a may move point 0 outward along the edge normal to satisfy L2, listing each one.
+  - The equivalence table carries those as named exceptions.
+
+**m4. `test_spawn_camera_pan.gd` breaks in t5 / t10 without a sanction (t5, t10).**
+- It uses a plain `Camera2D` (not an `ArenaCamera`) with `cam.offset`, calls `wm._process(0.0)`, and checks that the bonus drone lands at rest + pan + (−680, 60) (`:33–125`).
+- `spawn_position()` reads `ArenaCamera.follow_offset()`, which a plain camera does not have.
+- After t10 the bonus drone is a route whose `AssaultFrame.origin()` is ZERO, with a `push_error`, when there is no arena (`3-plan.md:231–232`).
+- Only t20b sanctions this file, and only for builder bodies.
+- **Fix:** sanction it in t5 and t10 (an `ArenaCamera` rig and `advance()`, keeping the "spawn includes the current pan" intent), or fall back to `Camera2D.offset` for a non-arena camera.
+
+**m5. t5 uses `ArenaCamera.follow_offset()`, which t3 adds, but t5 depends only on t1 and is scheduled "in parallel with t2–t4" (`tasks.json` t5, `3-plan.md:923`).** Both tasks then edit `arena_camera.gd`, or t5 calls a method that does not exist yet. **Fix:** make t5 depend on t3, or move `follow_offset()` / `steady_view_rect()` into t5 and have t3 depend on t5.
+
+**m6. "`_wait_tick` is emitted from the director's `_physics_process`" (`3-plan.md:336`) deadlocks if read literally (t5).**
+- `_advance()` switches processing off for WAVES_COMPLETE and ENEMIES_CLEARED sections (`level_director.gd:104–110`), so a physics-process emitter stops exactly while the waits need it.
+- **Fix:** connect `_wait_tick` to `get_tree().physics_frame` the way it is connected to `process_frame` today (`:31–51`), with the same disconnect and final emit in `_exit_tree()`.
+
+**m7. Pending delayed spawns can leak out of an ENEMIES_CLEARED section (t5, t6, t8).**
+- `waves_complete` fires when the last wave **triggers**, and the clear-wait polls the container's child count. A delayed spawn, a train member or a formation slot still pending while the container is momentarily empty lets the section advance, and the pending ship then spawns into the next section (`level_1_director.gd:301–303` documents the trap).
+- Trains make this likelier.
+- **Fix:** in t5, have the clear-wait (or `waves_complete`) also wait for `WaveManager`'s pending list to drain, and say whether `load_section()` clears that list. Add a t5 row.
+
+**m8. Three determinism holes outside the hash the gate takes (t3, t5, t10).**
+- `Level1Director` sets `PROCESS_MODE_ALWAYS` (`level_1_director.gd:82`). Its event schedule, which keeps running from `_physics_process` after t5, advances while the game is paused and `WaveManager` does not, so a pause shifts columns relative to waves.
+- Allies fire through an `AttackController` on `_process` (`ally_fighter.gd:45`, `attack_controller.gd:30`), and their kills land on frame-dependent ticks.
+- OWN bosses and the world-anchored `TurretGroup` (`turret_group.gd:67–68`) read `EnemyWorld.view_rect()`, which includes `CameraShake`'s `randf_range` (`camera_shake.gd:48–49`; the player's hits shake the camera).
+- **Fix:**
+  - Run the schedule on a pausable clock, ideally from `WaveManager.advance()`.
+  - Set the ally controller's `driven_by_brain` and tick it from physics.
+  - Simpler than a second rect: make `ArenaCamera.enemy_view_rect()` itself shake-free, which serves every Assault reader; `steady_view_rect()` is then unnecessary.
+
+**m9. The Support Ship's ward cannot be "the brain's ward API" on a route (t15).** The brain refuses and drops any ward that is not `is_ai_driven()` (`support_ship_brain.gd:389, :477`), and every route ship answers false. **Fix:** in §2.16, the action sustains the ward's `EnemyShield` directly, does not go through those filters, and does not change the Open Space brain.
+
+**m10. EMP on route ships: two loose ends (t3, t8).**
+- `Carrier.apply_emp()` calls `_carrier_brain.on_emp_refreshed()` on a second EMP (`carrier.gd:149–154`), even though the brain is suspended. Guard it like `on_emp_started()`.
+- Each player EMP holds every route ship for up to 5 s (cooldown 15 s), so lifetimes are no longer exact for L8 / L9 / L10. State in §2.9 that this is accepted, as it is today for AI budgets, and that the ENEMIES_CLEARED timeout still frees what is left.
+
+**m11. t3's EMP row asserts "a running test action was cancelled" (`3-plan.md:279`), but actions and cue firing arrive in t4.** **Fix:** move that assertion to t4's rows.
+
+**m12. `tasks.json` and the seeded-spawner list.**
+- t22 builds `determinism_boundary_layout.tscn`, but it does not list 2.8, which says how a layout is built. Add it.
+- §2.6 and §2.23 name `LaserFence` as a seeded spawner, but it instantiates nothing and its posts have no brain. Drop it from t5 and from the list, or the sweep's "listed but not found" case is undefined.
+
+**m13. t22's 3.5 s allotment is optimistic (t22).**
+- It runs deep_space 0–12 s five times: two at 16×, one at 8×, the shaken run and the changed-track boundary. It also runs the fixture twice.
+- Phase 10's comparable lit replays cost about 1 s each, so 3.5 s × 1.5 is likely exceeded at the 236.4 s worst case.
+- **Fix:**
+  - Drop the duplicate 16× run: 16× against 8× already proves run-to-run equality.
+  - Run the shake and track rows over 0–6 s, and stop the track row at the first differing tick.
