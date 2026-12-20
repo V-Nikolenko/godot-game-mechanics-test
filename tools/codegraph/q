@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# The project's code graph: classes, methods, signals, scenes and who calls / emits / connects what.
+#
+#   tools/codegraph/q callers Player.take_damage     who calls it
+#   tools/codegraph/q explain player_health_changed  a node and all its edges (emits/connects/triggers)
+#   tools/codegraph/q def ScoreTracker.start_tracking  its source line
+#   tools/codegraph/q outline global/systems/event_bus.gd
+#   tools/codegraph/q affected BaseEnemy             what a change there can break (incl. tests)
+#   tools/codegraph/q query "how does damage reach the score"   --budget N (default 2000 tokens)
+#   tools/codegraph/q path WaveDirector BaseEnemy    shortest link between two symbols
+#   tools/codegraph/q build | status                 force a rebuild / say whether it is fresh
+#
+# Every command first rebuilds the graph if any .gd/.tscn/.tres/project.godot changed since the last
+# build (~10 s), so it is always current - nothing to remember after editing code. See README.md here.
+set -euo pipefail
+
+GRAPHIFY_VERSION=0.9.131
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+out="$root/graphify-out"
+graph="$out/graph.json"
+stamp="$out/.built"
+manifest="$out/.sources"
+export GRAPHIFY_BACKEND=none # never call an LLM: community names come from each cluster's hub node
+
+die() { echo "codegraph: $*" >&2; exit 1; }
+
+python_bin() {
+  local c
+  for c in python3 python; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+      echo "$c"; return 0
+    fi
+  done
+  return 1
+}
+
+graphify_cmd() {
+  if command -v graphify >/dev/null 2>&1; then
+    echo graphify
+  elif command -v uvx >/dev/null 2>&1; then
+    echo "uvx --quiet --from graphifyy==$GRAPHIFY_VERSION graphify"
+  else
+    return 1
+  fi
+}
+
+sources() {
+  (cd "$root" && find . \( -name .git -o -name .godot -o -name addons -o -name graphify-out \
+      -o -name node_modules -o -name '.?*' \) -prune -o \
+      \( -name '*.gd' -o -name '*.tscn' -o -name '*.tres' -o -name project.godot \) -print | LC_ALL=C sort)
+}
+
+# Prints why the graph is stale; prints nothing when it is fresh.
+staleness() {
+  [ -f "$graph" ] && [ -f "$stamp" ] && [ -f "$manifest" ] || { echo "no graph built yet"; return; }
+  if [ "$here/godot_graph.py" -nt "$stamp" ]; then echo "extractor changed"; return; fi
+  if ! sources | cmp -s - "$manifest"; then echo "files added, removed or renamed"; return; fi
+  local changed
+  changed="$(cd "$root" && find . \( -name .git -o -name .godot -o -name addons -o -name graphify-out \
+      -o -name node_modules -o -name '.?*' \) -prune -o \
+      \( -name '*.gd' -o -name '*.tscn' -o -name '*.tres' -o -name project.godot \) -newer "$stamp" -print | head -1)"
+  if [ -n "$changed" ]; then echo "changed: ${changed#./}"; fi
+}
+
+lock() {
+  local waited=0
+  mkdir -p "$out"
+  until mkdir "$out/.lock" 2>/dev/null; do
+    # a lock older than 10 minutes belongs to a build that died
+    if [ -n "$(find "$out/.lock" -maxdepth 0 -mmin +10 2>/dev/null)" ]; then rmdir "$out/.lock" 2>/dev/null || true; continue; fi
+    [ "$waited" -ge 180 ] && die "another build holds $out/.lock for 3 minutes; delete it if no build is running"
+    sleep 1; waited=$((waited + 1))
+  done
+  trap unlock EXIT
+}
+
+unlock() { rmdir "$out/.lock" 2>/dev/null || true; trap - EXIT; }
+
+build() {
+  local py gfy started
+  py="$(python_bin)" || die "needs Python 3.10+ (python3 on PATH)"
+  gfy="$(graphify_cmd)" || die "needs graphify: pip install graphifyy==$GRAPHIFY_VERSION (or install uv)"
+  lock
+  # someone else may have finished a build while we waited for the lock
+  if [ "${1:-}" != force ] && [ -z "$(staleness)" ]; then unlock; return 0; fi
+  started="$(date +%s)"
+  mkdir -p "$out"
+  touch "$out/.gdignore" # keep Godot's importer out of the 18 MB of JSON here
+  touch "$out/.building"
+  sources >"$out/.sources.next"
+  "$py" -I "$here/godot_graph.py" "$root" --out "$graph" >&2
+  (cd "$root" && $gfy cluster-only . --no-viz >/dev/null 2>"$out/.cluster.log") \
+    || { cat "$out/.cluster.log" >&2; die "graphify cluster-only failed"; }
+  mv "$out/.sources.next" "$manifest"
+  mv "$out/.building" "$stamp" # mtime = when this build started reading files
+  unlock # before the caller exec's graphify, which would skip an EXIT trap
+  echo "codegraph: rebuilt in $(( $(date +%s) - started ))s" >&2
+}
+
+ensure_fresh() {
+  local why
+  if [ -d "$out" ] && [ ! -f "$out/.gdignore" ]; then touch "$out/.gdignore"; fi
+  why="$(staleness)"
+  if [ -n "$why" ]; then
+    echo "codegraph: graph stale ($why), rebuilding..." >&2
+    build
+  fi
+}
+
+cmd="${1:-help}"
+case "$cmd" in
+  help|-h|--help)
+    sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    ;;
+  build)
+    build force
+    ;;
+  ensure)
+    ensure_fresh
+    ;;
+  status)
+    why="$(staleness)"
+    if [ -z "$why" ]; then
+      echo "fresh: built $(date -r "$stamp" '+%F %T') - see graphify-out/GRAPH_REPORT.md for its summary"
+    else
+      echo "stale: $why"
+    fi
+    ;;
+  update|extract|watch|hook|claude|install|label)
+    # graphify's own extractor has no GDScript support: `graphify update .` would replace this
+    # graph with one that has no game code in it.
+    die "'graphify $cmd' is not used here - this project's graph comes from tools/codegraph/godot_graph.py. Use 'tools/codegraph/q build'."
+    ;;
+  callers)
+    # graphify cross-checks callers with ripgrep, but over every file type and comment: in this
+    # project that is ~100 lines of docs and `##` comments per method. Keep the real misses - calls in
+    # .gd through an untyped (duck-typed) receiver, which no static graph can resolve - and cap them.
+    ensure_fresh
+    gfy="$(graphify_cmd)" || die "needs graphify: pip install graphifyy==$GRAPHIFY_VERSION (or install uv)"
+    cd "$root"
+    name="${2:-}"; name="${name##*.}"
+    # shellcheck disable=SC2086
+    $gfy "$@" | awk -v name="$name" -v cap=20 '
+      /^rg found [0-9]+ call line/ { inmiss = 1; next }
+      inmiss && /^  / {
+        line = substr($0, 3); split(line, parts, "  "); loc = parts[1]
+        text = substr(line, length(loc) + 3)
+        if (loc ~ /\.gd:[0-9]+$/ && text !~ /^#/) { kept[++n] = $0 }
+        next
+      }
+      { inmiss = 0; print }
+      END {
+        if (n == 0) exit
+        print "also called through untyped receivers (rg, .gd code only - not in the graph):"
+        for (i = 1; i <= n && i <= cap; i++) print kept[i]
+        if (n > cap) printf "  ... %d more: rg -n \"\\b%s\\(\" -g \"*.gd\"\n", n - cap, name
+      }'
+    ;;
+  *)
+    ensure_fresh
+    gfy="$(graphify_cmd)" || die "needs graphify: pip install graphifyy==$GRAPHIFY_VERSION (or install uv)"
+    cd "$root"
+    # shellcheck disable=SC2086 # gfy may be a multi-word uvx command
+    exec $gfy "$@"
+    ;;
+esac

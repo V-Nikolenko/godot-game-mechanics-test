@@ -18,6 +18,27 @@ shell. Mode-specific code is isolated per module; shared logic lives in `global/
 | Shell | `boot/`, `cutscenes/`, `dialog/` | Boot entry, cutscenes, dialog data | [shell.md](docs/architecture/modules/shell.md) |
 | Tests | `tests/` (+ `addons/gut/`) | GUT suite over the autoloads and `global/` | [tests/README.md](tests/README.md) |
 
+## Code graph — ask it before you grep or read
+
+`tools/codegraph/q` answers structural questions from a graph of every class, method, signal and
+scene: who calls / emits / connects / instances what, cross-file `EventBus` wiring included. One call
+costs a few hundred tokens and gives `file:line` for everything. Use it **before** grepping or opening
+files to find where something lives, and **before** changing a shared class or signal:
+
+```bash
+tools/codegraph/q explain player_health_changed   # a class/signal/file and all its edges
+tools/codegraph/q callers BaseEnemy.apply_emp      # who calls it (also: callees, def)
+tools/codegraph/q affected ShipConfig --depth 1    # what a change there can break (depth 2 for leaf classes)
+tools/codegraph/q outline global/systems/event_bus.gd
+tools/codegraph/q query "how does damage reach the score" --budget 1500
+```
+
+It rebuilds itself when code changed — nothing to update by hand. `INFERRED` edges were matched by a
+unique method name, so check the line before relying on one. The graph knows *structure*; the docs
+below know *why* — read the doc section the graph points you to, not the whole 100 KB file. Never run
+`graphify update/extract/watch` (no GDScript support — it would wipe the graph). Details:
+[tools/codegraph/README.md](tools/codegraph/README.md).
+
 ## Key conventions
 
 - **Engine:** Godot 4.6, Forward+. Viewport 1280×720.
@@ -471,6 +492,8 @@ shell. Mode-specific code is isolated per module; shared logic lives in `global/
 
 ## Where things live
 
+- **Who calls / emits / listens to / instances X, and what changing X breaks** → `tools/codegraph/q`
+  (see *Code graph* above), not grep.
 - Shared components / autoloads / ship modules → `global/` (map: [global.md](docs/architecture/modules/global.md)).
 - **How to wire a component (Health/Hurtbox/Shield/state machine/ship module) into an
   entity** → the integration recipes in [global.md](docs/architecture/modules/global.md).

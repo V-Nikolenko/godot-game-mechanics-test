@@ -123,10 +123,15 @@ reference, a rename, tuning a value, adding a test, a contained piece the plan a
    `<epic plan directory>/3-plan.md` itself. Either way the plan was reviewed and approved by the
    owner: **do not re-derive it and do not redesign it.** If there is no `3-plan.md` at all and
    this item is not genuinely small, you are on the wrong track — go back to the routing table.
-2. **Write the failing test first**, from the plan's test plan where one exists. Watch it fail.
-3. Implement.
-4. `bash /agent/verify.sh`.
-5. Finish with your final message (`Result: DONE`).
+2. **Map what you will touch with the code graph**, not grep: `tools/codegraph/q explain <Class>`
+   for each class the plan names, `q callers <Class.method>` before changing a signature, and
+   `q affected <Class>` before changing a shared class, resource or `EventBus` signal — every
+   caller and test it lists is in your blast radius. Open only the files it points you to.
+3. **Write the failing test first**, from the plan's test plan where one exists. Watch it fail.
+4. Implement. After renaming or re-signing anything, `q callers` it again — the graph rebuilds
+   itself from your edits, so a caller you missed shows up there.
+5. `bash /agent/verify.sh`.
+6. Finish with your final message (`Result: DONE`).
 
 No plan directory. No research stage. No subagent review. The epic's preparation already paid for
 those, and paying twice is exactly the waste this track exists to stop.
@@ -179,7 +184,10 @@ what the next run resumes from.)
 ### 1. Context → `1-context.md`
 
 Read the code before anything else. Start from the epic's `2-research.md` if it has one — that
-research was done for this epic and is yours to use, not to repeat.
+research was done for this epic and is yours to use, not to repeat. Find the code with the code
+graph (`tools/codegraph/q explain|callers|affected|query`, see `CLAUDE.md`) and open only the files it
+points to; the *Existing code to reuse* table should come from `q explain` on the nearest existing
+class, not from memory.
 
 ```markdown
 # Context
@@ -232,6 +240,8 @@ Never review your own plan and call it approved. The review file must come from 
 - Tests first. Update your progress notes after **each build step**, not at the end — a window can
   end at any moment: which steps of the build sequence are done (and in which files), which one is
   next.
+- Before changing a shared class, resource or signal, `tools/codegraph/q affected <Name>`; after
+  renaming or re-signing, `q callers` it to catch every call site.
 - If reality contradicts the plan, update `3-plan.md`. A stale plan is worse than none. In a phase
   epic, also log the deviation in `DECISIONS.md` (see *Working inside a phase*).
 - Discovered work goes under **Follow-ups** in your final message — never silently folded into

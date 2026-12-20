@@ -20,3 +20,7 @@ export_credentials.cfg
 .mono/
 data_*/
 mono_crash.*.json
+
+# Code graph (tools/codegraph/q rebuilds it on demand; ~18 MB, never committed)
+graphify-out/
+__pycache__/
