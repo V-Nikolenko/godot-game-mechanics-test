@@ -796,3 +796,93 @@ Count: **19 resolved, 1 partly (m1), 0 not resolved.**
 - **Fix:**
   - Drop the duplicate 16× run: 16× against 8× already proves run-to-run equality.
   - Run the shake and track rows over 0–6 s, and stop the track row at the first differing tick.
+
+# Round 7 (re-plan 77acd0d)
+
+VERDICT: APPROVED
+
+**Summary.** Revision 8 answers all 14 round-6 findings, and I checked each answer against the code, not only against the plan text. The blocking N1 is settled by owner choice 10 as recommended:
+- `LaserRay.hit_mask_override` already exists and is read in `_ready()` (`laser_ray.gd:56, :127`).
+- L9 becomes a WARNING, so t20a no longer hand-fixes crossings.
+- The opening wall becomes a `LASER_WALL` `LayoutEvent`.
+
+The laser-clock design matches the real state machine: INIT / INCREASE / IDLE / DISSOLVE (`:182–256`), `lethal_window()` = (w + increase, w + increase + active), and `ray_timing()` gives 0.2 / 0.56 / 0.84 s (`test_level1_heavy_spawns.gd:505–509`). The race is untouched: `race_laser.tscn` inherits `laser_ray.tscn` with defaults. `test_laser_ray_hit_mask.gd` and the `registers_hazard` / wall rows of `test_level1_laser_columns.gd` stay green.
+
+The gate-time sums close: 13.5 s before t20b, 5.1 s after; 233.82 − 13 + 13.5 − 3.0 + 5.1 = 236.4 s.
+
+There is one real gap in the laser change, and it is minor:
+- Allies sit on the player's hurtbox layer, so "hurts only you" does not spare them.
+- Both deep_space allies still die in level lasers, as they do today (R7-m1).
+
+The other findings are small and fit into t5, t8 and t20b. Nothing here stops a task, turns the gate red or breaks the main deliverable.
+
+## Round-6 findings
+
+| # | Status | Evidence (plan / code) |
+|---|---|---|
+| N1 lasers kill route ships; L9 errors; the wall is unchecked | **Resolved** (an ally residual is new R7-m1) | Owner choice 10 (`3-plan.md:31`). §2.6 `hit_mask_override` 128 on the columns and the 12 wall rays (`:378–383`); the export exists, `laser_ray.gd:56, :127`. L9 is a WARNING (§2.9 table). `LASER_WALL` event (§2.8 table, §2.21.1 step 1, §2.21.2 step 1). The wall's numbers match `laser_wall.tscn` (x 28 + 11 × 56 = 644, warn 3.0) and `level_1.tscn:46–47` ((0, −380)). The t21 carrier sentence is reworded (§2.22) |
+| m1 editor calls methods on non-tool formation resources | **Resolved** | §2.8 "Editor-callable resources are `@tool`" plus the source-check row. `formation_resource.gd:19` and its six subclasses in `global/resources/formation/` are pure math (`cluster_formation.gd` uses a fixed `random_seed`). The t9 smoke now has a formation spawn and `ASSAULT_LAYOUT_SMOKE=1` |
+| m2 beam lethal on an idle animation; re-hit on an idle timer | **Resolved** | §2.6 counts every phase on physics, takes lengths from `SpriteFrames`, uses `TIMER_PROCESS_PHYSICS` and `lethal_window()`. Line refs `:189, :203–225, :237` are correct. Its w = init case matches `:208–209`. t5's row is reworded |
+| m3 tender and carrier fail L2 | **Resolved** | L2 / L3 use the AABB half-extent along the normal (§2.9 L2). Carrier hull 176 × 280 (`carrier.tscn:37`): view y −160 ≤ −156, clean. Tender r 40 (`laser_tender.tscn:15`) at view (40, −40) is pushed 16 px. Pushes are named exceptions in step 3 |
+| m4 `test_spawn_camera_pan.gd` unsanctioned | **Resolved** | Plain-`Camera2D.offset` fallback (§2.4 *Origin*, §2.6 *Spawn anchor*). Sanctioned in t5 (the call only) and in t10 (the bonus-drone trigger only) |
+| m5 t5 without t3 | **Resolved** | `tasks.json` t5 depends on `["t1","t3"]`; §3 step 2 |
+| m6 `_wait_tick` stalls with processing off | **Resolved** (a pause residual is new R7-m4) | §2.6 connects to `get_tree().physics_frame` exactly where `process_frame` is connected today (`level_director.gd:31–51`). `_advance()` turns processing off at `:104–110`, as the plan says. A row runs with processing off |
+| m7 pending spawns leak out of ENEMIES_CLEARED | **Resolved** | `pending_count()`, kept across `load_section()`, and the clear-wait drains it (§2.6). t6 train row (§2.7) |
+| m8 pause, allies on `_process`, shaken view | **Resolved** | Pause guard (§2.6). `AttackController.driven_by_brain` / `tick()` exist (`attack_controller.gd:16, :30–37`). `enemy_view_rect()` becomes `offset − _applied_shake` (§2.4); `EnemyWorld.view_rect()` delegates to it (`enemy_world.gd:61–65`) |
+| m9 Support ward refuses non-AI partners | **Resolved** | §2.16 sustains the partner's `EnemyShield` directly; row with a route-driven partner |
+| m10 Carrier repeat EMP; lint slack | **Resolved** | §2.4 guard on every override (overrides found: `carrier.gd:149`; fortress, dreadnought and jammer are not route ships). Slack accepted in §2.9 |
+| m11 EMP cancel row in t3 | **Resolved** | Moved to t4 (§2.5, `tasks.json` t4) |
+| m12 t22 lacks 2.8; LaserFence | **Resolved** | `tasks.json` t22 lists 2.8; LaserFence is dropped from §2.6 / §2.23 with the reason |
+| m13 t22 allotment | **Resolved** | One 16× and one 8× run; shake and track rows over 0–6 s, the track row stopping early (§2.23) |
+
+Count: **14 resolved, 0 partly, 0 not resolved.**
+
+## Blocking
+
+None.
+
+## Minor
+
+**R7-m1. "Level lasers hit only the player" does not spare allies: `AllyFighter`'s HurtBox is on layer 128, the player's layer (t5, t8; summary and owner choice 10).**
+- **The evidence.**
+  - `ally_fighter.tscn:41–43`: `collision_layer = 128`, the same layer as `player_fighter.tscn:335`.
+  - So `hit_mask_override = 128` (§2.6) still kills allies. Owner choice 10 and the summary promise that allies are unhurt.
+  - t5's row tests only a 512 enemy and an asteroid, so it passes on this gap.
+- **Concrete cases in level 1.**
+  - The deep_space 5.4 s ally (`.at(-180, 400)`, view (280, 1160), hurtbox r ≈ 15) appears inside the opening wall: x 0–672, y −380…1156, lethal 3.56–7.56 s.
+  - The 8.2 s ally at x 640 climbs at 310 px/s into the 6.0 s set's x 640 column, which is lethal from 9.56 s.
+  - On fixed routes both die every run. L9 only warns, and t20a never fixes warnings.
+- **The layer cannot change.** Enemy rounds hit allies through 128 (the ally hurtbox mask is 1281).
+- **Fix:** add a `LaserRay` export `player_only := false`. When it is true, `_on_area_entered` / `_on_continuous_tick` skip a HurtBox whose owner is not in group `player` (`player_base.gd:102`; allies join `allies`, `ally_fighter.gd:30`). Set it beside `hit_mask_override`, and add a t5 row with a real `ally_fighter.tscn` in the beam. Otherwise reword choice 10 to "enemies and asteroids" and make L9 an ERROR for ally routes.
+
+**R7-m2. `test_level1_laser_columns.gd` after t20b: it keeps content pins, and one of them may go red (t20b).**
+- **Content pins contradict owner choice 5 and §4.2.**
+  - §2.21.2 keeps the file's "schedule … rows". Two of them pin content: `test_schedule_keeps_the_shipped_times_and_column_counts` (typed `SHIPPED_TIMES`, "34 columns in all", `:13–17, :52–61`) and `test_the_non_column_events_are_still_scheduled` (`{deep_space: 2, planet_approach: 3, cloud_descent: 1}`, `:64–75`).
+  - The owner's first column edit in the editor would fail the gate.
+- **The wall can turn the count row red.**
+  - If t20b routes the `LASER_WALL` event through `_build_schedules()` (which "reads the events"), deep_space's non-column count becomes 3 and the row fails.
+- **Wording problems.**
+  - "The AI rows of `test_level1_laser_columns.gd`": the file has none.
+  - The new "wall starts within one tick" row is added to a file the plan also calls "unedited".
+- **Fix:**
+  - t20b retires those two content rows. It keeps the bound-arguments consistency row (`:36`), the `registers_hazard` rows and the wall rows.
+  - It states whether the wall goes through `_build_schedules()`.
+  - It sanctions the new row by name, or puts it in a new file.
+
+**R7-m3. L7's `own_allowlist` includes `LaserRay` (§2.9 L7), and `WaveBuilder.laser()` exists (`wave_builder.gd:142`) (t8).**
+- An OWN `LaserRay` spawn gets neither `physics_clock` nor the player-only mask, and L9 does not look at it. It would be a lethal, idle-clocked laser that slips past both owner choice 10 and the determinism rules.
+- Level 1 places none: grep finds no `.laser()` caller.
+- **Fix:** drop `LaserRay` from the default allowlist. Level lasers are `LayoutEvent`s only.
+
+**R7-m4. `SceneTree.physics_frame` fires while the tree is paused (t5).**
+- I verified this in a scratch Godot 4.6.3 project: 29 of 30 frames emitted with `paused = true`.
+- So a `_wait_tick` handler that adds physics delta advances the ENEMIES_CLEARED timeout and the 0.2 s settle (`level_director.gd:153–157, :160–200`) during a pause. Pausing comes from `pause_menu.gd:136`, `player_menu.gd:117` and `dialog_player.gd:59`.
+- Today's wall-clock deadlines already count pause time, so this is not a regression. But §2.6 guards `Level1Director`'s schedule against pause and not these waits.
+- **Fix:** accumulate only when `not get_tree().paused`. Extend t5's pause row to an ENEMIES_CLEARED timeout.
+
+**R7-m5. Nits (owning tasks in brackets).**
+- **Stale task title [t8].** t8's title still reads "no path through a lit laser"; L9 is now a warning.
+- **Missing planSection [t20b].** t20b's planSections lack 2.8 (the `LayoutEvent` / `LayoutCompiler.events()` shape it consumes). The code exists by then, so this is minor.
+- **Wrong method name [t3].** §2.4 says `ArenaCamera._process` writes `offset`. It is `_physics_process` (`arena_camera.gd:122, :146`), which is the better fact for determinism.
+- **Stale comments [t5, t26].** `laser_ray.gd:47–52, :64–67` and `test_laser_ray_hit_mask.gd:11–13` still say level columns use the full mask and kill AI enemies. t5 updates the script comments; t26 updates the docs.
+- **Late animation signal [t5].** With `physics_clock`, the `laser_increase` branch of `_on_animation_finished` (`laser_ray.gd:211–225`) must not run. Otherwise a late idle-frame finish starts a second `create_timer(active)` dissolve. The plan's "no longer drive the phase" covers this, and t5's 4× / 16× row would catch it.
