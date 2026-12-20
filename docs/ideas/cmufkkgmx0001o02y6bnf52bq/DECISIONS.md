@@ -5316,10 +5316,11 @@ squad cover / hull LOS (H3) and Razor "inspect debris" -> Ph19; ring round a str
 dormancy (H7) not built; no reactions for the Gatling, Twin-Laser, Tender, Ram, Hacker / Gunship as receivers, bosses, turrets; `ALLY_DESTROYED` avoidance (F1) and real hangar docking not built.
 A fighter reaction is flown on its next attack run (10-12.5 s after a boost); a lever if play-testing finds it unreadable: let a reaction cut REPOSITION's hold short.
 
-## Phase 15 - Enemy rework, phase 15: Assault migration to spawn layouts and corridor-constrained AI (2026-12-17)
+## Phase 15 - Enemy rework, phase 15: Assault migration to spawn layouts and corridor-constrained AI (2026-12-20)
 
-Plan: `docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md` (revision 6). **This revision replaces the 2026-12-15 section.** The owner reversed the phase's direction:
-Assault levels become **strict, editor-authored and replayable**; dynamic AI stays an Open Space feature.
+Plan: `docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md` (revision 7: revision 6's change of direction plus the answers to AI review round 5). **This
+revision replaces the earlier Phase 15 sections.** The owner reversed the phase's direction: Assault levels become **strict, editor-authored and
+replayable**; dynamic AI stays an Open Space feature.
 
 ### Changes to earlier decisions
 - **Assault no longer runs enemy AI in levels.** Phases 2-12 put every level-1 enemy on its brain under the corridor constraint and pinned "no `.move()`" per family.
@@ -5330,42 +5331,59 @@ Assault levels become **strict, editor-authored and replayable**; dynamic AI sta
   whether to delete it (owner choice 6).
 - **Ideas §34 / §35 / §17 / Assault squad messages are dropped for Assault** (Open Space keeps them). §20's three patterns are authored routes and cues in level 1,
   not AI behaviour.
-- **Level-1 AI gates are retired**: the AI replays in t1, the arithmetic pins, `test_engagement_deadline.gd`'s level rows and the density / exit / concurrency helpers in
-  t20, each listed by name in DECISIONS when built. Their `_LEGACY_PEAK_*` values survive as the starting ceilings in `level_1_budget.tres`.
+- **Phase 9's EMP rule is extended, not reversed:** an EMP'd enemy stays tangible. A route-driven ship answers EMP (`BaseEnemy.answers_emp()` = `is_ai_driven() or
+  is_route_driven()`); its `RouteFollower` holds the route and counts the window on its physics tick. The legacy process-disable stun is never used on a level ship.
+- **Level-1 AI gates are retired**: the AI replays in t1; the director switch (t20b) retires the arithmetic pins and `test_engagement_deadline.gd` **row by row,
+  each mapped to its replacement** (lint L8 (a) for route ships, L8 (b) for OWN structures in ENEMIES_CLEARED sections, L13 for the Phase 9 EMP / sector-jammer
+  bans, `test_layout_boss_tails.gd` for the fortress tail). Deliberate change: the "no ENEMIES_CLEARED section spawns a gatling / bomber / corvette / support /
+  mine layer / twin pair / tender / carrier / hacker" bans become "may only if it provably clears" (a route ship's life is exact). The `_LEGACY_PEAK_*` values
+  survive as the starting ceilings in `level_1_budget.tres`.
 - **Tests check rules, not level content.** After t21 no gate pins a level's waves, offsets or paths; `LayoutLint` errors fail the gate. This replaces the "frozen
   level-1 pins" convention of Phases 3-14.
 - **Coordinates:** new layouts are in view pixels (1280 x 720, origin top-left of the anchor frame); the CLAUDE.md "640 x 360 design units x `WORLD_SCALE`" rule
   applies only to `WaveBuilder` code and `FormationResource`.
-- **The level clock is the physics tick** (`WaveManager.advance()` from `_physics_process`, tick-counted delays, physics-time durations and timeouts).
+- **The level clock is the physics tick** (`WaveManager.advance()` from `_physics_process`, tick-counted delays, the director's durations, waits and timeouts on
+  `physics_frame` / physics delta, `LaserRay.physics_clock` for level columns). Level decisions use the **steady view** (`ArenaCamera.steady_view_rect()`, camera
+  shake excluded).
+- **Seeds:** `WaveManager.level_seed` derives every spawned brain's `rng_seed`; every spawner of brained members (`TurretGroup`, `LaserFence`, `BigAsteroid` splits,
+  `LaserTender`, carrier hangars, `ReinforcementBay`) forwards `hash([its seed, index])`. Seed 0 keeps today's (Open Space / hub) behaviour bit-identical.
 - Revision 5's designs (sniper corner return under a 9 s budget, carrier ENTER_VIEW / HOLD / LEAVE brain phases, Assault `SquadComms` groups, seven-family squad roles,
-  `AssaultDrift` for asteroids / allies) are **withdrawn, never built**.
+  `AssaultDrift` for asteroids / allies) are **withdrawn, never built**. `CurveMovement` / `HoldMovement` / `SequenceMovement` were considered and rejected (design
+  units, no stop index for cues, per-instance state, camera cull; plan §2.1).
 
 ### Architecture, names and interfaces later phases build on
 - Runtime (`assault/scenes/systems/routes/`): `EnemyRoute` (Resource: `curve` in view px, `speed`, `stops: Array[RouteStop]`, `cues: Array[RouteCue]`, `face:
-  RouteFace { TRAVEL, FIXED, PLAYER }`, `face_angle`, `ease_legs`), `RouteStop` (`point`, `hold`, `speed_after`), `RouteCue` (`time` or `stop` + `offset`,
-  `action: StringName`, `params` flat Dictionary), `RouteTimeline` (pure: `total_time()`, `sample(t) -> RouteSample`, `cue_time()`, `mirrored()`, `translated()`),
+  RouteFace { TRAVEL, FIXED, PLAYER }`, `face_angle`, `ease_legs`, template metadata `entry_edge: RouteEdge { TOP, LEFT, BOTTOM, NONE }` and `slide_range`),
+  `RouteStop` (`point`, `hold`, `speed_after`), `RouteCue` (`time` or `stop` + `offset`, `action: StringName`, flat `params`), `RouteTimeline` (pure:
+  `total_time()`, `sample(t) -> RouteSample`, `cue_time()`, `mirrored(axis)`, `translated()`, `with_point()`; point offsets from cumulative segment lengths),
   `AssaultFrame.origin(tree, RouteSpawnAnchor)`, `RouteSpawnAnchor { VIEW_AT_SPAWN, WORLD_X_VIEW_Y, WORLD }`, `RouteFollower` (the only motion writer of a route
-  ship; the rail suspension sequence; physics-tick clock; **end rule**: freed at route end when its hull is out of view, else it continues along its last heading
-  until out of view or out of the projectile rect; `overrun` off for the bonus drone; an EMP stun pauses the route clock), `ArenaCamera.follow_offset()`
-  (shake excluded).
-- Actions: `RouteActions` (RefCounted; `describe()` with `duration`, `needs_stop`, `fires`, `ends_route`, `ordnance_tail`, `params`; `start/tick/cancel/busy`;
-  `aim_point(lead)`, `in_view()`, fixed `fan()`, `pool_fire()`; generic `face_player`, `light`, `wait`), built by the duck-typed `make_route_actions()` on the
-  ship root; one `<family>_route_actions.gd` beside each enemy. Actions aim at the player at the moment they fire, fire only in view, never draw a random number.
-  Dashes / charges lock their direction at telegraph end and end the route.
-- Spawning: `SpawnEntryResource.route / anchor / motion (LayoutMotion { ROUTE, OWN }) / spawn_name / mirror / train_count / train_spacing / rng_seed`;
-  `WaveManager.spawn_position()`, `spawn_now()`, `live_spawn(name)`, `level_seed` (derived per-spawn brain seeds); `WaveBuilder.route() / named() / mirrored() /
-  train() / cue() / straight_route()`. `ReinforcementBay.assault_routes` for boss escorts.
-- Authoring (`assault/layout/`): `@tool` `AssaultLayout` > `LayoutSection` > `LayoutWave` > `LayoutSpawn extends Path2D` (+ `RouteStopMarker`, `RouteCueMarker`)
-  and `LayoutEvent { LASER_COLUMNS, SKILL_CHALLENGE, BONUS_DRONE }`; `LayoutCompiler.compile()` / `events()` produce the existing `LevelSection` / `WaveResource`
-  data; `LayoutLint` (rules L1-L12) + `LayoutBudget` (owner-editable ceilings); `LayoutTimelineModel` behind the thin `addons/assault_layout/` editor dock.
-  Templates in `assault/layout/templates/`. Level 1 lives in `assault/scenes/levels/edelia/1/level_1_layout.tscn`; `Level1Director._build_sections()` and
-  `laser_column_schedule()` read it.
+  ship; awaits the actor's `ready`; the rail suspension sequence; physics-tick clock; **end rule** on the steady view: freed at route end when its hull is out of
+  view, else it continues along its last heading until out of view or out of the projectile rect; `overrun` off for the bonus drone; `origin_override` for
+  launched ships; `launch_routes`), `ArenaCamera.follow_offset()` / `steady_view_rect()`, `EnemyWorld.steady_view_rect()`.
+- Actions: `RouteActions` (RefCounted; `describe()` with `duration`, `needs_stop`, `fires`, `ends_route`, `ordnance_tail`, `params`, static data only;
+  `start/tick/cancel/busy`; `aim_point(lead)`, `in_view()`, fixed `fan()`, `pool_fire()`, `launch_route(name)`; generic `face_player`, `light`, `wait`). **Found
+  by naming rule, never by instantiating the ship:** `<root script basename>_route_actions.gd` beside the root script, walking base scripts
+  (`RouteActions.script_for_script()` / `script_for_scene()` / `describe_scene()`); the editor, compiler, lint and timeline model never instantiate an enemy
+  scene (enemy scripts are placeholders in the editor). Actions aim at the player when they fire, fire only in view, never draw a random number. Dashes / charges
+  lock their direction at telegraph end and end the route.
+- Spawning: `SpawnEntryResource.route / anchor / motion (LayoutMotion { ROUTE, OWN }) / spawn_name / mirror / train_count / train_spacing / rng_seed /
+  launch_routes`; `WaveManager.advance()`, `spawn_position()`, `spawn_now()`, `live_spawn(name)`, `level_seed`; `WaveBuilder.route() / named() / mirrored() /
+  train() / cue() / straight_route()`. `ReinforcementBay.assault_routes`, compiled from `Path2D` children of the bay in the boss scene (Space Fortress bays only;
+  the Dreadnought's stay empty).
+- Authoring (`assault/layout/`): `@tool` `AssaultLayout` > `LayoutSection` > `LayoutWave` > `LayoutSpawn extends Path2D` (+ `RouteStopMarker`, `RouteCueMarker`,
+  `RouteLaunchPath extends Path2D` for launched ships, named in cue params) and `LayoutEvent { LASER_COLUMNS, SKILL_CHALLENGE, BONUS_DRONE }`;
+  `LayoutCompiler.compile()` / `events()` / `route_from_path()` produce the existing `LevelSection` / `WaveResource` data; `LayoutLint` (rules L1-L13, view
+  rules evaluated over the camera pan box) + `LayoutBudget` (owner-editable ceilings, `own_allowlist`, `cleared_own_allowlist`); `LayoutTimelineModel` behind
+  the thin `addons/assault_layout/` editor dock. Templates in `assault/layout/templates/` (entry edge on level 1's canonical spawn line, slide range).
+  Level 1 lives in `assault/scenes/levels/edelia/1/level_1_layout.tscn` (written by a one-off converter in t20a, read by the director from t20b).
 - `BulletPool.container` + `CONTAINER_GROUP` (`&"projectile_container"`), joined by the enemy containers and every `EscortContainer`.
 
 ### Conventions
-- Every enum above is append-only. A new Assault enemy family must ship a `RouteActions` subclass before it can be placed in a level (lint L4 / L7).
-- Lint, not content pins: a new level rule is a lint rule with a synthetic failing layout.
-- Determinism: same level + same player trajectory = same enemy positions, rotations and fire, at any frame rate (`test_assault_determinism.gd`).
+- Every enum above is append-only. A new Assault enemy family must ship a `<root>_route_actions.gd` before it can be placed in a level (lint L4 / L7).
+- Lint, not content pins: a new level rule is a lint rule with a synthetic failing layout. No EMP source or sector jammer in an Assault layout (L13).
+- Determinism: same level + same player trajectory = same enemy positions, rotations and fire, at any frame rate (`test_assault_determinism.gd`, including a
+  section-boundary row and a seeded-spawner sweep: a new spawner of brained members must forward a seed or be exempted with a reason).
+- Editor-safe code: anything the editor runs reads enemy scenes through `PackedScene.get_state()` and actions through `describe_scene()`.
 
 ### Deliberately deferred
 - Difficulty variants of a layout (a `RouteCue.min_difficulty`-style hook) -> Phase 16, which must now express Assault difficulty as route / cue variants, not AI tuning.
