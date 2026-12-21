@@ -322,6 +322,22 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   never written). Existing builders are unchanged.
 - Gate `tests/integration/test_route_spawning.gd`.
 
+### Asteroids, allies and the Bonus Drone on routes (Phase 15 t10)
+
+- **`WaveBuilder.straight_route(speed_units, angle := 0.0, at_x := 0.0, at_y := 0.0) -> EnemyRoute`** is the old `.at(x, y).move(straight(speed, angle))`
+  as a two-point route (design units in, view pixels out: point 0 = frame centre + offset x `WORLD_SCALE`, speed x `WORLD_SCALE`, face TRAVEL, the end
+  where the line leaves the rest-pose projectile rect). Level 1's ally, big and small asteroid lines use `.route(b.straight_route(...))`.
+- **`AllyFighter`** is route-driven like any ship (`set_route_driven()`), its `AttackController` is `driven_by_brain` and ticked from
+  `route_tick(delta)` (the follower's physics tick) or its own `_physics_process` (standalone), so its shots land on the same physics tick at any frame
+  rate. The camera cull is gone: the follower's end rule frees a route ally; a standalone ally is freed when its centre leaves
+  `EnemyWorld.projectile_world_rect()`.
+- **`BigAsteroid`** gained `rng_seed` (stamped by `WaveManager`) and its own `RandomNumberGenerator` for splits (0 keeps the global calls); route-driven it
+  samples its velocity in `route_tick()`. **`SmallAsteroid` fragments** (own `drift_velocity`, not route ships) are freed when their centre leaves the
+  projectile world rect instead of a camera margin (with no Assault arena there is no rect and they keep flying).
+- **The Bonus Drone** route is exactly 4.0 s long at 1120 px/s; `RouteFollower.overrun` (default true) false frees the ship at the route end even in view.
+  The spawn dict key `"overrun"` sets it. The director spawns it through `WaveManager.spawn_now()` until t20b makes it a layout event.
+- Gate `tests/integration/test_rail_baselines.gd` (frozen rail positions and rotations as pasted constants, seeded splits, the physics-clock ally gun).
+
 ### Level layouts — `assault/layout/` and `LayoutCompiler` (Phase 15 t7)
 
 A level's waves are a scene the owner edits in Godot (plan §2.8). Every script under `assault/layout/` is `@tool`; nothing in it runs

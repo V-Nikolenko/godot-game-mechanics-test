@@ -36,6 +36,9 @@ const CLOCK_EPSILON := 1e-6
 @export var origin_override: Vector2 = Vector2.INF
 ## Lowest speed past the route's end, px/s (judgement, plan §2.4).
 @export var min_exit_speed: float = 120.0
+## false: the ship is freed on the tick the route ends, even in view (the end rule's overrun is off; the Bonus Drone, whose route
+## is exactly its old 4.0 s life, Phase 15 t10). True (default) is the end rule above.
+@export var overrun: bool = true
 ## PLAYER facing and `RouteActions` `face_player` turn rate, rad/s (judgement, plan §2.4). It stays here, not on `RouteActions`: the follower writes rotation.
 @export var face_turn_rate: float = 3.0
 
@@ -133,7 +136,7 @@ func finish_route() -> void:
 	route_finished.emit()
 	if not is_instance_valid(actor) or actor.is_queued_for_deletion():
 		return
-	if not _hull_in(EnemyWorld.view_rect(get_tree())):
+	if not overrun or not _hull_in(EnemyWorld.view_rect(get_tree())):
 		_free_actor()
 		return
 	var s := _timeline.sample(_t)

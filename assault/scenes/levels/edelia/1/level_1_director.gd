@@ -194,43 +194,39 @@ func _spawn_bonus_drone_left_to_right() -> void:
 func _spawn_bonus_drone_right_to_left() -> void:
 	_spawn_bonus_drone(Vector2(680, 60), -PI / 2)
 
+## The Bonus Drone's pace and life (Phase 15 t10): 560 design units/s (1120 px/s), freed exactly 4.0 s after it appears.
+const _BONUS_DRONE_SPEED := 560.0 * ArenaCamera.WORLD_SCALE
+const _BONUS_DRONE_LIFE := 4.0
+
 func _spawn_bonus_drone(camera_offset: Vector2, angle: float) -> void:
 	if not wave_manager:
 		return
-	# Spawn directly into the enemy container — bypassing the wave registry
-	# keeps the wave clock undisturbed (bonus drones aren't part of any wave).
-	# We still emit enemy_spawned so ScoreTracker hooks the medal's score signal.
-	var container: Node2D = wave_manager.enemy_container
-	if not container:
+	# Spawn directly into the enemy container, bypassing the wave registry (the wave clock stays undisturbed; wave index -1 = part
+	# of no wave-clear bonus). `spawn_now()` still emits enemy_spawned, so ScoreTracker hooks the medal's score signal.
+	if not wave_manager.enemy_container:
 		return
 	if not AssaultFrame.has_camera(get_tree()):
 		return
-
-	var scene: PackedScene = preload("res://assault/scenes/enemies/bonus_drone/bonus_drone.tscn")
-	var entity: Node = scene.instantiate()
-	# cam.global_position is pinned at the level origin forever (arena_camera.gd:5-12); all panning
-	# happens through the camera's offset, so a spawn meant to land off the visible edge has to add both.
-	# `camera_offset` is in world pixels; WaveManager.spawn_position() takes design units and reads the pan without shake.
-	(entity as Node2D).global_position = WaveManager.spawn_position(get_tree(), camera_offset / ArenaCamera.WORLD_SCALE)
-	container.add_child(entity)
-
-	# Attach the same EnemyPathMover the wave manager would, so the drone
-	# follows a fast horizontal straight line and despawns on screen exit.
-	var movement := StraightMovement.new()
-	movement.speed = 560.0
-	movement.angle = angle
-	var mover := EnemyPathMover.new()
-	mover.movement = movement
-	mover.exit_mode = EnemyPathMover.ExitMode.FREE_ON_DURATION
-	# Not doubled for HD upgrade: EnemyPathMover applies WORLD_SCALE to speed, so
-	# the drone's visual screen-crossing time is the same as the old 640×360 design.
-	# 4 s is already generous — the drone clears the screen in ~1.1 s at both resolutions.
-	mover.exit_time = 4.0
-	entity.add_child(mover)
-
-	# Wave index -1 = not part of any wave clear bonus.
-	wave_manager.enemy_spawned.emit(entity, -1)
+	wave_manager.spawn_now({
+		"ship": {"scene": preload("res://assault/scenes/enemies/bonus_drone/bonus_drone.tscn")},
+		"route": _bonus_drone_route(camera_offset, angle),
+		"overrun": false,
+	}, -1)
 	_trace("[Level1Director] Spawned BonusDrone at offset (%.0f, %.0f)" % [camera_offset.x, camera_offset.y])
+
+
+## A two-point route from `camera_offset` (world px from the camera centre, as today's spawn) along `angle` (from straight down),
+## long enough that `total_time` is exactly `_BONUS_DRONE_LIFE`. The follower's `overrun` is off for it (it is freed at the end).
+func _bonus_drone_route(camera_offset: Vector2, angle: float) -> EnemyRoute:
+	var p0 := Vector2(640.0, 360.0) + camera_offset
+	var r := EnemyRoute.new()
+	var c := Curve2D.new()
+	c.add_point(p0)
+	c.add_point(p0 + Vector2(sin(angle), cos(angle)) * _BONUS_DRONE_SPEED * _BONUS_DRONE_LIFE)
+	r.curve = c
+	r.speed = _BONUS_DRONE_SPEED
+	r.face = EnemyRoute.RouteFace.TRAVEL
+	return r
 
 
 # ── Laser hazard columns (section-side, telegraphed) ─────────────────────────
@@ -405,7 +401,7 @@ func _build_section_1() -> LevelSection:
 		# 5.0 s — V of 3 fighters from the top right + ally support from below
 		b.wave(5.0, [
 			b.fighter().formation(b.v_formation(3)).at(260, -400).delay(0.5),
-			b.ally().at(-180, 400).move(b.straight(165, PI - 0.2)).delay(0.4),
+			b.ally().route(b.straight_route(165, PI - 0.2, -180, 400)).delay(0.4),
 		]),
 
 		# 6.5 s — fighter pair entering from off-screen sides
@@ -422,7 +418,7 @@ func _build_section_1() -> LevelSection:
 		# 8.0 s — 5 fighters diagonal + 1 ally + drone screen behind
 		b.wave(8.0, [
 			b.fighter().formation(b.diagonal_formation(5, 30, 35)).at(370, -400),
-			b.ally().at(0, 400).move(b.straight(155, PI)).delay(0.2),
+			b.ally().route(b.straight_route(155, PI, 0, 400)).delay(0.2),
 			b.drone().at(-140, -400).delay(0.5).squad(&"w11"),
 			b.drone().at( 140, -400).delay(0.7).squad(&"w11"),
 		]),
@@ -518,8 +514,8 @@ func _build_section_1() -> LevelSection:
 		# 24.0 s — wedge of 5 fighters + ally support
 		b.wave(24.0, [
 			b.fighter().formation(b.wedge_formation(5, 38, 14)).at(0, -400),
-			b.ally().at(-60, 400).move(b.straight(170, PI - 0.15)).delay(0.5),
-			b.ally().at( 60, 400).move(b.straight(170, PI + 0.15)).delay(0.5),
+			b.ally().route(b.straight_route(170, PI - 0.15, -60, 400)).delay(0.5),
+			b.ally().route(b.straight_route(170, PI + 0.15, 60, 400)).delay(0.5),
 		]),
 
 		# 25.0 s — side fighters entering from off-screen, mid-altitude
@@ -579,70 +575,70 @@ func _build_section_asteroid() -> LevelSection:
 	var raw_waves: Array = [
 		# 0.0 s — left cluster, staggered
 		b.wave(0.0, [
-			b.big_asteroid().at(-195, -400).move(b.straight(210)),
-			b.big_asteroid().at(-110, -400).move(b.straight(225)).delay(0.5),
-			b.big_asteroid().at(-155, -400).move(b.straight(240)).delay(1.0),
-			b.small_asteroid().at(-65, -400).move(b.straight(330)).delay(0.3),
+			b.big_asteroid().route(b.straight_route(210, 0.0, -195, -400)),
+			b.big_asteroid().route(b.straight_route(225, 0.0, -110, -400)).delay(0.5),
+			b.big_asteroid().route(b.straight_route(240, 0.0, -155, -400)).delay(1.0),
+			b.small_asteroid().route(b.straight_route(330, 0.0, -65, -400)).delay(0.3),
 		]),
 
 		# 4.0 s — right side + small chaser
 		b.wave(4.0, [
-			b.big_asteroid().at( 85,  -245).move(b.straight(210)),
-			b.big_asteroid().at(195, -400).move(b.straight(235)).delay(0.4),
-			b.small_asteroid().at(140, -400).move(b.straight(320)).delay(0.2),
-			b.small_asteroid().at(225, -400).move(b.straight(350)).delay(0.8),
+			b.big_asteroid().route(b.straight_route(210, 0.0, 85, -245)),
+			b.big_asteroid().route(b.straight_route(235, 0.0, 195, -400)).delay(0.4),
+			b.small_asteroid().route(b.straight_route(320, 0.0, 140, -400)).delay(0.2),
+			b.small_asteroid().route(b.straight_route(350, 0.0, 225, -400)).delay(0.8),
 		]),
 
 		# 8.0 s — center column spread
 		b.wave(8.0, [
-			b.big_asteroid().at(-215, -400).move(b.straight(205)),
-			b.big_asteroid().at(   0, -400).move(b.straight(220)).delay(0.3),
-			b.big_asteroid().at( 215, -400).move(b.straight(210)).delay(0.6),
-			b.small_asteroid().at(-110, -400).move(b.straight(300)),
-			b.small_asteroid().at( 110, -400).move(b.straight(315)).delay(0.5),
+			b.big_asteroid().route(b.straight_route(205, 0.0, -215, -400)),
+			b.big_asteroid().route(b.straight_route(220, 0.0, 0, -400)).delay(0.3),
+			b.big_asteroid().route(b.straight_route(210, 0.0, 215, -400)).delay(0.6),
+			b.small_asteroid().route(b.straight_route(300, 0.0, -110, -400)),
+			b.small_asteroid().route(b.straight_route(315, 0.0, 110, -400)).delay(0.5),
 		]),
 
 		# 12.0 s — four-column wall
 		b.wave(12.0, [
-			b.big_asteroid().at(-175, -400).move(b.straight(230)),
-			b.big_asteroid().at( -45, -400).move(b.straight(215)).delay(0.4),
-			b.big_asteroid().at(  85, -400).move(b.straight(245)).delay(0.2),
-			b.big_asteroid().at( 195, -400).move(b.straight(225)).delay(0.6),
-			b.small_asteroid().at(-110, -400).move(b.straight(290)).delay(1.0),
-			b.small_asteroid().at(  35, -400).move(b.straight(305)).delay(0.7),
+			b.big_asteroid().route(b.straight_route(230, 0.0, -175, -400)),
+			b.big_asteroid().route(b.straight_route(215, 0.0, -45, -400)).delay(0.4),
+			b.big_asteroid().route(b.straight_route(245, 0.0, 85, -400)).delay(0.2),
+			b.big_asteroid().route(b.straight_route(225, 0.0, 195, -400)).delay(0.6),
+			b.small_asteroid().route(b.straight_route(290, 0.0, -110, -400)).delay(1.0),
+			b.small_asteroid().route(b.straight_route(305, 0.0, 35, -400)).delay(0.7),
 		]),
 
 		# 17.0 s — full-width sweep, peak density
 		b.wave(17.0, [
-			b.big_asteroid().at(-215, -400).move(b.straight(210)),
-			b.big_asteroid().at(-110, -400).move(b.straight(230)).delay(0.3),
-			b.big_asteroid().at(   0, -400).move(b.straight(220)).delay(0.6),
-			b.big_asteroid().at( 110, -400).move(b.straight(235)).delay(0.9),
-			b.big_asteroid().at( 215, -400).move(b.straight(215)).delay(0.3),
-			b.small_asteroid().at( -55, -400).move(b.straight(300)).delay(0.5),
-			b.small_asteroid().at(  55, -400).move(b.straight(320)).delay(1.2),
+			b.big_asteroid().route(b.straight_route(210, 0.0, -215, -400)),
+			b.big_asteroid().route(b.straight_route(230, 0.0, -110, -400)).delay(0.3),
+			b.big_asteroid().route(b.straight_route(220, 0.0, 0, -400)).delay(0.6),
+			b.big_asteroid().route(b.straight_route(235, 0.0, 110, -400)).delay(0.9),
+			b.big_asteroid().route(b.straight_route(215, 0.0, 215, -400)).delay(0.3),
+			b.small_asteroid().route(b.straight_route(300, 0.0, -55, -400)).delay(0.5),
+			b.small_asteroid().route(b.straight_route(320, 0.0, 55, -400)).delay(1.2),
 		]),
 
 		# 22.0 s — staggered columns, gaps narrow
 		b.wave(22.0, [
-			b.big_asteroid().at(-165, -400).move(b.straight(240)),
-			b.big_asteroid().at( -55, -400).move(b.straight(225)).delay(0.8),
-			b.big_asteroid().at(  55, -400).move(b.straight(235)).delay(0.4),
-			b.big_asteroid().at( 165, -400).move(b.straight(230)).delay(1.2),
-			b.small_asteroid().at(-215, -400).move(b.straight(310)).delay(0.6),
-			b.small_asteroid().at( 215, -400).move(b.straight(330)).delay(0.2),
-			b.small_asteroid().at(   0, -400).move(b.straight(305)).delay(1.0),
+			b.big_asteroid().route(b.straight_route(240, 0.0, -165, -400)),
+			b.big_asteroid().route(b.straight_route(225, 0.0, -55, -400)).delay(0.8),
+			b.big_asteroid().route(b.straight_route(235, 0.0, 55, -400)).delay(0.4),
+			b.big_asteroid().route(b.straight_route(230, 0.0, 165, -400)).delay(1.2),
+			b.small_asteroid().route(b.straight_route(310, 0.0, -215, -400)).delay(0.6),
+			b.small_asteroid().route(b.straight_route(330, 0.0, 215, -400)).delay(0.2),
+			b.small_asteroid().route(b.straight_route(305, 0.0, 0, -400)).delay(1.0),
 		]),
 
 		# 27.0 s — closing barrage
 		b.wave(27.0, [
-			b.big_asteroid().at(-195, -400).move(b.straight(250)),
-			b.big_asteroid().at( -65, -400).move(b.straight(230)).delay(0.5),
-			b.big_asteroid().at(  65, -400).move(b.straight(245)).delay(0.3),
-			b.big_asteroid().at( 195, -400).move(b.straight(225)).delay(0.8),
-			b.small_asteroid().at(-130, -400).move(b.straight(310)),
-			b.small_asteroid().at(   0, -400).move(b.straight(295)).delay(0.7),
-			b.small_asteroid().at( 130, -400).move(b.straight(325)).delay(1.0),
+			b.big_asteroid().route(b.straight_route(250, 0.0, -195, -400)),
+			b.big_asteroid().route(b.straight_route(230, 0.0, -65, -400)).delay(0.5),
+			b.big_asteroid().route(b.straight_route(245, 0.0, 65, -400)).delay(0.3),
+			b.big_asteroid().route(b.straight_route(225, 0.0, 195, -400)).delay(0.8),
+			b.small_asteroid().route(b.straight_route(310, 0.0, -130, -400)),
+			b.small_asteroid().route(b.straight_route(295, 0.0, 0, -400)).delay(0.7),
+			b.small_asteroid().route(b.straight_route(325, 0.0, 130, -400)).delay(1.0),
 		]),
 	]
 	s.waves.assign(raw_waves)
@@ -909,11 +905,11 @@ func _build_section_3() -> LevelSection:
 		# 0.0 s — 5-ship ally escort arrowhead arriving from below
 		# Front pair at y=400 (closer to camera), back trio at y=500 (further).
 		b.wave(0.0, [
-			b.ally().at(  0, 500).move(b.straight(185, PI)),
-			b.ally().at(-50, 400).move(b.straight(160, PI - 0.18)).delay(0.2),
-			b.ally().at( 50, 400).move(b.straight(160, PI + 0.18)).delay(0.2),
-			b.ally().at(-100, 500).move(b.straight(145, PI - 0.32)).delay(0.4),
-			b.ally().at( 100, 500).move(b.straight(145, PI + 0.32)).delay(0.4),
+			b.ally().route(b.straight_route(185, PI, 0, 500)),
+			b.ally().route(b.straight_route(160, PI - 0.18, -50, 400)).delay(0.2),
+			b.ally().route(b.straight_route(160, PI + 0.18, 50, 400)).delay(0.2),
+			b.ally().route(b.straight_route(145, PI - 0.32, -100, 500)).delay(0.4),
+			b.ally().route(b.straight_route(145, PI + 0.32, 100, 500)).delay(0.4),
 		]),
 
 		# 2.0 s — drone screen rising with the allies

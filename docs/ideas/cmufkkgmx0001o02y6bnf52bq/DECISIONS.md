@@ -5464,3 +5464,11 @@ replayable**; dynamic AI stays an Open Space feature.
 - **`AssaultLayout.preview_time` is section time in `preview_section`** (the index among the LayoutSection children); other sections draw faint.
 - **`RouteTimeline` / `RouteSample` are `@tool` too** (beyond the plan's list; the editor drawing calls them). `RouteActions` stays non-`@tool`: a headless editor run (`godot --headless --editor` on the fixture layout) confirmed `describe_scene()` builds the cue dropdown in the editor with no placeholder error (closes the t4 follow-up).
 - Helpers later tasks can use: `LayoutCompiler.frame_transform()`, `section_of()`, `formation_offsets()` (slot offset × WORLD_SCALE, duplicating `WaveManager._expand_formation()`'s rule), `drawable_route()`; `LayoutSpawn.alive_window()`, `ghost_texture()`; `RouteCueMarker.action_names()`.
+
+
+### Phase 15, built in t10
+- **`WaveBuilder.straight_route(speed_units, angle, at_x, at_y)`** takes the old entry's `.at()` offset as its last two arguments (a route entry ignores `.at()`), so a level-1 line reads `b.big_asteroid().route(b.straight_route(210, 0.0, -195, -400)).delay(0.5)`. Its end point is where the line leaves the rest-pose projectile rect (x -164...1444, y -444...1164), not a fixed length, so an unshot asteroid is freed at the world's edge (the old camera cull freed it earlier, 80 px off the view; an ENEMIES_CLEARED section sees it alive for about 0.5-1 s longer at worst, level 1's asteroid section is a DURATION section).
+- **`RouteFollower.overrun`** (default true) and a spawn-dict key `"overrun"` (not a `SpawnEntryResource` field: only the director's bonus drone uses it until t20b makes the drone a layout event, which will need a field).
+- **The rails' t = 0 rotation is 0** (the old mover wrote rotation from its first tick); a route faces its heading from setup. `test_rail_baselines.gd` compares the t = 0 rotation with the t = 0.5 s one.
+- **`AllyFighter` and `BigAsteroid` implement the duck-typed `set_route_driven()` / `route_tick()`** (no `BaseEnemy`); `BigAsteroid` samples velocity on the route's tick when route-driven, else from `_process` as before.
+- **No edit to `test_spawn_camera_pan.gd` was needed**: the director's `_spawn_bonus_drone_*()` still triggers the spawn, and the plain camera's offset is the route's anchor.

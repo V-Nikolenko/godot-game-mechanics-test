@@ -205,6 +205,38 @@ func straight(speed: float, angle: float = 0.0, duration: float = 0.0) -> Straig
 	m.duration = duration
 	return m
 
+## The two-point route that reproduces `.at(at_x, at_y).move(straight(speed_units, angle))` (Phase 15 t10): design-unit offset
+## and speed, angle from straight down (0 = down, PI/2 = right, -PI/2 = left, PI = up). Point 0 is the view frame's centre plus
+## the offset x `WORLD_SCALE`; the speed is x `WORLD_SCALE` px/s; the route face is TRAVEL. The end point is where the line
+## leaves the rest-pose projectile rect (x -164...1444, y -444...1164), so a ship that is never shot flies to the edge of the
+## world and the follower's end rule frees it there. Pass it to `SpawnConfig.route()`; `.at()` and `.move()` are ignored.
+func straight_route(speed_units: float, angle: float = 0.0, at_x: float = 0.0, at_y: float = 0.0) -> EnemyRoute:
+	var p0 := Vector2(640.0, 360.0) + Vector2(at_x, at_y) * ArenaCamera.WORLD_SCALE
+	var dir := Vector2(sin(angle), cos(angle))
+	var r := EnemyRoute.new()
+	var c := Curve2D.new()
+	c.add_point(p0)
+	c.add_point(p0 + dir * _length_to_leave(p0, dir, Rect2(-164.0, -444.0, 1608.0, 1608.0)))
+	r.curve = c
+	r.speed = speed_units * ArenaCamera.WORLD_SCALE
+	r.face = EnemyRoute.RouteFace.TRAVEL
+	return r
+
+
+## Distance along `dir` (unit) from `p0` to where the ray leaves `rect` (at least 1 px, so the curve never has a zero-length leg).
+static func _length_to_leave(p0: Vector2, dir: Vector2, rect: Rect2) -> float:
+	var best := INF
+	if dir.x > 1e-9:
+		best = minf(best, (rect.end.x - p0.x) / dir.x)
+	elif dir.x < -1e-9:
+		best = minf(best, (rect.position.x - p0.x) / dir.x)
+	if dir.y > 1e-9:
+		best = minf(best, (rect.end.y - p0.y) / dir.y)
+	elif dir.y < -1e-9:
+		best = minf(best, (rect.position.y - p0.y) / dir.y)
+	return maxf(best, 1.0) if best < INF else 1.0
+
+
 func arc(direction: ArcMovement.ArcDirection = ArcMovement.ArcDirection.LEFT, amplitude: float = 130.0, duration: float = 3.5) -> ArcMovement:
 	var m := ArcMovement.new()
 	m.direction = direction
