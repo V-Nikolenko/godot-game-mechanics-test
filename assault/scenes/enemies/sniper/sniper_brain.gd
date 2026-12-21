@@ -39,8 +39,8 @@
 ## player's smoothed velocity, or its facing while it is slow. See that function for the filters and the
 ## 45-degree rule.
 ##
-## Rails: `on_suspended()` starts the telegraph's own legacy aim / lock / fire cycle (§2.8). A rail stops this
-## brain's ticks, and the cycle never writes the ship's rotation.
+## Routes: a route sniper's brain is suspended and never ticked; `SniperRouteActions.rail_shot` shoots on a cue and drives the
+## barrel through `step_barrel()` (Phase 15 t13).
 ##
 ## Requests only (single-writer gate): the writes on the mover are `max_speed` and `release_constraint()` on
 ## DISENGAGE. The barrel's `scale` / `position` are a visual pose, not motion; nothing here writes a rotation.
@@ -192,7 +192,7 @@ func tick(delta: float) -> void:
 		Phase.LOCK: _tick_lock()
 		Phase.DISENGAGE: _tick_disengage(delta)
 		_: pass  # FIRE never lasts past its own tick
-	_tick_barrel(delta)
+	step_barrel(delta, phase == Phase.DECOY or phase == Phase.AIM or phase == Phase.LOCK)
 
 
 func comms_kind() -> StringName:
@@ -251,13 +251,11 @@ func enter_phase(p: Phase) -> void:
 	phase_changed.emit(p)
 
 
-## `BaseEnemy.suspend_ai()`: a rail took the enemy over. The telegraph's cycle does the shooting.
+## `BaseEnemy.suspend_ai()`: a route took the enemy over. It shoots only on a `rail_shot` cue (`SniperRouteActions`).
 func on_suspended() -> void:
 	_release_cover()
-	anchor_idle = null  # a rail owns the motion: no idle
+	anchor_idle = null  # a route owns the motion: no idle
 	_set_light(StateLight.State.OFF)
-	if telegraph != null:
-		telegraph.start_rail_cycle()
 
 
 func _start() -> void:
@@ -922,15 +920,15 @@ static func _drop_blocked(v: Vector2, blocked_low: Array, blocked_high: Array) -
 
 # ── The barrel (`sniper_barrel.png`, scaled along its length) ─────────────────────────────────────────
 
-## Unfolds in AIM / LOCK, folds everywhere else. The base (the end nearest the hull) stays put.
-func _tick_barrel(delta: float) -> void:
+## Unfolds while `unfolding` (the brain's DECOY / AIM / LOCK, or a route shot's aim and lock), folds otherwise. The base (the end
+## nearest the hull) stays put.
+func step_barrel(delta: float, unfolding: bool) -> void:
 	if barrel == null:
 		return
 	if not _barrel_ready:
 		_barrel_ready = true
 		_barrel_length = barrel.texture.get_height() if barrel.texture != null else 0.0
 		_barrel_base_y = barrel.position.y + _barrel_length * 0.5
-	var unfolding := phase == Phase.DECOY or phase == Phase.AIM or phase == Phase.LOCK
 	if unfolding:
 		barrel_open = minf(barrel_open + delta / maxf(config.barrel_unfold_seconds, 0.001), 1.0)
 	else:

@@ -650,7 +650,7 @@ Source: `assault/scenes/projectiles/`. Pooling: `global/components/bullet_pool.g
   is off-screen and unaimable, so it is accepted. The Sniper's rail round
   (`enemy_bullet/rounds/rail_round.tscn`, pooled in the sniper's `RailPool`) carries its own
   `ProjectileLifetime` (4 s / 2400 px) and joins the per-round sweep through `SniperConfig.rail_speed`
-  and `rail_fallback_speed`. Each AI rail shot also leaves a `RailTrail` (`enemy_bullet/rounds/rail_trail.gd`, a
+  (the AI shot and the route's `rail_shot` fire at the same speed; the rail fallback was deleted in Phase 15 t13). Each AI rail shot also leaves a `RailTrail` (`enemy_bullet/rounds/rail_trail.gd`, a
   code-built `Line2D` in the round's container): it follows the round until the round's `expired` (connected
   one-shot, because the pool recycles rather than frees it) or until the round is freed without one (owner death),
   then fades over `trail_fade` on its own clock and frees itself — it owns itself, never the round.

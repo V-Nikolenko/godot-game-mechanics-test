@@ -117,14 +117,3 @@ extends ShipConfig
 @export var idle_profile: int = IdleProfile.Kind.RING
 ## `IdleProfile.Burst` preset flown when `idle_profile` is BURSTS.
 @export var idle_burst_preset: int = IdleProfile.Burst.PERCH
-
-@export_group("Rail")
-## While a rail owns the sniper (§2.8): `rail_shot_count` shots, each tracking for `rail_aim_seconds` at
-## `rail_track_rate` rad/s, then `rail_lock_seconds` frozen, fired at `rail_fallback_speed` for
-## `rail_fallback_damage`. These are today's numbers.
-@export var rail_shot_count: int = 5
-@export var rail_aim_seconds: float = 2.0
-@export var rail_lock_seconds: float = 0.5
-@export var rail_track_rate: float = 4.0
-@export var rail_fallback_speed: float = 1400.0
-@export var rail_fallback_damage: int = 25

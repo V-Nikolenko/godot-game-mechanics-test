@@ -61,7 +61,7 @@ func test_the_rail_pool_is_a_root_child_feeding_the_rail_round() -> void:
 	var lifetime := round_.get_node("ProjectileLifetime") as ProjectileLifetime
 	# One shot per `aim + lock` at the AI cadence; a round lives until it has flown `max_distance` at its
 	# slowest speed (or `max_time`, if that is sooner).
-	var life_s := minf(lifetime.max_time, lifetime.max_distance / minf(SHIPPED.rail_speed, SHIPPED.rail_fallback_speed))
+	var life_s := minf(lifetime.max_time, lifetime.max_distance / SHIPPED.rail_speed)
 	round_.free()
 	assert_gte(pool.pool_size, EnemyRounds.pool_size_for(1, life_s, SHIPPED.aim_seconds + SHIPPED.lock_seconds),
 		"the pool covers a shot's whole life at the AI cadence")
@@ -133,11 +133,7 @@ func test_the_shipped_config_keeps_the_legacy_stats_and_the_plan_s_shot_numbers(
 	assert_eq(SHIPPED.score_value, 50)
 	assert_eq(SHIPPED.rail_speed, 2200.0)
 	assert_eq(SHIPPED.rail_damage, 28)
-	assert_eq(SHIPPED.rail_fallback_speed, 1400.0, "the rail fallback is today's shot")
 	assert_false(SHIPPED.decoy_telegraph, "the decoy flag ships off")
-	assert_eq(SHIPPED.rail_aim_seconds, 2.0)
-	assert_eq(SHIPPED.rail_lock_seconds, 0.5)
-	assert_eq(SHIPPED.rail_shot_count, 5)
 
 
 func test_the_config_reaches_the_mover_the_brain_the_telegraph_and_the_hitbox() -> void:
@@ -200,107 +196,6 @@ func test_no_fly_in_time_constant_survives_anywhere_in_the_project() -> void:
 		if FileAccess.get_file_as_string(path).contains(needle):
 			hits.append(path)
 	assert_eq(hits, [], "the sniper no longer needs its path's fly-in step to match a constant")
-
-
-# ── The rail fallback (§2.8) ─────────────────────────────────────────────────────────────────────
-
-## Suspends `sniper` (a rail takes over) and hand-steps its telegraph until it has fired `shots` rounds, or
-## `limit` seconds pass. Returns the seconds taken to the first round, or -1.0 if none came.
-func _run_rail(harness, sniper: Sniper, shots: int, limit: float) -> float:
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
-	sniper.suspend_ai()
-	telegraph.set_process(false)  # hand-stepped
-	var first := -1.0
-	var elapsed := 0.0
-	while elapsed < limit and telegraph.rail_shots_fired < shots:
-		telegraph._process(DT)
-		elapsed += DT
-		if first < 0.0 and telegraph.rail_shots_fired >= 1:
-			first = elapsed
-		# Return each round to its pool the way an expiry does, so the two-round pool never runs dry.
-		for r in _rounds_in(harness.root):
-			r.expired.emit()
-		if not _rounds_in(harness.root).is_empty():
-			await wait_frames(1)
-	return first
-
-
-func test_a_suspended_sniper_fires_a_1400_round_within_2_6_s_and_never_writes_rotation() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	harness.player.global_position = Vector2(300.0, 900.0)
-	var sniper := _spawn(harness, Vector2(300.0, 100.0))
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
-	var rotation_before := sniper.rotation
-	sniper.suspend_ai()
-	telegraph.set_process(false)
-	var fired_at := -1.0
-	var round_: EnemyBullet = null
-	var elapsed := 0.0
-	while elapsed < 3.0 and round_ == null:
-		telegraph._process(DT)
-		elapsed += DT
-		var rounds := _rounds_in(harness.root)
-		if not rounds.is_empty():
-			round_ = rounds[0]
-			fired_at = elapsed
-	assert_not_null(round_, "a round is fired")
-	if round_ == null:
-		return
-	assert_lte(fired_at, 2.6, "within 2.6 s of suspend_ai()")
-	assert_gte(fired_at, 2.4, "after the legacy 2.0 s aim and 0.5 s lock, not before")
-	assert_eq(round_.speed, SHIPPED.rail_fallback_speed, "at the fallback's 1400 px/s")
-	assert_eq((round_.get_node("HitBox") as HitBox).damage, SHIPPED.rail_fallback_damage, "for today's damage")
-	var muzzle_pos := (sniper.get_node("Muzzle") as Marker2D).global_position
-	var to_player: Vector2 = (harness.player.global_position - muzzle_pos).normalized()
-	var heading := Vector2.DOWN.rotated(round_.rotation)  # `set_direction()`: rotation = angle - PI / 2
-	assert_gt(heading.dot(to_player), 0.99, "along the locked line toward the player")
-	assert_eq(sniper.rotation, rotation_before, "the cycle never writes the ship's rotation")
-
-
-func test_the_rail_cycle_telegraphs_dim_then_bright_and_wide() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	harness.player.global_position = Vector2(300.0, 900.0)
-	var sniper := _spawn(harness, Vector2(300.0, 100.0))
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
-	sniper.suspend_ai()
-	telegraph.set_process(false)
-	for i in int(1.0 / DT):
-		telegraph._process(DT)
-	assert_true(telegraph.line_visible, "the line shows while aiming")
-	assert_false(telegraph.line_locked)
-	assert_eq(telegraph.line_width, SniperTelegraph.TRACKING_WIDTH, "dim and thin while tracking")
-	var pts := telegraph.line_points()
-	assert_gte(pts[0].distance_to(pts[1]), SniperTelegraph.MIN_LENGTH, "long enough to reach past the player")
-	for i in int(1.2 / DT):  # 2.2 s in: inside the 0.5 s lock
-		telegraph._process(DT)
-	assert_true(telegraph.line_locked, "locked")
-	assert_eq(telegraph.line_width, SniperTelegraph.LOCKED_WIDTH, "bright and wide once locked")
-	assert_gt(telegraph.line_color.g, 0.9, "near-white")
-
-
-func test_the_rail_cycle_fires_five_shots_then_stops() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	harness.player.global_position = Vector2(300.0, 900.0)
-	var sniper := _spawn(harness, Vector2(300.0, 100.0))
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
-	await _run_rail(harness, sniper, SHIPPED.rail_shot_count + 1, 20.0)
-	assert_eq(telegraph.rail_shots_fired, SHIPPED.rail_shot_count, "rail_shot_count shots, no more")
-	assert_eq(telegraph.rail_phase, SniperTelegraph.RailPhase.OFF, "then the cycle ends")
-	assert_false(telegraph.line_visible, "and the line is gone")
-
-
-func test_an_unsuspended_sniper_runs_no_rail_cycle() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	var sniper := _spawn(harness, Vector2(300.0, 100.0))
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
-	for i in 400:
-		telegraph._process(DT)
-	assert_eq(telegraph.rail_phase, SniperTelegraph.RailPhase.OFF)
-	assert_eq(_rounds_in(harness.root).size(), 0, "the cycle is a rail fallback only")
 
 
 func test_no_sniper_script_writes_rotation() -> void:

@@ -17,7 +17,7 @@
 | Property | Value |
 |---|---|
 | HP | 60 (`sniper_config.tres`; the `.tscn` Health node is overwritten in `_ready()`) |
-| Damage | 20 contact (`ContactHitBox`); rail round 28 (`rail_damage`), 25 on a rail (`rail_fallback_damage`) |
+| Damage | 20 contact (`ContactHitBox`); rail round 28 (`rail_damage`) |
 | Speed | `max_speed` 320, `relocate_speed` 260, `break_speed` 320, `exit_speed` 320 |
 | Score | 50 (`SniperConfig.score_value`; it used to be hardcoded in `_ready()`) |
 | Sprite | `sniper.png` (nose-up, so `sprite_forward_angle = -PI / 2`) plus `sniper_barrel.png` on the `Barrel` node (rear end at y -4, tip at the `Muzzle`, y -46, once unfolded) |
@@ -31,7 +31,7 @@
 - **Rail round:** `RailPool` (a root child, size 2, not persistent) hands out `projectiles/enemy_bullet/rounds/rail_round.tscn` (`EnemyRounds.RAIL`): speed 2200, damage 28, capsule r 1.5 × h 24, `ProjectileLifetime` 4 s / 2400 px, no `WorldEnvironment`.
 - **Rail trail:** every AI shot spawns a `RailTrail` (`rounds/rail_trail.gd`, a code-built `Line2D`) in the round's container. It follows the round until the round's `expired` (connected one-shot — a pooled round is recycled, not freed, so it never follows a parked round), or until the round is freed without `expired` (owner death, `cancel_active()`), then fades over `trail_fade` 0.4 s on its own clock and frees itself.
 - **Aim line:** `Telegraph` (`SniperTelegraph`, the sniper's own `Node2D`) draws from the `Muzzle` marker toward an aim point, at least 900 px long: dim red, width 1 while tracking; near-white, width 3 once locked. The player weapon's `SniperAimVisualizer` is separate and untouched.
-- **Rail fallback (§2.8):** while a rail owns the sniper (`is_ai_suspended()`), `SniperBrain.on_suspended()` starts `Telegraph.start_rail_cycle()`: aim `rail_aim_seconds` 2.0 tracking at `rail_track_rate` 4.0 rad/s, lock `rail_lock_seconds` 0.5, then one round at `rail_fallback_speed` 1400 (damage `rail_fallback_damage` 25) along the locked line, `rail_shot_count` 5 times, with no trail. It runs from `suspend_ai()` and **never writes `rotation`**: the path mover owns it.
+- **On a route (Phase 15 t13):** a route sniper (`RouteFollower`) is suspended and acts only on a `rail_shot` cue (`sniper_route_actions.gd`, `SniperRouteActions`). `rail_shot(aim = 0, lock = 0, lead = 0.0)` is `needs_stop`: refused unless the route clock is inside a stop's hold (or while a shot runs). The `Telegraph` line tracks `aim_point(lead)` for `aim` (0 = `aim_seconds` 1.3), freezes for `lock` (0 = `lock_seconds` 0.5; white COMMIT light), then one `RailPool` round (`rail_speed` / `rail_damage` plus a `RailTrail`) leaves the `Muzzle` along the frozen line. The barrel unfolds and folds through `SniperBrain.step_barrel()`. Line and round only while the hull is inside the shake-free view. `describe()` duration = the shipped `aim_seconds + lock_seconds`. The old rail fallback cycle (`start_rail_cycle()` and the six `rail_*` config fields) is deleted. Gate `tests/integration/test_route_actions_sniper.gd`.
 - **Death / scoring:** `BaseEnemy` emits `died`, awards `score_value` 50.
 
 ---
@@ -113,7 +113,7 @@ Open Space only (`budget.active == false` and not `start_engaged`); Assault star
 
 ## Spawn notes
 
-- WaveBuilder method: `b.sniper()` (alias `b.sniper_enemy()`) — see `docs/enemy-roster.md`. Level 1 spawns it with no rail in every section (t21; Cloud Descent t22); the `shot_count` prop is gone (use `SniperConfig.rail_shot_count`).
+- WaveBuilder method: `b.sniper()` (alias `b.sniper_enemy()`) — see `docs/enemy-roster.md`. Level 1 spawns it with no rail in every section (t21; Cloud Descent t22); the `shot_count` prop is gone (a route sniper fires one `rail_shot` per cue).
 
 ## Tests
 
