@@ -298,6 +298,7 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   fixed alternating ±3°), one burst at a time. The burst clock is the shared `RouteBurst` (`routes/route_burst.gd`, on the follower's
   route time). Both ships' rail fallback weapons (`on_suspended()` self-timed fire) and the `rail_*` / `fire_interval` / `aim_mode`
   config fields are deleted: a route ship with no cue fires nothing. Gate `tests/integration/test_route_actions_guns.gd`.
+- **Dashes and charges (t12).** `RouteDash` (`routes/route_dash.gd`, extends `RouteActions`) is the shared `ends_route` action that takes over motion: telegraph (CHARGING, route kept, turn toward the aim), a **lock** of `dir = (aim_point(lead) - position).normalized()`, a straight flight at `speed` for `seconds`, then `RouteFollower.finish_route(dir, speed)` (new optional arguments: the end rule keeps the dash's heading and speed). While an `ends_route` action owns the motion the route's own end does not finish the route. `SwarmDroneRouteActions.dash`, `RazorDroneRouteActions.dash` + `pulse`, `RamCorvetteRouteActions.charge` (lead = the brain's `Steering.clamped_lead_time` rule). These three families had no rail fallback weapon or `rail_*` field to delete (their `on_suspended()` only lights the ship). Gate `tests/integration/test_route_actions_dash.gd`.
 - Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
   `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).
 

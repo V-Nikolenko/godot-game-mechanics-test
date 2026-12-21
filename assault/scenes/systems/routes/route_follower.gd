@@ -127,8 +127,9 @@ func is_exiting() -> bool:
 
 
 ## Ends the route now (an `ends_route` action, t4): `route_finished`, then the end rule from the current position and heading.
-## No later cue fires.
-func finish_route() -> void:
+## No later cue fires. `exit_dir` / `exit_speed` (both optional, t12) give the heading and speed the end rule keeps flying at instead
+## of the route's own: a dash hands back along its locked direction at its own speed.
+func finish_route(exit_dir := Vector2.ZERO, exit_speed := 0.0) -> void:
 	if _finished or not _set_up:
 		return
 	_finished = true
@@ -143,6 +144,9 @@ func finish_route() -> void:
 	_exiting = true
 	_exit_dir = Vector2.from_angle(s.heading)
 	var speed := s.speed if not s.done and s.speed > 0.0 else _timeline.exit_speed()
+	if exit_dir.length_squared() > 1e-12:
+		_exit_dir = exit_dir.normalized()
+		speed = exit_speed
 	_exit_speed = maxf(speed, min_exit_speed)
 
 
@@ -184,7 +188,8 @@ func _physics_process(delta: float) -> void:
 		_route_tick(delta)
 		_check_exit()
 		return
-	if _actions != null and _actions.has_method(&"motion_override") and _actions.call(&"motion_override"):
+	var overriding: bool = _actions != null and _actions.has_method(&"motion_override") and _actions.call(&"motion_override")
+	if overriding:
 		actor.global_position = _actions.call(&"override_position", delta)
 		actor.rotation = _actions.call(&"override_rotation")
 	else:
@@ -196,7 +201,8 @@ func _physics_process(delta: float) -> void:
 	if _actions != null and _actions.has_method(&"tick"):
 		_actions.call(&"tick", delta)
 	_route_tick(delta)
-	if not _finished and _timeline.total_time() - _t <= CLOCK_EPSILON:
+	# An `ends_route` action that owns the motion (a dash) finishes the route itself; the route's own end does not cut it short.
+	if not _finished and not (overriding and _cues_closed) and _timeline.total_time() - _t <= CLOCK_EPSILON:
 		finish_route()
 
 

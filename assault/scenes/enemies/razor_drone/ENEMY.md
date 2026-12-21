@@ -194,3 +194,7 @@ with the player's velocity (>= `TURN_BACK_MIN_SPEED` 60 px/s) against `comms.boo
 point lies within `REAR_SECTOR_DEG` 60 of the player's rear (-velocity), and otherwise waits like the Assault lane wait until the window ends, then today's rule
 (`_waits_for_rear_sector()`). It reads channel state, never the inbox, and velocity, never the player's facing (the ship's facing follows the mouse). A WINDUP or
 DASH in progress is never changed. With `comms == null` the brain is bit-identical.
+
+## Route dash and pulse (Phase 15 t12)
+
+A route Razor Drone acts through `RazorDroneRouteActions`: `dash` (the shared `RouteDash` with `windup_seconds`, `dash_speed`, `max_dash_seconds` and `dash_prediction_time` as the lead) and `pulse(count 3, spread 12 deg)`, a fixed fan from its `BulletPool` at the player (`pulse_damage`, `pulse_speed`), released only while the hull is inside the shake-free view. A dash fires its pulse right after the flight ends (`pulse_count` param, 0 = none; an EMP-cut dash fires none). The dash locks its direction at the telegraph's end and flies it out; see the Swarm Drone's section and `route_dash.gd`. Gate `tests/integration/test_route_actions_dash.gd`.

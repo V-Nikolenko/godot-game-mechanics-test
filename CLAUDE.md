@@ -412,6 +412,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   fighter and the Gatling are brain-driven: a squad that looks dangerous but never fires would pass every other gate. A route
   ship **suspends** the brain and fires only on a cue (`FighterRouteActions` / `GatlingRouteActions`, Phase 15 t11; the rail-fallback
   weapon and the `rail_*` fields are deleted, gate `tests/integration/test_route_actions_guns.gd`).
+  **Dashes and charges on a route (Phase 15 t12):** `RouteDash` (`assault/scenes/systems/routes/route_dash.gd`) is the shared `ends_route` action behind the Swarm / Razor `dash` and the Ram's `charge` (telegraph, a direction **locked** at its end on `aim_point(lead)`, a straight flight, then `RouteFollower.finish_route(dir, speed)` and the end rule; the Ram's lead is `Steering.clamped_lead_time`); gate `tests/integration/test_route_actions_dash.gd`.
   `tests/integration/test_level1_specialist_spawns.gd` is a twenty-second, the level-1 **specialist pin
   and density gate**: it pins all 50 sniper / ram / bomber rows (trigger, offset, delay), and for every
   section in `MIGRATED_SECTIONS` (all three since Phase 4 t22: deep_space and planet_approach in t21,
