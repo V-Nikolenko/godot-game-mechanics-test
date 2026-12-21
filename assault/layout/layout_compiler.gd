@@ -172,7 +172,7 @@ static func _compile_section(layout: AssaultLayout, section: LayoutSection, issu
 		wr.trigger_time = wave.trigger_time
 		var entries: Array[SpawnEntryResource] = []
 		for spawn in wave.spawns():
-			var entry := _compile_spawn(layout, section, wave, spawn, issues)
+			var entry := compile_spawn(layout, section, wave, spawn, issues)
 			if entry != null:
 				entries.append(entry)
 		wr.entries = entries
@@ -181,7 +181,9 @@ static func _compile_section(layout: AssaultLayout, section: LayoutSection, issu
 	return ls
 
 
-static func _compile_spawn(layout: AssaultLayout, section: LayoutSection, wave: LayoutWave, spawn: LayoutSpawn,
+## One `LayoutSpawn` as a `SpawnEntryResource` (null, with a `no_enemy` issue, when it has no enemy). Public for `LayoutLint`
+## (t8), which lints the compiled entry while keeping the spawn node for its issue paths.
+static func compile_spawn(layout: AssaultLayout, section: LayoutSection, wave: LayoutWave, spawn: LayoutSpawn,
 		issues: Array) -> SpawnEntryResource:
 	var where := layout.get_path_to(spawn)
 	if spawn.enemy == null:

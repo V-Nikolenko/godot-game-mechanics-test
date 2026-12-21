@@ -20,8 +20,8 @@ mission and links out where a mechanic crosses into `global/`.
 
 ## Directory map
 
-Annotated tree of `assault/scenes/` (plus `assault/layout/`, the Phase 15 level-layout nodes and compiler, see *Level layouts*
-below):
+Annotated tree of `assault/scenes/` (plus `assault/layout/`, the Phase 15 level-layout nodes, compiler and lint, see *Level layouts*
+and *Layout lint* below):
 
 ```
 assault/scenes/
@@ -379,6 +379,59 @@ AssaultLayout (Node2D)            level_name, level_seed, budget: LayoutBudget (
 - `@tool` was added to `FormationResource` and its six subclasses and to `EnemyRoute`, `RouteStop`, `RouteCue`, `RouteTimeline`,
   `RouteSample` (the editor calls their methods). Gate `tests/integration/test_layout_compiler.gd` (fixture
   `tests/helpers/fixture_layout.tscn`).
+
+### Layout lint — `LayoutLint`, `LintIssue`, `LayoutBudget` (Phase 15 t8)
+
+`LayoutLint.check(layout) -> Array[LintIssue]` (`assault/layout/layout_lint.gd`, static, pure, off-tree safe, `@tool`) checks a layout
+by rules; the gate fails on an ERROR (`test_layout_lint.gd` sweeps every `*_layout.tscn` under `assault/`) and the editor dock (t9)
+shows both severities. `LintIssue` (`lint_issue.gd`): `severity` (`LintIssue.Severity { ERROR, WARNING }`, append-only), `rule`,
+`node_path` (relative to the layout root), `message`; `str()` is one line, `ERROR L2 no_pop_in opening/W1/Lead: ...`;
+`LayoutLint.format(issues, max_lines)` caps a print. **It never instantiates an enemy scene**: the hull is `hull_rect(scene)` (the
+first root `CollisionShape2D` with a shape, read through `get_state()`, its rect x scale, rotation ignored: the `RouteFollower` end
+rule's box), classes are `root_classes(scene)` (root script `get_global_name()` and its bases'), actions `RouteActions.describe_scene()`.
+
+- **Copies.** Each spawn is linted per copy, expanded as `WaveManager` spawns it (formation slot x train member x mirror; names
+  `<section>/<wave>/<spawn>[_t<k>][_m]`). A copy's **life** = route total + worst exit overrun, or an `ends_route` cue's time +
+  the overrun from there, whichever is later. A route with < 2 points or no speed is reported by L1 and not expanded.
+- **The pan box** (`LayoutSection.PAN`, x +-100, y +-380). L2 tests point 0 against `spawn_views(anchor)`, the union of every view
+  over the box in the route's frame: (0, 0, 1280, 720) VIEW_AT_SPAWN, (-100, 0, 1480, 720) WORLD_X_VIEW_Y, (-100, -380, 1480, 1480)
+  WORLD. `exit_overrun()` is the worst over the box's corners and centre of the time from the end point, along its heading at
+  max(leg speed, `FOLLOWER_MIN_EXIT_SPEED` 120), until the centre leaves the projectile rect (0 when the hull misses every view).
+
+| Rule | Severity | Check |
+|---|---|---|
+| L1 `route_shape` | ERROR | >= 2 points, speed > 0, stops on points 1 ... n-2, total <= `max_route_seconds` (60); also every `RouteLaunchPath` |
+| L2 `no_pop_in` | ERROR | point 0's hull outside `spawn_views()` by >= `edge_margin` (16) (a rectangle uses its half-size: the Carrier needs 140 + 16 px) |
+| L3 `no_pop_out` | ERROR | the last point likewise outside (0, 0, 1280, 720); final leg >= `min_exit_speed` (120 px/s) |
+| L4 `cue_valid` | ERROR | the action exists, its params are known keys, every `ROUTE_PARAMS` param (`route`, `route_a`, `route_b`) names a `RouteLaunchPath` child, the cue resolves in [0, total) |
+| L5 `stop_fits` | ERROR | a `needs_stop` action runs inside one stop's hold; an `ends_route` cue fires last |
+| L6 `fire_in_frame` | ERROR | a `fires` action's ship stays inside the frame less `fire_margin` (24) for its duration, every copy |
+| L7 `strict_only` | ERROR | `motion` OWN only for a class on `own_allowlist` |
+| L8 `clears_in_time` | ERROR | ENEMIES_CLEARED: (a) start + life + max `ordnance_tail` <= last trigger + timeout, an INF tail fails; (b) an OWN spawn off `cleared_own_allowlist` (SpaceFortress) |
+| L9 `laser_crossing` | WARNING | a copy's hull crosses a level laser (columns x +- 28, LASER_WALL rays from `wall_rays()`) between the event and `LaserRay.lethal_window(warn, active).y` (charge-up included), at the box centre. Harmless: level lasers hit only the player |
+| L10 `density` | ERROR | per section the budget lists, peak alive copies per class group <= `peak[section][group]` (a listed section's missing group is 0) |
+| L11 `names` | ERROR | copy names unique across the layout; a `NAME_PARAMS` param (`partner`, `target`) holds another copy's **full** name, alive in the same section at the cue time |
+| L12 `section_time` | WARNING | a DURATION section's last trigger and every copy's route end fit its duration |
+| L13 `no_emp_in_assault` | ERROR | no EMP zone, sector jammer, EMP mine, EMP-laying minefield (`w_emp` > 0 or an EMP child mine) or `lay` cue with `variant` EMP |
+
+**Not modelled:** the player's EMP Blast holds a route ship up to 5 s, so L8 / L10 are exact only for a player who never fires it;
+L10 does not count OWN spawns (a turret group's members, a jammer) or ships a launcher sends out; formation slots after the first
+share their name at runtime and are skipped by L11.
+
+**`LayoutBudget`** (`layout_budget.gd`, `@tool`, flat): `max_route_seconds`, `edge_margin`, `min_exit_speed`, `fire_margin`,
+`sweep_step`, `own_allowlist` (SpaceFortress, Dreadnought, TurretGroup, LaserFence, JammingStructure (+ its variants),
+DefenseTurret (+ `heavy_emplacement.tscn`), LaserRay), `cleared_own_allowlist`, `class_groups` (fighters, drones, specialists, heavies),
+`peak`; `group_of(classes)`, `ceiling(section, group)`. **Level 1's** is `assault/scenes/levels/edelia/1/level_1_budget.tres`:
+
+| Group | Source (frozen legacy peak) | deep_space | planet_approach | cloud_descent | x |
+|---|---|---|---|---|---|
+| fighters | `test_level1_fighter_spawns.gd::_LEGACY_PEAK_FIGHTERS` | 10 | 10 | 8 | 2.0 |
+| specialists | `test_level1_specialist_spawns.gd::_LEGACY_PEAK_SPECIALISTS` | 5 | 3 | 4 | 2.5 |
+| drones | `test_level1_drone_spawns.gd::_EXPECTED_LEGACY_PEAKS` | 14 | 6 | 5 | 2.5 |
+| heavies | `test_level1_heavy_spawns.gd::_LEGACY_PEAK_HEAVIES` (+ the planet_approach carrier, `EXPECTED_PH10_CARRIER`) | 1 | 1 | 3 | 1.0 |
+
+`asteroid_belt` and `station_assault` are listed empty (every group 0). Gate `tests/integration/test_layout_lint.gd` (clean fixture
+`tests/helpers/fixture_lint_clean_layout.tscn`).
 
 ### Enemy AI in Assault — the `ArenaCamera` provider and the corridor constraint
 
