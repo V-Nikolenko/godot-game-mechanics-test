@@ -20,7 +20,8 @@ mission and links out where a mechanic crosses into `global/`.
 
 ## Directory map
 
-Annotated tree of `assault/scenes/`:
+Annotated tree of `assault/scenes/` (plus `assault/layout/`, the Phase 15 level-layout nodes and compiler, see *Level layouts*
+below):
 
 ```
 assault/scenes/
@@ -320,6 +321,48 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   `.mirrored()`, `.train(count, spacing)`. Cues are applied to a **copy** of the route when the entry is built (the shared resource is
   never written). Existing builders are unchanged.
 - Gate `tests/integration/test_route_spawning.gd`.
+
+### Level layouts — `assault/layout/` and `LayoutCompiler` (Phase 15 t7)
+
+A level's waves are a scene the owner edits in Godot (plan §2.8). Every script under `assault/layout/` is `@tool`; nothing in it runs
+or draws at runtime (`_draw()` returns unless `Engine.is_editor_hint()`).
+
+```
+AssaultLayout (Node2D)            level_name, level_seed, budget: LayoutBudget (t8 stub), preview_time / preview_section / show_all_paths
+└── LayoutSection (Node2D)        section_name (empty = node name), end_condition, duration, enemies_cleared_timeout, background_phase,
+    │                             transition_in_duration; draws the 1280 x 720 frame and the dashed camera pan range (x +-100, y +-380)
+    ├── LayoutWave (Node2D)       trigger_time (section-relative)
+    │   └── LayoutSpawn (Path2D)  the route = its curve (Godot's path tool); enemy, delay, speed, face, face_angle, ease_legs, anchor,
+    │       │                     motion, mirror, train_count / train_spacing, formation, initial_props
+    │       ├── RouteStopMarker (Node)   point, hold, speed_after (child order = route.stops index)
+    │       ├── RouteCueMarker (Node)    time / stop / offset, action (dropdown), params
+    │       └── RouteLaunchPath (Path2D) a launched ship's route, with its own stop / cue markers
+    └── LayoutEvent (Node2D)      anywhere under the section: trigger_time, kind (LayoutEvent.LayoutEventKind { LASER_COLUMNS,
+                                  SKILL_CHALLENGE, BONUS_DRONE, LASER_WALL }, append-only), columns, warn 3.0 / active 4.0, challenge, scene
+```
+
+- **`LayoutPath`** (`layout_path.gd`, extends `Path2D`) is the shared base of `LayoutSpawn` and `RouteLaunchPath`: speed / face /
+  face_angle / ease_legs, the marker lists and the timing overlay (a dot every 0.5 s of travel, stop circles "hold 1.2 s", cue diamonds
+  with the action name). `LayoutSpawn` adds the alive window label (section time), the mirrored copy and formation slots (faint), and
+  a ghost of the ship at `preview_time` (texture via `LayoutSpawn.ghost_texture()`, read through `PackedScene.get_state()`, cached);
+  spawns not alive within `preview_time +- 2 s` or outside `preview_section` are faint unless `show_all_paths`.
+- **Frames.** A route point in view pixels = its coordinates in the `LayoutSection`'s space: `LayoutCompiler.frame_transform(node)`
+  composes local transforms up to the section (off-tree too). Move a path's node to move the path; move a section to move nothing.
+- **Cue dropdown.** `RouteCueMarker._validate_property()` gives `action` a `PROPERTY_HINT_ENUM` of
+  `RouteActions.describe_scene(spawn.enemy)` (`action_names()`); under a `RouteLaunchPath` or with no enemy, the generic
+  `face_player` / `light` / `wait`. No enemy scene is ever instantiated (checked headless and in a headless editor run).
+- **`LayoutCompiler`** (static, pure, off-tree safe): `compile(layout, issues := []) -> Array[LevelSection]` (sections, waves and
+  entries in child order; entry `spawn_name` `<section>/<wave node>/<spawn node>`, `route = route_from_path(spawn)`, `launch_routes`
+  keyed by each `RouteLaunchPath`'s node name with point 0 at (0, 0), `base_offset = (point 0 - (640, 360)) / WORLD_SCALE` for old
+  readers and OWN spawns; a spawn with no enemy is skipped and a path with no points kept, both reported in `issues` as
+  `{ rule: &"no_enemy" / &"no_points", node_path (relative to the layout), message }`, never an engine error);
+  `events(layout) -> { section: [ { time, kind, columns, warn, active, challenge, scene, position } ] }` sorted by time (the
+  `laser_column_schedule()` shape; a LASER_WALL's `scene` defaults to `laser_wall.tscn`, `position` its frame point, anchor WORLD);
+  `route_from_path(path, relative_to)`; `formation_offsets(formation)` (slot offset x WORLD_SCALE, as `WaveManager` translates
+  them); `drawable_route(route)` (invalid stops dropped, for the drawing only).
+- `@tool` was added to `FormationResource` and its six subclasses and to `EnemyRoute`, `RouteStop`, `RouteCue`, `RouteTimeline`,
+  `RouteSample` (the editor calls their methods). Gate `tests/integration/test_layout_compiler.gd` (fixture
+  `tests/helpers/fixture_layout.tscn`).
 
 ### Enemy AI in Assault — the `ArenaCamera` provider and the corridor constraint
 

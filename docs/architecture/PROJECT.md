@@ -84,6 +84,10 @@ Detail and APIs: [global.md](modules/global.md).
   lasers on `LaserRay.physics_clock`; one clock rule (`x <= 1e-6`). No `_process`, `SceneTreeTimer` or `create_timer` decides anything in
   a level. Every wave spawn gets a stable seed (`WaveManager.level_seed`, `spawn_seed()` / `member_seed()` / `stamp_seed()`), and
   `WaveManager.spawn_position()` reads the camera pan without shake. [assault.md](modules/assault.md) → *The level clock*.
+- **Editor-callable code never instantiates an enemy scene (Phase 15 t7).** Enemy root scripts are not `@tool`, so in the editor an
+  instantiated enemy is a placeholder. Level layouts (`assault/layout/`, all `@tool`) read enemy scenes through `PackedScene.get_state()`
+  and actions through `RouteActions.describe_scene()`; a resource the editor calls a method on is `@tool` (formations, route data). A
+  level's waves are an `AssaultLayout` scene compiled by `LayoutCompiler`. [assault.md](modules/assault.md) → *Level layouts*.
 - **Composition over inheritance:** entities are assembled from `global/components/`
   (Health, Hurtbox/Hitbox, Shield, Overheat, DamageReaction, effects). See the
   **integration recipes** in [global.md](modules/global.md) for how to wire them.

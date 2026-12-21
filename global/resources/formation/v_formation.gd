@@ -1,3 +1,4 @@
+@tool
 ## VFormation — true V shape: lead at front, wings trail behind.
 ##
 ## count=5, spread=40, row_gap=12 produces:

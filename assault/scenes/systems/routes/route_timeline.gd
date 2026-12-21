@@ -1,3 +1,4 @@
+@tool
 class_name RouteTimeline
 extends RefCounted
 ## The pure math of an `EnemyRoute` (Phase 15 t2, plan §2.3): constant-speed sampling with stops. Built once per route

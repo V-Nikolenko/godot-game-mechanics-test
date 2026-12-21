@@ -1,0 +1,122 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assault/layout/assault_layout.gd" id="1_lay"]
+[ext_resource type="Script" path="res://assault/layout/layout_section.gd" id="2_lay"]
+[ext_resource type="Script" path="res://assault/layout/layout_wave.gd" id="3_lay"]
+[ext_resource type="Script" path="res://assault/layout/layout_spawn.gd" id="4_lay"]
+[ext_resource type="Script" path="res://assault/layout/route_stop_marker.gd" id="5_lay"]
+[ext_resource type="Script" path="res://assault/layout/route_cue_marker.gd" id="6_lay"]
+[ext_resource type="Script" path="res://assault/layout/route_launch_path.gd" id="7_lay"]
+[ext_resource type="Script" path="res://assault/layout/layout_event.gd" id="8_lay"]
+[ext_resource type="PackedScene" path="res://tests/helpers/fixture_enemy.tscn" id="9_lay"]
+
+[sub_resource type="Curve2D" id="Curve2D_lead"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 200, -60, 0, 0, 0, 0, 200, 300, -40, 0, 40, 0, 600, 300, 0, 0, 0, 0, 900, 800)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_drones"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 500, 300, 0, 0, 0, 0, 500, 500, 0, 0, 0, 0, 300, 900)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_pair"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 100, -50, 0, 0, 0, 0, 100, 800)
+}
+point_count = 2
+
+[node name="FixtureLayout" type="Node2D"]
+script = ExtResource("1_lay")
+level_name = "Fixture"
+level_seed = 7
+
+[node name="Opening" type="Node2D" parent="."]
+script = ExtResource("2_lay")
+section_name = &"opening"
+duration = 20.0
+transition_in_duration = 1.5
+
+[node name="W1" type="Node2D" parent="Opening"]
+script = ExtResource("3_lay")
+trigger_time = 2.0
+
+[node name="Lead" type="Path2D" parent="Opening/W1"]
+curve = SubResource("Curve2D_lead")
+script = ExtResource("4_lay")
+enemy = ExtResource("9_lay")
+delay = 0.5
+speed = 200.0
+face = 1
+face_angle = 0.25
+
+[node name="Hold" type="Node" parent="Opening/W1/Lead"]
+script = ExtResource("5_lay")
+hold = 1.2
+speed_after = 300.0
+
+[node name="Fire" type="Node" parent="Opening/W1/Lead"]
+script = ExtResource("6_lay")
+stop = 0
+offset = 0.2
+action = &"burst"
+params = {
+"n": 3
+}
+
+[node name="Launch" type="Node" parent="Opening/W1/Lead"]
+script = ExtResource("6_lay")
+time = 4.0
+action = &"wait"
+params = {
+"route": "PortDrones"
+}
+
+[node name="PortDrones" type="Path2D" parent="Opening/W1/Lead"]
+curve = SubResource("Curve2D_drones")
+script = ExtResource("7_lay")
+speed = 320.0
+
+[node name="DroneHold" type="Node" parent="Opening/W1/Lead/PortDrones"]
+script = ExtResource("5_lay")
+hold = 0.5
+
+[node name="W2" type="Node2D" parent="Opening"]
+script = ExtResource("3_lay")
+trigger_time = 6.0
+
+[node name="Columns" type="Node2D" parent="Opening"]
+script = ExtResource("8_lay")
+trigger_time = 8.0
+columns = PackedInt32Array(256, 768)
+
+[node name="EarlyColumns" type="Node2D" parent="Opening"]
+script = ExtResource("8_lay")
+trigger_time = 3.0
+columns = PackedInt32Array(640)
+
+[node name="Cleared" type="Node2D" parent="."]
+position = Vector2(1600, 0)
+script = ExtResource("2_lay")
+end_condition = 2
+enemies_cleared_timeout = 12.0
+
+[node name="W1" type="Node2D" parent="Cleared"]
+script = ExtResource("3_lay")
+trigger_time = 1.0
+
+[node name="Pair" type="Path2D" parent="Cleared/W1"]
+curve = SubResource("Curve2D_pair")
+script = ExtResource("4_lay")
+enemy = ExtResource("9_lay")
+anchor = 2
+mirror = true
+train_count = 2
+train_spacing = 0.75
+
+[node name="Wall" type="Node2D" parent="Cleared"]
+position = Vector2(640, 40)
+script = ExtResource("8_lay")
+kind = 3

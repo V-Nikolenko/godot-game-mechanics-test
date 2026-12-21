@@ -1,3 +1,4 @@
+@tool
 class_name RouteStop
 extends Resource
 ## A pause on an `EnemyRoute` (Phase 15 t2, plan §2.3). Plain data; `RouteTimeline` gives it meaning.

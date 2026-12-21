@@ -1,3 +1,4 @@
+@tool
 ## WedgeFormation — ^ shape: lead at front, wings fan forward past the lead.
 ##
 ## count=5, spread=40, row_gap=12 produces:

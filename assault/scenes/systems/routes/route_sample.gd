@@ -1,3 +1,4 @@
+@tool
 class_name RouteSample
 extends RefCounted
 ## One point in time on a route (Phase 15 t2, plan §2.3), returned by `RouteTimeline.sample()`.

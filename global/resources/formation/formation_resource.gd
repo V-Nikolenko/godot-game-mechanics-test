@@ -1,3 +1,4 @@
+@tool
 ## FormationResource — abstract base for all formation patterns.
 ##
 ## compute_slots() returns one FormationSlot per ship. WaveManager calls this

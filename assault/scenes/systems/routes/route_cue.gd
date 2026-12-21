@@ -1,3 +1,4 @@
+@tool
 class_name RouteCue
 extends Resource
 ## An action marker on an `EnemyRoute` (Phase 15 t2, plan §2.3). Data only in t2: t4 gives cues their behaviour.
