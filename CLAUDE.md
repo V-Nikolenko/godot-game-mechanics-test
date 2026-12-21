@@ -380,7 +380,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   Gatling Stream, Heavy Shell under `assault/scenes/projectiles/enemy_bullet/rounds/`): for every
   round, `max_distance / the slowest speed any shooter fires it at` must fit its `max_time`, with
   those speeds read from `FighterConfig` / `GatlingInterceptorConfig` fields (`aimed_speed`,
-  `forward_speed`, `round_speed` and the `rail_*` speeds) — never a regex or a typed number, so a
+  `forward_speed`, `round_speed`; a route burst fires at the same config speeds) — never a regex or a typed number, so a
   retuned shooter cannot quietly outrun its round's life. A synthetic 100 px/s round with the shared
   18 s / 2400 px caps proves the sweep can reject. `test_enemy_rounds.gd` pins what a round *is*
   (an `EnemyBullet` with a `ProjectileLifetime`, `reset()` restoring the scene's own speed and
@@ -408,9 +408,9 @@ below know *why* — read the doc section the graph points you to, not the whole
   `tests/integration/test_fortress_reinforcements.gd::test_assault_escorts_fire_soon_after_launch` is a twenty-first,
   the **escort-fire test** (it replaced the retired space station's rail-fire test): a fighter pair and a Gatling pair the
   Space Fortress launches in Assault must each put a round into the escort container soon after launch. It exists because the
-  fighter and the Gatling are brain-driven: a squad that looks dangerous but never fires would pass every other gate. A rail
-  still **suspends** the brain, and the rail-fallback weapon (`on_suspended()`, built from `rail_*` config fields) keeps a
-  railed fighter or Gatling firing.
+  fighter and the Gatling are brain-driven: a squad that looks dangerous but never fires would pass every other gate. A route
+  ship **suspends** the brain and fires only on a cue (`FighterRouteActions` / `GatlingRouteActions`, Phase 15 t11; the rail-fallback
+  weapon and the `rail_*` fields are deleted, gate `tests/integration/test_route_actions_guns.gd`).
   `tests/integration/test_level1_specialist_spawns.gd` is a twenty-second, the level-1 **specialist pin
   and density gate**: it pins all 50 sniper / ram / bomber rows (trigger, offset, delay), and for every
   section in `MIGRATED_SECTIONS` (all three since Phase 4 t22: deep_space and planet_approach in t21,

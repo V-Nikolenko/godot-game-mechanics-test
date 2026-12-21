@@ -1,8 +1,7 @@
 # Fighter — gun-armed Tier 1 fighter (formerly the Light Assault Ship)
 
-**Role:** The baseline shooter. Built as an AI enemy (`FighterBrain` decides, `EnemyMover` moves). While a level
-rail (`EnemyPathMover`) owns its motion — no shipped spawn does (the retired station's TOP reinforcements were the last) — it falls back to the
-legacy weapon and flies the path as before.
+**Role:** The baseline shooter. Built as an AI enemy (`FighterBrain` decides, `EnemyMover` moves). A route ship
+(Phase 15: a `RouteFollower` owns its motion and suspends the brain) fires only on a cue, through `FighterRouteActions` (§Route fire); the legacy rail weapon is gone.
 **Fantasy / threat:** Bread-and-butter opposition. Manageable alone; dangerous in numbers.
 
 > **Status (Phase 3, as built):** flies attack runs in both modes — a lead-in to the pass's start, a run past the
@@ -20,7 +19,7 @@ legacy weapon and flies the path as before.
 | Property | Value |
 |---|---|
 | HP | 60 (`fighter_config.tres`) |
-| Damage | 20 contact / 8 per Pulse Round (`aimed_damage`; rail `bullet_damage`) / 6 per Scatter Round (`forward_damage`) |
+| Damage | 20 contact / 8 per Pulse Round (`aimed_damage`; a route burst `bullet_damage`) / 6 per Scatter Round (`forward_damage`) |
 | Speed | `max_speed` 300, `acceleration` 700, `turn_rate` 1.8 rad/s (turn radius ≈ 167 px) |
 | Sprite | `fighter.png` (64×64, drawn nose-up: dark hull, pale-blue edge light, red centre stripe, twin engines) in a single-frame `AnimatedSprite2D` flipped 180° by `_rotate_sprite`, so the nose is down in the root frame; `sprite_forward_angle` PI/2; `StateLight` sits on the cockpit at (0, 12) |
 | Scene | `fighter.tscn` |
@@ -153,13 +152,22 @@ leg, and at least `min_burst_period` (1.2 s) between two burst starts.
   (not the path) held on the player through the burst. Light OFF and `aim_point` released at the end.
 - A natural cycle against a holding player fires AIMED at ≈ 500 px on the run and FORWARD at ≈ 220–300 px in the TURN.
 
-## Rail fallback
+## Route fire (Phase 15 t11; the rail fallback is gone)
 
-`BaseEnemy.suspend_ai()` calls `FighterBrain.on_suspended()`, which hands `AimedAttack` back to self-timed fire from config
-fields: `aim_mode == "FORWARD"` → a Pulse round every `rail_forward_interval` (0.3 s) at `rail_forward_speed` (420);
-otherwise an aimed round every `fire_interval` (0.8 s) at `rail_aimed_speed` (250). Damage is `bullet_damage` (8).
-`aim_mode` (spawn props `shoot_forward()` / `shoot_at_player()`, else the config default) is read **only** there; an AI
-fighter ignores it.
+`BaseEnemy.suspend_ai()` calls `FighterBrain.on_suspended()`, which now only leaves the squad, drops its claims, turns the light off
+and disables the attack controllers: **no fire starts there**. A route fighter fires only on a cue, through `FighterRouteActions`
+(`fighter_route_actions.gd`, found by the `<root script basename>_route_actions.gd` rule):
+
+- `aimed_burst(count 4, gap 0.12, speed = config.aimed_speed, lead 0.0, telegraph 0.25)`: Pulse rounds from `AimedPool`, aimed at the
+  player (plus `lead` seconds of its velocity) when the first round leaves.
+- `forward_burst(count 6, gap 0.08, speed = config.forward_speed, telegraph 0.2)`: Scatter rounds from `ForwardPool` along the nose
+  at the first round.
+
+Both: `StateLight` CHARGING for the telegraph, ARMED while the rounds leave, OFF at the end; the direction is **fixed at the first
+round** and shared by the whole burst; a round is released only while the hull centre is inside the shake-free view (one due while it
+is out is skipped); no random numbers; one burst at a time (a second cue is refused); damage `config.bullet_damage` (8, `Route` group).
+The counts and gaps are *(judgement)*. `describe()`: duration = telegraph + (count − 1) × gap, `fires` true. The `rail_*` fields,
+`fire_interval`, `aim_mode` and `Fighter.aim_mode` are deleted. Gate `tests/integration/test_route_actions_guns.gd`.
 
 ## Cover (Phase 6 t14)
 
@@ -230,7 +238,7 @@ snapshot comes nose-on inside it, so it can be FORWARD). The pin
   on a rail and its brain is suspended (no shipped spawn does this; the retired station's TOP reinforcements once did, on purpose).
 - `.formation(...)` on a fighter entry makes one squad of the whole formation (§Squad); a V3 is LEAD + both flanks,
   a W5 adds two REARs. Loose lines in one wave share a squad only through `.squad(&"w<n>f")`.
-- `.shoot_forward()` / `.shoot_at_player()` are rail-only inputs.
+- `.shoot_forward()` / `.shoot_at_player()` set a spawn prop nothing reads any more (the rail fallback it fed is gone; Phase 15 t11).
 - Typical placement: an Assault `DURATION` section (it **may** be in an `ENEMIES_CLEARED` section only if the per-entry
   deadline in `test_engagement_deadline.gd` clears — cloud_descent's does, by 0.53 s), or the Open Space hub patrol.
 

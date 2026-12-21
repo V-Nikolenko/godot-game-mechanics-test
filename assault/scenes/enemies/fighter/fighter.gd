@@ -15,17 +15,12 @@ extends BaseEnemy
 ## `get_parent().get_parent()`, so a pool authored under an `AttackController` would put live bullets
 ## under the ship and they would move with it.
 ##
-## Rails: while an `EnemyPathMover` owns the motion, `FighterBrain.on_suspended()` runs the legacy
-## weapon (Pulse rounds). `aim_mode` is read there and nowhere else.
+## Route ships (Phase 15 t11): a `RouteFollower` suspends the brain for good and the ship fires only through
+## `FighterRouteActions` (`aimed_burst` / `forward_burst`, rounds from `AimedPool` / `ForwardPool`). The rail fallback weapon is gone.
 ##
-## Spawn with b.fighter().at(x, y); `.move()` is only needed until level 1 leaves its rails.
+## Spawn with b.fighter().at(x, y).
 
 @export var config: FighterConfig = load("res://assault/scenes/enemies/fighter/fighter_config.tres")
-
-## Rail fallback only. Overrides config.aim_mode when set via SpawnConfig.shoot_forward() /
-## shoot_at_player() before the node enters the tree: "FORWARD" or "PLAYER". Empty = use the config
-## default. An AI fighter ignores it.
-var aim_mode: String = ""
 
 ## The squad board, written by `WaveManager` / `SectorHub` before `add_child` (duck-typed through
 ## `in`). Null = a squad of one. The brain reads its role every tick (epic §2.5).
@@ -88,4 +83,3 @@ func _apply_config(cfg: FighterConfig) -> void:
 	_forward_attack.pattern = forward
 
 	_fighter_brain.config = cfg
-	_fighter_brain.rail_aim_mode = aim_mode if not aim_mode.is_empty() else cfg.aim_mode

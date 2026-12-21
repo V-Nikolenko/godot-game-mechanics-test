@@ -292,6 +292,12 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   root's `script` through `PackedScene.get_state()` (walking `get_base_scene_state()`), `describe_scene()` builds a fresh off-tree
   instance of the actions script. **Nothing editor-side ever calls `instantiate()` on an enemy scene** (a non-`@tool` root is a
   placeholder there); gated by a source sweep.
+- **Gun actions (t11).** `FighterRouteActions` (`aimed_burst`, `forward_burst`) and `GatlingRouteActions` (`stream`): a telegraph light
+  (CHARGING), then a fixed number of rounds at fixed times (ARMED), one direction fixed at the first round (aimed at the player then,
+  or the nose), released only while the hull is inside `in_view()` (a round due outside is skipped), no RNG (the Gatling's jitter is a
+  fixed alternating ±3°), one burst at a time. The burst clock is the shared `RouteBurst` (`routes/route_burst.gd`, on the follower's
+  route time). Both ships' rail fallback weapons (`on_suspended()` self-timed fire) and the `rail_*` / `fire_interval` / `aim_mode`
+  config fields are deleted: a route ship with no cue fires nothing. Gate `tests/integration/test_route_actions_guns.gd`.
 - Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
   `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).
 

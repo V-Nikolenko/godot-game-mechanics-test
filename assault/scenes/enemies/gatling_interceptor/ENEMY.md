@@ -15,9 +15,9 @@ deviation: `docs/plans/cmulwkar600c1qj2xnqykqsvo/3-plan.md`. Convergence fire fo
 | Property | Value |
 |---|---|
 | HP | 70 |
-| Damage | 20 contact (`collision_damage`, applied from config) / 4 per round (`round_damage`; rail `rail_damage`) |
+| Damage | 20 contact (`collision_damage`, applied from config) / 4 per round (`round_damage`) |
 | Speed | 260 px/s cruise; 140 px/s strafe while firing; 520 px/s on the Assault exit |
-| Rounds | Gatling Stream (`EnemyRounds.GATLING_STREAM`): a thin red streak, 1400 px range. AI 240 px/s, rail 220 px/s |
+| Rounds | Gatling Stream (`EnemyRounds.GATLING_STREAM`): a thin red streak, 1400 px range. 240 px/s |
 | Sprite | `interceptor.png`, 64x64 top-down, drawn nose-down (`sprite_forward_angle` = PI/2, the default); a `Sprite2D`, so no 180° flip. Wide wing pods and a three-barrel rotary cannon at the nose; `StateLight` at (0, 14) on the hull |
 | Scene | `gatling_interceptor.tscn` |
 | Config | `gatling_interceptor_config.tres` |
@@ -63,12 +63,12 @@ the brain, then the mover. The brain only requests motion (the single-writer gat
 - **Rhythm:** a window comes about every 5.8 s, ≈ 1.7 shots/s on average. The shortest possible period is 2.28 s
   (`min_window_period()`), which sizes the pool.
   - In Assault, at `engage_seconds` 7.0, a Gatling usually gets **one** window before it leaves.
-- **Rails** (`.move()`; no shipped spawn flies one now; history: the retired station's LEFT/RIGHT reinforcements, and level 1's pair has been an AI pair since t16):
-  `on_suspended()` runs the legacy constant stream from the `rail_*` fields.
-  - Every 0.09 s, 220 px/s, ±0.08 rad, aimed at the player with accuracy 0.
-  - It uses the same 36-round `StreamPool`. The rail need is 71, so a rail Gatling fires about 36 rounds and then stalls
-    until they expire. That is the legacy starvation shape (the legacy pool was 20), kept deliberately until Ph15 takes
-    the rails away.
+- **Route fire** (Phase 15 t11; the rail fallback stream and its `rail_*` fields are gone): `on_suspended()` starts no fire. A route
+  Gatling fires only on a cue, through `GatlingRouteActions` (`gatling_interceptor_route_actions.gd`):
+  `stream(rounds 10, gap 0.06, spin_up 0.25, speed = config.round_speed, aimed true)`. CHARGING light for `spin_up`, then ARMED while
+  the `StreamPool` rounds leave; the aim direction is fixed at the first round (at the player when `aimed`, else the nose), each
+  round alternating a fixed +3° / −3° jitter (no RNG); a round is released only while the hull centre is inside the shake-free view;
+  damage `config.round_damage`; one stream at a time. The numbers are *(judgement)*. Gate `tests/integration/test_route_actions_guns.gd`.
 - **Convergence fire (a squad of two or more; plan §2.6.1):** two Gatlings charge together, cross their streams at the
   player's likely next position from the *same* side, and leave the other side open. A solo Gatling, or a squad of
   one, never converges.
@@ -111,14 +111,13 @@ the brain, then the mover. The brain only requests motion (the single-writer gat
 | | `cooldown_seconds`, `reposition_min/max` | 0.4, 1.0 / 1.5 | s |
 | Rounds | `round_speed`, `round_damage`, `stream_spread`, `accuracy` | 240, 4, 0.05, 0.8 | The AI stream |
 | Tactics | `engage_seconds`, `exit_speed` | 7.0, 520 | Assault budget (s), exit speed (px/s) |
-| Rail | `rail_stream_interval`, `rail_stream_speed`, `rail_spread`, `rail_damage` | 0.09, 220, 0.08, 4 | The legacy weapon (formerly `fire_interval`, `bullet_speed`, `spread_angle`, `bullet_damage`) |
 
 ---
 
 ## Spawn notes
 
 - WaveBuilder method: `b.gatling_interceptor()`. See `docs/enemy-roster.md`.
-- With no `.move()` it is an AI Gatling. With `.move(...)` it rides the rail and fires the legacy stream.
+- With no `.move()` it is an AI Gatling. A route Gatling (Phase 15) fires only through its `stream` cue.
 - A `.formation()` or a shared `.squad(&"<id>")` makes one squad. Two Gatlings in one squad converge; a third is not
   given the REAR rule of epic §2.6.1 ("holds at `preferred_range + 200`, never fires") — it fires solo windows
   (not built; nothing places three in one squad).
@@ -162,13 +161,13 @@ legacy 11 shots/s hose.
 rail the legacy stream was already aimed at the player (`accuracy` 0, spread ±0.08 rad).
 
 **Known gaps:** the readability of the yellow/red light at Assault speed and the feel of one window per life in Assault
-are untested by hand. The rail Gatling's pool-starvation shape is kept deliberately (see *Rails*).
+are untested by hand. The rail fallback (and its pool-starvation shape) is gone since Phase 15 t11.
 
 ---
 
 ## Tests
 
-- `tests/integration/test_gatling_interceptor.gd`: scene and pool sizing, the rail fallback, the window rhythm and
+- `tests/integration/test_gatling_interceptor.gd`: scene and pool sizing, the window rhythm and
   cadence in both harnesses, the seed sweep (8 and 12), side-on streams, sides (first window, alternation, the wall
   exception and its boundary), the corridor-top routing and its boundary, the budget rule and the deferred DISENGAGE.
 - `tests/integration/test_enemy_dual_mode.gd`: an identical APPROACH mid-corridor, and DISENGAGE in Assault only.

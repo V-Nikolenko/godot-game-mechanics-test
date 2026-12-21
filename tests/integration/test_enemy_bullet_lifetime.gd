@@ -43,8 +43,6 @@ func _fighter_speeds() -> Dictionary:
 	return {
 		"aimed": cfg.aimed_speed,
 		"forward": cfg.forward_speed,
-		"rail_aimed": cfg.rail_aimed_speed,
-		"rail_forward": cfg.rail_forward_speed,
 	}
 
 
@@ -61,7 +59,7 @@ func _sniper_speeds() -> Dictionary:
 func _gatling_speeds() -> Dictionary:
 	var cfg: GatlingInterceptorConfig = \
 			load("res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor_config.tres")
-	return {"stream": cfg.round_speed, "rail_stream": cfg.rail_stream_speed}
+	return {"stream": cfg.round_speed}
 
 
 ## The speed the defense turret's burst-cannon mount fires Pulse rounds at (Phase 8 t6): the mount scene's
@@ -229,9 +227,9 @@ func test_every_round_clears_its_own_lifetime_at_its_slowest_fired_speed() -> vo
 	var ss := _sniper_speeds()
 	var entries: Array[Dictionary] = [
 		{"scene": EnemyRounds.PULSE, "floor": _ROUNDS_RANGE_FLOOR_PX,
-			"speeds": [fs["aimed"], fs["rail_aimed"], fs["rail_forward"], _turret_burst_speed(), _rapid_pulse_speed()]},
+			"speeds": [fs["aimed"], _turret_burst_speed(), _rapid_pulse_speed()]},
 		{"scene": EnemyRounds.GATLING_STREAM, "floor": _ROUNDS_RANGE_FLOOR_PX,
-			"speeds": [gs["stream"], gs["rail_stream"]]},
+			"speeds": [gs["stream"]]},
 		{"scene": EnemyRounds.RAIL, "floor": _ROUNDS_RANGE_FLOOR_PX,
 			"speeds": [ss["rail"], ss["rail_fallback"]]},
 		{"scene": EnemyRounds.HEAVY_SHELL, "floor": _ROUNDS_RANGE_FLOOR_PX, "speeds": [_heavy_cannon_speed()]},

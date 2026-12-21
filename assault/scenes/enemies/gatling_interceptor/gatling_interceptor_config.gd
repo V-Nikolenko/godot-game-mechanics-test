@@ -89,11 +89,3 @@ extends ShipConfig
 ## A carrier's hangar child circles its carrier at this radius while idle, with dock legs (Phase 14 t13, px).
 @export var escort_radius: float = 220.0
 
-@export_group("Rail")
-## The rail fallback (plan §2.8): the legacy constant stream, fired while an `EnemyPathMover` owns the
-## motion. Read only by `GatlingInterceptorBrain.on_suspended()`.
-@export var rail_stream_interval: float = 0.09
-@export var rail_stream_speed: float = 220.0
-## Max random rotation per rail round (radians). 0.08 ≈ ±4.5°.
-@export var rail_spread: float = 0.08
-@export var rail_damage: int = 4
