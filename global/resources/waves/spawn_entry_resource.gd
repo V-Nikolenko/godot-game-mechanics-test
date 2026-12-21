@@ -22,3 +22,31 @@ extends Resource
 ## Properties to set on the spawned entity via entity.set(key, value) at spawn time.
 ## Replaces the on_spawned Callable pattern. Example: {"direction": 1.0}
 @export var initial_props: Dictionary = {}
+
+# ── Route spawning (Phase 15 t6, docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md §2.7) ─────────────────────────────────────
+# All optional; the defaults keep today's behaviour (no `route` = the entry spawns exactly as before).
+
+## How the ship moves: ROUTE = a `RouteFollower` flies `route` (needs `route`), OWN = its own Assault logic from `base_offset`
+## (bosses and structures, lint L7's allowlist). Append-only. An entry with no `route` is OWN whatever this says.
+enum LayoutMotion { ROUTE, OWN }
+
+## A drawn path in view pixels (`EnemyRoute`); the spawn point is `AssaultFrame.origin(anchor)` + point 0, `base_offset` is ignored.
+@export var route: EnemyRoute
+@export var anchor: AssaultFrame.RouteSpawnAnchor = AssaultFrame.RouteSpawnAnchor.VIEW_AT_SPAWN
+@export var motion: LayoutMotion = LayoutMotion.ROUTE
+## Unique within the section (the compiler writes it); `WaveManager.live_spawn()` and cues find the spawn by it.
+@export var spawn_name: StringName = &""
+## Also spawn a mirrored copy (`route.mirrored()`), named `<name>_m`.
+@export var mirror: bool = false
+## N ships on the same route, `train_spacing` seconds apart (1 = no train).
+@export var train_count: int = 1
+@export var train_spacing: float = 0.0
+## 0 = derived from the level seed (`WaveManager.spawn_seed()`); otherwise each copy gets `WaveManager.member_seed(rng_seed, slot)`.
+@export var rng_seed: int = 0
+## Routes a launcher action sends its launched ships on (StringName -> `EnemyRoute`, points relative to the launch point).
+@export var launch_routes: Dictionary = {}
+
+
+## True when the entry spawns a `RouteFollower`.
+func is_route_entry() -> bool:
+	return route != null and motion == LayoutMotion.ROUTE

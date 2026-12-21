@@ -17,6 +17,14 @@ class SpawnConfig:
 	var _look_in_moving_direction: bool                              = true
 	var _look_angle: float                                           = 0.0
 	var _squad_id: StringName                                        = &""
+	# Route spawning (Phase 15 t6, plan §2.7). `_route` null = the old path.
+	var _route: EnemyRoute                                           = null
+	var _anchor: AssaultFrame.RouteSpawnAnchor                       = AssaultFrame.RouteSpawnAnchor.VIEW_AT_SPAWN
+	var _cues: Array[RouteCue]                                       = []
+	var _name: StringName                                            = &""
+	var _mirror: bool                                                = false
+	var _train_count: int                                            = 1
+	var _train_spacing: float                                        = 0.0
 
 	func _init(scene: String) -> void:
 		_scene = scene
@@ -74,6 +82,49 @@ class SpawnConfig:
 	func look_at_angle(angle: float) -> SpawnConfig:
 		_look_in_moving_direction = false
 		_look_angle = angle
+		return self
+
+	## Fly a drawn route (view pixels, anchored at the spawn tick unless `anchor` says otherwise). `.at()` and `.move()` are
+	## ignored for a route entry.
+	func route(r: EnemyRoute, anchor: AssaultFrame.RouteSpawnAnchor = AssaultFrame.RouteSpawnAnchor.VIEW_AT_SPAWN) -> SpawnConfig:
+		_route = r
+		_anchor = anchor
+		return self
+
+	## Adds a cue `time` seconds after spawn to the route (the route resource itself is never written: the entry gets a copy).
+	## Call `.route()` first (either order works; the cues are applied when the entry is built).
+	func cue(action: StringName, time: float, params: Dictionary = {}) -> SpawnConfig:
+		var c := RouteCue.new()
+		c.action = action
+		c.time = time
+		c.params = params.duplicate(true)
+		_cues.append(c)
+		return self
+
+	## A cue `offset` seconds after the ship arrives at stop `stop` of the route.
+	func cue_at_stop(action: StringName, stop: int, offset: float = 0.0, params: Dictionary = {}) -> SpawnConfig:
+		var c := RouteCue.new()
+		c.action = action
+		c.stop = stop
+		c.offset = offset
+		c.params = params.duplicate(true)
+		_cues.append(c)
+		return self
+
+	## The spawn's name, unique within the section; `WaveManager.live_spawn(name)` finds it.
+	func named(spawn_name: StringName) -> SpawnConfig:
+		_name = spawn_name
+		return self
+
+	## Also spawn the route's mirror image (named `<name>_m`).
+	func mirrored() -> SpawnConfig:
+		_mirror = true
+		return self
+
+	## `count` ships on the same route, `spacing` seconds apart (members after the first are named `<name>_t<k>`).
+	func train(count: int, spacing: float) -> SpawnConfig:
+		_train_count = count
+		_train_spacing = spacing
 		return self
 
 	## Set an arbitrary initial property on the spawned node: entity.set(key, value).
@@ -269,6 +320,21 @@ func _config_to_entry(c: SpawnConfig) -> SpawnEntryResource:
 	if c._formation:
 		e.formation = c._formation
 	e.initial_props = c._props
+	if c._route != null:
+		var r := c._route
+		if not c._cues.is_empty():
+			r = r.translated(Vector2.ZERO)  # a copy: the shared route resource is never written
+			for cu in c._cues:
+				r.cues.append(cu)
+		e.route = r
+		e.motion = SpawnEntryResource.LayoutMotion.ROUTE
+		e.anchor = c._anchor
+		e.spawn_name = c._name
+		e.mirror = c._mirror
+		e.train_count = c._train_count
+		e.train_spacing = c._train_spacing
+	elif not c._cues.is_empty():
+		push_error("WaveBuilder: .cue() on an entry with no .route(); the cue is dropped")
 	return e
 
 func wave(trigger_time: float, entries: Array) -> WaveResource:

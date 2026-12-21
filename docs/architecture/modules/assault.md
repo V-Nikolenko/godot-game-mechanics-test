@@ -294,6 +294,33 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
 - Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
   `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).
 
+### Route spawning — `WaveManager`, `SpawnEntryResource`, `WaveBuilder` (Phase 15 t6)
+
+- **`SpawnEntryResource`** gained `route` (`EnemyRoute`), `anchor` (`AssaultFrame.RouteSpawnAnchor`), `motion`
+  (`SpawnEntryResource.LayoutMotion { ROUTE, OWN }`, append-only; an entry with no `route` is OWN whatever it says), `spawn_name`,
+  `mirror`, `train_count` / `train_spacing`, `rng_seed` (0 = derived) and `launch_routes` (`StringName -> EnemyRoute`, points relative to
+  the launch point). `is_route_entry()` is `route != null and motion == ROUTE`. Every default keeps today's behaviour.
+- **A route entry** spawns at `AssaultFrame.origin(anchor) + route point 0` (`base_offset` ignored) with a `RouteFollower` child added
+  **before** the ship enters the tree (the follower awaits the ship's `ready`, so the route is fixed on the spawn tick) and **never an
+  `EnemyPathMover`**. `enemy_spawned` fires per copy, so `ScoreTracker` is unchanged (a kill pays, an unkilled end is an escape, a
+  `counts_as_escape` false ship costs no combo, each copy is one ship in the wave tally).
+- **Copies.** `_expand_formation()` translates each slot's route by `slot.offset x ArenaCamera.WORLD_SCALE` (the one place a formation, in
+  design units, meets the scale); `_expand_copies()` then fans a route entry into `train_count` members `train_spacing` s apart and a
+  mirror (`route.mirrored()`, launch routes `mirrored(0.0)`) of each. Order: member 0, its mirror, member 1, its mirror... Names:
+  `<name>`, `<name>_t<k>` (train member k > 0), `<name>_m` (a mirror, `<name>_t1_m`); an empty name registers nothing. Every copy is its own
+  seed slot (`spawn_seed(level_seed, section, wave, entry, slot)`; a non-zero entry `rng_seed` gives `member_seed(entry_seed, slot)`).
+  Copies not due on the trigger tick join t5's pending list, so `pending_count()` counts them and an ENEMIES_CLEARED section cannot
+  end while a train is arriving. A non-route entry takes the old path unchanged (same slots, same seeds).
+- **`WaveManager.spawn_now(spawn, wave_index := -1) -> Node`** spawns one entry dict at once through the same path (no expansion; a
+  dict with no `rng_seed` gets a derived one, distinct per call); null with no camera or scene. **`live_spawn(name) -> Node`** finds a
+  live named ship (weak map, cleared by `load_section()`, pruned on `tree_exited`; null once it is queued for deletion). The ship also
+  carries the name as meta `spawn_name`.
+- **`RouteFollower.launch_routes`** is copied from the entry (`RouteActions.launch_route(name)` reads it).
+- **`WaveBuilder`**: `SpawnConfig.route(r, anchor)`, `.cue(action, time, params)`, `.cue_at_stop(action, stop, offset, params)`, `.named()`,
+  `.mirrored()`, `.train(count, spacing)`. Cues are applied to a **copy** of the route when the entry is built (the shared resource is
+  never written). Existing builders are unchanged.
+- Gate `tests/integration/test_route_spawning.gd`.
+
 ### Enemy AI in Assault — the `ArenaCamera` provider and the corridor constraint
 
 The mode-neutral enemy AI stack (`global/enemy_ai/`, see [global.md](global.md) → *Enemy AI*)
