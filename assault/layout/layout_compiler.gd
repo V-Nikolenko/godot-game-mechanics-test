@@ -131,6 +131,38 @@ static func formation_offsets(formation: FormationResource) -> Array:
 	return out
 
 
+## Every copy `WaveManager` spawns of one ROUTE entry, the one expansion the lint (t8), the editor drawing and the timeline model
+## (t9) share, exactly as `WaveManager._expand_formation()` then `_expand_copies()` fan it out: each formation slot (route
+## translated by `formation_offsets()`, start + the slot delay), then each train member k (start + k x `train_spacing`, name
+## `_t<k>`), each followed by its mirror when `mirror` is set (`route.mirrored()`, name `_m`). One entry per copy:
+## `{ name: StringName, route: EnemyRoute, start: float (base_time + extras), offset: Vector2 (the slot's px offset), main: bool
+## (slot 0, member 0, not the mirror), slot_twin: bool (a slot after the first: it shares the compiled name at runtime) }`.
+static func copies(entry: SpawnEntryResource, base_time: float) -> Array:
+	return expand_copies(entry.route, entry.formation, entry.train_count, entry.train_spacing, entry.mirror, base_time,
+			entry.spawn_name)
+
+
+## `copies()` from the fields themselves (a `LayoutSpawn` draws its copies without compiling an entry).
+static func expand_copies(route: EnemyRoute, formation: FormationResource, train_count: int, train_spacing: float, mirror: bool,
+		base_time: float, spawn_name: StringName) -> Array:
+	var slots: Array = formation_offsets(formation)
+	if slots.is_empty():
+		slots = [[Vector2.ZERO, 0.0]]
+	var out: Array = []
+	for si in slots.size():
+		var offset: Vector2 = slots[si][0]
+		var slot_route := route.translated(offset) if offset != Vector2.ZERO else route
+		for k in maxi(train_count, 1):
+			var start := base_time + float(slots[si][1]) + float(k) * train_spacing
+			var name := String(spawn_name) + ("_t%d" % k if k > 0 else "")
+			out.append({"name": StringName(name), "route": slot_route, "start": start, "offset": offset,
+					"main": si == 0 and k == 0, "slot_twin": si > 0})
+			if mirror:
+				out.append({"name": StringName(name + "_m"), "route": slot_route.mirrored(), "start": start, "offset": offset,
+						"main": false, "slot_twin": si > 0})
+	return out
+
+
 ## A copy of `route` with every stop outside points 1 ... n-2 dropped, so the editor drawing can build a `RouteTimeline` on
 ## every redraw without its error on an invalid stop. Cues on a dropped stop are kept (they resolve to -1 and are not drawn).
 ## The compiled route keeps every stop (t8's lint reports the bad one).

@@ -1,0 +1,5 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/razor_drone/razor_drone.tscn" id="1_fwd"]
+
+[node name="ForwardInherited" instance=ExtResource("1_fwd")]

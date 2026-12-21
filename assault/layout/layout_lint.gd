@@ -144,7 +144,7 @@ static func hull_rect(scene: PackedScene) -> Rect2:
 	var key := _key(scene)
 	if _hull_cache.has(key):
 		return _hull_cache[key]
-	var root_scale: Variant = _root_prop(scene, &"scale")
+	var root_scale: Variant = root_property(scene, &"scale")
 	var rs: Vector2 = (root_scale as Vector2).abs() if root_scale is Vector2 else Vector2.ONE
 	var out := Rect2()
 	for child: StringName in _root_children(scene, &"CollisionShape2D"):
@@ -179,7 +179,7 @@ static func root_classes(scene: PackedScene) -> Array[StringName]:
 	if _class_cache.has(key):
 		out.assign(_class_cache[key])
 		return out
-	var s: Variant = _root_prop(scene, &"script")
+	var s: Variant = root_property(scene, &"script")
 	var script := s as Script
 	while script != null:
 		var n := script.get_global_name()
@@ -542,17 +542,17 @@ static func emp_threat(scene: PackedScene, props: Dictionary) -> String:
 	if classes.has(&"EmpZone"):
 		return "%s is an EMP zone" % _scene_name(scene)
 	if classes.has(&"EnemyMine"):
-		var v: Variant = props.get("variant", props.get(&"variant", _root_prop(scene, &"variant")))
+		var v: Variant = props.get("variant", props.get(&"variant", root_property(scene, &"variant")))
 		if _is_emp_variant(v):
 			return "%s is an EMP mine" % _scene_name(scene)
 	if classes.has(&"Minefield"):
-		var w: Variant = props.get("w_emp", props.get(&"w_emp", _root_prop(scene, &"w_emp")))
+		var w: Variant = props.get("w_emp", props.get(&"w_emp", root_property(scene, &"w_emp")))
 		if w != null and float(w) > 0.0:
 			return "%s lays EMP mines (w_emp %.2f)" % [_scene_name(scene), float(w)]
 		for child: Dictionary in _instanced_children(scene):
 			var cv: Variant = child["props"].get(&"variant", null)
 			if cv == null and child["scene"] != null:
-				cv = _root_prop(child["scene"], &"variant")
+				cv = root_property(child["scene"], &"variant")
 			if _is_emp_variant(cv):
 				return "%s places an EMP mine (%s)" % [_scene_name(scene), child["name"]]
 	return ""
@@ -579,7 +579,7 @@ static func wall_rays(scene: PackedScene) -> Array:
 		var lookup := func(prop: StringName, fallback: Variant) -> Variant:
 			if props.has(prop):
 				return props[prop]
-			var v: Variant = _root_prop(cs, prop)
+			var v: Variant = root_property(cs, prop)
 			if v != null:
 				return v
 			return defaults.get(prop, fallback) if defaults.get(prop) != null else fallback
@@ -610,21 +610,10 @@ static func _copies(wave: LayoutWave, where: NodePath, entry: SpawnEntryResource
 			tail = maxf(tail, float(info.get("ordnance_tail", 0.0)))
 			if bool(info.get("ends_route", false)):
 				enders.append([cue, float(info.get("duration", 0.0))])
-	var slots: Array = LayoutCompiler.formation_offsets(entry.formation)
-	if slots.is_empty():
-		slots = [[Vector2.ZERO, 0.0]]
 	var out: Array = []
-	for si in slots.size():
-		var offset: Vector2 = slots[si][0]
-		var slot_route := entry.route.translated(offset) if offset != Vector2.ZERO else entry.route
-		for k in maxi(entry.train_count, 1):
-			var start := base + float(slots[si][1]) + float(k) * entry.train_spacing
-			var name := String(entry.spawn_name) + ("_t%d" % k if k > 0 else "")
-			out.append(_copy(name, where, slot_route, start, hull, classes, entry.anchor, tail, enders,
-					si == 0 and k == 0, si > 0))
-			if entry.mirror:
-				out.append(_copy(name + "_m", where, slot_route.mirrored(), start, hull, classes, entry.anchor, tail, enders,
-						false, si > 0))
+	for c: Dictionary in LayoutCompiler.copies(entry, base):
+		out.append(_copy(String(c["name"]), where, c["route"], float(c["start"]), hull, classes, entry.anchor, tail, enders,
+				bool(c["main"]), bool(c["slot_twin"])))
 	return out
 
 
@@ -795,7 +784,7 @@ static func _states(scene: PackedScene) -> Array[SceneState]:
 
 
 ## A property of the root node: the most derived scene that sets it wins; null when none does.
-static func _root_prop(scene: PackedScene, prop: StringName) -> Variant:
+static func root_property(scene: PackedScene, prop: StringName) -> Variant:
 	for st in _states(scene):
 		for i in st.get_node_property_count(0):
 			if st.get_node_property_name(0, i) == prop:

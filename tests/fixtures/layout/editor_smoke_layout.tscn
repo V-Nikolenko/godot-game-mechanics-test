@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assault/layout/assault_layout.gd" id="1_smk"]
+[ext_resource type="Script" path="res://assault/layout/layout_section.gd" id="2_smk"]
+[ext_resource type="Script" path="res://assault/layout/layout_wave.gd" id="3_smk"]
+[ext_resource type="Script" path="res://assault/layout/layout_spawn.gd" id="4_smk"]
+[ext_resource type="Script" path="res://assault/layout/route_stop_marker.gd" id="5_smk"]
+[ext_resource type="Script" path="res://assault/layout/route_cue_marker.gd" id="6_smk"]
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/fighter/fighter.tscn" id="7_smk"]
+[ext_resource type="PackedScene" path="res://tests/helpers/fixture_enemy.tscn" id="8_smk"]
+[ext_resource type="Script" path="res://global/resources/formation/v_formation.gd" id="9_smk"]
+
+[sub_resource type="Curve2D" id="Curve2D_fighter"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 300, -60, 0, 0, 0, 0, 300, 240, 0, 0, 0, 0, 300, 820)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_vee"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 900, -80, 0, 0, 0, 0, 900, 380, 0, 0, 0, 0, 900, 840)
+}
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_vee"]
+script = ExtResource("9_smk")
+count = 3
+
+[node name="EditorSmokeLayout" type="Node2D"]
+script = ExtResource("1_smk")
+level_name = "Editor smoke fixture"
+
+[node name="Opening" type="Node2D" parent="."]
+script = ExtResource("2_smk")
+section_name = &"opening"
+duration = 20.0
+
+[node name="W1" type="Node2D" parent="Opening"]
+script = ExtResource("3_smk")
+trigger_time = 1.0
+
+[node name="Fighter" type="Path2D" parent="Opening/W1"]
+curve = SubResource("Curve2D_fighter")
+script = ExtResource("4_smk")
+enemy = ExtResource("7_smk")
+
+[node name="Hold" type="Node" parent="Opening/W1/Fighter"]
+script = ExtResource("5_smk")
+hold = 1.5
+
+[node name="Fire" type="Node" parent="Opening/W1/Fighter"]
+script = ExtResource("6_smk")
+stop = 0
+offset = 0.2
+action = &"aimed_burst"
+
+[node name="Vee" type="Path2D" parent="Opening/W1"]
+curve = SubResource("Curve2D_vee")
+script = ExtResource("4_smk")
+enemy = ExtResource("8_smk")
+formation = SubResource("Resource_vee")
+
+[node name="W2" type="Node2D" parent="Opening"]
+script = ExtResource("3_smk")
+trigger_time = 6.0

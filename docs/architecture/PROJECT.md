@@ -93,6 +93,10 @@ Detail and APIs: [global.md](modules/global.md).
   sections that clear in time, density under the owner-editable `LayoutBudget`, names, section time, no EMP in Assault; L9
   `laser_crossing` and L12 are WARNINGs) returns `LintIssue`s; the gate fails on an ERROR. Level 1's ceilings live in
   `level_1_budget.tres`. [assault.md](modules/assault.md) → *Layout lint*.
+- **Levels have an editor clock (Phase 15 t9).** The `addons/assault_layout/` plugin's *Assault Timeline* bottom panel scrubs / plays
+  a layout's section clock, lists waves (kept in child order = trigger order, the order `WaveManager` fires them), adds waves, spawns
+  from route templates, mirrors, stops and cues as undoable scene edits, and shows the lint. All logic is `LayoutTimelineModel`
+  (`assault/layout/`, GUT-tested); the plugin holds none. [assault.md](modules/assault.md) → *The timeline dock*.
 - **Composition over inheritance:** entities are assembled from `global/components/`
   (Health, Hurtbox/Hitbox, Shield, Overheat, DamageReaction, effects). See the
   **integration recipes** in [global.md](modules/global.md) for how to wire them.

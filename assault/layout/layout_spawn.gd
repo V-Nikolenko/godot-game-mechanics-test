@@ -148,17 +148,10 @@ func _draw_overlay() -> void:
 func _copies(route: EnemyRoute) -> Array:
 	var wave := get_parent() as LayoutWave
 	var base := (wave.trigger_time if wave != null else 0.0) + delay
-	var slots: Array = LayoutCompiler.formation_offsets(formation)
-	if slots.is_empty():
-		slots = [[Vector2.ZERO, 0.0]]
 	var out: Array = []
-	for si in slots.size():
-		var slot_route := route.translated(slots[si][0]) if slots[si][0] != Vector2.ZERO else route
-		for k in train_count:
-			var start := base + float(slots[si][1]) + float(k) * train_spacing
-			out.append({"route": slot_route, "start": start, "main": si == 0 and k == 0 and slots[si][0] == Vector2.ZERO})
-			if mirror:
-				out.append({"route": slot_route.mirrored(), "start": start, "main": false})
+	for c: Dictionary in LayoutCompiler.expand_copies(route, formation, train_count, train_spacing, mirror, base, StringName(name)):
+		# The drawn curve is the main copy only when slot 0 sits on it (no offset).
+		out.append({"route": c["route"], "start": c["start"], "main": bool(c["main"]) and c["offset"] == Vector2.ZERO})
 	return out
 
 
