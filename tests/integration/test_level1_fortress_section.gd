@@ -1,8 +1,9 @@
 ## Level 1's `station_assault` section holding the Space Fortress (Phase 11 t10; epic plan docs/plans/cmug256so0031m52wbxomst72/3-plan.md §2.10). Intent tests.
 ##
 ## A real `WaveManager` and `LevelDirector` on the section the shipped director builds (a fresh copy per test, never the shared list), in an Assault harness
-## (a real `ArenaCamera`, so `WaveManager._spawn_ship()` really spawns the fortress). Wall clock, 1x: `LevelDirector._wait_enemies_cleared()` is a
-## `Time.get_ticks_msec()` deadline, so it cannot be scaled; the replay keeps to one fortress life with `death_duration` 0.2 and scripted part kills
+## (a real `ArenaCamera`, so `WaveManager._spawn_ship()` really spawns the fortress). Real clock, 1x: since Phase 15 t5
+## `LevelDirector._wait_enemies_cleared()` counts physics time (it used to be a `Time.get_ticks_msec()` deadline, which could not be scaled); at 1x physics
+## time keeps pace with the wall-clock budgets below. The replay keeps to one fortress life with `death_duration` 0.2 and scripted part kills
 ## (tests/README.md -> Gate time, rule 1).
 ##
 ## Row (a): the section waits while the fortress lives with escorts alive, and advances within `death_duration` + 0.5 s of the core's death with every escort

@@ -9,11 +9,12 @@
 ## (`wave_manager.gd:160-162`) and nothing ever spawns — which is what we want: the gate is driven
 ## by emitting `waves_complete` and by adding/freeing container children directly.
 ##
-## Timing note that governs tests 6 and 7: `LevelDirector._wait_enemies_cleared()` re-checks its
-## deadline only *after* `_wait_for_child_exit_or_timeout(container, 1.0)` returns, and with no
-## `child_exiting_tree` that helper always burns its full 1.0 s poll (`level_director.gd:85-102`).
-## So a 0.3 s timeout really expires at ~1.0 s, and `_advance()` runs after a further 0.2 s settle
-## (`:122`) — ~1.2 s. Budgets below are sized off that, not off the nominal timeout.
+## Timing note that governs tests 6 and 7: since Phase 15 t5 `LevelDirector._wait_enemies_cleared()`
+## counts physics time and bounds each `_wait_for_child_exit_or_timeout()` poll by what is left of the
+## timeout, so a 0.3 s timeout expires on the tick 0.3 s of physics time is used up and `_advance()`
+## runs after a further 0.2 s settle — ~0.5 s (it used to be ~1.2 s, when every poll burned a full
+## 1.0 s). The budgets below were sized off the old ~1.2 s and still hold; at 1x physics time keeps
+## pace with GUT's `wait_seconds()`.
 extends GutTest
 
 const DIRECTOR_SCRIPT := preload("res://assault/scenes/levels/edelia/1/level_1_director.gd")
@@ -155,7 +156,7 @@ func test_timeout_frees_leftover_enemies_then_advances() -> void:
 
 	_director.start()
 	_wave_manager.waves_complete.emit()
-	## ~1.2 s in practice (see the file header), so observe well past it.
+	## ~0.5 s since Phase 15 t5 (see the file header); observed well past it.
 	await wait_seconds(1.8)
 
 	assert_eq(_started.size(), 2, "director must give up and advance after the timeout")

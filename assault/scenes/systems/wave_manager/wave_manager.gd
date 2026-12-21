@@ -14,6 +14,11 @@ signal enemy_spawned(enemy: Node, wave_index: int)
 
 @export var enemy_container: Node2D
 
+## The level's seed (Phase 15 t5, epic plan §2.6): every spawned node with a `Brain` child that has an `rng_seed`, or an
+## `rng_seed` property itself, gets `spawn_seed(level_seed, section, wave, entry, slot)` before `add_child()`, so the same
+## level spawns the same machines on every run. A node that spawns brained members itself forwards `member_seed()`.
+@export var level_seed: int = 0x5EED15
+
 ## Tracks the wave currently being processed in _trigger_wave so spawn
 ## callbacks can stamp the wave index on each enemy.
 var _current_wave_index: int = -1
@@ -45,6 +50,16 @@ var _waves: Array[Dictionary] = []
 var _next_wave_index: int = 0
 var _time_elapsed: float = 0.0
 
+## Delayed spawns (a `.delay()`, a formation slot's stagger), each `{ "time_left": float, "spawn": Dictionary }`, in the order
+## they were triggered. Counted down by `advance()` independently of the section clock: `load_section()` keeps it, so a spawn
+## pending across a section boundary still appears on its tick. Phase 15 t5: replaces one `SceneTreeTimer` per delayed spawn.
+var _pending: Array[Dictionary] = []
+## Counted by `load_section()` (-1 before the first; a wave registered before any section counts as section 0). Seeds only.
+var _section_index: int = -1
+
+## A clock edge is reached when what is left is at most this (`x -= delta`, over at `x <= 1e-6`, the project rule).
+const CLOCK_EPSILON := 1e-6
+
 ## Squad boards, keyed by squad key (String) -> WeakRef(SquadController). The spawn dicts
 ## themselves never hold a board (docs/plans/cmufs7ek60001nm2x6d0bt2et/3-plan.md §2.4.1) — only
 ## this map does, and only weakly, so a squad whose members have all died is released even while
@@ -52,19 +67,50 @@ var _time_elapsed: float = 0.0
 var _squads: Dictionary = {}
 
 # ── Time-based wave triggering ────────────────────────────────────────────────
+#
+# Level time advances only on physics ticks (Phase 15 t5): the same level triggers every wave and spawns every delayed ship on
+# the same tick at any frame rate. There is no `_process`; an idle frame advances nothing.
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	advance(delta)
+
+
+## Advances the level clock by one physics tick (hand-tickable). First the pending delayed spawns count down and the due ones
+## spawn, in the order they were triggered; then the section clock advances and every wave whose trigger it reached fires.
+func advance(delta: float) -> void:
+	_advance_pending(delta)
 	_time_elapsed += delta
 	while _next_wave_index < _waves.size():
 		var wave: Dictionary = _waves[_next_wave_index]
-		if _time_elapsed >= wave.trigger:
+		if float(wave.trigger) - _time_elapsed <= CLOCK_EPSILON:
 			_trigger_wave(wave, _next_wave_index)
 			_next_wave_index += 1
 			if _next_wave_index >= _waves.size():
 				waves_complete.emit()
-				set_process(false)
 		else:
 			break
+
+
+## Delayed spawns still waiting for their tick (formation slots included).
+func pending_count() -> int:
+	return _pending.size()
+
+
+func _advance_pending(delta: float) -> void:
+	if _pending.is_empty():
+		return
+	var due: Array[Dictionary] = []
+	var i := 0
+	while i < _pending.size():
+		var entry: Dictionary = _pending[i]
+		entry["time_left"] = float(entry["time_left"]) - delta
+		if float(entry["time_left"]) <= CLOCK_EPSILON:
+			due.append(entry["spawn"])
+			_pending.remove_at(i)
+		else:
+			i += 1
+	for spawn in due:
+		_spawn_ship(spawn)
 
 func register_wave(trigger_time: float, spawns: Array) -> void:
 	_waves.append({"trigger": trigger_time, "spawns": spawns})
@@ -87,6 +133,9 @@ func load_section(waves: Array[WaveResource]) -> void:
 	_next_wave_index = 0
 	_time_elapsed    = 0.0
 	_squads.clear()
+	_section_index  += 1
+	## `_pending` is kept on purpose: a delayed spawn triggered in the last section still appears on its tick (today's
+	## `SceneTreeTimer` outlived a load too). The clock keeps running after the last wave, so physics processing stays on.
 	for wave: WaveResource in waves:
 		var spawns: Array = []
 		for entry: SpawnEntryResource in wave.entries:
@@ -97,7 +146,6 @@ func load_section(waves: Array[WaveResource]) -> void:
 	## they can clear state that is keyed by wave_index.  Emit BEFORE the new
 	## waves are processed so listeners reset before any enemy_spawned fires.
 	section_loaded.emit()
-	set_process(not _waves.is_empty())
 
 ## Converts a SpawnEntryResource to the Dictionary format _spawn_ship() understands.
 func _entry_to_dict(entry: SpawnEntryResource) -> Dictionary:
@@ -138,10 +186,13 @@ func _trigger_wave(wave: Dictionary, index: int) -> void:
 		# Stamp the wave index and squad key on each expanded entry so the deferred
 		# spawn callable (delayed by .delay()) knows which wave/squad it belongs
 		# to even after _current_wave_index advances to a later wave.
+		var slot := 0
 		for entry in _expand_formation(spawn):
 			entry["wave_index"] = index
 			entry["squad_key"] = squad_key
-			_spawn_with_delay(entry)
+			entry["rng_seed"] = spawn_seed(level_seed, maxi(_section_index, 0), index, spawn_index, slot)
+			slot += 1
+			_spawn_with_delay(entry, maxf(_time_elapsed - float(wave.trigger), 0.0))
 
 ## Expands a spawn dict that has a "formation" key into one dict per slot.
 ## Slots add their offset to the entry's base offset and their delay to the base delay.
@@ -167,17 +218,65 @@ func _expand_formation(spawn: Dictionary) -> Array:
 		expanded.append(entry)
 	return expanded
 
-func _spawn_with_delay(spawn: Dictionary) -> void:
+## A spawn with no delay spawns now; a delayed one joins `_pending`. Its wait is the delay less the trigger tick's overshoot
+## (the section time already past the wave's trigger), so it lands on the first tick at which section time reaches
+## trigger + delay whatever the tick length; one whose overshoot already covers its delay spawns now.
+func _spawn_with_delay(spawn: Dictionary, overshoot: float = 0.0) -> void:
 	var delay: float = spawn.get("delay", 0.0)
 	if delay > 0.0:
-		await get_tree().create_timer(delay).timeout
+		var left := delay - overshoot
+		if left > CLOCK_EPSILON:
+			_pending.append({"time_left": left, "spawn": spawn})
+			return
 	_spawn_ship(spawn)
+
+
+# ── Seeds and the spawn anchor (static, Phase 15 t5) ──────────────────────────
+
+## The seed of one spawned ship: `hash([level_seed, section, wave, entry, slot]) & 0x7FFFFFFF`, never 0 (0 means "randomize").
+static func spawn_seed(seed_of_level: int, section: int, wave: int, entry: int, slot: int) -> int:
+	return _nonzero(hash([seed_of_level, section, wave, entry, slot]) & 0x7FFFFFFF)
+
+
+## The forwarding rule for a node that spawns brained members itself (a turret group, later bays, hangars and splits):
+## `hash([parent_seed, member_index]) & 0x7FFFFFFF`, never 0.
+static func member_seed(parent_seed: int, member_index: int) -> int:
+	return _nonzero(hash([parent_seed, member_index]) & 0x7FFFFFFF)
+
+
+## Writes `value` to `node`'s `Brain` child when that child has an `rng_seed`, and to `node` itself when it has one. Call it
+## before the node's `add_child()` (a brain reads its seed in `_ready()`).
+static func stamp_seed(node: Node, value: int) -> void:
+	if node == null:
+		return
+	var brain := node.get_node_or_null(^"Brain")
+	if brain != null and "rng_seed" in brain:
+		brain.set(&"rng_seed", value)
+	if "rng_seed" in node:
+		node.set(&"rng_seed", value)
+
+
+static func _nonzero(value: int) -> int:
+	return 1 if value == 0 else value
+
+
+## Where a design-space offset (640 x 360 units, scaled by `ArenaCamera.WORLD_SCALE`) lands in the world: the active camera's
+## position plus its pan, **shake excluded** (`AssaultFrame.view_offset()`: `ArenaCamera.follow_offset()`, or a plain
+## `Camera2D.offset`). `world_anchored_x` drops the pan's x part. With no camera, the bare scaled offset.
+static func spawn_position(tree: SceneTree, design_offset: Vector2, world_anchored_x := false) -> Vector2:
+	var scaled := design_offset * ArenaCamera.WORLD_SCALE
+	var cam := AssaultFrame.camera(tree)
+	if cam == null:
+		return scaled
+	var pan := AssaultFrame.view_offset(cam)
+	if world_anchored_x:
+		pan.x = 0.0
+	return cam.global_position + pan + scaled
 
 # ── Spawning ──────────────────────────────────────────────────────────────────
 
 func _spawn_ship(spawn: Dictionary) -> void:
-	var cam := get_viewport().get_camera_2d()
-	if not cam:
+	if not is_inside_tree() or not AssaultFrame.has_camera(get_tree()):
 		return
 
 	# Resolve scene from ship dict
@@ -188,13 +287,16 @@ func _spawn_ship(spawn: Dictionary) -> void:
 
 	# Position: offset from the camera's CURRENT view, not its resting position. `cam.global_position`
 	# is pinned at the level origin forever (arena_camera.gd:5-12) — all panning happens through
-	# `cam.offset` — so a spawn meant to land just off the visible edge has to add both, or a panned
-	# player can see it appear. Use direct typed assignment — 'as Vector2' is invalid on built-in
-	# value types in GDScript 4 and would silently return null.
-	var spawn_pos: Vector2 = cam.global_position + cam.offset + spawn.get("offset", Vector2.ZERO) * ArenaCamera.WORLD_SCALE
+	# `cam.offset` — so a spawn meant to land just off the visible edge has to add the pan, or a panned
+	# player can see it appear. The pan is read without camera shake (`spawn_position()`).
+	var spawn_pos: Vector2 = spawn_position(get_tree(), spawn.get("offset", Vector2.ZERO))
 
 	var entity: Node = scene.instantiate()
 	entity.global_position = spawn_pos
+
+	# The level seed, before on_spawned (an explicit prop wins) and before add_child (a brain reads it in _ready()).
+	if int(spawn.get("rng_seed", 0)) != 0:
+		stamp_seed(entity, int(spawn["rng_seed"]))
 
 	# Apply initial props BEFORE add_child so values are readable during _ready().
 	if spawn.has("on_spawned"):

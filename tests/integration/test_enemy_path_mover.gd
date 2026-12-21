@@ -15,7 +15,7 @@
 ##    (`mover.set_physics_process(false)`) and is ticked by calling `_physics_process(delta)`
 ##    directly, so elapsed time is exact and never depends on how many real engine frames this
 ##    test happened to run for — same technique as `unit/test_overheat_component.gd` and
-##    `integration/test_spawn_camera_pan.gd` (`wm._process(0.0)`).
+##    `integration/test_spawn_camera_pan.gd` (`wm.advance(0.0)`).
 ## 3. `StraightMovement` with `speed = 1.0, angle = 0.0` gives `sample(t) == Vector2(0.0, t)` —
 ##    an identity function of elapsed time — so a test can jump straight to an exact target
 ##    world-space offset in one `_physics_process(delta)` call instead of stepping through many

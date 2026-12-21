@@ -15,6 +15,12 @@
 ## post-fix it reads +1, against a per-frame drift of about +1. Do not lower `N` — the margin is
 ## the whole point.
 ##
+## Since Phase 15 t5 the waits ride `get_tree().physics_frame` and count physics time, so these rows measure physics frames
+## (`Engine.get_physics_frames()`) and the physics time a wait returns, not wall milliseconds; every assertion keeps its meaning.
+## A row that awaits a wait and then returns first lets the tick that resumed it finish (an extra `physics_frame` await): the
+## resume happens inside the director's own `_wait_tick` emission, and GUT freeing the director before that emission returns
+## is Godot's "Attempted to free a locked object" (the same trap test 6 already documented).
+##
 ## Tests 4-6 cover the follow-up leak: fixing the abandoned timer did not fix freeing the
 ## DIRECTOR itself while one of its own coroutines is suspended. That strands the coroutine's
 ## `GDScriptFunctionState` (and the `GDScript` resource it holds open) permanently — once the
@@ -43,21 +49,22 @@ func before_each() -> void:
 
 # ── 1-2. The poll itself ──────────────────────────────────────────────────────
 
-## A child leaving must end the wait on the next frame, not at the end of the fallback window.
+## A child leaving must end the wait on the next tick, not at the end of the fallback window.
 ## `_wait_enemies_cleared()` re-checks its own deadline only between polls, so a helper that
 ## ignored `child_exiting_tree` would round every section's timeout up to the poll interval.
 func test_poll_ends_on_child_exit_not_at_the_fallback_deadline() -> void:
 	var child := Node2D.new()
 	_container.add_child(child)
 
-	var start_ms := Time.get_ticks_msec()
+	var start_frame := Engine.get_physics_frames()
 	child.queue_free()
 	await _director._wait_for_child_exit_or_timeout(_container, 30.0)
-	var elapsed_ms := Time.get_ticks_msec() - start_ms
+	var elapsed_frames := Engine.get_physics_frames() - start_frame
 
-	assert_lt(elapsed_ms, 1000,
-		"child_exiting_tree must end the wait immediately, not after the 30 s fallback — took %d ms"
-			% elapsed_ms)
+	assert_lt(elapsed_frames, 60,
+		"child_exiting_tree must end the wait immediately, not after the 30 s fallback — took %d physics frames"
+			% elapsed_frames)
+	await get_tree().physics_frame  # let the resuming tick finish before GUT frees the director (see the header)
 
 
 ## Boundary: nothing ever exits, so the fallback deadline is the only thing that can end the wait.
@@ -67,19 +74,21 @@ func test_poll_returns_after_the_fallback_window_when_nothing_exits() -> void:
 	var child := Node2D.new()
 	_container.add_child(child)
 
-	var start_ms := Time.get_ticks_msec()
-	await _director._wait_for_child_exit_or_timeout(_container, 0.4)
-	var elapsed_ms := Time.get_ticks_msec() - start_ms
+	var start_frame := Engine.get_physics_frames()
+	var waited: float = await _director._wait_for_child_exit_or_timeout(_container, 0.4)
+	var elapsed_frames := Engine.get_physics_frames() - start_frame
 
-	assert_between(elapsed_ms, 350, 2000,
-		"an unfired poll must burn its whole 0.4 s window and then return — took %d ms"
-			% elapsed_ms)
+	assert_almost_eq(waited, 0.4, 1e-6,
+		"an unfired poll must burn its whole 0.4 s window of physics time and then return — waited %.4f s" % waited)
+	assert_between(elapsed_frames, 24, 26,
+		"0.4 s is 24 physics ticks at 60 Hz — took %d physics frames" % elapsed_frames)
 	assert_eq(_container.get_child_count(), 1, "the helper must not touch the container")
+	await get_tree().physics_frame  # let the resuming tick finish before GUT frees the director (see the header)
 
 
 # ── 3. The leak ───────────────────────────────────────────────────────────────
 
-## The regression test for the abandoned `SceneTreeTimer`. Each poll returns on the frame after it
+## The regression test for the abandoned `SceneTreeTimer`. Each poll returns on the tick after it
 ## starts, so a fallback window of 30 s means anything the helper left behind is still live when
 ## the count is read.
 func test_early_returning_polls_leave_nothing_ticking() -> void:
@@ -90,11 +99,13 @@ func test_early_returning_polls_leave_nothing_ticking() -> void:
 		var child := Node2D.new()
 		_container.add_child(child)
 		## Fire and forget: the coroutine runs to its first await, then resumes and returns on the
-		## next frame because the child has already gone.
+		## next physics tick because the child has already gone.
 		_director.call("_wait_for_child_exit_or_timeout", _container, 30.0)
 		child.free()
 
-	await get_tree().process_frame
+	## Physics ticks (the polls resume on them), then an idle frame so anything queued is flushed.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 	await get_tree().process_frame
 	var leaked := Performance.get_monitor(Performance.OBJECT_COUNT) - before
 
@@ -170,17 +181,17 @@ func test_a_wait_that_already_ended_is_unaffected_by_a_later_free() -> void:
 	var child := Node2D.new()
 	_container.add_child(child)
 
-	var start_ms := Time.get_ticks_msec()
+	var start_frame := Engine.get_physics_frames()
 	child.queue_free()
 	await _director._wait_for_child_exit_or_timeout(_container, 30.0)
-	var elapsed_ms := Time.get_ticks_msec() - start_ms
+	var elapsed_frames := Engine.get_physics_frames() - start_frame
 
-	assert_lt(elapsed_ms, 1000,
-		"child_exiting_tree must still end the wait immediately after the cancel seam was added — took %d ms"
-			% elapsed_ms)
+	assert_lt(elapsed_frames, 60,
+		"child_exiting_tree must still end the wait immediately after the cancel seam was added — took %d physics frames"
+			% elapsed_frames)
 
 	## Let the frame that just resumed the wait above finish unwinding before freeing the director.
-	## The resume happened inside _wait_tick's own emit() (level_director.gd:52), so calling
+	## The resume happened inside _wait_tick's own emit() (level_director.gd `_on_physics_frame()`), so calling
 	## free() before that call returns would hit Godot's "Attempted to free a locked object" —
 	## true of any object mid-emission, not something this fix introduces, but easy to trip over
 	## in a test that awaits a director call and then immediately frees the director.

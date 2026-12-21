@@ -78,6 +78,12 @@ Detail and APIs: [global.md](modules/global.md).
 ## Conventions
 
 - **Engine:** Godot 4.6, Forward+ renderer. Viewport 1280×720; window override 1920×1080.
+- **Assault level time runs on physics ticks (Phase 15 t5).** `WaveManager.advance()` from `_physics_process` with delayed spawns as a
+  pending list kept across `load_section()` (`pending_count()`), `LevelDirector` durations and waits on `physics_frame` / physics delta
+  (the ENEMIES_CLEARED wait also waits for `pending_count() == 0`), `Level1Director`'s schedule on physics (skipped while paused), level
+  lasers on `LaserRay.physics_clock`; one clock rule (`x <= 1e-6`). No `_process`, `SceneTreeTimer` or `create_timer` decides anything in
+  a level. Every wave spawn gets a stable seed (`WaveManager.level_seed`, `spawn_seed()` / `member_seed()` / `stamp_seed()`), and
+  `WaveManager.spawn_position()` reads the camera pan without shake. [assault.md](modules/assault.md) → *The level clock*.
 - **Composition over inheritance:** entities are assembled from `global/components/`
   (Health, Hurtbox/Hitbox, Shield, Overheat, DamageReaction, effects). See the
   **integration recipes** in [global.md](modules/global.md) for how to wire them.
@@ -461,7 +467,9 @@ Detail and APIs: [global.md](modules/global.md).
      is its only clock** — no `Timer`, `create_timer` or `_process` (`self_tick` exists for scene-placed props only). Emitter beams
      point along the node's **local +X**; the owner rotates the beam's parent, never the beam. `LaserRay` is
      not part of the family (the Space Fortress's spokes are `EnemyBeam`s). The old `LaserRay` has one opt-in, `registers_hazard` (Ph8 t17; level 1's columns and
-     `LaserWallWave` set it): a `&"laser_wall"` segment from `start()` to the end of active, so enemies steer round a column it kills them in.
+     `LaserWallWave` set it): a `&"laser_wall"` segment from `start()` to the end of active, so enemies steer round a column. Since Phase 15 t5
+     those level lasers also set `physics_clock` (every phase on the ray's physics tick; `LaserRay.lethal_window()`) and `hit_mask_override` 128:
+     **level lasers hit only the player** (owner choice 10).
   2. **Tuning lives in the beam scenes** (`beam.tscn`, `sweep_beam.tscn`, `lance.tscn`, `twin_beam.tscn`; the Pulse Ring below),
      read through `EnemyBeamScenes.export_of()` — the Ph5/Ph7 rule, so a beam is identical whoever fires it and gates never type
      a number.

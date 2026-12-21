@@ -55,7 +55,7 @@ func _load_section(waves: Array) -> void:
 func test_formation_expands_into_one_board_shared_by_every_slot() -> void:
 	var entry := WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH).formation(_builder.cluster_formation(4))
 	_load_section([_builder.wave(0.0, [entry])])
-	_wm._process(0.0)
+	_wm.advance(0.0)
 
 	assert_eq(_container.get_child_count(), 4)
 	var boards: Array = []
@@ -70,7 +70,7 @@ func test_loose_entries_sharing_a_squad_id_form_one_board() -> void:
 	var a := WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH).squad(&"pair")
 	var b := WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH).squad(&"pair")
 	_load_section([_builder.wave(0.0, [a, b])])
-	_wm._process(0.0)
+	_wm.advance(0.0)
 
 	var ships := _container.get_children()
 	assert_eq(ships.size(), 2)
@@ -82,7 +82,7 @@ func test_loose_entries_with_no_id_each_get_a_squad_of_one() -> void:
 	var a := WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH)
 	var b := WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH)
 	_load_section([_builder.wave(0.0, [a, b])])
-	_wm._process(0.0)
+	_wm.advance(0.0)
 
 	var ships := _container.get_children()
 	assert_eq(ships.size(), 2)
@@ -97,8 +97,8 @@ func test_same_id_in_two_different_waves_makes_two_boards() -> void:
 	var w0 := _builder.wave(0.0, [WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH).squad(&"alpha")])
 	var w1 := _builder.wave(1.0, [WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH).squad(&"alpha")])
 	_load_section([w0, w1])
-	_wm._process(0.0)  # triggers w0 (trigger_time 0.0)
-	_wm._process(1.0)  # elapsed now 1.0 -> triggers w1
+	_wm.advance(0.0)  # triggers w0 (trigger_time 0.0)
+	_wm.advance(1.0)  # elapsed now 1.0 -> triggers w1
 
 	var ships := _container.get_children()
 	assert_eq(ships.size(), 2)
@@ -110,7 +110,7 @@ func test_same_id_in_two_different_waves_makes_two_boards() -> void:
 
 func test_entity_without_a_squad_property_spawns_without_error() -> void:
 	_wm.register_wave(0.0, [{"ship": {"scene": _blank_ship_scene()}, "offset": Vector2.ZERO}])
-	_wm._process(0.0)
+	_wm.advance(0.0)
 
 	assert_eq(_container.get_child_count(), 1, "an entity with no squad property must still spawn")
 
@@ -118,7 +118,7 @@ func test_entity_without_a_squad_property_spawns_without_error() -> void:
 func test_spawn_dicts_never_hold_a_board_only_strings() -> void:
 	var entry := WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH).squad(&"only-strings")
 	_load_section([_builder.wave(0.0, [entry])])
-	_wm._process(0.0)
+	_wm.advance(0.0)
 
 	assert_eq(_container.get_child_count(), 1)
 	for wave: Dictionary in _wm._waves:
@@ -133,7 +133,7 @@ func test_spawn_dicts_never_hold_a_board_only_strings() -> void:
 func test_board_is_released_once_every_member_of_its_squad_is_freed() -> void:
 	var entry := WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH).squad(&"doomed")
 	_load_section([_builder.wave(0.0, [entry])])
-	_wm._process(0.0)
+	_wm.advance(0.0)
 
 	var ship: Node2D = _container.get_child(0)
 	var key := "0:doomed"
@@ -153,7 +153,7 @@ func test_board_is_released_once_every_member_of_its_squad_is_freed() -> void:
 func test_a_late_arrival_whose_squad_already_died_gets_a_fresh_board() -> void:
 	var entry := WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH).squad(&"relay")
 	_load_section([_builder.wave(0.0, [entry])])
-	_wm._process(0.0)
+	_wm.advance(0.0)
 
 	var first: Node2D = _container.get_child(0)
 	# A weak reference only — anything holding a strong one (a local var included) would keep the

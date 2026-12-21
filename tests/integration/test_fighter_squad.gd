@@ -73,7 +73,7 @@ func _spawn(w: Dictionary, formations: Array, at: Vector2, configure: Callable =
 		entries.append(b.fighter().at(at.x, at.y).formation(formation))
 	var waves: Array[WaveResource] = [b.wave(0.0, entries)]
 	(w.wm as WaveManager).load_section(waves)
-	(w.wm as WaveManager)._process(0.0)
+	(w.wm as WaveManager).advance(0.0)
 	var out: Array[Fighter] = []
 	for c in (w.h.root as Node).get_children():
 		if c is Fighter:

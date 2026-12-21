@@ -132,7 +132,7 @@ static func laser_column_schedule() -> Dictionary:
 	}
 
 
-## The per-section event lists `_process` drains: bonus drones and skill challenges, then one
+## The per-section event lists `_physics_process` drains: bonus drones and skill challenges, then one
 ## `_spawn_laser_columns` event per row of `laser_column_schedule()`. Pure (touches no tree), so a director built
 ## off-tree can be asked for it.
 func _build_schedules() -> Dictionary:
@@ -158,7 +158,12 @@ func _build_schedules() -> Dictionary:
 	return out
 
 
-func _process(delta: float) -> void:
+## Level time runs on physics ticks (Phase 15 t5, epic plan §2.6), like the `WaveManager`'s, so a column lights on the same
+## tick against the waves at any frame rate. The director is `PROCESS_MODE_ALWAYS` (kept for whatever needs it), so it skips
+## a paused tree itself: without that a pause would shift every column against the paused `WaveManager`.
+func _physics_process(delta: float) -> void:
+	if get_tree().paused:
+		return
 	if _current_section_name == &"":
 		return
 	var pending: Array = _section_schedules.get(_current_section_name, [])
@@ -169,7 +174,7 @@ func _process(delta: float) -> void:
 	var i: int = 0
 	while i < pending.size():
 		var event: Dictionary = pending[i]
-		if _section_elapsed >= event["time"]:
+		if float(event["time"]) - _section_elapsed <= 1e-6:  # the level clock's rule (x <= 1e-6), like the WaveManager's
 			(event["callable"] as Callable).call()
 			pending.remove_at(i)
 		else:
@@ -198,15 +203,15 @@ func _spawn_bonus_drone(camera_offset: Vector2, angle: float) -> void:
 	var container: Node2D = wave_manager.enemy_container
 	if not container:
 		return
-	var cam := get_viewport().get_camera_2d()
-	if not cam:
+	if not AssaultFrame.has_camera(get_tree()):
 		return
 
 	var scene: PackedScene = preload("res://assault/scenes/enemies/bonus_drone/bonus_drone.tscn")
 	var entity: Node = scene.instantiate()
 	# cam.global_position is pinned at the level origin forever (arena_camera.gd:5-12); all panning
-	# happens through cam.offset, so a spawn meant to land off the visible edge has to add both.
-	(entity as Node2D).global_position = cam.global_position + cam.offset + camera_offset
+	# happens through the camera's offset, so a spawn meant to land off the visible edge has to add both.
+	# `camera_offset` is in world pixels; WaveManager.spawn_position() takes design units and reads the pan without shake.
+	(entity as Node2D).global_position = WaveManager.spawn_position(get_tree(), camera_offset / ArenaCamera.WORLD_SCALE)
 	container.add_child(entity)
 
 	# Attach the same EnemyPathMover the wave manager would, so the drone
@@ -234,7 +239,9 @@ func _spawn_bonus_drone(camera_offset: Vector2, angle: float) -> void:
 ## global_position pinned at (640, 360), so fixed world coordinates map straight
 ## to screen columns. Origin y = -380 (top of the play area) makes each beam
 ## extend down through the full screen height. Each beam telegraphs for `warn`
-## seconds (small red line) before charging up, then auto-dissolves after `active`.
+## seconds (small red line) before charging up, then auto-dissolves after `active`. Every phase runs on the ray's physics
+## clock, and a column hits only the player (owner choice 10, Phase 15 t5): a route ship cannot dodge, so level lasers are
+## the player's hazard alone.
 func _spawn_laser_columns(columns: Array, warn: float = COLUMN_WARN_SECONDS, active: float = COLUMN_ACTIVE_SECONDS) -> void:
 	var level: Node = get_parent()
 	if level == null:
@@ -245,6 +252,8 @@ func _spawn_laser_columns(columns: Array, warn: float = COLUMN_WARN_SECONDS, act
 		laser.warn_duration   = warn
 		laser.active_duration = active
 		laser.registers_hazard = true
+		laser.physics_clock    = true
+		laser.hit_mask_override = CollisionLayers.PLAYER_HURTBOX
 		level.add_child(laser)
 		laser.global_position = Vector2(float(col), -380.0)
 		laser.start()
@@ -298,9 +307,9 @@ func _build_sections() -> Array[LevelSection]:
 ##
 ## Three details are load-bearing and must not be "tidied":
 ##
-##  - No .delay(). _trigger_wave does not await _spawn_with_delay (wave_manager.gd:115-125 vs
-##    :151-155), and waves_complete fires as soon as the last wave TRIGGERS (:52-56). With a
-##    non-zero delay the director would see an empty container and advance instantly.
+##  - No .delay(). waves_complete fires as soon as the last wave TRIGGERS. Since Phase 15 t5 the
+##    ENEMIES_CLEARED wait also waits for WaveManager.pending_count() == 0, so a delay no longer lets
+##    the director advance past an empty container, but the boss must still be there from the start.
 ##  - No .move(). WaveManager attaches an EnemyPathMover only for a real MovementResource
 ##    (wave_manager.gd:194); without one the station is stationary and nothing but death removes
 ##    it. An exit mode would free the boss mid-fight.

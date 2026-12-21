@@ -112,13 +112,20 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
 
 - **`WaveManager`** is a time-driven spawner. Each wave has a `trigger` time (relative to
   section start) and a list of spawn descriptors. `load_section()` resets the clock and
-  loads a new section's waves; `_process()` fires each wave when `_time_elapsed` reaches
-  its trigger. On spawn it instantiates the ship scene at an offset (scaled by
-  `ArenaCamera.WORLD_SCALE`) from the camera's **current view** — `cam.global_position +
-  cam.offset`, not just `global_position`, since `ArenaCamera` pans entirely through
-  `offset` while pinning `global_position` at the level origin — so a spawn meant to land
-  off the visible edge stays off the visible edge regardless of how far the player has
-  panned. Emits `enemy_spawned(enemy, wave_index)` for `ScoreTracker`, and — when the
+  loads a new section's waves; `advance(delta)`, called from `_physics_process` (Phase 15 t5,
+  see *The level clock* below), fires each wave on the tick its trigger is reached. On spawn it
+  instantiates the ship scene at `WaveManager.spawn_position(tree, offset)` (static): the offset
+  scaled by `ArenaCamera.WORLD_SCALE` from the camera's **current view**, shake excluded —
+  `cam.global_position + ArenaCamera.follow_offset()` (a plain `Camera2D`'s `offset` in tests),
+  not just `global_position`, since `ArenaCamera` pans entirely through `offset` while pinning
+  `global_position` at the level origin — so a spawn meant to land off the visible edge stays off
+  the visible edge regardless of how far the player has panned (`world_anchored_x` drops the x
+  pan). Before `add_child()` (and before any `on_spawned` props) it stamps the spawn's seed:
+  `WaveManager.spawn_seed(level_seed, section, wave, entry, slot)` (`hash(...) & 0x7FFFFFFF`, never
+  0; `level_seed` export, default `0x5EED15`) on a `Brain` child that has an `rng_seed` and on the
+  node itself if it has one (`stamp_seed()`); a node that spawns brained members forwards
+  `WaveManager.member_seed(its seed, member index)` (`TurretGroup.rng_seed` does since t5; 0 =
+  writes nothing, the Open Space / hub behaviour). Emits `enemy_spawned(enemy, wave_index)` for `ScoreTracker`, and — when the
   descriptor carries a `MovementResource` — attaches an `EnemyPathMover`. It also expands
   `FormationResource`s into per-slot spawns.
 - **`WaveBuilder`** is a fluent authoring DSL (`b.fighter().at(x,y).move(b.straight(...))
@@ -193,6 +200,30 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   survived two cycles, since nothing in the gate renders a scene. Recovery for art that is already
   correct in angle and palette is `./scripts/strip-sprite-bg.sh` (border flood fill) rather than a
   regeneration.
+
+### The level clock (Phase 15 t5)
+
+Level time advances **only on physics ticks**, so the same level spawns every ship, lights every laser and ends every section
+on the same tick at any frame rate (task plan `docs/plans/cmxw5vw3h002bpk2xtgdc2ddr/3-plan.md`, epic plan §2.6). One rule
+everywhere: a clock edge is reached when what is left is `<= 1e-6` (wave triggers, DURATION ends, the director schedule,
+delayed spawns, waits, the ray).
+- **`WaveManager.advance(delta)`** from `_physics_process` (no `_process`: an idle frame advances nothing). A `.delay()` or a
+  formation slot's stagger is a **pending list** (`{ time_left, spawn }`, counted down first each tick, due ones spawn in
+  trigger order), not a `SceneTreeTimer`; its wait is the delay less the trigger tick's overshoot, so it lands on the first
+  tick at which section time reaches trigger + delay. **`load_section()` keeps the pending list**, so a spawn pending across a
+  section boundary still appears on its tick; `pending_count()` reports it. Physics processing stays on after the last wave.
+- **`LevelDirector`**: DURATION sections advance from `_physics_process`; every wait (`_wait_for_child_exit_or_timeout()`,
+  `_wait_seconds()`, the ENEMIES_CLEARED timeout) counts summed physics delta and is driven by `_wait_tick`, which is emitted
+  from a handler on **`get_tree().physics_frame`** (only while the director `can_process()`; the `_cancelled` / `_exit_tree()`
+  seam is unchanged) — a tree signal, not the director's own `_physics_process`, which `_advance()` switches off for
+  WAVES_COMPLETE / ENEMIES_CLEARED sections. **The ENEMIES_CLEARED wait also waits for `pending_count() == 0`**, so a delayed
+  spawn still pending while the container is momentarily empty no longer ends the section early; on the timeout the container is
+  freed and the pending list is kept (a still-pending spawn appears on its tick, in the next section).
+- **`Level1Director`** drains its column / bonus-drone / skill-challenge schedule from `_physics_process` and returns early while
+  `get_tree().paused` (it stays `PROCESS_MODE_ALWAYS`). After a DURATION boundary its clock runs one tick ahead of the
+  `WaveManager`'s (deterministic; t20b moves those events into the layout).
+- **`LaserRay.physics_clock`** (see Hazards): level lasers count every phase on physics; **level lasers hit only the player**.
+- Gate: `tests/integration/test_level_clock.gd`.
 
 ### Enemy routes — the drawn-path data and its math (Phase 15 t2)
 
@@ -684,7 +715,12 @@ etc.). For per-hazard detail, see the source folders under `assault/scenes/hazar
 
 `LaserRay` is also used **outside** the wave path, as a component: the race gauntlet instances it
 with `race_hazard`/`loop`, and the retired space station's laser phase spawned it per volley. Its
-`hit_mask_override` export exists for that second case (no shipped emitter sets it today) — see
+`hit_mask_override` export was added for that second case; since Phase 15 t5 level 1's columns and all 12 rays of
+`laser_wall.tscn` set it to 128 (player hurtbox): **level lasers hit only the player** (owner choice 10; a route ship cannot
+dodge). They also set **`physics_clock`**: every phase (the warning, INIT and INCREASE with lengths read from the
+`SpriteFrames`, the active span, DISSOLVE, the loop's OFF) is counted on the ray's own physics tick, a ray started on a tick
+counts from the next one, and the re-hit timer runs on physics; static `LaserRay.lethal_window(warn, active)` gives the lethal
+span from `start()` without instantiating anything. The race keeps the defaults (timers, full mask) — see
 [`laser_ray/HAZARD.md`](../../../assault/scenes/hazards/laser_ray/HAZARD.md).
 
 **Gravity Well (Phase 6 t6).** `assault/scenes/hazards/gravity_well/gravity_well.tscn` — a `GravityWell` (`class_name`, extends
@@ -804,18 +840,15 @@ remove it, and `_wait_enemies_cleared()` polls that same container, so a leftove
 next `ENEMIES_CLEARED` section forever. Each freed child takes `ScoreTracker`'s escape path, so
 timing out costs one combo penalty (x0.75) per leftover.
 
-**How the wait actually polls.** `_wait_enemies_cleared()` loops on the container's child count and
-re-checks its deadline only *between* polls, so the effective granularity is
-`_wait_for_child_exit_or_timeout(container, 1.0)` — a 0.3 s timeout really expires at ~1.0 s, plus
-a 0.2 s settle in `_wait_seconds()` before `_advance()`. Budget any test off the poll, not the
-nominal timeout. Both helpers measure their deadline with `Time.get_ticks_msec()` and create **no**
-`SceneTreeTimer`: the old implementation raced a `create_timer(poll_seconds)` against
+**How the wait actually polls.** `_wait_enemies_cleared()` loops on the container's child count (and, since Phase 15 t5,
+`WaveManager.pending_count()`), each poll bounded by what is left of the timeout, so the timeout is tick-exact in physics time
+(a 0.3 s timeout expires on the tick 0.3 s is used up), plus a 0.2 s settle in `_wait_seconds()` before `_advance()`. Both
+helpers count summed physics delta (they used `Time.get_ticks_msec()` until t5) and create **no** `SceneTreeTimer`: the old implementation raced a `create_timer(poll_seconds)` against
 `child_exiting_tree`, so every early return — which is the normal case, since a dying enemy ends
 the poll on the next frame — abandoned a timer that kept ticking for the rest of the window and
-leaked if anything tore the tree down first. Wall-clock also matches the outer
-`enemies_cleared_timeout` deadline, which was always ticks-based, so the two no longer disagree
-while `Engine.time_scale` is off 1.0 (`trajectory_calc_module.gd:34`). Pinned by
-`tests/integration/test_level_director_polling.gd`.
+leaked if anything tore the tree down first. Physics time is the level clock, so the waits agree
+with the `WaveManager` at any `Engine.time_scale`. Pinned by
+`tests/integration/test_level_director_polling.gd` and `test_level_clock.gd`.
 
 ### Race sub-mode
 

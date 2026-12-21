@@ -93,7 +93,7 @@ func _rig(formations: Array, comms: bool, ats: Array = [], seeds: Array = [], co
 		entries.append(b.fighter().at(at.x, at.y).formation(formations[i]))
 	var waves: Array[WaveResource] = [b.wave(0.0, entries)]
 	wm.load_section(waves)
-	wm._process(0.0)
+	wm.advance(0.0)
 	var out: Array = []
 	for c in h.root.get_children():
 		if c is Fighter:

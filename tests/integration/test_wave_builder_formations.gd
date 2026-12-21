@@ -72,11 +72,11 @@ func test_w_formation_defaults_match_the_spec_values() -> void:
 
 func test_w_formation_expands_into_one_board_shared_by_every_slot() -> void:
 	# stagger 0.0: a nonzero stagger makes every non-centre slot spawn through an awaited
-	# `SceneTreeTimer` (wave_manager.gd's `_spawn_with_delay`), which a single `_process()` call
+	# `SceneTreeTimer` (wave_manager.gd's `_spawn_with_delay`), which a single `advance()` call
 	# below cannot observe and which the leak trap in tests/README.md warns against anyway.
 	var entry := WaveBuilder.SpawnConfig.new(SQUAD_FIXTURE_PATH).formation(_builder.w_formation(5, 60.0, 40.0, 0.0))
 	_load_section([_builder.wave(0.0, [entry])])
-	_wm._process(0.0)
+	_wm.advance(0.0)
 
 	assert_eq(_container.get_child_count(), 5)
 	var boards: Array = []

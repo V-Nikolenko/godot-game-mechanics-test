@@ -944,6 +944,8 @@ Required: F ≥ 13 s and F ≥ B + 13.5 − 237 = 10.97 s: both met (the plan ex
 
 **Phase 15 t4 (route cues and `RouteActions`, 2026-12-21).** Before = t3's recorded after (189.74 / 190.16 s, 3823 tests; only code for this task landed since); after 190.395 s (`/agent/verify.sh`) / 189.9 s (`scripts/check-test-leaks.sh`), mean 190.15 s, 3856 tests. Δ ≈ +0.2 s on the mean (+0.65 s on the single higher run, inside the ±1 s run noise) against the 0.4 s allotment. New `tests/integration/test_route_cues.gd`, 27 tests in 0.43 s alone: all hand-ticked at 1/64, no await. `check-test-leaks.sh` clean.
 
+**Phase 15 t5 (the deterministic level clock, 2026-12-21).** Interleaved B, A pairs (GUT `Time`; B on a clean `git archive HEAD` copy under `/tmp`): B 189.578 / 189.827 / 190.142 s (`scripts/gate-time.sh` ×2, plain GUT with junit), mean 189.85 s, 3856 tests; A 191.029 (`/agent/verify.sh`) / 191.107 (`scripts/check-test-leaks.sh`) / 191.214 (`/agent/verify.sh`, final tree) / 191.294 s (plain GUT with junit), mean 191.16 s, 3877 tests. Δ ≈ +1.31 s on the means against the 0.9 s allotment (× 1.5 = 1.35 s): inside the hard limit, over the allotment. The junit pair (B3 / A4) attributes it: `tests/integration/test_level_clock.gd` +0.91 s of testcase time, every other file within ±0.1 s (noise), so the rest of the mean Δ is run-to-run noise plus the new script's load. The file's real-physics rows are the cost: the `physics_clock` ray at 4× and 16× (0.23 s; the acceptance criteria name both speeds), the two ENEMIES_CLEARED rows at 16× with the criteria's 2.0 s pending spawn (≈ 0.3 s; the timeout row was trimmed from 2.5 to 2.1 s), the ENEMIES_CLEARED → DURATION boundary at 4× and 16× (0.13 s), the level-laser row at 16× (0.06 s). `check-test-leaks.sh` clean; gate output 474 KB.
+
 **Phase 5 helpers.** `tests/helpers/rocket_launcher_fixture.gd` (a launcher with pools for every rocket kind),
 `tests/helpers/level1_slice_replay.gd` (replays one window of a level-1 section through a real `WaveManager`, stops on a condition
 and waits until every spawn of a triggered wave has arrived before freeing the world; see *The third half* below), `tests/helpers/fixture_enemy_unrepairable.gd` (`can_be_repaired()` false),
@@ -1091,6 +1093,13 @@ Space Fortress killed in the middle, asserting it reaches `level_complete`, that
 does not advance while the wreck is present, and that the run finishes well inside the timeouts.
 
 ### The leak trap has a second half — zero `stagger_delay`, not just `spawn_delay`
+
+> **Since Phase 15 t5 delayed spawns are no longer timers.** `WaveManager` keeps a `.delay()` / formation stagger in a pending
+> list counted down on physics ticks (`advance()`, `pending_count()`), so a freed `WaveManager` strands nothing and this trap
+> (and "the third half" below) cannot leak any more. They are kept as history; the zeroing in `test_level_1_sequence.gd`
+> still keeps that run short. The LevelDirector waits ride `physics_frame` now: a test that awaits one resumes inside the
+> director's own `_wait_tick` emission, so let that tick finish (`await get_tree().physics_frame`) before the director is
+> freed, or Godot reports "Attempted to free a locked object" (a `SCRIPT ERROR`, fatal in the gate).
 
 `test_level_1_sequence.gd` compresses the real Level 1 sections to run in seconds. Zeroing every
 `WaveResource.trigger_time` and `SpawnEntryResource.spawn_delay` is **not enough**:
