@@ -5625,21 +5625,75 @@ replayable**; dynamic AI stays an Open Space feature.
 
 ## Phase 16 - Enemy rework, phase 16: behaviour-driven difficulty tiers (2026-12-22)
 
-Plan: `docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md` (tasks t1-t13 in `tasks.json`). Research: `1-context.md`, `2-research.md` there. Nothing here was play-tested; every number is judgement.
+Plan: `docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md` revision 2 (tasks t1-t9, t10a, t10b, t11-t13 in `tasks.json`), revised after
+plan review round 1 (`4-review.md`, 15 findings, all answered in the plan's §9). Research: `1-context.md`, `2-research.md` there.
+Nothing here was play-tested; every number is judgement.
 
 **Architecture and names (later phases build on these).**
 - The word is **difficulty**, never bare *tier* (`EncounterTether.idle_tier` and the sniper's firing-point tiers own that word).
-- `EnemyDifficulty` (`global/enemy_ai/enemy_difficulty.gd`, `@tool`, static only): `enum Level { EASY, NORMAL, HARD, VERY_HARD }` (append-only), `NAMES`, `MASK_ALL` 15 (bit `1 << level`), `current()` (override → `SettingsState` found through the scene-tree root, never by its autoload name → NORMAL), `set_override()` / `clear_override()` / `override_level()`, `FACTORS` (the one per-category factor table), `DIRECTOR` / `COMMS`, `apply(config, shipped, level)`, `apply_to_object(obj, level)`.
-- The chosen value is `SettingsState` key `difficulty` in section `gameplay` (`get_difficulty()`, `set_difficulty()`, `difficulty_changed(value: StringName)`); no new autoload. The player picks it in a third ESC → Settings row. No title screen.
-- **The GUT suite always runs at Normal**: `res://.gutconfig.json` names a pre-run hook that calls `EnemyDifficulty.set_override(NORMAL)`; every per-difficulty test restores NORMAL in `after_each`; `test_difficulty_suite_guard.gd` fails if the hook stops running. (Fallback if the gutconfig changes GUT defaults: a command-line check, logged here by t1.)
-- **Normal is identity, bit for bit**: the applier, the director and the compiler do nothing at NORMAL. Every existing gate stays a Normal characterisation, unedited.
-- **The seam**: once per enemy, at the first `BaseEnemy._enter_tree()` after `privatise()`, onto the private config, from the shipped values. Level = `BaseEnemy.difficulty_override` (≥ 0) → NORMAL when a child answers `has_method(&"finish_route")` (route ships; `base_enemy.gd` never names `RouteFollower`) → `EnemyDifficulty.current()`. `BaseEnemy.difficulty_level()` reports it. A field written before `add_child()` (private ≠ shipped) is left alone. `ShipConfig.privatise()` is unchanged (allies and the score config never take a difficulty). Mid-session changes apply to the next spawns only.
-- **The §30 profile groups are re-read as lever categories** (the 24 configs' `@export_group`s are family-specific since Phases 2-12 and are not renamed): each config / weapon script declares `const DIFFICULTY_LEVERS := { field: category }`, optional `DIFFICULTY_VALUES := { field: [easy, normal, hard, very_hard] }` (absolute; written only when the shipped value equals the Normal entry, so a variant `.tres` like the Hacker Disruptor keeps its own value), `DIFFICULTY_FLOORS`, `DIFFICULTY_CEILINGS`. Consts, so config flatness and `duplicate()` are untouched; maps merge down the script chain. Categories: `decision`, `telegraph`, `cooldown`, `coordination`, `lead`, `spread`, `guidance`, `accuracy`. Global floors: telegraph 0.25 s, decision 0.1 s, never below the shipped value.
-- **Never tagged** (a sweep enforces it): HP of every kind (hull, parts, plates, shields, repair), damage, speeds, radii, ranges, `lock_seconds`, `engage_seconds`, `route_*`, lifetimes, scoring, `threat_cost`, hazard / wreck fields, gaps inside a burst. "HP identical across difficulties" is gated on built entities, not only configs.
-- **Weapon scenes**: `EnemyRocket` (turn rate, guidance time, lead max; never `warning_time`) and `TurretMount` (+ subclasses: cooldown, charge, lead blend) are tuned by their launcher with `apply_to_object(obj, host.difficulty_level())` — rockets between acquire and `launch()`, mounts in `TurretMountBuilder.build()` before pool sizing and before host writes. Beams, rings, mines, laser walls and hazards are **not** tuned this phase.
-- **Bosses**: `max_concurrent_attacks` / `critical_max_concurrent_attacks` take absolute values [1, 2, 3, 3] / [2, 3, 4, 4]; the §25 ladder structure is never tuned.
-- **Very Hard branches**: sniper `decoy_telegraph`, more varied relocation (`min_bearing_change`, `random_candidates`, `seed_jitter`, shorter caps), Razor `fake_chance` / `reverse_chance`, base Hacker `pulse_lock_seconds` 1.0. A branch draws from `brain.rng` only while on.
-- **Open Space**: `EncounterDirector.difficulty()` / `effective_budget()` scale the **one** `difficulty_budget` (export stays 30 = Normal) and `reinforcement_allowance`, the dynamic interval (after the draw; same draw count) and the first dynamic time; `SquadComms.react_cooldown` / `claim_slots` per new encounter (`REACT_COOLDOWN` stays the Normal default; readers use the channel's value). **Deviation from Phase 13's hand-over**: lifecycle numbers (search, grace, leashes, radii) and the director's caps are not scaled by difficulty.
-- **Assault**: route ships stay Normal; difficulty is layout content: `difficulty_mask` (`@export_flags`, default 15) on `LayoutSpawn`, `RouteCueMarker`, `LayoutEvent`; `LayoutCompiler.compile/events/compile_spawn(..., difficulty := NORMAL)`; `SpawnEntryResource.seed_index` (from the unfiltered compile) keeps seeds put when a spawn is masked; `LayoutLint.check(layout, difficulty)` + rule **L14 `difficulty_mask`**; the lint sweep runs every layout at all four difficulties with **one** `LayoutBudget`; `Level1Director` reads the level once at load. OWN entities in Assault (Fortress, turret-group members, jammers) take the global difficulty; Fortress Assault escorts (followers) stay Normal. Level 1 gets a few masked variants (listed here by t12).
+- `EnemyDifficulty` (`global/enemy_ai/enemy_difficulty.gd`, `@tool`, static only): `enum Level { EASY, NORMAL, HARD, VERY_HARD }`
+  (append-only), `NAMES`, `MASK_ALL` 15 (bit `1 << level`), `current()` (override → `SettingsState` found through the scene-tree root,
+  never by its autoload name → NORMAL), `set_override()` / `clear_override()` / `override_level()` (stored in `Engine` metadata
+  `&"enemy_difficulty_override"`, never a static var), `level_of()`, `bit()`, `FACTORS` (the one per-category factor table),
+  `DIRECTOR` / `COMMS`, `merged_maps(script)`, `apply(config, shipped, level)`, `apply_to_object(obj, level)`.
+- The chosen value is `SettingsState` key `difficulty` in section `gameplay` (`get_difficulty()`, `set_difficulty()`,
+  `difficulty_changed(value: StringName)`); no new autoload. The player picks it in a third ESC → Settings row (the panel re-reads the
+  store on open, no signal). No title screen.
+- **The GUT suite always runs at Normal**: `res://.gutconfig.json` names a pre-run hook calling `EnemyDifficulty.set_override(NORMAL)`;
+  every per-difficulty test restores NORMAL in `after_each`; `test_difficulty_suite_guard.gd` fails if the hook stops running (fallback
+  if the gutconfig changes GUT defaults: a command-line check, logged here by t1).
+- **Normal is identity, bit for bit**: the applier, pool resizes, the director and the compiler do nothing at NORMAL. Every existing gate
+  stays a Normal characterisation; the only planned edit to an existing test is the Settings panel's row count (2 → 3).
+- **The seam**: once per enemy, at the first `BaseEnemy._enter_tree()` after `privatise()`, onto the private config, from the shipped
+  values (captured whenever `config` still has a `resource_path`, so a `.tscn` that reassigns `config` is honoured). Level resolution
+  order: a child answering `has_method(&"finish_route")` → NORMAL (route ships are always Normal; `base_enemy.gd` never names
+  `RouteFollower`) → `BaseEnemy.difficulty_override` (≥ 0) → `EnemyDifficulty.current()`. `difficulty_level()` reports it. A field
+  written before `add_child()` (private ≠ shipped) is left alone. `ShipConfig.privatise()` is unchanged. Mid-session changes apply to the
+  next spawns only.
+- **Pools grow, never shrink**: `BaseEnemy._on_difficulty_applied(level)` (virtual, called right after the apply, only off-Normal, before
+  any child's `_ready()`) is where a family resizes scene `BulletPool`s sized from a tuned field, with the existing sizing helper on the
+  private config (Fighter, Gatling, Bomber, Missile Corvette). An empty `BulletPool.acquire()` returns null, so a missed resize makes a
+  harder difficulty fire less; t13's pool registry sweep gates it.
+- **The §30 profile groups are re-read as lever categories** (the 24 configs' `@export_group`s are not renamed): consts in the config /
+  weapon script — `DIFFICULTY_LEVERS { field: category }`, `DIFFICULTY_VALUES { field: [easy, normal, hard, very_hard] }` (absolute,
+  written only when the shipped value equals the Normal entry), `DIFFICULTY_FLOORS`, `DIFFICULTY_CEILINGS`. GDScript 4 rejects a
+  subclass const named like its parent's, so a subclass adds a **suffixed** const (`DIFFICULTY_LEVERS_BURST_CANNON`); `merged_maps()`
+  merges base → leaf, later wins. **Never a map on `ShipConfig`.** Categories: `decision`, `telegraph`, `cooldown`, `coordination`,
+  `lead`, `spread`, `guidance`, `accuracy`. `telegraph` only where longer is always safer for the player. Global floors: telegraph
+  0.25 s, decision 0.1 s, never below the shipped value.
+- **Never tagged** (a sweep enforces it; `String.match()` whole-name globs, a bare name is exact): HP of every kind (hull, parts, plates,
+  shields, repair), damage, speeds, radii, ranges, `lock_seconds`, `*engage_seconds`, `route_*`, lifetimes, `warning_time`, scoring,
+  `threat_cost`, hazard / wreck fields, **every mine and bomb timing and guidance** (`mine_*`, `gravity_bomb_*`, `pursuit_lead`,
+  `pursuit_turn_rate` — the Phase 7 mine warning rule is an upper bound), `stabilise_seconds`, live caps, gaps inside a burst. "HP
+  identical across difficulties" is gated on built entities.
+- **Weapon scenes**: `EnemyRocket` (turn rate, guidance time, lead max) and gun `TurretMount`s (cooldown, lead blend; `charge_seconds`
+  through suffixed consts on `BurstCannonMount` / `RocketBatteryMount` / `TorpedoTubeMount`) are tuned by their launcher with
+  `apply_to_object(obj, level)`, the level duck-typed from the host (else NORMAL) — rockets between acquire and launch, mounts in
+  `TurretMountBuilder.build()` before pool sizing and before host writes. `BeamTurretMount` / `SweepBeamMount` / `PulseRingMount` are
+  skipped by the builder. Beams, rings, mines, laser walls and hazards are not tuned.
+- **Bosses**: `max_concurrent_attacks` / `critical_max_concurrent_attacks` take [1, 2, 3, 3] / [2, 3, 4, 4]; the §25 ladder structure is
+  never tuned. **Exempt configs** (no map, reason in t13's list): Bonus Drone, Salvage Drone, Jamming Structure (hazard cycle),
+  Laser Emitter, Power Source, Shield Generator.
+- **Very Hard branches**: sniper `decoy_telegraph`, sooner relocation through `break_min` / `break_cap` (not `relocate_cap`, a travel
+  timeout), more varied angles (`min_bearing_change`, `random_candidates`, `seed_jitter`), Razor `fake_chance` / `reverse_chance`, base
+  Hacker `pulse_lock_seconds` 1.0. A branch draws from `brain.rng` only while on. Promoted brain consts (`LEAD_MIN/MAX`, `REACTION_LEAD`,
+  `SWARM_BOOST_LEAD`, `SETTLE_CAP`, …) stay as the Normal defaults of their new config fields.
+- **Open Space**: `EncounterDirector.difficulty()` / `effective_budget()` scale the **one** `difficulty_budget` (export stays 30 =
+  Normal) and `reinforcement_allowance`, the dynamic interval (after the draw; same draw count) and the first dynamic time;
+  `SquadComms.react_cooldown` / `claim_slots` per new encounter (`REACT_COOLDOWN` stays the Normal default). **Deviation from Phase 13's
+  hand-over**: lifecycle numbers (search, grace, leashes, radii) and the director's caps are not scaled by difficulty.
+- **Assault**: route ships stay Normal; difficulty is layout content: `difficulty_mask` (`@export_flags`, default 15) on `LayoutSpawn`,
+  `RouteCueMarker`, `LayoutEvent`; `LayoutCompiler.compile/events/compile_spawn(..., difficulty := NORMAL)` and
+  `route_from_path(path, relative_to, difficulty := NORMAL)` (boss bay routes compile at NORMAL; no masks there);
+  `SpawnEntryResource.seed_index` (from the unfiltered compile) keeps seeds put; `WaveManager.difficulty` (set once by the director at
+  level load) stamps `difficulty_override` on every spawn, `TurretGroup` forwards it to members, so a mission keeps the difficulty it
+  started with; `LayoutLint.check(layout, difficulty)` + rule **L14 `difficulty_mask`**; the lint sweep runs every layout at all four
+  difficulties with **one** `LayoutBudget`. Level 1 variants add difficulty-only spawns only as the last child of an existing wave, so
+  Normal seeds never move (pinned by a row); the variant list is logged here by t12.
 
-**Deferred.** General attack tokens and morale (Phase 14 H1 / F4) — Phase 17 / 20 candidates; beam / ring / mine / laser-wall / hazard / jammer-field difficulty and their fairness inequalities per difficulty — Phase 20; per-difficulty `LayoutBudget`s, masking whole waves, a Very Hard route-action decoy; the Phase 4 boosting-player mine-wall question (unchanged); adaptive difficulty and per-axis settings. Owner choices 1-8 in the plan's summary were taken at their defaults pending approval.
+**Deferred.** General attack tokens and morale (Phase 14 H1 / F4) — Phase 17 / 20 candidates; beam / ring / mine / bomb / laser-wall /
+hazard / jammer-field difficulty and their fairness inequalities per difficulty (incl. the per-drop mine warnings Bombers and Mine Layers
+write) — Phase 20; per-difficulty `LayoutBudget`s, masking whole waves, masks on boss bay routes, a Very Hard route-action decoy;
+forwarding the mission level to children OWN enemies launch later without routes (none in level 1); the Phase 4 boosting-player
+mine-wall question (unchanged); adaptive difficulty and per-axis settings. Owner choices 1-8 in the plan's summary were taken at their
+defaults pending approval.
