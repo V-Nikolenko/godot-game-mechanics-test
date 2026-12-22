@@ -29,8 +29,8 @@
 ## Attack gate (Assault): a TELEGRAPH starts only with `budget.remaining() >= attack_window() + ATTACK_GATE_MARGIN`
 ## (INF in Open Space), so a salvo it starts always ends inside its life.
 ##
-## Rails: `on_suspended()` switches the light and the tubes off. The rocket fallback is a clock on the
-## `MissileCorvette` root, because a rail stops this brain's ticks.
+## Routes: `on_suspended()` switches the light and the tubes off. A route corvette's brain is never ticked; it fires only
+## on a `salvo` cue (`MissileCorvetteRouteActions`, Phase 15 t14).
 ##
 ## Requests only (single-writer gate): the writes on the mover are `arrive`, `orbit`, `request_velocity`,
 ## `face_toward`, `max_speed` and `release_constraint()` on DISENGAGE.
@@ -189,10 +189,10 @@ func enter_phase(p: Phase) -> void:
 	phase_changed.emit(p)
 
 
-## `BaseEnemy.suspend_ai()`: a rail took the enemy over. The root's rail clock fires the fallback rocket.
+## `BaseEnemy.suspend_ai()`: a route took the enemy over. It fires only on a `salvo` cue (`MissileCorvetteRouteActions`).
 func on_suspended() -> void:
 	_burst.stop()
-	anchor_idle = null  # a rail owns the motion: no idle
+	anchor_idle = null  # a route owns the motion: no idle
 	_set_light(StateLight.State.OFF)
 	_set_glow(0.0)
 

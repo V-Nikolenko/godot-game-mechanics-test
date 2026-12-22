@@ -1,3 +1,4 @@
+@tool
 ## LineFormation — ships in a straight horizontal or vertical line, centered.
 class_name LineFormation
 extends FormationResource

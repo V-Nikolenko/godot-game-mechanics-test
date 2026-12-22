@@ -37,6 +37,9 @@ const GLOW_COLOR := Color(1.0, 0.45, 0.2, 0.85)
 
 ## Rockets not launched because a pool was exhausted.
 var rockets_refused: int = 0
+## A fixed kind for every rocket (`EnemyRocket.Kind.DUMB` / `PURSUIT`), with no draw from `rng`; -1 (default) = today's draw. A route action
+## sets it for its cue (Phase 15 t15: a route ship draws no random numbers) and puts -1 back.
+var kind_override: int = -1
 
 var _salvo := BurstClock.new()
 var _firing: bool = false
@@ -107,6 +110,8 @@ func _period() -> float:
 
 ## The kind of the next rocket: one draw from `rng` (PURSUIT with probability `pursuit_chance`, else DUMB). Public so a row can read the distribution.
 func pick_kind() -> EnemyRocket.Kind:
+	if kind_override >= 0:
+		return kind_override as EnemyRocket.Kind
 	return EnemyRocket.Kind.PURSUIT if rng.randf() < pursuit_chance else EnemyRocket.Kind.DUMB
 
 

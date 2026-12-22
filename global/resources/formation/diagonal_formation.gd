@@ -1,3 +1,4 @@
+@tool
 ## DiagonalFormation — ships placed diagonally, each offset by (step_x, step_y)
 ## from the previous. The anchor is the center ship.
 ##

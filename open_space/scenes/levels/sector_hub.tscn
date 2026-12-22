@@ -89,7 +89,7 @@ config = ExtResource("7_j0n3w")
 arc_offset = Vector2(-5, 4)
 arc_radius = 130.0
 
-[node name="EnemyContainer" type="Node2D" parent="." unique_id=1782392043]
+[node name="EnemyContainer" type="Node2D" parent="." unique_id=1782392043 groups=["projectile_container"]]
 
 [node name="HubDefenseSite" parent="EnemyContainer" instance=ExtResource("30_site")]
 position = Vector2(2520, 1040)

@@ -87,7 +87,7 @@
   with a `ProjectileLifetime` backstop of `open_space_mine_backstop` 240 s. Trigger, warning and blast numbers are the variant scene's (a pulse mine keeps its blast of 8).
   The eject is launched at `2d / (eject_time − one tick)` so the mine comes to rest on the point (within 4 px).
 - `MineLayer._ready()` joins group `enemies` (`BaseEnemy` does not; placed `ALL` mines look for that group).
-- **Rail fallback:** while an `EnemyPathMover` owns it, a PROXIMITY mine drops at the dispenser every `rail_mine_interval` 1.6 s (speed 0, Assault life).
+- **On a route (Phase 15 t14):** a route layer (`RouteFollower`) is suspended and lays only on a `lay` cue (`mine_layer_route_actions.gd`) through `MineLayer.drop_mine()`: `lay(variant PROXIMITY | CHAIN | PULSE | HOMING, count 0 = mines_per_pass 6, interval 0 = mine_step / lay_speed)`, mine k at cue + k × interval, resting on the dispenser where it was dropped (a HOMING mine then creeps as its scene says), with the Assault life. EMP / DRIFTING are refused. **Pool fallback:** `drop_mine()` takes a PROXIMITY mine when the variant's pool is dry (Pulse / Homing 5, Chain 6), so a default 6-mine `lay(PULSE)` gives 5 PULSE then 1 PROXIMITY, the same every run. The hatch eases open over `hatch_seconds` while it lays and closed after (snapped shut on cancel); light ARMED while it lays. The brain's live-mine cap is not applied. Nothing leaves with the hull outside the shake-free view. `ordnance_tail` 9.45 s (`EnemyMineScenes.tail_of()`, the worst variant: Assault life 9 + warning 0.25 + the longest chain delay 0.2). The old rail fallback (`_process` clock, `rail_mine_interval`) is deleted. Gate `tests/integration/test_route_actions_ordnance.gd`.
 
 ## Art, hatch and wake
 
@@ -107,7 +107,7 @@
 
 - **Level 1:** `b.mine_layer().at(-400, -160)` inside deep_space's existing 16.0 s wave (enters from the left) and `b.mine_layer().at(400, -160)` inside planet_approach's
   existing 47.0 s wave (from the right). AI spawns (no `.move()` / `.free_after()`), no new wave, so no other wave's effective trigger moved. Neither section is
-  `ENEMIES_CLEARED`. Pinned in `EXPECTED_PH7` (`test_level1_specialist_spawns.gd`): the layer counts as a specialist in the frozen 2.5× gate (deep_space peaks at **8** of
+  `ENEMIES_CLEARED`. Pinned in `EXPECTED_PH7` (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*): the layer counts as a specialist in the frozen 2.5× gate (deep_space peaks at **8** of
   12.5, planet_approach at **7** of 7.5), its life is `engage_seconds` + the ZIGZAG stall guard 5.67 s + a tick slack + the **measured** corridor exit **7.53 s** (the
   exit probe, 2166 starts, 0 capped, with the probe player stub out of group `player` and `tail_range` 0), and its mines add `assault_mine_life` 9 s to the spill-over row
   (nothing outlives the next `ENEMIES_CLEARED` section's last trigger: deep_space's last is gone 47.2 s into its section, planet_approach's 116.4 s). From both spawns
@@ -125,7 +125,7 @@ older lines), the live cap, Assault's one pass and its budget deferral, the tail
 `test_config_instance_isolation.gd` finds it by its directory sweep; `test_enemy_dual_mode.gd` has the APPROACH case (it closes on its run-in point).
 
 Spawn with `b.mine_layer().at(x, y)`. No Mine Layer (or anything else dropping persistent mines) goes in an `ENEMIES_CLEARED` section.
-Level 1 and the hub: `test_level1_specialist_spawns.gd` (`EXPECTED_PH7`), `test_engagement_deadline.gd` (no `ENEMIES_CLEARED` section holds a Mine Layer, with a boundary row),
+Level 1 and the hub: `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)* (`EXPECTED_PH7`), `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (no `ENEMIES_CLEARED` section holds a Mine Layer, with a boundary row),
 `test_sector_hub_patrol.gd` (patrol group, seed draw 15, clearance sweep including the field).
 
 ## Encounter lifecycle (Phase 13)
@@ -142,3 +142,8 @@ is dropped, so a boost posted in LAY never ends the next REPOSITION early. No ne
 ## Idle profile (Phase 14 t12, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12)
 
 The shipped `mine_layer_config.tres` sets **FIGURE_EIGHT**: a 1 : 2 lissajous of half-width `idle_radius` about `patrol_anchor`, capped at `max_speed`; it never lays while idle. `config.idle_profile` (an `IdleProfile.Kind`, default `RING` = the brain's own `mover.orbit(...)` line) is built lazily by `EnemyBrain.tick_idle_profile()` on the first IDLE tick (after every draw the brain makes at start, from its own `IdleProfile` rng, so the brain `rng` never moves), reset on IDLE entry and ticked only from `_tick_idle()`: NOTICING, combat and RETURNING never touch it. Open Space only (Assault has no IDLE). Reach is the ring's: within `idle_radius` + 30 px. Gate `tests/integration/test_idle_profile_families.gd` (kind from the shipped config, 60 s reach, the handover rows from two profile moments, the snapping negative control). Nothing in it was play-tested.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **lay**. `MineLayerRouteActions`; lays through `MineLayer.drop_mine()`.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

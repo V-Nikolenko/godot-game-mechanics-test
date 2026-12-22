@@ -45,6 +45,14 @@ extends ShipConfig
 @export var blast_radius: float = 48.0
 @export var blast_damage: int = 15
 
+@export_group("Route dash")
+## Assault route ship (Phase 15 t12, *judgement* values): the `dash` cue's telegraph (s), speed (px/s), flight time (s) and how many
+## seconds of the player's velocity the locked aim leads. 520 px/s for 1.6 s crosses the whole view.
+@export var route_dash_telegraph: float = 0.3
+@export var route_dash_speed: float = 520.0
+@export var route_dash_seconds: float = 1.6
+@export var route_dash_lead: float = 0.4
+
 @export_group("Exit")
 ## Assault only: seconds in the fight before the drone leaves by the nearest edge.
 @export var engage_seconds: float = 5.5

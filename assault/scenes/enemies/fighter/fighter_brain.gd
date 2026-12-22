@@ -62,8 +62,8 @@
 ## the nose (not the path) is held on the player. A `burst_telegraph` CHARGING light precedes every
 ## burst.
 ##
-## Rails (§2.8, X1): `on_suspended()` hands `AttackController` back to self-timed legacy fire.
-## `aim_mode` is read there and nowhere else: an AI fighter ignores it.
+## Route ships (Phase 15 t11): `on_suspended()` starts no fire. A route fighter acts only on a cue
+## (`FighterRouteActions`: `aimed_burst`, `forward_burst`); the rail fallback weapon is gone.
 ##
 ## Requests only (single-writer gate): the field writes on the mover are `max_speed` and
 ## `release_constraint()` on DISENGAGE.
@@ -92,8 +92,6 @@ const EXIT_OVERSHOOT := 64.0
 const HEADING_MIN_SPEED := 1.0
 ## Phase 9 t7: a jammer field is the faction's own ground: a cover point inside one is not "inside another hazard".
 const JAMMER_KIND := &"jammer"
-## Rail fire leaves from this far behind the hull's centre along local +y, as it always did (px).
-const RAIL_SPAWN_OFFSET := Vector2(0.0, 10.0)
 ## Open Space `h` follows the player's velocity above this speed, else its facing (px/s).
 const HEADING_REF_MIN_SPEED := 40.0
 ## EXTEND (epic §2.4.1).
@@ -165,9 +163,6 @@ const COVER_ARRIVE_PX := 10.0
 
 ## Set by `fighter.gd` before the first tick. A fresh default keeps a bare brain steppable.
 var config: FighterConfig = FighterConfig.new()
-## The rail fallback's aim mode, resolved once by `fighter.gd`: the spawn prop if set, else the
-## config default. "FORWARD" or "PLAYER".
-var rail_aim_mode: String = "PLAYER"
 ## The sibling `AttackController` past `attack` (`ForwardAttack`), or null.
 var forward_attack: AttackController
 ## Test seam: ≥ 0 makes every pass this `PassKind`, with its role-shaped lane, and no squad hold.
@@ -469,10 +464,10 @@ func enter_phase(p: Phase) -> void:
 	phase_changed.emit(p)
 
 
-## `BaseEnemy.suspend_ai()`: a rail took the enemy over. Self-timed fire from the same pool, from
-## config fields (`rail_*`), so the round-lifetime sweep reads the same numbers the rail fires with.
+## `BaseEnemy.suspend_ai()`: a route (or a rail) took the enemy over. It leaves the squad, drops its claims and goes quiet: no
+## fire starts here (a route fighter fires only through `FighterRouteActions`).
 func on_suspended() -> void:
-	anchor_idle = null  # a rail owns the motion: no idle
+	anchor_idle = null  # a route owns the motion: no idle
 	_release_cover()  # no `enter_phase()` here, so the COVER exit hook never runs
 	_abort_burst()
 	_set_light(StateLight.State.OFF)
@@ -481,19 +476,8 @@ func on_suspended() -> void:
 		squad.leave(actor)
 	if forward_attack != null:
 		forward_attack.enabled = false
-	if attack == null:
-		return
-	var forward := rail_aim_mode == "FORWARD"
-	var pattern := AimedAttackPattern.new()
-	pattern.fire_interval = config.rail_forward_interval if forward else config.fire_interval
-	pattern.bullet_damage = config.bullet_damage
-	pattern.bullet_speed = config.rail_forward_speed if forward else config.rail_aimed_speed
-	pattern.aim_at_player = not forward
-	pattern.accuracy = 0.0
-	pattern.spawn_offset = RAIL_SPAWN_OFFSET
-	attack.pattern = pattern
-	attack.driven_by_brain = false
-	attack.enabled = true
+	if attack != null:
+		attack.enabled = false
 
 
 ## The mode a burst opportunity at distance `d` takes: FORWARD below `forward_range`, AIMED from

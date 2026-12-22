@@ -128,13 +128,39 @@ Every part texture is exactly its hurtbox's size and its outer side is the expos
 | A wreck's `Light` | off for good |
 | Cannon shield | cyan arc (the shield's own drawing) |
 
+## On an Assault route (Phase 15 t15)
+
+A route suspends the brain for the ship's life, and the brain is what ticks the mounts, so `heavy_gunship_route_actions.gd` **ticks every
+mount itself** on the follower's tick: every mount, every tick, with the player as target (every live mount tracks), `can_fire` only for a
+part with a running cue and only while the hull is inside the shake-free view. The mounts' `telegraph_gate`s are cleared on a route (the cue
+is the gate). Actions, one cue per part at a time (a part already running one, or a wreck, refuses):
+
+| Action | Part | Default | Described duration |
+|---|---|---|---|
+| `battery(side, bursts)` | `battery_port` / `battery_starboard` (`side` `port` or `starboard`) | `port`, 2 bursts | 2 × (0.76 + 0.1) + 2.2 = 3.92 s |
+| `cannon(bursts)` | `cannon` (Heavy Shell) | 1 burst | 1.05 + 0.1 = 1.15 s |
+| `rear_missiles(kind)` | `missiles` (one salvo of 2) | `DUMB` (or `PURSUIT`) | 0.85 + 0.1 = 0.95 s, tail = the longer rocket `max_time` |
+
+- A cue ends after its bursts (counted on the mount entering COOLDOWN) or its window `bursts × (burst + 0.1) + (bursts − 1) × cooldown`,
+  whichever first; the 0.1 s per burst is tick tolerance. The mount's own `fire_range`, traverse and cone still apply. **The described
+  duration excludes the trailing cooldown** (2.2 / 3.2 / 5.5 s): a second cue on the same part right after the first's end starts in
+  COOLDOWN and loses a burst; space them by hand.
+- The pod keeps the brain's **rear-arc rule** (only with the player inside the rear `missile_rear_arc_deg`) and draws **no rng**: the
+  action sets `RocketBatteryMount.kind_override` for its cue (-1 after, the mount's own draw).
+- **No heat, no VENT, no EMERGENCY boost on a route** (the brain's defensive fight); the brain's `HullPhase` is not advanced there. Lights:
+  the hull `StateLight` CHARGING while a mount telegraphs, ARMED while a cued mount tracks / fires / cools; a weapon part's `Light`
+  CHARGING while its mount telegraphs. The cannon shield is faced along the nose each tick.
+- A destroyed part's mount is UNPOWERED and stays silent; `cancel()` (route end, EMP) `scan(0.0)`s every mount.
+- Gate `tests/integration/test_route_actions_heavy.gd`.
+
 ## Spawn notes
 
-- `b.heavy_gunship().at(x, y)`; spawn above the screen in Assault, never with `.move()` (a rail suspends the brain: it rides and never fires).
+- `b.heavy_gunship().at(x, y)`; spawn above the screen in Assault, never with `.move()` (a rail suspends the brain: it rides and never fires). On a
+  route it fires only on cues (above).
 - **Level 1 (t11):** Deep Space 3.5 s at `.at(160, -500)` (at (0, -500) it spawned 32 px inside the level-start `LaserWallWave` strip and died when
   it lit), Cloud Descent 50.0 s at `(0, -400)` and the 62.0 s pair at `(∓100, -400)` (the second `.delay(0.8)`), all AI. The Cloud Descent three must be
-  gone, last rocket included, inside the 10 s ENEMIES_CLEARED net (`test_engagement_deadline.gd`: worst 6.38 s); only the Deep Space one meets
-  lasers, replayed lit in `test_level1_heavy_spawns.gd` (no part or hull lost; 37.7–56.9 px from every lit strip over ten runs).
+  gone, last rocket included, inside the 10 s ENEMIES_CLEARED net (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*: worst 6.38 s); only the Deep Space one meets
+  lasers, replayed lit in `test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)* (no part or hull lost; 37.7–56.9 px from every lit strip over ten runs).
 - **Why the body mask is 0 (t11):** a `CharacterBody2D` in GROUNDED mode takes a ship it lands on as a platform and, sliding off, adds that ship's
   velocity: in Deep Space a Sniper or Fighter threw the heavy sideways into the wall's lit strip in 8 of 12 runs. It still steers round hazards
   (`EnemyMover`), and its hurtbox and contact box are areas, unchanged.
@@ -151,7 +177,7 @@ heavy_gunship/
 
 Hub (t10): the sector hub places one on draw 19, the 2600 ring at 157.5 degrees (anchor about (-2402, 995); -67.5 is the pre-approved fallback, 22.5 is about 120 px from the site and the sector jammer), idling on `AnchorIdle`.
 
-Gates: `tests/integration/test_heavy_gunship.gd`; level 1 `tests/integration/test_level1_heavy_spawns.gd` and the heavy rows of `test_engagement_deadline.gd`.
+Gates: `tests/integration/test_heavy_gunship.gd`; level 1 `tests/integration/test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)* and the heavy rows of `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*.
 
 ## Encounter lifecycle (Phase 13)
 
@@ -160,3 +186,8 @@ In the Open Space hub this ship is a member of an `Encounter` (`open_space/syste
 ## Idle profile (Phase 14 t12, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12)
 
 The shipped `heavy_gunship_config.tres` sets **LOOP** at the config's slow `idle_speed` (0.4 rad/s); the mounts keep `_scan_mounts()` every IDLE tick. `test_heavy_gunship.gd`'s hub-idle row, which pins the exact 180 px ring, sets `idle_profile` to RING on its private config copy. `config.idle_profile` (an `IdleProfile.Kind`, default `RING` = the brain's own `mover.orbit(...)` line) is built lazily by `EnemyBrain.tick_idle_profile()` on the first IDLE tick (after every draw the brain makes at start, from its own `IdleProfile` rng, so the brain `rng` never moves), reset on IDLE entry and ticked only from `_tick_idle()`: NOTICING, combat and RETURNING never touch it. Open Space only (Assault has no IDLE). Reach is the ring's: within `idle_radius` + 30 px. Gate `tests/integration/test_idle_profile_families.gd` (kind from the shipped config, 60 s reach, the handover rows from two profile moments, the snapping negative control). Nothing in it was play-tested.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **battery, cannon, rear_missiles**. `HeavyGunshipRouteActions`; each action ticks only the cued mount; no heat or VENT on a route.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

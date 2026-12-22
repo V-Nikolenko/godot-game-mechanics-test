@@ -61,7 +61,7 @@ func test_the_rail_pool_is_a_root_child_feeding_the_rail_round() -> void:
 	var lifetime := round_.get_node("ProjectileLifetime") as ProjectileLifetime
 	# One shot per `aim + lock` at the AI cadence; a round lives until it has flown `max_distance` at its
 	# slowest speed (or `max_time`, if that is sooner).
-	var life_s := minf(lifetime.max_time, lifetime.max_distance / minf(SHIPPED.rail_speed, SHIPPED.rail_fallback_speed))
+	var life_s := minf(lifetime.max_time, lifetime.max_distance / SHIPPED.rail_speed)
 	round_.free()
 	assert_gte(pool.pool_size, EnemyRounds.pool_size_for(1, life_s, SHIPPED.aim_seconds + SHIPPED.lock_seconds),
 		"the pool covers a shot's whole life at the AI cadence")
@@ -133,11 +133,7 @@ func test_the_shipped_config_keeps_the_legacy_stats_and_the_plan_s_shot_numbers(
 	assert_eq(SHIPPED.score_value, 50)
 	assert_eq(SHIPPED.rail_speed, 2200.0)
 	assert_eq(SHIPPED.rail_damage, 28)
-	assert_eq(SHIPPED.rail_fallback_speed, 1400.0, "the rail fallback is today's shot")
 	assert_false(SHIPPED.decoy_telegraph, "the decoy flag ships off")
-	assert_eq(SHIPPED.rail_aim_seconds, 2.0)
-	assert_eq(SHIPPED.rail_lock_seconds, 0.5)
-	assert_eq(SHIPPED.rail_shot_count, 5)
 
 
 func test_the_config_reaches_the_mover_the_brain_the_telegraph_and_the_hitbox() -> void:
@@ -200,107 +196,6 @@ func test_no_fly_in_time_constant_survives_anywhere_in_the_project() -> void:
 		if FileAccess.get_file_as_string(path).contains(needle):
 			hits.append(path)
 	assert_eq(hits, [], "the sniper no longer needs its path's fly-in step to match a constant")
-
-
-# ── The rail fallback (§2.8) ─────────────────────────────────────────────────────────────────────
-
-## Suspends `sniper` (a rail takes over) and hand-steps its telegraph until it has fired `shots` rounds, or
-## `limit` seconds pass. Returns the seconds taken to the first round, or -1.0 if none came.
-func _run_rail(harness, sniper: Sniper, shots: int, limit: float) -> float:
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
-	sniper.suspend_ai()
-	telegraph.set_process(false)  # hand-stepped
-	var first := -1.0
-	var elapsed := 0.0
-	while elapsed < limit and telegraph.rail_shots_fired < shots:
-		telegraph._process(DT)
-		elapsed += DT
-		if first < 0.0 and telegraph.rail_shots_fired >= 1:
-			first = elapsed
-		# Return each round to its pool the way an expiry does, so the two-round pool never runs dry.
-		for r in _rounds_in(harness.root):
-			r.expired.emit()
-		if not _rounds_in(harness.root).is_empty():
-			await wait_frames(1)
-	return first
-
-
-func test_a_suspended_sniper_fires_a_1400_round_within_2_6_s_and_never_writes_rotation() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	harness.player.global_position = Vector2(300.0, 900.0)
-	var sniper := _spawn(harness, Vector2(300.0, 100.0))
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
-	var rotation_before := sniper.rotation
-	sniper.suspend_ai()
-	telegraph.set_process(false)
-	var fired_at := -1.0
-	var round_: EnemyBullet = null
-	var elapsed := 0.0
-	while elapsed < 3.0 and round_ == null:
-		telegraph._process(DT)
-		elapsed += DT
-		var rounds := _rounds_in(harness.root)
-		if not rounds.is_empty():
-			round_ = rounds[0]
-			fired_at = elapsed
-	assert_not_null(round_, "a round is fired")
-	if round_ == null:
-		return
-	assert_lte(fired_at, 2.6, "within 2.6 s of suspend_ai()")
-	assert_gte(fired_at, 2.4, "after the legacy 2.0 s aim and 0.5 s lock, not before")
-	assert_eq(round_.speed, SHIPPED.rail_fallback_speed, "at the fallback's 1400 px/s")
-	assert_eq((round_.get_node("HitBox") as HitBox).damage, SHIPPED.rail_fallback_damage, "for today's damage")
-	var muzzle_pos := (sniper.get_node("Muzzle") as Marker2D).global_position
-	var to_player: Vector2 = (harness.player.global_position - muzzle_pos).normalized()
-	var heading := Vector2.DOWN.rotated(round_.rotation)  # `set_direction()`: rotation = angle - PI / 2
-	assert_gt(heading.dot(to_player), 0.99, "along the locked line toward the player")
-	assert_eq(sniper.rotation, rotation_before, "the cycle never writes the ship's rotation")
-
-
-func test_the_rail_cycle_telegraphs_dim_then_bright_and_wide() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	harness.player.global_position = Vector2(300.0, 900.0)
-	var sniper := _spawn(harness, Vector2(300.0, 100.0))
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
-	sniper.suspend_ai()
-	telegraph.set_process(false)
-	for i in int(1.0 / DT):
-		telegraph._process(DT)
-	assert_true(telegraph.line_visible, "the line shows while aiming")
-	assert_false(telegraph.line_locked)
-	assert_eq(telegraph.line_width, SniperTelegraph.TRACKING_WIDTH, "dim and thin while tracking")
-	var pts := telegraph.line_points()
-	assert_gte(pts[0].distance_to(pts[1]), SniperTelegraph.MIN_LENGTH, "long enough to reach past the player")
-	for i in int(1.2 / DT):  # 2.2 s in: inside the 0.5 s lock
-		telegraph._process(DT)
-	assert_true(telegraph.line_locked, "locked")
-	assert_eq(telegraph.line_width, SniperTelegraph.LOCKED_WIDTH, "bright and wide once locked")
-	assert_gt(telegraph.line_color.g, 0.9, "near-white")
-
-
-func test_the_rail_cycle_fires_five_shots_then_stops() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	harness.player.global_position = Vector2(300.0, 900.0)
-	var sniper := _spawn(harness, Vector2(300.0, 100.0))
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
-	await _run_rail(harness, sniper, SHIPPED.rail_shot_count + 1, 20.0)
-	assert_eq(telegraph.rail_shots_fired, SHIPPED.rail_shot_count, "rail_shot_count shots, no more")
-	assert_eq(telegraph.rail_phase, SniperTelegraph.RailPhase.OFF, "then the cycle ends")
-	assert_false(telegraph.line_visible, "and the line is gone")
-
-
-func test_an_unsuspended_sniper_runs_no_rail_cycle() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	var sniper := _spawn(harness, Vector2(300.0, 100.0))
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
-	for i in 400:
-		telegraph._process(DT)
-	assert_eq(telegraph.rail_phase, SniperTelegraph.RailPhase.OFF)
-	assert_eq(_rounds_in(harness.root).size(), 0, "the cycle is a rail fallback only")
 
 
 func test_no_sniper_script_writes_rotation() -> void:
@@ -956,168 +851,6 @@ func test_budget_expiry_in_relocate_disengages_on_that_tick() -> void:
 	brain.budget.seconds = brain.budget.seconds - brain.budget.remaining()  # expires on the next update
 	_tick(sniper, DT)
 	assert_eq(brain.phase, SniperBrain.Phase.DISENGAGE, "expiry in RELOCATE disengages on that tick")
-
-
-# ── Attack in budget (epic plan §2.9.4; review N3, N9: classes from the live rows, harness local) ────
-#
-# `EngagementBudget` counts from spawn, so a level-1 sniper must reach AIM (after which the shot is always
-# fired: expiry there is deferred) before its budget runs out. Every sniper offset in the live
-# `Level1Director._build_sections()` is spawned through a real `WaveManager` under a real `ArenaCamera`, rails and
-# delays stripped (t21/t22 take level 1 off rails; this row is the sniper's half of that gate). The snipers are
-# hand-ticked: each one's physics tick is switched off from its `ready` signal.
-
-const DIRECTOR_SCRIPT := preload("res://assault/scenes/levels/edelia/1/level_1_director.gd")
-const _BUDGET_SEED := 3301
-
-var _budget_snipers: Array[Sniper] = []
-var _budget_tweak: Callable = Callable()
-
-
-## Every distinct design-unit offset a level-1 sniper spawns at (formations expanded).
-func _level1_sniper_offsets() -> Array[Vector2]:
-	var d: Node = DIRECTOR_SCRIPT.new()
-	autofree(d)
-	var out: Array[Vector2] = []
-	for s in d._build_sections():
-		for w in (s as LevelSection).waves:
-			for e in (w as WaveResource).entries:
-				var entry: SpawnEntryResource = e
-				if entry.ship_scene == null or entry.ship_scene.resource_path != WaveBuilder.SNIPER:
-					continue
-				var offsets: Array[Vector2] = [entry.base_offset]
-				if entry.formation != null:
-					offsets = []
-					for slot in entry.formation.compute_slots():
-						offsets.append(entry.base_offset + slot.offset)
-				for o in offsets:
-					if not out.has(o):
-						out.append(o)
-	return out
-
-
-static func _spawn_class(offset: Vector2) -> String:
-	if absf(offset.x) >= 400.0:
-		return "side"
-	return "top" if offset.y < 0.0 else "bottom"
-
-
-func _on_budget_child(node: Node) -> void:
-	if not node is Sniper:
-		return
-	var sniper := node as Sniper
-	(sniper.get_node("Brain") as SniperBrain).rng_seed = _BUDGET_SEED + _budget_snipers.size()
-	if _budget_tweak.is_valid():
-		_budget_tweak.call(sniper)
-	sniper.ready.connect(func() -> void: sniper.set_physics_process(false), CONNECT_ONE_SHOT)
-	_budget_snipers.append(sniper)
-
-
-## Spawns one sniper per offset at t = 0 through a real WaveManager, the player stub at `stub` from the camera
-## centre, and hand-ticks them for at most `limit` s (stopping early once all have aimed, unless
-## `until_gone`). Returns one `{offset, aim_at, remaining, shots}` per sniper (`aim_at` -1 when it never aimed).
-func _budget_run(offsets: Array[Vector2], stub: Vector2, limit: float, until_gone: bool) -> Array[Dictionary]:
-	_budget_snipers = []
-	var harness = HARNESS.assault()
-	add_child(harness.root)  # freed at the end of the run: a later run must not see this player
-	var cam := harness.root.get_node("ArenaCamera") as Camera2D
-	cam.make_current()
-	harness.player.global_position = cam.global_position + stub
-	var container := Node2D.new()
-	container.name = "EnemyContainer"
-	harness.root.add_child(container)
-	container.child_entered_tree.connect(_on_budget_child)
-	var wm := WaveManager.new()
-	wm.enemy_container = container
-	harness.root.add_child(wm)
-	var wave := WaveResource.new()
-	wave.trigger_time = 0.0
-	var entries: Array[SpawnEntryResource] = []
-	for o in offsets:
-		var entry := SpawnEntryResource.new()
-		entry.ship_scene = load(WaveBuilder.SNIPER)
-		entry.base_offset = o
-		entries.append(entry)
-	wave.entries = entries
-	var waves: Array[WaveResource] = [wave]
-	wm.load_section(waves)
-	var t := 0.0
-	while _budget_snipers.size() < offsets.size() and t < 1.0:
-		await get_tree().process_frame
-		t += 1.0 / 60.0
-	wm.set_process(false)
-	assert_eq(_budget_snipers.size(), offsets.size(), "sanity: every sniper spawned")
-	var results: Array[Dictionary] = []
-	for i in _budget_snipers.size():
-		results.append({"offset": offsets[i], "aim_at": -1.0, "remaining": -1.0, "shots": 0, "disengaged": false})
-	t = 0.0
-	while t < limit:
-		t += DT
-		var all_aimed := true
-		var all_gone := true
-		for i in _budget_snipers.size():
-			var sniper := _budget_snipers[i]
-			if not is_instance_valid(sniper) or sniper.is_queued_for_deletion():
-				continue
-			all_gone = false
-			_tick(sniper, DT)
-			var brain := sniper.get_node("Brain") as SniperBrain
-			if brain.phase == SniperBrain.Phase.AIM and results[i]["aim_at"] < 0.0:
-				results[i]["aim_at"] = t
-				results[i]["remaining"] = brain.budget.remaining()
-			results[i]["shots"] = brain.shots_fired
-			if brain.phase == SniperBrain.Phase.DISENGAGE:
-				results[i]["disengaged"] = true
-			if results[i]["aim_at"] < 0.0:
-				all_aimed = false
-			_recycle_rounds(sniper)
-		if until_gone and all_gone:
-			break
-		if not until_gone and all_aimed:
-			break
-	# Out of the tree before the next run, so its player is the only one `TargetInfo.player()` can find.
-	harness.root.queue_free()
-	await get_tree().process_frame
-	return results
-
-
-func test_every_level1_sniper_spawn_class_aims_inside_its_budget() -> void:
-	var offsets := _level1_sniper_offsets()
-	var classes := {}
-	for o in offsets:
-		classes[_spawn_class(o)] = true
-	assert_true(classes.has("top") and classes.has("bottom") and classes.has("side"),
-		"sanity: level 1 spawns snipers from the top, the bottom and the sides (%s)" % [offsets])
-	assert_true(offsets.has(Vector2(-120.0, -500.0)) and offsets.has(Vector2(120.0, -500.0)),
-		"the far (+-120, -500) spawns are included (review N3)")
-	# The camera-centre run, until every sniper has left: time to AIM and shots per life.
-	var centre := await _budget_run(offsets, Vector2.ZERO, 30.0, true)
-	for r in centre:
-		assert_gt(r["aim_at"], 0.0, "%s (%s), stub at centre: AIM reached" % [r["offset"], _spawn_class(r["offset"])])
-		assert_gt(r["remaining"], 0.0, "%s: before its budget expired" % [r["offset"]])
-		gut.p("sniper %s %-6s stub centre: AIM at %.2f s (%.2f s of budget left), %d shot(s) per life"
-			% [r["offset"], _spawn_class(r["offset"]), r["aim_at"], r["remaining"], r["shots"]])
-	# One run per offset, the stub 200 px past the camera centre, away from that spawn.
-	for o in offsets:
-		var away: Vector2 = -o.normalized() * 200.0
-		var one: Array[Vector2] = [o]
-		var results := await _budget_run(one, away, SHIPPED.engage_seconds + 1.0, false)
-		var r: Dictionary = results[0]
-		assert_gt(r["aim_at"], 0.0, "%s (%s), stub %s: AIM reached" % [o, _spawn_class(o), away])
-		assert_gt(r["remaining"], 0.0, "%s (%s): before its budget expired" % [o, _spawn_class(o)])
-		gut.p("sniper %s %-6s stub %s: AIM at %.2f s (%.2f s of budget left)"
-			% [o, _spawn_class(o), away.round(), r["aim_at"], r["remaining"]])
-
-
-## Boundary: the same row with a 20 px/s sniper on a top spawn never aims before its budget runs out.
-func test_the_attack_in_budget_row_can_fail() -> void:
-	_budget_tweak = func(s: Sniper) -> void:
-		s.config.relocate_speed = 20.0
-		s.config.max_speed = 20.0
-	var offsets: Array[Vector2] = [Vector2(-260.0, -400.0)]
-	var results := await _budget_run(offsets, Vector2(0.0, 200.0), SHIPPED.engage_seconds + 1.0, false)
-	_budget_tweak = Callable()
-	assert_lt(results[0]["aim_at"], 0.0, "a 20 px/s sniper does not reach AIM before its budget expires")
-	assert_true(results[0]["disengaged"], "it disengaged instead")
 
 
 # ── t13 review round 1: the break's side, the corridor, the two refusal paths ─────────────────────────

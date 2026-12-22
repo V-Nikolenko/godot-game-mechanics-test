@@ -103,7 +103,7 @@ keep theirs), the pulse cooldown × `panic_pulse_factor` 0.5 (2.5 s; a ring last
 cools down or the band expands, else OFF; in PANIC it strobes (0.25 s, ARMED / OFF) but never hides a telegraph. `Modules/Core/Light` (a
 `StateLight`) flashes red on the same strobe in PANIC.
 
-**An EMP or a rail** silences everything at once: every mount `scan(0.0)` (a telegraph never lands), the ring ends (a telegraph goes OFF, an
+**An EMP or a suspension (a route)** silences everything at once: every mount `scan(0.0)` (a telegraph never lands), the ring ends (a telegraph goes OFF, an
 expanding band is cancelled and its fade finished on the spot, since the brain is not ticked through the window), lights OFF. **Death** ends the
 ring in the same call (`died` → `cancel_pulse()`).
 
@@ -159,15 +159,51 @@ that already launched, deploys nothing; one caught mid-OPENING launches now and 
 
 An EMP freezes the hangars with the brain (an open door stays open and hittable through the window).
 
+## On an Assault route (Phase 15 t17)
+
+A route suspends the brain for the carrier's life, and the brain is what ticks the mounts, the ring and the hangars, so
+`carrier_route_actions.gd` **ticks all three itself** on the follower's tick, every tick: the hangars with the schedule off
+(`CarrierHangars.tick(delta, false)`: on a route a hangar opens only on a cue), the ring (its only clock there), and every mount with the
+player as target, `can_fire` only for a part with a running cue and only while the hull is inside the shake-free view (the dorsal missile
+bank has no action and never fires). Actions:
+
+| Action | Default | Described duration |
+|---|---|---|
+| `launch(hangar, count, route, spacing)` | `port`, 2 (`assault_launch_count`), no route, 0.5 s *(judgement)* | 0.8 + (2 − 1) × 0.5 = 1.3 s |
+| `battery(side, bursts)` | `port`, 2 bursts (BURST_CANNON) | 2 × (0.76 + 0.1) + 2.2 = 3.92 s |
+| `bow_cannon(bursts)` | 1 burst (HEAVY_CANNON, `HullMounts/Bow`) | 1.05 + 0.1 = 1.15 s |
+| `pulse_ring(gap_deg)` | gap 0° | 1.0 + 420 / 360 + 0.15 ≈ 2.32 s |
+
+- **`launch`**: the hangar's doors open (hittable, yellow light) on the cue tick and exactly `door_open_seconds` (0.8 s, 52 ticks at 64 Hz)
+  later the first of `count` swarm drones (`assault_hangar_scene`) comes out of its `Mouth`, the others `spacing` s apart, through
+  `CarrierHangars.cue_launch()`. Each drone flies the spawn's `RouteLaunchPath` named by `route` (its points relative to the launch point) from
+  the mouth's world position on **its own** release tick (`RouteFollower.origin_override`); **the starboard hangar flies it mirrored**
+  (`mirrored(0.0)`). Seeds `WaveManager.member_seed(carrier Brain.rng_seed, k)`, k counting every drone this carrier released (seed 0 writes
+  none). The doors never close while drones are still to come and close `door_hold_seconds` (2.0 s) after the last. **Refused**: an unknown
+  hangar, `count` ≤ 0, `spacing` < 0, a missing route name, a **wrecked hangar**, a hangar whose door cycle still runs (the described duration
+  excludes the 2.0 s hold: space launches on one hangar by hand) or a hull out of view; a drone whose release tick finds the hull out of view is
+  skipped. A hangar wrecked mid-cycle releases nothing more. A cue cycle never calls the schedule's `_launch()` (no payload draw, no boost).
+- **Guns** follow the Heavy Gunship's rule (t15): a cue ends after its bursts (counted on the mount entering COOLDOWN) or its window
+  `bursts × (burst + 0.1) + (bursts − 1) × cooldown`; the mount's traverse, range and cone still apply; one cue per part; a wreck refuses.
+- **`pulse_ring`**: one ring from the hull centre, its first gap at the cue's `gap_deg` (never a draw); refused out of view or while a ring runs.
+- `cancel()` (route end, an EMP's start, leaving the tree) silences every mount, **ends the ring at once** and seals every cue-opened hangar
+  (closed, not hittable, nothing more comes out). Only the hull `StateLight` is driven; the hangar lights stay `CarrierHangars`'.
+- **Anchor:** author a carrier spawn with `WORLD_X_VIEW_Y` (x in world pixels, y in the view): the follower places the hull after its
+  `_ready()`, so `world_anchored_x` is overwritten and harmless.
+- **A mirrored carrier copy** (`mirror` on its spawn) gets mirrored launch routes but unchanged cue params on an unflipped hull, so its drones
+  would cross the hull: author a second carrier spawn instead.
+- The carrier never had a rail fallback; nothing was deleted. Draws no random numbers; writes no motion.
+- Gate `tests/integration/test_route_actions_carrier.gd`.
+
 ## Spawn notes
 
 - `b.carrier().at(x, y)`. In Assault a wave spawn is **world-anchored in x** (`world_anchored_x`, the turret-group rule), so `.at(x, y)` lands at
   world x `640 + 2·x` whatever the camera's pan. Never give it a `.move()`.
-- **Never in an `ENEMIES_CLEARED` section** (`test_engagement_deadline.gd`).
+- **Never in an `ENEMIES_CLEARED` section** (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
 - **Level 1 (Phase 10 t12):** one Carrier in Planet Approach's 65.0 s wave at `.at(55, -260)` (world x 750). Worst life 20.61 s (from the highest
   view at 90 px/s), parts sweeping x 620–880; the only column set lit while it lives is the 78.0 s one (x 150 / 550 / 950), 70 px outside the sweep.
   Its two hangars launch 2 swarm drones each (counted in level 1's drone gate). Pinned, lane-checked and replayed lit by
-  `tests/integration/test_level1_heavy_spawns.gd`; its numbers live in `tests/helpers/level1_carrier_timeline.gd`.
+  `tests/integration/test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)*; its numbers live in `tests/helpers/level1_carrier_timeline.gd` *(retired in Phase 15 t20b)*.
 
 ## Files
 
@@ -176,6 +212,7 @@ carrier/
 ├── ENEMY.md                    ← this file
 ├── carrier.tscn / .gd          (Carrier extends BaseEnemy)
 ├── carrier_brain.gd            (CarrierBrain)
+├── carrier_route_actions.gd    (its route actions: launch, battery, bow_cannon, pulse_ring; Phase 15 t17)
 ├── carrier_engine_plume.gd     (CarrierEnginePlume: the code-drawn engine flame, each engine's Light)
 ├── carrier_pulse_ring.tscn     (the anti-approach ring: an inherited energy_ring.tscn, exports only)
 ├── carrier_hangars.gd          (CarrierHangars: doors, launches, caps, emergency deployment)
@@ -183,7 +220,7 @@ carrier/
 └── carrier_config.gd / .tres   (CarrierConfig)
 ```
 
-Gates: `tests/integration/test_carrier.gd`, `tests/integration/test_carrier_hangars.gd` (the hangars), `tests/integration/test_level1_heavy_spawns.gd` (level 1).
+Gates: `tests/integration/test_carrier.gd`, `tests/integration/test_carrier_hangars.gd` (the hangars), `tests/integration/test_route_actions_carrier.gd` (on a route), `tests/integration/test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)* (level 1).
 
 ## Squad reactions (Phase 14 t8, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.8)
 
@@ -200,3 +237,8 @@ Open Space only; with `comms == null` (Assault, a scene-placed carrier) the hang
 ## Idle escort and docking (Phase 14 t13, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12 / §2.13)
 
 The carrier is the idle host of its hangar children in Open Space: `EncounterDirector._adopt()` sets each adopted child's `EnemyBrain.idle_host` because the carrier answers duck-typed `dock_point(member)`. The children circle it while idle and, every 3-5 laps, one at a time, fly a dock leg to a live hangar's `Mouth`. The API: `dock_point(member)` (the claimed hangar's mouth while it lives, else the live hangar nearest the member; `Vector2.INF` with none), `dock_outward(member)` (hangar centre -> mouth), `dock_claim(member) -> bool` (one holder; a freed or queued holder counts as none), `dock_release(member)`, `docked_member()`; `CarrierHangars.nearest_live_hangar()` / `is_live()` / `mouth_position()` / `mouth_outward()` never offer a destroyed hangar. **Docking frees nothing and changes no launch count or cap: Ph10 t8's "children never dock" (are never taken back) stands.** Gate `tests/integration/test_idle_escort.gd`. Nothing in it was play-tested.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **launch, battery, bow_cannon, pulse_ring**. `CarrierRouteActions`; `launch` opens a hangar door and releases drones onto a named `RouteLaunchPath`.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

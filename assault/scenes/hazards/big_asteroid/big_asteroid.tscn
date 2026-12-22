@@ -6,7 +6,6 @@
 [ext_resource type="Script" uid="uid://deqgbl6m44nrj" path="res://global/components/hitbox_component.gd" id="4_hit"]
 [ext_resource type="Texture2D" uid="uid://db5q2m1bp0jlv" path="res://assault/assets/sprites/environment/big_asteroid_tileset.png" id="5_tex"]
 [ext_resource type="PackedScene" uid="uid://smallast001" path="res://assault/scenes/hazards/small_asteroid/small_asteroid.tscn" id="6_small"]
-[ext_resource type="Script" uid="uid://b1uxcda2ieqg0" path="res://assault/scenes/enemies/enemy_path_mover.gd" id="7_mover"]
 
 [sub_resource type="CircleShape2D" id="Shape_body"]
 radius = 28.0
@@ -50,6 +49,3 @@ damage_type = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ContactHitBox"]
 shape = SubResource("Shape_contact")
-
-[node name="EnemyPathMover" type="Node" parent="."]
-script = ExtResource("7_mover")

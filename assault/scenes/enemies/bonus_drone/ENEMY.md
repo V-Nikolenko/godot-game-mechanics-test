@@ -20,7 +20,7 @@
 
 ## Behaviour & Movement
 
-- **Movement:** Fully delegated to `EnemyPathMover` via the WaveBuilder `.move()` call — no internal physics. Typically a fast horizontal `StraightMovement` with `free_after`.
+- **Movement:** Fully delegated to a `RouteFollower` — no internal physics. `Level1Director._spawn_bonus_drone()` spawns it through `WaveManager.spawn_now()` on a two-point route at 1120 px/s whose `total_time` is exactly 4.0 s, with the follower's `overrun` off (freed at the route end even in view; Phase 15 t10).
 - **Attack:** None. Does not shoot and deals no contact damage.
 - **Death / scoring:** Dies to a single hit (1 HP). Awards `score_value` 500 but
   `counts_toward_wave_clear = false`, so missing it does NOT block wave-clear bonuses, and
@@ -65,4 +65,4 @@ bonus_drone/
 
 ## Open Space variant
 
-The Bonus Drone stays the rail-driven Assault score medal and is untouched by Phase 13. Its Open Space reuse is a separate entity, the brain-driven **Salvage / Emergency Cache Drone** with its own sprite: see [`../salvage_drone/ENEMY.md`](../salvage_drone/ENEMY.md).
+The Bonus Drone stays the route-driven Assault score medal and is untouched by Phase 13. Its Open Space reuse is a separate entity, the brain-driven **Salvage / Emergency Cache Drone** with its own sprite: see [`../salvage_drone/ENEMY.md`](../salvage_drone/ENEMY.md).

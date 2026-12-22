@@ -93,7 +93,6 @@ global/
 ├── pickups/                   # PickupBase + collectibles (+ scenes/)
 ├── resources/                 # data-driven Resource definitions
 │   ├── attack/                # AttackPatternResource + subtypes
-│   ├── movement/              # MovementResource + path subtypes
 │   ├── formation/             # FormationResource + formation subtypes
 │   ├── waves/                 # LevelResource / WaveResource / SpawnEntryResource
 │   ├── levels/                # LevelSection / BackgroundPhase
@@ -152,7 +151,7 @@ Static-only helper (`RefCounted`, never instantiated) that swaps the OS mouse ar
 > for the `EnemyBullet` migration), `TargetInfo` → `test_target_info.gd`,
 > `SquadController` → `test_squad_controller.gd` (+ `tests/integration/test_wave_squads.gd` for how
 > Assault spawns get one), `AnchorIdle` → `test_anchor_idle.gd` (+ `test_encounter_tether.gd` for `EncounterTether` and `EnemyBrain.new_anchor_idle()` / `return_home()`), `EngagementBudget` →
-> `test_engagement_budget.gd` (+ `tests/integration/test_engagement_deadline.gd`, the level-timing
+> `test_engagement_budget.gd` (+ `tests/integration/test_engagement_deadline.gd` *(retired in Phase 15 t20b)*, the level-timing
 > proof), `BurstClock` → `test_burst_clock.gd`, `DubinsPath` → `test_dubins_path.gd`, `StateLight` → `test_state_light.gd`, `Steering` → `test_steering.gd` (+ `test_context_avoidance.gd` for `context_avoid`),
 > `Overheat` → `test_overheat_component.gd`, the state machine → `test_state_machine.gd`, and the
 > whole `PlayerBase` damage chain → `tests/integration/test_player_damage_chain.gd`. The autoloads
@@ -367,6 +366,11 @@ Defenders launch from specific parts, so destroying a part changes what the play
   `assault_count` / `assault_period` (−1 = `count` / `period`; `count_for(assault)`, `period_for(assault)`), `period` 12.0 / `first_delay` 3.0 (PERIODIC), `active_from_phase` (empty = from the start), `watch_ids` (ON_SECTOR_LOSS), `on_phase`,
   `door_seconds` 0.8, `open_hold_seconds` 0.0, `opens_part` (the part hittable only while its doors are open), `assault_launch_limit` −1, `config_overrides` (`{}`: config fields written on each escort's private config copy before it enters the tree, the WaveManager spawn-override idiom; never the shared `.tres`).
   `part()`, `mouth_position()`, `launch_direction()` (host centre → mouth).
+  **Assault routes (Phase 15 t18):** `assault_routes: Array[EnemyRoute]` (relative to the `Mouth`), compiled in `_ready()` from `RouteLaunchPath` children named `AssaultRoute<N>`
+  (`LayoutCompiler.route_from_path()`, no `.tres`; stops and cues as the layout's marker children); `route_for(i)` = route `i mod n`, `mirrored(0.0)` when the mouth lies left of the host's
+  centre. In Assault a bay with routes gives each escort a `RouteFollower` (origin = the mouth, brain suspended, no `start_engaged`, no outward boost) seeded
+  `hash([hash([hash([boss Brain.rng_seed, bay index]), launch index]), escort index])` (never 0, no `_rng` draw; `boss_reinforcements.gd` writes the forwarding rule out and names neither `WaveManager`
+  nor a wave class). Empty (default; every Open Space launch, the fortress hangar, every Dreadnought bay) = today's `start_engaged` launch bit for bit. Gate `tests/integration/test_boss_escort_routes.gd`.
 - **`BossReinforcements`** (RefCounted, built by the host, ticked by its brain): `new(host, hull, driver, rng, owner_group, live_cap,
   boost_speed, boost_seconds)`; `tick(delta, active)` is the only clock (`active` false freezes PERIODIC clocks, puts a launch mid-OPENING back
   in its queue and closes open doors). Door cycle CLOSED → OPENING (`door_seconds`, part `Light` CHARGING, `opens_part` → vulnerable) →
@@ -380,8 +384,8 @@ Defenders launch from specific parts, so destroying a part changes what the play
   **Never writes `counts_toward_wave_clear` / `counts_as_escape`** and never emits `enemy_spawned_orphan`.
 - **`EscortContainer`** (static): `ensure(host)` creates (lazily) a `Node2D` `<host name>Escorts` sibling of the host (group `&"boss_escorts"`,
   meta `boss`), freed on the host's `tree_exiting`; `of(host)`. `LevelDirector` keeps counting the enemy container's children, so an
-  `ENEMIES_CLEARED` section waits on the boss, its bullets and this one container. Escort pools resolve their container as the escort's
-  parent, so escort bullets live and die there too.
+  `ENEMIES_CLEARED` section waits on the boss, its bullets and this one container. Escort pools resolve their container as the nearest
+  `BulletPool.CONTAINER_GROUP` ancestor (`ensure()` joins the group), so escort bullets live and die there too.
 - **Scoring:** `ScoreTracker._on_boss_escort_spawned` pays an escort kill `floor(score_value × combo)` and the combo step, nothing else (no
   wave tally, no escape penalty) and nothing once the boss is freed or `is_dying()` (duck-typed).
 
@@ -769,7 +773,7 @@ func tick(delta: float) -> void:
 - **Facing, one rule:** `rotation → heading.angle() - sprite_forward_angle`, heading = the face
   request or the velocity; `sprite_forward_angle` is read duck-typed off the actor (default `PI/2`)
   through the one shared reader, the public static `EnemyMover.sprite_forward_angle_of(node)` —
-  `EnemyPathMover`'s own facing, and both `AimedAttackPattern`/`GatlingAttackPattern`'s forward
+  a route follower's own facing, and both `AimedAttackPattern`/`GatlingAttackPattern`'s forward
   (non-aimed) fire direction, call the same function instead of duplicating the duck-typed read, so
   a shot fired "forward" always leaves the actor's actual nose, whichever way its sprite was drawn.
 - **Constraint:** `AUTO` asks `EnemyWorld.movement_constraint(tree)` once in `_ready()` (none in
@@ -802,16 +806,9 @@ func tick(delta: float) -> void:
   `is_ai_driven()` (brain + mover, not suspended), not boosting, and `EnemyBrain.accepts_tow()` — false in every committed or
   telegraphed phase (Sniper DECOY/AIM/LOCK/FIRE, Ram WIND_UP/CHARGE, Bomber RUN, Fighter RUN_IN, Gatling SPIN_UP/STREAM,
   Razor WINDUP/DASH/FEINT_*, Swarm WINDUP/BURST). Gated in `tests/integration/test_base_enemy.gd` §6. `BaseEnemy.ai_mover_max_speed() -> float` is the mover cap the Support Ship scales its tow by; the Missile Corvette adds TELEGRAPH / SALVO to the refusing phases.
-- **Rails override it:** `EnemyPathMover._ready()` calls `suspend_ai()` (brain `on_suspended()`, mover
-  `halt()`, no more ticks) *in addition to* its unconditional `set_physics_process(false)` and
-  `"AIStateMachine"` lookup. A `driven_by_brain` `AttackController` stops with the brain.
-  **Rail fallback rule (Ph3, decided for the Fighter and the Gatling; Ph15 reuses it for every other shooter it takes
-  off rails):** a brain whose actor gets a rail does not go silent. Its `on_suspended()` leaves its squad, turns its
-  `StateLight` off, sets `attack.driven_by_brain = false` and `attack.enabled = true`, and installs a pattern equivalent
-  to the legacy weapon **built from flat config fields** (`rail_*`, so the round-lifetime sweep can read them).
-  `AttackController._process` then self-times the fire. `aim_mode` / `shoot_forward()` / `shoot_at_player()` are
-  rail-only inputs; an AI fighter ignores them. The `"AIStateMachine"` name lookup in `EnemyPathMover` has had no
-  subject since the Light Assault Ship's state machine was deleted (kept for Ph15).
+- **Routes override it:** a `RouteFollower` calls `suspend_ai()` (brain `on_suspended()`, mover
+  `halt()`, no more ticks). A `driven_by_brain` `AttackController` stops with the brain.
+  **No rail fallback (Phase 15 t11-t14, t23):** a suspended brain's ship goes quiet; on a route it acts only on cues (`RouteActions`), and the `rail_*` fields are deleted.
 - Contract tests: `tests/unit/test_enemy_mover.gd`, `tests/integration/test_enemy_brain_contract.gd`;
   fixture enemy: `tests/helpers/fixture_enemy.tscn`.
 
@@ -824,7 +821,7 @@ every `EnemyWorld` getter returns empty/null. `arena(tree)` returns the provider
 `projectile_world_rect(tree)`, `cull_rect(tree)`, `movement_constraint(tree)` and `view_rect(tree)` each have a
 `has_*` companion, because an absent result and a legitimately empty `Rect2()` are not
 distinguishable by value alone. `EnemyMover`'s `AUTO` constraint mode and `ProjectileLifetime`
-(below) are its two callers; tests inject a rect/constraint directly instead of building a provider. **`view_rect(tree)` (Ph5 t4, with `has_view_rect(tree)`) is what the camera shows right now** (`ArenaCamera.enemy_view_rect()`: centre `global_position + offset`, size `viewport size / zoom`), unlike the 1480 x 1480 corridor rect; only the Support Ship reads it, to stay on screen in Assault.
+(below) are its two callers; tests inject a rect/constraint directly instead of building a provider. **`view_rect(tree)` (Ph5 t4, with `has_view_rect(tree)`) is what the camera shows right now** (`ArenaCamera.enemy_view_rect()`: centre `global_position + follow_offset()`, i.e. the camera's offset **without its shake** since Phase 15 t3, size `viewport size / zoom`), unlike the 1480 x 1480 corridor rect; only the Support Ship reads it, to stay on screen in Assault.
 
 **`TargetInfo` (`target_info.gd`, `RefCounted`) is the one way new code finds or predicts the
 player** — a snapshot (`position`, `velocity`, `facing`, `has_target`) taken once, so reading it
@@ -852,11 +849,11 @@ and always returns `false`, and the same brain runs there without an exit. The b
 `update(delta)` every tick from its first one (the spawn frame); the first `true` is the signal to
 enter a DISENGAGE-style state: call `mover.release_constraint()`, raise `mover.max_speed` to an
 exit speed, `seek()` the nearest point outside `EnemyWorld.projectile_world_rect()`, and free the
-actor once outside that rect (strict compare, as `EnemyPathMover._check_dash_end()` does). Scoring
+actor once outside that rect (strict compare, as `RouteDash` does). Scoring
 is unchanged — the actor leaves with `was_killed == false`, counted as an escape.
 `remaining()` returns the seconds left (`INF` when inactive); the Swarm Drone reads it to never start
 an attack it cannot finish before expiry, so its exit always begins exactly at `seconds`.
-`tests/integration/test_engagement_deadline.gd` pins the arithmetic that keeps this from stalling a
+`tests/integration/test_engagement_deadline.gd` *(retired in Phase 15 t20b)* pins the arithmetic that keeps this from stalling a
 level: for every drone/razor spawn in every `ENEMIES_CLEARED` section, the worst-case time from
 `waves_complete` to that enemy leaving the level must clear the section's own
 `enemies_cleared_timeout`. Each kind is judged by its own config: the Razor Drone, which defers its
@@ -916,7 +913,7 @@ rotation, and no physics layer is allocated (bit 12 stays free).
 
 **EMP hook (Phase 7 t7; Phase 9 t5 below replaces the effect).** `EmpPulse.emit(tree, at, radius, seconds, source) -> int` (`global/components/emp_pulse.gd`, `RefCounted`, static) is the one EMP entry point and the "same hook" Phase 9's EMP Pulse uses. It calls duck-typed `apply_emp(seconds, source)` on every node of group `player` whose centre is within `radius` (`<=`, the `Hazards.pulse_damage` rule), skips a node without the method, never touches group `enemies` in Ph7, returns the count, and returns 0 for `seconds <= 0`. `PlayerBase` adds `apply_emp(seconds, source)`, `is_emp_disrupted()` and `signal emp_changed(active: bool)` (true on a start only, false once at the end). **The Ph7 effect is a stand-in: one line, `apply_boost_disruption(1.0, seconds)`, which Ph9 replaces without changing a signature, `is_emp_disrupted()` or `emp_changed`.** `is_emp_disrupted()` ends at the EMP's own time even if a longer pulse-mine disruption still runs, so `boost_efficiency()` can stay 0 a little longer. Callers today: `EnemyMine` (EMP variant). Tests: `tests/unit/test_emp_pulse.gd`, `tests/integration/test_player_boost_disruption.gd`.
 
-**EMP, Phase 9 (t5).** `EmpPulse.emit(tree, at, radius, seconds, source, targets: int = TARGET_PLAYER) -> int` gained the trailing bitmask: `TARGET_PLAYER` 1 (the Ph7 loop, byte for byte, so every Ph7 call is unchanged), `TARGET_ENEMIES` 2 (group `enemies`, skipping a queued node, one without `answers_emp` / `apply_emp`, and one whose `answers_emp()` is false), `TARGET_SEEKERS` 4 (`jam_guidance(source)` on `SeekingOrdnance.GROUP` and `SeekingOrdnance.ENEMY_GROUP`; never counted), `TARGET_ALL` 7. **The stand-in is gone:** `PlayerBase.apply_emp()` is `apply_boost_disruption(1.0, seconds)` **plus** `apply_ability_lock(seconds, source)`; `is_emp_disrupted()` / `emp_changed` keep the Ph7 clock (ends a tick after the lock, which follows the 1e-6 rule and ends on tick 120 for 2.0 s). **Enemy hook (`base_enemy.gd`):** `answers_emp()` (default `is_ai_driven()`; the routing question every EMP source asks; a subclass with its own tangible answer overrides it), `apply_emp(seconds, _source)` (nothing unless it answers; longest wins; on a start `mover.halt()`, then `EnemyBrain.on_emp_started()` once, and the `EmpStatic` overlay), `is_emp_disrupted()`. `_physics_process` counts the window first (`x -= delta`, over at `<= EMP_CLOCK_EPSILON` 1e-6), ahead of the no-brain return; while it runs the brain is not ticked and the mover still steps (only with a brain and a mover); the brain ticks again on the tick it ends. Hurtbox, body and health are never touched. `suspend_ai()` clears a live window. `EmpStatic` (`global/components/emp_static.gd`): 16-point jagged ring at the body circle's radius × scale + 8 (24 otherwise), `Color(0.7, 0.85, 1.0)`, re-jittered every 0.08 s from seed 17, alpha `0.55 + 0.45·|sin(21t)|`. Overrides: `TwinLaserDroneBrain` (releases the pair; `TwinLaserPair.release()` frees drone A's beam when A is suspended **or EMP-disrupted**, since only A's brain ticks it), `LaserTenderBrain` (LAUNCH → HOLD, or DISENGAGE when `_leave_after_launch`). `EnemyRocket` joins `SeekingOrdnance.ENEMY_GROUP` in `launch()` when `turn_rate > 0`, leaves it in `_mark_done()` / `reset()`, and `jam_guidance()` makes `is_guiding()` false for the rest of that life. Callers: `EnemyMine` EMP (`TARGET_PLAYER | TARGET_SEEKERS` enemy-laid, `TARGET_ALL` placed). Tests: `tests/unit/test_emp_pulse.gd`, `tests/integration/test_enemy_emp.gd`, EMP rows in `test_player_ability_lock.gd` / `test_player_boost_disruption.gd`. Task plan: `docs/plans/cmw5k4yjv00a6qs2xvkf73b18/3-plan.md`.
+**EMP, Phase 9 (t5).** `EmpPulse.emit(tree, at, radius, seconds, source, targets: int = TARGET_PLAYER) -> int` gained the trailing bitmask: `TARGET_PLAYER` 1 (the Ph7 loop, byte for byte, so every Ph7 call is unchanged), `TARGET_ENEMIES` 2 (group `enemies`, skipping a queued node, one without `answers_emp` / `apply_emp`, and one whose `answers_emp()` is false), `TARGET_SEEKERS` 4 (`jam_guidance(source)` on `SeekingOrdnance.GROUP` and `SeekingOrdnance.ENEMY_GROUP`; never counted), `TARGET_ALL` 7. **The stand-in is gone:** `PlayerBase.apply_emp()` is `apply_boost_disruption(1.0, seconds)` **plus** `apply_ability_lock(seconds, source)`; `is_emp_disrupted()` / `emp_changed` keep the Ph7 clock (ends a tick after the lock, which follows the 1e-6 rule and ends on tick 120 for 2.0 s). **Enemy hook (`base_enemy.gd`):** `answers_emp()` (default `is_ai_driven()`, `or is_route_driven()` since Phase 15 t3: a `RouteFollower` holds the route and counts the window through the public `step_emp(delta)`, and `apply_emp()` never tells a suspended brain; the routing question every EMP source asks; a subclass with its own tangible answer overrides it), `apply_emp(seconds, _source)` (nothing unless it answers; longest wins; on a start `mover.halt()`, then `EnemyBrain.on_emp_started()` once, and the `EmpStatic` overlay), `is_emp_disrupted()`. `_physics_process` counts the window first (`x -= delta`, over at `<= EMP_CLOCK_EPSILON` 1e-6), ahead of the no-brain return; while it runs the brain is not ticked and the mover still steps (only with a brain and a mover); the brain ticks again on the tick it ends. Hurtbox, body and health are never touched. `suspend_ai()` clears a live window. `EmpStatic` (`global/components/emp_static.gd`): 16-point jagged ring at the body circle's radius × scale + 8 (24 otherwise), `Color(0.7, 0.85, 1.0)`, re-jittered every 0.08 s from seed 17, alpha `0.55 + 0.45·|sin(21t)|`. Overrides: `TwinLaserDroneBrain` (releases the pair; `TwinLaserPair.release()` frees drone A's beam when A is suspended **or EMP-disrupted**, since only A's brain ticks it), `LaserTenderBrain` (LAUNCH → HOLD, or DISENGAGE when `_leave_after_launch`). `EnemyRocket` joins `SeekingOrdnance.ENEMY_GROUP` in `launch()` when `turn_rate > 0`, leaves it in `_mark_done()` / `reset()`, and `jam_guidance()` makes `is_guiding()` false for the rest of that life. Callers: `EnemyMine` EMP (`TARGET_PLAYER | TARGET_SEEKERS` enemy-laid, `TARGET_ALL` placed). Tests: `tests/unit/test_emp_pulse.gd`, `tests/integration/test_enemy_emp.gd`, EMP rows in `test_player_ability_lock.gd` / `test_player_boost_disruption.gd`. Task plan: `docs/plans/cmw5k4yjv00a6qs2xvkf73b18/3-plan.md`.
 
 **Ability lock (Phase 9 t1).** The player-side hook jammers, EMP and the Disruptor use; it attacks the player's tools, not the hull. On `PlayerBase`:
 `apply_ability_lock(seconds, source)` (a timed lock: `seconds <= 0` is a no-op, the longest wins, two never add, and it ends with **no** stabilisation),
@@ -967,6 +964,7 @@ wrong origin and never resolve the rect. `EnemyBullet` carries one with derived 
 (`max_time = 18 s`, `max_distance = 2400 px`) that reproduce its old hardcoded arena-bounds check
 exactly against every shipped enemy-bullet speed; a new, slower bullet source must be added to
 `tests/integration/test_enemy_bullet_lifetime.gd`'s source list and the defaults re-derived.
+**Container (Ph15 t24):** `BulletPool.resolved_container()` = the `container` export, else the nearest ancestor in `CONTAINER_GROUP` (`projectile_container`: `WaveManager.enemy_container` via its setter, the hub's `EnemyContainer` in `sector_hub.tscn`, every `EscortContainer`), else the old `get_parent().get_parent()` (logged under `--verbose`). Gate `tests/integration/test_bullet_pool_container.gd`.
 `persist_after_owner_death` is built (Ph4) as a `BulletPool` `@export` (default false): with it on,
 the pool's `_exit_tree()` hands in-flight bullets over (recycle callable disconnected, `expired ->
 queue_free` one-shot) instead of `cancel_active()`, which ignores the flag. Pinned by
@@ -1205,9 +1203,9 @@ Pure-data `Resource` types (shareable `.tres` assets; runtime state is kept out 
 - **attack/** — `AttackPatternResource` (base; `fire_interval = 0.8`, `start_delay = 0.0`, abstract `fire(ship, pool)`). Subtypes: `forward_attack_pattern` (straight up, exports `bullet_damage`, `spawn_offset`), `aimed_attack_pattern`, `gatling_attack_pattern`, `radial_attack_pattern`. Usually driven at runtime by `AttackController` (holds the per-ship timer), but a pattern is just a `fire(ship, pool)` call — `FortressBrain` builds a `RadialAttackPattern` at runtime and calls `fire()` from its own tick for the core ring.
   - `radial_attack_pattern.gd` (`RadialAttackPattern`) fires `bullet_count` bullets spread around `base_angle` in one shot, and covers both boss shapes in one resource: **`arc >= TAU` is a full ring** (spacing `TAU / count`, no duplicate at the seam) and **`arc < TAU` is a fan** of that width *centred* on the base direction (spacing `arc / (count - 1)`). `aim_at_player` adds the angle to the player (`Vector2.DOWN` fallback); `spawn_radius` offsets each bullet **along its own angle**, so a ring emerges from the hull rim and a fan from the barrel mouth. `bullet_count <= 0` fires nothing.
     ⚠️ Unlike its two siblings it **deliberately ignores `ship.rotation`** — `base_angle` is absolute world space and the caller owns any precession. A boss hull spins while its core ring fires (the Space Fortress's `critical` spin; first the retired station's 0.5 rad/s laser phase, where folding in the hull rotation would have added ~1.6 ring spacings of uncontrolled drift per ring). Pinned by `tests/integration/test_radial_attack_pattern.gd`.
-- **movement/** — `MovementResource` (base; `sample(t) -> Vector2` displacement from spawn, `total_duration()`). Subtypes: `straight`, `sine`, `arc`, `curve`, `hold`, `u_sweep`, `player_focus`, `sequence`. Consumed by `EnemyPathMover`.
+- **movement/** — deleted in Phase 15 t23 (`MovementResource` and its subtypes; Assault ships fly `EnemyRoute`s).
 - **formation/** — `FormationResource` (base; `compute_slots() -> Array[FormationSlot]`, each slot an `offset` + `delay`). Subtypes: `line`, `v`, `w` (`WFormation`, Ph3: centre first, odd slots trailing at `−depth`, delay growing outward), `wedge`, `diagonal`, `cluster`. `WaveManager` spawns one ship per slot. **A formation is a spawn layout, not a behaviour**: for an AI enemy it only decides where and when the ships appear — their squad roles come from `SquadController` afterwards.
-- **waves/** — `LevelResource` (`level_name` + ordered `waves`), `WaveResource` (`trigger_time` + `entries`), `SpawnEntryResource` (one ship/formation: `ship_scene`, `base_offset`, `spawn_delay`, `movement`, `exit_mode`, `look_*`, optional `formation`, `initial_props`).
+- **waves/** — `LevelResource` (`level_name` + ordered `waves`), `WaveResource` (`trigger_time` + `entries`), `SpawnEntryResource` (one ship/formation: `ship_scene`, `base_offset`, `spawn_delay`, `route` fields, optional `formation`, `initial_props`).
 - **levels/** — `LevelSection` (one timed segment: `background_phase`, `transition_in_duration`, section-relative `waves`, `end_condition` ∈ {DURATION, WAVES_COMPLETE, ENEMIES_CLEARED}, `duration`) and `BackgroundPhase` (target alphas/scales/timings for the background renderer to tween toward).
 - **logs/** — `LogEntryResource` (`id`, `title`, `body`, `sequence`). One `.tres` per lore-log
   entry; the catalogue is whatever sits in `entries/` at runtime — `LogState` sweeps the directory

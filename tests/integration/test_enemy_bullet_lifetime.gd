@@ -43,16 +43,14 @@ func _fighter_speeds() -> Dictionary:
 	return {
 		"aimed": cfg.aimed_speed,
 		"forward": cfg.forward_speed,
-		"rail_aimed": cfg.rail_aimed_speed,
-		"rail_forward": cfg.rail_forward_speed,
 	}
 
 
-## Every speed the Sniper fires Rail rounds at: the AI shot (`rail_speed`) and the rail fallback
-## (`rail_fallback_speed`, today's 1400). Both are `SniperConfig` fields read from the shipped `.tres` (t12).
+## Every speed the Sniper fires Rail rounds at: `rail_speed`, the AI shot and the route's `rail_shot` alike (Phase 15 t13 deleted the
+## rail fallback). A `SniperConfig` field read from the shipped `.tres`.
 func _sniper_speeds() -> Dictionary:
 	var cfg: SniperConfig = load("res://assault/scenes/enemies/sniper/sniper_config.tres")
-	return {"rail": cfg.rail_speed, "rail_fallback": cfg.rail_fallback_speed}
+	return {"rail": cfg.rail_speed}
 
 
 ## Every speed the Gatling Interceptor fires Gatling Stream rounds at: the AI stream (`round_speed`) and
@@ -61,7 +59,7 @@ func _sniper_speeds() -> Dictionary:
 func _gatling_speeds() -> Dictionary:
 	var cfg: GatlingInterceptorConfig = \
 			load("res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor_config.tres")
-	return {"stream": cfg.round_speed, "rail_stream": cfg.rail_stream_speed}
+	return {"stream": cfg.round_speed}
 
 
 ## The speed the defense turret's burst-cannon mount fires Pulse rounds at (Phase 8 t6): the mount scene's
@@ -229,11 +227,11 @@ func test_every_round_clears_its_own_lifetime_at_its_slowest_fired_speed() -> vo
 	var ss := _sniper_speeds()
 	var entries: Array[Dictionary] = [
 		{"scene": EnemyRounds.PULSE, "floor": _ROUNDS_RANGE_FLOOR_PX,
-			"speeds": [fs["aimed"], fs["rail_aimed"], fs["rail_forward"], _turret_burst_speed(), _rapid_pulse_speed()]},
+			"speeds": [fs["aimed"], _turret_burst_speed(), _rapid_pulse_speed()]},
 		{"scene": EnemyRounds.GATLING_STREAM, "floor": _ROUNDS_RANGE_FLOOR_PX,
-			"speeds": [gs["stream"], gs["rail_stream"]]},
+			"speeds": [gs["stream"]]},
 		{"scene": EnemyRounds.RAIL, "floor": _ROUNDS_RANGE_FLOOR_PX,
-			"speeds": [ss["rail"], ss["rail_fallback"]]},
+			"speeds": [ss["rail"]]},
 		{"scene": EnemyRounds.HEAVY_SHELL, "floor": _ROUNDS_RANGE_FLOOR_PX, "speeds": [_heavy_cannon_speed()]},
 		{"scene": EnemyRounds.SCATTER, "floor": 0.0, "speeds": [fs["forward"], _spread_cannon_speed()]},
 	]
@@ -308,9 +306,13 @@ func _two_speed_kind_clears(window: float, launch_speed: float, final_speed: flo
 func test_the_gravity_bomb_clears_its_lifetime_at_its_slowest_fired_speed() -> void:
 	var cfg: BomberConfig = _SHIPPED_BOMBER
 	var lt := _ordnance_lifetime(EnemyOrdnance.Kind.GRAVITY_BOMB)
+	# The brain fires at `gravity_bomb_speed`; a route `gravity_bomb` cue (Phase 15 t14) at any speed it is given, raised to
+	# the action's floor, so the slowest a route can fire it is that floor.
+	var route_floor: float = load("res://assault/scenes/enemies/bomber/bomber_route_actions.gd").min_gravity_bomb_speed()
+	assert_gt(route_floor, 0.0, "sanity: the route action has a floor")
 	assert_true(_constant_speed_kind_clears(lt.max_distance,
-			minf(cfg.gravity_bomb_speed, cfg.rail_bomb_speed), lt.max_time),
-			"gravity bomb: max_distance / slowest speed must fit max_time (1800 / 120 = 15 <= 16)")
+			minf(cfg.gravity_bomb_speed, route_floor), lt.max_time),
+			"gravity bomb: max_distance / slowest speed must fit max_time (1800 / 112.5 = 16 <= 16)")
 
 
 func test_the_pursuit_bomb_clears_its_lifetime_through_both_of_its_speeds() -> void:
@@ -386,7 +388,7 @@ func test_a_synthetic_100px_per_s_gravity_bomb_fails_its_row() -> void:
 func test_no_ordnance_speed_is_in_the_round_speed_list() -> void:
 	var cfg: BomberConfig = _SHIPPED_BOMBER
 	var speeds := _every_shipped_enemy_bullet_speed()
-	for s: float in [cfg.gravity_bomb_speed, cfg.rail_bomb_speed, cfg.pursuit_launch_speed]:
+	for s: float in [cfg.gravity_bomb_speed, cfg.pursuit_launch_speed]:
 		assert_false(speeds.has(s),
 				"%s px/s is ordnance, which has its own rows - it must not shift the round defaults" % s)
 
@@ -559,7 +561,7 @@ func test_a_pooled_bullet_is_recycled_never_freed_when_its_lifetime_expires() ->
 
 
 # ---------------------------------------------------------------------------------------------
-# The Sniper's pooled rail round, through the REAL fallback fire path (`SniperTelegraph._fire_rail_shot`).
+# The Sniper's pooled rail round, taken from the sniper's real `RailPool`.
 # ---------------------------------------------------------------------------------------------
 
 ## The rail round is pooled, so its single owner is the sniper's `RailPool`: it must be positioned at the
@@ -577,16 +579,16 @@ func test_the_pooled_rail_round_expires_and_is_recycled_after_crossing_the_legac
 
 	# The muzzle sits at local (0, -20); rotation = PI/2 puts it 20 px to the right of the ship, and the
 	# round flies right - inside the legacy rect (right edge x = 1444) it crosses in a couple of physics
-	# frames at the fallback's 1400 px/s.
+	# frames at the rail speed.
 	sniper.global_position = Vector2(1400.0, 300.0)
 	sniper.rotation = PI / 2.0
-	var telegraph := sniper.get_node("Telegraph") as SniperTelegraph
+	var muzzle := sniper.get_node("Muzzle") as Marker2D
 	var pool := sniper.get_node("RailPool") as BulletPool
-	telegraph._rail_lock_point = telegraph.muzzle.global_position + Vector2.RIGHT * 100.0
 
-	var bullet := telegraph._fire_rail_shot(telegraph.muzzle.global_position)
-	assert_not_null(bullet, "the fallback must have taken a real rail round from the pool")
-	assert_eq(bullet.speed, SHIPPED_SNIPER.rail_fallback_speed, "fired at the fallback speed")
+	var bullet := pool.acquire(muzzle.global_position) as EnemyBullet
+	assert_not_null(bullet, "a real rail round must come from the pool")
+	bullet.set_direction(Vector2.RIGHT)
+	bullet.speed = SHIPPED_SNIPER.rail_speed
 
 	var left := false
 	for _i in 30:  # 30 physics frames at 60 fps = 0.5 s, far short of the 4 s max_time

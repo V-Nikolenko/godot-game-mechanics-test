@@ -1,5 +1,6 @@
 ## The Mine Layer shell (docs/plans/cmug23omu000lm52wu7rak0q5/3-plan.md §2.11, task t10): scene structure, the
-## per-variant pools, `drop_mine()`, the rail fallback, the Assault DISENGAGE exit. INTENT tests.
+## per-variant pools, `drop_mine()`, the Assault DISENGAGE exit (the rail fallback rows were deleted in Phase 15 t14: a
+## route layer lays only on a `lay` cue, `tests/integration/test_route_actions_ordnance.gd`). INTENT tests.
 ##
 ## Hand-stepped with a fixed delta (the layer is `set_physics_process(false)` / `set_process(false)`), never a `Timer`.
 ## The one real-physics row (a mine outlives its layer and still goes off) runs on the 16x clock, the
@@ -26,7 +27,6 @@ const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 1
 ## The level-1 slice replays went to 16x first (t15; the rest of the file followed in Ph12 t1): they assert on seconds of
 ## budget and counts of mines, not on a tolerance under one idle frame (0.27 game-s at 16x), and they were the file's
 ## only clock-bound cost (tests/README.md -> Gate time, t15).
-const _SLICE_SPEEDUP := 16
 var _saved_time_scale: float = 1.0
 var _saved_ticks: int = 60
 var _saved_max_steps: int = 8
@@ -251,51 +251,6 @@ func test_a_mine_laid_before_the_layer_died_still_triggers_after_it(mode: String
 	await wait_physics_frames(roundi(1.6 / (1.0 / float(_saved_ticks))))
 	assert_gt(int(stub.get_meta(&"damage")), 0, "%s: and still went off" % mode)
 	assert_false(is_instance_valid(mine), "%s: and freed itself after its blast (the handed-over owner)" % mode)
-
-
-# ── The rail fallback ────────────────────────────────────────────────────────────────────────────
-
-func _railed(harness, pos: Vector2) -> MineLayer:
-	var layer := _spawn(harness, pos)
-	var rail := EnemyPathMover.new()
-	var movement := StraightMovement.new()
-	movement.speed = 100.0 / ArenaCamera.WORLD_SCALE
-	rail.movement = movement
-	rail.exit_mode = EnemyPathMover.ExitMode.FREE_ON_DURATION
-	rail.exit_time = 60.0
-	layer.add_child(rail)
-	rail.set_physics_process(false)
-	return layer
-
-
-func test_a_rail_layer_drops_a_proximity_mine_every_interval_on_a_real_path_mover() -> void:
-	var harness = _world("open_space")
-	var layer := _railed(harness, Vector2(300.0, 100.0))
-	assert_true(layer.is_ai_suspended(), "sanity: the rail took the layer over")
-	var interval := SHIPPED.rail_mine_interval
-	var drop_times: Array[float] = []
-	var seen := 0
-	for i in int((interval * 3.0 + 0.3) / DT):
-		layer._process(DT)
-		var now := _mines_in(harness.root).size()
-		if now > seen:
-			drop_times.append((i + 1) * DT)
-			seen = now
-	assert_eq(drop_times.size(), 3, "three mines in three intervals and a bit")
-	for n in drop_times.size():
-		assert_almost_eq(drop_times[n], interval * (n + 1), DT * 1.01, "mine %d drops on the interval, +-1 tick" % n)
-	var mine := _mines_in(harness.root)[0]
-	assert_eq(mine.variant, EnemyMine.Variant.PROXIMITY)
-	assert_eq(mine.mine_life, SHIPPED.assault_mine_life, "with the Assault life")
-	assert_almost_eq(mine.global_position.distance_to(layer.dispenser.global_position), 0.0, 0.01, "at the dispenser, speed 0")
-
-
-func test_an_unsuspended_layer_drops_nothing_from_the_rail_clock() -> void:
-	var harness = _world("open_space")
-	var layer := _spawn(harness, Vector2(300.0, 100.0))
-	for i in int(SHIPPED.rail_mine_interval * 3.0 / DT):
-		layer._process(DT)
-	assert_eq(_mines_in(harness.root).size(), 0, "the clock is a rail fallback only")
 
 
 # ── The brain shell ──────────────────────────────────────────────────────────────────────────────
@@ -1645,97 +1600,3 @@ func test_the_wake_lives_in_the_layers_parent_container(mode: String = use_param
 	assert_not_null(brain.wake, "LAY starts a wake")
 	assert_eq(brain.wake.get_parent(), layer.get_parent(), "in the layer's parent container, not under the layer")
 	assert_true(brain.wake is Line2D)
-
-
-# ── Level 1 attack-in-budget (Phase 7 t15; epic plan §2.16) ──────────────────────────────────────
-#
-# Each Mine Layer level 1 places reaches LAY while its Assault budget still has time left, lays at least four mines
-# inside the view, and does one pass per life. Each placed spawn replays `rel - 1 s .. rel + engage_seconds + 7 s` of its
-# own section through a real `WaveManager` at the 16x clock (`tests/helpers/level1_slice_replay.gd`), among the real
-# traffic of that moment, and stops half a second after the layer enters DISENGAGE (its mines have landed by then).
-
-const Slice := preload("res://tests/helpers/level1_slice_replay.gd")
-const SLICE_POST_ROLL := 7.0
-const SLICE_SETTLE := 0.5
-const MIN_LEVEL1_MINES := 4
-
-
-## Replays `row`'s slice and reports `{ "targets", "active", "lay_left", "lays", "passes", "mines", "in_view",
-## "disengaged" }`. `tweak` edits the placed layer's private config.
-func _layer_slice(row: Dictionary, tweak: Callable = Callable()) -> Dictionary:
-	var from: float = float(row["rel"]) - Slice.PRE_ROLL
-	var to: float = float(row["rel"]) + SHIPPED.engage_seconds + SLICE_POST_ROLL
-	var waves := Slice.slice_waves(Slice.section(row["section"]), from, to)
-	var seen := {"lays": 0, "mines": [], "disengaged": false}
-	var last_phase := [-1]
-	var disengage_at := [-1.0]
-	var hook := func(ship: Node) -> void:
-		if tweak.is_valid():
-			tweak.call(ship)
-		if not seen.has("hooked"):
-			seen["hooked"] = true
-			(ship.get_node("Brain") as MineLayerBrain).mine_dropped.connect(func(m: EnemyMine) -> void:
-				(seen["mines"] as Array).append(m))
-	var observe := func(ship: BaseEnemy, t: float) -> bool:
-		if ship == null:
-			return true
-		var b := ship.get_node("Brain") as MineLayerBrain
-		if b.budget == null:
-			return false
-		seen["active"] = b.budget.active
-		if b.phase != last_phase[0]:
-			last_phase[0] = b.phase
-			if b.phase == MineLayerBrain.Phase.LAY:
-				seen["lays"] = int(seen["lays"]) + 1
-				seen["lay_left"] = b.budget.remaining()
-			if b.phase == MineLayerBrain.Phase.DISENGAGE:
-				seen["disengaged"] = true
-				disengage_at[0] = t
-		seen["passes"] = b.passes_started
-		if disengage_at[0] >= 0.0 and t >= disengage_at[0] + SLICE_SETTLE:
-			var view := EnemyWorld.view_rect(ship.get_tree())
-			var inside := 0
-			for m: EnemyMine in (seen["mines"] as Array):
-				if is_instance_valid(m) and view.has_point(m.global_position):
-					inside += 1
-			seen["in_view"] = inside
-			return true
-		return false
-	var out: Dictionary = await Slice.new().run(self, waves, to - from, WaveBuilder.MINE_LAYER, observe, hook)
-	seen["targets"] = out["targets"]
-	return seen
-
-
-func test_every_level1_mine_layer_spawn_lays_inside_its_budget_one_pass_per_life() -> void:
-	var rows := Slice.placed(WaveBuilder.MINE_LAYER)
-	assert_eq(rows.size(), 2, "sanity: level 1 places two Mine Layers")
-	_scale_clock(_SLICE_SPEEDUP)
-	for row: Dictionary in rows:
-		var label := "%s Mine Layer at %.1f s" % [row["section"], row["rel"]]
-		var seen := await _layer_slice(row)
-		gut.p("%s: lay_left %s, %d mines, %s in view, passes %s" % [label, seen.get("lay_left"),
-			(seen["mines"] as Array).size(), seen.get("in_view"), seen.get("passes")])
-		assert_eq(int(seen["targets"]), 1, "%s: exactly one layer in its slice" % label)
-		assert_true(bool(seen.get("active", false)), "%s: the Assault budget is live" % label)
-		assert_eq(int(seen["lays"]), 1, "%s: reaches LAY, once" % label)
-		assert_gt(float(seen.get("lay_left", 0.0)), 0.0, "%s: LAY starts before the budget expires" % label)
-		assert_gte(int(seen.get("in_view", 0)), MIN_LEVEL1_MINES, "%s: lays at least four mines inside the view" % label)
-		assert_eq(int(seen.get("passes", 0)), 1, "%s: one pass per life" % label)
-		assert_true(bool(seen["disengaged"]), "%s: leaves after its pass" % label)
-
-
-## Boundary: the same predicate on the deep_space spawn with a 2.0 s budget (private config) fails — the run-in alone
-## takes longer, so APPROACH expires into DISENGAGE and no line is laid — so the row above can fail.
-func test_a_level1_mine_layer_with_a_2_s_budget_never_reaches_lay() -> void:
-	var rows := Slice.placed(WaveBuilder.MINE_LAYER)
-	assert_eq(rows[0]["section"], &"deep_space", "sanity: the first placed layer is deep_space's")
-	_scale_clock(_SLICE_SPEEDUP)
-	var seen := await _layer_slice(rows[0], func(ship: Node) -> void:
-		(ship as MineLayer).config.engage_seconds = 2.0)
-	gut.p("deep_space Mine Layer, engage 2.0: %s lays, %d mines" % [seen["lays"], (seen["mines"] as Array).size()])
-	assert_eq(int(seen["targets"]), 1, "sanity: the layer spawned once")
-	assert_true(bool(seen.get("active", false)), "sanity: the Assault budget is live")
-	assert_true(bool(seen["disengaged"]), "sanity: its budget ran out inside the run")
-	assert_eq(int(seen["lays"]), 0, "no LAY with a 2 s budget")
-	assert_eq((seen["mines"] as Array).size(), 0, "no line laid")
-	assert_eq(SHIPPED.engage_seconds, 9.0, "the shipped config is untouched")

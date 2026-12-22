@@ -37,20 +37,6 @@ static func projectile_world_rect(tree: SceneTree) -> Rect2:
 	return provider.projectile_world_rect()
 
 
-## True when there is a provider that answers enemy_cull_rect().
-static func has_cull_rect(tree: SceneTree) -> bool:
-	var provider := arena(tree)
-	return provider != null and provider.has_method("enemy_cull_rect")
-
-
-## The Razor Drone's legacy off-screen cull rect, or an empty Rect2() with no provider.
-static func cull_rect(tree: SceneTree) -> Rect2:
-	var provider := arena(tree)
-	if provider == null or not provider.has_method("enemy_cull_rect"):
-		return Rect2()
-	return provider.enemy_cull_rect()
-
-
 ## True when there is a provider that answers enemy_view_rect().
 static func has_view_rect(tree: SceneTree) -> bool:
 	var provider := arena(tree)

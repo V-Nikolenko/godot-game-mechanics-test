@@ -215,7 +215,7 @@ Mines and bombs must stay where the Bomber left them, which is the opposite of t
   (`assault/scenes/projectiles/enemy_ordnance/`: gravity bomb 16 s / 1800 px, pursuit bomb 10 s / 2400 px, mine 10 s
   with a life of 8 s) has one; a persisting pool of an uncapped projectile would leak it.
 - Consequences for levels: ordnance sits in the enemy container, whose child count is what an `ENEMIES_CLEARED`
-  section polls, so a Bomber must never spawn in one (a boundary row in `test_engagement_deadline.gd`). Ordnance never
+  section polls, so a Bomber must never spawn in one (a boundary row in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). Ordnance never
   enters `enemies` or `ScoreTracker`.
 
 The Bomber owns three such pools (`GravityBombPool`, `MinePool`, `PursuitBombPool`, direct root children, sized
@@ -238,7 +238,7 @@ The Missile Corvette fires `EnemyRocket`s (`assault/scenes/projectiles/enemy_roc
 - **Cluster submunitions are unpooled**: the parent instantiates them into its own parent (the container), connects
   `expired -> queue_free`, and each frees itself. Still exactly one owner at every instant.
 - Rockets stay in the enemy container, whose child count an `ENEMIES_CLEARED` section polls, so a Missile Corvette must never
-  spawn in one (`test_engagement_deadline.gd`). Rockets never enter `enemies` or `ScoreTracker`.
+  spawn in one (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). Rockets never enter `enemies` or `ScoreTracker`.
 - The container-injectable `BulletPool` stays deferred (to the first nested launcher, Ph10 Carrier hangars).
 
 Tests: `tests/integration/test_enemy_rockets.gd`, `test_enemy_bullet_lifetime.gd`, fixture `tests/helpers/rocket_launcher_fixture.gd`.

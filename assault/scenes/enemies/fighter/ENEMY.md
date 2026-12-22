@@ -1,8 +1,7 @@
 # Fighter — gun-armed Tier 1 fighter (formerly the Light Assault Ship)
 
-**Role:** The baseline shooter. Built as an AI enemy (`FighterBrain` decides, `EnemyMover` moves). While a level
-rail (`EnemyPathMover`) owns its motion — no shipped spawn does (the retired station's TOP reinforcements were the last) — it falls back to the
-legacy weapon and flies the path as before.
+**Role:** The baseline shooter. Built as an AI enemy (`FighterBrain` decides, `EnemyMover` moves). A route ship
+(Phase 15: a `RouteFollower` owns its motion and suspends the brain) fires only on a cue, through `FighterRouteActions` (§Route fire); the legacy rail weapon is gone.
 **Fantasy / threat:** Bread-and-butter opposition. Manageable alone; dangerous in numbers.
 
 > **Status (Phase 3, as built):** flies attack runs in both modes — a lead-in to the pass's start, a run past the
@@ -20,7 +19,7 @@ legacy weapon and flies the path as before.
 | Property | Value |
 |---|---|
 | HP | 60 (`fighter_config.tres`) |
-| Damage | 20 contact / 8 per Pulse Round (`aimed_damage`; rail `bullet_damage`) / 6 per Scatter Round (`forward_damage`) |
+| Damage | 20 contact / 8 per Pulse Round (`aimed_damage`; a route burst `bullet_damage`) / 6 per Scatter Round (`forward_damage`) |
 | Speed | `max_speed` 300, `acceleration` 700, `turn_rate` 1.8 rad/s (turn radius ≈ 167 px) |
 | Sprite | `fighter.png` (64×64, drawn nose-up: dark hull, pale-blue edge light, red centre stripe, twin engines) in a single-frame `AnimatedSprite2D` flipped 180° by `_rotate_sprite`, so the nose is down in the root frame; `sprite_forward_angle` PI/2; `StateLight` sits on the cockpit at (0, 12) |
 | Scene | `fighter.tscn` |
@@ -153,13 +152,22 @@ leg, and at least `min_burst_period` (1.2 s) between two burst starts.
   (not the path) held on the player through the burst. Light OFF and `aim_point` released at the end.
 - A natural cycle against a holding player fires AIMED at ≈ 500 px on the run and FORWARD at ≈ 220–300 px in the TURN.
 
-## Rail fallback
+## Route fire (Phase 15 t11; the rail fallback is gone)
 
-`BaseEnemy.suspend_ai()` calls `FighterBrain.on_suspended()`, which hands `AimedAttack` back to self-timed fire from config
-fields: `aim_mode == "FORWARD"` → a Pulse round every `rail_forward_interval` (0.3 s) at `rail_forward_speed` (420);
-otherwise an aimed round every `fire_interval` (0.8 s) at `rail_aimed_speed` (250). Damage is `bullet_damage` (8).
-`aim_mode` (spawn props `shoot_forward()` / `shoot_at_player()`, else the config default) is read **only** there; an AI
-fighter ignores it.
+`BaseEnemy.suspend_ai()` calls `FighterBrain.on_suspended()`, which now only leaves the squad, drops its claims, turns the light off
+and disables the attack controllers: **no fire starts there**. A route fighter fires only on a cue, through `FighterRouteActions`
+(`fighter_route_actions.gd`, found by the `<root script basename>_route_actions.gd` rule):
+
+- `aimed_burst(count 4, gap 0.12, speed = config.aimed_speed, lead 0.0, telegraph 0.25)`: Pulse rounds from `AimedPool`, aimed at the
+  player (plus `lead` seconds of its velocity) when the first round leaves.
+- `forward_burst(count 6, gap 0.08, speed = config.forward_speed, telegraph 0.2)`: Scatter rounds from `ForwardPool` along the nose
+  at the first round.
+
+Both: `StateLight` CHARGING for the telegraph, ARMED while the rounds leave, OFF at the end; the direction is **fixed at the first
+round** and shared by the whole burst; a round is released only while the hull centre is inside the shake-free view (one due while it
+is out is skipped); no random numbers; one burst at a time (a second cue is refused); damage `config.bullet_damage` (8, `Route` group).
+The counts and gaps are *(judgement)*. `describe()`: duration = telegraph + (count − 1) × gap, `fires` true. The `rail_*` fields,
+`fire_interval`, `aim_mode` and `Fighter.aim_mode` are deleted. Gate `tests/integration/test_route_actions_guns.gd`.
 
 ## Cover (Phase 6 t14)
 
@@ -230,9 +238,9 @@ snapshot comes nose-on inside it, so it can be FORWARD). The pin
   on a rail and its brain is suspended (no shipped spawn does this; the retired station's TOP reinforcements once did, on purpose).
 - `.formation(...)` on a fighter entry makes one squad of the whole formation (§Squad); a V3 is LEAD + both flanks,
   a W5 adds two REARs. Loose lines in one wave share a squad only through `.squad(&"w<n>f")`.
-- `.shoot_forward()` / `.shoot_at_player()` are rail-only inputs.
+- `.shoot_forward()` / `.shoot_at_player()` set a spawn prop nothing reads any more (the rail fallback it fed is gone; Phase 15 t11).
 - Typical placement: an Assault `DURATION` section (it **may** be in an `ENEMIES_CLEARED` section only if the per-entry
-  deadline in `test_engagement_deadline.gd` clears — cloud_descent's does, by 0.53 s), or the Open Space hub patrol.
+  deadline in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* clears — cloud_descent's does, by 0.53 s), or the Open Space hub patrol.
 
 ## Level 1 (t16 / t17, epic §2.9)
 
@@ -241,13 +249,13 @@ All 64 fighter and Gatling lines of level 1 (deep_space 18, planet_approach 19, 
 at the same moments and places. They then fight inside the corridor and leave on `engage_seconds` (6.0 s) — no density
 lever was used.
 
-- **Pinned** by `tests/integration/test_level1_fighter_spawns.gd` (the spawn rows, the frozen legacy peak constants, the
+- **Pinned** by `tests/integration/test_level1_fighter_spawns.gd` *(retired in Phase 15 t20b)* (the spawn rows, the frozen legacy peak constants, the
   count gates ≤ 1.5× attack-capable / ≤ 2.0× all-alive).
 - **Fire density is measured, not computed:** `test_level1_fighter_fire_density.gd` runs each section through a real
   `WaveManager` and asserts the peak shots in any 2 s ≤ 1.25× the legacy peak. Measured: deep_space 9.0, planet_approach
   6.5, cloud_descent 8.5 shots/s, against limits of 39.1 / 41.7 / 18.75. An Assault fighter fires about one burst a life.
 - **Deadline.** cloud_descent is an `ENEMIES_CLEARED` section, so the fighter has a per-entry deadline in
-  `test_engagement_deadline.gd`: `(entry − last wave trigger) + engage 6.0 + deferral 0.8 + exit + 0.5 < 10`. The exit
+  `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*: `(entry − last wave trigger) + engage 6.0 + deferral 0.8 + exit + 0.5 < 10`. The exit
   term is a **curved-exit bound of 5.37 s**, not the Razor's straight line (2.84 s): `_tick_disengage` turns the *velocity*
   toward the exit at ≤ 1.35 rad/s, so a fighter flying away from its exit swings round on a ≈ 386 px radius (gated on the
   real scene, 404 starts). Worst entry 9.47 s of the 10 s timeout. `test_level1_fighter_exit.gd` replays the section
@@ -346,3 +354,8 @@ comms-on run and its comms-null control), helper `tests/helpers/fighter_reaction
 
 The shipped `fighter_config.tres` sets `idle_profile` **LOOP**. In IDLE (Open Space only) `EnemyBrain.tick_idle_squad()` flies it: the squad's LEAD, a member alone in its squad and a fighter with no squad fly the lopsided LOOP round `patrol_anchor` (within `idle_radius` + 30 px); every other member flies **FORMATION** on the LEAD (70 px back and 90 px aside per rank, the slot frame turning at most 2 x `idle_speed` rad/s), measured within 28 px of its slot while the lead loops. A new LEAD rebuilds the profile (from `rng_seed`; the brain `rng` never moves). `RING` keeps the shared ring line (`_idle_ring_angle()`).
 **A Carrier's hangar child** (the director's `_adopt()` sets `idle_host` to the carrier) follows the carrier at the top of its tick (`follow_idle_host()`: `patrol_anchor` and `anchor_idle.anchor` move with it, so RETURNING goes to the carrier) and idles on **ESCORT**: a ring of `escort_radius` 220 round the carrier, slot = its squad's `member_index()`, with a dock leg every 3-5 laps into a live hangar's `Mouth` (one child per carrier at a time; it holds 2-4 s, backs out 120 px and rejoins; nothing is freed and no launch count or cap changes). Once the carrier is gone it circles its last position. Leaving IDLE (`enter_phase` of any other phase) ends a dock leg and releases the claim. The profile is ticked only from `_tick_idle()`. Gate `tests/integration/test_idle_escort.gd`. Nothing in it was play-tested.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **aimed_burst, forward_burst**. `FighterRouteActions`; fixed bursts, aimed at the player when they fire, only with the hull in view.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

@@ -121,13 +121,6 @@ extends ShipConfig
 ## pass after it still fits.
 @export var cover_pass_reserve: float = 3.0
 
-@export_group("Rail")
-## The rail fallback (plan §2.8): what a fighter does while an `EnemyPathMover` owns its motion.
-## Read only by `FighterBrain.on_suspended()`; an AI fighter ignores `aim_mode`.
-@export var fire_interval: float = 0.8
+@export_group("Route")
+## A route fighter's round damage (`FighterRouteActions`, Phase 15 t11). Its speeds are `aimed_speed` / `forward_speed`.
 @export var bullet_damage: int = 8
-## "PLAYER" = aimed rail fire, "FORWARD" = fire along the nose (spawn prop `shoot_forward()`).
-@export var aim_mode: String = "PLAYER"
-@export var rail_aimed_speed: float = 250.0
-@export var rail_forward_speed: float = 420.0
-@export var rail_forward_interval: float = 0.3

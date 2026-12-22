@@ -1,6 +1,5 @@
 ## The Fighter (docs/plans/cmufs7ekv000lnm2x7nbswijy/3-plan.md §2.4, §2.2, §2.8). INTENT tests.
-## t8a-fighter-shell: scene wiring, pool sizing for both the AI and the rail cadences, the rail
-## fallback read from config fields, `aim_mode` being rail-only, and the Assault exit.
+## t8a-fighter-shell: scene wiring, pool sizing for the AI cadence, and the Assault exit (the rail fallback rows went with the fallback in Phase 15 t11; route fire is `test_route_actions_guns.gd`).
 ## t8b-fighter-run (task plan docs/plans/cmulwkar000btqj2x1e58sfd4/3-plan.md): the attack run's pass
 ## geometry in both harnesses, the TURN, the liveness caps, the Assault corridor rules, and the
 ## weapons layer (selection by distance, the nose cone, cadence, telegraph, deferred DISENGAGE).
@@ -37,10 +36,9 @@ func _harness(mode: String) -> RefCounted:
 	return h
 
 
-func _spawn(h: RefCounted, pos: Vector2, aim_mode: String = "", configure: Callable = Callable()) -> Fighter:
+func _spawn(h: RefCounted, pos: Vector2, _unused: String = "", configure: Callable = Callable()) -> Fighter:
 	var fighter := SCENE.instantiate() as Fighter
 	fighter.global_position = pos
-	fighter.aim_mode = aim_mode
 	(fighter.get_node("Brain") as FighterBrain).rng_seed = SEED
 	(fighter.get_node("Brain") as FighterBrain).start_engaged = true  # pre-t12: predates the hub idle
 	if configure.is_valid():
@@ -252,28 +250,15 @@ func test_the_config_reaches_the_mover_and_the_hull() -> void:
 	assert_same(_brain(f).config, f.config)
 
 
-func test_the_rail_fields_are_the_legacy_weapon() -> void:
-	assert_eq(CONFIG.rail_aimed_speed, 250.0)
-	assert_eq(CONFIG.rail_forward_speed, 420.0)
-	assert_eq(CONFIG.rail_forward_interval, 0.3)
-	assert_eq(CONFIG.fire_interval, 0.8)
-
-
 # ── Pools (plan §2.2, review N4) ─────────────────────────────────────────────────────────────────
 
-func test_the_aimed_pool_covers_the_ai_and_both_rail_cadences() -> void:
+func test_the_aimed_pool_covers_the_ai_burst_cadence() -> void:
 	var f := SCENE.instantiate() as Fighter
 	add_child_autofree(f)
 	var size := (f.get_node("AimedPool") as BulletPool).pool_size
 	var ai := EnemyRounds.pool_size_for(CONFIG.aimed_max,
 		_lifetime(EnemyRounds.PULSE, CONFIG.aimed_speed), CONFIG.min_burst_period)
-	var rail_forward := EnemyRounds.pool_size_for(1,
-		_lifetime(EnemyRounds.PULSE, CONFIG.rail_forward_speed), CONFIG.rail_forward_interval)
-	var rail_aimed := EnemyRounds.pool_size_for(1,
-		_lifetime(EnemyRounds.PULSE, CONFIG.rail_aimed_speed), CONFIG.fire_interval)
 	assert_gte(size, ai, "AI burst cadence")
-	assert_gte(size, rail_forward, "rail FORWARD cadence (shoot_forward rail fighters)")
-	assert_gte(size, rail_aimed, "rail aimed cadence")
 
 
 func test_the_forward_pool_covers_the_ai_forward_burst() -> void:
@@ -291,90 +276,6 @@ func test_a_pool_one_short_of_the_need_would_fail_the_check() -> void:
 		_lifetime(EnemyRounds.PULSE, CONFIG.aimed_speed), CONFIG.min_burst_period)
 	assert_false(need - 1 >= need)
 	assert_eq(need, 20, "5 rounds × ceil(4.67 s / 1.2 s)")
-
-
-# ── Rail fallback (plan §2.8) ────────────────────────────────────────────────────────────────────
-
-func test_suspend_installs_the_aimed_rail_pattern_from_config() -> void:
-	var h := _harness("open_space")
-	var f := _spawn(h, MID + Vector2(0, -400))
-	f.suspend_ai()
-	var a := f.get_node("AimedAttack") as AttackController
-	var p := a.pattern as AimedAttackPattern
-	assert_false(a.driven_by_brain)
-	assert_true(a.enabled)
-	assert_eq(p.fire_interval, CONFIG.fire_interval)
-	assert_eq(p.bullet_speed, CONFIG.rail_aimed_speed)
-	assert_eq(p.bullet_damage, CONFIG.bullet_damage)
-	assert_true(p.aim_at_player)
-	assert_false((f.get_node("ForwardAttack") as AttackController).enabled)
-
-
-func test_suspend_installs_the_forward_rail_pattern_from_config() -> void:
-	var h := _harness("open_space")
-	var f := _spawn(h, MID + Vector2(0, -400), "FORWARD")
-	f.suspend_ai()
-	var p := (f.get_node("AimedAttack") as AttackController).pattern as AimedAttackPattern
-	assert_eq(p.fire_interval, CONFIG.rail_forward_interval)
-	assert_eq(p.bullet_speed, CONFIG.rail_forward_speed)
-	assert_eq(p.bullet_damage, CONFIG.bullet_damage)
-	assert_false(p.aim_at_player)
-
-
-func test_the_config_default_aim_mode_is_used_when_no_spawn_prop_is_set() -> void:
-	var h := _harness("open_space")
-	var f := _spawn(h, MID + Vector2(0, -400), "", func(c: FighterConfig) -> void: c.aim_mode = "FORWARD")
-	f.suspend_ai()
-	var p := (f.get_node("AimedAttack") as AttackController).pattern as AimedAttackPattern
-	assert_eq(p.bullet_speed, CONFIG.rail_forward_speed, "the config's FORWARD applies")
-
-
-## Rail fire is real: the self-timed controller puts Pulse rounds in the world at the rail cadence.
-func test_a_rail_forward_fighter_fires_at_the_rail_interval() -> void:
-	var h := _harness("open_space")
-	var f := _spawn(h, MID + Vector2(0, -400), "FORWARD")
-	f.suspend_ai()
-	var a := f.get_node("AimedAttack") as AttackController
-	for _i in 3:
-		a.tick(CONFIG.rail_forward_interval + 0.001)
-	assert_eq(_bullets_under(h.root), 3, "one Pulse round per rail_forward_interval")
-
-
-func test_a_rail_fighter_is_silent_on_the_forward_controller() -> void:
-	var h := _harness("open_space")
-	var f := _spawn(h, MID + Vector2(0, -400), "FORWARD")
-	f.suspend_ai()
-	(f.get_node("ForwardAttack") as AttackController).tick(5.0)
-	assert_eq(_bullets_under(h.root), 0)
-
-
-# ── aim_mode is rail-only ────────────────────────────────────────────────────────────────────────
-
-## Rewritten for t8b: an AI fighter fires now, and `aim_mode` still changes nothing — the same seed
-## gives the same motion and the same shots. One harness (TargetInfo reads the first player in the
-## tree, so a second harness would be aimed at the first one's player), ticked in lockstep.
-func test_aim_mode_on_an_ai_fighter_changes_nothing() -> void:
-	var h := _harness("open_space")
-	var fighters: Array[Fighter] = [_spawn(h, MID + Vector2(900, -100), ""), _spawn(h, MID + Vector2(900, -100), "FORWARD")]
-	var shots: Array = [[], []]
-	var same := true
-	for i in int(round(11.0 / DT)):
-		for k in 2:
-			_tick(fighters[k])
-			for n in ["AimedPool", "ForwardPool"]:
-				var pool := fighters[k].get_node(n) as BulletPool
-				for bullet in pool._active.duplicate():
-					shots[k].append([i, n, (bullet as EnemyBullet)._direction])
-					pool._recycle(bullet)
-		if same and (fighters[0].global_position != fighters[1].global_position
-				or _brain(fighters[0]).phase != _brain(fighters[1]).phase):
-			same = false
-			fail_test("tick %d differs: %s vs %s" % [i, fighters[0].global_position, fighters[1].global_position])
-	assert_true(same, "same motion")
-	assert_eq(shots[1], shots[0], "the same shots")
-	assert_gt(shots[0].size(), 0, "sanity: the AI fighter fired")
-	for n in ["AimedAttack", "ForwardAttack"]:
-		assert_true((fighters[1].get_node(n) as AttackController).driven_by_brain)
 
 
 # ── APPROACH ─────────────────────────────────────────────────────────────────────────────────────
@@ -1403,28 +1304,6 @@ func test_the_art_is_a_compact_dart_with_the_nose_at_the_top() -> void:
 	assert_lte(img.get_width(), 72)
 	assert_lte(img.get_height(), 72)
 	assert_gte(img.get_height(), 56, "56-72 px readable hull")
-
-
-## A forward rail shot on the REAL scene leaves along the travel direction: at the rotation
-## `EnemyMover` would give each heading, the Pulse round goes that way.
-func test_a_forward_rail_shot_leaves_along_the_travel_direction_on_the_real_scene() -> void:
-	var h := _harness("open_space")
-	var f := _spawn(h, MID + Vector2(0, -400), "FORWARD")
-	f.suspend_ai()
-	var p := (f.get_node("AimedAttack") as AttackController).pattern as AimedAttackPattern
-	p.spread_angle = 0.0
-	var pool := f.get_node("AimedPool") as BulletPool
-	for heading in [Vector2.DOWN, Vector2.UP, Vector2.RIGHT]:
-		f.rotation = (heading as Vector2).angle() - f.sprite_forward_angle
-		p.fire(f, pool)
-		var shot: EnemyBullet = null
-		for c in h.root.get_children():
-			if c is EnemyBullet and (c as EnemyBullet).visible:
-				shot = c
-		assert_not_null(shot)
-		var dir := Vector2.from_angle(shot.rotation + PI / 2.0)
-		assert_gt(dir.dot(heading), 0.999, "the round leaves along the travel direction %s" % heading)
-		shot.visible = false
 
 
 ## The StateLight sits on the hull (an opaque pixel of the sprite), not floating off the art.

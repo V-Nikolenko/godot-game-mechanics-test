@@ -9,11 +9,12 @@
 ## (`wave_manager.gd:160-162`) and nothing ever spawns — which is what we want: the gate is driven
 ## by emitting `waves_complete` and by adding/freeing container children directly.
 ##
-## Timing note that governs tests 6 and 7: `LevelDirector._wait_enemies_cleared()` re-checks its
-## deadline only *after* `_wait_for_child_exit_or_timeout(container, 1.0)` returns, and with no
-## `child_exiting_tree` that helper always burns its full 1.0 s poll (`level_director.gd:85-102`).
-## So a 0.3 s timeout really expires at ~1.0 s, and `_advance()` runs after a further 0.2 s settle
-## (`:122`) — ~1.2 s. Budgets below are sized off that, not off the nominal timeout.
+## Timing note that governs tests 6 and 7: since Phase 15 t5 `LevelDirector._wait_enemies_cleared()`
+## counts physics time and bounds each `_wait_for_child_exit_or_timeout()` poll by what is left of the
+## timeout, so a 0.3 s timeout expires on the tick 0.3 s of physics time is used up and `_advance()`
+## runs after a further 0.2 s settle — ~0.5 s (it used to be ~1.2 s, when every poll burned a full
+## 1.0 s). The budgets below were sized off the old ~1.2 s and still hold; at 1x physics time keeps
+## pace with GUT's `wait_seconds()`.
 extends GutTest
 
 const DIRECTOR_SCRIPT := preload("res://assault/scenes/levels/edelia/1/level_1_director.gd")
@@ -127,7 +128,7 @@ func test_section_advances_when_the_last_enemy_is_freed() -> void:
 
 
 ## Boundary: the safety net expires with the boss still alive. The director must not carry it into
-## the next section — a station has no EnemyPathMover, so nothing else would ever free it, and
+## the next section — a station flies no route, so nothing else would ever free it, and
 ## `_wait_enemies_cleared` polls the same container, so a leftover would block the NEXT
 ## ENEMIES_CLEARED section forever.
 ##
@@ -155,7 +156,7 @@ func test_timeout_frees_leftover_enemies_then_advances() -> void:
 
 	_director.start()
 	_wave_manager.waves_complete.emit()
-	## ~1.2 s in practice (see the file header), so observe well past it.
+	## ~0.5 s since Phase 15 t5 (see the file header); observed well past it.
 	await wait_seconds(1.8)
 
 	assert_eq(_started.size(), 2, "director must give up and advance after the timeout")
@@ -198,8 +199,8 @@ func test_station_assault_is_enemies_cleared_with_the_240_second_timeout() -> vo
 
 ## Pins the two traps recorded in 1-context.md, both of which silently break the gate:
 ## a non-zero spawn delay lets waves_complete fire before the station is a child (so
-## _wait_enemies_cleared sees an empty container and advances instantly), and a MovementResource
-## would attach an EnemyPathMover that frees the station on screen exit.
+## _wait_enemies_cleared sees an empty container and advances instantly), and a route
+## would attach a RouteFollower that frees the station at the route's end.
 func test_station_assault_spawns_one_fortress_at_zero_delay_with_no_movement() -> void:
 	var station: LevelSection = _level_1_sections()[2]
 
@@ -213,5 +214,4 @@ func test_station_assault_spawns_one_fortress_at_zero_delay_with_no_movement() -
 		"expected the space fortress, got %s" % entry.ship_scene.resource_path)
 	assert_eq(entry.spawn_delay, 0.0,
 		"a delayed spawn lets waves_complete fire before the station exists")
-	assert_null(entry.movement,
-		"no MovementResource: an EnemyPathMover would free the station on screen exit")
+	assert_eq(entry.motion, SpawnEntryResource.LayoutMotion.OWN, "OWN motion: no follower frees the fortress at a route end")

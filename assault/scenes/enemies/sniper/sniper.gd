@@ -16,10 +16,10 @@ extends BaseEnemy
 ## The art points up (the muzzle is at the nose, local (0, -20)), so `sprite_forward_angle` is -PI / 2 and the
 ## mover's facing rule gives `rotation = heading + PI / 2`, the convention `Vector2.UP.rotated(rotation)` reads.
 ##
-## Rails: while an `EnemyPathMover` owns the motion, `SniperBrain.on_suspended()` starts the `Telegraph`'s own
-## legacy aim / lock / fire cycle. It never writes `rotation`.
+## Routes: a route sniper (`RouteFollower`) suspends the brain and shoots only on a `rail_shot` cue
+## (`SniperRouteActions`, Phase 15 t13). It never writes `rotation` here.
 ##
-## Spawn with b.sniper().at(x, y); `.move()` is only needed until level 1 leaves its rails.
+## Spawn with b.sniper().at(x, y).
 
 @export var config: SniperConfig = load("res://assault/scenes/enemies/sniper/sniper_config.tres")
 
@@ -57,4 +57,3 @@ func _apply_config(cfg: SniperConfig) -> void:
 	_sniper_brain.barrel = _barrel
 	_telegraph.config = cfg
 	_telegraph.muzzle = _muzzle
-	_telegraph.pool = _rail_pool

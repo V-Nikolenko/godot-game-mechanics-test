@@ -1,0 +1,92 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assault/layout/assault_layout.gd" id="1_lint"]
+[ext_resource type="Script" path="res://assault/layout/layout_section.gd" id="2_lint"]
+[ext_resource type="Script" path="res://assault/layout/layout_wave.gd" id="3_lint"]
+[ext_resource type="Script" path="res://assault/layout/layout_spawn.gd" id="4_lint"]
+[ext_resource type="Script" path="res://assault/layout/route_stop_marker.gd" id="5_lint"]
+[ext_resource type="Script" path="res://assault/layout/route_cue_marker.gd" id="6_lint"]
+[ext_resource type="Script" path="res://assault/layout/layout_event.gd" id="7_lint"]
+[ext_resource type="PackedScene" path="res://tests/helpers/fixture_enemy.tscn" id="8_lint"]
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/space_fortress/space_fortress.tscn" id="9_lint"]
+
+[sub_resource type="Curve2D" id="Curve2D_gunner"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 640, -40, 0, 0, 0, 0, 640, 300, 0, 0, 0, 0, 640, 800)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_pair"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 300, -400, 0, 0, 0, 0, 300, 1180)
+}
+point_count = 2
+
+[sub_resource type="Curve2D" id="Curve2D_fortress"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 640, -200)
+}
+point_count = 1
+
+[node name="LintCleanLayout" type="Node2D"]
+script = ExtResource("1_lint")
+level_name = "Lint clean fixture"
+
+[node name="Opening" type="Node2D" parent="."]
+script = ExtResource("2_lint")
+section_name = &"opening"
+duration = 20.0
+
+[node name="W1" type="Node2D" parent="Opening"]
+script = ExtResource("3_lint")
+trigger_time = 1.0
+
+[node name="Gunner" type="Path2D" parent="Opening/W1"]
+curve = SubResource("Curve2D_gunner")
+script = ExtResource("4_lint")
+enemy = ExtResource("8_lint")
+
+[node name="Hold" type="Node" parent="Opening/W1/Gunner"]
+script = ExtResource("5_lint")
+hold = 2.0
+
+[node name="Fire" type="Node" parent="Opening/W1/Gunner"]
+script = ExtResource("6_lint")
+stop = 0
+offset = 0.2
+action = &"burst"
+params = {
+"n": 3
+}
+
+[node name="Columns" type="Node2D" parent="Opening"]
+script = ExtResource("7_lint")
+trigger_time = 0.5
+columns = PackedInt32Array(200)
+
+[node name="Cleared" type="Node2D" parent="."]
+position = Vector2(1600, 0)
+script = ExtResource("2_lint")
+section_name = &"cleared"
+end_condition = 2
+enemies_cleared_timeout = 15.0
+
+[node name="W1" type="Node2D" parent="Cleared"]
+script = ExtResource("3_lint")
+
+[node name="Fortress" type="Path2D" parent="Cleared/W1"]
+curve = SubResource("Curve2D_fortress")
+script = ExtResource("4_lint")
+enemy = ExtResource("9_lint")
+motion = 1
+
+[node name="W2" type="Node2D" parent="Cleared"]
+script = ExtResource("3_lint")
+trigger_time = 0.5
+
+[node name="Pair" type="Path2D" parent="Cleared/W2"]
+curve = SubResource("Curve2D_pair")
+script = ExtResource("4_lint")
+enemy = ExtResource("8_lint")
+anchor = 2
+mirror = true

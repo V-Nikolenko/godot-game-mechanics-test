@@ -2,7 +2,6 @@
 ## - AimedAttackPattern / GatlingAttackPattern's forward (non-aimed) branch reads the actor's
 ##   nose from EnemyMover.sprite_forward_angle_of() instead of assuming nose-down art;
 ## - both patterns' new aim_point override and per-instance rng jitter;
-## - EnemyPathMover's facing formula, now expressed the same way;
 ## - EnemyMover.sprite_forward_angle_of() as the ONE shared reader of the convention — a source
 ##   sweep asserts no other `get(&"sprite_forward_angle")` remains project-wide.
 ##
@@ -14,7 +13,6 @@ extends GutTest
 
 const ENEMY_BULLET_SCENE: PackedScene = \
 		preload("res://assault/scenes/projectiles/enemy_bullet/enemy_bullet.tscn")
-const PathMoverActor := preload("res://tests/helpers/path_mover_actor.gd")
 
 const EPS := 1e-5
 const _DT := 1.0 / 60.0
@@ -283,51 +281,6 @@ func test_gatling_pattern_with_no_rng_still_uses_the_global_randf_range() -> voi
 	var base: Vector2 = Vector2.RIGHT.rotated(_ship.rotation + EnemyMover.sprite_forward_angle_of(_ship))
 	var dir: Vector2 = (bullets[0] as EnemyBullet)._direction
 	assert_lte(absf(angle_difference(dir.angle(), base.angle())), p.spread_angle + 1e-6)
-
-
-# ── EnemyPathMover facing, expressed the same way ───────────────────────────────────────────────
-
-func _run_path_mover(actor: CharacterBody2D, angle: float) -> Vector2:
-	var movement := StraightMovement.new()
-	movement.speed = 100.0
-	movement.angle = angle
-	var mover := EnemyPathMover.new()
-	mover.movement = movement
-	actor.add_child(mover)
-	mover.set_physics_process(false)
-	mover._physics_process(_DT)
-	return movement.sample(_DT) * ArenaCamera.WORLD_SCALE  # sample(0) == Vector2.ZERO
-
-
-func test_enemy_path_mover_facing_matches_legacy_atan2_for_pi_over_2_over_8_headings() -> void:
-	for a: float in _HEADING_ANGLES:
-		var actor := PathMoverActor.new()
-		add_child_autofree(actor)
-		var vel := _run_path_mover(actor, a)
-		var expected := atan2(-vel.x, vel.y)
-		assert_true(absf(angle_difference(actor.rotation, expected)) < 1e-5,
-				"heading angle=%.4f: actor.rotation=%.8f expected=%.8f" % [a, actor.rotation, expected])
-
-
-## BOUNDARY (review round 1, B/should-fix 2): this heading's raw atan2 value and vel.angle() - PI/2
-## differ by a full 2*PI, so a bit-for-bit comparison here would wrongly fail.
-func test_enemy_path_mover_facing_matches_legacy_atan2_for_the_minus_one_minus_one_heading() -> void:
-	var actor := PathMoverActor.new()
-	add_child_autofree(actor)
-	var vel := _run_path_mover(actor, -3.0 * PI / 4.0)
-	assert_lt(vel.x, 0.0, "sanity: this heading's velocity is (-, -)")
-	assert_lt(vel.y, 0.0, "sanity: this heading's velocity is (-, -)")
-	var raw_new := vel.angle() - PI / 2.0
-	var raw_legacy := atan2(-vel.x, vel.y)
-	assert_gt(absf(raw_new - raw_legacy), 6.0, "sanity: the raw values really do differ by ~2*PI")
-	assert_true(absf(angle_difference(actor.rotation, raw_legacy)) < 1e-5)
-
-
-func test_enemy_path_mover_facing_is_correct_for_sprite_forward_angle_negative_pi_over_2() -> void:
-	var actor := _path_actor_with_forward_angle(-PI / 2.0)
-	var vel := _run_path_mover(actor, PI / 4.0)
-	var expected := vel.angle() - (-PI / 2.0)
-	assert_true(absf(angle_difference(actor.rotation, expected)) < 1e-5)
 
 
 # ── EnemyMover.sprite_forward_angle_of() is the only reader ─────────────────────────────────────

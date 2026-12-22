@@ -70,7 +70,7 @@ whether the last clamp moved its point. An `EngagementBudget(engage_seconds 9.0)
 corridor, `exit_speed` 300, curve toward the nearest edge of the projectile world rect at `min(max_turn_rate, acceleration / exit_speed)`, free
 once strictly outside). A TELEGRAPH is cancelled on the expiry tick; a PULSE finishes its window (the lock hook still fires), then DISENGAGE. **Measured exit:** worst 5.67 s over `corridor_starts()` at [230, 10] px/s (2166
 runs, 0 capped), through `PH9.hacker_exit()` only (`tests/helpers/ph9_exit_keys.gd`). Never in an ENEMIES_CLEARED section
-(`test_engagement_deadline.gd`).
+(`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
 
 ### Hub idle
 
@@ -128,6 +128,16 @@ Open Space, not `start_engaged`: an `AnchorIdle` round `patrol_anchor` (`perceiv
 The dart's own tuning is on `hijack_pulse.tscn` (`speed` 900, `claim_radius` 16, lifetime 1.6 s / 1400 px; 1400 / 900 = 1.56 s fits, the round
 lifetime sweep's row).
 
+### On an Assault route (Phase 15 t15)
+
+`hacker_frigate_route_actions.gd` (shared by the Disruptor, same root script): `hijack_pulse()` is the only thing a route Hacker does.
+TELEGRAPH `pulse_telegraph` 0.9 s (dish light CHARGING, dish and charge ring), **cancelled by any health decrease** (as the brain); PULSE
+`pulse_seconds` 1.6 s (COMMIT, ripples) with a dart pass every tick: `HackerFrigate.fire_dart()` at each eligible rocket within `hijack_range`
+650 not already darted, in sight on the physics step, up to `max_claims_per_pulse` 3, **only with the hull in view**; at its end the Disruptor
+hook (`pulse_lock_seconds` > 0, player within `pulse_trigger_range` and in sight). No trigger-range check to start, no per-life cap and no
+cooldown draw (the cue decides; no rng). `cancel()` folds the tell; darts in flight finish. Described duration 2.5 s, `ordnance_tail` 0 (the
+`DartPool` does not persist past the ship). Gate `tests/integration/test_route_actions_heavy.gd`.
+
 ### Test seams
 
 `force_orbit_direction(dir)` (±1; a cone still overrides it while inside), `orbit_angle()`, `orbit_speed(dir)`, `held_range()`, `in_cone`,
@@ -165,7 +175,7 @@ the 869 / 871 px trigger and 649 / 651 px claim reach, the cadence, the Disrupto
 per Assault life, EMP, fairness on both real player scenes and the arc through the window. `test_enemy_bullet_lifetime.gd` has the dart's row.
 Roster gates: `test_enemy_contact_damage.gd`, `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd`,
 `test_base_enemy.gd` (tow table: TELEGRAPH / PULSE refuse), `test_enemy_dual_mode.gd` (hazard profile, closes to its range in both modes),
-`test_engagement_deadline.gd` (no ENEMIES_CLEARED section), plus the automatic sweeps.
+`test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (no ENEMIES_CLEARED section), plus the automatic sweeps.
 
 ## Design checklist (IDEAS §6.4, recorded at the Phase 9 close)
 
@@ -178,3 +188,8 @@ Roster gates: `test_enemy_contact_damage.gd`, `test_contact_hitbox_geometry.gd`,
 ## Encounter lifecycle (Phase 13)
 
 In the Open Space hub this ship is a member of an `Encounter` (`open_space/systems/encounters/`), and its brain builds its idle through `EnemyBrain.new_anchor_idle()`. When the director gives the brain an `EncounterTether` it gains, on top of the hub idle above: a 2.0 s **track grace** after losing the player (it keeps chasing), a 5.0 s **search** at the last-seen point (cut short by the player re-entering `perceive_radius`: REENGAGE, a notice of `notice_time` x 0.5), a **leash** round the encounter anchor (past it the ship is LEASHED, goes home and ignores re-notice until it arrives; the group is ordered home on the tick a member enters LEASHED, and a hit re-engages members inside 0.75 x leash) and a **regroup slot**: RETURNING goes through `EnemyBrain.return_home()` -> `mover.regroup()`, so a squad spreads on a ring round its post instead of stacking. It is never despawned by the camera; only a dynamic encounter's cleanup frees it. With `tether == null` (Assault, any test that builds the brain alone) it behaves exactly as before. Gates: `tests/integration/test_encounter_lifecycle_brains.gd`, `test_encounter.gd`. Nothing here was play-tested.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **hijack_pulse**. `HackerFrigateRouteActions`; telegraph (damage cancels it), then darts at eligible rockets in view.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

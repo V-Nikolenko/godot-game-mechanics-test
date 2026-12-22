@@ -137,11 +137,3 @@ extends ShipConfig
 @export var idle_speed: float = 0.5
 ## Idle motion (Phase 14 t12): the `IdleProfile.Kind` flown while patrolling; RING is the brain's own ring line. The shipped .tres sets LOOP.
 @export var idle_profile: int = IdleProfile.Kind.RING
-
-@export_group("Rail")
-## While a rail owns the bomber: a gravity bomb DOWN at `rail_bomb_speed` every `rail_bomb_interval`
-## seconds, today's bomb.
-@export var rail_bomb_interval: float = 1.2
-@export var rail_bomb_speed: float = 120.0
-## How far below the bomber a rail bomb is aimed (px): the legacy 5 s fuse at `rail_bomb_speed`.
-@export var rail_bomb_range: float = 600.0

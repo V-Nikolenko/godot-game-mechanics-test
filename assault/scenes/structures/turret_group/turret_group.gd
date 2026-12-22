@@ -42,6 +42,10 @@ const COVERAGE_STEP_DEG := 10
 @export var stagger_seconds: float = 0.3
 ## Assault: remove the camera's horizontal pan from x in `_ready()` (see the class doc).
 @export var world_anchored_x: bool = true
+## The group's seed (Phase 15 t5, epic plan §2.6): a `WaveManager` stamps it on a wave spawn; `spawn_members()` forwards
+## `WaveManager.member_seed(rng_seed, slot index)` to each member before its `add_child()`, so its brain and mounts draw the
+## same numbers on every run. 0 (Open Space, the hub, a hand-placed group) writes no member seed: today's behaviour.
+@export var rng_seed: int = 0
 
 ## Read by `ScoreTracker` for a wave spawn: the group is never in a wave tally and never an escape.
 var counts_toward_wave_clear: bool = false
@@ -87,10 +91,12 @@ func spawn_members() -> void:
 	if parent == null:
 		return
 	_spawned = true
+	var slot_index := -1
 	for child in get_children():
 		var slot := child as TurretGroupSlot
 		if slot == null or slot.member_scene == null:
 			continue
+		slot_index += 1
 		var member := slot.member_scene.instantiate() as Node2D
 		if member == null:
 			push_warning("TurretGroup: slot %s's scene has no Node2D root; skipped" % slot.name)
@@ -105,6 +111,8 @@ func spawn_members() -> void:
 			member.set("world_anchored_x", false)
 		if member.has_method("set_turret_group"):
 			member.call("set_turret_group", self)
+		if rng_seed != 0:
+			WaveManager.stamp_seed(member, WaveManager.member_seed(rng_seed, slot_index))
 		parent.add_child(member)
 		_members.append(member)
 		member.tree_exiting.connect(_on_member_exiting.bind(member), CONNECT_ONE_SHOT)

@@ -3,7 +3,7 @@ extends GutTest
 ## camera, and the director and the tether lifecycle do nothing in Assault.
 ##
 ## 1. A source sweep over the enemy, AI, boss, encounter and hub-level directories for every camera / viewport-edge token. The
-##    allowlist is exactly `enemy_path_mover.gd` (Assault rails, Ph15's to retire); it may only grow with a DECISIONS.md line.
+##    allowlist is empty (the Assault path mover, its one entry, was deleted in Phase 15 t23); it may only grow with a DECISIONS.md line.
 ## 2. Assault inertness: a director spawns and adopts nothing from 100 ticks; a tethered brain builds no AnchorIdle.
 
 const HARNESS := preload("res://tests/helpers/enemy_ai_harness.gd")
@@ -15,7 +15,7 @@ const DIRS := [
 	"res://open_space/scenes/levels",
 ]
 const TOKENS := ["VisibleOnScreenNotifier2D", "screen_exited", "get_visible_rect", "is_on_screen", "get_camera_2d"]
-const ALLOWED := ["res://assault/scenes/enemies/enemy_path_mover.gd"]
+const ALLOWED: Array[String] = []
 const DT := 1.0 / 60.0
 
 
@@ -53,7 +53,7 @@ func test_no_camera_edge_token_outside_the_allowlist() -> void:
 			if not hits.is_empty():
 				offenders.append("%s: %s" % [path, ", ".join(hits)])
 	assert_gt(scanned, 100, "the sweep reads the real tree")
-	assert_eq(offenders, [], "no camera-edge despawn token outside enemy_path_mover.gd")
+	assert_eq(offenders, [], "no camera-edge despawn token anywhere")
 
 
 func test_the_sweep_rejects_a_synthetic_camera_read() -> void:
@@ -61,8 +61,8 @@ func test_the_sweep_rejects_a_synthetic_camera_read() -> void:
 	assert_eq(_hits("func _ready():\n\tpass\n"), [])
 
 
-func test_the_allowlist_file_still_needs_its_entry() -> void:
-	assert_false(_hits(FileAccess.get_file_as_string(ALLOWED[0])).is_empty(), "an unused allowlist entry is dropped")
+func test_the_allowlist_is_empty() -> void:
+	assert_eq(ALLOWED.size(), 0, "no file may read the camera edge; a new entry needs a DECISIONS.md line")
 
 
 ## A director with dynamic encounters and the Salvage event enabled, ticked 250 s of game time (100 ticks of 2.5 s) (past the 45 s first dynamic attempt and the

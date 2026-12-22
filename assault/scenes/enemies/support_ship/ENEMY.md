@@ -74,6 +74,15 @@
   and the ward's `ProjectedShield` becomes a 360° bubble; the tether is drawn 2.5× thick. Ends at 50 % HP, a lost ward, 700 px from the
   player or 4 s, back to FOLLOW with the shield arc restored; the budget is never deferred by an escort.
 - **Rails:** `on_suspended()` drops the ward, folds the projector and hides the tether. There is no weapon, so no rail fallback.
+- **On an Assault route (Phase 15 t15):** the brain is suspended and its ward filters refuse every route ship (`is_ai_driven()` false), so
+  `support_ship_route_actions.gd` wards a **named** partner directly: `ward(target, seconds)` (`target` = the partner's full spawn name, the
+  `WaveManager.live_spawn()` key, found through `RouteActions.live_spawn()`; `seconds` 0 = `route_ward_seconds` 5.0, judgement). Refused for
+  a missing / dead name, itself, another support, a hull with no hurtbox or `accepts_ward()` false, or while a ward runs; a cue with no
+  `target` lints clean (L11 checks only a present param) and is refused at runtime. Within `beam_range` 380: the dish unfolds, the tether
+  shows and, once open, the partner carries a sustained `ProjectedShield` built by **`SupportShip.project_shield(ward, arc)`** (the root
+  seam the brain's `_make_shield()` now calls too; `SupportShip.hull_radius_of()`), never over another absorber. Out of range it lapses on
+  its heartbeat and is re-projected once back. No repair pulse, no escort on a route. It ends after `seconds`, on the partner's death, on
+  `unward()` or `cancel()`. Gate `tests/integration/test_route_actions_heavy.gd`.
 - **Death / scoring:** a normal `BaseEnemy` death; score 60.
 
 ---
@@ -95,7 +104,7 @@ Assault group; t11 reads Follow, Ward and the view fields; Repair, Shield and Es
   projectile world rect, which is harmless: only DISENGAGE frees an AI enemy, and it reaches its ram in about 3 s. In
   every placed slice it wards that ram and has a `ProjectedShield` up with 5.5–6.0 s of budget left
   (`test_support_ship.gd`). Its count-gate life is `engage 9.0 + 4.58 s` measured over the corridor. Kept out of
-  `ENEMIES_CLEARED` sections (`test_engagement_deadline.gd`).
+  `ENEMIES_CLEARED` sections (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
 
 ---
 
@@ -158,3 +167,8 @@ and dropped, so one posted earlier never fires at a later phase's entry.
 ## Idle profile (Phase 14 t13, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12 / §2.13)
 
 The shipped `support_ship_config.tres` sets `idle_profile` **ESCORT**: in IDLE the support circles `best_candidate()` (chosen on IDLE entry and every `idle_host_period` 5.0 s; **no ward or claim is taken**, so the dish stays folded and nothing is refused another support) at `idle_escort_radius` 220 px, and flies its ring line while there is no candidate (or the chosen one is gone, until the next choice). `RING` is always the ring line. NOTICING, combat and RETURNING never touch the profile. Gate `tests/integration/test_idle_escort.gd` (within `idle_escort_radius` +- 40 of a looping bomber over 30 s, the ring with no candidate, the handover rows). Nothing in it was play-tested.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **ward, unward**. `SupportShipRouteActions`; the partner is named by its full spawn name.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

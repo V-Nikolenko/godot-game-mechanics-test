@@ -246,7 +246,7 @@ func enter_phase(p: Phase) -> void:
 	phase_changed.emit(p)
 
 
-## `BaseEnemy.suspend_ai()`: a rail took the gunship over. Its mounts are no longer ticked, so it rides without firing; a telegraph shown
+## `BaseEnemy.suspend_ai()`: a rail or a route took the gunship over. The brain no longer ticks the mounts (on a route `heavy_gunship_route_actions.gd` does, Phase 15 t15); a telegraph shown
 ## at that moment is cancelled (`scan(0.0)`) rather than left frozen on the light, an open VENT closes and every light goes OFF.
 func on_suspended() -> void:
 	anchor_idle = null

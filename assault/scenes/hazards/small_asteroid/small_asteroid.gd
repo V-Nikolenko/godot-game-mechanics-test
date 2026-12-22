@@ -1,11 +1,9 @@
 class_name SmallAsteroid
 extends AsteroidBase
 
-const _OFF_SCREEN_MARGIN: float = 80.0
-
 ## Direction & speed assigned by BigAsteroid when this shard was spawned from
 ## a split. When non-zero, this drives movement directly (no move_and_slide).
-## Wave-spawned small asteroids leave this at zero and let EnemyPathMover
+## Wave-spawned small asteroids leave this at zero and let a RouteFollower
 ## drive their position.
 var drift_velocity: Vector2 = Vector2.ZERO
 
@@ -20,15 +18,8 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 	_check_off_screen()
 
+## A split fragment (its own `drift_velocity`, never a route ship) is freed when its centre leaves the world the projectiles live
+## in (`EnemyWorld.projectile_world_rect()`), not by a camera cull. With no Assault arena there is no rect and it keeps flying.
 func _check_off_screen() -> void:
-	var cam: Camera2D = get_viewport().get_camera_2d()
-	if not cam:
-		return
-	var vp: Vector2 = get_viewport().get_visible_rect().size
-	if (
-		global_position.y > cam.global_position.y + vp.y * 0.5 + _OFF_SCREEN_MARGIN
-		or global_position.y < cam.global_position.y - vp.y * 0.5 - _OFF_SCREEN_MARGIN
-		or global_position.x > cam.global_position.x + vp.x * 0.5 + _OFF_SCREEN_MARGIN
-		or global_position.x < cam.global_position.x - vp.x * 0.5 - _OFF_SCREEN_MARGIN
-	):
+	if EnemyWorld.has_projectile_world_rect(get_tree()) and not EnemyWorld.projectile_world_rect(get_tree()).has_point(global_position):
 		queue_free()

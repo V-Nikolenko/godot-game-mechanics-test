@@ -47,7 +47,7 @@ func test_wave_manager_spawn_includes_camera_pan() -> void:
 	add_child_autofree(wm)
 
 	wm.register_wave(0.0, [{"ship": {"scene": _blank_ship_scene()}, "offset": Vector2(0.0, 150.0)}])
-	wm._process(0.0)
+	wm.advance(0.0)
 
 	assert_eq(container.get_child_count(), 1, "the spawn must land in the enemy container")
 	var expected: Vector2 = Vector2(640.0, 360.0) + _PAN_OFFSET + Vector2(0.0, 150.0) * ArenaCamera.WORLD_SCALE
@@ -70,7 +70,7 @@ func test_wave_manager_spawn_unchanged_when_camera_is_at_rest() -> void:
 	add_child_autofree(wm)
 
 	wm.register_wave(0.0, [{"ship": {"scene": _blank_ship_scene()}, "offset": Vector2(0.0, 150.0)}])
-	wm._process(0.0)
+	wm.advance(0.0)
 
 	assert_eq((container.get_child(0) as Node2D).global_position, Vector2(640.0, 660.0),
 		"at rest, the fix must not change the pre-existing spawn position")

@@ -112,38 +112,29 @@ func test_suspend_ai_is_idempotent() -> void:
 	assert_eq(_brain(entity).suspended_count, 1)
 
 
-## The acceptance case: a rail attached AFTER the ship entered the tree (wave_manager.gd order)
-## suspends the brain through the contract, keeps the actor's physics off, and is the only position
-## writer — position equals the path sample exactly. The test never switches the entity's physics
-## off itself; only the path mover's own ticking is disabled so it can be stepped by hand (as t2).
-func test_path_mover_suspends_the_brain_and_owns_position() -> void:
+## The acceptance case: whatever takes the ship over (a `RouteFollower` in production) suspends the brain through the contract,
+## keeps the actor's physics off, and is the only position writer. The test plays the owner by hand: it writes the position
+## itself and checks that neither a stray `_physics_process` nor the brain moves it.
+func test_a_suspended_enemy_keeps_its_brain_silent_and_its_position_to_its_owner() -> void:
 	var spawn := Vector2(300, 200)
 	var entity := _spawn(Callable(), spawn)
 	var brain := _brain(entity)
-	brain.desired_velocity = Vector2(0, -500)  # would fight the rail if it ever ran
-	assert_true(entity.is_physics_processing(), "sanity: the fixture processes physics before the rail")
+	brain.desired_velocity = Vector2(0, -500)  # would fight the owner if it ever ran
+	assert_true(entity.is_physics_processing(), "sanity: the fixture processes physics before the hand-over")
 
-	var movement := StraightMovement.new()
-	movement.speed = 60.0
-	movement.angle = 0.0
-	var rail := EnemyPathMover.new()
-	rail.movement = movement
-	entity.add_child(rail)
-	rail.set_physics_process(false)
-
+	entity.suspend_ai()
+	entity.set_physics_process(false)
 	assert_true(entity.is_ai_suspended())
 	assert_eq(brain.suspended_count, 1)
-	assert_false(entity.is_physics_processing(), "the rail still switches the actor's physics off")
 
 	var elapsed := 0.0
 	for _i in 20:
-		rail._physics_process(DT)
-		entity._physics_process(DT)  # even a stray call must not move it
 		elapsed += DT
+		entity.global_position = spawn + Vector2(0.0, 60.0 * elapsed)
+		entity._physics_process(DT)  # even a stray call must not move it
 	assert_eq(brain.tick_count, 0)
-	var expected: Vector2 = spawn + movement.sample(elapsed) * ArenaCamera.WORLD_SCALE
-	assert_almost_eq(entity.global_position.x, expected.x, 0.001)
-	assert_almost_eq(entity.global_position.y, expected.y, 0.001)
+	assert_almost_eq(entity.global_position.y, 200.0 + 60.0 * elapsed, 0.001)
+	assert_almost_eq(entity.global_position.x, 300.0, 0.001)
 
 
 # ── The rng ────────────────────────────────────────────────────────────────────

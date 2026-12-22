@@ -31,8 +31,8 @@
     {
       "key": "t3",
       "title": "Ships can fly a drawn path exactly, fixed in the world from the moment they appear, and leave cleanly at its end",
-      "description": "AssaultFrame, ArenaCamera.follow_offset() / steady_view_rect(), EnemyWorld.steady_view_rect(), RouteSpawnAnchor, RouteFollower (awaits actor ready, suspension sequence, set_route_driven, end rule on the steady view, motion override hook, signals). EMP: BaseEnemy.answers_emp() true for route-driven ships, step_emp() public, the follower holds the route and counts the window on its physics tick; the hull stays tangible.",
-      "acceptanceCriteria": "tests/integration/test_route_follower.gd green: positions per tick, anchors, shake ignored, brain never ticks, rotation per face (angle_difference), end rule cases, a follower added before add_child() ends armed and suspended, and the real EMPBlastModule row (process_mode stays INHERIT, a real bullet hits during the window, route resumes on the exact tick +-1). AI-driven control unchanged; test_emp_blast_module.gd and test_enemy_emp.gd stay green.",
+      "description": "AssaultFrame (with a plain-Camera2D offset fallback), ArenaCamera.follow_offset() and a shake-free ArenaCamera.enemy_view_rect() (offset minus the shake it applied; bit-identical with no shake), RouteSpawnAnchor, RouteFollower (awaits actor ready, suspension sequence, set_route_driven, end rule on the shake-free EnemyWorld.view_rect(), motion override hook, the actor's duck-typed route_tick(delta), signals). EMP: BaseEnemy.answers_emp() true for route-driven ships, step_emp() public, the follower holds the route and counts the window on its physics tick (and calls cancel() on its actions once, when it has any); the hull stays tangible; every apply_emp() override (Carrier) skips its suspended brain.",
+      "acceptanceCriteria": "tests/integration/test_route_follower.gd green: positions per tick, anchors, shake ignored, enemy_view_rect() shake-free with a bit-identical no-shake control, plain-Camera2D origin, brain never ticks, rotation per face (angle_difference), end rule cases, a follower added before add_child() ends armed and suspended, and the real EMPBlastModule row (process_mode stays INHERIT, a real bullet hits during the window, route resumes on the exact tick +-1), a repeat EMP on a route-driven Carrier never calls its brain. AI-driven control unchanged; test_emp_blast_module.gd and test_enemy_emp.gd stay green.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -47,8 +47,8 @@
     {
       "key": "t4",
       "title": "Path markers can make a ship act at an exact moment (cues and the per-ship action set)",
-      "description": "RouteActions base (describe/start/tick/cancel/busy, aim_point, in_view on the steady view, fan, pool_fire, launch_route; generic face_player / light / wait), cue firing in the follower, and editor-safe resolution: static script_for_script() / script_for_scene() / describe_scene() by the <root script basename>_route_actions.gd naming rule, never instantiating an enemy scene.",
-      "acceptanceCriteria": "tests/integration/test_route_cues.gd green with the cue rows, the resolution rows (fixture, fixture subclass, plain BaseEnemy, asteroid / ally -> null, describe_scene equals a live ship's describe) and the non-instantiation source sweep with its synthetic failing line.",
+      "description": "RouteActions base (describe/start/tick/cancel/busy, aim_point, in_view on the shake-free view, fan, pool_fire, launch_route; generic face_player / light / wait), cue firing in the follower, and editor-safe resolution: static script_for_script() / script_for_scene() / describe_scene() by the <root script basename>_route_actions.gd naming rule, never instantiating an enemy scene.",
+      "acceptanceCriteria": "tests/integration/test_route_cues.gd green with the cue rows (including: an EMP window cancels a running action once, the cue is not retried, the next cue fires when the frozen route clock reaches it), the resolution rows (fixture, fixture subclass, plain BaseEnemy, asteroid / ally -> null, describe_scene equals a live ship's describe) and the non-instantiation source sweep with its synthetic failing line.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -64,23 +64,25 @@
     {
       "key": "t5",
       "title": "Level timing runs on the physics clock, so waves spawn at the same tick on any frame rate",
-      "description": "WaveManager.advance() from _physics_process with tick-checked delayed spawns; LevelDirector durations and every wait on physics_frame / physics delta (the _cancelled / _exit_tree seam kept); Level1Director schedules on physics; LaserRay.physics_clock for the director's columns and laser_wall.tscn; WaveManager.level_seed and per-spawn rng_seed stamping; seed forwarding in TurretGroup and LaserFence (rng_seed 0 = today's behaviour); WaveManager.spawn_position() on the shake-free follow offset. Sanctioned edits: callers of _wm._process (test_wave_squads.gd, test_fighter_squad.gd, any found by grep) and the time budgets / clock driving / comments of test_station_assault_section.gd, test_level_director_polling.gd and test_level1_fortress_section.gd only; anything more -> ESCALATE.",
-      "acceptanceCriteria": "tests/integration/test_level_clock.gd green: tick-exact triggers and delays, idle frames advance nothing, same spawn ticks at 4x and 16x, the ENEMIES_CLEARED -> DURATION boundary row, physics_clock LaserRay at 4x and 16x, identical turret-group mount scan offsets from the same level seed (different seed differs, seed 0 writes nothing), spawn_position ignores shake. check-test-leaks.sh clean.",
+      "description": "WaveManager.advance() from _physics_process; delayed spawns as a pending list counted down per tick, kept across load_section(), with pending_count(); LevelDirector durations and every wait on physics delta, _wait_tick connected to get_tree().physics_frame (not the director's own _physics_process, which is off in WAVES_COMPLETE / ENEMIES_CLEARED sections), the _cancelled / _exit_tree seam kept; the ENEMIES_CLEARED wait also waits for pending_count() == 0; Level1Director schedules on physics and skipped while the tree is paused; LaserRay.physics_clock counting every phase (warn, INIT, INCREASE, IDLE, DISSOLVE, OFF; lengths from the SpriteFrames; re-hit timer on physics) and static LaserRay.lethal_window(); level lasers hit only the player: the director's columns and laser_wall.tscn's 12 rays set hit_mask_override = 128 (owner choice 10); WaveManager.level_seed and per-spawn rng_seed stamping; seed forwarding in TurretGroup (rng_seed 0 = today's behaviour; LaserFence needs none); WaveManager.spawn_position() on ArenaCamera.follow_offset() (from t3), falling back to a plain Camera2D.offset. Sanctioned edits: callers of _wm._process (test_wave_squads.gd, test_fighter_squad.gd, test_spawn_camera_pan.gd's call only, any found by grep), the time budgets / clock driving / comments of test_station_assault_section.gd, test_level_director_polling.gd and test_level1_fortress_section.gd only, and deleting a row that asserts a level laser kills an enemy (none expected after t1); anything more -> ESCALATE.",
+      "acceptanceCriteria": "tests/integration/test_level_clock.gd green: tick-exact triggers and delays, a delayed spawn pending across load_section() still spawns on its tick, an ENEMIES_CLEARED section with a pending 2.0 s spawn does not end before it spawned and was freed (and still ends at its timeout), idle frames advance nothing, same spawn ticks at 4x and 16x, the ENEMIES_CLEARED -> DURATION boundary row, the waits end with the director's processing off, a paused tree does not shift the next column against WaveManager time, physics_clock LaserRay lethal on the tick warn + increase is used up at 4x and 16x and equal to lethal_window(), a director column and a laser_wall.tscn ray hurt the player hurtbox but not a fixture enemy or a big asteroid (a default ray still does), identical turret-group mount scan offsets from the same level seed (different seed differs, seed 0 writes nothing), spawn_position ignores shake. test_spawn_camera_pan.gd and test_laser_ray_hit_mask.gd green. check-test-leaks.sh clean.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
-        "t1"
+        "t1",
+        "t3"
       ],
       "planSections": [
         "2.6",
+        "2.4",
         "4.1"
       ]
     },
     {
       "key": "t6",
       "title": "Waves can spawn ships on paths, mirrored pairs, trains and formations, and find a named partner",
-      "description": "SpawnEntryResource route / anchor / motion (LayoutMotion) / spawn_name / mirror / train_count / train_spacing / rng_seed / launch_routes; WaveManager route spawning (followers, mirrored and train copies, formation translation in px, per-copy seeds), spawn_now(), live_spawn(); RouteFollower.launch_routes; WaveBuilder.route() / cue() / named() / mirrored() / train().",
-      "acceptanceCriteria": "tests/integration/test_route_spawning.gd green, including the OWN differential row and the ScoreTracker row (kill, escape, counts_as_escape false, mirror and train copies counted separately, wave-clear bonus once). Existing test_wave_manager* / test_wave_squads.gd rows stay green.",
+      "description": "SpawnEntryResource route / anchor / motion (LayoutMotion) / spawn_name / mirror / train_count / train_spacing / rng_seed / launch_routes; WaveManager route spawning (followers, mirrored and train copies, formation translation in px, per-copy seeds), spawn_now(), live_spawn(); train members and delayed copies on t5's pending list so pending_count() includes them; RouteFollower.launch_routes; WaveBuilder.route() / cue() / named() / mirrored() / train().",
+      "acceptanceCriteria": "tests/integration/test_route_spawning.gd green, including the OWN differential row and the ScoreTracker row (kill, escape, counts_as_escape false, mirror and train copies counted separately, wave-clear bonus once) and the pending row (a train of 3 counts down pending_count() and an ENEMIES_CLEARED section does not end before its third member spawned). Existing test_wave_manager* / test_wave_squads.gd rows stay green.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -98,8 +100,8 @@
     {
       "key": "t7",
       "title": "Levels are scenes you edit in Godot: sections, waves, timers and paths drawn with the path tool",
-      "description": "@tool AssaultLayout / LayoutSection / LayoutWave / LayoutSpawn (Path2D) / RouteStopMarker / RouteCueMarker / RouteLaunchPath / LayoutEvent under assault/layout/; LayoutCompiler.compile(), events(), route_from_path(); the cue action enum from RouteActions.describe_scene() (no enemy scene instantiated); editor-only drawing (frame, pan range, ticks, stops, cues, alive window, ghost sprite via get_state()). LayoutBudget may be a stub type here, filled in t8.",
-      "acceptanceCriteria": "tests/integration/test_layout_compiler.gd green with every row of section 2.8, including RouteLaunchPath compiling into launch_routes and resolving through launch_route(), the cue enum built with no enemy instantiated, moved nodes compiling to offset points, and the compiled sections spawning route ships through WaveManager. test_project_load_integrity.gd green over assault/layout/.",
+      "description": "@tool AssaultLayout / LayoutSection / LayoutWave / LayoutSpawn (Path2D) / RouteStopMarker / RouteCueMarker / RouteLaunchPath / LayoutEvent under assault/layout/; LayoutEventKind with LASER_WALL appended (scene + position, anchor WORLD); @tool added to formation_resource.gd, its six subclasses and the route data scripts (EnemyRoute, RouteStop, RouteCue, LayoutBudget) so the editor may call their methods; LayoutCompiler.compile(), events(), route_from_path(); the cue action enum from RouteActions.describe_scene() (no enemy scene instantiated); editor-only drawing (frame, pan range, ticks, stops, cues, alive window, ghost sprite via get_state()). LayoutBudget may be a stub type here, filled in t8.",
+      "acceptanceCriteria": "tests/integration/test_layout_compiler.gd green with every row of section 2.8, including RouteLaunchPath compiling into launch_routes and resolving through launch_route(), the cue enum built with no enemy instantiated, moved nodes compiling to offset points, a LASER_WALL event compiling with its scene and position, the @tool source check on formation and route data scripts, and the compiled sections spawning route ships through WaveManager. test_project_load_integrity.gd green over assault/layout/.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -118,8 +120,8 @@
     {
       "key": "t8",
       "title": "Every level is checked by rules: no pop-in, no off-screen fire, sections clear in time, no path through a lit laser, density in budget",
-      "description": "LayoutLint (L1-L13) and LintIssue in assault/layout/, evaluated over the camera pan box where the view matters; L8 (b) for OWN spawns in ENEMIES_CLEARED sections; L13 no_emp_in_assault. LayoutBudget with own_allowlist, cleared_own_allowlist and peak ceilings; level_1_budget.tres with the frozen legacy peaks x approved multipliers (sources named in comments). Never instantiates an enemy scene.",
-      "acceptanceCriteria": "tests/integration/test_layout_lint.gd green: one synthetic failing layout per rule, the pan-box rows for L2 and L8, three structure rows and a passing fortress row for L8 (b), four L13 rows, a clean fixture, the every-layout sweep (fixture-only until t20a). Output <= 200 lines.",
+      "description": "LayoutLint (L1-L13) and LintIssue in assault/layout/, evaluated over the camera pan box where the view matters; L2 / L3 on the hull's AABB half-extent along the edge normal; L9 laser_crossing is a WARNING only (level lasers hit only the player, owner choice 10), over LASER_COLUMNS and LASER_WALL events with the window from LaserRay.lethal_window(); the EMP-slack note; L8 (b) for OWN spawns in ENEMIES_CLEARED sections; L13 no_emp_in_assault. LayoutBudget with own_allowlist, cleared_own_allowlist and peak ceilings; level_1_budget.tres with the frozen legacy peaks x approved multipliers (sources named in comments). Never instantiates an enemy scene.",
+      "acceptanceCriteria": "tests/integration/test_layout_lint.gd green: one synthetic failing layout per rule, the pan-box rows for L2 and L8, three structure rows and a passing fortress row for L8 (b), four L13 rows, the carrier-sized rectangle L2 row (150 px error, 160 px clean), two L9 rows (a column during its charge-up, a LASER_WALL ray) each giving a WARNING and no ERROR, a clean fixture, the every-layout sweep (fixture-only until t20a). Output <= 200 lines.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -131,13 +133,14 @@
         "2.8",
         "2.5",
         "2.4",
+        "2.6",
         "4.1"
       ]
     },
     {
       "key": "t9",
       "title": "A timeline panel in the editor: scrub or play the level clock, see every ship, add waves and ships, see rule warnings",
-      "description": "addons/assault_layout/ (plugin.cfg, plugin.gd, timeline dock) enabled in project.godot; all logic in LayoutTimelineModel (assault/layout/); undo/redo through EditorUndoRedoManager; actions only through RouteActions.describe_scene(). Templates are tested on a fixture template under tests/fixtures/layout/ (t19 writes the real ones later). scripts/check-editor-plugin.sh opens a fixture layout with a real fighter.tscn spawn and a cue marker.",
+      "description": "addons/assault_layout/ (plugin.cfg, plugin.gd, timeline dock) enabled in project.godot; all logic in LayoutTimelineModel (assault/layout/); undo/redo through EditorUndoRedoManager; actions only through RouteActions.describe_scene(). Templates are tested on a fixture template under tests/fixtures/layout/ (t19 writes the real ones later). scripts/check-editor-plugin.sh opens a fixture layout with a real fighter.tscn spawn, a cue marker and a formation spawn, and with ASSAULT_LAYOUT_SMOKE=1 the plugin also runs add_spawn() from the fixture template and one lint pass.",
       "acceptanceCriteria": "tests/integration/test_layout_timeline_model.gd green. scripts/check-editor-plugin.sh run once with no SCRIPT ERROR / ERROR: / placeholder line; its output pasted in the report. The report states the dock was never seen and gives the owner a checklist to try.",
       "type": "feature",
       "complexity": "large",
@@ -155,8 +158,8 @@
     {
       "key": "t10",
       "title": "Asteroids, allies and the bonus drone fly exactly as before, on paths instead of the old rails",
-      "description": "Two-point straight routes reproduce today's rails (b.straight_route()); allies' and fragments' camera culls replaced (end rule / projectile rect); BigAsteroid rng_seed with its own RNG for splits (0 keeps global calls); bonus drone route of exactly 4.0 s with overrun false, spawned via spawn_now(). Level 1's asteroid and ally lines switch to .route().",
-      "acceptanceCriteria": "tests/integration/test_rail_baselines.gd green: frozen baselines (pasted constants, no EnemyPathMover named) match the routes within 0.5 px and 1e-3 rad (angle_difference) for an ally, a big and a small asteroid and both bonus-drone directions; two same-seed asteroids split identically. No EMP row (asteroids and allies are immune).",
+      "description": "Two-point straight routes reproduce today's rails (b.straight_route()); allies' and fragments' camera culls replaced (end rule / projectile rect); the ally's AttackController driven_by_brain and ticked on physics (AllyFighter.route_tick() and its own _physics_process); BigAsteroid rng_seed with its own RNG for splits (0 keeps global calls); bonus drone route of exactly 4.0 s with overrun false, spawned via spawn_now(). Sanctioned edit: test_spawn_camera_pan.gd, only how it triggers and advances the bonus-drone spawn (its pan assertions stay). Level 1's asteroid and ally lines switch to .route().",
+      "acceptanceCriteria": "tests/integration/test_rail_baselines.gd green: frozen baselines (pasted constants, no EnemyPathMover named) match the routes within 0.5 px and 1e-3 rad (angle_difference) for an ally, a big and a small asteroid and both bonus-drone directions; two same-seed asteroids split identically; the same ally route fires on the same physics ticks at 4x and 16x; test_spawn_camera_pan.gd green. No EMP row (asteroids and allies are immune).",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -239,8 +242,8 @@
     {
       "key": "t15",
       "title": "Heavy Gunship batteries, the Hacker's hijack pulse and the Support Ship's ward work on cue",
-      "description": "HeavyGunshipRouteActions ticks every mount itself (can_fire only for the cued mount, in view; no heat / VENT on a route); HackerFrigateRouteActions.hijack_pulse; SupportShipRouteActions.ward via WaveManager.live_spawn(); delete rail fallbacks with the sanctioned edits named in section 2.16.",
-      "acceptanceCriteria": "tests/integration/test_route_actions_heavy.gd green: battery fires only its side and nothing after its part dies, hijack retargets an eligible rocket and is cancelled by damage, ward shields the named partner and lapses on its death, missing name refused, determinism.",
+      "description": "HeavyGunshipRouteActions ticks every mount itself (can_fire only for the cued mount, in view; no heat / VENT on a route); HackerFrigateRouteActions.hijack_pulse; SupportShipRouteActions.ward via WaveManager.live_spawn(), sustaining the partner's EnemyShield directly (not through the brain's is_ai_driven() ward filters; a root seam if needed, Open Space unchanged); delete rail fallbacks with the sanctioned edits named in section 2.16.",
+      "acceptanceCriteria": "tests/integration/test_route_actions_heavy.gd green: battery fires only its side and nothing after its part dies, hijack retargets an eligible rocket and is cancelled by damage, ward shields the named route-driven partner (its shield absorbs a real bullet) and lapses on its death, missing name refused, determinism.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -350,8 +353,8 @@
     {
       "key": "t20a",
       "title": "Level 1 is drawn as a strict layout beside the old level: same sections, wave times and entry points, every ship on a path, all rules clean",
-      "description": "Converter (tools/, run headless, deleted at the end of the task) writes assault/scenes/levels/edelia/1/level_1_layout.tscn from Level1Director using the template placement rule; Carrier WORLD_X_VIEW_Y; bosses and structures OWN; events from the schedules. Lint to zero errors with hand fixes listed; one-time equivalence test. The director is NOT changed and no existing test is edited.",
-      "acceptanceCriteria": "level_1_layout.tscn lints with zero errors; tests/integration/test_level1_layout_conversion.gd green (multiset of entries, sections, events); every hand fix listed (spawn, rule, change); more than 10 hand-fixed spawns -> Result ESCALATE with the list and the template / edge causing them. Converter deleted. Every existing gate green.",
+      "description": "Converter (tools/, run headless, deleted at the end of the task) writes assault/scenes/levels/edelia/1/level_1_layout.tscn from Level1Director using the template placement rule; Carrier WORLD_X_VIEW_Y; bosses and structures OWN; events from the schedules, plus the opening LaserWallWave as a LASER_WALL event at deep_space 0.0 (level_1.tscn untouched here). L9 crossings are warnings, never hand-fixed; L2 failures are pushed outward along the edge normal and listed as named exceptions (not hand fixes). Lint to zero errors with hand fixes listed; one-time equivalence test. The director is NOT changed and no existing test is edited.",
+      "acceptanceCriteria": "level_1_layout.tscn lints with zero errors; tests/integration/test_level1_layout_conversion.gd green (multiset of entries except the named L2 pushes, sections, events including the LASER_WALL event at the wall's level_1.tscn position); every hand fix and L2 push listed (spawn, rule, change), the L9 warning count reported; more than 10 hand-fixed spawns -> Result ESCALATE with the list and the template / edge causing them. Converter deleted. Every existing gate green.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -374,8 +377,8 @@
     {
       "key": "t20b",
       "title": "Level 1 plays from the drawn layout, and its old AI checks are replaced rule by rule",
-      "description": "Level1Director._build_sections() and laser_column_schedule() read the layout through LayoutCompiler; the old section builders deleted; the remaining level-1 AI gates retired per the row-by-row map in section 2.21.2 (test_engagement_deadline.gd row by row, the spawn pin files, helpers); test_layout_boss_tails.gd; the cloud_descent camera-pan clear rows; CLAUDE.md gate text replaced.",
-      "acceptanceCriteria": "Gate green with the layout sweep finding level_1_layout.tscn at zero errors, test_level_1_sequence.gd green, the 16x smoke row (every BaseEnemy route-driven), test_layout_boss_tails.gd green with its failing synthetic row, both parked-high / parked-low cloud_descent replays empty before the timeout with no camera cull. Every retired row is named in the report against its replacement. GUT time net <= -3.0 s versus before the task, else ESCALATE.",
+      "description": "Level1Director._build_sections() and laser_column_schedule() read the layout through LayoutCompiler; the old section builders deleted; the LaserWallWave node removed from level_1.tscn and spawned by the director from the LASER_WALL event on deep_space's first physics tick; the remaining level-1 AI gates retired per the row-by-row map in section 2.21.2 (test_engagement_deadline.gd row by row, the spawn pin files, helpers); test_layout_boss_tails.gd; the cloud_descent camera-pan clear rows; CLAUDE.md gate text replaced.",
+      "acceptanceCriteria": "Gate green with the layout sweep finding level_1_layout.tscn at zero errors, test_level_1_sequence.gd green, test_level1_laser_columns.gd's wall rows green plus a row that the wall's rays start within one physics tick of deep_space's first tick, the 16x smoke row (every BaseEnemy route-driven), test_layout_boss_tails.gd green with its failing synthetic row, both parked-high / parked-low cloud_descent replays empty before the timeout with no camera cull. Every retired row is named in the report against its replacement. GUT time net <= -3.0 s versus before the task, else ESCALATE.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -392,8 +395,8 @@
     {
       "key": "t21",
       "title": "Level 1 shows the three Assault patterns: the corner sniper with low fighters, the carrier you fly under, the leading ram",
-      "description": "Author the section 2.22 patterns in level_1_layout.tscn: the 11.0 s sniper pair on sniper_corner_shot, the 13.5 s and 14.0 s fighters on fighter_low_sweep, the 65.0 s carrier on carrier_hold with the 48 px gap, the 7.5 s and 15.5 s rams on ram_line_charge with lead. Delete test_level1_layout_conversion.gd.",
-      "acceptanceCriteria": "tests/integration/test_level1_patterns.gd green: each sniper fires >= 2 rail rounds, all in view, and is out of view between its stops; fighter fire cues at view y >= 480; carrier hull in view for its whole hold, bottom edge >= 48 px above a stub at view y 330, no contact hit with guns and ring disabled; ram charge leads sideways and diagonal players. Layout lint zero errors.",
+      "description": "Author the section 2.22 patterns in level_1_layout.tscn: the 11.0 s sniper pair on sniper_corner_shot, the 13.5 s and 14.0 s fighters on fighter_low_sweep, the 65.0 s carrier on carrier_hold with the 48 px gap (level lasers no longer hurt it; prefer it gone before the 98.0 s set, an L9 warning otherwise), the 7.5 s and 15.5 s rams on ram_line_charge with lead. Delete test_level1_layout_conversion.gd.",
+      "acceptanceCriteria": "tests/integration/test_level1_patterns.gd green: each sniper fires >= 2 rail rounds, all in view, and is out of view between its stops; fighter fire cues at view y >= 480; carrier hull in view for its whole hold, bottom edge >= 48 px above a stub at view y 330, no contact hit with guns and ring disabled; ram charge leads sideways and diagonal players. Layout lint zero errors (warnings allowed).",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -412,7 +415,7 @@
     {
       "key": "t22",
       "title": "A check proves level 1 plays out identically on every run and at any game speed",
-      "description": "tests/integration/test_assault_determinism.gd: deep_space 0-12 s twice at 16x and once at 8x with a scripted player, per-tick hash; the section-boundary fixture layout at 4x and 16x; the camera-shake row; the RNG source sweep and the seeded-spawner sweep with synthetic failing lines; the player-track boundary.",
+      "description": "tests/integration/test_assault_determinism.gd: deep_space 0-12 s once at 16x and once at 8x with a scripted player, per-tick hash; the section-boundary fixture layout at 4x and 16x; the camera-shake row over 0-6 s against the unshaken 16x run; the RNG source sweep and the seeded-spawner sweep (TurretGroup, BigAsteroid, ReinforcementBay, CarrierHangars, LaserTender; LaserFence not listed) with synthetic failing lines; the player-track boundary over 0-6 s, stopping at the first differing tick.",
       "acceptanceCriteria": "All rows green; the hash list has >= 600 ticks with >= 10 live enemies on at least one; a changed player track changes the hash; each sweep's synthetic line fails it.",
       "type": "test",
       "complexity": "medium",
@@ -424,6 +427,7 @@
         "2.23",
         "2.6",
         "2.4",
+        "2.8",
         "2.11",
         "4.1"
       ]

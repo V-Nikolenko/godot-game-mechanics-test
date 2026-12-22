@@ -35,7 +35,7 @@ const FLUSH_EPS := 0.01
 const FACING_TOL := 20.0
 ## The x band an Assault strafing player stays in (the view's 1280 px less a margin).
 const STRAFE_X := Vector2(200.0, 1080.0)
-## `test_engagement_deadline.gd`'s MARGIN.
+## The deadline margin the retired `test_engagement_deadline.gd` used (Phase 15 t20b retired that file).
 const DEADLINE_MARGIN := 0.5
 ## (id, role, max_health, starts_vulnerable, hull_share) in tree order.
 const PARTS := [
@@ -872,7 +872,8 @@ func test_no_test_hand_builds_a_ph10_probe_call() -> void:
 		calls += int(found["calls"])
 		for args: String in found["flagged"]:
 			flagged.append("%s: %s" % [path, args.strip_edges()])
-	assert_gte(calls, 10, "the sweep reads the known calls")
+	# 8 since Phase 15 t20b retired the level-1 callers (test_level1_specialist_spawns.gd, test_engagement_deadline.gd).
+	assert_gte(calls, 8, "the sweep reads the known calls")
 	assert_eq(flagged, [], "no worst_disengage( call outside ph10_exit_keys.gd names the Heavy Gunship's brain")
 	var synthetic := "var r := SpecialistExitProbe.worst_disengage(self, load(P),\n\tHeavyGunshipBrain.Phase.DISENGAGE, s, 20.0, c, hook)"
 	assert_eq((_ph10_probe_calls(synthetic)["flagged"] as Array).size(), 1, "boundary: the sweep fires on a hand-built probe")
@@ -1076,33 +1077,6 @@ func test_in_assault_it_never_opens_fire_from_outside_the_view() -> void:
 			assert_eq(log.size(), 0, "above the view: no telegraph in 3 s")
 		else:
 			assert_gt(log.size(), 0, "control: inside the view the cannon telegraphs")
-
-
-## Review M2 (N10), measured for t11: the deep_space 3.5 s heavy from its real spawn point (read from the director through the replay helper,
-## placed by `WaveManager`'s formula: camera centre + offset x WORLD_SCALE) against the replays' player stub. Its first battery FIRE lands
-## inside the 9 s budget; the time is printed and recorded in DECISIONS.
-func test_the_deep_space_heavy_fires_a_battery_inside_its_budget() -> void:
-	var rows: Array = REPLAY.placed(WaveBuilder.HEAVY_GUNSHIP).filter(func(r: Dictionary) -> bool: return r["section"] == &"deep_space")
-	assert_eq(rows.size(), 1, "one deep_space heavy")
-	if rows.is_empty():
-		return
-	var h = _world("assault")
-	var cam := h.root.get_node("ArenaCamera") as ArenaCamera
-	h.player.global_position = cam.global_position + REPLAY.PLAYER_OFFSET
-	var spawn: Vector2 = cam.global_position + cam.offset + (rows[0]["offset"] as Vector2) * ArenaCamera.WORLD_SCALE
-	var g := _spawn(h, spawn, {"engage_seconds": SHIPPED.engage_seconds})
-	var fired := [-1.0]
-	var t := [0.0]
-	for id in [HeavyGunshipBrain.BATTERY_PORT, HeavyGunshipBrain.BATTERY_STARBOARD]:
-		for mount in g.modular_hull().mounts_of(id):
-			mount.phase_changed.connect(func(p: int) -> void:
-				if p == TurretMount.Phase.FIRE and fired[0] < 0.0:
-					fired[0] = t[0])
-	while t[0] < SHIPPED.engage_seconds and fired[0] < 0.0:
-		_tick(g)
-		t[0] += DT
-	gut.p("deep_space heavy from %s: first battery FIRE at %.2f s of a %.1f s budget" % [spawn, fired[0], SHIPPED.engage_seconds])
-	assert_between(fired[0], 0.0, SHIPPED.engage_seconds, "a battery fires inside the budget")
 
 
 # ── Phases (t5): hull bands, heat and VENT, weak points, EMERGENCY, rear missiles, the cannon shield ─────────────────────────────

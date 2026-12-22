@@ -153,7 +153,7 @@ Phases are an `enum` in `swarm_drone_brain.gd` (no `states/` folder); every tran
 - `b.drone()` (`WaveBuilder.DRONE`). Every level-1 drone line spawns with no `.move()`: it arrives at its `.at()` /
   `.delay()` and fights under the corridor constraint. Formations are one squad; loose lines in one wave share
   `.squad(&"w<n>")` when there are 2–7 of them (`level_1_director.gd` header). Pinned by
-  `tests/integration/test_level1_drone_spawns.gd` (rows, grouping, the §5 C3 concurrency ratios) and
+  `tests/integration/test_level1_drone_spawns.gd` *(retired in Phase 15 t20b)* (rows, grouping, the §5 C3 concurrency ratios) and
   `tests/integration/test_level1_drone_exit.gd` (cloud_descent's last wave leaves under AI before the timeout).
 - Do not attach `.move()` unless it is meant to fly a rail (then it is armed and rams on contact like the old
   Kamikaze). No shipped spawn flies a rail now (history: the retired station's BOTTOM squad was the one deliberate rail user); Space Fortress escorts are brain-driven.
@@ -191,3 +191,12 @@ tests). The APPROACH exit test, CLOSE_IN, FORM, WINDUP and BURST are unchanged. 
 ## Carrier hangar child idle (Phase 14 t13, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12 / §2.13)
 
 A hub Swarm Drone keeps its own signature idle (the shared ring + flocking). **A Carrier's hangar child** (`idle_host` set by the director's `_adopt()`) instead follows the carrier at the top of its tick (`follow_idle_host()`) and, in IDLE, circles it on **ESCORT** (`escort_radius` 220 from the config, copied to the brain; slot = its squad's `member_index()`; flocking nudges still on top) with a dock leg every 3-5 laps into a live hangar's `Mouth`, one child per carrier at a time. Nothing is freed and no cap or launch count changes; after the carrier's death it circles the last position. Gate `tests/integration/test_idle_escort.gd`. Nothing in it was play-tested.
+
+## Route dash (Phase 15 t12)
+
+A route Swarm Drone (a `RouteFollower` owns its motion and suspends the brain; `on_suspended()` only lights it ARMED and leaves the squad) acts through `SwarmDroneRouteActions` (`swarm_drone_route_actions.gd`): `dash(telegraph, speed, seconds, lead)`, the shared `RouteDash` (`assault/scenes/systems/routes/route_dash.gd`). Telegraph (CHARGING; it keeps its route and turns toward the aim at the follower's `face_turn_rate`), then it **locks** `dir = (aim_point(lead) - position).normalized()` and flies straight along it for `seconds`, whatever the player does after, then hands back to the follower's end rule along `dir` (`finish_route(dir, speed)`); no later cue fires. Numbers (config group *Route dash*, *judgement*): 0.3 s, 520 px/s, 1.6 s, lead 0.4 s. A missing / non-positive param means the config value; an EMP before the lock drops the dash, after the lock it hands back at once. Gate `tests/integration/test_route_actions_dash.gd`.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **dash**. `SwarmDroneRouteActions` over `RouteDash`.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

@@ -109,7 +109,7 @@ Five battery mounts, one per battery part, built by `ModularHull.build_mounts(se
 - **EMP**: `on_emp_started()` scans every mount (`scan(0.0)`); nothing fires until the window ends. **Death**: every mount `power_down()`s.
 - **Persistent ordnance — the second bounded exception.** The `ROCKET_BATTERY` pools are `persist_after_owner_death`, so a rocket in flight outlives the fortress by at
   most its `max_time`. Like the Ph10 Heavy Gunship, the fortress is therefore an exception to the rule that persistent-ordnance enemies stay out of `ENEMIES_CLEARED`;
-  its tail after death is `death_duration` + the rocket `max_time` (t10 adds the `test_engagement_deadline.gd` row that names it).
+  its tail after death is `death_duration` + the rocket `max_time` (t10 adds the `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* row that names it).
 - `phase_snapshot()[&"attacks"]` = `[cooldown_factor, max_concurrent_attacks, spoke_count, spoke_period, core_ring_armed, core_ring_period]`: the batteries own the first two
   (`[1.0, 2, ...]` until `critical`, `[0.6, 3, ...]` in it); the geometry weapons the rest.
 
@@ -167,6 +167,8 @@ so a panned Assault camera changes nothing), in `SpaceFortressEscorts`, never in
 | `hangar` surge | — | `critical` entry: `FortressBrain._set_reinforcements` → `surge(&"hangar", config.hangar_surge_count 4)` | swarm drones | swarm drones | only while the hangar lives |
 | `north_defenders` | `ShieldNorth` | ON_SECTOR_LOSS: `battery_artillery`, `battery_missiles`, `hangar` | 2 fighters | 2 fighters | 1.0 s |
 | `south_defenders` | `ShieldSouth` | ON_SECTOR_LOSS: `battery_spread`, `battery_pulse`, `battery_sweep` | 2 gatling interceptors | 2 gatling interceptors | 1.0 s |
+
+**Assault escorts fly drawn routes (Phase 15 t18).** The two defender bays carry `AssaultRoute0` / `AssaultRoute1` (`RouteLaunchPath` children of `Modules/ShieldNorth/Bay` and `ShieldSouth/Bay`, points relative to the `Mouth`, speed 220, one stop on point 2 held 2.0 s, two cues 0.1 s and 1.1 s after the arrival: `aimed_burst` for the fighters, `stream` for the Gatlings; the shapes are *(judgement)*, nothing was play-tested). Escort `i` takes route `i mod 2`; a bay left of the hull's centre flies them mirrored. The escorts' brains are suspended, so they fire only through the cues, and their seeds are forwarded from the fortress's brain seed. The north bay's `config_overrides` are inert for a route escort. The hangar's swarm drones are not authored (they keep `start_engaged`); Open Space ignores the routes. Gate `tests/integration/test_boss_escort_routes.gd`.
 
 - **Caps:** `escort_cap_open_space` 6 / `escort_cap_assault` 4; a launch without room is skipped and counted (`skipped(bay_id)`).
 - **Meaning for the player (§26):** nothing launches in `batteries` until a battery dies (its sector's pair, one door cycle later); a lost generator ends its half's bay for good (a
@@ -275,4 +277,4 @@ and its one `<boss>Escorts` container; after the core's death it advances once t
 container and the director has settled 0.2 s, so about `death_duration` + 0.9 s. The fortress is the second bounded exception to "persistent ordnance stays out of
 `ENEMIES_CLEARED`" (its `ROCKET_BATTERY` pools persist; tail `death_duration` + rocket `max_time` = 8.4 s of 240 s). Gates: `test_station_assault_section.gd` (entry, 240 s),
 `test_level_1_sequence.gd` (the real fortress killed through `destroy()` on two batteries, both generators and the core), `test_level1_fortress_section.gd` (wall-clock
-section replay; the never-killed row overrides the timeout to 2.0 s on its own built copy), `test_engagement_deadline.gd` (the allowlist rows, which read the pools the mounts BUILD).
+section replay; the never-killed row overrides the timeout to 2.0 s on its own built copy), `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (the allowlist rows, which read the pools the mounts BUILD).

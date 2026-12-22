@@ -1,3 +1,4 @@
+@tool
 ## ClusterFormation — ships randomly scattered within a radius.
 ## Fixed random_seed ensures deterministic placement every run.
 class_name ClusterFormation

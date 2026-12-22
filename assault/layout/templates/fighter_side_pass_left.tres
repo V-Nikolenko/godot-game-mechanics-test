@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="EnemyRoute" format=3]
+
+[ext_resource type="Script" path="res://assault/scenes/systems/routes/route_cue.gd" id="1_npg77"]
+[ext_resource type="Script" path="res://assault/scenes/systems/routes/enemy_route.gd" id="2_3ns8q"]
+[ext_resource type="Script" path="res://assault/scenes/systems/routes/route_stop.gd" id="3_6su6h"]
+
+[sub_resource type="Resource" id="Resource_2wd1f"]
+script = ExtResource("1_npg77")
+stop = 0
+offset = 0.1
+action = &"forward_burst"
+
+[sub_resource type="Curve2D" id="Curve2D_bb7jh"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, -360, 300, -150, -30, 150, 30, 640, 340, 0, 0, 0, 0, 1640, 260)
+}
+point_count = 3
+
+[sub_resource type="Resource" id="Resource_si75u"]
+script = ExtResource("3_6su6h")
+hold = 0.6
+
+[resource]
+script = ExtResource("2_3ns8q")
+curve = SubResource("Curve2D_bb7jh")
+speed = 320.0
+stops = Array[ExtResource("3_6su6h")]([SubResource("Resource_si75u")])
+cues = Array[ExtResource("1_npg77")]([SubResource("Resource_2wd1f")])
+entry_edge = 1
+slide_range = Vector2(-250, 300)

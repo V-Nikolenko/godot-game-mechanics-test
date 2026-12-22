@@ -3,12 +3,12 @@
 ## What t7 pins: the scene's structure (one circle shared by body, hurtbox and contact box; two tubes; four rocket
 ## pools as root children that let a rocket outlive the corvette, sized by `EnemyRocketScenes.pool_size_for()` and
 ## equal to 3 / 6 / 3 / 4), `fire()` (alternates tubes, returns an unarmed rocket and sets none of its fields), the
-## launcher answers (`launch_velocity()` and `rocket_clear_radius()`), the rail fallback (a Dumb rocket DOWN every
-## `rail_rocket_interval`, and a real railed corvette never hitting itself), and the Assault budget's DISENGAGE exit.
+## launcher answers (`launch_velocity()` and `rocket_clear_radius()`), and the Assault budget's DISENGAGE exit. (The rail
+## fallback rows and the real railed "never hits itself" row were deleted in Phase 15 t14: a route corvette fires only on
+## a `salvo` cue; the self-hit row lives on a route in `tests/integration/test_route_actions_ordnance.gd`.)
 ## The fight (HOLD_ARC / TELEGRAPH / SALVO) is t8.
 ##
-## Hand-stepped with a fixed delta (`set_physics_process(false)`), never a `Timer`, except the one railed row, which
-## is real physics on the 16x clock (the pattern `test_bomber.gd` uses), restored in `after_each`.
+## Hand-stepped with a fixed delta (`set_physics_process(false)`), never a `Timer`.
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
@@ -29,16 +29,6 @@ const ROCKET_FIELDS: Array[StringName] = [
 	&"impact_damage", &"blast_radius", &"blast_damage", &"blast_frames", &"arm_clearance", &"body_radius",
 	&"max_time", &"max_distance",
 ]
-
-const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced, 8x -> 16x in Ph12 t1
-var _saved_time_scale: float = 1.0
-var _saved_ticks: int = 60
-var _saved_max_steps: int = 8
-var _clock_scaled: bool = false
-
-
-func after_each() -> void:
-	_restore_clock()
 
 
 func _spawn(harness, pos: Vector2) -> MissileCorvette:
@@ -156,7 +146,6 @@ func test_the_shipped_config_carries_the_plan_values() -> void:
 	assert_eq(SHIPPED.warhead_salvo_count, 2)
 	assert_eq(SHIPPED.warhead_offset, 90.0)
 	assert_eq(SHIPPED.salvo_period_min, 4.0)
-	assert_eq(SHIPPED.rail_rocket_interval, 2.5)
 
 
 # ── fire() ───────────────────────────────────────────────────────────────────────────────────────
@@ -228,32 +217,7 @@ func test_on_a_rail_launch_velocity_is_the_observed_position_change() -> void:
 	assert_almost_eq(corvette.launch_velocity().y, 330.0, 0.5)
 
 
-# ── The rail fallback ────────────────────────────────────────────────────────────────────────────
-
-func test_a_rail_corvette_fires_one_dumb_rocket_straight_down_after_the_interval() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	var corvette := _spawn(harness, Vector2(300.0, 100.0))
-	corvette.suspend_ai()
-	for i in int(2.6 / DT):
-		corvette._process(DT)
-	var rockets := _rockets_in(harness.root)
-	assert_eq(rockets.size(), 1, "one rocket in 2.6 s at a 2.5 s interval")
-	if rockets.is_empty():
-		return
-	assert_eq(rockets[0].kind, EnemyRocket.Kind.DUMB)
-	assert_almost_eq(rockets[0].heading().x, 0.0, 0.05)
-	assert_gt(rockets[0].heading().y, 0.99, "launched DOWN")
-
-
-func test_an_unsuspended_corvette_fires_nothing_from_the_rail_clock() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	var corvette := _spawn(harness, Vector2(300.0, 100.0))
-	for i in int(SHIPPED.rail_rocket_interval * 3.0 / DT):
-		corvette._process(DT)
-	assert_eq(_rockets_in(harness.root).size(), 0, "the clock is a rail fallback only")
-
+# ── Ordnance outlives its launcher ───────────────────────────────────────────────────────────────
 
 func test_a_rocket_in_flight_survives_its_corvette_dying() -> void:
 	var harness = HARNESS.open_space()
@@ -266,84 +230,6 @@ func test_a_rocket_in_flight_survives_its_corvette_dying() -> void:
 	assert_true(is_instance_valid(rocket), "the rocket is still alive")
 	assert_true(rocket.is_inside_tree(), "and still in the level")
 	assert_false(rocket.is_queued_for_deletion(), "and not queued for deletion")
-
-
-# ── Real physics, 16x: a corvette on a rail never hits itself ─────────────────────────────────────
-
-func _scale_clock() -> void:
-	if _clock_scaled:
-		return
-	_saved_time_scale = Engine.time_scale
-	_saved_ticks = Engine.physics_ticks_per_second
-	_saved_max_steps = Engine.max_physics_steps_per_frame
-	_clock_scaled = true
-	Engine.physics_ticks_per_second = _saved_ticks * _SPEEDUP
-	Engine.max_physics_steps_per_frame = _saved_max_steps * _SPEEDUP
-	Engine.time_scale = _saved_time_scale * _SPEEDUP
-
-
-func _restore_clock() -> void:
-	if not _clock_scaled:
-		return
-	_clock_scaled = false
-	Engine.time_scale = _saved_time_scale
-	Engine.physics_ticks_per_second = _saved_ticks
-	Engine.max_physics_steps_per_frame = _saved_max_steps
-
-
-## A real corvette on a `straight()` rail moving down at 330 px/s (`StraightMovement.speed` is in design units and
-## the rail doubles it by `ArenaCamera.WORLD_SCALE`, so 165) fires its fallback for 3 s (rate raised to every 0.9 s
-## so three rockets fly). Its rockets start at `launch_speed` plus the observed rail speed and arm only once clear of
-## the hull: the corvette keeps its health, every rocket pulls away from it and every one arms.
-func test_a_railed_corvette_never_hits_itself() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	var corvette := CORVETTE_SCENE.instantiate() as MissileCorvette
-	corvette.global_position = Vector2(300.0, -400.0)
-	harness.root.add_child(corvette)
-	corvette.config.rail_rocket_interval = 0.9
-	var rail := EnemyPathMover.new()
-	var movement := StraightMovement.new()
-	movement.speed = 330.0 / ArenaCamera.WORLD_SCALE
-	rail.movement = movement
-	rail.exit_mode = EnemyPathMover.ExitMode.FREE_ON_DURATION
-	rail.exit_time = 60.0
-	corvette.add_child(rail)
-	assert_true(corvette.is_ai_suspended(), "sanity: the rail took the corvette over")
-
-	_scale_clock()
-	var start_hp := corvette.health.current_health
-	var elapsed := 0.0
-	var seen: Dictionary = {}  # EnemyRocket -> last distance to the corvette
-	var launch_speed_reads: Array[Vector2] = []
-	var grew := true
-	while elapsed < 3.4:
-		await get_tree().physics_frame
-		elapsed += DT  # the step stays 1/60 game-second
-		if not is_instance_valid(corvette):
-			break
-		for rocket in _rockets_in(harness.root):
-			var d := rocket.global_position.distance_to(corvette.global_position)
-			if seen.has(rocket) and d < float(seen[rocket]) - 0.01:
-				grew = false
-			seen[rocket] = d
-		if elapsed > 1.0 and launch_speed_reads.is_empty():
-			launch_speed_reads.append(corvette.launch_velocity())
-	var armed_all := true
-	for rocket in seen:
-		if is_instance_valid(rocket) and not (rocket as EnemyRocket).is_armed():
-			armed_all = false
-	_restore_clock()
-
-	assert_true(is_instance_valid(corvette), "the corvette is still here")
-	assert_eq(corvette.health.current_health, start_hp, "the corvette is not hit by its own rockets")
-	assert_gte(seen.size(), 2, "several rockets flew")
-	assert_true(grew, "every rocket's distance to the corvette only grows after launch")
-	assert_true(armed_all, "each rocket armed")
-	assert_eq(launch_speed_reads.size(), 1)
-	if launch_speed_reads.size() == 1:
-		assert_almost_eq(launch_speed_reads[0].x, 0.0, 5.0, "launch_velocity on the rail: x")
-		assert_almost_eq(launch_speed_reads[0].y, 330.0, 5.0, "launch_velocity on the rail: y")
 
 
 # ── Assault: the budget and DISENGAGE ────────────────────────────────────────────────────────────
@@ -1256,83 +1142,6 @@ func test_returning_never_interrupts_a_telegraph_or_a_salvo(started_in: int = us
 	assert_eq(seen[-1], Phase.RETURNING, "and then it goes home (phases %s)" % [seen])
 	assert_eq(brain.salvos_fired, 1)
 	assert_eq(_rockets_in(h.root).size(), brain.salvo_size(EnemyRocket.Kind.DUMB), "every rocket of the salvo left")
-
-
-# ── Level 1 attack-in-budget (Phase 5 t17; epic plan §2.18, task plan docs/plans/cmv9szqmi002zqs2x3cd8f942/) ──────────
-#
-# Every corvette level 1 places reaches TELEGRAPH and fires a salvo while its Assault budget still has time left. Each
-# placed spawn replays only `rel - 1 s .. rel + engage_seconds + 2 s` of its own section through a real `WaveManager`
-# at the 16x clock (`tests/helpers/level1_slice_replay.gd`), among the real traffic of that moment, and stops as soon as
-# the salvo has left (or the budget has run out). A budget counts from the corvette's first tick, so the replayed
-# traffic before the window does not change it.
-
-const Slice := preload("res://tests/helpers/level1_slice_replay.gd")
-
-
-## Replays `row`'s slice and reports `{ "targets", "active", "telegraph_at", "telegraph_left", "salvo_left",
-## "expired" }`, times from the corvette's spawn. `tweak` edits the placed corvette's private config.
-func _corvette_slice(row: Dictionary, tweak: Callable = Callable()) -> Dictionary:
-	var from: float = float(row["rel"]) - Slice.PRE_ROLL
-	var to: float = float(row["rel"]) + SHIPPED.engage_seconds + Slice.POST_ROLL
-	var waves := Slice.slice_waves(Slice.section(row["section"]), from, to)
-	var seen := {}
-	var observe := func(ship: BaseEnemy, t: float) -> bool:
-		if ship == null:
-			seen["left"] = true
-			return true
-		if not seen.has("spawn"):
-			seen["spawn"] = t
-		var b := ship.get_node("Brain") as MissileCorvetteBrain
-		if b.budget == null:
-			return false
-		seen["active"] = b.budget.active
-		var left := b.budget.remaining()
-		if b.phase == Phase.TELEGRAPH and not seen.has("telegraph_at"):
-			seen["telegraph_at"] = t - float(seen["spawn"])
-			seen["telegraph_left"] = left
-		if b.salvos_fired > 0:
-			seen["salvo_left"] = left
-			return true
-		if left <= 0.0 or b.phase == Phase.DISENGAGE:
-			seen["expired"] = true
-			return true
-		return false
-	var out: Dictionary = await Slice.new().run(self, waves, to - from, WaveBuilder.MISSILE_CORVETTE, observe, tweak)
-	seen["targets"] = out["targets"]
-	return seen
-
-
-func test_every_level1_corvette_spawn_telegraphs_and_fires_inside_its_budget() -> void:
-	var rows := Slice.placed(WaveBuilder.MISSILE_CORVETTE)
-	assert_eq(rows.size(), 3, "sanity: level 1 places three corvettes")
-	_scale_clock()
-	for row: Dictionary in rows:
-		var label := "%s corvette at %.1f s" % [row["section"], row["rel"]]
-		var seen := await _corvette_slice(row)
-		gut.p("%s: %s" % [label, seen])
-		assert_eq(int(seen["targets"]), 1, "%s: exactly one corvette in its slice" % label)
-		assert_true(bool(seen.get("active", false)), "%s: the Assault budget is live" % label)
-		assert_true(seen.has("telegraph_at"), "%s: reaches TELEGRAPH" % label)
-		assert_gt(float(seen.get("telegraph_left", 0.0)), 0.0, "%s: TELEGRAPH starts before the budget expires" % label)
-		assert_true(seen.has("salvo_left"), "%s: fires a salvo" % label)
-		assert_gt(float(seen.get("salvo_left", 0.0)), 0.0, "%s: the salvo leaves before the budget expires" % label)
-
-
-## Boundary: the same predicate on the deep_space spawn with a 4.0 s budget (private config) fails — the first salvo is
-## 4-5 s away and the attack gate needs 1.19 s left — so the row above can fail.
-func test_a_level1_corvette_with_a_4_s_budget_never_telegraphs_in_it() -> void:
-	var rows := Slice.placed(WaveBuilder.MISSILE_CORVETTE)
-	assert_eq(rows[0]["section"], &"deep_space", "sanity: the first placed corvette is deep_space's")
-	_scale_clock()
-	var seen := await _corvette_slice(rows[0], func(ship: Node) -> void:
-		(ship as MissileCorvette).config.engage_seconds = 4.0)
-	gut.p("deep_space corvette, engage 4.0: %s" % [seen])
-	assert_eq(int(seen["targets"]), 1, "sanity: the corvette spawned once")
-	assert_true(bool(seen.get("active", false)), "sanity: the Assault budget is live")
-	assert_true(seen.has("expired"), "sanity: its budget ran out inside the run")
-	assert_false(seen.has("telegraph_at") and float(seen["telegraph_left"]) > 0.0, "no TELEGRAPH with budget left")
-	assert_false(seen.has("salvo_left"), "no salvo with budget left")
-	assert_eq(SHIPPED.engage_seconds, 7.0, "the shipped config is untouched")
 
 
 ## Plan cmug23om70001m52wqfwclf3l §2.11 / §28: a wreck is cover for a sniper's line, not for a rocket salvo. The Missile

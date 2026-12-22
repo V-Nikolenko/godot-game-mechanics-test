@@ -1,3 +1,4 @@
+@tool
 ## WFormation — W shape: centre and outer pair forward, the two in between trail.
 ##
 ## count=5, spread=60, depth=40 produces:

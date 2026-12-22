@@ -1,0 +1,48 @@
+=== LINT: 0 errors, 418 warnings { &"laser_crossing": 379, &"section_time": 39 }
+=== L2 PUSHES (1)
+planet_approach/0/2 planet_approach/W00_2_0s/LaserTender: point 0 (40.0, -40.0) -> (40.0, -56.0) (16.00 px outward along (0.0, -1.0))
+=== TEMPLATE FALLBACKS (30)
+deep_space/17/0 ram_corvette.tscn at view (640.0, 1160.0) (bottom edge): no bottom template, uses ram_line_charge_top
+deep_space/21/0 sniper.tscn at view (1080.0, 1160.0) (bottom edge): no bottom template, uses sniper_corner_shot_top
+planet_approach/0/2 laser_tender.tscn at view (40.0, -40.0) (top edge): no top template, uses tender_hold_left
+planet_approach/17/0 ram_corvette.tscn at view (240.0, 1160.0) (bottom edge): no bottom template, uses ram_line_charge_top
+planet_approach/17/1 ram_corvette.tscn at view (1040.0, 1160.0) (bottom edge): no bottom template, uses ram_line_charge_top
+planet_approach/28/0 sniper.tscn at view (-360.0, 460.0) (left edge): no left template, uses sniper_corner_shot_top
+planet_approach/28/1 sniper.tscn at view (1640.0, 460.0) (right edge): no left template, uses sniper_corner_shot_top
+cloud_descent/4/0 sniper.tscn at view (120.0, 1160.0) (bottom edge): no bottom template, uses sniper_corner_shot_top
+cloud_descent/7/0 swarm_drone.tscn at view (340.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/7/1 swarm_drone.tscn at view (490.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/7/2 swarm_drone.tscn at view (640.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/7/3 swarm_drone.tscn at view (790.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/7/4 swarm_drone.tscn at view (940.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/9/0 ram_corvette.tscn at view (280.0, 1160.0) (bottom edge): no bottom template, uses ram_line_charge_top
+cloud_descent/9/1 ram_corvette.tscn at view (1000.0, 1160.0) (bottom edge): no bottom template, uses ram_line_charge_top
+cloud_descent/10/0 sniper.tscn at view (-360.0, 460.0) (left edge): no left template, uses sniper_corner_shot_top
+cloud_descent/10/1 sniper.tscn at view (1640.0, 460.0) (right edge): no left template, uses sniper_corner_shot_top
+cloud_descent/14/0 swarm_drone.tscn at view (440.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/14/1 swarm_drone.tscn at view (640.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/14/2 swarm_drone.tscn at view (840.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/16/0 sniper.tscn at view (-360.0, 400.0) (left edge): no left template, uses sniper_corner_shot_top
+cloud_descent/16/1 sniper.tscn at view (1640.0, 400.0) (right edge): no left template, uses sniper_corner_shot_top
+cloud_descent/17/0 swarm_drone.tscn at view (380.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/17/1 swarm_drone.tscn at view (510.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/17/2 swarm_drone.tscn at view (640.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/17/3 swarm_drone.tscn at view (770.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/17/4 swarm_drone.tscn at view (900.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/21/0 swarm_drone.tscn at view (440.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/21/1 swarm_drone.tscn at view (840.0, 1160.0) (bottom edge): no bottom template, uses drone_dive_top
+cloud_descent/22/5 ram_corvette.tscn at view (640.0, 1160.0) (bottom edge): no bottom template, uses ram_line_charge_top
+=== HAND FIXES (8)
+deep_space/31/3 deep_space/W31_29_0s/TwinLaserDroneA and TwinLaserDroneB (L6 fire_in_frame): the pair's body moved to midpoint stop x 260 (rule: 140, drone A at x -70): drone A's beam_on fires in frame
+deep_space/11/0 deep_space/W11_8_0s/Fighter (L6 fire_in_frame): side-pass body slid so its stop is at view y 180 (the rule's slide clamp left it at y 90): the diagonal's +-140 px slot spread fires in frame
+deep_space/16/0 deep_space/W16_14_0s/Fighter (L6 fire_in_frame): side-pass body slid so its stop is at view y 180 (the rule's slide clamp left it at y 90): the diagonal's +-140 px slot spread fires in frame
+planet_approach/23/1 planet_approach/W23_75_0s/Sniper (L10 density): legs after its first stop at 420 px/s (template 320): gone before the 92.0 s sniper pair (8 > 7.5 specialists at 92.0 s)
+planet_approach/25/0 planet_approach/W25_80_0s/Fighter (L6 fire_in_frame): side-pass body slid so its stop is at view y 180 (the rule's slide clamp left it at y 90): the diagonal's +-140 px slot spread fires in frame
+planet_approach/25/1 planet_approach/W25_80_0s/Fighter2 (L6 fire_in_frame): dive body slid so its stop is at view x 100 (rule: 80): the diagonal's left slot fires at x 40
+cloud_descent/23/3 cloud_descent/W23_76_0s/SwarmDrone4 (L8 clears_in_time): leaves its stop at 320 px/s (template 220): gone before the 86.0 s deadline
+cloud_descent/23/4 cloud_descent/W23_76_0s/SwarmDrone5 (L8 clears_in_time): leaves its stop at 320 px/s (template 220): gone before the 86.0 s deadline
+=== CUES ADDED BY THE CONVERTER (4)
+deep_space/W28_26_0s/SupportShip: ward(target deep_space/W28_26_0s/RamCorvette) at route time 2.0 s
+deep_space/W31_29_0s/TwinLaserDroneA: beam_on(partner deep_space/W31_29_0s/TwinLaserDroneB) at stop 0 + 0.2 s, beam_off at stop 0 + 3.6 s
+planet_approach/W00_2_0s/LaserTender: launch paths LaunchA / LaunchB ((0, 0) -> (-/+200, 200) stop 4.0 s -> (-/+200, 800), 280 px/s) and launch_pair(LaunchA, LaunchB, beam_on 1.0, beam_off 4.0) at stop 0 + 0.5 s
+planet_approach/W08_28_0s/SupportShip: ward(target planet_approach/W08_28_0s/RamCorvette) at route time 2.0 s

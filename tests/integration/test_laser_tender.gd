@@ -1155,7 +1155,7 @@ const _EXIT_KEYS_PATH := "res://tests/helpers/ph8_exit_keys.gd"
 const _PH8_PROBE_NEEDLES: Array[String] = ["TwinLaserDroneBrain", "LaserTenderBrain"]
 const _WORST_EXIT := 10.0
 
-## The two corridor exits, measured once in `before_all()` (or memo hits, if `test_level1_specialist_spawns.gd` ran first), and each probe's wall cost.
+## The two corridor exits, measured once in `before_all()` (or memo hits, if another file measured them first), and each probe's wall cost.
 var _drone_exit: Dictionary = {}
 var _tender_exit: Dictionary = {}
 var _drone_probe_s: float = 0.0
@@ -1223,7 +1223,8 @@ func test_the_exit_keys_are_built_once_and_measured_once() -> void:
 		for args: String in found["flagged"]:
 			flagged.append("%s: %s" % [path, args.strip_edges()])
 	gut.p("source sweep: %d worst_disengage( calls read" % calls)
-	assert_gte(calls, 10, "the sweep reads the known calls (level 1's, the probe's own declaration, this file's boundary)")
+	# 7 since Phase 15 t20b retired the level-1 callers (test_level1_specialist_spawns.gd, test_engagement_deadline.gd).
+	assert_gte(calls, 7, "the sweep reads the known calls (the probe's own declaration, this file's boundary, the family rows)")
 	assert_eq(flagged, [], "no worst_disengage( call outside ph8_exit_keys.gd names a Ph8 brain")
 	var synthetic := "\n".join(PackedStringArray([
 		"# a hand-built Ph8 probe, two lines",

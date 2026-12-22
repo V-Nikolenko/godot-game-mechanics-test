@@ -238,7 +238,8 @@ func enter_phase(p: Phase) -> void:
 	phase_changed.emit(p)
 
 
-## `BaseEnemy.suspend_ai()`: a rail took the enemy over. Drop the ward and fold the dish; there is no weapon.
+## `BaseEnemy.suspend_ai()`: a rail or a route took the enemy over. Drop the ward and fold the dish; there is no weapon (on a route a
+## `ward` cue shields a named partner, `support_ship_route_actions.gd`, Phase 15 t15).
 func on_suspended() -> void:
 	anchor_idle = null  # a rail owns the motion: no idle
 	_set_ward(null)
@@ -731,25 +732,15 @@ func _tick_shield() -> void:
 
 
 ## An `EnemyShield` in sustain mode on the ward's hurtbox, or null when another absorber holds the slot (the projection
-## is skipped and the shield freed).
+## is skipped and the shield freed). Built by the root's `SupportShip.project_shield()` (the seam a route `ward` cue shares, Phase 15
+## t15); the root's config is this brain's.
 func _make_shield() -> EnemyShield:
-	var s := EnemyShield.new()
-	s.name = &"ProjectedShield"
-	s.sustain_mode = true
-	s.arc_deg = _shield_arc()
-	s.capacity = config.shield_capacity
-	s.regen_delay = config.shield_regen_delay
-	s.regen_seconds = config.shield_regen_seconds
-	s.reboot_seconds = config.shield_reboot_seconds
-	s.turn_rate = config.shield_turn_rate
-	s.radius = _hull_radius(ward) + SHIELD_RADIUS_MARGIN
-	if not s.attach(ward.hurt_box):
-		s.free()
+	var ship := actor as SupportShip
+	if ship == null:
 		return null
-	ward.add_child(s, true)
-	var target := TargetInfo.player(get_tree())
-	if target.has_target:
-		s.face(target.position - ward.global_position)
+	var s := ship.project_shield(ward, _shield_arc())
+	if s == null:
+		return null
 	s.lapsed.connect(_on_shield_lapsed.bind(s))
 	return s
 
@@ -757,17 +748,6 @@ func _make_shield() -> EnemyShield:
 func _on_shield_lapsed(which: EnemyShield) -> void:
 	if which == shield:
 		shield = null
-
-
-## The ward's body radius (its `CollisionShape2D`, circle or otherwise), else `DEFAULT_HULL_RADIUS`.
-func _hull_radius(e: BaseEnemy) -> float:
-	var body := e.get_node_or_null("CollisionShape2D") as CollisionShape2D
-	if body == null or body.shape == null:
-		return DEFAULT_HULL_RADIUS
-	var scale_max := maxf(absf(body.global_scale.x), absf(body.global_scale.y))
-	if body.shape is CircleShape2D:
-		return (body.shape as CircleShape2D).radius * scale_max
-	return body.shape.get_rect().size.length() * 0.5 * scale_max
 
 
 # ── Emergency escort (t13) ──────────────────────────────────────────────────────────────────────

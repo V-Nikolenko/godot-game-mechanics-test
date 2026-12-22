@@ -1,7 +1,6 @@
 ## The Gatling Interceptor (docs/plans/cmufs7ekv000lnm2x7nbswijy/3-plan.md §2.6, §2.2, §2.8; task plan
 ## docs/plans/cmulwkar600c1qj2xnqykqsvo/3-plan.md). INTENT tests, t10-gatling-windows: scene wiring and
-## pool sizing (the AI need, the legacy rail floor, and the rail starvation named as deliberate), the
-## rail fallback read from config fields, the pressure-window rhythm and cadence in both harnesses, the
+## pool sizing (the AI need and the legacy pool floor; the rail fallback rows went in Phase 15 t11), the pressure-window rhythm and cadence in both harnesses, the
 ## side-on strafe, the side rule (first window, alternation, the Assault wall exception), the budget
 ## rule for SWING_IN and the deferred DISENGAGE.
 ##
@@ -211,22 +210,6 @@ func test_the_stream_pool_covers_the_ai_stream() -> void:
 	assert_gte((g.get_node("StreamPool") as BulletPool).pool_size, need)
 
 
-## The legacy rail pool was 20, so the rail stream never has fewer rounds than it used to. The true
-## rail need (a constant 0.09 s stream of 6.36 s rounds) is 71, and the pool is DELIBERATELY smaller:
-## a rail Gatling fires ~36 rounds and stalls until they expire, the legacy starvation shape (it stalled
-## at 20). A true 11 shots/s hose would make every rail Gatling (once the station's LEFT/RIGHT reinforcements) harder — a balance
-## change this phase does not own (epic §2.2). Ph15 takes the rails away.
-func test_the_rail_keeps_the_legacy_starvation_shape_deliberately() -> void:
-	var g := SCENE.instantiate() as GatlingInterceptor
-	add_child_autofree(g)
-	var pool := g.get_node("StreamPool") as BulletPool
-	var size := pool.pool_size
-	assert_gte(size, 20, "never below the legacy rail pool")
-	var rail_need := EnemyRounds.pool_size_for(1, _life(pool.bullet_scene, CONFIG.rail_stream_speed), CONFIG.rail_stream_interval)
-	assert_eq(rail_need, 71)
-	assert_lt(size, rail_need, "deliberate: the rail stream starves, as it always has")
-
-
 func test_config_pins_the_turn_against_the_acceleration() -> void:
 	assert_lte(CONFIG.turn_rate * CONFIG.max_speed, CONFIG.acceleration)
 
@@ -259,37 +242,6 @@ func test_the_stream_pattern_is_built_per_instance_with_the_brain_rng() -> void:
 	assert_eq(pa.spread_angle, CONFIG.stream_spread)
 	assert_eq(pa.accuracy, CONFIG.accuracy)
 	assert_false(pa.aim_point.is_finite(), "no shared aim point for a solo Gatling (t11's hook)")
-
-
-# ── Rail fallback (epic §2.8) ────────────────────────────────────────────────────────────────────
-
-func test_suspend_installs_the_legacy_rail_stream_from_config() -> void:
-	var h := _harness("open_space")
-	var g := _spawn(h, MID + Vector2(0, -400))
-	_brain(g).enter_phase(P.STREAM)
-	g.suspend_ai()
-	var a := g.get_node("Attack") as AttackController
-	var p := a.pattern as GatlingAttackPattern
-	assert_false(a.driven_by_brain)
-	assert_true(a.enabled)
-	assert_eq(p.fire_interval, CONFIG.rail_stream_interval)
-	assert_eq(p.bullet_speed, CONFIG.rail_stream_speed)
-	assert_eq(p.bullet_damage, CONFIG.rail_damage)
-	assert_eq(p.spread_angle, CONFIG.rail_spread)
-	assert_true(p.aim_at_player)
-	assert_eq(p.accuracy, 0.0)
-	assert_null(p.rng, "the legacy global randf")
-	assert_eq((g.get_node("StateLight") as StateLight).get_state(), StateLight.State.OFF)
-
-
-func test_a_rail_gatling_fires_at_the_rail_interval() -> void:
-	var h := _harness("open_space")
-	var g := _spawn(h, MID + Vector2(0, -400))
-	g.suspend_ai()
-	var a := g.get_node("Attack") as AttackController
-	for _i in 3:
-		a.tick(CONFIG.rail_stream_interval + 0.001)
-	assert_eq(_bullets_under(h.root), 3, "one Gatling Stream round per rail_stream_interval")
 
 
 # ── The pressure window (dual) ───────────────────────────────────────────────────────────────────

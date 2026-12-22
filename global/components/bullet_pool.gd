@@ -35,11 +35,16 @@
 ##   4. Configure direction/rotation on the returned bullet — pool already
 ##      called reset() on it.
 ##
-## Container resolution:
-##   The pool expects to be a grandchild of the active container
-##   (pool → ship → container). This matches the wave-manager scene hierarchy.
+## Container resolution (Phase 15 t24, epic plan §2.25), first match wins:
+##   1. the `container` export, when set;
+##   2. the nearest ancestor in `CONTAINER_GROUP` (`WaveManager.enemy_container`, the hub's `EnemyContainer` and every
+##      `EscortContainer` are in it, so a boss escort's pool still resolves its `<boss>Escorts` node: nearest wins);
+##   3. today's `get_parent().get_parent()` (pool → ship → container), kept as the last fallback (logged under `--verbose`).
 class_name BulletPool
 extends Node
+
+## A node in this group is a place in-flight rounds live (the enemy container of a level or the hub, a boss's escort container).
+const CONTAINER_GROUP := &"projectile_container"
 
 @export var bullet_scene: PackedScene
 @export var pool_size: int = 10
@@ -47,6 +52,8 @@ extends Node
 ## on their own `expired`, instead of being freed with the owner. Default false: rounds vanish with
 ## their shooter.
 @export var persist_after_owner_death: bool = false
+## Where an active bullet lives. Empty = the nearest ancestor in `CONTAINER_GROUP`, else the pool's grandparent.
+@export var container: Node
 
 var _idle: Array[Node] = []
 ## Tracks every in-flight bullet so _exit_tree can clean them up.
@@ -61,10 +68,23 @@ var _expired_pending: Dictionary = {}
 var _warned_exhausted: bool = false
 
 func _ready() -> void:
-	# Resolve the active container: pool's parent is the ship,
-	# ship's parent is the level container (e.g. enemy_container).
-	_container = get_parent().get_parent()
+	_container = resolved_container()
 	_prewarm()
+
+## The node active bullets are reparented to: the `container` export, else the nearest ancestor in `CONTAINER_GROUP`, else
+## the grandparent (pool -> ship -> container).
+func resolved_container() -> Node:
+	if container != null and is_instance_valid(container):
+		return container
+	var node := get_parent()
+	while node != null:
+		if node.is_in_group(CONTAINER_GROUP):
+			return node
+		node = node.get_parent()
+	if OS.is_stdout_verbose():
+		print("[BulletPool] no container export or group ancestor for %s; falling back to the grandparent" % get_path())
+	var parent := get_parent()
+	return parent.get_parent() if parent != null else null
 
 func _prewarm() -> void:
 	for i: int in pool_size:

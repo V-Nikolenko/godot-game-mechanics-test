@@ -78,6 +78,29 @@ Detail and APIs: [global.md](modules/global.md).
 ## Conventions
 
 - **Engine:** Godot 4.6, Forward+ renderer. Viewport 1280×720; window override 1920×1080.
+- **Assault level time runs on physics ticks (Phase 15 t5).** `WaveManager.advance()` from `_physics_process` with delayed spawns as a
+  pending list kept across `load_section()` (`pending_count()`), `LevelDirector` durations and waits on `physics_frame` / physics delta
+  (the ENEMIES_CLEARED wait also waits for `pending_count() == 0`), `Level1Director`'s schedule on physics (skipped while paused), level
+  lasers on `LaserRay.physics_clock`; one clock rule (`x <= 1e-6`). No `_process`, `SceneTreeTimer` or `create_timer` decides anything in
+  a level. Every wave spawn gets a stable seed (`WaveManager.level_seed`, `spawn_seed()` / `member_seed()` / `stamp_seed()`), and
+  `WaveManager.spawn_position()` reads the camera pan without shake. [assault.md](modules/assault.md) → *The level clock*.
+- **Editor-callable code never instantiates an enemy scene (Phase 15 t7).** Enemy root scripts are not `@tool`, so in the editor an
+  instantiated enemy is a placeholder. Level layouts (`assault/layout/`, all `@tool`) read enemy scenes through `PackedScene.get_state()`
+  and actions through `RouteActions.describe_scene()`; a resource the editor calls a method on is `@tool` (formations, route data). A
+  level's waves are an `AssaultLayout` scene compiled by `LayoutCompiler`. [assault.md](modules/assault.md) → *Level layouts*.
+- **Every level is checked by rules, not pinned (Phase 15 t8).** `LayoutLint.check(layout)` (L1-L13: route shape, no pop-in / pop-out
+  over the camera pan box, valid cues, fire inside the frame, OWN only for allowlisted bosses and structures, ENEMIES_CLEARED
+  sections that clear in time, density under the owner-editable `LayoutBudget`, names, section time, no EMP in Assault; L9
+  `laser_crossing` and L12 are WARNINGs) returns `LintIssue`s; the gate fails on an ERROR. Level 1's ceilings live in
+  `level_1_budget.tres`. [assault.md](modules/assault.md) → *Layout lint*.
+- **Level 1 exists as a layout (Phase 15 t20a).** `assault/scenes/levels/edelia/1/level_1_layout.tscn` is level 1 drawn as an
+  `AssaultLayout` (same sections, wave times, delays and entry points; every non-boss ship on a template route; the opening laser wall
+  as a `LASER_WALL` event), lint-clean, beside the director, which still runs its builder until t20b.
+  [assault.md](modules/assault.md) → *Levels & director*.
+- **Levels have an editor clock (Phase 15 t9).** The `addons/assault_layout/` plugin's *Assault Timeline* bottom panel scrubs / plays
+  a layout's section clock, lists waves (kept in child order = trigger order, the order `WaveManager` fires them), adds waves, spawns
+  from route templates, mirrors, stops and cues as undoable scene edits, and shows the lint. All logic is `LayoutTimelineModel`
+  (`assault/layout/`, GUT-tested); the plugin holds none. [assault.md](modules/assault.md) → *The timeline dock*.
 - **Composition over inheritance:** entities are assembled from `global/components/`
   (Health, Hurtbox/Hitbox, Shield, Overheat, DamageReaction, effects). See the
   **integration recipes** in [global.md](modules/global.md) for how to wire them.
@@ -97,7 +120,7 @@ Detail and APIs: [global.md](modules/global.md).
 - **An AI-driven enemy has one writer of its motion.** When an enemy carries an `EnemyMover`
   (`global/enemy_ai/enemy_mover.gd`), that mover is the only writer of its `velocity` and `rotation`
   and the only caller of `move_and_slide()`; its `EnemyBrain` only *requests* movement, on the one
-  physics tick `BaseEnemy._physics_process` owns. Rails (`EnemyPathMover`) take over through
+  physics tick `BaseEnemy._physics_process` owns. A `RouteFollower` takes over through
   `suspend_ai()`. Recipe: [global.md](modules/global.md) → *Enemy AI*; gated by
   `tests/integration/test_enemy_mover_single_writer.gd`.
 - **Touching an enemy is governed by an explicit contact profile, not a hard-coded hitbox.**
@@ -125,15 +148,12 @@ Detail and APIs: [global.md](modules/global.md).
   6 ticks (`EnemyBrain.idle_tier_skip()`, asked by `BaseEnemy._physics_process`), its mover repeating the last request and still
   stepping in between; never in Assault. Recipes:
   [global.md](modules/global.md) → *SquadController*, *AnchorIdle*.
-- **A shooter taken off its brain by a rail keeps firing its legacy weapon (Ph3).** `FighterBrain` and
-  `GatlingInterceptorBrain` implement `on_suspended()` to leave their squad, switch their `StateLight` off, hand their
-  `AttackController` back to self-timed fire and install a legacy-equivalent pattern **built from flat `rail_*` config
-  fields** — so a fighter or Gatling put on a rail stays armed while level 1 itself no longer uses
-  rails for these two. `aim_mode` / `shoot_forward()` / `shoot_at_player()` are rail-only inputs. Ph15 applies the same
-  rule to every other shooter it migrates. Recipe: [global.md](modules/global.md) → *Enemy AI*.
-  Ph4 extended the rule to the Sniper (`SniperTelegraph`'s own rail cycle at the legacy timings, never writing
-  rotation), the Bomber (a root `_process` clock dropping gravity bombs straight down) and the Ram Corvette (its ARMOR
-  contact stays armed).
+- **A route ship's brain is suspended and it acts only through cues (Ph15).** A `RouteFollower` suspends the brain
+  (`suspend_ai()`, `on_suspended()`), and the ship fires, dashes or drops ordnance only when a `RouteCue` runs one of its
+  family's `RouteActions` (`<root script>_route_actions.gd`); it draws no random numbers. The rail fallbacks (a
+  self-timed legacy weapon built from `rail_*` config fields, `SniperTelegraph`'s rail cycle, the Bomber's `_process`
+  clock) were deleted in Phase 15 t11-t14, and the rails themselves (`EnemyPathMover`, `.move()`) in t23. The Ram
+  Corvette keeps its ARMOR contact armed. Recipe: [global.md](modules/global.md) → *Enemy AI*.
 - **Armour is a deflection rule on a full-size hurtbox, built from breakable parts (Ph4).** An armoured enemy keeps one
   full-size `HurtBox` and answers `is_armored()` / `deflects_hit(hit_box)`; the breakable parts are `ArmorPlate`s
   (`global/components/armor_plate.gd`) under a group node (`Plates`), never direct children of the enemy root, so the
@@ -235,9 +255,7 @@ Detail and APIs: [global.md](modules/global.md).
   calls `brain.tick(delta)` then `mover.step(delta)`, once per physics frame; a brain's clocks are
   accumulated `delta` values and its randomness comes only from its own seeded `rng`
   (`RandomNumberGenerator`), never the global RNG — `StateMachine` ticks in `_process` instead, and
-  GUT's `simulate()` never fires a `Timer`. (The separate `"AIStateMachine"` name-lookup suspension
-  `EnemyPathMover` still performs unconditionally existed for the old Light Assault Ship; since Ph3 it has no
-  subject, is pinned on a test fixture, and is left for Ph15.)
+  GUT's `simulate()` never fires a `Timer`. (The old `"AIStateMachine"` name-lookup suspension went with the path mover in Phase 15 t23.)
 - **The mode (Assault vs. Open Space) is declared by the world, found by duck type.**
   `ArenaCamera` joins group `&"assault_arena"`; `EnemyWorld` (`global/enemy_ai/enemy_world.gd`) is
   the *only* code that looks that group up, and does so via `has_method` rather than importing the
@@ -365,8 +383,8 @@ Detail and APIs: [global.md](modules/global.md).
   and the Phase 4 specialist gates (below)
   — plus the boss family (`test_boss_death_sequence.gd`, `test_fortress_incoming_damage_paths.gd`, the fortress suites) and `tests/integration/test_enemy_mover_single_writer.gd`
   (the AI single-writer rule above).
-  The Phase 4 specialist gates: `test_level1_specialist_spawns.gd` (pins all 50 level-1 sniper / ram / bomber rows and
-  caps the count at 2.5x frozen legacy peaks), `test_engagement_deadline.gd` (the sniper and ram deadline rows, plus a
+  The Phase 4 specialist gates: `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)* (pins all 50 level-1 sniper / ram / bomber rows and
+  caps the count at 2.5x frozen legacy peaks), `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (the sniper and ram deadline rows, plus a
   Bomber-in-an-`ENEMIES_CLEARED`-section boundary), `test_level1_specialist_exit.gd` (a real `WaveManager` replay of
   Cloud Descent) and, in `test_sniper.gd` / `test_ram_corvette.gd` / `test_bomber.gd`, an **attack-in-budget row** per
   specialist: from every level-1 spawn class it reaches its attack state before its Assault budget expires. The
@@ -450,7 +468,7 @@ Detail and APIs: [global.md](modules/global.md).
      spray, and builds unsafe regions gradually (one line per ~10-14 s in Open Space, one per Assault life). Its mines live in the enemy
      container through `BulletPool.persist_after_owner_death`, and in Open Space they never fizzle, so an area the player leaves and
      returns to is still dangerous. **Nothing that drops persistent mines goes in an `ENEMIES_CLEARED` section** (guard rows in
-     `test_engagement_deadline.gd`). In LAY the layer skips the avoidance stage (it drives `mover.boost()`); entering DISENGAGE calls
+     `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). In LAY the layer skips the avoidance stage (it drives `mover.boost()`); entering DISENGAGE calls
      `mover.release_constraint()` so the Assault corridor never holds an exit in.
   Details: [assault.md](modules/assault.md) → *Mines and the Mine Layer*, [global.md](modules/global.md) → *Boost disruption* / *EMP*,
   `assault/scenes/enemies/mine_layer/ENEMY.md`, `assault/scenes/hazards/minefield/HAZARD.md`.
@@ -461,7 +479,9 @@ Detail and APIs: [global.md](modules/global.md).
      is its only clock** — no `Timer`, `create_timer` or `_process` (`self_tick` exists for scene-placed props only). Emitter beams
      point along the node's **local +X**; the owner rotates the beam's parent, never the beam. `LaserRay` is
      not part of the family (the Space Fortress's spokes are `EnemyBeam`s). The old `LaserRay` has one opt-in, `registers_hazard` (Ph8 t17; level 1's columns and
-     `LaserWallWave` set it): a `&"laser_wall"` segment from `start()` to the end of active, so enemies steer round a column it kills them in.
+     `LaserWallWave` set it): a `&"laser_wall"` segment from `start()` to the end of active, so enemies steer round a column. Since Phase 15 t5
+     those level lasers also set `physics_clock` (every phase on the ray's physics tick; `LaserRay.lethal_window()`) and `hit_mask_override` 128:
+     **level lasers hit only the player** (owner choice 10).
   2. **Tuning lives in the beam scenes** (`beam.tscn`, `sweep_beam.tscn`, `lance.tscn`, `twin_beam.tscn`; the Pulse Ring below),
      read through `EnemyBeamScenes.export_of()` — the Ph5/Ph7 rule, so a beam is identical whoever fires it and gates never type
      a number.
@@ -503,7 +523,7 @@ Detail and APIs: [global.md](modules/global.md).
   13. **Phase 8 placement rules, in one place (t20).** (a) Static enemies (turret, heavy emplacement, shield generator, power source, fence post) set `counts_as_escape = false` in their
      `.tres`, so drifting off the bottom never breaks the combo; drones and the tender keep the default `true`. (b) A wave-spawned `TurretGroup` / `LaserFence` is world-anchored in x
      (`640 + 2 · design_x`, not camera-relative); a later placement author must not expect camera-relative x. (c) **No turret group, laser fence, twin pair or Laser Tender goes in an
-     `ENEMIES_CLEARED` section** (persistent fire, persistent rockets, a pair that outlives being killed); guard rows in `test_engagement_deadline.gd`. (d) A static thing placed in
+     `ENEMIES_CLEARED` section** (persistent fire, persistent rockets, a pair that outlives being killed); guard rows in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*. (d) A static thing placed in
      deep_space must clear the level-start `LaserWallWave` as well as `Level1Director.laser_column_schedule()`. (e) Energy weapons hurt everything on the line except their owner set
      (item 4 above); a kill scores like any kill.
 - **Electronic warfare (enemy rework phase 9, built from t1):**
@@ -531,7 +551,7 @@ Detail and APIs: [global.md](modules/global.md).
   3. **EMP disrupts systems, never the hull, and is routed by `answers_emp()` (t5).** `EmpPulse.emit(tree, at, radius, seconds, source,
      targets := TARGET_PLAYER) -> int` (`TARGET_PLAYER` 1, `TARGET_ENEMIES` 2, `TARGET_SEEKERS` 4, `TARGET_ALL` 7; one centre-distance `<=` rule; returns ships
      reached, seekers never counted). **Player:** `apply_emp()` = `apply_boost_disruption(1.0, s)` + `apply_ability_lock(s, source)` (the lock ends on tick
-     `round(s · 60)`, no stabilisation). **Enemies:** `BaseEnemy.answers_emp()` (default `is_ai_driven()`) is the one routing question every EMP source asks; an
+     `round(s · 60)`, no stabilisation). **Enemies:** `BaseEnemy.answers_emp()` (default `is_ai_driven()`, or `is_route_driven()` since Phase 15 t3) is the one routing question every EMP source asks; an
      answering enemy's `apply_emp(seconds, source)` (longest wins) calls `mover.halt()` then `EnemyBrain.on_emp_started()` once, shows a code-built blue-white
      `EmpStatic` (`global/components/emp_static.gd`), and for the window `_physics_process` skips `brain.tick()` (no fire, no decision, the Assault budget frozen)
      while the mover still steps; hurtbox, body and health are untouched, so **an EMP'd enemy can be shot**. The clock (`<= 1e-6` rule) runs ahead of the no-brain
@@ -544,7 +564,7 @@ Detail and APIs: [global.md](modules/global.md).
   **The EMP zone (t11)** is a placed `EmpZone` (`assault/scenes/hazards/emp_zone/`, a `Node2D` composing a cycled `HazardField`) that makes one `EmpPulse.emit(..., TARGET_ALL)` per cycle; see [assault.md](modules/assault.md) → *EMP Zone*.
   **The Jamming Structure (t7)** is three static towers (`assault/scenes/enemies/jamming_structure/`, `sector_jammer/`, `pulsed_jammer/`; one `JammingStructure` script) whose child `HazardField` (kind `&"jammer"`, `avoid_weight` 0) is the lock's field; its EMP answer is `HazardField.suppress(seconds)` (field quiet, tower shootable), enemy seekers fly straight inside a lit field and the Missile Corvette fires Dumb at a player in one; see [assault.md](modules/assault.md) → *Jamming Structure*.
   **The Hacker Frigate (t8)** (`assault/scenes/enemies/hacker_frigate/`) holds medium-long range on a lopsided arc (0.18 / 0.30 rad/s), slides out of the player's nose and route cones toward the nearer edge, breaks off with committed boosts when rushed (Open Space) or a view-clamped request (Assault), stays inside `view_rect().grow(-60)` for a 9 s Assault budget and idles round an anchor in the hub. **Its Hijack Pulse (t9):** a TELEGRAPH any damage cancels, then a PULSE in which `HijackPulse` control darts (`assault/scenes/projectiles/hijack_pulse/`, no collision areas, pooled with no `persist_after_owner_death`) fly from its hull centre to up to 3 eligible player homing rockets within 650 px and in sight (Ph6 LOS: enemy bodies never block) and hand them to the player through the t4 retarget contract; the player must be within `pulse_trigger_range` 870 and in sight; one pulse per Assault life; the Disruptor hook (`pulse_lock_seconds`, 0 on the base ship) locks abilities at PULSE end through `HackerFrigate.lock_player_abilities()`. Measured: a salvo a still player fires at it is claimed heading away and never blasts that player. Its measured exit is built only in `tests/helpers/ph9_exit_keys.gd`; see [assault.md](modules/assault.md) → *Hacker Frigate*.
-  **Level 1 (t14)** places one Hacker (planet_approach 42.0 s) and, after it has gone, one local jammer (62.0 s, world x 480), pinned as `EXPECTED_PH9` in the frozen 2.5× gate of `test_level1_specialist_spawns.gd` (lives never overlap, both end before the 98.0 s peak, the jammer clears every lit column), replayed in `test_level1_ph9_attacks.gd`; `test_engagement_deadline.gd` keeps every EMP source and the sector jammer out of Assault levels (a source scan).
+  **Level 1 (t14)** places one Hacker (planet_approach 42.0 s) and, after it has gone, one local jammer (62.0 s, world x 480), pinned as `EXPECTED_PH9` in the frozen 2.5× gate of `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)* (lives never overlap, both end before the 98.0 s peak, the jammer clears every lit column), replayed in `test_level1_ph9_attacks.gd`; `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* keeps every EMP source and the sector jammer out of Assault levels (a source scan).
   Details: [global.md](modules/global.md) → *Ability lock*, *Seeking ordnance* and *EMP hook*.
 - **Git:** **never commit — the user handles all git.** Work on `main` unless asked.
 

@@ -153,7 +153,7 @@ the brain's matching exports.
 | `overshoot_px` / `max_dash_seconds` | 120 px / 0.9 s | Dash length past the locked point, capped |
 | `overshoot_speed` / `overshoot_turn_rate` / `overshoot_max_seconds` | 200 / 3.0 / 1.2 s | The curve; pinned `rate × speed ≤ acceleration` and ≥ 60° after shedding the dash speed |
 | `pulse_damage` / `pulse_speed` | 10 / 250 | The post-miss pulse |
-| `engage_seconds` / `exit_speed` | 9.0 s / 320 px/s | Assault exit. Razors spawn only in DURATION sections; `test_engagement_deadline.gd` fails if one is added to an ENEMIES_CLEARED one |
+| `engage_seconds` / `exit_speed` | 9.0 s / 320 px/s | Assault exit. Razors spawn only in DURATION sections; `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* fails if one is added to an ENEMIES_CLEARED one |
 | `side_lane_min_deg` / `side_lane_max_deg` | 30 / 75 | Assault side lane |
 | `idle_radius` / `idle_radius_jitter` | 160 / 40 px | Open Space patrol ring radius, redrawn ± jitter every leg |
 | `idle_speed` / `idle_speed_jitter` | 0.5 / 0.2 rad/s | Open Space patrol ring angular speed, redrawn ± jitter every leg |
@@ -194,3 +194,12 @@ with the player's velocity (>= `TURN_BACK_MIN_SPEED` 60 px/s) against `comms.boo
 point lies within `REAR_SECTOR_DEG` 60 of the player's rear (-velocity), and otherwise waits like the Assault lane wait until the window ends, then today's rule
 (`_waits_for_rear_sector()`). It reads channel state, never the inbox, and velocity, never the player's facing (the ship's facing follows the mouse). A WINDUP or
 DASH in progress is never changed. With `comms == null` the brain is bit-identical.
+
+## Route dash and pulse (Phase 15 t12)
+
+A route Razor Drone acts through `RazorDroneRouteActions`: `dash` (the shared `RouteDash` with `windup_seconds`, `dash_speed`, `max_dash_seconds` and `dash_prediction_time` as the lead) and `pulse(count 3, spread 12 deg)`, a fixed fan from its `BulletPool` at the player (`pulse_damage`, `pulse_speed`), released only while the hull is inside the shake-free view. A dash fires its pulse right after the flight ends (`pulse_count` param, 0 = none; an EMP-cut dash fires none). The dash locks its direction at the telegraph's end and flies it out; see the Swarm Drone's section and `route_dash.gd`. Gate `tests/integration/test_route_actions_dash.gd`.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **dash, pulse**. `RazorDroneRouteActions`; `dash` is `RouteDash`.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

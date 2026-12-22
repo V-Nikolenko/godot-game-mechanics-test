@@ -14,7 +14,7 @@
 ## `_ready()` copies the config onto every node that uses it (the `.tres` wins over the scene), folds the dish, hands the brain the `Health`
 ## to watch (damage cancels a TELEGRAPH) and joins group `enemies`.
 ##
-## Spawn with b.hacker_frigate().at(x, y). Never in an ENEMIES_CLEARED section (test_engagement_deadline.gd).
+## Spawn with b.hacker_frigate().at(x, y). Never in an ENEMIES_CLEARED section as an AI spawn (since Phase 15 t20b a level's ships are route spawns: lint L8 decides).
 class_name HackerFrigate
 extends BaseEnemy
 

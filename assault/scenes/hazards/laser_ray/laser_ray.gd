@@ -67,6 +67,14 @@ extends Node2D
 ## they kill AI enemies (docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECISIONS.md, "Phase 8, built in t17").
 @export var registers_hazard: bool = false
 
+## Opt-in (default false: the race keeps its timers, bit-identical). When true **every phase** is counted on this ray's own
+## physics tick (`x -= delta`, over at `x <= 1e-6`; Phase 15 t5, epic plan §2.6): the warning, INIT and INCREASE (lengths
+## read from the `SpriteFrames`; the animations still play for the look but no longer end a phase), the active span, DISSOLVE
+## and the loop's OFF; the 0.1 s re-hit timer runs on physics too. A ray started on a tick counts from the next one, so the
+## same level lights and kills on the same tick at any frame rate. Level 1's columns and its `LaserWallWave` set it.
+## `lethal_window()` is the span this clock produces.
+@export var physics_clock: bool = false
+
 ## ── Constants ────────────────────────────────────────────────────────────────
 
 ## Size of one tile in pixels (square sprite-sheet cell).
@@ -86,6 +94,12 @@ const _HIT_MASK: int = 128 | 256 | 512
 
 ## Extra radius (px) around the lit strip's half width that a registered hazard keeps clear (plan §2.4's laser-wall footprint).
 const _HAZARD_PAD: float = 24.0
+
+## A clock edge is reached when what is left is at most this (the project rule).
+const _CLOCK_EPSILON: float = 1e-6
+
+## The scene `lethal_window()` reads its lengths from (never instantiated there).
+const _SCENE_PATH := "res://assault/scenes/hazards/laser_ray/laser_ray.tscn"
 
 ## Animations that must play once and emit animation_finished (NOT loop).
 const _ONESHOT_ANIMS: Array[StringName] = [
@@ -115,6 +129,17 @@ var _continuous_timer: Timer = null
 var _hazard: HazardInfo = null
 var _hazard_registered: bool = false
 
+## `physics_clock` only: what is left of the current phase (s), the INIT / INCREASE / DISSOLVE lengths read from this ray's
+## SpriteFrames in `_ready()`, and the physics frame `start()` ran in (that tick is not counted).
+var _phase_left: float = 0.0
+var _init_seconds: float = 0.0
+var _increase_seconds: float = 0.0
+var _dissolve_seconds: float = 0.0
+var _started_frame: int = -1
+
+## `lethal_window()`'s lengths, read once from the scene: { "init", "increase", "dissolve" } (s).
+static var _scene_lengths: Dictionary = {}
+
 ## ── Lifecycle ────────────────────────────────────────────────────────────────
 
 func _ready() -> void:
@@ -131,6 +156,13 @@ func _ready() -> void:
 	_continuous_timer = Timer.new()
 	_continuous_timer.wait_time = 0.1
 	_continuous_timer.one_shot  = false
+	if physics_clock:
+		_continuous_timer.process_callback = Timer.TIMER_PROCESS_PHYSICS
+		var lengths := _lengths_of(_template.sprite_frames)
+		_init_seconds = lengths["init"]
+		_increase_seconds = lengths["increase"]
+		_dissolve_seconds = lengths["dissolve"]
+	set_physics_process(physics_clock)
 	_continuous_timer.timeout.connect(_on_continuous_tick)
 	add_child(_continuous_timer)
 
@@ -183,6 +215,11 @@ func start() -> void:
 	_phase = _Phase.INIT
 	_sync_hazard(true)
 	_play_all(&"laser_init")
+	if physics_clock:
+		## The warning line holds warn_duration; with none it holds INIT's own length (INIT plays inside the warning).
+		_phase_left = warn_duration if warn_duration > 0.0 else _init_seconds
+		_started_frame = Engine.get_physics_frames()
+		return
 	## Hold the warning line for warn_duration, then charge up. With warn_duration
 	## <= 0 we advance the moment the init frame finishes (see _on_animation_finished).
 	if warn_duration > 0.0:
@@ -192,6 +229,93 @@ func start() -> void:
 func dissolve() -> void:
 	if _phase == _Phase.IDLE:
 		_begin_dissolve()
+		if physics_clock:
+			_phase_left = _dissolve_seconds
+
+
+## `physics_clock` only: counts the current phase down and steps through every edge it used up this tick (a remainder
+## carries, so each edge lands on the first tick at which the summed delta reaches it).
+func _physics_process(delta: float) -> void:
+	if not physics_clock or _started_frame < 0 or _phase == _Phase.DONE:
+		return
+	if Engine.get_physics_frames() == _started_frame:
+		return
+	if _phase == _Phase.IDLE and active_duration <= 0.0:
+		return
+	_phase_left -= delta
+	var steps := 0
+	## At most one full cycle per tick: a looping ray whose every span is 0 must not spin forever.
+	while _phase_left <= _CLOCK_EPSILON and steps < 6:
+		steps += 1
+		match _phase:
+			_Phase.INIT:
+				_begin_increase()
+				_phase_left += _increase_seconds
+			_Phase.INCREASE:
+				_enter_idle()
+				if active_duration <= 0.0:
+					return
+				_phase_left += active_duration
+			_Phase.IDLE:
+				_begin_dissolve()
+				_phase_left += _dissolve_seconds
+			_Phase.DISSOLVE:
+				if not loop:
+					_phase = _Phase.DONE
+					queue_free()
+					return
+				_phase = _Phase.OFF
+				_phase_left += off_duration
+			_Phase.OFF:
+				var left := _phase_left
+				start()
+				_phase_left += left
+			_:
+				return
+
+
+## (start, end) of the lethal span, in seconds from `start()`, of a `physics_clock` ray with this warning and active span:
+## (w + increase, w + increase + active), w = warn when warn > 0, else INIT's length (INIT plays inside the warning). The
+## lengths are read once from `laser_ray.tscn`'s SpriteFrames through `PackedScene.get_state()`, never by instantiating it.
+static func lethal_window(warn: float, active: float) -> Vector2:
+	var lengths := scene_lengths()
+	var w: float = warn if warn > 0.0 else float(lengths["init"])
+	var lit: float = w + float(lengths["increase"])
+	return Vector2(lit, lit + active)
+
+
+## The INIT / INCREASE / DISSOLVE lengths (s) of `laser_ray.tscn`'s beam: { "init", "increase", "dissolve" }.
+static func scene_lengths() -> Dictionary:
+	if not _scene_lengths.is_empty():
+		return _scene_lengths
+	var frames: SpriteFrames = null
+	var packed := load(_SCENE_PATH) as PackedScene
+	var state := packed.get_state() if packed != null else null
+	if state != null:
+		for n in state.get_node_count():
+			if state.get_node_name(n) != &"BeamSprite":
+				continue
+			for p in state.get_node_property_count(n):
+				if state.get_node_property_name(n, p) == &"sprite_frames":
+					frames = state.get_node_property_value(n, p) as SpriteFrames
+	_scene_lengths = _lengths_of(frames)
+	return _scene_lengths
+
+
+## Σ frame durations ÷ animation speed for each one-shot animation the clock counts (0 for a missing one).
+static func _lengths_of(frames: SpriteFrames) -> Dictionary:
+	var out := {"init": 0.0, "increase": 0.0, "dissolve": 0.0}
+	if frames == null:
+		return out
+	for pair in [["init", &"laser_init"], ["increase", &"laser_increase"], ["dissolve", &"laser_dissolve"]]:
+		var anim: StringName = pair[1]
+		if not frames.has_animation(anim) or frames.get_animation_speed(anim) <= 0.0:
+			continue
+		var total := 0.0
+		for i in frames.get_frame_count(anim):
+			total += frames.get_frame_duration(anim, i)
+		out[pair[0]] = total / frames.get_animation_speed(anim)
+	return out
 
 ## Play the same animation on every segment so the whole beam stays in sync.
 func _play_all(anim: StringName) -> void:
@@ -201,6 +325,13 @@ func _play_all(anim: StringName) -> void:
 ## ── Animation state machine ──────────────────────────────────────────────────
 
 func _on_animation_finished() -> void:
+	if physics_clock:
+		## The clock owns every phase; an animation end only ends the damage flash.
+		if _segments[0].animation == &"laser_damage":
+			_damage_flashing = false
+			if _phase == _Phase.IDLE:
+				_play_all(&"laser_idle")
+		return
 	match _segments[0].animation:
 		&"laser_init":
 			## With a warning telegraph, a timer (started in start()) drives the
@@ -209,18 +340,7 @@ func _on_animation_finished() -> void:
 				_begin_increase()
 
 		&"laser_increase":
-			_phase = _Phase.IDLE
-			## laser_idle is looping — animation_finished will NOT fire again until
-			## we interrupt it ourselves with laser_damage or laser_dissolve.
-			_play_all(&"laser_idle")
-			## Race hazards are killed centrally by HazardSystem (shield-bypassing); leave the
-			## built-in HurtBox HitZone off so it doesn't also fire the assault damage path.
-			_hit_zone.monitoring  = not race_hazard
-			_hit_zone.monitorable = not race_hazard
-			## When monitoring turns on, Godot immediately emits area_entered for any
-			## HurtBox already overlapping the zone — no separate startup check needed.
-			## The continuous timer handles re-hits for shielded / invincible targets.
-			_continuous_timer.start()
+			_enter_idle()
 			if active_duration > 0.0:
 				get_tree().create_timer(active_duration).timeout.connect(_begin_dissolve)
 
@@ -238,6 +358,21 @@ func _on_animation_finished() -> void:
 			else:
 				_phase = _Phase.DONE
 				queue_free()
+
+## INCREASE is over: the beam is lit and lethal (both clocks).
+func _enter_idle() -> void:
+	_phase = _Phase.IDLE
+	## laser_idle is looping — animation_finished will NOT fire again until
+	## we interrupt it ourselves with laser_damage or laser_dissolve.
+	_play_all(&"laser_idle")
+	## Race hazards are killed centrally by HazardSystem (shield-bypassing); leave the
+	## built-in HurtBox HitZone off so it doesn't also fire the assault damage path.
+	_hit_zone.monitoring  = not race_hazard
+	_hit_zone.monitorable = not race_hazard
+	## When monitoring turns on, Godot immediately emits area_entered for any
+	## HurtBox already overlapping the zone — no separate startup check needed.
+	## The continuous timer handles re-hits for shielded / invincible targets.
+	_continuous_timer.start()
 
 func _begin_increase() -> void:
 	if _phase != _Phase.INIT:

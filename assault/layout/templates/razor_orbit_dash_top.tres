@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="EnemyRoute" format=3]
+
+[ext_resource type="Script" path="res://assault/scenes/systems/routes/route_cue.gd" id="1_sygva"]
+[ext_resource type="Script" path="res://assault/scenes/systems/routes/enemy_route.gd" id="2_q02pw"]
+[ext_resource type="Script" path="res://assault/scenes/systems/routes/route_stop.gd" id="3_1kyft"]
+
+[sub_resource type="Resource" id="Resource_bw6dy"]
+script = ExtResource("1_sygva")
+stop = 0
+action = &"pulse"
+
+[sub_resource type="Resource" id="Resource_lkv6g"]
+script = ExtResource("1_sygva")
+stop = 0
+offset = 0.4
+action = &"dash"
+
+[sub_resource type="Curve2D" id="Curve2D_uhte1"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 400, -440, 0, -140, 0, 140, 300, 200, -150, 0, 150, 0, 640, 100, 0, 140, 0, -140, 980, 200, 0, 0, 0, 0, 1500, -300)
+}
+point_count = 5
+
+[sub_resource type="Resource" id="Resource_7ti47"]
+script = ExtResource("3_1kyft")
+point = 3
+hold = 2.0
+
+[resource]
+script = ExtResource("2_q02pw")
+curve = SubResource("Curve2D_uhte1")
+speed = 260.0
+stops = Array[ExtResource("3_1kyft")]([SubResource("Resource_7ti47")])
+cues = Array[ExtResource("1_sygva")]([SubResource("Resource_bw6dy"), SubResource("Resource_lkv6g")])
+entry_edge = 0
+slide_range = Vector2(-220, 270)

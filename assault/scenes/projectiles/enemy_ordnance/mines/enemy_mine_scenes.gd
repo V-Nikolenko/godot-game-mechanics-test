@@ -71,6 +71,36 @@ static func export_of(variant: EnemyMine.Variant, property: StringName, fallback
 	return fallback
 
 
+## The longest a mine of [param variant] can live after its drop, when its dropper sets its life to [param life] and (when
+## [param warning] >= 0) its warning blink to [param warning] (Phase 15 t14, a route action's `ordnance_tail`):
+## `min(life + max(fizzle_time, warning + D), backstop)`. A mine left alone fizzles at `life` and fades for `fizzle_time`; one
+## set off just before `life` warns, and while warning any CHAIN mine (any ship's) may chain it, after which it goes off `D`
+## later, `D` being the largest `chain_delay` any mine scene authors (`max_chain_delay()`); a fizzling mine ignores chains.
+## Whatever happens, the variant scene's `ProjectileLifetime` backstop ends it. `life <= 0` (never fizzles) is INF. Read
+## through `export_of()` (never instantiates), script defaults as the fallback.
+static func tail_of(variant: EnemyMine.Variant, life: float, warning := -1.0) -> float:
+	if life <= 0.0:
+		return INF
+	var script := EnemyMine as Script
+	var w := warning if warning >= 0.0 \
+			else float(export_of(variant, &"warning_time", script.get_property_default_value(&"warning_time")))
+	var fizzle := float(export_of(variant, &"fizzle_time", script.get_property_default_value(&"fizzle_time")))
+	var tail := life + maxf(fizzle, w + max_chain_delay())
+	var backstop := float(export_of(variant, &"max_time", 0.0, ^"ProjectileLifetime"))
+	return minf(tail, backstop) if backstop > 0.0 else tail
+
+
+## The largest `chain_delay` any built mine scene authors (the script default where a scene leaves it unset): how long a
+## chained mine of any variant can wait before it goes off.
+static func max_chain_delay() -> float:
+	var script := EnemyMine as Script
+	var d := 0.0
+	for v: int in EnemyMine.Variant.values():
+		if scene_for(v) != null:
+			d = maxf(d, float(export_of(v, &"chain_delay", script.get_property_default_value(&"chain_delay"))))
+	return d
+
+
 static func _weight(cfg, variant: int) -> float:
 	var key := "w_" + String(EnemyMine.Variant.keys()[variant]).to_lower()
 	if not (key in cfg):

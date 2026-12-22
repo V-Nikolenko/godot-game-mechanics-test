@@ -243,9 +243,9 @@ func enter_phase(p: Phase) -> void:
 	phase_changed.emit(p)
 
 
-## `BaseEnemy.suspend_ai()`: a rail took the layer over. The root's rail clock does the laying.
+## `BaseEnemy.suspend_ai()`: a route took the layer over. It lays only on a `lay` cue (`MineLayerRouteActions`).
 func on_suspended() -> void:
-	anchor_idle = null  # a rail owns the motion: no idle
+	anchor_idle = null  # a route owns the motion: no idle
 	_set_light(StateLight.State.OFF)
 
 

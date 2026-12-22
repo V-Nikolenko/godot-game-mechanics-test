@@ -49,6 +49,8 @@ var contact_profile: ContactProfile
 var _brain: EnemyBrain
 var _mover: EnemyMover
 var _ai_suspended: bool = false
+## Set by a `RouteFollower` (Phase 15 t3): this ship flies an authored route; the follower is its only motion writer.
+var _route_driven: bool = false
 
 ## The EMP window (Phase 9 §2.6): seconds left of the longest EMP, counted down with the `<= EMP_CLOCK_EPSILON` rule in
 ## `_physics_process`, and the blue-white overlay shown exactly while it runs (built on the first EMP).
@@ -131,7 +133,7 @@ func _physics_process(delta: float) -> void:
 	if _ai_suspended:
 		return
 	if _emp_left > 0.0:
-		_step_emp(delta)
+		step_emp(delta)
 		if _emp_left > 0.0:
 			if _brain != null and _mover != null:
 				_mover.step(delta)
@@ -178,17 +180,29 @@ func is_ai_suspended() -> bool:
 	return _ai_suspended
 
 
+## A `RouteFollower` drives this ship (Phase 15 t3). Duck-typed: the follower calls it on any actor that has it.
+func set_route_driven(on: bool) -> void:
+	_route_driven = on
+
+
+func is_route_driven() -> bool:
+	return _route_driven
+
+
 ## The routing question every EMP source asks (`EmpPulse` `TARGET_ENEMIES`, the player's EMP Blast): does an EMP do
-## anything to this enemy? Default: `is_ai_driven()` (a brain and a mover, not on a rail). A subclass with its own
-## tangible EMP answer (a jammer) overrides it; every other structure, legacy enemy and railed ship answers false.
+## anything to this enemy? Default: `is_ai_driven() or is_route_driven()` (a brain and a mover, not on a rail; or a ship on an
+## authored route, Phase 15 t3, whose `RouteFollower` holds the route and counts the window). A subclass with its own tangible EMP
+## answer (a jammer) overrides it; every other structure, legacy enemy and railed ship answers false.
 func answers_emp() -> bool:
-	return is_ai_driven()
+	return is_ai_driven() or is_route_driven()
 
 
 ## An EMP hit (Phase 9 §2.6): nothing unless `answers_emp()`. The longest window wins. On a start the mover halts (a
 ## committed dash or charge ends; the ship stops dead), the brain hears `on_emp_started()` once and the `EmpStatic`
 ## overlay shows; for the window the brain is not ticked (no fire, no decision, the Assault budget frozen). The hurtbox,
-## body and health are never touched: an EMP'd enemy can be shot.
+## body and health are never touched: an EMP'd enemy can be shot. A suspended brain (a route-driven ship, Phase 15 t3) is never
+## told and its halted mover is left alone; the overlay and the window are set as for any other ship. **Every override of this
+## method keeps that guard** (`Carrier.apply_emp()`).
 func apply_emp(seconds: float, _source: Node) -> void:
 	if seconds <= 0.0 or not answers_emp():
 		return
@@ -197,6 +211,8 @@ func apply_emp(seconds: float, _source: Node) -> void:
 	if not starting:
 		return
 	_show_emp_static(true)
+	if _ai_suspended:
+		return
 	if _mover != null:
 		_mover.halt()
 	if _brain != null:
@@ -214,8 +230,9 @@ func emp_seconds_left() -> float:
 	return _emp_left
 
 
-## One tick of the EMP window (`x -= delta`, over at `x <= EMP_CLOCK_EPSILON`, the Phase 9 clock rule).
-func _step_emp(delta: float) -> void:
+## One tick of the EMP window (`x -= delta`, over at `x <= EMP_CLOCK_EPSILON`, the Phase 9 clock rule). Public since Phase 15
+## t3: a route-driven ship's own `_physics_process` is off, so its `RouteFollower` counts the window on its tick.
+func step_emp(delta: float) -> void:
 	_emp_left -= delta
 	if _emp_left <= EMP_CLOCK_EPSILON:
 		_clear_emp()

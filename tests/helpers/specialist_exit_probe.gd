@@ -11,8 +11,9 @@
 ## so the heading is the velocity's): a start from rest is slowest for the sniper and the bomber (t21 review N3).
 ##
 ## No real-time physics: the ship's `_physics_process(DT)` is called by hand and its position integrated from its
-## velocity (the Ph3 shape), so 404 runs cost well under a second per kind. Used by
-## `test_level1_specialist_spawns.gd` (t21) and `test_engagement_deadline.gd` (t22).
+## velocity (the Ph3 shape), so 404 runs cost well under a second per kind. Used by the brain-level Assault rows
+## (`ph8_exit_keys.gd`, `ph9_exit_keys.gd`, `ph10_exit_keys.gd`); its level-1 callers (`test_level1_specialist_spawns.gd`,
+## `test_engagement_deadline.gd`) were retired in Phase 15 t20b.
 ##
 ## Two start sets. `starts()` (above, the default) covers the 1280 x 720 VIEW; t21's count gates use it. A ship that
 ## fights in the corridor can begin its DISENGAGE anywhere in `AssaultCorridorConstraint`'s 1480 x 1480 rect, and for

@@ -110,10 +110,21 @@ callback, where a caller must `call_deferred` it. Null with fewer than two point
 
 ---
 
+## On an Assault route (Phase 15 t16)
+
+`laser_tender_route_actions.gd`: `launch_pair(route_a, route_b, beam_on 1.0, beam_off 4.0)` (defaults *judgement*). `route_a` / `route_b` name two
+`RouteLaunchPath` children of the tender's spawn (points relative to the launch point). Drone A (`CradleL`) flies `route_a`, B (`CradleR`)
+`route_b`, each from its cradle's world position at launch (`RouteFollower.origin_override`), through `LaserTender.launch_route_pair(followers,
+seeds)` (the `launch_pair()` seam: the followers are added before the drones enter the tree, so both are route-driven before the bind; seeds
+`WaveManager.member_seed(tender seed, 0 / 1)`, none for seed 0; the tender is the rig's controller, so the beam never hurts it; no LAUNCHED phase).
+A flies a private copy of `route_a` with `beam_on` / `beam_off` cues at those seconds after launch (negative = no cue). Refused for a missing route,
+the tender out of view or EMP'd, or empty cradles (one launch: nothing rearms on a route). Lint L8's tail is the longer launch route's total
+(`cue_tail()`, without the drones' exit overrun). Gate `tests/integration/test_route_actions_twin.gd`.
+
 ## Spawning
 
 - `b.laser_tender().at(x, y)` (`WaveBuilder.LASER_TENDER`), camera-relative like every ship spawn. See [`docs/enemy-roster.md`](../../../../docs/enemy-roster.md).
-- **Never in an `ENEMIES_CLEARED` section** (`test_engagement_deadline.gd`). In the hub it is patrol draw 16 (`laser_tender_ring_radius` 2600, `laser_tender_anchor_bearing_deg` 112.5, anchor about (-995, 2402); `test_sector_hub_patrol.gd`). **Level 1 (t19):** one line, `b.laser_tender().at(-300, -200)` in Planet Approach's 2.0 s wave (a DURATION section, beside the opening drone screen; no rail). It launches its pair once and leaves; the replay `test_level1_ph8_attacks.gd` shows LAUNCH with 7.0 s of its budget left and the launched pair reaching ADVANCE with 7.6 s of the drones' budget left. Its life (`engage_seconds` + `launch_telegraph` + slack + the measured 3.82 s exit = 14.45 s) and its two drones' (up to 27.2 s after the tender spawns) count in the frozen 2.5x density gate of `test_level1_specialist_spawns.gd` (`EXPECTED_PH8`): Planet Approach still peaks at 7 (limit 7.5), first at 28.4 s.
+- **Never in an `ENEMIES_CLEARED` section** (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). In the hub it is patrol draw 16 (`laser_tender_ring_radius` 2600, `laser_tender_anchor_bearing_deg` 112.5, anchor about (-995, 2402); `test_sector_hub_patrol.gd`). **Level 1 (t19):** one line, `b.laser_tender().at(-300, -200)` in Planet Approach's 2.0 s wave (a DURATION section, beside the opening drone screen; no rail). It launches its pair once and leaves; the replay `test_level1_ph8_attacks.gd` shows LAUNCH with 7.0 s of its budget left and the launched pair reaching ADVANCE with 7.6 s of the drones' budget left. Its life (`engage_seconds` + `launch_telegraph` + slack + the measured 3.82 s exit = 14.45 s) and its two drones' (up to 27.2 s after the tender spawns) count in the frozen 2.5x density gate of `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)* (`EXPECTED_PH8`): Planet Approach still peaks at 7 (limit 7.5), first at 28.4 s.
 
 ---
 
@@ -156,7 +167,7 @@ it is); one live pair and rearm timing; a lone survivor docks (at once, and afte
 the band approach from above against a 360 px/s strafer, one launch per life then DISENGAGE, the cradle-telegraph deferral and its before-LAUNCH boundary;
 the launch on real physics at 8× (collision exceptions, straight legs); the `WaveBuilder` row. Also: the rosters of `test_enemy_hurtbox_geometry.gd`,
 `test_contact_hitbox_geometry.gd`, `test_enemy_contact_damage.gd`, `test_wreck.gd`; `test_base_enemy.gd` (roster 20, authored COLLISION, the tow table: LAUNCH);
-`test_enemy_dual_mode.gd` (`test_laser_tender_launches_a_pair_in_both_modes`, the hazard-profile row); `test_engagement_deadline.gd`; the no-motion source sweep
+`test_enemy_dual_mode.gd` (`test_laser_tender_launches_a_pair_in_both_modes`, the hazard-profile row); `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*; the no-motion source sweep
 in `test_twin_laser_drones.gd` covers `laser_tender.gd` and `laser_tender_brain.gd`.
 t14 (same file): the Idle config and the radius inequality (with a failing boundary), idle vs Assault vs `start_engaged` with the docked pair, a 30 s orbit
 within `idle_radius + 8` without a launch, notice at 699 / not at 701, home beyond 1600 (not at 1599), a launched pair recalled and docked, the rearm clock
@@ -177,3 +188,8 @@ laser_tender/
 ## Encounter lifecycle (Phase 13)
 
 In the Open Space hub this ship is a member of an `Encounter` (`open_space/systems/encounters/`), and its brain builds its idle through `EnemyBrain.new_anchor_idle()`. When the director gives the brain an `EncounterTether` it gains, on top of the hub idle above: a 2.0 s **track grace** after losing the player (it keeps chasing), a 5.0 s **search** at the last-seen point (cut short by the player re-entering `perceive_radius`: REENGAGE, a notice of `notice_time` x 0.5), a **leash** round the encounter anchor (past it the ship is LEASHED, goes home and ignores re-notice until it arrives; the group is ordered home on the tick a member enters LEASHED, and a hit re-engages members inside 0.75 x leash) and a **regroup slot**: RETURNING goes through `EnemyBrain.return_home()` -> `mover.regroup()`, so a squad spreads on a ring round its post instead of stacking. It is never despawned by the camera; only a dynamic encounter's cleanup frees it. With `tether == null` (Assault, any test that builds the brain alone) it behaves exactly as before. Gates: `tests/integration/test_encounter_lifecycle_brains.gd`, `test_encounter.gd`. Nothing here was play-tested.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **launch_pair**. `LaserTenderRouteActions`; launches the pair onto two `RouteLaunchPath`s.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

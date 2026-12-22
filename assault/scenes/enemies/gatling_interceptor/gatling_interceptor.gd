@@ -16,10 +16,10 @@ extends BaseEnemy
 ## `get_parent().get_parent()`, so a pool authored under the `AttackController` would put live rounds
 ## under the ship and they would move with it.
 ##
-## Rails: while an `EnemyPathMover` owns the motion, `GatlingInterceptorBrain.on_suspended()` runs the
-## legacy constant stream from the config's `rail_*` fields.
+## Route ships (Phase 15 t11): a `RouteFollower` suspends the brain for good and the ship fires only through
+## `GatlingRouteActions` (`stream`, rounds from `StreamPool`). The rail fallback stream is gone.
 ##
-## Spawn with b.gatling_interceptor().at(x, y); `.move()` is only needed until level 1 leaves its rails.
+## Spawn with b.gatling_interceptor().at(x, y).
 
 @export var config: GatlingInterceptorConfig = preload(
 		"res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor_config.tres")

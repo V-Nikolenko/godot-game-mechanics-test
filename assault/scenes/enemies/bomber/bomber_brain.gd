@@ -25,8 +25,8 @@
 ## Fighter's arrival prediction), so for a constant-velocity player the line does not move during the approach.
 ## The gravity bomb and the pursuit aim keep the damped, aimed-shot lead (`lead_factor`, `horizon`).
 ##
-## Rails: `on_suspended()` only switches the light off. The legacy bombing (a gravity bomb DOWN every
-## `rail_bomb_interval`) is a clock on the `Bomber` root, because a rail stops this brain's ticks.
+## Routes: `on_suspended()` only switches the light off. A route bomber's brain is never ticked; it drops ordnance only on
+## a cue (`BomberRouteActions`, Phase 15 t14).
 ##
 ## Requests only (single-writer gate): the writes on the mover are `request_velocity`, `max_speed` and
 ## `release_constraint()` on DISENGAGE. Ordnance leaves through `Bomber.drop()`.
@@ -221,9 +221,9 @@ func enter_phase(p: Phase) -> void:
 	phase_changed.emit(p)
 
 
-## `BaseEnemy.suspend_ai()`: a rail took the enemy over. The root's rail clock does the bombing.
+## `BaseEnemy.suspend_ai()`: a route took the enemy over. It drops ordnance only on a cue (`BomberRouteActions`).
 func on_suspended() -> void:
-	anchor_idle = null  # a rail owns the motion: no idle
+	anchor_idle = null  # a route owns the motion: no idle
 	_set_light(StateLight.State.OFF)
 
 

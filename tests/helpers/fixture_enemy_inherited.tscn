@@ -1,0 +1,5 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://tests/helpers/fixture_enemy_sub.tscn" id="1_inh"]
+
+[node name="FixtureEnemyInherited" instance=ExtResource("1_inh")]

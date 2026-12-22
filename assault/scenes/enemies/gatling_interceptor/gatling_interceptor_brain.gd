@@ -43,8 +43,8 @@
 ## the window when every key is 2. A cleared board (LEAD change or death) drops a member back to its
 ## own predicted point without cutting its stream.
 ##
-## Rails (§2.8, X1): `on_suspended()` hands `attack` back to the legacy self-timed constant stream, from
-## the `rail_*` config fields, on the same 36-round `StreamPool` (the legacy starvation shape, deliberate).
+## Route ships (Phase 15 t11): `on_suspended()` starts no fire; a route Gatling fires only through `GatlingRouteActions` (`stream`).
+## The rail fallback stream and its `rail_*` config fields are gone.
 ##
 ## Requests only (single-writer gate): the field writes on the mover are `max_speed` and
 ## `release_constraint()` on DISENGAGE.
@@ -234,29 +234,17 @@ func enter_phase(p: Phase) -> void:
 	phase_changed.emit(p)
 
 
-## `BaseEnemy.suspend_ai()`: a rail took the enemy over. The legacy constant stream, self-timed, from
-## the `rail_*` config fields, so the round-lifetime sweep reads the same numbers the rail fires with.
-## It shares the 36-round `StreamPool`: the rail need is 71, so a rail Gatling fires about 36 rounds and
-## stalls until they expire — the legacy pool-starvation shape (it was 20), kept deliberately (epic §2.2).
+## `BaseEnemy.suspend_ai()`: a route (or a rail) took the enemy over. No fire starts here: a route Gatling fires only through
+## `GatlingRouteActions` (`stream`).
 func on_suspended() -> void:
-	anchor_idle = null  # a rail owns the motion: no idle
+	anchor_idle = null  # a route owns the motion: no idle
 	_clock.stop()
 	_disengage_pending = false
 	_set_light(StateLight.State.OFF)
 	_leave_squad()
 	_set_aim_point(Vector2.INF)
-	if attack == null:
-		return
-	var pattern := GatlingAttackPattern.new()
-	pattern.fire_interval = config.rail_stream_interval
-	pattern.bullet_damage = config.rail_damage
-	pattern.bullet_speed = config.rail_stream_speed
-	pattern.spread_angle = config.rail_spread
-	pattern.aim_at_player = true
-	pattern.accuracy = 0.0
-	attack.pattern = pattern
-	attack.driven_by_brain = false
-	attack.enabled = true
+	if attack != null:
+		attack.enabled = false
 
 
 ## True when a new window may start: SWING_IN's CHARGING light must always be followed by a stream, so

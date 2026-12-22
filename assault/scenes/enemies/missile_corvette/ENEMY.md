@@ -53,10 +53,10 @@
 - **Launcher API:** `MissileCorvette.fire(kind, aim_point) -> EnemyRocket` takes a rocket from that kind's pool at the next tube (`Tubes/TubeL`, `TubeR`,
   local (±18, 30), alternating) and calls `launch(dir, aim_point, self)`. It sets **no** rocket field; arming, speeds and damage are the rocket's own.
   Null (counted in `rockets_refused`) when the pool is exhausted. `launch_velocity()` is `velocity` under AI and the position change observed per physics
-  tick (`SceneTree.physics_frame`) while a rail drives it; `rocket_clear_radius()` is 40, so a rocket arms only once clear of the hull.
+  tick (`SceneTree.physics_frame`) while a rail or a route drives it; `rocket_clear_radius()` is 40, so a rocket arms only once clear of the hull.
 - **Pools:** `DumbPool` 3, `PursuitPool` 6, `ClusterPool` 3, `WarheadPool` 4 — direct root children, `persist_after_owner_death`, sized by
   `EnemyRocketScenes.pool_size_for(kind, config)`; rockets in flight outlive the corvette.
-- **Rail fallback:** while a rail owns it (`is_ai_suspended()`), a root `_process` clock fires a Dumb rocket straight DOWN every `rail_rocket_interval` 2.5 s.
+- **On a route (Phase 15 t14):** a route corvette (`RouteFollower`) is suspended and fires only on a `salvo` cue (`missile_corvette_route_actions.gd`) through `MissileCorvette.fire()`: `salvo(kind DUMB | PURSUIT | CLUSTER | WARHEAD, count 0 = the brain's `salvo_size(kind)`, gap −1 = `salvo_gap`, telegraph −1 = `salvo_telegraph`, lead 0)`. CHARGING light and brightening tube lamps through the telegraph; at its end the aim **locks** on `aim_point(lead)` (ARMED), and rocket i leaves at telegraph + i × gap from alternating tubes, every one at the locked point (a WARHEAD pair ± `warhead_offset` across the hull-to-lock line). Light OFF and lamps dark after or on cancel. Nothing leaves with the hull outside the shake-free view. `launch_velocity()` still reads the observed per-tick motion, so a moving route corvette never hits itself. `ordnance_tail` 7 s (the Delayed Warhead's life). The old rail fallback (`_process` clock, `rail_rocket_interval`, `RAIL_AIM_RANGE`) is deleted. Gate `tests/integration/test_route_actions_ordnance.gd`.
 - **Death / scoring:** score 70, standard `BaseEnemy` death. Rockets are never in group `enemies` and never scored.
 
 ---
@@ -71,7 +71,6 @@
 | `orbit_angular_speed`, `reversal_min/max` | 0.22, 4.0–7.0 | The broad arc: angular speed, reversal interval |
 | `launch_cone_deg`, `salvo_telegraph`, `salvo_count`, `warhead_salvo_count`, `salvo_gap`, `salvo_period_min/max`, `salvo_lead_step`, `warhead_offset`, `warhead_range`, `cluster_min_range`, `pursuit_flee_speed` | 45, 0.7, 3, 2, 0.22, 4.0–5.0, 0.25, 90, 420, 700, 300 | Salvo: cone, telegraph, counts, gap, period, Dumb lead step, Warhead spread and range, Cluster range, Pursuit flee speed; the counts and `salvo_period_min` also size the pools |
 | `engage_seconds` / `exit_speed` | 7.0 / 280 | Assault budget and exit speed |
-| `rail_rocket_interval` | 2.5 s | Rail fallback rate |
 | `perceive_radius` / `lose_radius` / `notice_time` / `idle_radius` / `idle_speed` | 720 / 1500 / 0.35 / 150 / 0.5 | Hub idle (Open Space, t15): notice the player inside 720 px, go home beyond 1500 (> `preferred_range + range_drift + range_tolerance` = 820), the patrol ring |
 
 ---
@@ -82,9 +81,9 @@
 - **Level 1 (t17):** three AI spawns with no rail, only in DURATION sections — deep_space at 12.0 s (1.0 s after the
   11.0 s sniper wave, offset (0, -400)) and planet_approach at 40.0 s and 85.0 s (1.0 s after the 39.0 s and 84.0 s waves).
   **Never in an `ENEMIES_CLEARED` section:** its rockets persist in the enemy container and hold the section open
-  (`rel + 7.0 + 1.14 + rocket life 7.0 + 0.5` = 15.64 s even at delay 0 in cloud_descent; `test_engagement_deadline.gd`).
+  (`rel + 7.0 + 1.14 + rocket life 7.0 + 0.5` = 15.64 s even at delay 0 in cloud_descent; `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
   Its Assault life for the specialist count gate is `engage 7.0 + 1.14 + 2 ticks + 8.72 s` measured over the corridor
-  (`test_level1_specialist_spawns.gd`); every placed spawn telegraphs and fires a salvo with 1.25–2.0 s of budget left
+  (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*); every placed spawn telegraphs and fires a salvo with 1.25–2.0 s of budget left
   (`test_missile_corvette.gd`, replayed through a real `WaveManager`).
 
 ---
@@ -101,7 +100,7 @@ missile_corvette/
 
 Rockets: `assault/scenes/projectiles/enemy_rockets/` (`EnemyRocket`, `EnemyRocketScenes`, five scenes).
 Tests: `tests/integration/test_missile_corvette.gd`, `test_enemy_rockets.gd`, `test_enemy_dual_mode.gd`,
-`test_sector_hub_patrol.gd`, `test_level1_specialist_spawns.gd`, plus the roster rows in `test_enemy_contact_damage.gd`,
+`test_sector_hub_patrol.gd`, `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*, plus the roster rows in `test_enemy_contact_damage.gd`,
 `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd` and `test_base_enemy.gd`.
 
 ---
@@ -138,3 +137,8 @@ posted in SALVO never fires at HOLD_ARC's entry. Gate: `tests/integration/test_o
 ## Idle profile (Phase 14 t12, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12)
 
 The shipped `missile_corvette_config.tres` sets **LOOP**: a lopsided patrol ellipse round `patrol_anchor` at the ring's own speed, capped at `max_speed`; it never fires while idle. `config.idle_profile` (an `IdleProfile.Kind`, default `RING` = the brain's own `mover.orbit(...)` line) is built lazily by `EnemyBrain.tick_idle_profile()` on the first IDLE tick (after every draw the brain makes at start, from its own `IdleProfile` rng, so the brain `rng` never moves), reset on IDLE entry and ticked only from `_tick_idle()`: NOTICING, combat and RETURNING never touch it. Open Space only (Assault has no IDLE). Reach is the ring's: within `idle_radius` + 30 px. Gate `tests/integration/test_idle_profile_families.gd` (kind from the shipped config, 60 s reach, the handover rows from two profile moments, the snapping negative control). Nothing in it was play-tested.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **salvo**. `MissileCorvetteRouteActions`; flies at the point locked at the telegraph end.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
