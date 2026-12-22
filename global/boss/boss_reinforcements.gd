@@ -31,7 +31,12 @@
 ## `enemy_spawned_orphan`. Nothing writes `counts_toward_wave_clear` / `counts_as_escape` (`BaseEnemy._ready()` copies them from the escort's
 ## config; the escort scoring path never reads them).
 ##
-## Tests: tests/integration/test_boss_reinforcements.gd (fixture tests/helpers/fixture_boss_host.tscn).
+## ROUTE ESCORTS (Phase 15 t18, plan §2.19): in Assault a bay with `assault_routes` gives each escort a `RouteFollower` (origin = the mouth, route
+## `i mod n`, mirrored for a bay left of the host) instead of `start_engaged` and the outward boost, seeded `hash([boss seed, bay index, launch index,
+## escort index])`; the container rule, the owner group and `boss_escort_spawned` are unchanged, and a scuttle kills a route escort like any other.
+## An empty `assault_routes` (the default, every Open Space launch, every Dreadnought bay) keeps the `start_engaged` launch bit for bit.
+##
+## Tests: tests/integration/test_boss_reinforcements.gd (fixture tests/helpers/fixture_boss_host.tscn), tests/integration/test_boss_escort_routes.gd.
 class_name BossReinforcements
 extends RefCounted
 
@@ -336,6 +341,7 @@ func _spawn(s: BayState, n: int) -> Array:
 	var mouth := s.bay.mouth_position()
 	var outward := s.bay.launch_direction()
 	var across := outward.orthogonal()
+	var routed := _is_assault() and s.bay.has_assault_routes()
 	for i in n:
 		var escort := scene.instantiate() as Node2D
 		if escort == null:
@@ -343,7 +349,20 @@ func _spawn(s: BayState, n: int) -> Array:
 		_apply_overrides(escort, s.bay.config_overrides)
 		escort.position = container.to_local(mouth + across * (float(i) - float(n - 1) * 0.5) * ESCORT_SPACING)
 		var brain := escort.get_node_or_null(^"Brain")
-		if brain != null:
+		var route: EnemyRoute = s.bay.route_for(i) if routed else null
+		if route != null:
+			## A route escort (Phase 15 t18): flown by its own follower from the mouth, its brain suspended, seeded by the forwarding rule and no `_rng`
+			## draw; nothing of `start_engaged` or the outward boost applies.
+			var follower := RouteFollower.new()
+			follower.route = route
+			follower.origin_override = mouth
+			escort.add_child(follower)
+			var seed_value := _escort_seed(s, i)
+			if brain != null and &"rng_seed" in brain:
+				brain.set(&"rng_seed", seed_value)
+			if &"rng_seed" in escort:
+				escort.set(&"rng_seed", seed_value)
+		elif brain != null:
 			if &"rng_seed" in brain:
 				brain.set(&"rng_seed", _rng.randi_range(1, 0x7FFFFFFF))
 			if &"start_engaged" in brain:
@@ -358,10 +377,26 @@ func _spawn(s: BayState, n: int) -> Array:
 		container.add_child(escort)
 		escort.add_to_group(_owner_group)
 		var mover := escort.get_node_or_null(^"EnemyMover") as EnemyMover
-		if mover != null:
+		if mover != null and not routed:
 			mover.boost(outward, _boost_speed, _boost_seconds)
 		EventBus.boss_escort_spawned.emit(escort, _host)
 	return out
+
+
+## The seed of escort [param escort_index] of bay `s`'s next launch: `hash([hash([boss seed, bay index]), launch index])` (Phase 15 t18, the
+## `WaveManager.member_seed()` rule written out here so this file names no wave class), where the boss seed is the host's `Brain.rng_seed` (stamped by
+## `WaveManager.spawn_seed()`), the escort index being the last forwarding step. Never 0.
+func _escort_seed(s: BayState, escort_index: int) -> int:
+	var brain := _host.get_node_or_null(^"Brain")
+	var boss_seed: int = int(brain.get(&"rng_seed")) if brain != null and &"rng_seed" in brain else 0
+	var bay_seed := _forward(boss_seed, _order.find(s))
+	var launch_seed := _forward(bay_seed, s.launches)
+	return _forward(launch_seed, escort_index)
+
+
+static func _forward(parent_seed: int, member_index: int) -> int:
+	var v := hash([parent_seed, member_index]) & 0x7FFFFFFF
+	return v if v != 0 else 1
 
 
 ## Writes [param overrides] on the escort's private `config` (`BaseEnemy._init()` already copied it; never the shared `.tres`).

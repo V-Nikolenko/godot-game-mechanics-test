@@ -24,9 +24,9 @@ const NORTH_LOSSES := [&"battery_artillery", &"battery_missiles", &"hangar"]
 const SOUTH_LOSSES := [&"battery_spread", &"battery_pulse", &"battery_sweep"]
 ## A cap nothing reaches, for the rows that are not about the cap.
 const BIG_CAP := {"escort_cap_open_space": 40, "escort_cap_assault": 40}
-## Seconds from launch to the first round in the escort container (Assault), the plan's 3 s for both pairs. The gatling pair fires at about 1.8 s; the fighter
-## pair at about 2.35 s (from every launch geometry tried) only because the north bay shortens its escorts' squad waits (`config_overrides`): on its own
-## config a fighter pair flies its lead-in and waits 2-3.5 s for its attack slot (3.9-4.5 s from launch).
+## Seconds from launch to the first round in the escort container (Assault), the plan's 3 s for both pairs. Since Phase 15 t18 the pairs fly the bays' drawn
+## routes (`AssaultRoute0/1`: a stop at the second leg's end, an `aimed_burst` / `stream` cue 0.1 s after arrival), so the first round leaves about 2 s after
+## launch whatever the escort's own squad waits (the north bay's `config_overrides` are inert on a route escort).
 const GATLING_FIRST_FIRE := 3.0
 const FIGHTER_FIRST_FIRE := 3.0
 const _SPEEDUP := 16
@@ -473,6 +473,9 @@ func test_assault_escorts_fire_soon_after_launch() -> void:
 			_bays(f).tick(DT, true)
 			waited += DT
 		assert_eq(_scene_paths(_bays(f).escorts()), [row[4], row[4]], "precondition: %s's pair is out" % row[0])
+		for escort in _bays(f).escorts():
+			## Phase 15 t18: the pair flies its bay's drawn routes and fires only through their cues (the brain is suspended).
+			assert_true(escort.is_route_driven() and escort.is_ai_suspended(), "%s's escorts are on their routes, their brains suspended" % row[0])
 		fortresses.append(f)
 	var first := [-1.0, -1.0]
 	var elapsed := 0.0
@@ -489,7 +492,7 @@ func test_assault_escorts_fire_soon_after_launch() -> void:
 						if _owned_by(child, escort):
 							first[i] = elapsed
 	for i in 2:
-		assert_between(first[i], 0.0, rows[i][5], "the %s pair put a round in the escort container within %.1f s of launch" % [String(rows[i][4]).get_file(), rows[i][5]])
+		assert_between(first[i], 0.0, rows[i][5], "the %s pair put a round in the escort container within %.1f s of launch, through its route cues" % [String(rows[i][4]).get_file(), rows[i][5]])
 
 
 ## True when [param bullet] came out of one of [param escort]'s own pools (its recycle callable is connected from that pool).

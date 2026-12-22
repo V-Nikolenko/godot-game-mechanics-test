@@ -168,6 +168,8 @@ so a panned Assault camera changes nothing), in `SpaceFortressEscorts`, never in
 | `north_defenders` | `ShieldNorth` | ON_SECTOR_LOSS: `battery_artillery`, `battery_missiles`, `hangar` | 2 fighters | 2 fighters | 1.0 s |
 | `south_defenders` | `ShieldSouth` | ON_SECTOR_LOSS: `battery_spread`, `battery_pulse`, `battery_sweep` | 2 gatling interceptors | 2 gatling interceptors | 1.0 s |
 
+**Assault escorts fly drawn routes (Phase 15 t18).** The two defender bays carry `AssaultRoute0` / `AssaultRoute1` (`RouteLaunchPath` children of `Modules/ShieldNorth/Bay` and `ShieldSouth/Bay`, points relative to the `Mouth`, speed 220, one stop on point 2 held 2.0 s, two cues 0.1 s and 1.1 s after the arrival: `aimed_burst` for the fighters, `stream` for the Gatlings; the shapes are *(judgement)*, nothing was play-tested). Escort `i` takes route `i mod 2`; a bay left of the hull's centre flies them mirrored. The escorts' brains are suspended, so they fire only through the cues, and their seeds are forwarded from the fortress's brain seed. The north bay's `config_overrides` are inert for a route escort. The hangar's swarm drones are not authored (they keep `start_engaged`); Open Space ignores the routes. Gate `tests/integration/test_boss_escort_routes.gd`.
+
 - **Caps:** `escort_cap_open_space` 6 / `escort_cap_assault` 4; a launch without room is skipped and counted (`skipped(bay_id)`).
 - **Meaning for the player (§26):** nothing launches in `batteries` until a battery dies (its sector's pair, one door cycle later); a lost generator ends its half's bay for good (a
   launch mid-door is cancelled); killing the hangar stops the drones (and the surge) for good; losing the hangar calls the north defenders.

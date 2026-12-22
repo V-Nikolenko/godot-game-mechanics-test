@@ -43,6 +43,9 @@
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/space_fortress/core_wreck.png" id="art_core_wreck"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/space_fortress/thruster.png" id="art_thruster"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/space_fortress/critical_overlay.png" id="art_critical_overlay"]
+[ext_resource type="Script" path="res://assault/layout/route_launch_path.gd" id="rlp_sf"]
+[ext_resource type="Script" path="res://assault/layout/route_stop_marker.gd" id="rsm_sf"]
+[ext_resource type="Script" path="res://assault/layout/route_cue_marker.gd" id="rcm_sf"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sf"]
 resource_local_to_scene = true
@@ -130,6 +133,30 @@ trigger = 2
 health_module = &"core"
 health_ratio = 0.4
 changes = 51
+
+[sub_resource type="Curve2D" id="Curve2D_fa"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 140, 140, 0, 0, 0, 0, 260, 300, 0, 0, 0, 0, 260, 540)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_fb"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -140, 140, 0, 0, 0, 0, -260, 300, 0, 0, 0, 0, -260, 540)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_ga"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 120, 0, 0, 0, 0, -200, 260, 0, 0, 0, 0, -200, 520)
+}
+point_count = 4
+
+[sub_resource type="Curve2D" id="Curve2D_gb"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 120, 0, 0, 0, 0, 200, 260, 0, 0, 0, 0, 200, 520)
+}
+point_count = 4
 
 [node name="SpaceFortress" type="CharacterBody2D"]
 collision_layer = 0
@@ -571,6 +598,54 @@ config_overrides = {
 [node name="Mouth" type="Marker2D" parent="Modules/ShieldNorth/Bay"]
 position = Vector2(0, -70)
 
+[node name="AssaultRoute0" type="Path2D" parent="Modules/ShieldNorth/Bay"]
+curve = SubResource("Curve2D_fa")
+script = ExtResource("rlp_sf")
+speed = 220.0
+
+[node name="Hold" type="Node" parent="Modules/ShieldNorth/Bay/AssaultRoute0"]
+script = ExtResource("rsm_sf")
+point = 2
+hold = 2.0
+
+[node name="Fire0" type="Node" parent="Modules/ShieldNorth/Bay/AssaultRoute0"]
+script = ExtResource("rcm_sf")
+stop = 0
+offset = 0.1
+action = &"aimed_burst"
+params = {}
+
+[node name="Fire1" type="Node" parent="Modules/ShieldNorth/Bay/AssaultRoute0"]
+script = ExtResource("rcm_sf")
+stop = 0
+offset = 1.1
+action = &"aimed_burst"
+params = {}
+
+[node name="AssaultRoute1" type="Path2D" parent="Modules/ShieldNorth/Bay"]
+curve = SubResource("Curve2D_fb")
+script = ExtResource("rlp_sf")
+speed = 220.0
+
+[node name="Hold" type="Node" parent="Modules/ShieldNorth/Bay/AssaultRoute1"]
+script = ExtResource("rsm_sf")
+point = 2
+hold = 2.0
+
+[node name="Fire0" type="Node" parent="Modules/ShieldNorth/Bay/AssaultRoute1"]
+script = ExtResource("rcm_sf")
+stop = 0
+offset = 0.1
+action = &"aimed_burst"
+params = {}
+
+[node name="Fire1" type="Node" parent="Modules/ShieldNorth/Bay/AssaultRoute1"]
+script = ExtResource("rcm_sf")
+stop = 0
+offset = 1.1
+action = &"aimed_burst"
+params = {}
+
 [node name="Bay" type="Node2D" parent="Modules/ShieldSouth"]
 script = ExtResource("20_sf")
 bay_id = &"south_defenders"
@@ -582,3 +657,51 @@ door_seconds = 1.0
 
 [node name="Mouth" type="Marker2D" parent="Modules/ShieldSouth/Bay"]
 position = Vector2(0, 70)
+
+[node name="AssaultRoute0" type="Path2D" parent="Modules/ShieldSouth/Bay"]
+curve = SubResource("Curve2D_ga")
+script = ExtResource("rlp_sf")
+speed = 220.0
+
+[node name="Hold" type="Node" parent="Modules/ShieldSouth/Bay/AssaultRoute0"]
+script = ExtResource("rsm_sf")
+point = 2
+hold = 2.0
+
+[node name="Fire0" type="Node" parent="Modules/ShieldSouth/Bay/AssaultRoute0"]
+script = ExtResource("rcm_sf")
+stop = 0
+offset = 0.1
+action = &"stream"
+params = {}
+
+[node name="Fire1" type="Node" parent="Modules/ShieldSouth/Bay/AssaultRoute0"]
+script = ExtResource("rcm_sf")
+stop = 0
+offset = 1.1
+action = &"stream"
+params = {}
+
+[node name="AssaultRoute1" type="Path2D" parent="Modules/ShieldSouth/Bay"]
+curve = SubResource("Curve2D_gb")
+script = ExtResource("rlp_sf")
+speed = 220.0
+
+[node name="Hold" type="Node" parent="Modules/ShieldSouth/Bay/AssaultRoute1"]
+script = ExtResource("rsm_sf")
+point = 2
+hold = 2.0
+
+[node name="Fire0" type="Node" parent="Modules/ShieldSouth/Bay/AssaultRoute1"]
+script = ExtResource("rcm_sf")
+stop = 0
+offset = 0.1
+action = &"stream"
+params = {}
+
+[node name="Fire1" type="Node" parent="Modules/ShieldSouth/Bay/AssaultRoute1"]
+script = ExtResource("rcm_sf")
+stop = 0
+offset = 1.1
+action = &"stream"
+params = {}

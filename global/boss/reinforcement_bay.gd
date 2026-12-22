@@ -54,6 +54,43 @@ enum Trigger { PERIODIC, ON_SECTOR_LOSS, ON_PHASE, ON_OWN_DESTROYED }
 ## name -> value. How a boss makes its escorts attack sooner than the same ship does on a level rail, without touching the shared `.tres`. A key the
 ## config does not have is ignored.
 @export var config_overrides: Dictionary = {}
+## Assault: the routes this bay's escorts fly (Phase 15 t18, plan §2.19), **relative to the `Mouth`** (point 0 at (0, 0)), drawn as `RouteLaunchPath`
+## children named `AssaultRoute0`, `AssaultRoute1` ... of this node and compiled once in `_ready()` by `LayoutCompiler.route_from_path()` (no `.tres`).
+## Escort `i` of a launch takes route `i mod n`; a bay whose mouth lies left of the host's centre flies them mirrored about 0 (`route_for()`).
+## **Empty (the default) keeps the escort exactly as before: `start_engaged`, boosted outward.** Open Space never reads it.
+@export var assault_routes: Array[EnemyRoute] = []
+
+
+## Child path nodes compiled into `assault_routes` in `_ready()`.
+const ROUTE_PREFIX := "AssaultRoute"
+
+
+func _ready() -> void:
+	if not assault_routes.is_empty():
+		return
+	## Drawn in the boss scene with the path tool (never on a placeholder script in the editor: `Path2D` and the marker nodes are `@tool`).
+	var compiled: Array[EnemyRoute] = []
+	for child in get_children():
+		if child is Path2D and String(child.name).begins_with(ROUTE_PREFIX):
+			compiled.append(LayoutCompiler.route_from_path(child as Path2D))
+	assault_routes = compiled
+
+
+## True when this bay has drawn Assault routes.
+func has_assault_routes() -> bool:
+	return not assault_routes.is_empty()
+
+
+## The route escort [param escort_index] of a launch flies (`index mod n`), mirrored about 0 when the mouth lies left of the host's centre. Null with
+## no routes. A fresh mirrored copy per call, never a write to `assault_routes`.
+func route_for(escort_index: int) -> EnemyRoute:
+	if assault_routes.is_empty():
+		return null
+	var route := assault_routes[posmod(escort_index, assault_routes.size())]
+	var host := _host()
+	if host != null and mouth_position().x < host.global_position.x - 1e-3:
+		return route.mirrored(0.0)
+	return route
 
 
 ## The part this bay launches from (its parent), or null.
