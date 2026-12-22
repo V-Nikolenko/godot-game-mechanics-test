@@ -82,7 +82,7 @@ b.fighter().formation(b.w_formation(5)).at(0, -420)
 b.fighter().at(-120, -400).squad(&"w9f")
 b.fighter().at(120, -400).squad(&"w9f")
 
-# On a rail (legacy shape, no shipped spawn uses it): legacy weapon, fired along the path
+# On a route: the brain is suspended and the fighter stays quiet until a `.cue(...)` tells it to fire
 b.fighter().at(-60, -360).route(b.straight_route(90))
 ```
 
@@ -161,7 +161,7 @@ b.ram().at( 255, -400).delay(0.5)
 # Surprise from below
 b.ram().at(0, 400)
 
-# On a rail (legacy shape): the brain is suspended, the ARMOR contact stays armed, nothing else happens
+# On a route: the brain is suspended, the ARMOR contact stays armed, nothing else happens without a cue
 b.ram().at(0, -400).route(b.straight_route(140))
 ```
 
@@ -171,7 +171,7 @@ b.ram().at(0, -400).route(b.straight_route(140))
 
 **Builder:** `b.sniper()` (alias `b.sniper_enemy()`)  
 **Scene:** `sniper.tscn`  
-**Movement:** AI (`SniperBrain`): a relocation cycle — flies to its nearest legal firing point, settles, aims (1.3 s, dim line) and locks (0.5 s, bright line) standing still, fires one rail round (with a fading `RailTrail`), breaks contact, then relocates to a new firing angle at least 45° round the player, never across it; it holds fire when a rock blocks its line of sight. In Assault the firing points stay a margin inside the corridor and a budget expiry in AIM/LOCK waits for the shot. **Level 1 gives it no rail in any section (t21, t22)**; a rail still suspends the brain and `SniperTelegraph` runs the legacy cycle (aim 2.0 s, lock 0.5 s, a 1400 px/s round, 5 shots), starting at spawn. There is no fly-in constant to match any more.  
+**Movement:** AI (`SniperBrain`): a relocation cycle — flies to its nearest legal firing point, settles, aims (1.3 s, dim line) and locks (0.5 s, bright line) standing still, fires one rail round (with a fading `RailTrail`), breaks contact, then relocates to a new firing angle at least 45° round the player, never across it; it holds fire when a rock blocks its line of sight. In Assault the firing points stay a margin inside the corridor and a budget expiry in AIM/LOCK waits for the shot. In Open Space it has no route. On an Assault route a `RouteFollower` suspends the brain and the sniper fires only on its cue, from a pause on screen (the legacy rail cycle was deleted in Phase 15 t11–t14).  
 **Shoots:** Yes — one rail round per telegraphed shot (`rail_round.tscn`).  
 **Assault exit:** leaves after `engage_seconds` (9.0 s).  
 **HP:** 60 · **Score:** 50  
@@ -184,8 +184,8 @@ See `assault/scenes/enemies/sniper/ENEMY.md`.
 
 **Builder:** `b.gatling_interceptor()`  
 **Scene:** `gatling_interceptor.tscn`  
-**Movement:** AI (`GatlingInterceptorBrain`): holds side-on range on the player's flank, swings to the other flank between windows. **Do NOT add `.move()` in a level wave** — a rail suspends the brain and it fires the legacy stream along the path (history: only the retired station's LEFT/RIGHT reinforcements did this; no shipped spawn does now). See `assault/scenes/enemies/gatling_interceptor/ENEMY.md`.  
-**Shoots:** Yes — pressure windows: yellow spin-up, one 8–12-round Gatling Stream **aimed at the player's predicted position** (it never fires "forward"; the old "always fires forward" note was wrong), a pause, a swing. On a rail: the legacy constant stream (0.09 s, slight spread), also aimed at the player.  
+**Movement:** AI (`GatlingInterceptorBrain`): holds side-on range on the player's flank, swings to the other flank between windows. In Open Space it has no route; on an Assault route its brain is suspended and it acts only on cues (`GatlingRouteActions`). See `assault/scenes/enemies/gatling_interceptor/ENEMY.md`.  
+**Shoots:** Yes — pressure windows: yellow spin-up, one 8–12-round Gatling Stream **aimed at the player's predicted position** (it never fires "forward"; the old "always fires forward" note was wrong), a pause, a swing. On an Assault route it fires only on a cue, aimed at the player when it fires (the legacy constant stream was deleted in Phase 15).  
 **Assault exit:** leaves after `engage_seconds` (7.0 s), never starting a window it cannot finish. **Keep it out of `ENEMIES_CLEARED` sections** — its window deferral is not in the deadline formula (a boundary row in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* pins this).  
 **Squads:** two Gatlings in one squad (a `.formation()` or a shared `.squad(&"<id>")`) charge together and cross their streams at the player's likely next position from the same side, leaving the other side open; a solo Gatling never does. See `ENEMY.md` → *Convergence fire*.  
 **HP:** Low–Medium  
@@ -212,7 +212,7 @@ b.gatling_interceptor().at(200, -420).squad(&"w0g")
 # A lone Gatling
 b.gatling_interceptor().at(0, -420)
 
-# On a rail (legacy shape, no shipped spawn uses it): the legacy constant stream
+# On a route: the brain is suspended and it fires only on a cue
 b.gatling_interceptor().at(-500, 0).route(b.straight_route(100, PI / 2))
 ```
 
@@ -222,7 +222,7 @@ b.gatling_interceptor().at(-500, 0).route(b.straight_route(100, PI / 2))
 
 **Builder:** `b.razor_drone()`  
 **Scene:** `razor_drone.tscn`  
-**Movement:** ⚠️ **Self-managed AI. Do NOT add `.move()`.** A rail suspends its brain.  
+**Movement:** ⚠️ **Self-managed AI; it has no route in Open Space.** On an Assault route the brain is suspended and it acts only on cues (`dash`).  
 **Shoots:** One pulse shot (10 dmg, 250 px/s), only after a *missed* dash.  
 **Contact:** RAMMING — hurts (30) only while it is dashing (red light).  
 **HP:** Very low (25)  
@@ -250,7 +250,7 @@ b.gatling_interceptor().at(-500, 0).route(b.straight_route(100, PI / 2))
 
 **Examples:**
 ```gdscript
-# Self-managed — just .at(), no .move()
+# Self-managed — just .at()
 b.razor_drone().at(-160, -420)
 b.razor_drone().at( 160, -420).delay(0.35)
 ```
@@ -261,9 +261,7 @@ b.razor_drone().at( 160, -420).delay(0.35)
 
 **Builder:** `b.heavy_gunship()` (const `WaveBuilder.HEAVY_GUNSHIP`; the old `b.gunship()` / `GUNSHIP` are gone since Phase 10 t4)  
 **Scene:** `heavy_gunship/heavy_gunship.tscn` — see [`ENEMY.md`](../assault/scenes/enemies/heavy_gunship/ENEMY.md)  
-**Movement:** Brain-driven (`HeavyGunshipBrain` + `EnemyMover`). **Do not add `.move()`** — a rail suspends the brain (the hull rides it and fires
-nothing). Level 1's three Cloud Descent rows and Level 2's row still carry their old rails until Phase 10 t11 takes them off. On an Assault route
-its batteries, cannon and rear pod fire only on `battery` / `cannon` / `rear_missiles` cues (Phase 15 t15).  
+**Movement:** Brain-driven (`HeavyGunshipBrain` + `EnemyMover`). It has no route in Open Space. On an Assault route a `RouteFollower` suspends the brain (the hull rides the route and fires nothing without a cue); its batteries, cannon and rear pod fire only on `battery` / `cannon` / `rear_missiles` cues (Phase 15 t15).  
 **Shoots:** Yes — a burst battery on each flank (Pulse rounds, 160° arcs), a nose heavy cannon (Heavy Shells, 70° arc) and rear missiles (closed until t5).  
 **HP:** 700 hull (the phase bar) + six parts: two batteries 160, cannon 200, missiles 140, two indestructible vents  
 **Score:** 300
@@ -278,7 +276,7 @@ outside the view. **Never place it in an `ENEMIES_CLEARED` section without a dea
 
 **Example:**
 ```gdscript
-# Brain-driven — just .at(), no .move()
+# Brain-driven — just .at(); on an Assault level it is placed on a route
 b.heavy_gunship().at(0, -500)
 ```
 
@@ -288,7 +286,7 @@ b.heavy_gunship().at(0, -500)
 
 **Builder:** `b.carrier()` (const `WaveBuilder.CARRIER`, Phase 10 t6)  
 **Scene:** `carrier/carrier.tscn` — see [`ENEMY.md`](../assault/scenes/enemies/carrier/ENEMY.md)  
-**Movement:** Brain-driven (`CarrierBrain` + `EnemyMover`). **Do not add `.move()`.** Open Space: holds the player 600–950 px away with a gun side
+**Movement:** Brain-driven (`CarrierBrain` + `EnemyMover`). It has no route in Open Space. Open Space: holds the player 600–950 px away with a gun side
 turned to them, never more than 900 px from its anchor; loses turn rate and speed (and lists) as its engines die. Assault: crosses the corridor top to
 bottom at a constant 90 px/s that engines, PANIC, slow fields and an EMP never change, swaying at most ±30 px round its spawn x.  
 **Shoots:** (t7) two side BURST_CANNON batteries, each covering only its own side (150°: a dead battery leaves that side safe); a bow HEAVY_CANNON
@@ -309,7 +307,7 @@ section** (guard row in `test_engagement_deadline.gd` *(retired in Phase 15 t20b
 
 **Example:**
 ```gdscript
-# Brain-driven — just .at(), no .move()
+# Brain-driven — just .at(); on an Assault level it is placed on a route
 b.carrier().at(0, -260)
 ```
 
@@ -319,7 +317,7 @@ b.carrier().at(0, -260)
 
 **Builder:** `b.space_fortress()` (const `WaveBuilder.SPACE_FORTRESS`, Phase 11 t5)  
 **Scene:** `space_fortress/space_fortress.tscn` — see [`ENEMY.md`](../assault/scenes/enemies/space_fortress/ENEMY.md)  
-**Movement:** Brain-driven (`FortressBrain` + `EnemyMover`); **no `.move()`, no `.delay()`** (the station's rules). Turns its stronger sector to the player slower than a circling player; Assault: descends at 90 px/s to world y 180 and holds, then from `core_exposed` bobs ± 100 px vertically with x fixed (no engagement budget, no exit; the section timeout or its death ends it).  
+**Movement:** Brain-driven (`FortressBrain` + `EnemyMover`); **no route, no `.delay()`** (the station's rules). Turns its stronger sector to the player slower than a circling player; Assault: descends at 90 px/s to world y 180 and holds, then from `core_exposed` bobs ± 100 px vertically with x fixed (no engagement budget, no exit; the section timeout or its death ends it).  
 **Shoots / launches:** five batteries (t7): spread cannon 45°, rapid pulse 135°, heavy artillery 225°, rocket battery 315° (corner diagonals, 100° arcs) and a sweep beam 0° (140°), at most two attacking at once (three in `critical`, when every cooldown is x 0.6); a dead battery silences its lane. Its rockets persist after its death (the second bounded persistent-ordnance exception). Geometry weapons (t16): hull spokes from `shields_exposed` (two every 8 s, four every 6 s in `critical`; the hull spins while they are lit), a gapped ring pulse from `core_exposed` (every 6 / 3.5 s, max radius 640) and the core bullet ring in `critical` (12 rounds every 2 s, precessing 0.24 rad). Measured Assault density stays inside 13.3 rounds/s mean and 30 per 2 s in every phase (worst: critical, 8.2 / 23). Not yet: t8 escorts from its bays.  
 **HP:** an armoured ring hull nothing hurts + nine parts: five batteries 260, hangar 300 (locked: doors), two shield generators 360 (locked until two batteries
 are wrecks; each bubbles the batteries / hangar of its half), core 1500 (locked until both generators are wrecks). **The core's death is the fortress's.**  
@@ -383,7 +381,7 @@ b.drone().at( 72, -400).delay(0.4)
 
 **Config fields** (`MissileCorvetteConfig`): `max_speed` 210, `acceleration` 240, `salvo_count` 3, `warhead_salvo_count` 2, `salvo_period_min` 4.0 — the rest in `missile_corvette_config.gd`.
 
-**Level 1:** deep_space 12.0 s, planet_approach 40.0 s and 85.0 s, AI-driven (no `.move()`). **Never place it in an `ENEMIES_CLEARED` section** — its persistent rockets would hold the section open (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
+**Level 1:** deep_space 12.0 s, planet_approach 40.0 s and 85.0 s, AI-driven (no route in Open Space). **Never place it in an `ENEMIES_CLEARED` section** — its persistent rockets would hold the section open (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
 
 **Examples:**
 ```gdscript
@@ -421,7 +419,7 @@ b.support_ship().at(0, -400)
 
 **Config fields** (`MineLayerConfig`): `max_speed` 240, `lay_speed` 170, `exit_speed` 300, `mines_per_pass` 6, `pass_length` 600, `mine_step` 100, `max_live_mines` 18 / `assault_max_live_mines` 8, `assault_mine_life` 9.0 s, `open_space_mine_life` 0 (never fizzles) with a 240 s backstop, `engage_seconds` 9.0, `pass_period_min`/`max` 5-7 s, `perceive_radius` 650 / `lose_radius` 1500, mine weights `w_*` — the rest in `mine_layer_config.gd`. `.tres` wins over the scene.
 
-**Level 1:** deep_space 16.0 s (from the left) and planet_approach 47.0 s (from the right), AI-driven (no `.move()`). **Never place it in an `ENEMIES_CLEARED` section** — its persistent mines would hold the section open (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). **Hub:** one patrols a 2600 px ring at bearing −22.5°. Counts as a specialist in the frozen 2.5× density gate (`EXPECTED_PH7`).
+**Level 1:** deep_space 16.0 s (from the left) and planet_approach 47.0 s (from the right), AI-driven (no route in Open Space). **Never place it in an `ENEMIES_CLEARED` section** — its persistent mines would hold the section open (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). **Hub:** one patrols a 2600 px ring at bearing −22.5°. Counts as a specialist in the frozen 2.5× density gate (`EXPECTED_PH7`).
 
 **Examples:**
 ```gdscript
@@ -533,7 +531,7 @@ b.jammer(&"pulsed").at(-120, -200)  # world x 400 whatever the camera pan
 ### `hacker_frigate` — Hacker Frigate (Phase 9)
 **Builder:** `b.hacker_frigate()`; `.at(x, y)` camera-relative like every ship spawn  
 **Scene:** `hacker_frigate/hacker_frigate.tscn` (HP 120, contact 15, score 90)  
-**Movement:** AI (`HackerFrigateBrain` + `EnemyMover`, no `.move()`): orbits the player at 720 px (Assault 520) on a lopsided 0.18 / 0.30 rad/s arc, slides out of the player's nose and flight-line cones, breaks off when the player comes inside 420 px. Assault: stays on screen for 9 s, then leaves (measured exit ≤ 5.67 s). **Shoots:** no gun. Its **Hijack Pulse** (a 0.9 s charge any hit cancels, then a 1.6 s window every 6–8 s) sends up to 3 control darts at the player's homing rockets within 650 px and turns them back on the player; one pulse per Assault life. On an Assault route it pulses only on a `hijack_pulse` cue (Phase 15 t15).  
+**Movement:** AI (`HackerFrigateBrain` + `EnemyMover`, no route): orbits the player at 720 px (Assault 520) on a lopsided 0.18 / 0.30 rad/s arc, slides out of the player's nose and flight-line cones, breaks off when the player comes inside 420 px. Assault: stays on screen for 9 s, then leaves (measured exit ≤ 5.67 s). **Shoots:** no gun. Its **Hijack Pulse** (a 0.9 s charge any hit cancels, then a 1.6 s window every 6–8 s) sends up to 3 control darts at the player's homing rockets within 650 px and turns them back on the player; one pulse per Assault life. On an Assault route it pulses only on a `hijack_pulse` cue (Phase 15 t15).  
 **Hub:** one Hacker patrols the sector hub (draw 18, 2600 ring at 67.5 degrees); a sector jammer guards the derelict site, a pulsed jammer sits near the hazards and an EMP zone in the tactical space (see `open_space.md`).  
 **Level 1:** one Hacker in Planet Approach's 42.0 s wave, entering from the left (`EXPECTED_PH9`).  
 **Never place it (or the Disruptor) in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). See [ENEMY.md](../assault/scenes/enemies/hacker_frigate/ENEMY.md).
@@ -667,7 +665,7 @@ ever shoot.
 # V of 5 fighters: one squad (lead + two flanks + two dry REARs), flying its own attack runs
 b.fighter().formation(b.v_formation(5)).at(0, -400)
 
-# Diagonal formation of rail ships from the right (a rail keeps the shape)
+# Diagonal formation of route ships from the right (a route keeps the shape; they act only on cues)
 b.ram().formation(b.diagonal_formation(5, 30, 35)).at(370, -400).route(b.straight_route(220, -PI / 3.6))
 
 # Random cluster of drones
@@ -688,7 +686,7 @@ that scene — there is no per-bullet script and no per-round retuning.
 | Pulse | `EnemyRounds.PULSE` | 300 | 8 | 8 s / 1400 px | red-pink bolt, 3 px wide | Fighter (AIMED burst) |
 | Scatter | `EnemyRounds.SCATTER` | 420 | 6 | 2 s / 450 px | short pink pellet, 4 px wide, 2 px hitbox | Fighter (FORWARD burst) |
 | Gatling Stream | `EnemyRounds.GATLING_STREAM` | 240 | 4 | 8 s / 1400 px | thin red streak, 2 px wide | Gatling Interceptor |
-| Rail | `EnemyRounds.RAIL` | 2200 | 28 | 4 s / 2400 px | white-hot 3 px core with a glow, and a fading `RailTrail` behind it | Sniper (AI shot; its rail fallback fires 1400 px/s for 25) |
+| Rail | `EnemyRounds.RAIL` | 2200 | 28 | 4 s / 2400 px | white-hot 3 px core with a glow, and a fading `RailTrail` behind it | Sniper (AI shot and its route cue) |
 | Heavy Shell | `EnemyRounds.HEAVY_SHELL` | 160 | 20 | 12 s / 1800 px | big pale-pink slug with a dark rim | `HEAVY_CANNON` mounts: the Heavy Gunship's nose cannon and the Carrier's bow cannon (Ph10) |
 
 - **One pool per round per shooter**, a direct child of the enemy root. Size it with

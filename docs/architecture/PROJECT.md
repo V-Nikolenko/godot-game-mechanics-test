@@ -148,15 +148,12 @@ Detail and APIs: [global.md](modules/global.md).
   6 ticks (`EnemyBrain.idle_tier_skip()`, asked by `BaseEnemy._physics_process`), its mover repeating the last request and still
   stepping in between; never in Assault. Recipes:
   [global.md](modules/global.md) → *SquadController*, *AnchorIdle*.
-- **A shooter taken off its brain by a rail keeps firing its legacy weapon (Ph3).** `FighterBrain` and
-  `GatlingInterceptorBrain` implement `on_suspended()` to leave their squad, switch their `StateLight` off, hand their
-  `AttackController` back to self-timed fire and install a legacy-equivalent pattern **built from flat `rail_*` config
-  fields** — so a fighter or Gatling put on a rail stays armed while level 1 itself no longer uses
-  rails for these two. `aim_mode` / `shoot_forward()` / `shoot_at_player()` are rail-only inputs. Ph15 applies the same
-  rule to every other shooter it migrates. Recipe: [global.md](modules/global.md) → *Enemy AI*.
-  Ph4 extended the rule to the Sniper (`SniperTelegraph`'s own rail cycle at the legacy timings, never writing
-  rotation), the Bomber (a root `_process` clock dropping gravity bombs straight down) and the Ram Corvette (its ARMOR
-  contact stays armed).
+- **A route ship's brain is suspended and it acts only through cues (Ph15).** A `RouteFollower` suspends the brain
+  (`suspend_ai()`, `on_suspended()`), and the ship fires, dashes or drops ordnance only when a `RouteCue` runs one of its
+  family's `RouteActions` (`<root script>_route_actions.gd`); it draws no random numbers. The rail fallbacks (a
+  self-timed legacy weapon built from `rail_*` config fields, `SniperTelegraph`'s rail cycle, the Bomber's `_process`
+  clock) were deleted in Phase 15 t11-t14, and the rails themselves (`EnemyPathMover`, `.move()`) in t23. The Ram
+  Corvette keeps its ARMOR contact armed. Recipe: [global.md](modules/global.md) → *Enemy AI*.
 - **Armour is a deflection rule on a full-size hurtbox, built from breakable parts (Ph4).** An armoured enemy keeps one
   full-size `HurtBox` and answers `is_armored()` / `deflects_hit(hit_box)`; the breakable parts are `ArmorPlate`s
   (`global/components/armor_plate.gd`) under a group node (`Plates`), never direct children of the enemy root, so the
