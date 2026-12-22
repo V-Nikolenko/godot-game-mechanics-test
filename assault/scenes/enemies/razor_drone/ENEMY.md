@@ -198,3 +198,8 @@ DASH in progress is never changed. With `comms == null` the brain is bit-identic
 ## Route dash and pulse (Phase 15 t12)
 
 A route Razor Drone acts through `RazorDroneRouteActions`: `dash` (the shared `RouteDash` with `windup_seconds`, `dash_speed`, `max_dash_seconds` and `dash_prediction_time` as the lead) and `pulse(count 3, spread 12 deg)`, a fixed fan from its `BulletPool` at the player (`pulse_damage`, `pulse_speed`), released only while the hull is inside the shake-free view. A dash fires its pulse right after the flight ends (`pulse_count` param, 0 = none; an EMP-cut dash fires none). The dash locks its direction at the telegraph's end and flies it out; see the Swarm Drone's section and `route_dash.gd`. Gate `tests/integration/test_route_actions_dash.gd`.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **dash, pulse**. `RazorDroneRouteActions`; `dash` is `RouteDash`.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

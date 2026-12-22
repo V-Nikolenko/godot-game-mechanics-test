@@ -198,3 +198,8 @@ twin_laser_drone/
 ├── twin_laser_pair_spawn.tscn / .gd   TwinLaserPairSpawn (wave / hub spawner)
 └── twin_laser_drone_config.gd / .tres  TwinLaserDroneConfig (flat)
 ```
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **beam_on, beam_off**. `TwinLaserDroneRouteActions`; drone A drives the beam to partner B.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

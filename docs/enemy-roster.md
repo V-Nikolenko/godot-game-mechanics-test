@@ -762,3 +762,26 @@ scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up
 The legacy space station (`b.space_station()`, its folder and its tests) was retired in Phase 11 t11. Level 1's `station_assault`
 section now spawns the **Space Fortress** — see [`space_fortress`](#space_fortress--space-fortress-phase-11-boss) above. Its escorts
 are launched by the fortress's own reinforcement bays (`global/boss/`), not authored with this file's builder.
+
+## Assault route actions (Phase 15)
+
+In Assault levels every non-boss ship flies a drawn route with its brain suspended and acts only on cues. Actions per family (`<family>_route_actions.gd`; detail in each ENEMY.md -> *Assault: route actions*):
+
+| Family | Actions |
+|---|---|
+| Swarm / Razor Drone | `dash` (Razor also `pulse`) |
+| Ram Corvette | `charge` |
+| Fighter | `aimed_burst`, `forward_burst` |
+| Gatling Interceptor | `stream` |
+| Sniper | `rail_shot` |
+| Bomber | `mines`, `gravity_bomb`, `pursuit_bomb` |
+| Mine Layer | `lay` |
+| Missile Corvette | `salvo` |
+| Heavy Gunship | `battery`, `cannon`, `rear_missiles` |
+| Hacker Frigate | `hijack_pulse` |
+| Support Ship | `ward`, `unward` |
+| Twin-Laser Drone / Laser Tender | `beam_on`, `beam_off` / `launch_pair` |
+| Carrier | `launch`, `battery`, `bow_cannon`, `pulse_ring` |
+
+Generic to all: `face_player`, `light`, `wait`. Default routes: `assault/layout/templates/`. Bosses and structures keep their own Assault logic (`LayoutMotion.OWN`).
+

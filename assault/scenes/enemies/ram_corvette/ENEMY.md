@@ -175,3 +175,8 @@ The shipped `ram_corvette_config.tres` sets **BURSTS** with `idle_burst_preset` 
 ## Route charge (Phase 15 t12)
 
 A route Ram Corvette acts through `RamCorvetteRouteActions`: `charge(telegraph = wind_up_seconds, speed = charge_speed, seconds = charge_max_time, lead)`, the shared `RouteDash`. The lead is the brain's LINE_UP rule, `Steering.clamped_lead_time(distance, charge_speed, lead_min, lead_max)`, evaluated at the lock on the player's velocity: this is §20's "the ram predicts horizontal and diagonal movement" (an authored `lead` > 0 overrides it). Plates glow 0 to 1 across the telegraph and stay lit through the flight (`set_plate_glow()`); the light is CHARGING, then ARMED, then OFF. The ARMOR contact is armed for life on a route, so the config's `collision_damage` applies during the charge (an exposed hull's `exposed_collision_damage` comes from `_expose()`); the charge speed is always `charge_speed` (not `exposed_charge_speed`). The Ram stays immune to EMP. Gate `tests/integration/test_route_actions_dash.gd`.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **charge**. `RamCorvetteRouteActions` over `RouteDash`; direction locked at the end of the telegraph on `aim_point(lead)`.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

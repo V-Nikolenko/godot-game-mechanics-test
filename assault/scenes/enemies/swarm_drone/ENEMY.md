@@ -195,3 +195,8 @@ A hub Swarm Drone keeps its own signature idle (the shared ring + flocking). **A
 ## Route dash (Phase 15 t12)
 
 A route Swarm Drone (a `RouteFollower` owns its motion and suspends the brain; `on_suspended()` only lights it ARMED and leaves the squad) acts through `SwarmDroneRouteActions` (`swarm_drone_route_actions.gd`): `dash(telegraph, speed, seconds, lead)`, the shared `RouteDash` (`assault/scenes/systems/routes/route_dash.gd`). Telegraph (CHARGING; it keeps its route and turns toward the aim at the follower's `face_turn_rate`), then it **locks** `dir = (aim_point(lead) - position).normalized()` and flies straight along it for `seconds`, whatever the player does after, then hands back to the follower's end rule along `dir` (`finish_route(dir, speed)`); no later cue fires. Numbers (config group *Route dash*, *judgement*): 0.3 s, 520 px/s, 1.6 s, lead 0.4 s. A missing / non-positive param means the config value; an EMP before the lock drops the dash, after the lock it hands back at once. Gate `tests/integration/test_route_actions_dash.gd`.
+
+## Assault: route actions (Phase 15)
+
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **dash**. `SwarmDroneRouteActions` over `RouteDash`.
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

@@ -371,6 +371,20 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   The spawn dict key `"overrun"` sets it. The director spawns it through `WaveManager.spawn_now()` until t20b makes it a layout event.
 - Gate `tests/integration/test_rail_baselines.gd` (frozen rail positions and rotations as pasted constants, seeded splits, the physics-clock ally gun).
 
+### Levels are layouts — how to draw one (Phase 15 close)
+
+An Assault level is a scene the owner draws; the sub-sections below (*Level layouts*, *Layout lint*, *The timeline dock*) are the reference.
+
+1. **Open** `assault/scenes/levels/edelia/1/level_1_layout.tscn` (or a new `AssaultLayout` scene) and enable the *Assault Timeline* dock (`addons/assault_layout/`).
+2. **Sections and waves:** an `AssaultLayout` holds `LayoutSection`s (end condition DURATION / WAVES_COMPLETE / ENEMIES_CLEARED); a `LayoutWave` has a trigger time; waves fire in child order.
+3. **Spawns:** a `LayoutSpawn` (a `Path2D`) is one ship; its curve is the route in view pixels (1280 x 720 frame, +y down). Start from a ready-made `assault/layout/templates/<family>_<shape>_<edge>.tres` placed with `LayoutTimelineModel.place()`; do not hand-type a point 0 off its edge.
+4. **Stops and cues:** `RouteStopMarker` pauses the ship; `RouteCueMarker` makes it act (`action` dropdown from `RouteActions.describe_scene()`). A launched route is a `RouteLaunchPath` child. Moving actions hang on a hold-0 stop.
+5. **Events:** `LayoutEvent` (laser columns, the opening `LASER_WALL`, bonus drones, skill challenges). Bosses and structures use `LayoutMotion.OWN` and only those on lint L7's allowlist.
+6. **Check:** the dock shows `LayoutLint` issues; the gate (`test_layout_lint.gd`) fails on any ERROR (L9 crossings and L12 only warn). Density and boss-tail ceilings live in the layout's `LayoutBudget`.
+7. **Clock:** everything runs on physics ticks, ships use no RNG, so the same level and player track give the same result at any frame rate (`test_assault_determinism.gd`).
+
+**Never seen by a person:** the dock, the editor drawings and every default route were checked only headless; nobody has watched them in an editor or played them.
+
 ### Level layouts — `assault/layout/` and `LayoutCompiler` (Phase 15 t7)
 
 A level's waves are a scene the owner edits in Godot (plan §2.8). Every script under `assault/layout/` is `@tool`; nothing in it runs
