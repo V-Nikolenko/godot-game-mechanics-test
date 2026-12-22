@@ -12,7 +12,12 @@ signal section_loaded
 ## attach per-wave bookkeeping to each spawned enemy.
 signal enemy_spawned(enemy: Node, wave_index: int)
 
-@export var enemy_container: Node2D
+## Where spawned ships live. Joins `BulletPool.CONTAINER_GROUP`, so a shooter's pool resolves it by group (Phase 15 t24).
+@export var enemy_container: Node2D:
+	set(value):
+		enemy_container = value
+		if value != null:
+			value.add_to_group(BulletPool.CONTAINER_GROUP)
 
 ## The level's seed (Phase 15 t5, epic plan §2.6): every spawned node with a `Brain` child that has an `rng_seed`, or an
 ## `rng_seed` property itself, gets `spawn_seed(level_seed, section, wave, entry, slot)` before `add_child()`, so the same

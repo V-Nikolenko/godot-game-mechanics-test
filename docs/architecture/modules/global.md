@@ -385,8 +385,8 @@ Defenders launch from specific parts, so destroying a part changes what the play
   **Never writes `counts_toward_wave_clear` / `counts_as_escape`** and never emits `enemy_spawned_orphan`.
 - **`EscortContainer`** (static): `ensure(host)` creates (lazily) a `Node2D` `<host name>Escorts` sibling of the host (group `&"boss_escorts"`,
   meta `boss`), freed on the host's `tree_exiting`; `of(host)`. `LevelDirector` keeps counting the enemy container's children, so an
-  `ENEMIES_CLEARED` section waits on the boss, its bullets and this one container. Escort pools resolve their container as the escort's
-  parent, so escort bullets live and die there too.
+  `ENEMIES_CLEARED` section waits on the boss, its bullets and this one container. Escort pools resolve their container as the nearest
+  `BulletPool.CONTAINER_GROUP` ancestor (`ensure()` joins the group), so escort bullets live and die there too.
 - **Scoring:** `ScoreTracker._on_boss_escort_spawned` pays an escort kill `floor(score_value × combo)` and the combo step, nothing else (no
   wave tally, no escape penalty) and nothing once the boss is freed or `is_dying()` (duck-typed).
 
@@ -972,6 +972,7 @@ wrong origin and never resolve the rect. `EnemyBullet` carries one with derived 
 (`max_time = 18 s`, `max_distance = 2400 px`) that reproduce its old hardcoded arena-bounds check
 exactly against every shipped enemy-bullet speed; a new, slower bullet source must be added to
 `tests/integration/test_enemy_bullet_lifetime.gd`'s source list and the defaults re-derived.
+**Container (Ph15 t24):** `BulletPool.resolved_container()` = the `container` export, else the nearest ancestor in `CONTAINER_GROUP` (`projectile_container`: `WaveManager.enemy_container` via its setter, the hub's `EnemyContainer` in `sector_hub.tscn`, every `EscortContainer`), else the old `get_parent().get_parent()` (logged under `--verbose`). Gate `tests/integration/test_bullet_pool_container.gd`.
 `persist_after_owner_death` is built (Ph4) as a `BulletPool` `@export` (default false): with it on,
 the pool's `_exit_tree()` hands in-flight bullets over (recycle callable disconnected, `expired ->
 queue_free` one-shot) instead of `cancel_active()`, which ignores the flag. Pinned by
