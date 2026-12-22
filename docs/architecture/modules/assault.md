@@ -53,6 +53,7 @@ assault/scenes/
 │   └── skill_challenge/         SkillChallengeRunner — timed dodge bonuses
 ├── levels/
 │   ├── edelia/1/                Level 1: background + level_1_director.gd (5 sections, mini-boss + "boss" phase)
+│   │                            + level_1_layout.tscn (the same level as an AssaultLayout, t20a; the director switches to it in t20b)
 │   ├── level_2_waves.gd         Level 2 wave list
 │   └── race/                    Race-level scenes/config
 ├── enemies/                     base_enemy.gd, enemy_path_mover.gd + one folder per enemy type
@@ -463,6 +464,14 @@ rule's box), classes are `root_classes(scene)` (root script `get_global_name()` 
 | L11 `names` | ERROR | copy names unique across the layout; a `NAME_PARAMS` param (`partner`, `target`) holds another copy's **full** name, alive in the same section at the cue time |
 | L12 `section_time` | WARNING | a DURATION section's last trigger and every copy's route end fit its duration |
 | L13 `no_emp_in_assault` | ERROR | no EMP zone, sector jammer, EMP mine, EMP-laying minefield (`w_emp` > 0 or an EMP child mine) or `lay` cue with `variant` EMP |
+
+**L9's pre-reject (Phase 15 t20a, bit-identical):** per copy, `route_reach(route)` is a box holding every position the timeline can
+sample (the box of the curve's points and absolute handles, grown by max(1, s / 8 + 0.5) px, s = max(`bake_interval`, 3 x the longest
+control-polygon leg / 1024): the Catmull-Rom overshoot of `sample_baked(offset, true)` over `Curve2D`'s at most 10-deep bisection);
+a strip that meets neither that box swept by the hull nor the box itself is skipped; L6 and L9 sample through
+`RouteTimeline.position_at(t)` (`sample(t).position` by the same arithmetic, no heading, no `RouteSample`; pinned bit for bit by
+`tests/unit/test_route_timeline_position_at.gd`). A differential run (old / new lint over level 1 and every fixture layout) gave
+identical issues; level 1's lint fell from about 1.07 s to 0.40 s.
 
 **Not modelled:** the player's EMP Blast holds a route ship up to 5 s, so L8 / L10 are exact only for a player who never fires it;
 L10 does not count OWN spawns (a turret group's members, a jammer) or ships a launcher sends out; formation slots after the first
@@ -905,6 +914,27 @@ booting the level — every `_build_*` body touches only `LevelSection.new()`, `
 4. `planet_approach` — 110 s cinematic with light harassment; since Phase 10 t12 a Carrier crosses it at 65.0 s (world x 750, between
    two laser-column volleys; `test_level1_heavy_spawns.gd`).
 5. `cloud_descent` — the **boss-phase / climax** section.
+
+**Level 1 as a layout (Phase 15 t20a).** `assault/scenes/levels/edelia/1/level_1_layout.tscn` (`AssaultLayout` `Level1Layout`,
+`level_seed` 0x5EED15, budget `level_1_budget.tres`, UID-less) is the same level drawn as a layout **beside** the director, which still
+runs its builder until t20b switches `_build_sections()` to `LayoutCompiler.compile()` of it. Written once by a converter (archived as
+text in `docs/plans/cmxw5vw4t003zpk2xbly13hr3/convert_level1_layout.gd.txt`, with its report `convert_report.txt`): one
+`LayoutSection` per old section at canvas x 2600 x index (PascalCase node, old `section_name`), one `LayoutWave` per old wave **in the
+old list order** (`W<index>_<time>s`; deep_space's 3.5 s wave stays before its 2.0 / 3.0 s waves, which is the order `WaveManager`
+fires them), and per old entry: a rail (ally, asteroids) its exact two-point `straight_route()`; the fortress, the `assault_pair`
+turret group and the local jammer `LayoutMotion.OWN` at the old point; the twin pair two `twin_laser_drone.tscn` spawns
+`TwinLaserDroneA` / `B` at the old drones' own points (midpoint -/+ 210, one template body translated, a `beam_on(partner)` /
+`beam_off` cue pair on A); every other ship its family template placed on the old point p = (640, 360) + 2 x `.at()` by
+`LayoutTimelineModel.add_spawn()` (30 fallbacks to a family's TOP template where it has none for that edge, e.g. a bottom drone or a
+side sniper), delays and formations carried, the Carrier `WORLD_X_VIEW_Y`. Converter-added cues: the twin pair's beam, the tender's
+two symmetric `RouteLaunchPath`s `LaunchA` / `LaunchB` and its `launch_pair`, the two Support Ships' `ward` on their wave's ram
+(*judgement* values). The Carrier keeps the template's battery / bow / ring cues and **launches no drones** until t21 adds its hangar
+launches. Events: a `LASER_WALL` at deep_space 0.0 s at (0, -380) (`laser_wall.tscn`, the `LaserWallWave` position of
+`level_1.tscn`, which still places the wall until t20b), the 12 column rows, 4 `BONUS_DRONE`s (position = the old spawn point in view
+pixels, (-40, 420) flying +x or (1320, 420) flying -x) and 2 `SKILL_CHALLENGE`s. Lint: 0 errors, 379 L9 and 39 L12 warnings; one L2
+push (the Laser Tender's point 0, (40, -40) -> (40, -56)) and 9 hand-fixed spawns (8 old entries), listed in DECISIONS (Phase 15,
+built in t20a). Gate: the lint sweep of `test_layout_lint.gd`, and `tests/integration/test_level1_layout_conversion.gd` (one-time
+equivalence with frozen tables of the old builder, deleted by t21).
 
 **Boss-phase logic (there is no discrete boss entity).** The climax is encoded entirely in
 `level_1_director.gd`'s `_build_section_3()` ("cloud_descent") plus its section schedule.

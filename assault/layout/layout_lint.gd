@@ -300,7 +300,7 @@ static func _check_cues(out: Array[LintIssue], budget: LayoutBudget, where: Node
 				var t_end := minf(at + duration, tl.total_time())
 				var t := at
 				while true:
-					var pos := tl.sample(t).position
+					var pos := tl.position_at(t)
 					if not frame.has_point(pos):
 						out.append(_err(&"fire_in_frame", where, "%s fires cue %d '%s' at %.2f s from %s, outside the frame less %.0f px"
 								% [copy["name"], i, cue.action, t, pos.round(), budget.fire_margin]))
@@ -398,15 +398,22 @@ static func _check_lasers(out: Array[LintIssue], budget: LayoutBudget, rows: Arr
 		var start := float(copy["start"])
 		var total := tl.total_time()
 		var hull: Rect2 = copy["hull"]
+		# The pre-reject (Phase 15 t20a, gate-time rule 4: bit-identical): every position the sweep below can sample lies in
+		# `reach`, so a strip that meets neither the hull box swept over it nor `reach` itself (the zero-size hull's `has_point`
+		# branch) cannot be hit and is skipped. Skipping only those keeps every warning, its order and its first time.
+		var reach := route_reach(copy["route"] as EnemyRoute)
+		var hit_box := Rect2(reach.position + hull.position, reach.size + hull.size)
 		for s: Array in strips:
 			var strip: Rect2 = s[0]
+			if not strip.intersects(hit_box, true) and not strip.intersects(reach, true):
+				continue
 			var a := maxf(0.0, float(s[1]) - start)
 			var b := minf(total, float(s[2]) - start)
 			if a > b:
 				continue
 			var t := a
 			while true:
-				var c := tl.sample(t).position
+				var c := tl.position_at(t)
 				var box := Rect2(c + hull.position, hull.size)
 				if strip.intersects(box, true) or (hull.size == Vector2.ZERO and strip.has_point(c)):
 					out.append(LintIssue.new(LintIssue.Severity.WARNING, &"laser_crossing", copy["where"],
@@ -672,6 +679,30 @@ static func spawn_views(anchor: AssaultFrame.RouteSpawnAnchor) -> Rect2:
 ## Every view of the pan box together, in at-rest world pixels: x -100 ... 1380, y -380 ... 1100.
 static func world_rect() -> Rect2:
 	return Rect2(-LayoutSection.PAN, AssaultFrame.VIEW_SIZE + LayoutSection.PAN * 2.0)
+
+
+## A box holding every position `RouteTimeline.sample()` can return for `route`: the box of its points and absolute handles
+## (`point + in`, `point + out`), grown by g = max(1, s / 8 + 0.5) px. Why it holds: a sample is point 0 or
+## `Curve2D.sample_baked(offset, true)`, a uniform Catmull-Rom over the baked points, which leaves the box of two neighbouring
+## baked points by at most their spacing / 8 per axis; the baked points lie on the Bezier, inside its control hull (this box);
+## `Curve2D` bisects a segment while a chord exceeds `bake_interval`, but at most 10 levels deep, so the spacing is at most
+## s = max(`bake_interval`, 3 x the longest control-polygon leg / 1024) (|B'| <= 3 x that leg). The 0.5 px covers float32 error
+## (measured: never used). The task plan docs/plans/cmxw5vw4t003zpk2xbly13hr3/3-plan.md -> *Gate time* has the derivation.
+static func route_reach(route: EnemyRoute) -> Rect2:
+	var c := route.curve if route != null else null
+	if c == null or c.point_count == 0:
+		return Rect2()
+	var box := Rect2(c.get_point_position(0), Vector2.ZERO)
+	var longest := 0.0
+	for i in c.point_count:
+		var p := c.get_point_position(i)
+		box = box.expand(p).expand(p + c.get_point_in(i)).expand(p + c.get_point_out(i))
+		if i + 1 < c.point_count:
+			var q := c.get_point_position(i + 1)
+			longest = maxf(longest, maxf(c.get_point_out(i).length(), c.get_point_in(i + 1).length()))
+			longest = maxf(longest, ((q + c.get_point_in(i + 1)) - (p + c.get_point_out(i))).length())
+	var s := maxf(c.bake_interval, 3.0 * longest / 1024.0)
+	return box.grow(maxf(1.0, s / 8.0 + 0.5))
 
 
 ## How far (px) the hull box at `centre` lies outside `view`: the largest gap along an edge normal (<= 0 when it overlaps).

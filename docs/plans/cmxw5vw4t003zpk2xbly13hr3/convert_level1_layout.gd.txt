@@ -1,0 +1,613 @@
+extends SceneTree
+## t20a converter (Phase 15, docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md §2.21.1; task plan
+## docs/plans/cmxw5vw4t003zpk2xbly13hr3/3-plan.md). Reads Level1Director's builder and schedules and writes
+## assault/scenes/levels/edelia/1/level_1_layout.tscn, then prints the lint report and the frozen tables of
+## tests/integration/test_level1_layout_conversion.gd.
+##
+## Run: godot --headless --path . -s tools/convert_level1_layout.gd            (writes the layout)
+##      godot --headless --path . -s tools/convert_level1_layout.gd -- --dry   (lints and reports only)
+##
+## Deleted at the end of t20a; its source is archived as docs/plans/cmxw5vw4t003zpk2xbly13hr3/convert_level1_layout.gd.txt.
+
+const DIRECTOR := "res://assault/scenes/levels/edelia/1/level_1_director.gd"
+const LEVEL_SCENE := "res://assault/scenes/levels/edelia/1/level_1.tscn"
+const OUT := "res://assault/scenes/levels/edelia/1/level_1_layout.tscn"
+const BUDGET := "res://assault/scenes/levels/edelia/1/level_1_budget.tres"
+const TEMPLATES := "res://assault/layout/templates/"
+const TWIN_DRONE := "res://assault/scenes/enemies/twin_laser_drone/twin_laser_drone.tscn"
+const TWIN_CONFIG := "res://assault/scenes/enemies/twin_laser_drone/twin_laser_drone_config.tres"
+const WALL_SCENE := "res://assault/scenes/hazards/laser_ray/laser_wall.tscn"
+## Sections side by side on the canvas (judgement: frame + pan box + off-screen legs of x -360 ... 1700 fit without overlap).
+const SECTION_SPACING := 2600.0
+## WaveManager.level_seed's default; level_1.tscn does not override it.
+const LEVEL_SEED := 0x5EED15
+const VIEW_CENTRE := Vector2(640.0, 360.0)
+const DESIGN_SCALE := 2.0  # ArenaCamera.WORLD_SCALE: the one design-unit -> view-pixel conversion, done once here
+
+## scene path -> the branch it takes: rail / own / pair, or templates per edge (top / left (right mirrors) / bottom).
+const FAMILIES := {
+	"res://assault/scenes/enemies/fighter/fighter.tscn": {"top": "fighter_dive_top", "left": "fighter_side_pass_left", "bottom": "fighter_rise_bottom"},
+	"res://assault/scenes/enemies/swarm_drone/swarm_drone.tscn": {"top": "drone_dive_top", "left": "drone_weave_left"},
+	"res://assault/scenes/enemies/ram_corvette/ram_corvette.tscn": {"top": "ram_line_charge_top", "left": "ram_line_charge_left"},
+	"res://assault/scenes/enemies/sniper/sniper.tscn": {"top": "sniper_corner_shot_top"},
+	"res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor.tscn": {"top": "gatling_flank_top", "left": "gatling_flank_left"},
+	"res://assault/scenes/enemies/razor_drone/razor_drone.tscn": {"top": "razor_orbit_dash_top"},
+	"res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn": {"top": "gunship_broadside_top"},
+	"res://assault/scenes/enemies/carrier/carrier.tscn": {"top": "carrier_hold_top", "anchor": AssaultFrame.RouteSpawnAnchor.WORLD_X_VIEW_Y},
+	"res://assault/scenes/enemies/bomber/bomber.tscn": {"top": "bomber_cross_top"},
+	"res://assault/scenes/enemies/missile_corvette/missile_corvette.tscn": {"top": "corvette_arc_top"},
+	"res://assault/scenes/enemies/support_ship/support_ship.tscn": {"top": "support_escort_top"},
+	"res://assault/scenes/enemies/mine_layer/mine_layer.tscn": {"left": "mine_layer_cross_left"},
+	"res://assault/scenes/enemies/hacker_frigate/hacker_frigate.tscn": {"left": "hacker_arc_left"},
+	"res://assault/scenes/enemies/laser_tender/laser_tender.tscn": {"left": "tender_hold_left"},
+	"res://assault/scenes/enemies/twin_laser_drone/twin_laser_pair_spawn.tscn": {"pair": true},
+	"res://assault/scenes/structures/turret_group/presets/assault_pair.tscn": {"own": true},
+	"res://assault/scenes/enemies/jamming_structure/jamming_structure.tscn": {"own": true},
+	"res://assault/scenes/enemies/space_fortress/space_fortress.tscn": {"own": true},
+	"res://assault/scenes/allies/ally_fighter/ally_fighter.tscn": {"rail": true},
+	"res://assault/scenes/hazards/big_asteroid/big_asteroid.tscn": {"rail": true},
+	"res://assault/scenes/hazards/small_asteroid/small_asteroid.tscn": {"rail": true},
+}
+
+## The twin pair's body (hand fix, L6): the midpoint's stop x. The rule (TOP, slide clamped) puts it at the pair's own x 140, so
+## drone A (midpoint - 210) would hold, and light its beam, at x -70.
+const PAIR_BODY_X := {"deep_space/31/3": 260.0}
+
+var pushes := PackedStringArray()
+var fallbacks := PackedStringArray()
+var hand_fixed := PackedStringArray()
+var added_cues := PackedStringArray()
+var failed := false
+
+
+func _initialize() -> void:
+	var dry := OS.get_cmdline_user_args().has("--dry")
+	var holder := Node.new()
+	var director: Node = (load(DIRECTOR) as GDScript).new()
+	holder.add_child(director)
+	var old_sections: Array = director.call(&"_build_sections")
+	var layout := AssaultLayout.new()
+	layout.name = "Level1Layout"
+	layout.level_name = "Edelia 1"
+	layout.level_seed = LEVEL_SEED
+	layout.budget = load(BUDGET) as LayoutBudget
+	var model := LayoutTimelineModel.new(layout)
+	for si in old_sections.size():
+		var old: LevelSection = old_sections[si]
+		var sec := LayoutSection.new()
+		sec.name = String(old.section_name).to_pascal_case()
+		sec.section_name = old.section_name
+		sec.end_condition = old.end_condition
+		sec.duration = old.duration
+		sec.enemies_cleared_timeout = old.enemies_cleared_timeout
+		sec.background_phase = old.background_phase
+		sec.transition_in_duration = old.transition_in_duration
+		sec.position = Vector2(SECTION_SPACING * si, 0.0)
+		LayoutTimelineModel.attach(layout, sec, layout)
+		for wi in old.waves.size():
+			var w: WaveResource = old.waves[wi]
+			var wave := LayoutWave.new()
+			wave.name = "W%02d_%s" % [wi, _time_tag(w.trigger_time)]
+			wave.trigger_time = w.trigger_time
+			LayoutTimelineModel.attach(sec, wave, layout)
+			for ei in w.entries.size():
+				_convert_entry(model, wave, w.entries[ei], "%s/%d/%d" % [old.section_name, wi, ei])
+	if failed:
+		_abort(holder, layout)
+		return
+	_add_events(layout, director)
+	_add_cues(layout)
+	_apply_hand_fixes(layout)
+	model.invalidate()
+	var issues := LayoutLint.check(layout)
+	var errs := LayoutLint.errors(issues)
+	var warn_by_rule: Dictionary = {}
+	for i in issues:
+		if not i.is_error():
+			warn_by_rule[i.rule] = int(warn_by_rule.get(i.rule, 0)) + 1
+	print("=== LINT: %d errors, %d warnings %s" % [errs.size(), issues.size() - errs.size(), warn_by_rule])
+	if not errs.is_empty():
+		print(LayoutLint.format(errs, 300))
+	print("=== L2 PUSHES (%d)\n%s" % [pushes.size(), "\n".join(pushes)])
+	print("=== TEMPLATE FALLBACKS (%d)\n%s" % [fallbacks.size(), "\n".join(fallbacks)])
+	print("=== HAND FIXES (%d)\n%s" % [hand_fixed.size(), "\n".join(hand_fixed)])
+	print("=== CUES ADDED BY THE CONVERTER (%d)\n%s" % [added_cues.size(), "\n".join(added_cues)])
+	_print_tables(old_sections, director)
+	if not dry and errs.is_empty():
+		_strip_meta(layout)
+		_save(layout)
+	elif not dry:
+		print("=== NOT WRITTEN: the layout has lint errors")
+	holder.free()
+	layout.free()
+	quit(0 if errs.is_empty() else 1)
+
+
+func _abort(holder: Node, layout: Node) -> void:
+	print("=== ABORTED: an entry the converter cannot carry (see the errors above); nothing written")
+	holder.free()
+	layout.free()
+	quit(1)
+
+
+func _fail(key: String, why: String) -> void:
+	push_error("convert_level1_layout: %s: %s" % [key, why])
+	failed = true
+
+
+# --- entries ---------------------------------------------------------------------------------------------------------------------
+
+## Refuses (R1.9 / R2.4 of the task plan) every field the layout does not carry: a non-default value would vanish silently.
+func _guard(e: SpawnEntryResource, key: String, branch: String) -> void:
+	if e.movement != null:
+		_fail(key, "movement")
+	if not e.initial_props.is_empty():
+		_fail(key, "initial_props")
+	if e.rng_seed != 0 or e.mirror or e.train_count != 1 or e.train_spacing != 0.0 or e.spawn_name != &"" \
+			or not e.launch_routes.is_empty():
+		_fail(key, "route-spawn field (rng_seed / mirror / train / spawn_name / launch_routes)")
+	if e.exit_mode != EnemyPathMover.ExitMode.FREE_ON_SCREEN_EXIT or e.exit_time != 0.0:
+		_fail(key, "exit mode")
+	if not e.look_in_moving_direction or e.look_angle != 0.0:
+		_fail(key, "look direction")
+	if e.anchor != AssaultFrame.RouteSpawnAnchor.VIEW_AT_SPAWN or e.motion != SpawnEntryResource.LayoutMotion.ROUTE:
+		_fail(key, "anchor / motion")
+	match branch:
+		"rail":
+			if e.route == null or e.route.curve == null or e.route.curve.point_count != 2:
+				_fail(key, "a rail entry must carry a two-point route")
+			if e.formation != null:
+				_fail(key, "formation on a rail entry")
+		"own", "pair":
+			if e.route != null:
+				_fail(key, "route on an %s entry" % branch)
+			if e.formation != null:
+				_fail(key, "formation on an %s entry" % branch)
+		_:
+			if e.route != null:
+				_fail(key, "route on a templated entry (it would be replaced by a template)")
+
+
+func _convert_entry(model: LayoutTimelineModel, wave: LayoutWave, e: SpawnEntryResource, key: String) -> void:
+	var path := e.ship_scene.resource_path if e.ship_scene != null else ""
+	if not FAMILIES.has(path):
+		_fail(key, "scene %s fits no branch" % path)
+		return
+	var fam: Dictionary = FAMILIES[path]
+	var branch := "rail" if fam.has("rail") else "own" if fam.has("own") else "pair" if fam.has("pair") else "template"
+	_guard(e, key, branch)
+	var p := VIEW_CENTRE + e.base_offset * DESIGN_SCALE
+	match branch:
+		"rail":
+			var sp := _bare_spawn(wave, e.ship_scene, e.route)
+			sp.delay = e.spawn_delay
+			sp.set_meta(&"key", key)
+		"own":
+			var r := EnemyRoute.new()
+			r.curve = Curve2D.new()
+			r.curve.add_point(p)
+			var sp := _bare_spawn(wave, e.ship_scene, r)
+			sp.motion = SpawnEntryResource.LayoutMotion.OWN
+			sp.delay = e.spawn_delay
+			sp.set_meta(&"key", key)
+		"pair":
+			_convert_pair(wave, e, p, key)
+		_:
+			var edge := LayoutTimelineModel.edge_of(p)
+			var side := "left" if edge == &"left" or edge == &"right" else String(edge)
+			var tname: String = fam.get(side, "")
+			if tname == "":
+				tname = fam.get("top", fam.get("left", ""))
+				fallbacks.append("%s %s at view %s (%s edge): no %s template, uses %s" % [key, path.get_file(), p, edge, side, tname])
+			var template := load(TEMPLATES + tname + ".tres") as EnemyRoute
+			var sp := model.add_spawn(wave, template, e.ship_scene, p)
+			sp.delay = e.spawn_delay
+			sp.formation = e.formation
+			sp.set_meta(&"key", key)
+			if fam.has("anchor"):
+				sp.anchor = fam["anchor"]
+			_push_l2(sp, wave, key)
+
+
+## The old TwinLaserPairSpawn (§2.17): two twin_laser_drone spawns at the drones' own spawn points (midpoint -/+ rig_length / 2),
+## each the template body placed on the midpoint and moved -/+ rig_length / 2 (TwinLaserPairSpawn.spawn_pair()'s geometry).
+func _convert_pair(wave: LayoutWave, e: SpawnEntryResource, p: Vector2, key: String) -> void:
+	var half: float = float((load(TWIN_CONFIG) as Resource).get(&"rig_length")) * 0.5
+	var template := load(TEMPLATES + "twin_pair_wall_top.tres") as EnemyRoute
+	var body := LayoutTimelineModel.place(template, p)
+	if PAIR_BODY_X.has(key):
+		var rule_x := body.curve.get_point_position(1).x
+		var dx: float = float(PAIR_BODY_X[key]) - rule_x
+		body = body.translated(Vector2(dx, 0.0)).with_point(0, p)
+		hand_fixed.append("%s %s/TwinLaserDroneA and TwinLaserDroneB (L6 fire_in_frame): the pair's body moved to midpoint stop x %.0f (rule: %.0f, drone A at x %.0f): drone A's beam_on fires in frame"
+				% [key, _wave_path(wave), PAIR_BODY_X[key], rule_x, rule_x - half])
+	var scene := load(TWIN_DRONE) as PackedScene
+	var a := _bare_spawn(wave, scene, body.translated(Vector2(-half, 0.0)).with_point(0, p - Vector2(half, 0.0)), "TwinLaserDroneA")
+	var b := _bare_spawn(wave, scene, body.translated(Vector2(half, 0.0)).with_point(0, p + Vector2(half, 0.0)), "TwinLaserDroneB")
+	for sp: LayoutSpawn in [a, b]:
+		sp.delay = e.spawn_delay
+		sp.set_meta(&"key", key)
+		_add_stops(sp, body)
+	a.set_meta(&"pair_b", b)
+
+
+func _bare_spawn(wave: LayoutWave, scene: PackedScene, route: EnemyRoute, base := "") -> LayoutSpawn:
+	var sp := LayoutSpawn.new()
+	if base == "":
+		base = scene.resource_path.get_file().get_basename().to_pascal_case()
+	sp.name = LayoutTimelineModel._free_name(wave, base, 1, true)
+	sp.enemy = scene
+	var c := Curve2D.new()
+	c.bake_interval = route.curve.bake_interval
+	for i in route.curve.point_count:
+		c.add_point(route.curve.get_point_position(i), route.curve.get_point_in(i), route.curve.get_point_out(i))
+	sp.curve = c
+	sp.speed = route.speed
+	sp.face = route.face
+	sp.face_angle = route.face_angle
+	sp.ease_legs = route.ease_legs
+	LayoutTimelineModel.attach(wave, sp, _root(wave))
+	return sp
+
+
+func _add_stops(sp: Node, route: EnemyRoute) -> void:
+	var k := 0
+	for st in route.stops:
+		_add_stop(sp, st.point, st.hold, st.speed_after, k)
+		k += 1
+
+
+func _add_stop(path: Node, point: int, hold: float, speed_after := 0.0, k := 0) -> RouteStopMarker:
+	var m := RouteStopMarker.new()
+	m.name = "Stop%d" % k if k > 0 else "Stop"
+	m.point = point
+	m.hold = hold
+	m.speed_after = speed_after
+	LayoutTimelineModel.attach(path, m, _root(path))
+	return m
+
+
+func _add_cue(sp: Node, action: StringName, params: Dictionary, time := -1.0, stop := -1, offset := 0.0) -> RouteCueMarker:
+	var n := 0
+	for c in sp.get_children():
+		if c is RouteCueMarker:
+			n += 1
+	var m := RouteCueMarker.new()
+	m.name = "Cue%d" % n if n > 0 else "Cue"
+	m.time = time
+	m.stop = stop
+	m.offset = offset
+	m.action = action
+	m.params = params
+	LayoutTimelineModel.attach(sp, m, _root(sp))
+	return m
+
+
+func _root(n: Node) -> Node:
+	while n.get_parent() != null:
+		n = n.get_parent()
+	return n
+
+
+## L2: every copy's point 0 outside the view by its hull extent + the budget margin (the lint's own measure); a short one moves
+## point 0 alone outward along its edge normal by the worst shortfall.
+func _push_l2(sp: LayoutSpawn, wave: LayoutWave, key: String) -> void:
+	var layout := _root(sp) as AssaultLayout
+	var sec := LayoutCompiler.section_of(sp)
+	var entry := LayoutCompiler.compile_spawn(layout, sec, wave, sp, [])
+	var hull := LayoutLint.hull_rect(sp.enemy)
+	var p0 := sp.curve.get_point_position(0)
+	var short := 0.0
+	for c: Dictionary in LayoutCompiler.copies(entry, 0.0):
+		var q: Vector2 = (c["route"] as EnemyRoute).curve.get_point_position(0)
+		short = maxf(short, layout.budget.edge_margin - LayoutLint.separation(q, hull, LayoutLint.spawn_views(sp.anchor)))
+	if short > 0.0:
+		var to := p0 + _normal(LayoutTimelineModel.edge_of(p0)) * short
+		sp.curve.set_point_position(0, to)
+		pushes.append("%s %s/%s: point 0 %s -> %s (%.2f px outward along %s)" % [key, _wave_path(wave), sp.name, p0, to, short,
+				_normal(LayoutTimelineModel.edge_of(p0))])
+
+
+func _normal(edge: StringName) -> Vector2:
+	match edge:
+		&"left":
+			return Vector2.LEFT
+		&"right":
+			return Vector2.RIGHT
+		&"bottom":
+			return Vector2.DOWN
+	return Vector2.UP
+
+
+func _wave_path(wave: LayoutWave) -> String:
+	return "%s/%s" % [LayoutCompiler.section_of(wave).resolved_name(), wave.name]
+
+
+func _full_name(sp: LayoutSpawn) -> String:
+	return "%s/%s" % [_wave_path(sp.get_parent() as LayoutWave), sp.name]
+
+
+static func _time_tag(t: float) -> String:
+	return ("%.1fs" % t).replace(".", "_")
+
+
+# --- cues the cue-less templates leave to the spawn (DECISIONS Phase 15 t19) ----------------------------------------------------
+
+func _add_cues(layout: AssaultLayout) -> void:
+	for sec in layout.sections():
+		for wave in sec.waves():
+			for sp in wave.spawns():
+				if sp.has_meta(&"pair_b"):
+					var b: LayoutSpawn = sp.get_meta(&"pair_b")
+					_add_cue(sp, &"beam_on", {"partner": StringName(_full_name(b))}, -1.0, 0, 0.2)
+					_add_cue(sp, &"beam_off", {}, -1.0, 0, 3.6)
+					added_cues.append("%s: beam_on(partner %s) at stop 0 + 0.2 s, beam_off at stop 0 + 3.6 s" % [_full_name(sp), _full_name(b)])
+				elif sp.enemy.resource_path.ends_with("laser_tender.tscn"):
+					_add_tender_launch(sp)
+				elif sp.enemy.resource_path.ends_with("support_ship.tscn"):
+					var target := _ram_in(wave, sp)
+					if target != null:
+						_add_cue(sp, &"ward", {"target": StringName(_full_name(target))}, 2.0)
+						added_cues.append("%s: ward(target %s) at route time 2.0 s" % [_full_name(sp), _full_name(target)])
+
+
+## The Ram Corvette spawn of `wave` nearest the support's point 0 (the ram it rides behind in the old builder).
+func _ram_in(wave: LayoutWave, support: LayoutSpawn) -> LayoutSpawn:
+	var best: LayoutSpawn = null
+	var p := support.curve.get_point_position(0)
+	for sp in wave.spawns():
+		if sp.enemy.resource_path.ends_with("ram_corvette.tscn"):
+			if best == null or sp.curve.get_point_position(0).distance_to(p) < best.curve.get_point_position(0).distance_to(p):
+				best = sp
+	return best
+
+
+## Two symmetric launch paths from the tender's hold point (judgement): out and down to their wall points, a 4.0 s stop, then off
+## the bottom; the launch at stop 0 + 0.5 s.
+func _add_tender_launch(sp: LayoutSpawn) -> void:
+	var hold_at := sp.curve.get_point_position((sp.stop_markers()[0] as RouteStopMarker).point)
+	for spec: Array in [["LaunchA", -1.0], ["LaunchB", 1.0]]:
+		var lp := RouteLaunchPath.new()
+		lp.name = spec[0]
+		var side: float = spec[1]
+		var c := Curve2D.new()
+		c.add_point(hold_at)
+		c.add_point(hold_at + Vector2(200.0 * side, 200.0))
+		c.add_point(hold_at + Vector2(200.0 * side, 800.0))
+		lp.curve = c
+		lp.speed = 280.0
+		LayoutTimelineModel.attach(sp, lp, _root(sp))
+		_add_stop(lp, 1, 4.0)
+	_add_cue(sp, &"launch_pair", {"route_a": &"LaunchA", "route_b": &"LaunchB", "beam_on": 1.0, "beam_off": 4.0}, -1.0, 0, 0.5)
+	added_cues.append("%s: launch paths LaunchA / LaunchB ((0, 0) -> (-/+200, 200) stop 4.0 s -> (-/+200, 800), 280 px/s) and launch_pair(LaunchA, LaunchB, beam_on 1.0, beam_off 4.0) at stop 0 + 0.5 s"
+			% _full_name(sp))
+
+
+# --- events ------------------------------------------------------------------------------------------------------------------
+
+func _add_events(layout: AssaultLayout, director: Node) -> void:
+	var by_name: Dictionary = {}
+	for sec in layout.sections():
+		by_name[sec.resolved_name()] = sec
+	var wall := LayoutEvent.new()
+	wall.name = "LaserWall_0_0s"
+	wall.kind = LayoutEvent.LayoutEventKind.LASER_WALL
+	wall.trigger_time = 0.0
+	wall.scene = load(WALL_SCENE) as PackedScene
+	wall.position = wall_position()
+	LayoutTimelineModel.attach(by_name[&"deep_space"], wall, layout)
+	var columns: Dictionary = director.call(&"laser_column_schedule")
+	for sname: StringName in columns:
+		for row: Dictionary in columns[sname]:
+			var ev := LayoutEvent.new()
+			ev.name = "Columns_%s" % _time_tag(float(row["time"]))
+			ev.kind = LayoutEvent.LayoutEventKind.LASER_COLUMNS
+			ev.trigger_time = float(row["time"])
+			ev.columns = PackedInt32Array(row["columns"])
+			LayoutTimelineModel.attach(by_name[sname], ev, layout)
+	var schedules: Dictionary = director.call(&"_build_schedules")
+	for sname: StringName in schedules:
+		for row: Dictionary in schedules[sname]:
+			var c: Callable = row["callable"]
+			var m := String(c.get_method())
+			if m == "_spawn_laser_columns":
+				continue
+			var ev := LayoutEvent.new()
+			ev.trigger_time = float(row["time"])
+			if m.begins_with("_spawn_bonus_drone"):
+				ev.kind = LayoutEvent.LayoutEventKind.BONUS_DRONE
+				# The drone's old spawn point in view pixels: (640, 360) + the director's camera offset; it flies +x when x < 640.
+				ev.position = VIEW_CENTRE + (Vector2(-680.0, 60.0) if m.ends_with("left_to_right") else Vector2(680.0, 60.0))
+				ev.name = "BonusDrone_%s" % _time_tag(ev.trigger_time)
+			elif m.begins_with("_trigger_skill_challenge"):
+				ev.kind = LayoutEvent.LayoutEventKind.SKILL_CHALLENGE
+				var holder := director.get_parent()
+				var before := holder.get_child_count()
+				c.call()  # adds a SkillChallengeRunner (off-tree: its _ready never runs) to the holder
+				if holder.get_child_count() != before + 1:
+					_fail("%s %.1f" % [sname, ev.trigger_time], "the skill challenge added no runner")
+					continue
+				var runner := holder.get_child(before)
+				ev.challenge = (runner.get(&"challenge") as Resource).duplicate()
+				runner.free()
+				ev.name = "SkillChallenge_%s" % _time_tag(ev.trigger_time)
+			else:
+				_fail(String(sname), "unknown schedule method " + m)
+				continue
+			LayoutTimelineModel.attach(by_name[sname], ev, layout)
+
+
+## The position of the node of level_1.tscn that instances the laser wall (read through get_state(), by the scene it instances).
+static func wall_position() -> Vector2:
+	var st := (load(LEVEL_SCENE) as PackedScene).get_state()
+	for i in st.get_node_count():
+		var inst := st.get_node_instance(i)
+		if inst != null and inst.resource_path == WALL_SCENE:
+			for k in st.get_node_property_count(i):
+				if st.get_node_property_name(i, k) == &"position":
+					return st.get_node_property_value(i, k)
+			return Vector2.ZERO
+	push_error("no node of level_1.tscn instances " + WALL_SCENE)
+	return Vector2.ZERO
+
+
+# --- hand fixes (listed in the task report) ------------------------------------------------------------------------------------
+
+## old entry key -> [rule, change, Callable(spawn)]. The twin pair's is PAIR_BODY_X (applied while converting it).
+func _hand_fixes() -> Dictionary:
+	var side_pass := "side-pass body slid so its stop is at view y 180 (the rule's slide clamp left it at y 90): the diagonal's +-140 px slot spread fires in frame"
+	return {
+		"deep_space/11/0": [&"L6 fire_in_frame", side_pass, _slide_to_stop_y.bind(180.0)],
+		"deep_space/16/0": [&"L6 fire_in_frame", side_pass, _slide_to_stop_y.bind(180.0)],
+		"planet_approach/25/0": [&"L6 fire_in_frame", side_pass, _slide_to_stop_y.bind(180.0)],
+		"planet_approach/25/1": [&"L6 fire_in_frame", "dive body slid so its stop is at view x 100 (rule: 80): the diagonal's left slot fires at x 40", _slide_to_stop_x.bind(100.0)],
+		"planet_approach/23/1": [&"L10 density", "legs after its first stop at 420 px/s (template 320): gone before the 92.0 s sniper pair (8 > 7.5 specialists at 92.0 s)", _speed_after.bind(0, 420.0)],
+		"cloud_descent/23/3": [&"L8 clears_in_time", "leaves its stop at 320 px/s (template 220): gone before the 86.0 s deadline", _speed_after.bind(0, 320.0)],
+		"cloud_descent/23/4": [&"L8 clears_in_time", "leaves its stop at 320 px/s (template 220): gone before the 86.0 s deadline", _speed_after.bind(0, 320.0)],
+	}
+
+
+func _apply_hand_fixes(layout: AssaultLayout) -> void:
+	var fixes := _hand_fixes()
+	var seen: Dictionary = {}
+	for sec in layout.sections():
+		for wave in sec.waves():
+			for sp in wave.spawns():
+				var key: String = sp.get_meta(&"key", "")
+				if fixes.has(key):
+					var f: Array = fixes[key]
+					(f[2] as Callable).call(sp)
+					seen[key] = true
+					hand_fixed.append("%s %s (%s): %s" % [key, _full_name(sp), f[0], f[1]])
+	for key in fixes:
+		if not seen.has(key):
+			_fail(key, "hand fix matched no spawn")
+
+
+## Every point but point 0 moves by the same dy, so the first stop sits at view y `y` (point 0 stays the spawn point).
+func _slide_to_stop_y(sp: LayoutSpawn, y: float) -> void:
+	var dy := y - sp.curve.get_point_position((sp.stop_markers()[0] as RouteStopMarker).point).y
+	for i in range(1, sp.curve.point_count):
+		sp.curve.set_point_position(i, sp.curve.get_point_position(i) + Vector2(0.0, dy))
+
+
+func _slide_to_stop_x(sp: LayoutSpawn, x: float) -> void:
+	var dx := x - sp.curve.get_point_position((sp.stop_markers()[0] as RouteStopMarker).point).x
+	for i in range(1, sp.curve.point_count):
+		sp.curve.set_point_position(i, sp.curve.get_point_position(i) + Vector2(dx, 0.0))
+
+
+func _speed_after(sp: LayoutSpawn, stop: int, speed: float) -> void:
+	(sp.stop_markers()[stop] as RouteStopMarker).speed_after = speed
+
+
+# --- saving --------------------------------------------------------------------------------------------------------------------
+
+func _strip_meta(node: Node) -> void:
+	for m in node.get_meta_list():
+		node.remove_meta(m)
+	for c in node.get_children():
+		_strip_meta(c)
+
+
+func _save(layout: AssaultLayout) -> void:
+	var packed := PackedScene.new()
+	var err := packed.pack(layout)
+	if err != OK:
+		push_error("pack failed: %d" % err)
+		return
+	err = ResourceSaver.save(packed, OUT)
+	if err != OK:
+		push_error("save failed: %d" % err)
+		return
+	var abs_path := ProjectSettings.globalize_path(OUT)
+	var text := FileAccess.get_file_as_string(abs_path)
+	text = RegEx.create_from_string(" uid=\"uid://[a-z0-9]+\"").sub(text, "", true)
+	var f := FileAccess.open(abs_path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+	print("=== WROTE " + OUT)
+
+
+# --- the frozen tables of test_level1_layout_conversion.gd ----------------------------------------------------------------------
+
+func _print_tables(old_sections: Array, director: Node) -> void:
+	var lines := PackedStringArray()
+	lines.append("const OLD_SECTIONS := [")
+	for s: LevelSection in old_sections:
+		var triggers := PackedStringArray()
+		for w: WaveResource in s.waves:
+			triggers.append(_num(w.trigger_time))
+		lines.append("\t[&\"%s\", %d, %s, %s, %s, \"%s\", [%s]]," % [s.section_name, s.end_condition, _num(s.duration),
+				_num(s.enemies_cleared_timeout), _num(s.transition_in_duration),
+				s.background_phase.resource_path if s.background_phase != null else "", ", ".join(triggers)])
+	lines.append("]")
+	lines.append("const OLD_ENTRIES := [")
+	for s: LevelSection in old_sections:
+		for w: WaveResource in s.waves:
+			for e: SpawnEntryResource in w.entries:
+				var p := VIEW_CENTRE + e.base_offset * DESIGN_SCALE
+				if e.route != null and e.route.curve != null and e.route.curve.point_count > 0:
+					p = e.route.curve.get_point_position(0)
+				lines.append("\t[&\"%s\", %s, %s, \"%s\", Vector2(%s, %s), \"%s\"]," % [s.section_name, _num(w.trigger_time),
+						_num(e.spawn_delay), e.ship_scene.resource_path, _num(p.x), _num(p.y), formation_signature(e.formation)])
+	lines.append("]")
+	var columns: Dictionary = director.call(&"laser_column_schedule")
+	lines.append("const OLD_COLUMNS := {")
+	for sname: StringName in columns:
+		var rows := PackedStringArray()
+		for row: Dictionary in columns[sname]:
+			rows.append("[%s, %s]" % [_num(float(row["time"])), str(row["columns"])])
+		lines.append("\t&\"%s\": [%s]," % [sname, ", ".join(rows)])
+	lines.append("}")
+	var drones: Dictionary = {}
+	var challenges: Dictionary = {}
+	var schedules: Dictionary = director.call(&"_build_schedules")
+	for sname: StringName in schedules:
+		for row: Dictionary in schedules[sname]:
+			var m := String((row["callable"] as Callable).get_method())
+			var t := float(row["time"])
+			if m.begins_with("_spawn_bonus_drone"):
+				var at := VIEW_CENTRE + (Vector2(-680.0, 60.0) if m.ends_with("left_to_right") else Vector2(680.0, 60.0))
+				if not drones.has(sname):
+					drones[sname] = []
+				(drones[sname] as Array).append("[%s, Vector2(%s, %s)]" % [_num(t), _num(at.x), _num(at.y)])
+			elif m.begins_with("_trigger_skill_challenge"):
+				var holder := director.get_parent()
+				var before := holder.get_child_count()
+				(row["callable"] as Callable).call()
+				var runner := holder.get_child(before)
+				var res: SkillChallengeResource = runner.get(&"challenge")
+				if not challenges.has(sname):
+					challenges[sname] = []
+				(challenges[sname] as Array).append("[%s, \"%s\", %s, %d, %d]" % [_num(t), res.challenge_name,
+						_num(res.duration), res.clean_bonus, res.partial_bonus])
+				runner.free()
+	lines.append("const OLD_BONUS_DRONES := {")
+	for sname in drones:
+		lines.append("\t&\"%s\": [%s]," % [sname, ", ".join(PackedStringArray(drones[sname]))])
+	lines.append("}")
+	lines.append("const OLD_CHALLENGES := {")
+	for sname in challenges:
+		lines.append("\t&\"%s\": [%s]," % [sname, ", ".join(PackedStringArray(challenges[sname]))])
+	lines.append("}")
+	var wp := wall_position()
+	lines.append("const WALL_POSITION := Vector2(%s, %s)" % [_num(wp.x), _num(wp.y)])
+	print("=== TABLES BEGIN\n%s\n=== TABLES END" % "\n".join(lines))
+
+
+## Class name + every stored script property, in declaration order: "VFormation(count=5,spread=40.0,…)"; "" for none. The
+## equivalence test computes the same string for compiled entries.
+static func formation_signature(f: FormationResource) -> String:
+	if f == null:
+		return ""
+	var parts := PackedStringArray()
+	for prop: Dictionary in f.get_property_list():
+		if int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and int(prop["usage"]) & PROPERTY_USAGE_STORAGE:
+			parts.append("%s=%s" % [prop["name"], str(f.get(prop["name"]))])
+	return "%s(%s)" % [(f.get_script() as Script).get_global_name(), ",".join(parts)]
+
+
+static func _num(v: float) -> String:
+	var s := str(v)
+	return s if "." in s or "e" in s or "inf" in s or "nan" in s else s + ".0"

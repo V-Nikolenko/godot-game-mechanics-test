@@ -129,6 +129,31 @@ func sample(t: float) -> RouteSample:
 	return s
 
 
+## `sample(t).position` alone, by the same arithmetic, with no heading and no `RouteSample` (Phase 15 t20a): `LayoutLint`'s
+## per-tick sweeps (L6, L9) read only the position, and the heading's `sample_baked_with_rotation()` was most of their cost.
+## Keep it in step with `sample()`: `tests/unit/test_route_timeline_position_at.gd` asserts the two are equal bit for bit.
+func position_at(t: float) -> Vector2:
+	var n := _curve.point_count if _curve != null else 0
+	if n == 0:
+		return Vector2.ZERO
+	if n == 1 or _seg_t0.is_empty():
+		return _curve.get_point_position(0)
+	var tc := clampf(t, 0.0, _total)
+	var i := _find_segment(tc)
+	if _seg_hold[i] == 1:
+		return _position_at(_seg_off[i])
+	var t0: float = _seg_t0[i]
+	var dur: float = _seg_t1[i] - t0
+	var span: float = _seg_span[i]
+	var u := clampf((tc - t0) / dur, 0.0, 1.0)
+	var along := u
+	if _route.ease_legs:
+		along = u * u * (3.0 - 2.0 * u)
+	var start: float = _seg_off[i]
+	var off: float = start + span * along
+	return _position_at(off)
+
+
 func _find_segment(t: float) -> int:
 	var count := _seg_t0.size()
 	# Linear scan: routes have a handful of legs and stops, and a follower samples once per tick.
