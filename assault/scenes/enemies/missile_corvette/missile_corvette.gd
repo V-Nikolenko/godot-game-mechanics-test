@@ -18,26 +18,22 @@ extends BaseEnemy
 ## `launch_velocity()` (inherited along the launch direction) and `rocket_clear_radius()` (the hull radius, so the
 ## rocket arms only once it is clear of the hull and the corvette never hits itself).
 ##
-## RAILS. While an `EnemyPathMover` owns the motion (`is_ai_suspended()`), `velocity` stays 0 because the rail writes
-## `global_position`, so the corvette observes the position change per PHYSICS tick (`SceneTree.physics_frame`: a render
-## frame can hold zero or several ticks, which would make a per-frame reading jitter) for `launch_velocity()`, and
-## `_process` runs the
-## fallback clock: a Dumb rocket DOWN every `config.rail_rocket_interval`. Nothing here writes motion.
+## ROUTES. While a `RouteFollower` (or a legacy rail) owns the motion (`is_ai_suspended()`), `velocity` stays 0 because
+## it writes `global_position`, so the corvette observes the position change per PHYSICS tick (`SceneTree.physics_frame`: a
+## render frame can hold zero or several ticks, which would make a per-frame reading jitter) for `launch_velocity()`. A
+## route corvette fires only on a `salvo` cue (`MissileCorvetteRouteActions`, through `fire()`; Phase 15 t14). Nothing here
+## writes motion or runs a clock.
 ##
-## Spawn with b.missile_corvette().at(x, y). Nothing places it on a rail; the fallback keeps a future `.move()` from
-## being silent.
+## Spawn with b.missile_corvette().at(x, y).
 
 ## The hull radius (px): the shared body / hurtbox / contact shape.
 const HULL_RADIUS := 40.0
-## How far below a rail corvette its fallback rocket is aimed (px).
-const RAIL_AIM_RANGE := 600.0
 
 @export var config: MissileCorvetteConfig = load("res://assault/scenes/enemies/missile_corvette/missile_corvette_config.tres")
 
 ## Rockets `fire()` could not launch because a pool was exhausted.
 var rockets_refused: int = 0
 
-var _rail_clock: float = 0.0
 var _last_position: Vector2 = Vector2.ZERO
 var _observed_velocity: Vector2 = Vector2.ZERO
 var _next_tube: int = 0
@@ -81,16 +77,6 @@ func _apply_config(cfg: MissileCorvetteConfig) -> void:
 	_corvette_brain.config = cfg
 
 
-## The rail fallback clock (plan §2.9): active only while a rail owns the corvette.
-func _process(delta: float) -> void:
-	if not is_ai_suspended() or config == null:
-		return
-	_rail_clock += delta
-	if _rail_clock >= config.rail_rocket_interval:
-		_rail_clock -= config.rail_rocket_interval
-		fire(EnemyRocket.Kind.DUMB, global_position + Vector2.DOWN * RAIL_AIM_RANGE)
-
-
 ## Takes a rocket of `kind` from its pool at the next tube's position and launches it at `aim_point`. Alternates
 ## tubes. Returns the rocket, or null when the pool is exhausted (counted in `rockets_refused`). Sets no rocket field.
 func fire(kind: EnemyRocket.Kind, aim_point: Vector2) -> EnemyRocket:
@@ -110,8 +96,8 @@ func next_tube_position() -> Vector2:
 
 
 ## Duck-typed launcher question (`EnemyRocket.launch`): how fast the corvette is moving. `velocity` under AI; on a
-## rail, where `EnemyPathMover` writes the position and `velocity` stays 0, the position change observed over the
-## last frame.
+## route (or a rail), where the follower writes the position and `velocity` stays 0, the position change observed over
+## the last physics tick.
 func launch_velocity() -> Vector2:
 	return _observed_velocity if is_ai_suspended() else velocity
 
@@ -142,7 +128,7 @@ static func _build_glow_texture() -> Texture2D:
 	return texture
 
 
-## One reading per physics tick: the position change since the previous tick over that tick's delta. (A rail writes
+## One reading per physics tick: the position change since the previous tick over that tick's delta. (A route writes
 ## the position in its own `_physics_process`, so between two `physics_frame`s the move is exactly one tick's.)
 func _on_physics_frame() -> void:
 	_observe_motion(get_physics_process_delta_time())

@@ -87,7 +87,7 @@
   with a `ProjectileLifetime` backstop of `open_space_mine_backstop` 240 s. Trigger, warning and blast numbers are the variant scene's (a pulse mine keeps its blast of 8).
   The eject is launched at `2d / (eject_time − one tick)` so the mine comes to rest on the point (within 4 px).
 - `MineLayer._ready()` joins group `enemies` (`BaseEnemy` does not; placed `ALL` mines look for that group).
-- **Rail fallback:** while an `EnemyPathMover` owns it, a PROXIMITY mine drops at the dispenser every `rail_mine_interval` 1.6 s (speed 0, Assault life).
+- **On a route (Phase 15 t14):** a route layer (`RouteFollower`) is suspended and lays only on a `lay` cue (`mine_layer_route_actions.gd`) through `MineLayer.drop_mine()`: `lay(variant PROXIMITY | CHAIN | PULSE | HOMING, count 0 = mines_per_pass 6, interval 0 = mine_step / lay_speed)`, mine k at cue + k × interval, resting on the dispenser where it was dropped (a HOMING mine then creeps as its scene says), with the Assault life. EMP / DRIFTING are refused. **Pool fallback:** `drop_mine()` takes a PROXIMITY mine when the variant's pool is dry (Pulse / Homing 5, Chain 6), so a default 6-mine `lay(PULSE)` gives 5 PULSE then 1 PROXIMITY, the same every run. The hatch eases open over `hatch_seconds` while it lays and closed after (snapped shut on cancel); light ARMED while it lays. The brain's live-mine cap is not applied. Nothing leaves with the hull outside the shake-free view. `ordnance_tail` 9.45 s (`EnemyMineScenes.tail_of()`, the worst variant: Assault life 9 + warning 0.25 + the longest chain delay 0.2). The old rail fallback (`_process` clock, `rail_mine_interval`) is deleted. Gate `tests/integration/test_route_actions_ordnance.gd`.
 
 ## Art, hatch and wake
 

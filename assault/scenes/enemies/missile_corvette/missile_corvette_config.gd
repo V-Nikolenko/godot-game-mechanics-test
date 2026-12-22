@@ -69,10 +69,6 @@ extends ShipConfig
 ## Assault DISENGAGE speed (px/s).
 @export var exit_speed: float = 280.0
 
-@export_group("Rail")
-## While a rail owns the corvette: a Dumb rocket DOWN every this many seconds.
-@export var rail_rocket_interval: float = 2.5
-
 @export_group("Idle")
 ## Open Space hub only (epic §2.16; task t15). The corvette patrols a slow ring round its `patrol_anchor` until the
 ## player comes within `perceive_radius`, and goes home once the player is further than `lose_radius` (px).

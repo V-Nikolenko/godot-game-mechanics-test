@@ -351,7 +351,7 @@ generator 160 (its bubble, 120 points, covers the core and both engines), core 9
 
 **Builder:** `b.bomber()`  
 **Scene:** `bomber.tscn`  
-**Movement:** AI-driven (`BomberBrain` + `EnemyMover`); `.move()` puts it on a rail, where it drops a gravity bomb DOWN every `rail_bomb_interval`. Off rails it flies bombing runs (Phase 4 t10): a mine wall across where a moving player is heading, a gravity bomb on a slow close player, a pursuit bomb on a far or boosting one, then an escape arc — see `bomber/ENEMY.md`. Level 1 spawns it off rails since t21.  
+**Movement:** AI-driven (`BomberBrain` + `EnemyMover`); On an Assault route it is suspended and drops ordnance only on a cue (`mines`, `gravity_bomb`, `pursuit_bomb`; Phase 15 t14). Otherwise it flies bombing runs (Phase 4 t10): a mine wall across where a moving player is heading, a gravity bomb on a slow close player, a pursuit bomb on a far or boosting one, then an escape arc — see `bomber/ENEMY.md`. Level 1 spawns it off rails since t21.  
 **Shoots:** Yes — gravity bombs, mines, pursuit bombs (`EnemyOrdnance`), shootable.  
 **HP:** 150 (a wide 96 × 44 body: the wings are shootable); every bomb, mine and pursuit bomb it leaves can be shot down  
 **Score:** 80 (ordnance scores nothing)
@@ -362,7 +362,6 @@ generator 160 (its bubble, 120 points, covers the core and both engines), core 9
 |-------|---------|-------|
 | `max_speed` | 240.0 | Transit speed. |
 | `run_speed` | 170.0 | Bombing-run speed. |
-| `rail_bomb_interval` | 1.2 s | Seconds between bombs while on a rail. |
 
 (Plus the ordnance and prediction fields: read `bomber_config.gd`.)
 
@@ -375,9 +374,6 @@ b.bomber().at(0, -400)
 b.bomber().at(0, -400)
 b.drone().at(-72, -400).delay(0.4)
 b.drone().at( 72, -400).delay(0.4)
-
-# On a rail (legacy shape): a gravity bomb straight down every rail_bomb_interval
-b.bomber().at(0, -400).move(b.straight(82))
 ```
 
 ---
@@ -386,12 +382,12 @@ b.bomber().at(0, -400).move(b.straight(82))
 
 **Builder:** `b.missile_corvette()`  
 **Scene:** `missile_corvette.tscn`  
-**Movement:** AI-driven (`MissileCorvetteBrain` + `EnemyMover`); closes to its held range (620 Open Space / 460 Assault), then circles the player on a broad, drifting, reversing arc with its nose on them, breaking off sideways inside `min_range` 380. Fires a telegraphed (0.7 s, tubes glow) salvo of 3 rockets (2 Warheads) only at a player inside its 45° nose cone, every 4–5 s, aimed at where the player is heading (kind by distance and motion: Warhead < 420 px, Pursuit at a fleeing player, Cluster at a far crossing one, else Dumb). Leaves when its Assault budget (`engage_seconds` 7.0) ends, after any salvo it has started. `.move()` puts it on a rail, where it fires a Dumb rocket DOWN every `rail_rocket_interval`. See `missile_corvette/ENEMY.md`.  
+**Movement:** AI-driven (`MissileCorvetteBrain` + `EnemyMover`); closes to its held range (620 Open Space / 460 Assault), then circles the player on a broad, drifting, reversing arc with its nose on them, breaking off sideways inside `min_range` 380. Fires a telegraphed (0.7 s, tubes glow) salvo of 3 rockets (2 Warheads) only at a player inside its 45° nose cone, every 4–5 s, aimed at where the player is heading (kind by distance and motion: Warhead < 420 px, Pursuit at a fleeing player, Cluster at a far crossing one, else Dumb). Leaves when its Assault budget (`engage_seconds` 7.0) ends, after any salvo it has started. On an Assault route it fires only on a `salvo` cue (Phase 15 t14). See `missile_corvette/ENEMY.md`.  
 **Shoots:** Rockets (`EnemyRocket`: Dumb, Pursuit, Cluster, Delayed Warhead) from four persistent pools; every rocket can be shot down.  
 **HP:** 160 (a 40 px circle); contact damage 30  
 **Score:** 70 (rockets score nothing)
 
-**Config fields** (`MissileCorvetteConfig`): `max_speed` 210, `acceleration` 240, `salvo_count` 3, `warhead_salvo_count` 2, `salvo_period_min` 4.0, `rail_rocket_interval` 2.5 s — the rest in `missile_corvette_config.gd`.
+**Config fields** (`MissileCorvetteConfig`): `max_speed` 210, `acceleration` 240, `salvo_count` 3, `warhead_salvo_count` 2, `salvo_period_min` 4.0 — the rest in `missile_corvette_config.gd`.
 
 **Level 1:** deep_space 12.0 s, planet_approach 40.0 s and 85.0 s, AI-driven (no `.move()`). **Never place it in an `ENEMIES_CLEARED` section** — its persistent rockets would hold the section open (`test_engagement_deadline.gd`).
 
@@ -424,12 +420,12 @@ b.support_ship().at(0, -400)
 
 **Builder:** `b.mine_layer()`  
 **Scene:** `mine_layer.tscn`  
-**Movement:** AI-driven (`MineLayerBrain` + `EnemyMover`). Open Space: idles at its patrol point, then, once it notices the player, orbits at 600 px and flies **passes** — it closes on a run-in point, then crosses the player's path sideways at `lay_speed` 170, laying one line of 6 mines (ZIGZAG or ARC, 600 px) from its stern, breaks off and repositions; one line every ~10-14 s. Assault: the same logic clamped to the corridor, **one pass per life** along the horizontal axis, then it leaves. `.move()` puts it on a rail, where it drops a PROXIMITY mine every `rail_mine_interval` 1.6 s.  
+**Movement:** AI-driven (`MineLayerBrain` + `EnemyMover`). Open Space: idles at its patrol point, then, once it notices the player, orbits at 600 px and flies **passes** — it closes on a run-in point, then crosses the player's path sideways at `lay_speed` 170, laying one line of 6 mines (ZIGZAG or ARC, 600 px) from its stern, breaks off and repositions; one line every ~10-14 s. Assault: the same logic clamped to the corridor, **one pass per life** along the horizontal axis, then it leaves. On an Assault route it lays only on a `lay` cue (Phase 15 t14).  
 **Shoots:** No guns. Mines (`EnemyMine`: proximity 50 %, chain 20 %, pulse 15 %, homing 15 % by default; drifting and EMP weight 0) from four persistent pools; a player bullet defuses a mine (a chain mine detonates).  
 **HP:** 140 (an r 40 circle, ~96 px hull); contact damage 25 (COLLISION)  
 **Score:** 60 (mines score nothing)
 
-**Config fields** (`MineLayerConfig`): `max_speed` 240, `lay_speed` 170, `exit_speed` 300, `mines_per_pass` 6, `pass_length` 600, `mine_step` 100, `max_live_mines` 18 / `assault_max_live_mines` 8, `assault_mine_life` 9.0 s, `open_space_mine_life` 0 (never fizzles) with a 240 s backstop, `engage_seconds` 9.0, `pass_period_min`/`max` 5-7 s, `perceive_radius` 650 / `lose_radius` 1500, `rail_mine_interval` 1.6, mine weights `w_*` — the rest in `mine_layer_config.gd`. `.tres` wins over the scene.
+**Config fields** (`MineLayerConfig`): `max_speed` 240, `lay_speed` 170, `exit_speed` 300, `mines_per_pass` 6, `pass_length` 600, `mine_step` 100, `max_live_mines` 18 / `assault_max_live_mines` 8, `assault_mine_life` 9.0 s, `open_space_mine_life` 0 (never fizzles) with a 240 s backstop, `engage_seconds` 9.0, `pass_period_min`/`max` 5-7 s, `perceive_radius` 650 / `lose_radius` 1500, mine weights `w_*` — the rest in `mine_layer_config.gd`. `.tres` wins over the scene.
 
 **Level 1:** deep_space 16.0 s (from the left) and planet_approach 47.0 s (from the right), AI-driven (no `.move()`). **Never place it in an `ENEMIES_CLEARED` section** — its persistent mines would hold the section open (`test_engagement_deadline.gd`). **Hub:** one patrols a 2600 px ring at bearing −22.5°. Counts as a specialist in the frozen 2.5× density gate (`EXPECTED_PH7`).
 
@@ -437,9 +433,6 @@ b.support_ship().at(0, -400)
 ```gdscript
 # Spawn it and let it fly its own pass (no .move()) - level 1's shape
 b.mine_layer().at(-400, -160)
-
-# On a rail (legacy shape): a proximity mine every rail_mine_interval
-b.mine_layer().at(0, -400).move(b.straight(82))
 ```
 
 ---
@@ -772,8 +765,8 @@ scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up
 
 | Rule | Detail |
 |------|--------|
-| **Always `.move()` path-following enemies** | None left on the AI roster. `ram`, `sniper` / `sniper_enemy` and `bomber` are AI enemies since Phase 4 (level 1 spawns them with no `.move()` in every section, t21 / t22); a rail still works and runs each one's rail fallback (sniper telegraph cycle, bomber rail bombs, ram straight line). |
-| **Never `.move()` self-AI enemies** | `drone`, `razor_drone`, `heavy_gunship`, `carrier`, `fighter`, `gatling_interceptor`, `ram`, `sniper`, `bomber` — attaching `EnemyPathMover` suspends their AI. `fighter`, `gatling_interceptor`, `sniper` and `bomber` fall back to a legacy weapon on a rail (a legacy fallback no shipped spawn uses; the fortress's escorts are brain-driven and fly no rails); the ram keeps its ARMOR contact armed; the rest go quiet. |
+| **Always `.move()` path-following enemies** | None left on the AI roster. `ram`, `sniper` / `sniper_enemy` and `bomber` are AI enemies since Phase 4 (level 1 spawns them with no `.move()` in every section, t21 / t22); their rail fallbacks are deleted (Phase 15 t13 / t14): on a route they act only on cues. |
+| **Never `.move()` self-AI enemies** | `drone`, `razor_drone`, `heavy_gunship`, `carrier`, `fighter`, `gatling_interceptor`, `ram`, `sniper`, `bomber` — attaching `EnemyPathMover` suspends their AI. None of them has a rail fallback weapon any more (Phase 15 t11-t14 deleted them: on a route a ship acts only on cues); the ram keeps its ARMOR contact armed; the rest go quiet. |
 | **Off-screen entries need `.free_after()`** | Enemies entering from the sides never exit via the top/bottom. Without `free_after` they linger indefinitely. |
 | **`sniper_enemy` on a rail** | No fly-in constant any more: a rail suspends the brain and the telegraph cycle starts at spawn. Without `.move()` it runs its AI relocation loop. |
 | **Heavy Gunship spawns above the screen** | Use `y` between `-400` and `-600` in design units so it enters from off-screen top (level 1: `.at(0, -500)` / `.at(160, -500)`, never `-160`, which is inside the level-start laser wall). A Carrier uses `y` about `-260` (world-anchored x) and never goes in an `ENEMIES_CLEARED` section. |

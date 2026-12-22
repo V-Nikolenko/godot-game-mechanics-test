@@ -306,9 +306,13 @@ func _two_speed_kind_clears(window: float, launch_speed: float, final_speed: flo
 func test_the_gravity_bomb_clears_its_lifetime_at_its_slowest_fired_speed() -> void:
 	var cfg: BomberConfig = _SHIPPED_BOMBER
 	var lt := _ordnance_lifetime(EnemyOrdnance.Kind.GRAVITY_BOMB)
+	# The brain fires at `gravity_bomb_speed`; a route `gravity_bomb` cue (Phase 15 t14) at any speed it is given, raised to
+	# the action's floor, so the slowest a route can fire it is that floor.
+	var route_floor: float = load("res://assault/scenes/enemies/bomber/bomber_route_actions.gd").min_gravity_bomb_speed()
+	assert_gt(route_floor, 0.0, "sanity: the route action has a floor")
 	assert_true(_constant_speed_kind_clears(lt.max_distance,
-			minf(cfg.gravity_bomb_speed, cfg.rail_bomb_speed), lt.max_time),
-			"gravity bomb: max_distance / slowest speed must fit max_time (1800 / 120 = 15 <= 16)")
+			minf(cfg.gravity_bomb_speed, route_floor), lt.max_time),
+			"gravity bomb: max_distance / slowest speed must fit max_time (1800 / 112.5 = 16 <= 16)")
 
 
 func test_the_pursuit_bomb_clears_its_lifetime_through_both_of_its_speeds() -> void:
@@ -384,7 +388,7 @@ func test_a_synthetic_100px_per_s_gravity_bomb_fails_its_row() -> void:
 func test_no_ordnance_speed_is_in_the_round_speed_list() -> void:
 	var cfg: BomberConfig = _SHIPPED_BOMBER
 	var speeds := _every_shipped_enemy_bullet_speed()
-	for s: float in [cfg.gravity_bomb_speed, cfg.rail_bomb_speed, cfg.pursuit_launch_speed]:
+	for s: float in [cfg.gravity_bomb_speed, cfg.pursuit_launch_speed]:
 		assert_false(speeds.has(s),
 				"%s px/s is ordnance, which has its own rows - it must not shift the round defaults" % s)
 

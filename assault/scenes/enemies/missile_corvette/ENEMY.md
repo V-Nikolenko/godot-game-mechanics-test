@@ -53,10 +53,10 @@
 - **Launcher API:** `MissileCorvette.fire(kind, aim_point) -> EnemyRocket` takes a rocket from that kind's pool at the next tube (`Tubes/TubeL`, `TubeR`,
   local (±18, 30), alternating) and calls `launch(dir, aim_point, self)`. It sets **no** rocket field; arming, speeds and damage are the rocket's own.
   Null (counted in `rockets_refused`) when the pool is exhausted. `launch_velocity()` is `velocity` under AI and the position change observed per physics
-  tick (`SceneTree.physics_frame`) while a rail drives it; `rocket_clear_radius()` is 40, so a rocket arms only once clear of the hull.
+  tick (`SceneTree.physics_frame`) while a rail or a route drives it; `rocket_clear_radius()` is 40, so a rocket arms only once clear of the hull.
 - **Pools:** `DumbPool` 3, `PursuitPool` 6, `ClusterPool` 3, `WarheadPool` 4 — direct root children, `persist_after_owner_death`, sized by
   `EnemyRocketScenes.pool_size_for(kind, config)`; rockets in flight outlive the corvette.
-- **Rail fallback:** while a rail owns it (`is_ai_suspended()`), a root `_process` clock fires a Dumb rocket straight DOWN every `rail_rocket_interval` 2.5 s.
+- **On a route (Phase 15 t14):** a route corvette (`RouteFollower`) is suspended and fires only on a `salvo` cue (`missile_corvette_route_actions.gd`) through `MissileCorvette.fire()`: `salvo(kind DUMB | PURSUIT | CLUSTER | WARHEAD, count 0 = the brain's `salvo_size(kind)`, gap −1 = `salvo_gap`, telegraph −1 = `salvo_telegraph`, lead 0)`. CHARGING light and brightening tube lamps through the telegraph; at its end the aim **locks** on `aim_point(lead)` (ARMED), and rocket i leaves at telegraph + i × gap from alternating tubes, every one at the locked point (a WARHEAD pair ± `warhead_offset` across the hull-to-lock line). Light OFF and lamps dark after or on cancel. Nothing leaves with the hull outside the shake-free view. `launch_velocity()` still reads the observed per-tick motion, so a moving route corvette never hits itself. `ordnance_tail` 7 s (the Delayed Warhead's life). The old rail fallback (`_process` clock, `rail_rocket_interval`, `RAIL_AIM_RANGE`) is deleted. Gate `tests/integration/test_route_actions_ordnance.gd`.
 - **Death / scoring:** score 70, standard `BaseEnemy` death. Rockets are never in group `enemies` and never scored.
 
 ---
@@ -71,7 +71,6 @@
 | `orbit_angular_speed`, `reversal_min/max` | 0.22, 4.0–7.0 | The broad arc: angular speed, reversal interval |
 | `launch_cone_deg`, `salvo_telegraph`, `salvo_count`, `warhead_salvo_count`, `salvo_gap`, `salvo_period_min/max`, `salvo_lead_step`, `warhead_offset`, `warhead_range`, `cluster_min_range`, `pursuit_flee_speed` | 45, 0.7, 3, 2, 0.22, 4.0–5.0, 0.25, 90, 420, 700, 300 | Salvo: cone, telegraph, counts, gap, period, Dumb lead step, Warhead spread and range, Cluster range, Pursuit flee speed; the counts and `salvo_period_min` also size the pools |
 | `engage_seconds` / `exit_speed` | 7.0 / 280 | Assault budget and exit speed |
-| `rail_rocket_interval` | 2.5 s | Rail fallback rate |
 | `perceive_radius` / `lose_radius` / `notice_time` / `idle_radius` / `idle_speed` | 720 / 1500 / 0.35 / 150 / 0.5 | Hub idle (Open Space, t15): notice the player inside 720 px, go home beyond 1500 (> `preferred_range + range_drift + range_tolerance` = 820), the patrol ring |
 
 ---

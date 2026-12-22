@@ -1,5 +1,6 @@
 ## The Mine Layer shell (docs/plans/cmug23omu000lm52wu7rak0q5/3-plan.md §2.11, task t10): scene structure, the
-## per-variant pools, `drop_mine()`, the rail fallback, the Assault DISENGAGE exit. INTENT tests.
+## per-variant pools, `drop_mine()`, the Assault DISENGAGE exit (the rail fallback rows were deleted in Phase 15 t14: a
+## route layer lays only on a `lay` cue, `tests/integration/test_route_actions_ordnance.gd`). INTENT tests.
 ##
 ## Hand-stepped with a fixed delta (the layer is `set_physics_process(false)` / `set_process(false)`), never a `Timer`.
 ## The one real-physics row (a mine outlives its layer and still goes off) runs on the 16x clock, the
@@ -250,51 +251,6 @@ func test_a_mine_laid_before_the_layer_died_still_triggers_after_it(mode: String
 	await wait_physics_frames(roundi(1.6 / (1.0 / float(_saved_ticks))))
 	assert_gt(int(stub.get_meta(&"damage")), 0, "%s: and still went off" % mode)
 	assert_false(is_instance_valid(mine), "%s: and freed itself after its blast (the handed-over owner)" % mode)
-
-
-# ── The rail fallback ────────────────────────────────────────────────────────────────────────────
-
-func _railed(harness, pos: Vector2) -> MineLayer:
-	var layer := _spawn(harness, pos)
-	var rail := EnemyPathMover.new()
-	var movement := StraightMovement.new()
-	movement.speed = 100.0 / ArenaCamera.WORLD_SCALE
-	rail.movement = movement
-	rail.exit_mode = EnemyPathMover.ExitMode.FREE_ON_DURATION
-	rail.exit_time = 60.0
-	layer.add_child(rail)
-	rail.set_physics_process(false)
-	return layer
-
-
-func test_a_rail_layer_drops_a_proximity_mine_every_interval_on_a_real_path_mover() -> void:
-	var harness = _world("open_space")
-	var layer := _railed(harness, Vector2(300.0, 100.0))
-	assert_true(layer.is_ai_suspended(), "sanity: the rail took the layer over")
-	var interval := SHIPPED.rail_mine_interval
-	var drop_times: Array[float] = []
-	var seen := 0
-	for i in int((interval * 3.0 + 0.3) / DT):
-		layer._process(DT)
-		var now := _mines_in(harness.root).size()
-		if now > seen:
-			drop_times.append((i + 1) * DT)
-			seen = now
-	assert_eq(drop_times.size(), 3, "three mines in three intervals and a bit")
-	for n in drop_times.size():
-		assert_almost_eq(drop_times[n], interval * (n + 1), DT * 1.01, "mine %d drops on the interval, +-1 tick" % n)
-	var mine := _mines_in(harness.root)[0]
-	assert_eq(mine.variant, EnemyMine.Variant.PROXIMITY)
-	assert_eq(mine.mine_life, SHIPPED.assault_mine_life, "with the Assault life")
-	assert_almost_eq(mine.global_position.distance_to(layer.dispenser.global_position), 0.0, 0.01, "at the dispenser, speed 0")
-
-
-func test_an_unsuspended_layer_drops_nothing_from_the_rail_clock() -> void:
-	var harness = _world("open_space")
-	var layer := _spawn(harness, Vector2(300.0, 100.0))
-	for i in int(SHIPPED.rail_mine_interval * 3.0 / DT):
-		layer._process(DT)
-	assert_eq(_mines_in(harness.root).size(), 0, "the clock is a rail fallback only")
 
 
 # ── The brain shell ──────────────────────────────────────────────────────────────────────────────

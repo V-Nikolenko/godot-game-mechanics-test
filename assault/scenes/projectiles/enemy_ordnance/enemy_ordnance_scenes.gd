@@ -26,6 +26,26 @@ static func scene_for(kind: EnemyOrdnance.Kind) -> PackedScene:
 			return GRAVITY_BOMB
 
 
+## `property` as [param scene] authors it on the node at [param node_path] (the root by default; e.g.
+## `^"ProjectileLifetime"` for the backstop), read through `PackedScene.get_state()` without instantiating the scene;
+## [param fallback] when the scene leaves it unset (the `EnemyMineScenes.export_of()` shape; Phase 15 t14).
+static func export_of(scene: PackedScene, property: StringName, fallback: Variant, node_path: NodePath = ^".") -> Variant:
+	if scene == null:
+		return fallback
+	var want := String(node_path)
+	if want != "." and not want.begins_with("./"):
+		want = "./" + want
+	var state := scene.get_state()
+	for n in state.get_node_count():
+		if String(state.get_node_path(n)) != want:
+			continue
+		for i in state.get_node_property_count(n):
+			if state.get_node_property_name(n, i) == property:
+				return state.get_node_property_value(n, i)
+		return fallback
+	return fallback
+
+
 ## Pooled ordnance a Bomber needs so a run never starves its pool while the previous run's mines are
 ## still on the field. Mines: `max_mines_per_run` per run, each alive `mine_life`, one run no more
 ## often than every `min_run_period`. Bombs: four. `cfg` is a `BomberConfig` (any object with those

@@ -14,16 +14,12 @@ extends BaseEnemy
 ## bomber leaves the tree). Their sizes are authored in the scene and gated against
 ## `EnemyOrdnanceScenes.pool_size_for()` by `tests/integration/test_bomber.gd`.
 ##
-## Rails: while an `EnemyPathMover` owns the motion (`is_ai_suspended()`), `_process` drops a gravity
-## bomb DOWN every `config.rail_bomb_interval`, today's bomb. It only runs a clock and spawns; nothing
-## here writes motion.
+## Routes: a route bomber's brain is suspended and it drops ordnance only on a cue (`BomberRouteActions`:
+## `mines`, `gravity_bomb`, `pursuit_bomb`, through `drop()`; Phase 15 t14). Nothing here runs a clock.
 ##
-## Spawn with b.bomber().at(x, y). Level 1 gives it no `.move()` since t21; a rail still works and runs the
-## fallback above.
+## Spawn with b.bomber().at(x, y).
 
 @export var config: BomberConfig = load("res://assault/scenes/enemies/bomber/bomber_config.tres")
-
-var _rail_clock: float = 0.0
 
 @onready var _bomber_brain: BomberBrain = $Brain
 @onready var _bomber_mover: EnemyMover = $EnemyMover
@@ -51,17 +47,6 @@ func _apply_config(cfg: BomberConfig) -> void:
 	_bomber_mover.max_turn_rate = cfg.max_turn_rate
 
 	_bomber_brain.config = cfg
-
-
-## The rail fallback clock (plan §2.8): active only while a rail owns the bomber.
-func _process(delta: float) -> void:
-	if not is_ai_suspended() or config == null:
-		return
-	_rail_clock += delta
-	if _rail_clock >= config.rail_bomb_interval:
-		_rail_clock -= config.rail_bomb_interval
-		drop(EnemyOrdnance.Kind.GRAVITY_BOMB, Vector2.DOWN, config.rail_bomb_speed,
-				global_position + Vector2.DOWN * config.rail_bomb_range)
 
 
 ## Takes ordnance of `kind` from its pool, sets its trigger and blast from the config, and launches it

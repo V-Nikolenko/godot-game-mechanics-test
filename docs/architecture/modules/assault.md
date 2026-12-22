@@ -299,6 +299,15 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   route time). Both ships' rail fallback weapons (`on_suspended()` self-timed fire) and the `rail_*` / `fire_interval` / `aim_mode`
   config fields are deleted: a route ship with no cue fires nothing. Gate `tests/integration/test_route_actions_guns.gd`.
 - **Dashes and charges (t12).** `RouteDash` (`routes/route_dash.gd`, extends `RouteActions`) is the shared `ends_route` action that takes over motion: telegraph (CHARGING, route kept, turn toward the aim), a **lock** of `dir = (aim_point(lead) - position).normalized()`, a straight flight at `speed` for `seconds`, then `RouteFollower.finish_route(dir, speed)` (new optional arguments: the end rule keeps the dash's heading and speed). While an `ends_route` action owns the motion the route's own end does not finish the route. `SwarmDroneRouteActions.dash`, `RazorDroneRouteActions.dash` + `pulse`, `RamCorvetteRouteActions.charge` (lead = the brain's `Steering.clamped_lead_time` rule). These three families had no rail fallback weapon or `rail_*` field to delete (their `on_suspended()` only lights the ship). Gate `tests/integration/test_route_actions_dash.gd`.
+- **Ordnance on cue (t14).** `BomberRouteActions` (`mines(count 4, spacing 0.25)` at the hull, speed 0, so each mine rests where
+  dropped; `gravity_bomb(speed)` along the nose, a speed below the bomb's `max_distance / max_time` 112.5 px/s raised to it;
+  `pursuit_bomb()` at `aim_point(pursuit_lead)`), `MineLayerRouteActions.lay(variant PROXIMITY | CHAIN | PULSE | HOMING, count,
+  interval)` (hatch eased as the brain does; `drop_mine()`'s PROXIMITY pool fallback kept) and `MissileCorvetteRouteActions.salvo(kind,
+  count, gap, telegraph, lead)` (telegraph, then every rocket at the point locked at its end, tubes alternating) go through the roots'
+  seams `Bomber.drop()` / `MineLayer.drop_mine()` / `MissileCorvette.fire()`. `ordnance_tail`: a mine's `EnemyMineScenes.tail_of()`
+  (life + max(fizzle, warning + the longest chain delay), capped by its backstop: 8.45 / 9.45 s), a bomb's or rocket's
+  `ProjectileLifetime.max_time` (16 / 10 / 7 s). The three rail fallbacks and their `rail_*` fields are deleted. Gate
+  `tests/integration/test_route_actions_ordnance.gd`.
 - Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
   `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).
 

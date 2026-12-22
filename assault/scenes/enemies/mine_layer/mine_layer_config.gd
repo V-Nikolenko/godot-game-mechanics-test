@@ -62,10 +62,6 @@ extends ShipConfig
 ## Idle motion (Phase 14 t12): the `IdleProfile.Kind` flown while patrolling; RING is the brain's own ring line. The shipped .tres sets FIGURE_EIGHT.
 @export var idle_profile: int = IdleProfile.Kind.RING
 
-@export_group("Rail")
-## While a rail owns the layer: a proximity mine at the dispenser every `rail_mine_interval` seconds.
-@export var rail_mine_interval: float = 1.6
-
 @export_group("Passes")
 ## Smoothing (s) of the player's velocity v-bar, and the speed (px/s) at or above which the player is "moving".
 @export var velocity_smoothing: float = 0.5

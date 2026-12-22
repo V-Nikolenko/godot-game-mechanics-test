@@ -2,8 +2,8 @@
 ##
 ## What t9 pins: the scene's structure (three persistent ordnance pools as root children, one
 ## `RectangleShape2D` body shared by the contact hitbox and the hurtbox so the wings are shootable),
-## the rail fallback (a gravity bomb DOWN every `rail_bomb_interval`, from config), that a bomb outlives
-## its bomber, and the Assault budget's DISENGAGE exit. t10 (below) adds the bombing runs.
+## and the Assault budget's DISENGAGE exit (the rail fallback and its "a bomb outlives its bomber" row were deleted in
+## Phase 15 t14: a route bomber drops only on a cue, `tests/integration/test_route_actions_ordnance.gd`). t10 (below) adds the bombing runs.
 ##
 ## Everything is hand-stepped with a fixed delta (the harness world has no engine physics ticks for the
 ## bomber: `set_physics_process(false)`), never a `Timer`.
@@ -115,64 +115,6 @@ func test_the_config_reaches_the_mover_the_brain_and_the_hitbox() -> void:
 	assert_eq((bomber.get_node("ContactHitBox") as HitBox).damage, SHIPPED.collision_damage)
 	assert_same((bomber.get_node("Brain") as BomberBrain).config, bomber.config)
 	assert_not_same(bomber.config, SHIPPED, "the bomber holds a private copy of the shipped config")
-
-
-# ── The rail fallback ────────────────────────────────────────────────────────────────────────────
-
-func test_a_rail_bomber_drops_a_gravity_bomb_straight_down_every_interval() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	var bomber := _spawn(harness, Vector2(300.0, 100.0))
-	bomber.suspend_ai()
-	var drop_times: Array[float] = []
-	var seen := 0
-	var steps := int((SHIPPED.rail_bomb_interval * 3.0 + 0.3) / DT)
-	for i in steps:
-		bomber._process(DT)
-		var now := _ordnance_in(harness.root).size()
-		if now > seen:
-			drop_times.append((i + 1) * DT)
-			seen = now
-	assert_eq(drop_times.size(), 3, "three bombs in three intervals and a bit")
-	for n in drop_times.size():
-		assert_almost_eq(drop_times[n], SHIPPED.rail_bomb_interval * (n + 1), DT * 2.0,
-			"bomb %d drops on the interval" % n)
-	var bomb := _ordnance_in(harness.root)[0]
-	assert_eq(bomb.kind, EnemyOrdnance.Kind.GRAVITY_BOMB)
-	assert_eq(bomb.heading(), Vector2.DOWN, "launched DOWN")
-	var before := bomb.global_position
-	bomb._physics_process(0.5)
-	assert_almost_eq(bomb.global_position.distance_to(before), SHIPPED.rail_bomb_speed * 0.5, 0.01,
-		"at rail_bomb_speed")
-	assert_eq(bomb.blast_damage, SHIPPED.gravity_blast_damage, "its blast comes from the config")
-
-
-func test_an_unsuspended_bomber_drops_nothing_from_the_rail_clock() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	var bomber := _spawn(harness, Vector2(300.0, 100.0))
-	for i in int(SHIPPED.rail_bomb_interval * 3.0 / DT):
-		bomber._process(DT)
-	assert_eq(_ordnance_in(harness.root).size(), 0, "the clock is a rail fallback only")
-
-
-func test_a_bomb_in_flight_survives_its_bomber_dying() -> void:
-	var harness = HARNESS.open_space()
-	add_child_autofree(harness.root)
-	var bomber := _spawn(harness, Vector2(300.0, 100.0))
-	bomber.suspend_ai()
-	for i in int((SHIPPED.rail_bomb_interval + 0.1) / DT):
-		bomber._process(DT)
-	var bombs := _ordnance_in(harness.root)
-	assert_eq(bombs.size(), 1, "sanity: one bomb in flight")
-	var bomb := bombs[0]
-	bomber.health.decrease(bomber.health.current_health)
-	await wait_frames(3)
-	assert_true(is_instance_valid(bomber) == false or bomber.is_queued_for_deletion() or not bomber.is_inside_tree(),
-		"sanity: the bomber is gone")
-	assert_true(is_instance_valid(bomb), "the bomb is still alive")
-	assert_true(bomb.is_inside_tree(), "and still in the level")
-	assert_false(bomb.is_queued_for_deletion(), "and not queued for deletion")
 
 
 # ── Assault: the budget and DISENGAGE ────────────────────────────────────────────────────────────

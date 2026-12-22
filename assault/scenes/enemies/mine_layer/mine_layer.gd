@@ -16,8 +16,8 @@ extends BaseEnemy
 ## `drop_mine()` is the only place a layer configures a mine. It sets the arm delay, the eject time and the life by
 ## mode, and never a trigger, warning or blast number: the variant scene owns those.
 ##
-## Rails: while an `EnemyPathMover` owns the motion (`is_ai_suspended()`), `_process` drops a PROXIMITY mine at the
-## dispenser every `config.rail_mine_interval`. It only runs a clock and spawns; nothing here writes motion.
+## Routes: a route layer's brain is suspended and it lays mines only on a `lay` cue (`MineLayerRouteActions`, through
+## `drop_mine()`; the action also eases the hatch; Phase 15 t14). Nothing here runs a clock.
 ##
 ## Spawn with b.mine_layer().at(x, y).
 
@@ -26,7 +26,6 @@ extends BaseEnemy
 ## Smallest fraction of the closed `scale.y` an open hatch keeps (a zero scale is not a valid transform).
 const HATCH_MIN_SCALE := 0.001
 
-var _rail_clock: float = 0.0
 var _hatch_open: float = 0.0
 var _hatch_base_y: float = 1.0
 
@@ -57,18 +56,6 @@ func _apply_config(cfg: MineLayerConfig) -> void:
 	_layer_mover.max_turn_rate = cfg.max_turn_rate
 
 	_layer_brain.config = cfg
-
-
-## The rail fallback clock: active only while a rail owns the layer.
-func _process(delta: float) -> void:
-	if not is_ai_suspended() or config == null:
-		return
-	_rail_clock += delta
-	if _rail_clock >= config.rail_mine_interval:
-		_rail_clock -= config.rail_mine_interval
-		var mine := drop_mine(EnemyMine.Variant.PROXIMITY, dispenser.global_position)
-		if mine != null:
-			mine.mine_life = config.assault_mine_life  # a rail is an Assault thing, whatever the tree says
 
 
 ## Takes a mine of `variant` from its pool at the dispenser and launches it so it comes to rest on `rest_point`
