@@ -21,6 +21,13 @@
 ## `EventBus.enemy_spawned_orphan`. Children keep their own config, never dock (are never freed or taken back), and outlive the carrier;
 ## an idle child's dock leg (Phase 14 t13) only visits a live hangar's `Mouth` (`nearest_live_hangar()`) and changes no count.
 ##
+## A CUE LAUNCH (Phase 15 t17, `CarrierRouteActions.launch`; task plan docs/plans/cmxw5vw4k003npk2xrkr94z1f/3-plan.md): on a route the brain is
+## suspended and the schedule never runs (`tick(delta, false)`); `cue_launch()` opens a hangar's doors for `door_open_seconds` and then releases
+## the cue's `count` children `spacing` s apart, each built by the caller's Callable (a drone with its own `RouteFollower`; this file names no
+## route or wave class), then holds OPEN `door_hold_seconds` after the last. A cue cycle never calls `_launch()` (no payload, rng draw, boost or
+## squad), never closes while children are still to come, and `seal_cue_bays()` shuts it at once (the action's cancel). With no cue ever started
+## every branch is the schedule's.
+##
 ## EMERGENCY DEPLOYMENT (`emergency_deploy()`, PANIC entry, once): every live hangar that may still launch (Open Space: room under the caps;
 ## Assault: not launched yet) launches at once from whatever door state it is in, without the telegraph, then holds OPEN.
 class_name CarrierHangars
@@ -56,6 +63,14 @@ class Bay extends RefCounted:
 	var launches: int = 0
 	var children: Array[Node2D] = []
 	var dead: bool = false
+	## Phase 15 t17: this door cycle was opened by `cue_launch()` (cleared on CLOSED); children still to release, the gap between them,
+	## the time to the next, the builder, and "opened this tick" (the tick's advance is skipped).
+	var cue: bool = false
+	var cue_left: int = 0
+	var cue_spacing: float = 0.0
+	var cue_wait: float = 0.0
+	var cue_make: Callable = Callable()
+	var cue_fresh: bool = false
 
 
 ## True in Assault; written by the brain's `_start()`.
@@ -104,6 +119,9 @@ func tick(delta: float, active: bool) -> void:
 	for bay: Bay in _bays.values():
 		if bay.dead:
 			continue
+		if bay.cue_fresh:
+			bay.cue_fresh = false
+			continue
 		bay.door_time += delta
 		match bay.door:
 			Door.CLOSED:
@@ -115,13 +133,17 @@ func tick(delta: float, active: bool) -> void:
 				if bay.doors != null:
 					bay.doors.open_amount = bay.door_time / maxf(_config.door_open_seconds, 0.01)
 				if bay.door_time >= _config.door_open_seconds - CLOCK_EPS:
-					_launch(bay)
+					if bay.cue:
+						_cue_first(bay)
+					else:
+						_launch(bay)
 			Door.OPEN:
-				if bay.door_time >= _config.door_hold_seconds - CLOCK_EPS:
-					_set_door(bay, Door.CLOSED)
-					bay.module.set_vulnerable(false)
-					if bay.light != null:
-						bay.light.set_state(StateLight.State.OFF)
+				if bay.cue_left > 0:
+					bay.cue_wait -= delta
+					if bay.cue_wait <= CLOCK_EPS:
+						_cue_next(bay)
+				elif bay.door_time >= _config.door_hold_seconds - CLOCK_EPS:
+					_close(bay)
 
 
 ## PANIC entry (the brain calls it once): every live hangar that may still launch launches now, with no telegraph.
@@ -169,6 +191,51 @@ func force_open(id: StringName) -> void:
 	if bay.doors != null:
 		bay.doors.open_amount = 1.0
 	_set_door(bay, Door.OPEN)
+
+
+## Phase 15 t17 (`CarrierRouteActions.launch`): opens hangar [param id]'s doors now (hittable, light CHARGING) and, `door_open_seconds` later,
+## releases [param count] children [param spacing] s apart, the first on the OPENING's last tick. Each comes from
+## `make_child.call(mouth: Vector2) -> Node2D` (the mouth's world position on its release tick): a node not yet in the tree, or null to skip
+## that one (the count still advances). False (nothing changes) for an unknown or wrecked hangar, a door cycle already running, or
+## `count` <= 0. The schedule's `due` is untouched. The tick this is called on does not advance the doors (the cue fires before the
+## hangars tick in the same follower tick), so the first child comes `ceil(door_open_seconds / dt)` ticks after the call.
+func cue_launch(id: StringName, count: int, spacing: float, make_child: Callable) -> bool:
+	var bay: Bay = _bays.get(id)
+	if bay == null or bay.dead or bay.module.is_destroyed() or bay.door != Door.CLOSED or count <= 0:
+		return false
+	bay.module.set_vulnerable(true)
+	if bay.light != null:
+		bay.light.set_state(StateLight.State.CHARGING)
+	bay.cue = true
+	bay.cue_left = count
+	bay.cue_spacing = maxf(spacing, 0.0)
+	bay.cue_wait = 0.0
+	bay.cue_make = make_child
+	bay.cue_fresh = true
+	_set_door(bay, Door.OPENING)
+	return true
+
+
+## Phase 15 t17: every live hangar whose door cycle a cue opened is shut at once (no child still to come comes, doors drawn closed, not
+## hittable, light OFF). The route action's `cancel()` (route end, EMP start, the carrier leaving the tree). A schedule cycle is never touched.
+func seal_cue_bays() -> void:
+	for bay: Bay in _bays.values():
+		if bay.dead or not bay.cue:
+			continue
+		bay.cue_left = 0
+		bay.cue_make = Callable()
+		bay.cue_fresh = false
+		if bay.doors != null:
+			bay.doors.open_amount = 0.0
+		if bay.door != Door.CLOSED:
+			_close(bay)
+		bay.cue = false
+
+
+## True while a cue-opened door cycle runs on hangar [param id].
+func is_cue_cycle(id: StringName) -> bool:
+	var bay: Bay = _bays.get(id)
+	return bay != null and bay.cue
 
 
 ## The door state of hangar [param id] (CLOSED for an unknown id).
@@ -300,6 +367,58 @@ func _launch(bay: Bay) -> void:
 		print("[CarrierHangars] %s launched %d (%s)" % [bay.module.module_id, out.size(), path.get_file()])
 
 
+## A cue cycle's OPENING ended: LAUNCH with its first child (when one is due), then OPEN.
+func _cue_first(bay: Bay) -> void:
+	if bay.cue_left > 0:
+		_set_door(bay, Door.LAUNCH)
+		bay.launches += 1
+		_cue_release(bay)
+	if bay.doors != null:
+		bay.doors.open_amount = 1.0
+	_set_door(bay, Door.OPEN)
+
+
+## The next child of a cue cycle in OPEN; the hold restarts from it.
+func _cue_next(bay: Bay) -> void:
+	_cue_release(bay)
+	bay.door_time = 0.0
+
+
+## One child of a cue cycle: built by the cue's Callable at the mouth, then the launch bookkeeping (`_spawn`'s, minus the boost, the squad
+## and the seed: its brain is suspended on its own route and the caller seeded it).
+func _cue_release(bay: Bay) -> void:
+	bay.cue_left -= 1
+	bay.cue_wait = bay.cue_spacing
+	var parent := _host.get_parent()
+	var mouth := bay.mouth.global_position if bay.mouth != null else bay.module.global_position
+	var child: Node2D = bay.cue_make.call(mouth) if bay.cue_make.is_valid() else null
+	if bay.cue_left <= 0:
+		bay.cue_make = Callable()
+	if child == null or parent == null:
+		return
+	child.position = (parent as Node2D).to_local(mouth) if parent is Node2D else mouth
+	if child is PhysicsBody2D and _host is PhysicsBody2D:
+		(child as PhysicsBody2D).add_collision_exception_with(_host)
+		(_host as PhysicsBody2D).add_collision_exception_with(child)
+	parent.add_child(child)
+	child.add_to_group(_owner_group)
+	child.set_meta(&"launched_by", _host)  # EncounterDirector.LAUNCHED_BY_META
+	bay.children.append(child)
+	EventBus.enemy_spawned_orphan.emit(child)
+	launched.emit(bay.module.module_id, [child] as Array)
+	if OS.is_stdout_verbose():
+		print("[CarrierHangars] %s released %s on cue (%d to come)" % [bay.module.module_id, child.name, bay.cue_left])
+
+
+## OPEN -> CLOSED: sealed, not hittable, light OFF; a cue cycle ends here.
+func _close(bay: Bay) -> void:
+	_set_door(bay, Door.CLOSED)
+	bay.module.set_vulnerable(false)
+	if bay.light != null:
+		bay.light.set_state(StateLight.State.OFF)
+	bay.cue = false
+
+
 func _spawn(bay: Bay, scene: PackedScene, path: String, n: int, parent: Node) -> Array[Node2D]:
 	var mouth := bay.mouth.global_position if bay.mouth != null else bay.module.global_position
 	var outward := mouth - bay.module.global_position
@@ -369,6 +488,8 @@ func _prune(bay: Bay) -> void:
 ## The hangar's own destroy already turned its light OFF; the doors hang open, broken, and the cycle stops for good.
 func _on_hangar_destroyed(_part: EnemyModule, bay: Bay) -> void:
 	bay.dead = true
+	bay.cue_left = 0
+	bay.cue_make = Callable()
 	if bay.doors != null:
 		bay.doors.broken = true
 		bay.doors.open_amount = 1.0

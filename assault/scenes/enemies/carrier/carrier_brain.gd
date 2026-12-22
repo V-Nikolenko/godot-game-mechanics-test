@@ -6,7 +6,7 @@
 ## (each limited by its own traverse: a dead battery leaves its side safe), the missile bank (only beyond `missile_min_range`) and the anti-approach
 ## ring this brain owns and ticks (`pulse_trigger_range`, `pulse_cooldown` from each start). In Assault nothing fires with the hull centre outside the
 ## view. PANIC entry multiplies the battery cooldowns by `panic_battery_factor`, the pulse cooldown by `panic_pulse_factor`, and calls the t8
-## emergency-deployment hook; the hull light strobes and the core light flashes red. An EMP or a rail silences every weapon at once (the ring ends).
+## emergency-deployment hook; the hull light strobes and the core light flashes red. An EMP or a suspension (a route, Phase 15 t17) silences every weapon at once (the ring ends).
 ##
 ## Phases (append-only):
 ##   CRUISE     Open Space hub idle: a slow orbit round `patrol_anchor` (`AnchorIdle`), until the player comes within `perceive_radius`.
@@ -545,7 +545,7 @@ func _emergency_deploy() -> void:
 		_hangars.emergency_deploy()
 
 
-## An EMP or a rail: every mount scans (a telegraph never lands; a FIRE cut here still starts its cooldown), the ring ends, the lights go out.
+## An EMP or a suspension (a route): every mount scans (a telegraph never lands; a FIRE cut here still starts its cooldown), the ring ends, the lights go out.
 func _silence_weapons() -> void:
 	for mount in _mounts():
 		mount.scan(0.0)

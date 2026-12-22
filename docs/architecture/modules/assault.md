@@ -332,6 +332,15 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   the beam cues. **`RouteActions.cue_tail(action, params, launch_routes)`** (new; default = the static `ordnance_tail`) is what `LayoutLint` L8
   sums per cue; the tender overrides it with the longer launch route's total (t17's carrier `launch` uses the same hook). Neither family had a
   rail fallback to delete. Gate `tests/integration/test_route_actions_twin.gd`.
+- **The Carrier on cue (t17).** `carrier_route_actions.gd` ticks the hangars (schedule off: `CarrierHangars.tick(delta, false)`), the ring
+  and every mount itself. `launch(hangar, count, route, spacing)` opens the hangar's doors on the cue tick and, exactly 0.8 s later, releases
+  `count` swarm drones `spacing` s apart through the new seam **`CarrierHangars.cue_launch(id, count, spacing, make_child)`** (the action's
+  Callable builds each drone with a `RouteFollower` whose `origin_override` is the hangar `Mouth` at its own release tick; the starboard hangar
+  flies the named `RouteLaunchPath` `mirrored(0.0)`; seeds `member_seed(carrier seed, k)` per released drone); a wrecked or busy hangar refuses,
+  a hangar wrecked mid-cycle releases nothing more, and `seal_cue_bays()` (the action's `cancel()`) shuts a cue cycle at once. `battery(side,
+  bursts)` / `bow_cannon(bursts)` follow the gunship's rule; `pulse_ring(gap_deg)` takes its gap from the cue and ends with the route.
+  `cue_tail(launch)` = 0.8 + (count − 1) × spacing + the launch route's total. Carrier spawns use `WORLD_X_VIEW_Y`. No rail fallback existed.
+  Gate `tests/integration/test_route_actions_carrier.gd`.
 - Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
   `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).
 
