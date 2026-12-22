@@ -36,7 +36,7 @@ action = &"pulse_ring"
 
 [sub_resource type="Curve2D" id="Curve2D_lvew8"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, 400, -440, 0, 0, 0, 0, 400, 180, 0, 0, 0, 0, 700, -300)
+"points": PackedVector2Array(0, 0, 0, 0, 400, -440, 0, 0, 0, 0, 400, 120, 0, 0, 0, 0, 700, -300)
 }
 point_count = 3
 

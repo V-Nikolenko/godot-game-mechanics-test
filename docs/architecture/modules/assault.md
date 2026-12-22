@@ -941,8 +941,18 @@ launches. Events: a `LASER_WALL` at deep_space 0.0 s at (0, -380) (`laser_wall.t
 `level_1.tscn` before t20b removed that node), the 12 column rows, 4 `BONUS_DRONE`s (position = the old spawn point in view
 pixels, (-40, 420) flying +x or (1320, 420) flying -x) and 2 `SKILL_CHALLENGE`s. Lint: 0 errors, 379 L9 and 39 L12 warnings; one L2
 push (the Laser Tender's point 0, (40, -40) -> (40, -56)) and 9 hand-fixed spawns (8 old entries), listed in DECISIONS (Phase 15,
-built in t20a). Gate: the lint sweep of `test_layout_lint.gd`, and `tests/integration/test_level1_layout_conversion.gd` (one-time
-equivalence with frozen tables of the old builder, deleted by t21).
+built in t20a). Gate: the lint sweep of `test_layout_lint.gd`, (and the one-time equivalence gate
+`test_level1_layout_conversion.gd`, deleted by t21).
+
+**Level 1's §20 patterns (Phase 15 t21).** deep_space 11.0 s: the sniper pair flies `sniper_corner_shot` (a `rail_shot` at each of its two
+stops, out of the view between them: first stop 1.9-4.1 s after spawn, second 12.9-15.1 s); the 13.5 s fighter (from the left, `fighter_low_sweep_left` unslid) and the
+14.0 s five (from the right, the same shape mirrored about x 640; `DiagonalFormation` `step_x` 30 / `step_y` 10 so every slot stays in the corridor)
+stop at view y 560 / 580 with an `aimed_burst` and fire at y >= 480 while the sniper is away. planet_approach 65.0 s: the carrier holds at view
+(750, 120) for 13 s (hull 176 x 280, bottom edge 260: a player at y 330 clears it by 56.5 px), launches two swarm drones from each hangar
+(`launch` cues at 1.5 s and 6.5 s onto the `Drones` `RouteLaunchPath`, mirrored for the starboard hangar), fires its batteries, bow cannon and pulse
+ring, and has left by about 85 s (before the 98.0 s column set). The 7.5 s and 15.5 s rams are `ram_line_charge_top` (x 640 and x 400, both from the
+top; the 15.5 s one used to enter from the bottom) with the action's own lead rule. `carrier_hold_top.tres` was lowered to the same hold (y 120).
+Gate `tests/integration/test_level1_patterns.gd`.
 
 **Level 1's gates since t20b (the old AI gates retired rule by rule).** No gate pins level 1's waves, offsets or paths (owner choice 5).
 What replaced the retired `test_engagement_deadline.gd` and `test_level1_{fighter,drone,specialist,heavy}_spawns.gd` *(all retired in

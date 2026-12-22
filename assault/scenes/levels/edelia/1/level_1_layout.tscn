@@ -283,20 +283,20 @@ row_gap = 18.0
 
 [sub_resource type="Curve2D" id="Curve2D_3ran8"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, -360, 420, -150, -30, 150, 30, 640, 460, 0, 0, 0, 0, 1640, 380)
+"points": PackedVector2Array(0, 0, 0, 0, -360, 500, 0, 0, 0, 0, 300, 560, 0, 0, 0, 0, 980, 580, 0, 0, 0, 0, 1640, 540)
 }
-point_count = 3
+point_count = 4
 
 [sub_resource type="Curve2D" id="Curve2D_rua3i"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, -100, -440, -150, -30, 150, 30, 640, 180, 0, 0, 0, 0, 1640, 100)
+"points": PackedVector2Array(0, 0, 0, 0, 1640, 500, 0, 0, 0, 0, 980, 560, 0, 0, 0, 0, 300, 580, 0, 0, 0, 0, -360, 540)
 }
-point_count = 3
+point_count = 4
 
 [sub_resource type="Resource" id="Resource_5eir3"]
 script = ExtResource("20_n8xdy")
-step_x = -30.0
-step_y = 35.0
+step_x = 30.0
+step_y = 10.0
 
 [sub_resource type="Curve2D" id="Curve2D_ik2bb"]
 _data = {
@@ -312,7 +312,7 @@ point_count = 3
 
 [sub_resource type="Curve2D" id="Curve2D_5pku4"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, 640, 1160, 0, 0, 0, 0, 400, 140, 0, 0, 0, 0, 400, 900)
+"points": PackedVector2Array(0, 0, 0, 0, 400, -440, 0, 0, 0, 0, 400, 140, 0, 0, 0, 0, 400, 900)
 }
 point_count = 3
 
@@ -1238,7 +1238,13 @@ point_count = 3
 
 [sub_resource type="Curve2D" id="Curve2D_tbra3"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, 750, -160, 0, 0, 0, 0, 750, 180, 0, 0, 0, 0, 450, -300)
+"points": PackedVector2Array(0, 0, 0, 0, 750, -160, 0, 0, 0, 0, 750, 120, 0, 0, 0, 0, 450, -300)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_carrier_drones"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 220, 0, 0, 0, 0, 40, 800)
 }
 point_count = 3
 
@@ -2732,13 +2738,14 @@ speed = 320.0
 
 [node name="Stop" type="Node" parent="DeepSpace/W15_13_5s/Fighter" unique_id=285803308]
 script = ExtResource("8_vp8bo")
-hold = 0.6
+point = 2
+hold = 0.8
 
 [node name="Cue" type="Node" parent="DeepSpace/W15_13_5s/Fighter" unique_id=138496034]
 script = ExtResource("9_uxkvq")
 stop = 0
 offset = 0.1
-action = &"forward_burst"
+action = &"aimed_burst"
 
 [node name="W16_14_0s" type="Node2D" parent="DeepSpace" unique_id=2139363450]
 script = ExtResource("5_d4aij")
@@ -2753,13 +2760,14 @@ speed = 320.0
 
 [node name="Stop" type="Node" parent="DeepSpace/W16_14_0s/Fighter" unique_id=1956419568]
 script = ExtResource("8_vp8bo")
-hold = 0.6
+point = 2
+hold = 0.8
 
 [node name="Cue" type="Node" parent="DeepSpace/W16_14_0s/Fighter" unique_id=1380380461]
 script = ExtResource("9_uxkvq")
 stop = 0
 offset = 0.1
-action = &"forward_burst"
+action = &"aimed_burst"
 
 [node name="SwarmDrone" type="Path2D" parent="DeepSpace/W16_14_0s" unique_id=1780574041]
 curve = SubResource("Curve2D_ik2bb")
@@ -5094,6 +5102,44 @@ script = ExtResource("9_uxkvq")
 stop = 0
 offset = 10.5
 action = &"pulse_ring"
+
+[node name="Drones" type="Path2D" parent="PlanetApproach/W20_65_0s/Carrier"]
+curve = SubResource("Curve2D_carrier_drones")
+script = ExtResource("37_ay31a")
+speed = 220.0
+
+[node name="Stop" type="Node" parent="PlanetApproach/W20_65_0s/Carrier/Drones"]
+script = ExtResource("8_vp8bo")
+hold = 0.5
+
+[node name="Cue" type="Node" parent="PlanetApproach/W20_65_0s/Carrier/Drones"]
+script = ExtResource("9_uxkvq")
+stop = 0
+action = &"dash"
+
+[node name="Cue4" type="Node" parent="PlanetApproach/W20_65_0s/Carrier"]
+script = ExtResource("9_uxkvq")
+stop = 0
+offset = 1.5
+action = &"launch"
+params = {
+"count": 2,
+"hangar": &"port",
+"route": &"Drones",
+"spacing": 0.5
+}
+
+[node name="Cue5" type="Node" parent="PlanetApproach/W20_65_0s/Carrier"]
+script = ExtResource("9_uxkvq")
+stop = 0
+offset = 6.5
+action = &"launch"
+params = {
+"count": 2,
+"hangar": &"starboard",
+"route": &"Drones",
+"spacing": 0.5
+}
 
 [node name="W21_68_0s" type="Node2D" parent="PlanetApproach" unique_id=25886514]
 script = ExtResource("5_d4aij")
