@@ -217,3 +217,132 @@ determinism rows.
   reference to the script in the hook. Keep the guard row.
 - §4.1 and the t1 acceptance cite `tests/integration/test_settings_state.gd`. The file is `tests/unit/test_settings_state.gd`.
   **Fix:** correct the path.
+
+# Review round 2 (2026-12-22)
+
+VERDICT: CHANGES_REQUESTED
+
+Reviewed `3-plan.md` revision 2, its §9, `tasks.json` (t1-t9, t10a, t10b, t11-t13), the Phase 16 section of `DECISIONS.md` (L5626)
+and the code at `7f27b66`. The re-plan answers round 1 well: 13 of the 15 findings are fully resolved in both the text and the code,
+and the design is sound. Two problems still have to be fixed before unattended work. Both fixes are small (one dependency edit, and
+a few ceilings or untags plus one t13 rule), so the owner can apply them directly without another planning round:
+
+- **16:** t10a cannot be built without t3's seam, but it depends only on t1.
+- **17:** round 1's finding 3 was fixed for mines only. Tagged `guidance` / `lead` / `accuracy` fields still break existing Normal-only
+  fairness and design inequalities at Hard and Very Hard, and nothing fails.
+
+The other new findings are minor.
+
+## Round-1 findings
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 Same-named map consts | RESOLVED | Checked on Godot 4.6.3 headless (scratch project): `SubB extends BaseA` with `const DIFFICULTY_LEVERS_BURST_CANNON` compiles. `get_script_constant_map()` returns own consts only (`[DIFFICULTY_LEVERS_BURST_CANNON]` / `[DIFFICULTY_LEVERS]`). A base→leaf prefix merge gives `{cooldown_seconds: decision (sub wins), lead_blend, charge_seconds}`. "Never a map on `ShipConfig`" has a row. |
+| 2 Pool starvation | RESOLVED | `BulletPool` allocates in `_ready()` → `_prewarm()` from `pool_size` (`bullet_pool.gd:70-72,89-90`), so a resize in the root's `_enter_tree()` lands before it. Formulas checked: Fighter 5×ceil(4.67/0.96)=25 > 20 at Hard; Gatling `min_window_period()` (`gatling_interceptor_brain.gd:258-260`) VH 1.93 s → 48 > 36; Bomber 15 > 10; Corvette Dumb 6 > 3. Mine Layer pools are sized by `max_live_mines` + weights (`mine_layer_config.gd:9,35-38`). The Fortress `CoreRingPool` is built from `cfg.core_ring_period` (`space_fortress.gd:264`). Sniper exempt holds: rail life min(4.0, 2400/2200) = 1.09 s < VH aim+lock 1.54 s. See finding 20 for an implementation note. |
+| 3 Bomber mine warning | RESOLVED for mines | `mine_warning`, `mine_arm_delay` and the `gravity_bomb_*` fields are untagged and forbidden. The Mine Layer writes no warning, only `arm_delay` / life (`mine_layer.gd:65-80`). The t13 row has a synthetic failing case. The same class of bug is still open for other weapons: finding 17. |
+| 4 t3 size | RESOLVED | `large`, effort `xhigh`, "needs its own plan and review". |
+| 5 Pattern ambiguity, Swarm | RESOLVED | `String.match()` checked: `*engage_seconds` matches both `rear_engage_seconds` and `engage_seconds`; `lock_seconds` does not match `pulse_lock_seconds`. A script over every tagged field in §2.6-§2.10 finds no forbidden hit. |
+| 6 Settings row count / signal | RESOLVED | `test_pause_menu_settings.gd:172` is the only existing assertion that changes (the navigate rows at :175-184 only go 0→1). The signal sentence is gone. |
+| 7 Promoted consts | RESOLVED | Consts kept as Normal defaults (`fighter_brain.gd:87-88,191,236`; `gatling_interceptor_brain.gd:61-62,86-87`; `swarm_drone_brain.gd:100`; `sniper_brain.gd:66`). |
+| 8 Sniper relocation | RESOLVED | `_tick_break_contact` leaves at `_phase_time >= config.break_cap` when the player stays inside 0.9 × range (`sniper_brain.gd:859-880`). §4.5 has the shot-to-RELOCATE row. |
+| 9 Level-1 seeds | RESOLVED | `spawn_seed(level_seed, section, index, spawn_index, slot)` (`wave_manager.gd:209`). The Normal pin row (seed_index == visible index, plus the wave count) also catches an Easy-only spawn inserted mid-wave. |
+| 10 OWN spawns' level | PARTLY | The design is right: the `WaveManager.difficulty` stamp before `add_child()` (`wave_manager.gd:385-417`), the `TurretGroup` forward next to `stamp_seed` (`turret_group.gd:114-116`), and the follower check first. But the task that builds it cannot run on its own dependencies (finding 16). |
+| 11 `route_from_path` / t10 split | RESOLVED | `route_from_path(path, relative_to := Vector2.ZERO)` at `layout_compiler.gd:67`. Callers are listed. `LayoutLint.check()` calls `compile_spawn()` and skips null (`layout_lint.gd:77-81`), and `_check_cues` reads `entry` cues, not marker nodes, so masked cues drop out cleanly. |
+| 12 Dependencies | PARTLY | t9→t3 and t7→t6 were added. t10a→t3 is missing (finding 16). |
+| 13 Fields / unowned configs | RESOLVED | All 24 `ShipConfig` subclasses under `assault/scenes/enemies/` are covered: 18 get maps, 6 are on EXEMPT with reasons. Every field named in §2.6-§2.10 exists, and every `DIFFICULTY_VALUES` Normal entry equals the shipped `.tres` value (Razor 0.35 / 0.35, sniper 45 / 3 / 15 / false, Hacker 0.0, bosses 2 / 3), so rule 2 does not skip them silently. |
+| 14 Beam mounts / builder host | RESOLVED | `BeamTurretMount`, `SweepBeamMount extends BeamTurretMount` and `PulseRingMount` exist. Every production `build()` / `build_mounts()` caller passes the `BaseEnemy` root as host (`carrier.gd:108`, `space_fortress.gd:135`, `dreadnought.gd:143`, `heavy_gunship.gd:45`, `defense_turret.gd:148`), and test rigs fall back to NORMAL. The applier runs before `pool_specs()` and before the two host writes (`carrier.gd:121`; `dreadnought_brain.gd:363` writes `maxf(scaled, scaled)`, so it is scaled once). `EnemyRocket.reset()` restores `_authored` and `launch()` re-runs `_apply_exports()` with a comment written for this ("a difficulty tier", `enemy_rocket.gd:201`), so apply-between-acquire-and-launch works. |
+| 15 Override storage / path | RESOLVED | `Engine.set_meta` / `get_meta(k, -1)` / `remove_meta` checked headless. `tests/unit/test_settings_state.gd` exists. |
+
+## New findings
+
+### 16. blocking: t10a depends on t3's seam but lists only t1 (t10a)
+
+- Plan §3 (line 612) says "t10a / t10b are independent of the seam except for the shared enum (t1)", and `tasks.json` t10a has
+  `dependsOn: ["t1"]`.
+- But t10a's design and acceptance need t3's API:
+  - `WaveManager._spawn_ship()` stamps `BaseEnemy.difficulty_override`, which t3 adds to `base_enemy.gd`.
+  - `TurretGroup` writes `member.difficulty_override` onto `DefenseTurret` members.
+  - The §4.10 rows assert "the OWN fixture ship reports `difficulty_level() == EASY`, a route ship NORMAL, turret-group members EASY".
+    That is t3's seam, including its follower check.
+- t3 is `large`, and per CLAUDE.md a large item waits for its own plan and `VERDICT: APPROVED`. Once t1 lands, t10a is therefore very
+  likely to be the next ready task. Its agent must then either build t3's seam inside `base_enemy.gd`, which collides with the
+  `xhigh` t3 work, or fail its acceptance.
+
+**Fix:** set t10a `dependsOn: ["t1", "t3"]` and correct the §3 sentence. t10b, t11 and t12 inherit the dependency through t10a.
+
+### 17. blocking: tagged `guidance` / `lead` / `accuracy` fields break existing fairness and design inequalities at Hard / Very Hard, and the gates check only Normal (t7, t5, t13)
+
+Round 1's finding 3 was fixed for mines only ("`telegraph` only where longer is always safer"). The mirror rule — a field that a
+difficulty *strengthens* may have a **lower** fairness bound — is not stated, and the plan breaks two existing inequalities. The
+existing rows read scene exports or the shipped `.tres`, so the gate stays green.
+
+- **Pursuit rocket dodgeability.** `test_enemy_rockets.gd:310` asserts `cruise_speed / turn_rate >= 250` for PURSUIT. The Phase 5
+  plan lists it under "dodgeability" (`docs/plans/cmufs7elw001pnm2xr3b6fteb/3-plan.md:533-538`). `pursuit_rocket.tscn` has cruise
+  440 and turn 1.6, a 275 px radius. §2.9 tags `turn_rate` as `guidance` ×1.15 / ×1.2, which gives 1.84 / 1.92 rad/s, a 239 / 229 px
+  radius: **below 250 at Hard and Very Hard**. `guidance_seconds` ×1.2 also lengthens the steering window that the dodge rows (a) and
+  (b) were measured against.
+- **Ram worst case.** `test_ram_corvette.gd:718-720` asserts `engage_range + lead_max × 420 + overshoot <= charge_speed ×
+  charge_max_time`: 420 + 0.6 × 420 + 220 = 892 ≤ 899. §2.7 tags `lead_max` as `lead` ×1.2 = 0.72, which gives 942 > 899 at Hard and
+  Very Hard, so the designed charge times out before its overshoot.
+- **Ram post-freeze window.** `windup_track_fraction` ("the aim tracks the player for this share of the wind-up, then freezes",
+  `ram_corvette_config.gd:47-48`; `ram_corvette_brain.gd:538`) is tagged `accuracy` (0.6 → 0.75), and `wind_up_seconds` is shortened
+  at the same time. The window between the freeze and the charge, which is what the player actually reacts to, drops from
+  0.65 × 0.4 = 0.26 s to 0.52 × 0.25 = **0.13 s** at Very Hard. The 0.5 s floor on `wind_up_seconds` guards only the total, so it
+  does not prevent this. The plan's Summary promises "shorter telegraphs are held above reaction-time floors by tests".
+
+**Fix:**
+
+1. State the rule in *For every task* / §2.3: a field in an existing config inequality gets a `DIFFICULTY_CEILINGS` / `DIFFICULTY_FLOORS`
+   entry that keeps the inequality, or stays untagged.
+2. Concretely:
+   - `EnemyRocket` `DIFFICULTY_CEILINGS { turn_rate: 1.76 }` (= 440 / 250; the other kinds turn at ≤ 0.7 and are unaffected), or
+     untag `turn_rate`.
+   - Untag Ram `lead_max` (the shipped 0.6 already sits at the inequality's limit of about 0.617), or give it ceiling 0.6.
+   - Untag `windup_track_fraction`, or add a floor on `wind_up_seconds × (1 − windup_track_fraction)` ≥ 0.25 s.
+3. Add a t13 rule with a synthetic failing case: the existing config inequalities over tagged fields are re-evaluated on the built
+   entity at each of the four difficulties — at least the PURSUIT turn radius, the Ram worst case and the Ram post-freeze window.
+4. Add §2.9 / §4.7 and §2.7 / §4.5 rows that read the Very Hard values.
+
+### 18. minor: t3's "Disruptor keeps 1.5" row cannot prove the shipped-config capture (t3, t6)
+
+- §4.3 and the t3 acceptance use the Hacker Disruptor (config reassigned in its `.tscn`) to prove "the shipped capture follows the
+  scene's variant `.tres`".
+- At t3 no family has a map (the Hacker map arrives in t6), so the row passes trivially.
+- Even with t6's map, a **wrong** capture (the script default `hacker_frigate_config.tres`, 0.0) still keeps 1.5: applier rule 1 sees
+  private 1.5 ≠ "shipped" 0.0 and skips. So the row stays green on a broken capture.
+- A broken capture fails only for a *multiplier* field whose variant value differs from the base value. In that case the wrong
+  capture leaves the field untuned, silently.
+
+**Fix:** in t3, add a fixture **scene** whose `.tscn` reassigns `config` to a fixture variant `.tres` that changes a lever field (for
+example a `cooldown` 2.0 against the base 1.0). At Hard, assert the field is 2.0 × 0.8, which only a correct capture produces. Keep
+the Disruptor row in t6 as a regression row only.
+
+### 19. minor: t13 audits the whole phase's gate time but runs before t9-t12 can finish; "category reach" is ambiguous (t13)
+
+- t13 acceptance: "Phase total gate-time addition ≤ 13 s". But `dependsOn` is t4-t8, so t9, t10a, t10b, t11 and t12 may land after
+  it.
+- **Fix:** either add t9, t11 and t12 to t13's `dependsOn`, or rescope t13's criterion to
+  "t1-t8 total" and put the phase total in the last task's acceptance.
+- "Category reach: every `FACTORS` category reaches at least one field across the roster" — `guidance` reaches only `EnemyRocket`, a
+  weapon script. **Fix:** say "across the configs and weapon scripts".
+
+### 20. minor: the pool hook runs before `@onready` (t4, t5, t6)
+
+- `_on_difficulty_applied()` runs inside the root's `_enter_tree()`. The pool nodes exist then, but `@onready` vars are not assigned
+  yet (they are assigned just before `_ready()`). An override that uses an `@onready` pool reference gets null.
+- The Fighter formula also needs the round's life, which the existing tests get by instantiating the round
+  (`test_fighter.gd:258-261`).
+- **Fix:** one sentence in *For every task* → *Pools grow*: use `get_node()` in the override, and read round / rocket scene values off
+  the `PackedScene` (`EnemyOrdnanceScenes.export_of()` / `get_state()` shape, or `EnemyRocketScenes.pool_size_for`), never `@onready`
+  members.
+
+## Verified with no new finding
+
+- The 24 configs and every tagged field: none matches a forbidden pattern (scripted check).
+- Gate time: level 1's `LayoutLint.check()` is ≈ 0.40 s (DECISIONS Phase 15 t20a), so lint ×4 fits t10b's 1.0 s. A 13 s phase on the
+  198.0 s close is 211 s, under the 237 s line.
+- `SpawnResult.THREAT` and the budget read sites `:273` / `:390` / `:573` exist. `SquadComms` claims have two side slots
+  (`squad_comms.gd:12-16,148`). Hacker `pulse_lock_seconds > 0` triggers `lock_player_abilities()` (`hacker_frigate_brain.gd:503-507`).
+- No `BaseEnemy` subclass overrides `_init()` or `_enter_tree()`. Only the four named `.tscn` files reassign `config`.
+- `planSections`: every listed heading exists. With finding 17's rule written into *For every task*, each task can be built from its
+  sections.
