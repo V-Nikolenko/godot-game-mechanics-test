@@ -125,9 +125,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   `test_player_hazards.gd` (pull and slow on both players), `test_wreck.gd` (body, yield, LOS, "no hurtbox larger than its
   body"), `test_wreck_spawning.gd` (death rolls, caps, no container -> no rng, real-physics deferred spawn),
   `test_hazard_projectiles.gd` (rockets / bombs / missiles bend, bullets fly true), `test_hazard_art.gd`, the Sniper / Fighter /
-  Ram cover and well rows, and the level-1 exit guard
-  `test_level1_fighter_exit.gd::test_cloud_descent_clears_in_time_with_wrecks_left_behind`  *(retired, level 1 is strict)* (pre-approved levers: Assault wreck
-  `avoid_weight` 0.3, then halving Assault `wreck_chance`; never the timeout).
+  Ram cover and well rows (the old level-1 exit guard is replaced by lint L8 `clears_in_time`).
   **Mines are one family, `EnemyMine extends EnemyOrdnance` (Phase 7)** — `enemy_ordnance/mines/enemy_mine.gd`, `Variant { PROXIMITY, DRIFTING, HOMING, CHAIN, PULSE, EMP }`
   (append-only; PROXIMITY is the Bomber's `mine.tscn`, same path). A mine **registers as a `&"mine"` hazard on `launch()`, not in `_enter_tree()`** (a pooled mine idles in its
   pool) with the measured footprint `trigger_radius + hazard_pad` 60 at `avoid_weight` 1.0; its `Hostility` is `PLAYER` for every mine an enemy lays (layer-128 hurtboxes,
