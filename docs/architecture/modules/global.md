@@ -93,7 +93,6 @@ global/
 ├── pickups/                   # PickupBase + collectibles (+ scenes/)
 ├── resources/                 # data-driven Resource definitions
 │   ├── attack/                # AttackPatternResource + subtypes
-│   ├── movement/              # MovementResource + path subtypes
 │   ├── formation/             # FormationResource + formation subtypes
 │   ├── waves/                 # LevelResource / WaveResource / SpawnEntryResource
 │   ├── levels/                # LevelSection / BackgroundPhase
@@ -774,7 +773,7 @@ func tick(delta: float) -> void:
 - **Facing, one rule:** `rotation → heading.angle() - sprite_forward_angle`, heading = the face
   request or the velocity; `sprite_forward_angle` is read duck-typed off the actor (default `PI/2`)
   through the one shared reader, the public static `EnemyMover.sprite_forward_angle_of(node)` —
-  `EnemyPathMover`'s own facing, and both `AimedAttackPattern`/`GatlingAttackPattern`'s forward
+  a route follower's own facing, and both `AimedAttackPattern`/`GatlingAttackPattern`'s forward
   (non-aimed) fire direction, call the same function instead of duplicating the duck-typed read, so
   a shot fired "forward" always leaves the actor's actual nose, whichever way its sprite was drawn.
 - **Constraint:** `AUTO` asks `EnemyWorld.movement_constraint(tree)` once in `_ready()` (none in
@@ -807,16 +806,9 @@ func tick(delta: float) -> void:
   `is_ai_driven()` (brain + mover, not suspended), not boosting, and `EnemyBrain.accepts_tow()` — false in every committed or
   telegraphed phase (Sniper DECOY/AIM/LOCK/FIRE, Ram WIND_UP/CHARGE, Bomber RUN, Fighter RUN_IN, Gatling SPIN_UP/STREAM,
   Razor WINDUP/DASH/FEINT_*, Swarm WINDUP/BURST). Gated in `tests/integration/test_base_enemy.gd` §6. `BaseEnemy.ai_mover_max_speed() -> float` is the mover cap the Support Ship scales its tow by; the Missile Corvette adds TELEGRAPH / SALVO to the refusing phases.
-- **Rails override it:** `EnemyPathMover._ready()` calls `suspend_ai()` (brain `on_suspended()`, mover
-  `halt()`, no more ticks) *in addition to* its unconditional `set_physics_process(false)` and
-  `"AIStateMachine"` lookup. A `driven_by_brain` `AttackController` stops with the brain.
-  **Rail fallback rule (Ph3, decided for the Fighter and the Gatling; Ph15 reuses it for every other shooter it takes
-  off rails):** a brain whose actor gets a rail does not go silent. Its `on_suspended()` leaves its squad, turns its
-  `StateLight` off, sets `attack.driven_by_brain = false` and `attack.enabled = true`, and installs a pattern equivalent
-  to the legacy weapon **built from flat config fields** (`rail_*`, so the round-lifetime sweep can read them).
-  `AttackController._process` then self-times the fire. `aim_mode` / `shoot_forward()` / `shoot_at_player()` are
-  rail-only inputs; an AI fighter ignores them. The `"AIStateMachine"` name lookup in `EnemyPathMover` has had no
-  subject since the Light Assault Ship's state machine was deleted (kept for Ph15).
+- **Routes override it:** a `RouteFollower` calls `suspend_ai()` (brain `on_suspended()`, mover
+  `halt()`, no more ticks). A `driven_by_brain` `AttackController` stops with the brain.
+  **No rail fallback (Phase 15 t11-t14, t23):** a suspended brain's ship goes quiet; on a route it acts only on cues (`RouteActions`), and the `rail_*` fields are deleted.
 - Contract tests: `tests/unit/test_enemy_mover.gd`, `tests/integration/test_enemy_brain_contract.gd`;
   fixture enemy: `tests/helpers/fixture_enemy.tscn`.
 
@@ -857,7 +849,7 @@ and always returns `false`, and the same brain runs there without an exit. The b
 `update(delta)` every tick from its first one (the spawn frame); the first `true` is the signal to
 enter a DISENGAGE-style state: call `mover.release_constraint()`, raise `mover.max_speed` to an
 exit speed, `seek()` the nearest point outside `EnemyWorld.projectile_world_rect()`, and free the
-actor once outside that rect (strict compare, as `EnemyPathMover._check_dash_end()` does). Scoring
+actor once outside that rect (strict compare, as `RouteDash` does). Scoring
 is unchanged — the actor leaves with `was_killed == false`, counted as an escape.
 `remaining()` returns the seconds left (`INF` when inactive); the Swarm Drone reads it to never start
 an attack it cannot finish before expiry, so its exit always begins exactly at `seconds`.

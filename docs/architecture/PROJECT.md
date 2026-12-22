@@ -120,7 +120,7 @@ Detail and APIs: [global.md](modules/global.md).
 - **An AI-driven enemy has one writer of its motion.** When an enemy carries an `EnemyMover`
   (`global/enemy_ai/enemy_mover.gd`), that mover is the only writer of its `velocity` and `rotation`
   and the only caller of `move_and_slide()`; its `EnemyBrain` only *requests* movement, on the one
-  physics tick `BaseEnemy._physics_process` owns. Rails (`EnemyPathMover`) take over through
+  physics tick `BaseEnemy._physics_process` owns. A `RouteFollower` takes over through
   `suspend_ai()`. Recipe: [global.md](modules/global.md) → *Enemy AI*; gated by
   `tests/integration/test_enemy_mover_single_writer.gd`.
 - **Touching an enemy is governed by an explicit contact profile, not a hard-coded hitbox.**
@@ -258,9 +258,7 @@ Detail and APIs: [global.md](modules/global.md).
   calls `brain.tick(delta)` then `mover.step(delta)`, once per physics frame; a brain's clocks are
   accumulated `delta` values and its randomness comes only from its own seeded `rng`
   (`RandomNumberGenerator`), never the global RNG — `StateMachine` ticks in `_process` instead, and
-  GUT's `simulate()` never fires a `Timer`. (The separate `"AIStateMachine"` name-lookup suspension
-  `EnemyPathMover` still performs unconditionally existed for the old Light Assault Ship; since Ph3 it has no
-  subject, is pinned on a test fixture, and is left for Ph15.)
+  GUT's `simulate()` never fires a `Timer`. (The old `"AIStateMachine"` name-lookup suspension went with the path mover in Phase 15 t23.)
 - **The mode (Assault vs. Open Space) is declared by the world, found by duck type.**
   `ArenaCamera` joins group `&"assault_arena"`; `EnemyWorld` (`global/enemy_ai/enemy_world.gd`) is
   the *only* code that looks that group up, and does so via `has_method` rather than importing the

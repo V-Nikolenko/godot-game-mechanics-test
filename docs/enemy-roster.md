@@ -27,8 +27,6 @@ b.fighter().route(b.straight_route(75)).delay(0.5)
 | `.at(x, y)` | Spawn offset from camera centre (design units). Positive Y = below camera. |
 | `.delay(seconds)` | Seconds after the wave trigger before this enemy spawns. |
 | `.formation(f)` | Expand one entry into multiple ships using a formation resource. |
-| `.shoot_at_player()` | Set `aim_mode = "PLAYER"` on spawn. |
-| `.look_at_angle(radians)` | Fix rotation — `0` = down, `PI` = up, `PI/2` = left, `-PI/2` = right. |
 | `.prop(key, value)` | Set any exported property on the enemy node before `_ready()`. |
 
 ### 3. Wrap entries in a wave
@@ -52,9 +50,9 @@ s.waves.assign(raw_waves)
 
 **Builder:** `b.fighter()`  
 **Scene:** `fighter.tscn`  
-**Movement:** AI (`FighterBrain` + `EnemyMover`): attack runs — a lead-in to a start point, a pass at a set lane beside the player, a wide turn, a reposition and a second pass. **Do NOT add `.move()` in a level wave**: a rail (`EnemyPathMover`) suspends the brain, and the fighter then fires the legacy weapon along the path (history: the retired station's TOP reinforcements did this on purpose). No shipped spawn flies a fighter rail any more; boss escorts fly no rails.  
+**Movement:** AI (`FighterBrain` + `EnemyMover`): attack runs — a lead-in to a start point, a pass at a set lane beside the player, a wide turn, a reposition and a second pass. In a level, a fighter flies an authored route (`.route(...)`) that suspends the brain and acts only on cues.  
 **Squads:** a `.formation()` is automatically one squad. Loose `b.fighter()` lines in one `b.wave()` form a squad only if they share `.squad(&"<id>")`; level 1 uses `&"w<n>f"` (fighters) / `&"w<n>g"` (Gatlings) per wave. A loose line with no id is a squad of one. Roles: the closest leads head-on (FRONTAL pass), the next two close as a pincer (FLANK_LEFT / FLANK_RIGHT lanes), a 4th and later wait as REARs (dry passes, never fire). At most three fighters shoot at once. Details: `assault/scenes/enemies/fighter/ENEMY.md` → *Squad*.  
-**Shoots:** Yes — a burst per pass leg, chosen by **distance** (never by a spawn property): an AIMED burst of 3–5 Pulse Rounds at the player's predicted point from 385 px and beyond, a FORWARD burst of 5–7 Scatter Rounds out of the nose below 325 px (in between: the last mode). A yellow light shows 0.3 s before every burst. `.shoot_forward()` / `.shoot_at_player()` are **rail-only** inputs.  
+**Shoots:** Yes — a burst per pass leg, chosen by **distance** (never by a spawn property): an AIMED burst of 3–5 Pulse Rounds at the player's predicted point from 385 px and beyond, a FORWARD burst of 5–7 Scatter Rounds out of the nose below 325 px (in between: the last mode). A yellow light shows 0.3 s before every burst.  
 **Assault exit:** leaves by the nearest edge after `engage_seconds` (6.0 s) or two passes, curving out of the corridor (`test_level1_fighter_exit.gd`).  
 **HP:** Low (60)  
 **Score:** Low (25)
@@ -68,11 +66,10 @@ s.waves.assign(raw_waves)
 | `pass_offset`, `flank_lane_gap` | 160, 100 px | How far beside the player a pass goes. |
 | `forward_range`, `mode_hysteresis` | 325, 60 px | The distance rule that picks the weapon. |
 | `min_burst_period` | 1.2 s | The fewest seconds between two burst starts; sizes the pools. |
-| `aim_mode`, `fire_interval`, `bullet_damage`, `rail_*` | `"PLAYER"`, 0.8 s, 8, … | **Rail fallback only** (`.move()`). |
 
 **Examples:**
 ```gdscript
-# A lone fighter — spawn and let it fly its own attack runs (no .move())
+# A lone fighter — spawn and let it fly its own attack runs (no route)
 b.fighter().at(-160, -400).delay(0.5)
 
 # A V of 3 is one squad: lead head-on, two flanks as a pincer
@@ -86,7 +83,7 @@ b.fighter().at(-120, -400).squad(&"w9f")
 b.fighter().at(120, -400).squad(&"w9f")
 
 # On a rail (legacy shape, no shipped spawn uses it): legacy weapon, fired along the path
-b.fighter().at(-60, -360).move(b.straight(180)).shoot_forward().free_after(6.0)
+b.fighter().at(-60, -360).route(b.straight_route(90))
 ```
 
 ---
@@ -94,7 +91,7 @@ b.fighter().at(-60, -360).move(b.straight(180)).shoot_forward().free_after(6.0)
 
 **Builder:** `b.drone()`  
 **Scene:** `swarm_drone.tscn`  
-**Movement:** ⚠️ **Self-managed squad AI. Do NOT add `.move()`** in a level wave. A rail suspends its brain and arms
+**Movement:** ⚠️ **Self-managed squad AI. Do NOT give it a route in Open Space**. A route suspends its brain and arms
 its contact (it then flies the path and rams like the old Kamikaze Drone); no shipped spawn does that any more (the
 retired space station's BOTTOM reinforcement squad was the last).  
 **Squads:** a `.formation()` is automatically one squad. Loose `b.drone()` lines in one `b.wave()` form a squad only
@@ -154,7 +151,7 @@ b.drone().at(-150, 400)
 
 **Examples:**
 ```gdscript
-# Spawn it and let it fly its own charges (no .move()) - level 1's shape
+# Spawn it and let it fly its own charges (no route) - level 1's shape
 b.ram().at(0, -400)
 
 # A pair from the sides, staggered
@@ -165,7 +162,7 @@ b.ram().at( 255, -400).delay(0.5)
 b.ram().at(0, 400)
 
 # On a rail (legacy shape): the brain is suspended, the ARMOR contact stays armed, nothing else happens
-b.ram().at(0, -400).move(b.straight(280))
+b.ram().at(0, -400).route(b.straight_route(140))
 ```
 
 ---
@@ -203,7 +200,6 @@ See `assault/scenes/enemies/sniper/ENEMY.md`.
 | `round_speed`, `round_damage` | 240, 4 | The AI stream's Gatling Stream rounds. |
 | `engage_seconds` | 7.0 s | Assault budget before it leaves. |
 | `convergence_bearing_offset_deg`, `convergence_aim_error_deg`, `convergence_join_range_factor` | 40°, 3°, 1.5 | Convergence fire for a squad of two or more: the FLANK's bearing offset from the LEAD, each shooter's per-window aim error, and the FLANK's join range (× `preferred_range`). |
-| `rail_stream_interval`, `rail_stream_speed`, `rail_spread`, `rail_damage` | 0.09 s, 220, 0.08 rad, 4 | The rail (`.move()`) fallback: the legacy constant stream. |
 
 Full table in `ENEMY.md`.
 
@@ -217,7 +213,7 @@ b.gatling_interceptor().at(200, -420).squad(&"w0g")
 b.gatling_interceptor().at(0, -420)
 
 # On a rail (legacy shape, no shipped spawn uses it): the legacy constant stream
-b.gatling_interceptor().at(-500, 0).move(b.straight(200, PI / 2)).free_after(5.0)
+b.gatling_interceptor().at(-500, 0).route(b.straight_route(100, PI / 2))
 ```
 
 ---
@@ -365,7 +361,7 @@ generator 160 (its bubble, 120 points, covers the core and both engines), core 9
 
 **Examples:**
 ```gdscript
-# Spawn it and let it fly its own bombing run (no .move()) - level 1's shape
+# Spawn it and let it fly its own bombing run (no route) - level 1's shape
 b.bomber().at(0, -400)
 
 # With escort drones (the drones are AI too)
@@ -429,7 +425,7 @@ b.support_ship().at(0, -400)
 
 **Examples:**
 ```gdscript
-# Spawn it and let it fly its own pass (no .move()) - level 1's shape
+# Spawn it and let it fly its own pass (no route) - level 1's shape
 b.mine_layer().at(-400, -160)
 ```
 
@@ -556,14 +552,14 @@ b.hacker_frigate().at(-200, -230)  # 100 px above the view
 
 **Notes:**
 - Typically spawns from `level_director.gd` via `_spawn_bonus_drone()`, not from wave lists.
-- Fast horizontal pass — `StraightMovement` at `angle = PI/2` or `-PI/2` with `free_after(4.0)`.
+- Fast horizontal pass — a two-point route (`b.straight_route(speed, PI / 2)` or `-PI / 2`) that ends after 4.0 s.
 - Standard spawn offsets (design units): `Vector2(-680, 60)` for left-to-right, `Vector2(680, 60)` for right-to-left.
 
 **Example (from level_1_director.gd pattern):**
 ```gdscript
 # This is normally done via the section schedule, not as a wave entry.
 # But if you do use it as a wave entry:
-b.bonus_drone().at(-680, 60).move(b.straight(560, PI / 2)).free_after(4.0)
+b.bonus_drone().at(-680, 60).route(b.straight_route(560, PI / 2))
 ```
 
 ---
@@ -589,17 +585,17 @@ b.bonus_drone().at(-680, 60).move(b.straight(560, PI / 2)).free_after(4.0)
 **Behaviour:** Friendly — kills enemies, ignored by player weapons.
 
 ```gdscript
-b.ally().at(-180, 400).move(b.straight(165, PI - 0.2))
+b.ally().at(-180, 400).route(b.straight_route(165, PI - 0.2))
 ```
 
 ### `big_asteroid` / `small_asteroid` — Hazards
 
 **Builders:** `b.big_asteroid()`, `b.small_asteroid()`  
-**Movement:** Always add `.move()` — they have no AI.
+**Movement:** Always give them `.route(b.straight_route(...))` — they have no AI.
 
 ```gdscript
-b.big_asteroid().at(-195, -400).move(b.straight(210))
-b.small_asteroid().at(-65, -400).move(b.straight(330)).delay(0.3)
+b.big_asteroid().at(-195, -400).route(b.straight_route(210))
+b.small_asteroid().at(-65, -400).route(b.straight_route(330)).delay(0.3)
 ```
 
 ---
@@ -663,7 +659,7 @@ Formations expand **one** `SpawnConfig` entry into N ships. Offsets and delays a
 **A formation is a spawn layout, not a behaviour.** The slots only decide where and when the ships appear. An AI enemy
 (`fighter`, `gatling_interceptor`, `drone`) then takes its role from the squad's `SquadController` — closest = LEAD, the
 next two = flanks, the rest = REARs, recomputed whenever someone joins or leaves — and the layout is forgotten. A
-formation with `.move()` on a rail ship keeps its shape for as long as the rail runs. (Ph3: `test_wave_builder_formations.gd`
+formation of route ships keeps its shape for as long as the routes run. (Ph3: `test_wave_builder_formations.gd`
 for the layout, `test_fighter_squad.gd` for the handoff.) A W5 of fighters is LEAD + two flanks + two dry REARs; only three
 ever shoot.
 
@@ -672,7 +668,7 @@ ever shoot.
 b.fighter().formation(b.v_formation(5)).at(0, -400)
 
 # Diagonal formation of rail ships from the right (a rail keeps the shape)
-b.ram().formation(b.diagonal_formation(5, 30, 35)).at(370, -400).move(b.straight(220, -PI / 3.6))
+b.ram().formation(b.diagonal_formation(5, 30, 35)).at(370, -400).route(b.straight_route(220, -PI / 3.6))
 
 # Random cluster of drones
 b.drone().formation(b.cluster_formation(3, 30)).at(0, -400)
@@ -750,10 +746,10 @@ scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up
 
 | Rule | Detail |
 |------|--------|
-| **Always `.move()` path-following enemies** | None left on the AI roster. `ram`, `sniper` / `sniper_enemy` and `bomber` are AI enemies since Phase 4 (level 1 spawns them with no `.move()` in every section, t21 / t22); their rail fallbacks are deleted (Phase 15 t13 / t14): on a route they act only on cues. |
-| **Never `.move()` self-AI enemies** | `drone`, `razor_drone`, `heavy_gunship`, `carrier`, `fighter`, `gatling_interceptor`, `ram`, `sniper`, `bomber` — attaching `EnemyPathMover` suspends their AI. None of them has a rail fallback weapon any more (Phase 15 t11-t14 deleted them: on a route a ship acts only on cues); the ram keeps its ARMOR contact armed; the rest go quiet. |
-| **Off-screen entries need `.free_after()`** | Enemies entering from the sides never exit via the top/bottom. Without `free_after` they linger indefinitely. |
-| **`sniper_enemy` on a rail** | No fly-in constant any more: a rail suspends the brain and the telegraph cycle starts at spawn. Without `.move()` it runs its AI relocation loop. |
+| **Route-flying enemies** | Every non-boss level ship flies a `.route(...)`; the old `.move()` rail is deleted (Phase 15 t23). |
+| **Routes suspend self-AI enemies** | `drone`, `razor_drone`, `heavy_gunship`, `carrier`, `fighter`, `gatling_interceptor`, `ram`, `sniper`, `bomber` — a `RouteFollower` suspends their AI (`suspend_ai()`); they act only on cues. The ram keeps its ARMOR contact armed. |
+| **Routes end by their own rule** | A route frees its ship at its end (off the view or flying out along its last heading); there is no `free_after`. |
+| **`sniper_enemy` on a route** | The brain is suspended; it shoots only on a cue from a stop. Spawned without a route it runs its AI relocation loop. |
 | **Heavy Gunship spawns above the screen** | Use `y` between `-400` and `-600` in design units so it enters from off-screen top (level 1: `.at(0, -500)` / `.at(160, -500)`, never `-160`, which is inside the level-start laser wall). A Carrier uses `y` about `-260` (world-anchored x) and never goes in an `ENEMIES_CLEARED` section. |
 | **Offsets are design-unit (640×360 space)** | Do NOT multiply by 2. `WaveManager` handles the `WORLD_SCALE` conversion. |
 | **Rockets hurt enemies by impact only** | An `EnemyRocket`'s impact hits enemies, ordnance, Ram plates and asteroids; its blast hurts only the player and allies. Never put a rocket launcher where its own rockets can overlap its hull (`rocket_clear_radius()`). |

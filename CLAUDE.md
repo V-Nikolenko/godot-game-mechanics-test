@@ -328,8 +328,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   on the one tick `BaseEnemy._physics_process` owns. It sweeps every `*_brain.gd` and
   `global/enemy_ai/*.gd` (receiver writes) and every mover-driven scene's root script plus its
   ancestors (bare writes), with an empty, permanent allowlist and boundary cases that prove it
-  fires. Rails still win: `EnemyPathMover` calls `suspend_ai()` *in addition to* its unconditional
-  physics switch-off and `"AIStateMachine"` lookup — never instead of it.
+  fires. A `RouteFollower` is the only override: it suspends the brain through `suspend_ai()`.
   `tests/integration/test_collision_layer_names.gd` is a thirteenth, over collision-layer
   **naming**: `project.godot [layer_names]` is the one place a physics layer bit gets a human
   name, and Godot never checks that a bit actually used in a scene or resource has one there. It

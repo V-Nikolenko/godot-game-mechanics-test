@@ -21,17 +21,12 @@ const AT_CHAIN := "\\.at\\([^)]*\\)[^\\n]*\\.(move|free_after)\\("
 
 ## Files outside `tests/` that may name `WORLD_SCALE` in code, and why.
 const WORLD_SCALE_ALLOWED := {
-	"arena_camera.gd": "defines it",
-	"wave_builder.gd": "design units and formations",
-	"wave_manager.gd": "design units and formations",
-	"layout_compiler.gd": "the base_offset back-conversion",
-	"radial_attack_pattern.gd": "pre-existing, not movement",
-	"boss_death_sequence.gd": "pre-existing, not movement",
-}
-# Pre-existing design-unit conversions that are not movement either (a layout's formation slots).
-const WORLD_SCALE_ALSO := {
-	"layout_spawn.gd": "formation slot offsets",
-	"layout_lint.gd": "formation slot offsets",
+	"res://assault/scenes/systems/arena_camera.gd": "defines it",
+	"res://assault/scenes/systems/wave_builder.gd": "design units and formations",
+	"res://assault/scenes/systems/wave_manager/wave_manager.gd": "design units and formations",
+	"res://assault/layout/layout_compiler.gd": "the base_offset back-conversion",
+	"res://global/resources/attack/radial_attack_pattern.gd": "pre-existing, not movement",
+	"res://global/boss/boss_death_sequence.gd": "pre-existing, not movement",
 }
 
 var _files: Array[String] = []
@@ -150,8 +145,6 @@ func test_synthetic_lines_fire() -> void:
 
 
 func test_world_scale_stays_out_of_movement_code() -> void:
-	var allowed := WORLD_SCALE_ALLOWED.duplicate()
-	allowed.merge(WORLD_SCALE_ALSO)
 	var offenders: Array[String] = []
 	var seen := 0
 	for path in _files:
@@ -159,7 +152,7 @@ func test_world_scale_stays_out_of_movement_code() -> void:
 			continue
 		if _read(path).contains("WORLD_SCALE"):
 			seen += 1
-			if not allowed.has(path.get_file()):
+			if not WORLD_SCALE_ALLOWED.has(path):
 				offenders.append(path)
 	assert_eq(offenders, [] as Array[String], "WORLD_SCALE belongs to design units, not movement")
 	assert_gt(seen, 3, "sanity: the allowlisted files do use it")

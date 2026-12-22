@@ -11,8 +11,7 @@ track-space scroll model, and per-racer AI. The race mode is summarized at a hig
 below and documented in depth in the per-racer `RACER.md` files.
 
 Most shared, reusable machinery (health/shield, overheat, bullet pool, hit/explosion
-effects, the `EventBus` autoload, `UpgradeState`/`ShipModuleState`, the `MovementResource`
-path classes, and `ArenaCamera`) lives in `global/` and is documented in
+effects, the `EventBus` autoload, `UpgradeState`/`ShipModuleState`, and `ArenaCamera`) lives in `global/` and is documented in
 [the global module doc](./global.md). This doc covers what is specific to the assault
 mission and links out where a mechanic crosses into `global/`.
 
@@ -55,7 +54,7 @@ assault/scenes/
 │   ├── edelia/1/                Level 1: background + level_1_director.gd (5 sections, mini-boss + "boss" phase)
 │   │                            + level_1_layout.tscn (the same level as an AssaultLayout, t20a; the director switches to it in t20b)
 │   └── race/                    Race-level scenes/config
-├── enemies/                     base_enemy.gd, enemy_path_mover.gd + one folder per enemy type
+├── enemies/                     base_enemy.gd + one folder per enemy type
 ├── hazards/                     asteroid_base.gd + big/small asteroids, laser_ray, gravity_well, energy_anomaly, gravity_field, reactor_field, engine_wake (Ph12 Dreadnought exhaust puff), emp_zone (Ph9 neutral EMP pulse area), wreck (wrecks, structures, debris), minefield (Ph7 placed mines + beacon)
 ├── structures/                  Ph8 coordinators that are not enemies: turret_group/ (TurretGroup, TurretGroupSlot, presets/assault_pair.tscn, presets/hub_defense_site.tscn)
 ├── allies/ally_fighter/         AI escort fighters (group "allies")
@@ -107,7 +106,6 @@ to the player via exported `actor` / `movement_controller` references.
 
 Source: `assault/scenes/systems/wave_manager/wave_manager.gd`,
 `assault/scenes/systems/wave_builder.gd`,
-`assault/scenes/enemies/enemy_path_mover.gd`,
 `assault/scenes/enemies/base_enemy.gd`.
 See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md).
 
@@ -1085,7 +1083,7 @@ generators and a core — coordinated by a `ModularHull`. The root answers `defl
 phases and the geometry weapons, a `BossPhaseDriver` the four boss phases, `BossReinforcements` the escorts (into a
 `<name>Escorts` container, scored through `EventBus.boss_escort_spawned`), and `BossDeathSequence` (`global/boss/`) the death
 spectacle while the fortress itself owns the timer that frees the wreck. It is spawned by the **`station_assault`** section
-(`_build_station_assault()`, `b.space_fortress().at(0, -230)`) as a single zero-delay wave with no `MovementResource`. Behaviour,
+(`_build_station_assault()`, `b.space_fortress().at(0, -230)`) as a single zero-delay wave with no route. Behaviour,
 numbers and gates: [`space_fortress/ENEMY.md`](../../../assault/scenes/enemies/space_fortress/ENEMY.md); the shared boss machinery:
 [global.md](global.md).
 
@@ -1110,7 +1108,7 @@ wait for `enemy_container` to empty before giving up. It defaults to `10.0` — 
 replaced, sized for "wait for the last stragglers to leave", which is what `cloud_descent` wants —
 and `station_assault` sets `240.0` (the Space Fortress, Ph11 t10; it was 180.0 for the station), because there the fight *is* the section. On expiry
 `LevelDirector` now **frees whatever is left** in the container before advancing, rather than
-carrying it into the next section: a mini-boss has no `EnemyPathMover`, so nothing else would ever
+carrying it into the next section: a mini-boss has no `RouteFollower`, so nothing else would ever
 remove it, and `_wait_enemies_cleared()` polls that same container, so a leftover would block the
 next `ENEMIES_CLEARED` section forever. Each freed child takes `ScoreTracker`'s escape path, so
 timing out costs one combo penalty (x0.75) per leftover.
@@ -1199,8 +1197,7 @@ game logic:
 ## Links
 
 - [Global module](./global.md) — shared components (PlayerBase, Health/HurtBox/HitBox,
-  BulletPool, EventBus, UpgradeState/ShipModuleState, MovementResource path classes,
-  ArenaCamera).
+  BulletPool, EventBus, UpgradeState/ShipModuleState, ArenaCamera).
 - [Enemy roster & WaveBuilder reference](../../enemy-roster.md)
 - [Scoring guide](../../scoring_guide.md)
 - [Assault spawning & scoring internals](../../assault-spawning-scoring-internals.md)
