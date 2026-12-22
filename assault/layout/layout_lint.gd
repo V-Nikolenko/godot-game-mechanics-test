@@ -601,13 +601,16 @@ static func wall_rays(scene: PackedScene) -> Array:
 static func _copies(wave: LayoutWave, where: NodePath, entry: SpawnEntryResource, classes: Array[StringName]) -> Array:
 	var base := wave.trigger_time + entry.spawn_delay
 	var hull := hull_rect(entry.ship_scene)
-	var described := RouteActions.describe_scene(entry.ship_scene)
+	var actions_script := RouteActions.script_for_scene(entry.ship_scene)
+	var actions: RouteActions = actions_script.new() if actions_script != null else null
+	var described := actions.describe() if actions != null else {}
 	var tail := 0.0
 	var enders: Array = []  # [cue, action duration]
 	for cue in entry.route.cues:
 		if cue != null and described.has(cue.action):
 			var info: Dictionary = described[cue.action]
-			tail = maxf(tail, float(info.get("ordnance_tail", 0.0)))
+			# `cue_tail()` (Phase 15 t16): the static `ordnance_tail` unless a launcher's ships fly the spawn's launch routes.
+			tail = maxf(tail, actions.cue_tail(cue.action, cue.params, entry.launch_routes))
 			if bool(info.get("ends_route", false)):
 				enders.append([cue, float(info.get("duration", 0.0))])
 	var out: Array = []

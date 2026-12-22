@@ -117,6 +117,20 @@ it**, once a tick before the rig's tick (one clock).
   10 px/s): worst **5.37 s** (from (−720, −720) heading down-right), plus `drone_reversal_seconds()` 0.463 s for a framed drone carrying `max_speed` against its
   exit = **5.83 s** (`drone_exit_bound()`), under 10 s.
 
+## On an Assault route (Phase 15 t16)
+
+A route pair is two drones on two drawn paths (A, and B usually its mirror); the brain is suspended and the rig's own `tick()` never runs (its
+`is_intact()` is false for a suspended drone). `twin_laser_drone_route_actions.gd` drives the beam from drone **A**'s cues:
+- `beam_on(partner)`: `partner` = B's full spawn name (the `WaveManager.live_spawn()` key; a tender-launched A cues it with no `partner` and uses
+  the rig it was launched with). The first one binds `TwinLaserPair.bind(A, B)`; the beam starts with the scene's 0.8 s telegraph and stays ACTIVE
+  **until `beam_off`** (`start(-1, 0)`). Refused for a missing / dead partner, a drone in another rig, drone B of a rig, a broken rig, a lit beam,
+  either drone out of the view or EMP'd.
+- `beam_off()`: TELEGRAPH -> OFF, ACTIVE -> FADE (0.15 s).
+- A's action tick is the beam's only clock (`TwinLaserPair.tick_beam(delta, A)`: live endpoints every tick). Only the instance that lit the beam
+  touches it, so B's actions own nothing. A drone's death or leaving the tree collapses it through the rig's own hooks (A's death frees it);
+  a drone leaving the view fades it; an EMP on either drone, or A's route end, turns it OFF at once. Both lights CHARGING / ARMED / OFF follow it.
+Gate `tests/integration/test_route_actions_twin.gd`.
+
 ## Spawning
 
 `TwinLaserPairSpawn` (`twin_laser_pair_spawn.tscn`; not an enemy, never scored: `counts_toward_wave_clear` / `counts_as_escape` false, `score_value` 0) defers

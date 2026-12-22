@@ -109,25 +109,68 @@ func launch_pair(points: PackedVector2Array) -> TwinLaserPair:
 	if points.size() < 2 or parent == null or drone_scene == null:
 		return null
 	_leave_finished_rig()
-	var a := drone_scene.instantiate() as Node2D
-	var b := drone_scene.instantiate() as Node2D
-	var drones: Array[Node2D] = [a, b]
-	var markers: Array[Marker2D] = [_cradle_l, _cradle_r]
 	var rng: RandomNumberGenerator = _tender_brain.rng if _tender_brain != null else null
-	for i in drones.size():
-		var drone := drones[i]
-		var at := markers[i].global_position
-		drone.position = (parent as Node2D).to_local(at) if parent is Node2D else at
+	var drones: Array[Node2D] = []
+	for i in 2:
+		var drone := _make_drone(i, parent)
 		var drone_brain := drone.get_node_or_null("Brain") as EnemyBrain
 		if drone_brain != null and rng != null:
 			drone_brain.rng_seed = rng.randi_range(1, 0x7FFFFFFF)
-		if drone is PhysicsBody2D:
-			(drone as PhysicsBody2D).add_collision_exception_with(self)
-			add_collision_exception_with(drone)
+		drones.append(drone)
 	for drone in drones:
 		parent.add_child(drone)
-	var rig := TwinLaserPair.bind(a, b, self)
+	var rig := TwinLaserPair.bind(drones[0], drones[1], self)
 	rig.launch(points[0], points[1], config.launch_speed, config.launch_max_seconds)
+	_finish_launch(rig, drones)
+	return rig
+
+
+## The route launch (Phase 15 t16, docs/plans/cmxw5vw4h003jpk2xb1sj6rxn/3-plan.md; `LaserTenderRouteActions.launch_pair`): the same seam
+## as `launch_pair()`, but each drone flies an authored route instead of the rig's Attack B legs. [param followers] holds drone A's
+## (`CradleL`) and drone B's (`CradleR`) `RouteFollower`, built by the caller (route, `origin_override` = that cradle's world position);
+## each is added to its drone **before** the drone enters the tree, so it suspends its drone on the drone's `ready`, inside
+## `add_child()`, and both drones are route-driven before `bind()` (a brain told `on_suspended()` after the bind would release the pair).
+## Seeds are forwarded, never drawn: drone i's brain gets [param seeds][i] when non-zero (the caller passes
+## `WaveManager.member_seed(tender seed, i)`, or nothing for a tender with seed 0: the `TurretGroup` rule). The rig is bound with this tender as controller and is **not** put in LAUNCHED: the route actions drive its
+## beam. Null with fewer than two followers, a null one, no parent or no drone scene. Same calling rule as `launch_pair()`.
+## (Neither `RouteFollower` nor `WaveManager` is named here: either closes a script reference cycle with the route actions that
+## leaks at exit.)
+func launch_route_pair(followers: Array[Node], seeds: PackedInt64Array = PackedInt64Array()) -> TwinLaserPair:
+	var parent := get_parent()
+	if followers.size() < 2 or followers[0] == null or followers[1] == null or parent == null or drone_scene == null:
+		return null
+	_leave_finished_rig()
+	var drones: Array[Node2D] = []
+	for i in 2:
+		var drone := _make_drone(i, parent)
+		var drone_brain := drone.get_node_or_null("Brain") as EnemyBrain
+		if drone_brain != null and i < seeds.size() and seeds[i] != 0:
+			drone_brain.rng_seed = seeds[i]
+		drone.add_child(followers[i])
+		drones.append(drone)
+	for drone in drones:
+		parent.add_child(drone)
+	var rig := TwinLaserPair.bind(drones[0], drones[1], self)
+	_finish_launch(rig, drones)
+	return rig
+
+
+## Drone [param index] (0 = A at `CradleL`, 1 = B at `CradleR`), instantiated at its cradle in [param parent]'s space with a mutual
+## collision exception with this tender (it starts inside the tender's body and docks back into it). Not yet in the tree.
+func _make_drone(index: int, parent: Node) -> Node2D:
+	var drone := drone_scene.instantiate() as Node2D
+	var marker: Marker2D = _cradle_l if index == 0 else _cradle_r
+	var at := marker.global_position
+	drone.position = (parent as Node2D).to_local(at) if parent is Node2D else at
+	if drone is PhysicsBody2D:
+		(drone as PhysicsBody2D).add_collision_exception_with(self)
+		add_collision_exception_with(drone)
+	return drone
+
+
+## The bookkeeping every launch ends with: the rig, the count, empty cradles, the launched list, the `launched_by` meta and the
+## `enemy_spawned_orphan` announcement.
+func _finish_launch(rig: TwinLaserPair, drones: Array[Node2D]) -> void:
 	_pair = rig
 	_launches += 1
 	_set_docked(0)
@@ -135,7 +178,6 @@ func launch_pair(points: PackedVector2Array) -> TwinLaserPair:
 		_launched.append(drone)
 		drone.set_meta(&"launched_by", self)  # EncounterDirector.LAUNCHED_BY_META: the tender's encounter adopts it
 		EventBus.enemy_spawned_orphan.emit(drone)
-	return rig
 
 
 ## Takes a returning drone back into a cradle: frees it (it docked, it did not die) and counts it as docked. The brain calls it for a SOLO drone this

@@ -510,6 +510,8 @@ b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(64, -220)
 b.twin_laser_pair().at(0, -120)
 ```
 
+**On a route (Phase 15 t16):** two `twin_laser_drone.tscn` route spawns; drone A's `beam_on(partner)` / `beam_off()` cues light and drop the beam between them (`.route(...).cue(t, &"beam_on", {"partner": &"<B's full spawn name>"})`).
+
 ### `laser_tender` — Laser Tender (Phase 8)
 **Builder:** `b.laser_tender()`; `.at(x, y)` camera-relative like every ship spawn (spawn it above the view: it flies down into the upper band)  
 **Scene:** `assault/scenes/enemies/laser_tender/laser_tender.tscn` (`LaserTender`): HP 160 (r 40), contact 15 (COLLISION), score 120, `max_speed` 200, no gun, two Twin-Laser Drones docked in visible cradles  
@@ -520,6 +522,8 @@ b.twin_laser_pair().at(0, -120)
 ```gdscript
 b.laser_tender().at(0, -230)  # 100 px above the view
 ```
+
+**On a route (Phase 15 t16):** a `launch_pair(route_a, route_b, beam_on, beam_off)` cue launches the pair onto two `RouteLaunchPath`s drawn under the tender's spawn (`launch_routes`), each drone flying from its cradle.
 
 ### `jammer` — Jamming Structure (Phase 9)
 **Builder:** `b.jammer()` (local), `b.jammer(&"pulsed")`, `b.jammer(&"sector")` (Open Space only: never in an Assault wave); `.at(x, y)` is **world-anchored** in Assault (`640 + 2·x`, like a turret group)  

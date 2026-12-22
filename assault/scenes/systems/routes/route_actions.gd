@@ -98,6 +98,15 @@ func describe() -> Dictionary:
 	}
 
 
+## Lint L8's ordnance tail of one cue (Phase 15 t16): seconds the action's ordnance (or the ships it launches) outlives the cue.
+## Default: the action's static `describe()` `ordnance_tail` (0 for an unknown action). A launcher whose ships fly the spawn's
+## launch routes overrides it, since a static `describe()` cannot know them: [param launch_routes] is the entry's
+## `SpawnEntryResource.launch_routes` (StringName -> `EnemyRoute`), [param params] the cue's. Static data only, like `describe()`.
+func cue_tail(action: StringName, _params: Dictionary, _launch_routes: Dictionary) -> float:
+	var info: Variant = describe().get(action)
+	return float((info as Dictionary).get("ordnance_tail", 0.0)) if info is Dictionary else 0.0
+
+
 ## Starts an action. False = refused (an unknown action, a busy one-at-a-time action, no light on the ship): the follower skips
 ## it and never retries.
 func start(action: StringName, params: Dictionary) -> bool:

@@ -323,6 +323,15 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   shows and the partner carries a sustained shield built by the root seam `SupportShip.project_shield(ward, arc)` (shared with the
   brain, bit-identical), never over another absorber; it lapses on its heartbeat when the ward ends, the partner dies or moves out of
   range. None of the three had a rail fallback to delete. Gate `tests/integration/test_route_actions_heavy.gd`.
+- **Twin-Laser pairs and the Laser Tender on cue (t16).** `TwinLaserDroneRouteActions.beam_on(partner)` / `beam_off()` on drone A: the first
+  `beam_on` binds `TwinLaserPair.bind(A, B)` (B by full spawn name through `live_spawn()`), the beam telegraphs 0.8 s then stays ACTIVE until
+  `beam_off`; A's action tick is its only clock (`tick_beam()`; the rig's `tick()` never runs on a route). A drone's death collapses it (the rig's
+  hooks), a drone leaving the view fades it, an EMP on either drone or A's route end turns it OFF at once. `LaserTenderRouteActions.launch_pair(route_a,
+  route_b, beam_on, beam_off)` launches the docked pair onto two `RouteLaunchPath`s through `LaserTender.launch_route_pair(followers, seeds)`: each
+  drone's `RouteFollower` has `origin_override` = its cradle at launch, seeds `member_seed(tender seed, 0 / 1)`, A's route a private copy carrying
+  the beam cues. **`RouteActions.cue_tail(action, params, launch_routes)`** (new; default = the static `ordnance_tail`) is what `LayoutLint` L8
+  sums per cue; the tender overrides it with the longer launch route's total (t17's carrier `launch` uses the same hook). Neither family had a
+  rail fallback to delete. Gate `tests/integration/test_route_actions_twin.gd`.
 - Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
   `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).
 

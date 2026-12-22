@@ -110,6 +110,17 @@ callback, where a caller must `call_deferred` it. Null with fewer than two point
 
 ---
 
+## On an Assault route (Phase 15 t16)
+
+`laser_tender_route_actions.gd`: `launch_pair(route_a, route_b, beam_on 1.0, beam_off 4.0)` (defaults *judgement*). `route_a` / `route_b` name two
+`RouteLaunchPath` children of the tender's spawn (points relative to the launch point). Drone A (`CradleL`) flies `route_a`, B (`CradleR`)
+`route_b`, each from its cradle's world position at launch (`RouteFollower.origin_override`), through `LaserTender.launch_route_pair(followers,
+seeds)` (the `launch_pair()` seam: the followers are added before the drones enter the tree, so both are route-driven before the bind; seeds
+`WaveManager.member_seed(tender seed, 0 / 1)`, none for seed 0; the tender is the rig's controller, so the beam never hurts it; no LAUNCHED phase).
+A flies a private copy of `route_a` with `beam_on` / `beam_off` cues at those seconds after launch (negative = no cue). Refused for a missing route,
+the tender out of view or EMP'd, or empty cradles (one launch: nothing rearms on a route). Lint L8's tail is the longer launch route's total
+(`cue_tail()`, without the drones' exit overrun). Gate `tests/integration/test_route_actions_twin.gd`.
+
 ## Spawning
 
 - `b.laser_tender().at(x, y)` (`WaveBuilder.LASER_TENDER`), camera-relative like every ship spawn. See [`docs/enemy-roster.md`](../../../../docs/enemy-roster.md).
