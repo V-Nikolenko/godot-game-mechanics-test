@@ -1,0 +1,142 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assault/layout/assault_layout.gd" id="1_det"]
+[ext_resource type="Script" path="res://assault/layout/layout_section.gd" id="2_det"]
+[ext_resource type="Script" path="res://assault/layout/layout_wave.gd" id="3_det"]
+[ext_resource type="Script" path="res://assault/layout/layout_spawn.gd" id="4_det"]
+[ext_resource type="Script" path="res://assault/layout/route_stop_marker.gd" id="5_det"]
+[ext_resource type="Script" path="res://assault/layout/route_cue_marker.gd" id="6_det"]
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/fighter/fighter.tscn" id="7_det"]
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/swarm_drone/swarm_drone.tscn" id="8_det"]
+[ext_resource type="PackedScene" path="res://assault/scenes/hazards/big_asteroid/big_asteroid.tscn" id="9_det"]
+
+[sub_resource type="Curve2D" id="Curve2D_left"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 300, -60, 0, 0, 0, 0, 300, 240, 0, 0, 0, 0, 300, 820)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_right"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 900, -60, 0, 0, 0, 0, 900, 240, 0, 0, 0, 0, 900, 820)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_swarm_a"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 200, -80, 0, 0, 0, 0, 500, 360, 0, 0, 0, 0, 1000, 840)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_swarm_b"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 1100, -80, 0, 0, 0, 0, 800, 360, 0, 0, 0, 0, 300, 840)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_gunner"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 640, -60, 0, 0, 0, 0, 640, 200, 0, 0, 0, 0, 640, 820)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_rock"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 500, -100, 0, 0, 0, 0, 560, 900)
+}
+point_count = 2
+
+[node name="DeterminismBoundaryLayout" type="Node2D"]
+script = ExtResource("1_det")
+level_name = "Determinism boundary fixture"
+
+[node name="Cleared" type="Node2D" parent="."]
+script = ExtResource("2_det")
+section_name = &"cleared"
+end_condition = 2
+enemies_cleared_timeout = 15.0
+transition_in_duration = 0.0
+
+[node name="W1" type="Node2D" parent="Cleared"]
+script = ExtResource("3_det")
+
+[node name="FighterLeft" type="Path2D" parent="Cleared/W1"]
+curve = SubResource("Curve2D_left")
+script = ExtResource("4_det")
+enemy = ExtResource("7_det")
+speed = 600.0
+
+[node name="Stop" type="Node" parent="Cleared/W1/FighterLeft"]
+script = ExtResource("5_det")
+hold = 0.8
+
+[node name="Fire" type="Node" parent="Cleared/W1/FighterLeft"]
+script = ExtResource("6_det")
+stop = 0
+offset = 0.2
+action = &"aimed_burst"
+
+[node name="FighterRight" type="Path2D" parent="Cleared/W1"]
+curve = SubResource("Curve2D_right")
+script = ExtResource("4_det")
+enemy = ExtResource("7_det")
+delay = 0.4
+speed = 600.0
+
+[node name="Stop" type="Node" parent="Cleared/W1/FighterRight"]
+script = ExtResource("5_det")
+hold = 0.8
+
+[node name="Fire" type="Node" parent="Cleared/W1/FighterRight"]
+script = ExtResource("6_det")
+stop = 0
+offset = 0.4
+action = &"aimed_burst"
+
+[node name="Timed" type="Node2D" parent="."]
+position = Vector2(1600, 0)
+script = ExtResource("2_det")
+section_name = &"timed"
+duration = 2.5
+transition_in_duration = 0.0
+
+[node name="W1" type="Node2D" parent="Timed"]
+script = ExtResource("3_det")
+trigger_time = 0.25
+
+[node name="SwarmA" type="Path2D" parent="Timed/W1"]
+curve = SubResource("Curve2D_swarm_a")
+script = ExtResource("4_det")
+enemy = ExtResource("8_det")
+speed = 260.0
+
+[node name="SwarmB" type="Path2D" parent="Timed/W1"]
+curve = SubResource("Curve2D_swarm_b")
+script = ExtResource("4_det")
+enemy = ExtResource("8_det")
+delay = 0.3
+speed = 260.0
+
+[node name="Gunner" type="Path2D" parent="Timed/W1"]
+curve = SubResource("Curve2D_gunner")
+script = ExtResource("4_det")
+enemy = ExtResource("7_det")
+delay = 0.6
+speed = 600.0
+
+[node name="Stop" type="Node" parent="Timed/W1/Gunner"]
+script = ExtResource("5_det")
+hold = 0.8
+
+[node name="Fire" type="Node" parent="Timed/W1/Gunner"]
+script = ExtResource("6_det")
+stop = 0
+offset = 0.3
+action = &"aimed_burst"
+
+[node name="Rock" type="Path2D" parent="Timed/W1"]
+curve = SubResource("Curve2D_rock")
+script = ExtResource("4_det")
+enemy = ExtResource("9_det")
+delay = 0.2
+speed = 600.0
