@@ -505,6 +505,16 @@ scene's `sprite_forward_angle()`, read through `get_state()` / the root script d
 right-half TOP / BOTTOM mirror first, slide clamped to `slide_range`, point 0 = p), `mirror(spawn)`, `add_stop(spawn, point)` (appended,
 so every cue's `stop` index keeps its stop), `point_near()`, `add_cue(spawn, t, action)` (stop-relative inside a hold), static
 `attach()` / `detach()` (the undo methods; owners re-set on the whole subtree), `lint()`, `node_for(issue)`, static `templates(dir)`.
+**Route templates (Phase 15 t19, plan §2.20)** are the ready-made paths the dock's "add spawn from template" and the level-1 converter start from:
+`assault/layout/templates/<family>_<shape>_<edge>.tres`, 23 `EnemyRoute`s (fighter dive / side pass / low sweep / rise, drone dive / weave, razor
+orbit-dash, ram line charge TOP and LEFT, the corner sniper, gatling flank, bomber / mine layer cross, corvette arc, gunship broadside, support
+escort, hacker arc, carrier hold, tender hold, twin pair wall, ally rise, asteroid fall). Each sets `entry_edge` and `slide_range`, puts point 0 on
+level 1's canonical spawn line for its edge (TOP y -440, LEFT x -360, BOTTOM y 1160; TOP / BOTTOM drawn for the left half, x 400) and takes speeds and
+holds from its family's config and `describe()` (the sniper's stop is aim + lock + 0.4 s). A moving action (bomber, mine layer) hangs on a **hold-0 stop**,
+not a time cue, so placing the template at another p (which only changes the first leg) keeps it at the same spot. The carrier, tender, twin and support templates carry no `launch` / `launch_pair` / `beam_on` / `ward` cue: those name a `RouteLaunchPath` or a partner spawn, which only
+the layout has. An edge a family has no template for (a sniper from the bottom, a drone from the bottom) falls back to its TOP template. The placement
+rule is the static `LayoutTimelineModel.place(template, p)`. Gate `tests/integration/test_route_templates.gd` (roster, contract fields, lint at both
+slide extremes left and mirrored, placement beyond the range, cues and holds against `describe_scene()`).
 It never instantiates an enemy scene. **Waves stay in child order = trigger order**: `WaveManager` fires them in list order and the
 compiler keeps child order, so `add_wave()` / `set_trigger()` keep `LayoutWave` children sorted (a tie goes after the existing waves).
 Copies come from `LayoutCompiler.copies(entry, base_time)` / `expand_copies()`, the one expansion the lint, the canvas drawing and the
