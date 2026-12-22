@@ -202,7 +202,8 @@ func force_orbit_direction(dir: int) -> void:
 	orbit_dir = 1.0 if dir >= 0 else -1.0
 
 
-## `BaseEnemy.suspend_ai()`: a rail took the enemy over. No rail weapon, so nothing to fall back to: the light goes off, the dish folds.
+## `BaseEnemy.suspend_ai()`: a rail or a route took the enemy over. No rail weapon, so nothing to fall back to: the light goes off, the dish folds
+## (on a route the pulse runs only on a `hijack_pulse` cue, `hacker_frigate_route_actions.gd`, Phase 15 t15).
 func on_suspended() -> void:
 	anchor_idle = null  # a rail owns the motion: no idle
 	_set_light(StateLight.State.OFF)

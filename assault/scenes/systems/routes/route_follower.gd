@@ -45,6 +45,9 @@ const CLOCK_EPSILON := 1e-6
 ## Compiled launch routes the spawn carries, by node name (points relative to the launch point); read by
 ## `RouteActions.launch_route()`. Filled by `WaveManager` in t6; empty by default.
 var launch_routes: Dictionary = {}
+## The `WaveManager` that spawned this ship (set by `WaveManager._spawn_ship()`; null for a follower built by hand), so an action can
+## find a named partner through `RouteActions.live_spawn()` (Phase 15 t15: the Support Ship's ward; t16: the twin pair).
+var wave_manager: WaveManager = null
 
 ## The ship this follower drives (its parent), set in `_ready()`.
 var actor: Node2D

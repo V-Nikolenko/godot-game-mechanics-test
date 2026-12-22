@@ -84,3 +84,41 @@ func show_tether(to: Vector2, color: Color, towing: bool = false) -> void:
 
 func hide_tether() -> void:
 	tether.visible = false
+
+
+## Projects a sustained `EnemyShield` on [param ward] (the projector's shield, plan §2.12; the seam a route `ward` cue and the brain
+## share, Phase 15 t15): sustain mode, this ship's config numbers, `arc_deg`, radius = the ward's hull + `SHIELD_RADIUS_MARGIN`, in
+## the ward's `HurtBox` absorber slot, a child of the ward, facing the player. Null (the shield freed) when another absorber holds the
+## slot: a projector never displaces one. The caller sustains it every tick, or it lapses on its heartbeat.
+func project_shield(ward: BaseEnemy, arc_deg: float) -> EnemyShield:
+	if ward == null or ward.hurt_box == null:
+		return null
+	var s := EnemyShield.new()
+	s.name = &"ProjectedShield"
+	s.sustain_mode = true
+	s.arc_deg = arc_deg
+	s.capacity = config.shield_capacity
+	s.regen_delay = config.shield_regen_delay
+	s.regen_seconds = config.shield_regen_seconds
+	s.reboot_seconds = config.shield_reboot_seconds
+	s.turn_rate = config.shield_turn_rate
+	s.radius = hull_radius_of(ward) + SupportShipBrain.SHIELD_RADIUS_MARGIN
+	if not s.attach(ward.hurt_box):
+		s.free()
+		return null
+	ward.add_child(s, true)
+	var target := TargetInfo.player(get_tree())
+	if target.has_target:
+		s.face(target.position - ward.global_position)
+	return s
+
+
+## [param e]'s body radius (its `CollisionShape2D`, circle or otherwise), else `SupportShipBrain.DEFAULT_HULL_RADIUS`.
+static func hull_radius_of(e: BaseEnemy) -> float:
+	var body := e.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if body == null or body.shape == null:
+		return SupportShipBrain.DEFAULT_HULL_RADIUS
+	var scale_max := maxf(absf(body.global_scale.x), absf(body.global_scale.y))
+	if body.shape is CircleShape2D:
+		return (body.shape as CircleShape2D).radius * scale_max
+	return body.shape.get_rect().size.length() * 0.5 * scale_max

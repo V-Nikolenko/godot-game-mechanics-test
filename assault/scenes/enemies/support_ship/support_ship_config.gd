@@ -89,6 +89,8 @@ extends ShipConfig
 @export var view_margin: float = 48.0
 @export var view_band: float = 24.0
 @export var ward_view_band: float = 120.0
+## A route `ward` cue's length when its `seconds` param is 0 (Phase 15 t15, `support_ship_route_actions.gd`). Judgement.
+@export var route_ward_seconds: float = 5.0
 
 @export_group("Idle")
 ## Open Space hub only (epic §2.16; task t15). The support patrols a slow ring round its `patrol_anchor` until the player

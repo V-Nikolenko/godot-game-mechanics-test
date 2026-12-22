@@ -416,6 +416,7 @@ func _spawn_ship(spawn: Dictionary) -> Node:
 		follower.anchor = anchor
 		follower.overrun = bool(spawn.get("overrun", true))
 		follower.launch_routes = (spawn.get("launch_routes", {}) as Dictionary).duplicate()
+		follower.wave_manager = self
 		entity.add_child(follower)
 
 	enemy_container.add_child(entity)

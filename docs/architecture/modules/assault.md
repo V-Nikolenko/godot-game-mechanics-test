@@ -308,6 +308,21 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   (life + max(fizzle, warning + the longest chain delay), capped by its backstop: 8.45 / 9.45 s), a bomb's or rocket's
   `ProjectileLifetime.max_time` (16 / 10 / 7 s). The three rail fallbacks and their `rail_*` fields are deleted. Gate
   `tests/integration/test_route_actions_ordnance.gd`.
+- **Heavy hulls on cue (t15).** `HeavyGunshipRouteActions` **ticks every mount itself** on the follower's tick (the brain, which
+  ticks them in the AI fight, is suspended): every mount every tick with the player as target, so every live mount tracks; `can_fire`
+  only for a part with a running cue (`battery(side port | starboard, bursts 2)`, `cannon(bursts 1)`, `rear_missiles(kind DUMB |
+  PURSUIT)`, one cue per part) and only while `in_view()`; the mounts' `telegraph_gate`s are cleared on a route; a wreck's mount is
+  UNPOWERED. A cue ends after its bursts (counted on COOLDOWN) or its window `bursts × (burst + 0.1) + (bursts − 1) × cooldown`
+  (3.92 / 1.15 / 0.95 s). The pod keeps the brain's rear-arc rule and draws no rng (`RocketBatteryMount.kind_override`, -1 = the old
+  draw). No heat, VENT or EMERGENCY boost on a route. `HackerFrigateRouteActions.hijack_pulse()` replays the brain's TELEGRAPH 0.9 s
+  (damage cancels it) and PULSE 1.6 s (darts via `HackerFrigate.fire_dart()` at up to `max_claims_per_pulse` eligible rockets in
+  `hijack_range`, only in view; the Disruptor's lock at its end). `SupportShipRouteActions.ward(target, seconds)` / `unward()`: the
+  partner by its full spawn name through **`RouteActions.live_spawn(name)`** (the spawning `WaveManager`, held by the new
+  `RouteFollower.wave_manager`, which `WaveManager._spawn_ship()` sets), refused when missing, itself, a support, without a hurtbox or
+  with `accepts_ward()` false; not through the brain's `is_ai_driven()` ward filters. Within `beam_range` the dish unfolds, the tether
+  shows and the partner carries a sustained shield built by the root seam `SupportShip.project_shield(ward, arc)` (shared with the
+  brain, bit-identical), never over another absorber; it lapses on its heartbeat when the ward ends, the partner dies or moves out of
+  range. None of the three had a rail fallback to delete. Gate `tests/integration/test_route_actions_heavy.gd`.
 - Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
   `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).
 
@@ -332,7 +347,8 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   dict with no `rng_seed` gets a derived one, distinct per call); null with no camera or scene. **`live_spawn(name) -> Node`** finds a
   live named ship (weak map, cleared by `load_section()`, pruned on `tree_exited`; null once it is queued for deletion). The ship also
   carries the name as meta `spawn_name`.
-- **`RouteFollower.launch_routes`** is copied from the entry (`RouteActions.launch_route(name)` reads it).
+- **`RouteFollower.launch_routes`** is copied from the entry (`RouteActions.launch_route(name)` reads it), and **`RouteFollower.wave_manager`**
+  is set to the spawning manager (t15; `RouteActions.live_spawn(name)` reads it).
 - **`WaveBuilder`**: `SpawnConfig.route(r, anchor)`, `.cue(action, time, params)`, `.cue_at_stop(action, stop, offset, params)`, `.named()`,
   `.mirrored()`, `.train(count, spacing)`. Cues are applied to a **copy** of the route when the entry is built (the shared resource is
   never written). Existing builders are unchanged.

@@ -269,7 +269,8 @@ b.razor_drone().at( 160, -420).delay(0.35)
 **Builder:** `b.heavy_gunship()` (const `WaveBuilder.HEAVY_GUNSHIP`; the old `b.gunship()` / `GUNSHIP` are gone since Phase 10 t4)  
 **Scene:** `heavy_gunship/heavy_gunship.tscn` — see [`ENEMY.md`](../assault/scenes/enemies/heavy_gunship/ENEMY.md)  
 **Movement:** Brain-driven (`HeavyGunshipBrain` + `EnemyMover`). **Do not add `.move()`** — a rail suspends the brain (the hull rides it and fires
-nothing). Level 1's three Cloud Descent rows and Level 2's row still carry their old rails until Phase 10 t11 takes them off.  
+nothing). Level 1's three Cloud Descent rows and Level 2's row still carry their old rails until Phase 10 t11 takes them off. On an Assault route
+its batteries, cannon and rear pod fire only on `battery` / `cannon` / `rear_missiles` cues (Phase 15 t15).  
 **Shoots:** Yes — a burst battery on each flank (Pulse rounds, 160° arcs), a nose heavy cannon (Heavy Shells, 70° arc) and rear missiles (closed until t5).  
 **HP:** 700 hull (the phase bar) + six parts: two batteries 160, cannon 200, missiles 140, two indestructible vents  
 **Score:** 300
@@ -402,7 +403,7 @@ b.missile_corvette().at(0, -400)
 
 **Builder:** `b.support_ship()`  
 **Scene:** `support_ship.tscn`  
-**Movement:** AI-driven (`SupportShipBrain` + `EnemyMover`); shadows the highest-threat AI-driven ally worth >= 20 (never a Swarm Drone, Bonus Drone, a Carrier or another support; the Heavy Gunship may be warded) from behind, jinks and evades the player, re-picks a ward the tick its ward dies, and in Assault stays inside the camera view; with no ward it holds near the nearest ally (Assault: leaves after 1.5 s in view without one). Leaves when its Assault budget (`engage_seconds` 9.0) ends. Unarmed: no rail fallback. It repairs its ward in pulses (`BaseEnemy.repair()`), projects a cyan `EnemyShield` arc onto it (a 360° bubble during the emergency escort) and tows a badly hurt ward away through `accept_tow()`; see `support_ship/ENEMY.md`.  
+**Movement:** AI-driven (`SupportShipBrain` + `EnemyMover`); shadows the highest-threat AI-driven ally worth >= 20 (never a Swarm Drone, Bonus Drone, a Carrier or another support; the Heavy Gunship may be warded) from behind, jinks and evades the player, re-picks a ward the tick its ward dies, and in Assault stays inside the camera view; with no ward it holds near the nearest ally (Assault: leaves after 1.5 s in view without one). Leaves when its Assault budget (`engage_seconds` 9.0) ends. Unarmed: no rail fallback. On an Assault route it shields only the partner a `ward(target, seconds)` cue names (Phase 15 t15). It repairs its ward in pulses (`BaseEnemy.repair()`), projects a cyan `EnemyShield` arc onto it (a 360° bubble during the emergency escort) and tows a badly hurt ward away through `accept_tow()`; see `support_ship/ENEMY.md`.  
 **Shoots:** Nothing.  
 **HP:** 55 (a 34 px circle); contact damage 0 (`ContactProfile` NONE; it cannot be repaired by another support)  
 **Score:** 60
@@ -535,7 +536,7 @@ b.jammer(&"pulsed").at(-120, -200)  # world x 400 whatever the camera pan
 ### `hacker_frigate` — Hacker Frigate (Phase 9)
 **Builder:** `b.hacker_frigate()`; `.at(x, y)` camera-relative like every ship spawn  
 **Scene:** `hacker_frigate/hacker_frigate.tscn` (HP 120, contact 15, score 90)  
-**Movement:** AI (`HackerFrigateBrain` + `EnemyMover`, no `.move()`): orbits the player at 720 px (Assault 520) on a lopsided 0.18 / 0.30 rad/s arc, slides out of the player's nose and flight-line cones, breaks off when the player comes inside 420 px. Assault: stays on screen for 9 s, then leaves (measured exit ≤ 5.67 s). **Shoots:** no gun. Its **Hijack Pulse** (a 0.9 s charge any hit cancels, then a 1.6 s window every 6–8 s) sends up to 3 control darts at the player's homing rockets within 650 px and turns them back on the player; one pulse per Assault life.  
+**Movement:** AI (`HackerFrigateBrain` + `EnemyMover`, no `.move()`): orbits the player at 720 px (Assault 520) on a lopsided 0.18 / 0.30 rad/s arc, slides out of the player's nose and flight-line cones, breaks off when the player comes inside 420 px. Assault: stays on screen for 9 s, then leaves (measured exit ≤ 5.67 s). **Shoots:** no gun. Its **Hijack Pulse** (a 0.9 s charge any hit cancels, then a 1.6 s window every 6–8 s) sends up to 3 control darts at the player's homing rockets within 650 px and turns them back on the player; one pulse per Assault life. On an Assault route it pulses only on a `hijack_pulse` cue (Phase 15 t15).  
 **Hub:** one Hacker patrols the sector hub (draw 18, 2600 ring at 67.5 degrees); a sector jammer guards the derelict site, a pulsed jammer sits near the hazards and an EMP zone in the tactical space (see `open_space.md`).  
 **Level 1:** one Hacker in Planet Approach's 42.0 s wave, entering from the left (`EXPECTED_PH9`).  
 **Never place it (or the Disruptor) in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd`). See [ENEMY.md](../assault/scenes/enemies/hacker_frigate/ENEMY.md).

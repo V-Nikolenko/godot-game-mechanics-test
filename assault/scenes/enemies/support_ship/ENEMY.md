@@ -74,6 +74,15 @@
   and the ward's `ProjectedShield` becomes a 360° bubble; the tether is drawn 2.5× thick. Ends at 50 % HP, a lost ward, 700 px from the
   player or 4 s, back to FOLLOW with the shield arc restored; the budget is never deferred by an escort.
 - **Rails:** `on_suspended()` drops the ward, folds the projector and hides the tether. There is no weapon, so no rail fallback.
+- **On an Assault route (Phase 15 t15):** the brain is suspended and its ward filters refuse every route ship (`is_ai_driven()` false), so
+  `support_ship_route_actions.gd` wards a **named** partner directly: `ward(target, seconds)` (`target` = the partner's full spawn name, the
+  `WaveManager.live_spawn()` key, found through `RouteActions.live_spawn()`; `seconds` 0 = `route_ward_seconds` 5.0, judgement). Refused for
+  a missing / dead name, itself, another support, a hull with no hurtbox or `accepts_ward()` false, or while a ward runs; a cue with no
+  `target` lints clean (L11 checks only a present param) and is refused at runtime. Within `beam_range` 380: the dish unfolds, the tether
+  shows and, once open, the partner carries a sustained `ProjectedShield` built by **`SupportShip.project_shield(ward, arc)`** (the root
+  seam the brain's `_make_shield()` now calls too; `SupportShip.hull_radius_of()`), never over another absorber. Out of range it lapses on
+  its heartbeat and is re-projected once back. No repair pulse, no escort on a route. It ends after `seconds`, on the partner's death, on
+  `unward()` or `cancel()`. Gate `tests/integration/test_route_actions_heavy.gd`.
 - **Death / scoring:** a normal `BaseEnemy` death; score 60.
 
 ---

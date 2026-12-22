@@ -227,6 +227,17 @@ func launch_route(route_name: StringName) -> EnemyRoute:
 	return null
 
 
+## The live ship spawned under `spawn_name` by the `WaveManager` that spawned this one (`WaveManager.live_spawn()`: a mirrored copy is
+## `<name>_m`, train member k `<name>_t<k>`), or null: no such ship alive, or no manager (a follower built by hand; logged when verbose).
+func live_spawn(spawn_name: StringName) -> Node:
+	var manager: Variant = follower.get(&"wave_manager") if follower != null and is_instance_valid(follower) else null
+	if manager == null or not is_instance_valid(manager):
+		if OS.is_stdout_verbose():
+			print("[RouteActions] %s has no WaveManager to find '%s'" % [actor.name if actor != null else "?", spawn_name])
+		return null
+	return (manager as WaveManager).live_spawn(spawn_name)
+
+
 # --- internals ------------------------------------------------------------------------------------------------------------------
 
 func _state_light() -> StateLight:

@@ -128,9 +128,35 @@ Every part texture is exactly its hurtbox's size and its outer side is the expos
 | A wreck's `Light` | off for good |
 | Cannon shield | cyan arc (the shield's own drawing) |
 
+## On an Assault route (Phase 15 t15)
+
+A route suspends the brain for the ship's life, and the brain is what ticks the mounts, so `heavy_gunship_route_actions.gd` **ticks every
+mount itself** on the follower's tick: every mount, every tick, with the player as target (every live mount tracks), `can_fire` only for a
+part with a running cue and only while the hull is inside the shake-free view. The mounts' `telegraph_gate`s are cleared on a route (the cue
+is the gate). Actions, one cue per part at a time (a part already running one, or a wreck, refuses):
+
+| Action | Part | Default | Described duration |
+|---|---|---|---|
+| `battery(side, bursts)` | `battery_port` / `battery_starboard` (`side` `port` or `starboard`) | `port`, 2 bursts | 2 × (0.76 + 0.1) + 2.2 = 3.92 s |
+| `cannon(bursts)` | `cannon` (Heavy Shell) | 1 burst | 1.05 + 0.1 = 1.15 s |
+| `rear_missiles(kind)` | `missiles` (one salvo of 2) | `DUMB` (or `PURSUIT`) | 0.85 + 0.1 = 0.95 s, tail = the longer rocket `max_time` |
+
+- A cue ends after its bursts (counted on the mount entering COOLDOWN) or its window `bursts × (burst + 0.1) + (bursts − 1) × cooldown`,
+  whichever first; the 0.1 s per burst is tick tolerance. The mount's own `fire_range`, traverse and cone still apply. **The described
+  duration excludes the trailing cooldown** (2.2 / 3.2 / 5.5 s): a second cue on the same part right after the first's end starts in
+  COOLDOWN and loses a burst; space them by hand.
+- The pod keeps the brain's **rear-arc rule** (only with the player inside the rear `missile_rear_arc_deg`) and draws **no rng**: the
+  action sets `RocketBatteryMount.kind_override` for its cue (-1 after, the mount's own draw).
+- **No heat, no VENT, no EMERGENCY boost on a route** (the brain's defensive fight); the brain's `HullPhase` is not advanced there. Lights:
+  the hull `StateLight` CHARGING while a mount telegraphs, ARMED while a cued mount tracks / fires / cools; a weapon part's `Light`
+  CHARGING while its mount telegraphs. The cannon shield is faced along the nose each tick.
+- A destroyed part's mount is UNPOWERED and stays silent; `cancel()` (route end, EMP) `scan(0.0)`s every mount.
+- Gate `tests/integration/test_route_actions_heavy.gd`.
+
 ## Spawn notes
 
-- `b.heavy_gunship().at(x, y)`; spawn above the screen in Assault, never with `.move()` (a rail suspends the brain: it rides and never fires).
+- `b.heavy_gunship().at(x, y)`; spawn above the screen in Assault, never with `.move()` (a rail suspends the brain: it rides and never fires). On a
+  route it fires only on cues (above).
 - **Level 1 (t11):** Deep Space 3.5 s at `.at(160, -500)` (at (0, -500) it spawned 32 px inside the level-start `LaserWallWave` strip and died when
   it lit), Cloud Descent 50.0 s at `(0, -400)` and the 62.0 s pair at `(∓100, -400)` (the second `.delay(0.8)`), all AI. The Cloud Descent three must be
   gone, last rocket included, inside the 10 s ENEMIES_CLEARED net (`test_engagement_deadline.gd`: worst 6.38 s); only the Deep Space one meets

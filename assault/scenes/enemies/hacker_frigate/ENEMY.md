@@ -128,6 +128,16 @@ Open Space, not `start_engaged`: an `AnchorIdle` round `patrol_anchor` (`perceiv
 The dart's own tuning is on `hijack_pulse.tscn` (`speed` 900, `claim_radius` 16, lifetime 1.6 s / 1400 px; 1400 / 900 = 1.56 s fits, the round
 lifetime sweep's row).
 
+### On an Assault route (Phase 15 t15)
+
+`hacker_frigate_route_actions.gd` (shared by the Disruptor, same root script): `hijack_pulse()` is the only thing a route Hacker does.
+TELEGRAPH `pulse_telegraph` 0.9 s (dish light CHARGING, dish and charge ring), **cancelled by any health decrease** (as the brain); PULSE
+`pulse_seconds` 1.6 s (COMMIT, ripples) with a dart pass every tick: `HackerFrigate.fire_dart()` at each eligible rocket within `hijack_range`
+650 not already darted, in sight on the physics step, up to `max_claims_per_pulse` 3, **only with the hull in view**; at its end the Disruptor
+hook (`pulse_lock_seconds` > 0, player within `pulse_trigger_range` and in sight). No trigger-range check to start, no per-life cap and no
+cooldown draw (the cue decides; no rng). `cancel()` folds the tell; darts in flight finish. Described duration 2.5 s, `ordnance_tail` 0 (the
+`DartPool` does not persist past the ship). Gate `tests/integration/test_route_actions_heavy.gd`.
+
 ### Test seams
 
 `force_orbit_direction(dir)` (±1; a cone still overrides it while inside), `orbit_angle()`, `orbit_speed(dir)`, `held_range()`, `in_cone`,
