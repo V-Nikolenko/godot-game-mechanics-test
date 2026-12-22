@@ -35,7 +35,7 @@ const FLUSH_EPS := 0.01
 const FACING_TOL := 20.0
 ## The x band an Assault strafing player stays in (the view's 1280 px less a margin).
 const STRAFE_X := Vector2(200.0, 1080.0)
-## `test_engagement_deadline.gd`'s MARGIN.
+## The deadline margin the retired `test_engagement_deadline.gd` used (Phase 15 t20b retired that file).
 const DEADLINE_MARGIN := 0.5
 ## (id, role, max_health, starts_vulnerable, hull_share) in tree order.
 const PARTS := [
@@ -872,7 +872,8 @@ func test_no_test_hand_builds_a_ph10_probe_call() -> void:
 		calls += int(found["calls"])
 		for args: String in found["flagged"]:
 			flagged.append("%s: %s" % [path, args.strip_edges()])
-	assert_gte(calls, 10, "the sweep reads the known calls")
+	# 8 since Phase 15 t20b retired the level-1 callers (test_level1_specialist_spawns.gd, test_engagement_deadline.gd).
+	assert_gte(calls, 8, "the sweep reads the known calls")
 	assert_eq(flagged, [], "no worst_disengage( call outside ph10_exit_keys.gd names the Heavy Gunship's brain")
 	var synthetic := "var r := SpecialistExitProbe.worst_disengage(self, load(P),\n\tHeavyGunshipBrain.Phase.DISENGAGE, s, 20.0, c, hook)"
 	assert_eq((_ph10_probe_calls(synthetic)["flagged"] as Array).size(), 1, "boundary: the sweep fires on a hand-built probe")

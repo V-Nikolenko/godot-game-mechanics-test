@@ -159,8 +159,8 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
   route it fires only on cues (above).
 - **Level 1 (t11):** Deep Space 3.5 s at `.at(160, -500)` (at (0, -500) it spawned 32 px inside the level-start `LaserWallWave` strip and died when
   it lit), Cloud Descent 50.0 s at `(0, -400)` and the 62.0 s pair at `(∓100, -400)` (the second `.delay(0.8)`), all AI. The Cloud Descent three must be
-  gone, last rocket included, inside the 10 s ENEMIES_CLEARED net (`test_engagement_deadline.gd`: worst 6.38 s); only the Deep Space one meets
-  lasers, replayed lit in `test_level1_heavy_spawns.gd` (no part or hull lost; 37.7–56.9 px from every lit strip over ten runs).
+  gone, last rocket included, inside the 10 s ENEMIES_CLEARED net (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*: worst 6.38 s); only the Deep Space one meets
+  lasers, replayed lit in `test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)* (no part or hull lost; 37.7–56.9 px from every lit strip over ten runs).
 - **Why the body mask is 0 (t11):** a `CharacterBody2D` in GROUNDED mode takes a ship it lands on as a platform and, sliding off, adds that ship's
   velocity: in Deep Space a Sniper or Fighter threw the heavy sideways into the wall's lit strip in 8 of 12 runs. It still steers round hazards
   (`EnemyMover`), and its hurtbox and contact box are areas, unchanged.
@@ -177,7 +177,7 @@ heavy_gunship/
 
 Hub (t10): the sector hub places one on draw 19, the 2600 ring at 157.5 degrees (anchor about (-2402, 995); -67.5 is the pre-approved fallback, 22.5 is about 120 px from the site and the sector jammer), idling on `AnchorIdle`.
 
-Gates: `tests/integration/test_heavy_gunship.gd`; level 1 `tests/integration/test_level1_heavy_spawns.gd` and the heavy rows of `test_engagement_deadline.gd`.
+Gates: `tests/integration/test_heavy_gunship.gd`; level 1 `tests/integration/test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)* and the heavy rows of `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*.
 
 ## Encounter lifecycle (Phase 13)
 

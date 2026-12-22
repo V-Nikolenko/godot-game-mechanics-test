@@ -81,9 +81,9 @@
 - **Level 1 (t17):** three AI spawns with no rail, only in DURATION sections — deep_space at 12.0 s (1.0 s after the
   11.0 s sniper wave, offset (0, -400)) and planet_approach at 40.0 s and 85.0 s (1.0 s after the 39.0 s and 84.0 s waves).
   **Never in an `ENEMIES_CLEARED` section:** its rockets persist in the enemy container and hold the section open
-  (`rel + 7.0 + 1.14 + rocket life 7.0 + 0.5` = 15.64 s even at delay 0 in cloud_descent; `test_engagement_deadline.gd`).
+  (`rel + 7.0 + 1.14 + rocket life 7.0 + 0.5` = 15.64 s even at delay 0 in cloud_descent; `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
   Its Assault life for the specialist count gate is `engage 7.0 + 1.14 + 2 ticks + 8.72 s` measured over the corridor
-  (`test_level1_specialist_spawns.gd`); every placed spawn telegraphs and fires a salvo with 1.25–2.0 s of budget left
+  (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*); every placed spawn telegraphs and fires a salvo with 1.25–2.0 s of budget left
   (`test_missile_corvette.gd`, replayed through a real `WaveManager`).
 
 ---
@@ -100,7 +100,7 @@ missile_corvette/
 
 Rockets: `assault/scenes/projectiles/enemy_rockets/` (`EnemyRocket`, `EnemyRocketScenes`, five scenes).
 Tests: `tests/integration/test_missile_corvette.gd`, `test_enemy_rockets.gd`, `test_enemy_dual_mode.gd`,
-`test_sector_hub_patrol.gd`, `test_level1_specialist_spawns.gd`, plus the roster rows in `test_enemy_contact_damage.gd`,
+`test_sector_hub_patrol.gd`, `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*, plus the roster rows in `test_enemy_contact_damage.gd`,
 `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd` and `test_base_enemy.gd`.
 
 ---

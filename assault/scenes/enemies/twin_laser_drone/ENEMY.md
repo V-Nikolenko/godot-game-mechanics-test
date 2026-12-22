@@ -136,11 +136,11 @@ Gate `tests/integration/test_route_actions_twin.gd`.
 `TwinLaserPairSpawn` (`twin_laser_pair_spawn.tscn`; not an enemy, never scored: `counts_toward_wave_clear` / `counts_as_escape` false, `score_value` 0) defers
 `spawn_pair()` (public and idempotent): two drones as siblings in its parent (A first, so A leads on real physics) at ∓`rig_length / 2` along its local X, brains
 seeded `rng_seed` / `rng_seed + 1` when non-zero, bound with `TwinLaserPair.bind()`, announced with `EventBus.enemy_spawned_orphan`, then it frees itself.
-Spawn with `b.twin_laser_pair().at(x, y)` (the pair's midpoint, camera-relative). **Never in an `ENEMIES_CLEARED` section** (`test_engagement_deadline.gd`).
+Spawn with `b.twin_laser_pair().at(x, y)` (the pair's midpoint, camera-relative). **Never in an `ENEMIES_CLEARED` section** (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
 
 **Level 1 (t19):** one pair, `b.twin_laser_pair().at(-250, -220)` in Deep Space's 29.0 s wave (beside the sniper pair and the fighter; no rail). Each drone's
 life, `engage_seconds` 8 + the twin beam's `telegraph_seconds` 0.8 + `max_advance` 1.92 + slack + `drone_exit_bound()` 5.83 = 16.58 s, counts in the frozen 2.5x
-density gate (`test_level1_specialist_spawns.gd`, `EXPECTED_PH8`): Deep Space peaks at 12 at 29.0 s (limit 12.5). `test_level1_ph8_attacks.gd` replays the slice at
+density gate (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*, `EXPECTED_PH8`): Deep Space peaks at 12 at 29.0 s (limit 12.5). `test_level1_ph8_attacks.gd` replays the slice at
 16x: each drone enters ADVANCE exactly once (TELEGRAPH with 6.1 s of budget left), then both DISENGAGE; with a 1.0 s budget they never advance.
 
 ## Counterplay (IDEAS §6.10)
@@ -182,7 +182,7 @@ leader clock, the death hook (`_gone`), a rail taking over either drone; the Ass
 the wreck row on real physics at 8× (read at the collapse) and its no-wreck control; the `WaveBuilder` row through a real `WaveManager`. Also: the twin / moving-wall fairness row in `test_enemy_beams.gd`; the
 drone is in the rosters of `test_enemy_hurtbox_geometry.gd`, `test_contact_hitbox_geometry.gd`, `test_enemy_contact_damage.gd` and `test_wreck.gd`
 (`_SHIP_SCENES`); `test_base_enemy.gd` (roster 19, authored COLLISION, the tow table: TELEGRAPH / ADVANCE / LAUNCHED); `test_enemy_dual_mode.gd`
-(`test_twin_laser_drones_form_and_telegraph_in_both_modes`, the hazard-profile row); `test_engagement_deadline.gd` (no `ENEMIES_CLEARED` section holds a pair).
+(`test_twin_laser_drones_form_and_telegraph_in_both_modes`, the hazard-profile row); `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (no `ENEMIES_CLEARED` section holds a pair).
 Hub idle (t14, `test_twin_laser_drones.gd`): the Idle config and the radius inequality (with a failing boundary), idle vs Assault vs `start_engaged`, a 30 s
 orbit within `idle_radius + 8` with the beam OFF, notice at 649 / not at 651, RETURNING beyond 1500 (not at 1499), an attack in ADVANCE finishing before the
 stand-down, a lone drone circling its anchor. The measured exit is `test_laser_tender.gd`'s (printed and < 10 s, memoised once, the stub trick, the reversal term).

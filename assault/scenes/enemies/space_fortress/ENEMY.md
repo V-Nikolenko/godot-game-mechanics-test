@@ -109,7 +109,7 @@ Five battery mounts, one per battery part, built by `ModularHull.build_mounts(se
 - **EMP**: `on_emp_started()` scans every mount (`scan(0.0)`); nothing fires until the window ends. **Death**: every mount `power_down()`s.
 - **Persistent ordnance — the second bounded exception.** The `ROCKET_BATTERY` pools are `persist_after_owner_death`, so a rocket in flight outlives the fortress by at
   most its `max_time`. Like the Ph10 Heavy Gunship, the fortress is therefore an exception to the rule that persistent-ordnance enemies stay out of `ENEMIES_CLEARED`;
-  its tail after death is `death_duration` + the rocket `max_time` (t10 adds the `test_engagement_deadline.gd` row that names it).
+  its tail after death is `death_duration` + the rocket `max_time` (t10 adds the `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* row that names it).
 - `phase_snapshot()[&"attacks"]` = `[cooldown_factor, max_concurrent_attacks, spoke_count, spoke_period, core_ring_armed, core_ring_period]`: the batteries own the first two
   (`[1.0, 2, ...]` until `critical`, `[0.6, 3, ...]` in it); the geometry weapons the rest.
 
@@ -277,4 +277,4 @@ and its one `<boss>Escorts` container; after the core's death it advances once t
 container and the director has settled 0.2 s, so about `death_duration` + 0.9 s. The fortress is the second bounded exception to "persistent ordnance stays out of
 `ENEMIES_CLEARED`" (its `ROCKET_BATTERY` pools persist; tail `death_duration` + rocket `max_time` = 8.4 s of 240 s). Gates: `test_station_assault_section.gd` (entry, 240 s),
 `test_level_1_sequence.gd` (the real fortress killed through `destroy()` on two batteries, both generators and the core), `test_level1_fortress_section.gd` (wall-clock
-section replay; the never-killed row overrides the timeout to 2.0 s on its own built copy), `test_engagement_deadline.gd` (the allowlist rows, which read the pools the mounts BUILD).
+section replay; the never-killed row overrides the timeout to 2.0 s on its own built copy), `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (the allowlist rows, which read the pools the mounts BUILD).

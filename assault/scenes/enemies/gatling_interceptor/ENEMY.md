@@ -122,14 +122,14 @@ the brain, then the mover. The brain only requests motion (the single-writer gat
   given the REAR rule of epic §2.6.1 ("holds at `preferred_range + 200`, never fires") — it fires solo windows
   (not built; nothing places three in one squad).
 - Keep it out of ENEMIES_CLEARED sections (epic plan §2.6). Its window deferral is not in the deadline formula, and
-  `test_engagement_deadline.gd` has a boundary row proving a Gatling placed in one would miss the timeout.
+  `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* has a boundary row proving a Gatling placed in one would miss the timeout.
 
 ## Level 1 (t16, epic §2.9)
 
 deep_space's Gatling pair is `b.gatling_interceptor()` with `.squad(&"w0g")` and no `.move()` / `.free_after()`;
 nothing else in level 1 spawns one. It arrives at the same moment and place as the rail pair did, then flanks inside
 the corridor and leaves at `engage_seconds` (7.0 s). It sits in a `DURATION` section, so there is no deadline row for
-it. The pin is `tests/integration/test_level1_fighter_spawns.gd`; the measured fire-density gate is
+it. The pin is `tests/integration/test_level1_fighter_spawns.gd` *(retired in Phase 15 t20b)*; the measured fire-density gate is
 `test_level1_fighter_fire_density.gd` (deep_space peak 9.0 shots/s against a limit of 39.1, from 90 fighter + 20 Gatling
 shots in a run). The density is **far** below the rail's: an average window is ≈ 5.8 s (≈ 1.7 shots/s) against the
 legacy 11 shots/s hose.

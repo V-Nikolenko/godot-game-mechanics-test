@@ -240,7 +240,7 @@ snapshot comes nose-on inside it, so it can be FORWARD). The pin
   a W5 adds two REARs. Loose lines in one wave share a squad only through `.squad(&"w<n>f")`.
 - `.shoot_forward()` / `.shoot_at_player()` set a spawn prop nothing reads any more (the rail fallback it fed is gone; Phase 15 t11).
 - Typical placement: an Assault `DURATION` section (it **may** be in an `ENEMIES_CLEARED` section only if the per-entry
-  deadline in `test_engagement_deadline.gd` clears — cloud_descent's does, by 0.53 s), or the Open Space hub patrol.
+  deadline in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* clears — cloud_descent's does, by 0.53 s), or the Open Space hub patrol.
 
 ## Level 1 (t16 / t17, epic §2.9)
 
@@ -249,13 +249,13 @@ All 64 fighter and Gatling lines of level 1 (deep_space 18, planet_approach 19, 
 at the same moments and places. They then fight inside the corridor and leave on `engage_seconds` (6.0 s) — no density
 lever was used.
 
-- **Pinned** by `tests/integration/test_level1_fighter_spawns.gd` (the spawn rows, the frozen legacy peak constants, the
+- **Pinned** by `tests/integration/test_level1_fighter_spawns.gd` *(retired in Phase 15 t20b)* (the spawn rows, the frozen legacy peak constants, the
   count gates ≤ 1.5× attack-capable / ≤ 2.0× all-alive).
 - **Fire density is measured, not computed:** `test_level1_fighter_fire_density.gd` runs each section through a real
   `WaveManager` and asserts the peak shots in any 2 s ≤ 1.25× the legacy peak. Measured: deep_space 9.0, planet_approach
   6.5, cloud_descent 8.5 shots/s, against limits of 39.1 / 41.7 / 18.75. An Assault fighter fires about one burst a life.
 - **Deadline.** cloud_descent is an `ENEMIES_CLEARED` section, so the fighter has a per-entry deadline in
-  `test_engagement_deadline.gd`: `(entry − last wave trigger) + engage 6.0 + deferral 0.8 + exit + 0.5 < 10`. The exit
+  `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*: `(entry − last wave trigger) + engage 6.0 + deferral 0.8 + exit + 0.5 < 10`. The exit
   term is a **curved-exit bound of 5.37 s**, not the Razor's straight line (2.84 s): `_tick_disengage` turns the *velocity*
   toward the exit at ≤ 1.35 rad/s, so a fighter flying away from its exit swings round on a ≈ 386 px radius (gated on the
   real scene, 404 starts). Worst entry 9.47 s of the 10 s timeout. `test_level1_fighter_exit.gd` replays the section

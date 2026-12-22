@@ -640,7 +640,8 @@ func test_no_test_hand_builds_a_ph9_probe_call() -> void:
 		calls += int(found["calls"])
 		for args: String in found["flagged"]:
 			flagged.append("%s: %s" % [path, args.strip_edges()])
-	assert_gte(calls, 10, "the sweep reads the known calls")
+	# 8 since Phase 15 t20b retired the level-1 callers (test_level1_specialist_spawns.gd, test_engagement_deadline.gd).
+	assert_gte(calls, 8, "the sweep reads the known calls")
 	assert_eq(flagged, [], "no worst_disengage( call outside ph9_exit_keys.gd names the Hacker's brain")
 	var synthetic := "var r := SpecialistExitProbe.worst_disengage(self, load(P),\n\tHackerFrigateBrain.Phase.DISENGAGE, s, 20.0, c, hook)"
 	assert_eq((_ph9_probe_calls(synthetic)["flagged"] as Array).size(), 1, "boundary: the sweep fires on a hand-built Hacker probe")

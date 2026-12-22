@@ -133,7 +133,7 @@ Open Space only (`budget.active == false` and not `start_engaged`); Assault star
 ## Spawn notes
 
 - WaveBuilder method: `b.ram()` — see `docs/enemy-roster.md`. Level 1 spawns it with no rail in every section (t21, t22). Cloud Descent's
-  73.2 s ram is the tightest row of its ENEMIES_CLEARED deadline (`test_engagement_deadline.gd`): it took both
+  73.2 s ram is the tightest row of its ENEMIES_CLEARED deadline (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*): it took both
   pre-approved levers, `exit_speed` 500 -> 560 and `engage_seconds` 4.5 -> 4.0 (still one charge per life;
   latest WIND_UP 3.07 s of 4.0).
 

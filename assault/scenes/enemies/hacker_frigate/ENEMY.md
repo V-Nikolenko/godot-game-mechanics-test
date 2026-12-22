@@ -70,7 +70,7 @@ whether the last clamp moved its point. An `EngagementBudget(engage_seconds 9.0)
 corridor, `exit_speed` 300, curve toward the nearest edge of the projectile world rect at `min(max_turn_rate, acceleration / exit_speed)`, free
 once strictly outside). A TELEGRAPH is cancelled on the expiry tick; a PULSE finishes its window (the lock hook still fires), then DISENGAGE. **Measured exit:** worst 5.67 s over `corridor_starts()` at [230, 10] px/s (2166
 runs, 0 capped), through `PH9.hacker_exit()` only (`tests/helpers/ph9_exit_keys.gd`). Never in an ENEMIES_CLEARED section
-(`test_engagement_deadline.gd`).
+(`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
 
 ### Hub idle
 
@@ -175,7 +175,7 @@ the 869 / 871 px trigger and 649 / 651 px claim reach, the cadence, the Disrupto
 per Assault life, EMP, fairness on both real player scenes and the arc through the window. `test_enemy_bullet_lifetime.gd` has the dart's row.
 Roster gates: `test_enemy_contact_damage.gd`, `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd`,
 `test_base_enemy.gd` (tow table: TELEGRAPH / PULSE refuse), `test_enemy_dual_mode.gd` (hazard profile, closes to its range in both modes),
-`test_engagement_deadline.gd` (no ENEMIES_CLEARED section), plus the automatic sweeps.
+`test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (no ENEMIES_CLEARED section), plus the automatic sweeps.
 
 ## Design checklist (IDEAS §6.4, recorded at the Phase 9 close)
 

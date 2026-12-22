@@ -54,7 +54,7 @@ is the drift's `(0, 60)`, so the avoidance stage leads the carried wall.
 - `AssaultDrift` (speed `drift_speed` 60) carries the fence and both posts down and frees the fence below the projectile world rect.
 - **World-anchored x.** A fence a wave spawns (no `set_turret_group`) removes the camera's horizontal pan from its x once in `_ready()` (`world_anchored_x`,
   default true), exactly as `TurretGroup` does: design x lands at world `640 + 2·x`. y stays camera-relative.
-- Never goes in an `ENEMIES_CLEARED` section (persistent fire); the guard rows live in `test_engagement_deadline.gd`.
+- Never goes in an `ENEMIES_CLEARED` section (persistent fire); the guard rows live in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*.
 
 ## Exports
 

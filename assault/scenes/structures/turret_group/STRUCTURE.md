@@ -60,7 +60,7 @@ and switch the whole position off.
 `b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(64, -220)` in Deep Space's 3.0 s wave (effective 3.5 s), which, world-anchored, puts them
 at world x 718 / 768 / 818: 78 px from the 640 and 896 columns for the turrets (need 28 + 28), 128 px for the power source (need 28 + 34), and
 clear of the level-start `LaserWallWave` (x 0–672, lethal while the group spawns). The plan's `.at(-64, -220)` (462 / 512 / 562) cleared every scheduled column
-but sat inside that wall, where `scripts/measure-level1-columns.sh` saw both turrets die; `test_ph8_static_members_clear_every_lit_column` reads the wall
+but sat inside that wall, where `scripts/measure-level1-columns.sh` *(retired in Phase 15 t20b)* saw both turrets die; `test_ph8_static_members_clear_every_lit_column` reads the wall
 too, and has boundaries for both the plan's x and revision 1's `(0, −220)`. The members drift out by 29.7–31.7 s (no rocket battery, so no ordnance tail);
 `test_level1_ph8_attacks.gd` shows both turrets fire while in view.
 
@@ -74,7 +74,7 @@ coverage row loads every file there as one, which is why the barrier lives in `l
 ## Spawn notes
 
 - `b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(x, y)`.
-- **Never in an `ENEMIES_CLEARED` section** (persistent fire; guard row in `test_engagement_deadline.gd`).
+- **Never in an `ENEMIES_CLEARED` section** (persistent fire; guard row in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
 
 ## Tests
 

@@ -107,7 +107,7 @@
 
 - **Level 1:** `b.mine_layer().at(-400, -160)` inside deep_space's existing 16.0 s wave (enters from the left) and `b.mine_layer().at(400, -160)` inside planet_approach's
   existing 47.0 s wave (from the right). AI spawns (no `.move()` / `.free_after()`), no new wave, so no other wave's effective trigger moved. Neither section is
-  `ENEMIES_CLEARED`. Pinned in `EXPECTED_PH7` (`test_level1_specialist_spawns.gd`): the layer counts as a specialist in the frozen 2.5× gate (deep_space peaks at **8** of
+  `ENEMIES_CLEARED`. Pinned in `EXPECTED_PH7` (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*): the layer counts as a specialist in the frozen 2.5× gate (deep_space peaks at **8** of
   12.5, planet_approach at **7** of 7.5), its life is `engage_seconds` + the ZIGZAG stall guard 5.67 s + a tick slack + the **measured** corridor exit **7.53 s** (the
   exit probe, 2166 starts, 0 capped, with the probe player stub out of group `player` and `tail_range` 0), and its mines add `assault_mine_life` 9 s to the spill-over row
   (nothing outlives the next `ENEMIES_CLEARED` section's last trigger: deep_space's last is gone 47.2 s into its section, planet_approach's 116.4 s). From both spawns
@@ -125,7 +125,7 @@ older lines), the live cap, Assault's one pass and its budget deferral, the tail
 `test_config_instance_isolation.gd` finds it by its directory sweep; `test_enemy_dual_mode.gd` has the APPROACH case (it closes on its run-in point).
 
 Spawn with `b.mine_layer().at(x, y)`. No Mine Layer (or anything else dropping persistent mines) goes in an `ENEMIES_CLEARED` section.
-Level 1 and the hub: `test_level1_specialist_spawns.gd` (`EXPECTED_PH7`), `test_engagement_deadline.gd` (no `ENEMIES_CLEARED` section holds a Mine Layer, with a boundary row),
+Level 1 and the hub: `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)* (`EXPECTED_PH7`), `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (no `ENEMIES_CLEARED` section holds a Mine Layer, with a boundary row),
 `test_sector_hub_patrol.gd` (patrol group, seed draw 15, clearance sweep including the field).
 
 ## Encounter lifecycle (Phase 13)

@@ -777,8 +777,8 @@ func test_every_layout_lints_with_zero_errors() -> void:
 	var paths: Array[String] = []
 	_find_layouts("res://assault", paths)
 	paths.append(CLEAN_FIXTURE)
-	# Fixture-only until t20a draws level 1; then the guard becomes ">= 1 under assault/".
-	assert_gte(paths.size(), 1, "at least one layout is swept")
+	# Since t20b level 1 plays from its layout, so the sweep must find it (a vacuous-pass guard: the fixture alone would pass).
+	assert_has(paths, "res://assault/scenes/levels/edelia/1/level_1_layout.tscn", "the sweep finds level 1's layout")
 	for p in paths:
 		var l := (load(p) as PackedScene).instantiate() as AssaultLayout
 		assert_not_null(l, "%s is an AssaultLayout" % p)

@@ -388,8 +388,8 @@ Detail and APIs: [global.md](modules/global.md).
   and the Phase 4 specialist gates (below)
   — plus the boss family (`test_boss_death_sequence.gd`, `test_fortress_incoming_damage_paths.gd`, the fortress suites) and `tests/integration/test_enemy_mover_single_writer.gd`
   (the AI single-writer rule above).
-  The Phase 4 specialist gates: `test_level1_specialist_spawns.gd` (pins all 50 level-1 sniper / ram / bomber rows and
-  caps the count at 2.5x frozen legacy peaks), `test_engagement_deadline.gd` (the sniper and ram deadline rows, plus a
+  The Phase 4 specialist gates: `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)* (pins all 50 level-1 sniper / ram / bomber rows and
+  caps the count at 2.5x frozen legacy peaks), `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (the sniper and ram deadline rows, plus a
   Bomber-in-an-`ENEMIES_CLEARED`-section boundary), `test_level1_specialist_exit.gd` (a real `WaveManager` replay of
   Cloud Descent) and, in `test_sniper.gd` / `test_ram_corvette.gd` / `test_bomber.gd`, an **attack-in-budget row** per
   specialist: from every level-1 spawn class it reaches its attack state before its Assault budget expires. The
@@ -473,7 +473,7 @@ Detail and APIs: [global.md](modules/global.md).
      spray, and builds unsafe regions gradually (one line per ~10-14 s in Open Space, one per Assault life). Its mines live in the enemy
      container through `BulletPool.persist_after_owner_death`, and in Open Space they never fizzle, so an area the player leaves and
      returns to is still dangerous. **Nothing that drops persistent mines goes in an `ENEMIES_CLEARED` section** (guard rows in
-     `test_engagement_deadline.gd`). In LAY the layer skips the avoidance stage (it drives `mover.boost()`); entering DISENGAGE calls
+     `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). In LAY the layer skips the avoidance stage (it drives `mover.boost()`); entering DISENGAGE calls
      `mover.release_constraint()` so the Assault corridor never holds an exit in.
   Details: [assault.md](modules/assault.md) → *Mines and the Mine Layer*, [global.md](modules/global.md) → *Boost disruption* / *EMP*,
   `assault/scenes/enemies/mine_layer/ENEMY.md`, `assault/scenes/hazards/minefield/HAZARD.md`.
@@ -528,7 +528,7 @@ Detail and APIs: [global.md](modules/global.md).
   13. **Phase 8 placement rules, in one place (t20).** (a) Static enemies (turret, heavy emplacement, shield generator, power source, fence post) set `counts_as_escape = false` in their
      `.tres`, so drifting off the bottom never breaks the combo; drones and the tender keep the default `true`. (b) A wave-spawned `TurretGroup` / `LaserFence` is world-anchored in x
      (`640 + 2 · design_x`, not camera-relative); a later placement author must not expect camera-relative x. (c) **No turret group, laser fence, twin pair or Laser Tender goes in an
-     `ENEMIES_CLEARED` section** (persistent fire, persistent rockets, a pair that outlives being killed); guard rows in `test_engagement_deadline.gd`. (d) A static thing placed in
+     `ENEMIES_CLEARED` section** (persistent fire, persistent rockets, a pair that outlives being killed); guard rows in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*. (d) A static thing placed in
      deep_space must clear the level-start `LaserWallWave` as well as `Level1Director.laser_column_schedule()`. (e) Energy weapons hurt everything on the line except their owner set
      (item 4 above); a kill scores like any kill.
 - **Electronic warfare (enemy rework phase 9, built from t1):**
@@ -569,7 +569,7 @@ Detail and APIs: [global.md](modules/global.md).
   **The EMP zone (t11)** is a placed `EmpZone` (`assault/scenes/hazards/emp_zone/`, a `Node2D` composing a cycled `HazardField`) that makes one `EmpPulse.emit(..., TARGET_ALL)` per cycle; see [assault.md](modules/assault.md) → *EMP Zone*.
   **The Jamming Structure (t7)** is three static towers (`assault/scenes/enemies/jamming_structure/`, `sector_jammer/`, `pulsed_jammer/`; one `JammingStructure` script) whose child `HazardField` (kind `&"jammer"`, `avoid_weight` 0) is the lock's field; its EMP answer is `HazardField.suppress(seconds)` (field quiet, tower shootable), enemy seekers fly straight inside a lit field and the Missile Corvette fires Dumb at a player in one; see [assault.md](modules/assault.md) → *Jamming Structure*.
   **The Hacker Frigate (t8)** (`assault/scenes/enemies/hacker_frigate/`) holds medium-long range on a lopsided arc (0.18 / 0.30 rad/s), slides out of the player's nose and route cones toward the nearer edge, breaks off with committed boosts when rushed (Open Space) or a view-clamped request (Assault), stays inside `view_rect().grow(-60)` for a 9 s Assault budget and idles round an anchor in the hub. **Its Hijack Pulse (t9):** a TELEGRAPH any damage cancels, then a PULSE in which `HijackPulse` control darts (`assault/scenes/projectiles/hijack_pulse/`, no collision areas, pooled with no `persist_after_owner_death`) fly from its hull centre to up to 3 eligible player homing rockets within 650 px and in sight (Ph6 LOS: enemy bodies never block) and hand them to the player through the t4 retarget contract; the player must be within `pulse_trigger_range` 870 and in sight; one pulse per Assault life; the Disruptor hook (`pulse_lock_seconds`, 0 on the base ship) locks abilities at PULSE end through `HackerFrigate.lock_player_abilities()`. Measured: a salvo a still player fires at it is claimed heading away and never blasts that player. Its measured exit is built only in `tests/helpers/ph9_exit_keys.gd`; see [assault.md](modules/assault.md) → *Hacker Frigate*.
-  **Level 1 (t14)** places one Hacker (planet_approach 42.0 s) and, after it has gone, one local jammer (62.0 s, world x 480), pinned as `EXPECTED_PH9` in the frozen 2.5× gate of `test_level1_specialist_spawns.gd` (lives never overlap, both end before the 98.0 s peak, the jammer clears every lit column), replayed in `test_level1_ph9_attacks.gd`; `test_engagement_deadline.gd` keeps every EMP source and the sector jammer out of Assault levels (a source scan).
+  **Level 1 (t14)** places one Hacker (planet_approach 42.0 s) and, after it has gone, one local jammer (62.0 s, world x 480), pinned as `EXPECTED_PH9` in the frozen 2.5× gate of `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)* (lives never overlap, both end before the 98.0 s peak, the jammer clears every lit column), replayed in `test_level1_ph9_attacks.gd`; `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* keeps every EMP source and the sector jammer out of Assault levels (a source scan).
   Details: [global.md](modules/global.md) → *Ability lock*, *Seeking ordnance* and *EMP hook*.
 - **Git:** **never commit — the user handles all git.** Work on `main` unless asked.
 

@@ -145,7 +145,7 @@ func razor_drone()    -> SpawnConfig: return SpawnConfig.new(RAZOR_DRONE)
 func heavy_gunship()  -> SpawnConfig: return SpawnConfig.new(HEAVY_GUNSHIP)
 ## The Carrier (Phase 10): an armoured capital ship built from parts. In Assault it crosses the corridor top to bottom at a constant 90 px/s (its life
 ## is fixed by spawn y and speed; an EMP does not stop it) and its x is world-anchored like a turret group's: `.at(x, y)` lands at world x `640 + 2·x`.
-## Never in an ENEMIES_CLEARED section (test_engagement_deadline.gd). Never give it a `.move()`.
+## Never in an ENEMIES_CLEARED section as an AI spawn (since Phase 15 t20b a level's ships are route spawns: lint L8 decides). Never give it a `.move()`.
 func carrier()        -> SpawnConfig: return SpawnConfig.new(CARRIER)
 func bomber()         -> SpawnConfig: return SpawnConfig.new(BOMBER)
 func missile_corvette() -> SpawnConfig: return SpawnConfig.new(MISSILE_CORVETTE)
@@ -163,18 +163,18 @@ func turret_group(preset_path: String) -> SpawnConfig: return SpawnConfig.new(pr
 ## at world x `640 + 2·x`.
 func laser_fence() -> SpawnConfig: return SpawnConfig.new(LASER_FENCE)
 ## A Twin-Laser Drone pair (Phase 8, plan §2.12): a `TwinLaserPairSpawn` that spawns two drones -/+ `rig_length / 2` along its x, binds them and frees
-## itself. `.at(x, y)` is the pair's midpoint, camera-relative like every ship spawn. Never in an ENEMIES_CLEARED section (test_engagement_deadline.gd).
+## itself. `.at(x, y)` is the pair's midpoint, camera-relative like every ship spawn. Never in an ENEMIES_CLEARED section as an AI spawn (since Phase 15 t20b a level's ships are route spawns: lint L8 decides).
 func twin_laser_pair() -> SpawnConfig: return SpawnConfig.new(TWIN_LASER_PAIR)
 ## A Laser Tender (Phase 8, plan §2.13): holds at range (Assault: the upper band of the corridor) and launches its two docked Twin-Laser Drones in a V
 ## toward the player's escape route, where they line up into a moving laser wall. One launch per Assault life. Never in an ENEMIES_CLEARED section
-## (test_engagement_deadline.gd).
+## (an AI spawn; since Phase 15 t20b a level's ships are route spawns: lint L8 decides).
 func laser_tender() -> SpawnConfig: return SpawnConfig.new(LASER_TENDER)
 ## A Hacker Frigate (Phase 9, plan §2.10): holds medium-long range on a lopsided arc, slides out of the player's nose and off their route, breaks off when
-## rushed; stays on screen in Assault for 9 s, then leaves. t9 adds the Hijack Pulse. Never in an ENEMIES_CLEARED section (test_engagement_deadline.gd).
+## rushed; stays on screen in Assault for 9 s, then leaves. t9 adds the Hijack Pulse. Never in an ENEMIES_CLEARED section as an AI spawn (since Phase 15 t20b a level's ships are route spawns: lint L8 decides).
 func hacker_frigate() -> SpawnConfig: return SpawnConfig.new(HACKER_FRIGATE)
 ## A jamming tower (Phase 9, plan §2.8): a static structure whose field locks the player's H abilities and K rockets. `variant` is `&"local"`
 ## (default), `&"pulsed"` (0.8 / 3.0 / 2.5 s on / off) or `&"sector"` (r 640, Open Space only: never in an Assault wave). In Assault its x is
-## world-anchored like a turret group's: `.at(x, y)` lands at world x `640 + 2·x`. Never in an ENEMIES_CLEARED section (test_engagement_deadline.gd).
+## world-anchored like a turret group's: `.at(x, y)` lands at world x `640 + 2·x`. Never in an ENEMIES_CLEARED section as an AI spawn (since Phase 15 t20b a level's ships are route spawns: lint L8 decides).
 func jammer(variant: StringName = &"local") -> SpawnConfig:
 	match variant:
 		&"local":

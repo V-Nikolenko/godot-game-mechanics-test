@@ -1,5 +1,6 @@
 ; Level 1's LayoutBudget (Phase 15 t8, docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md section 2.9): lint L10's density ceilings
-; are the frozen legacy peaks x the approved multipliers (deep_space / planet_approach / cloud_descent):
+; are the frozen legacy peaks x the approved multipliers (deep_space / planet_approach / cloud_descent). The source files named
+; below were retired in Phase 15 t20b (level 1 plays from its layout); the numbers stay frozen here and in test_layout_lint.gd:
 ;   fighters    = test_level1_fighter_spawns.gd::_LEGACY_PEAK_FIGHTERS        10 / 10 / 8   x 2.0 = 20 / 20 / 16
 ;   specialists = test_level1_specialist_spawns.gd::_LEGACY_PEAK_SPECIALISTS  5 / 3 / 4     x 2.5 = 12.5 / 7.5 / 10
 ;   drones      = test_level1_drone_spawns.gd::_EXPECTED_LEGACY_PEAKS          14 / 6 / 5    x 2.5 = 35 / 15 / 12.5

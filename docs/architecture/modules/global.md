@@ -152,7 +152,7 @@ Static-only helper (`RefCounted`, never instantiated) that swaps the OS mouse ar
 > for the `EnemyBullet` migration), `TargetInfo` → `test_target_info.gd`,
 > `SquadController` → `test_squad_controller.gd` (+ `tests/integration/test_wave_squads.gd` for how
 > Assault spawns get one), `AnchorIdle` → `test_anchor_idle.gd` (+ `test_encounter_tether.gd` for `EncounterTether` and `EnemyBrain.new_anchor_idle()` / `return_home()`), `EngagementBudget` →
-> `test_engagement_budget.gd` (+ `tests/integration/test_engagement_deadline.gd`, the level-timing
+> `test_engagement_budget.gd` (+ `tests/integration/test_engagement_deadline.gd` *(retired in Phase 15 t20b)*, the level-timing
 > proof), `BurstClock` → `test_burst_clock.gd`, `DubinsPath` → `test_dubins_path.gd`, `StateLight` → `test_state_light.gd`, `Steering` → `test_steering.gd` (+ `test_context_avoidance.gd` for `context_avoid`),
 > `Overheat` → `test_overheat_component.gd`, the state machine → `test_state_machine.gd`, and the
 > whole `PlayerBase` damage chain → `tests/integration/test_player_damage_chain.gd`. The autoloads
@@ -861,7 +861,7 @@ actor once outside that rect (strict compare, as `EnemyPathMover._check_dash_end
 is unchanged — the actor leaves with `was_killed == false`, counted as an escape.
 `remaining()` returns the seconds left (`INF` when inactive); the Swarm Drone reads it to never start
 an attack it cannot finish before expiry, so its exit always begins exactly at `seconds`.
-`tests/integration/test_engagement_deadline.gd` pins the arithmetic that keeps this from stalling a
+`tests/integration/test_engagement_deadline.gd` *(retired in Phase 15 t20b)* pins the arithmetic that keeps this from stalling a
 level: for every drone/razor spawn in every `ENEMIES_CLEARED` section, the worst-case time from
 `waves_complete` to that enemy leaving the level must clear the section's own
 `enemies_cleared_timeout`. Each kind is judged by its own config: the Razor Drone, which defers its

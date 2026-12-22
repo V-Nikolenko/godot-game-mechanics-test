@@ -104,7 +104,7 @@ Assault group; t11 reads Follow, Ward and the view fields; Repair, Shield and Es
   projectile world rect, which is harmless: only DISENGAGE frees an AI enemy, and it reaches its ram in about 3 s. In
   every placed slice it wards that ram and has a `ProjectedShield` up with 5.5–6.0 s of budget left
   (`test_support_ship.gd`). Its count-gate life is `engage 9.0 + 4.58 s` measured over the corridor. Kept out of
-  `ENEMIES_CLEARED` sections (`test_engagement_deadline.gd`).
+  `ENEMIES_CLEARED` sections (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
 
 ---
 

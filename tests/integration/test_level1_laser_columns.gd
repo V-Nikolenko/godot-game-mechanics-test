@@ -1,9 +1,10 @@
-## Level 1's laser columns as data (Enemy rework phase 8, t17; epic plan §2.16).
+## Level 1's laser columns as data (Enemy rework phase 8, t17; epic plan §2.16), read from the drawn layout since Phase 15 t20b.
 ##
-## `Level1Director.laser_column_schedule()` is the one place the column times and x positions live, and
-## `_build_schedules()` binds every `_spawn_laser_columns` event to it. This file pins that the two agree, by
-## reading the bound arguments back off a director built off-tree (no `_ready()`, no tree, no scene), so the
-## measurement helper (`tests/helpers/level1_column_replay.gd`) and the level-1 placement task can trust the data.
+## `Level1Director.laser_column_schedule()` returns the layout's `LASER_COLUMNS` events (`level_1_layout.tscn`), and
+## `_build_schedules()` binds every `_spawn_laser_columns` event to the same events (columns, warn, active). This file pins that
+## the two agree, by reading the bound arguments back off a director built off-tree (no `_ready()`, no tree, no scene), that the
+## other events (bonus drones, skill challenges, the opening wall) are scheduled, and (t20b) that the opening wall's rays start on
+## deep_space's first physics tick.
 extends GutTest
 
 const DIRECTOR_SCRIPT: GDScript = preload("res://assault/scenes/levels/edelia/1/level_1_director.gd")
@@ -27,7 +28,7 @@ func _bound_columns(director: Node) -> Dictionary:
 			if callable.get_method() != &"_spawn_laser_columns":
 				continue
 			var bound: Array = callable.get_bound_arguments()
-			assert(bound.size() == 1)
+			assert(bound.size() == 3)  # columns, warn, active (the layout event's own spans)
 			rows.append({"time": event["time"], "columns": bound[0]})
 		out[section_name] = rows
 	return out
@@ -66,13 +67,18 @@ func test_the_non_column_events_are_still_scheduled() -> void:
 	var schedules: Dictionary = director._build_schedules()
 	director.free()
 	var others := {}
+	var walls: Array = []
 	for section_name: StringName in schedules:
 		var n := 0
 		for event: Dictionary in schedules[section_name]:
-			if (event["callable"] as Callable).get_method() != &"_spawn_laser_columns":
+			var method := (event["callable"] as Callable).get_method()
+			if method == &"_spawn_laser_wall":
+				walls.append([section_name, float(event["time"])])
+			elif method == &"_spawn_bonus_drone_at" or method == &"_launch_skill_challenge":
 				n += 1
 		others[section_name] = n
 	assert_eq(others, {&"deep_space": 2, &"planet_approach": 3, &"cloud_descent": 1}, "drones and challenges kept")
+	assert_eq(walls, [[&"deep_space", 0.0]], "one opening wall, at deep_space 0.0 s (t20b: a LASER_WALL event, no longer a level node)")
 
 
 # ── LaserRay.registers_hazard (plan §2.16 step 3) ────────────────────────────────────────────────────────────────
@@ -210,3 +216,68 @@ func test_every_ray_of_the_static_laser_wall_opts_in() -> void:
 				opted = bool(state.get_node_property_value(i, p))
 		assert_true(opted, "%s registers_hazard" % state.get_node_name(i))
 	assert_eq(rays, 12, "the LaserWallWave is 12 rays")
+
+
+# ── The opening wall on deep_space's first physics tick (Phase 15 t20b, epic plan §2.21.2 step 1) ───────────────────────
+#
+# The `LaserWallWave` node is gone from `level_1.tscn`; the director spawns the layout's `LASER_WALL` event (deep_space 0.0 s) from its
+# physics-ticked schedule, so the wall's rays start on the tick the `WaveManager` triggers deep_space's 0.0 s wave. A wall started at level
+# load (in an idle frame, as the node did) stamps the physics frame before that one: "within one tick" alone would pass it, so the row also
+# asserts the same frame.
+
+func test_the_opening_walls_rays_start_within_one_tick_of_deep_spaces_first_tick() -> void:
+	var level := Node2D.new()
+	add_child_autofree(level)
+	var container := Node2D.new()
+	level.add_child(container)
+	var wm := WaveManager.new()
+	wm.enemy_container = container
+	level.add_child(wm)
+	var ld := LevelDirector.new()
+	ld.wave_manager = wm
+	level.add_child(ld)
+	var l1 := Node.new()
+	level.add_child(l1)
+	# `set_script` on a node already in the tree runs no `_ready()` (no HUD, no level boot), so its physics tick is switched on by hand.
+	l1.set_script(DIRECTOR_SCRIPT)
+	l1.set("director", ld)
+	l1.set("wave_manager", wm)
+	var deep_space: LevelSection = null
+	for s: LevelSection in l1.call("_build_sections"):
+		if s.section_name == &"deep_space":
+			deep_space = s
+	assert_not_null(deep_space, "the layout has deep_space")
+	if deep_space == null:
+		return
+	# Only the 0.0 s wave, with no ships: its trigger is the tick being measured, and nothing needs to spawn for it.
+	var first: WaveResource = deep_space.waves[0]
+	assert_almost_eq(first.trigger_time, 0.0, 1e-9, "precondition: deep_space opens with a 0.0 s wave")
+	first.entries = [] as Array[SpawnEntryResource]
+	deep_space.waves = [first] as Array[WaveResource]
+	ld.add_section(deep_space)
+	l1.set("_section_schedules", l1.call("_build_schedules"))
+	ld.section_started.connect(Callable(l1, "_on_section_started"))
+	l1.set_physics_process(true)
+	var wave_frames: Array[int] = []
+	wm.wave_triggered.connect(func(_i: int) -> void: wave_frames.append(Engine.get_physics_frames()))
+	ld.start()
+	assert_null(level.get_node_or_null("LaserWallWave"), "no wall before deep_space's first physics tick")
+	for _k in 3:
+		await get_tree().physics_frame
+	assert_eq(wave_frames.size(), 1, "deep_space's 0.0 s wave triggered once")
+	var wall := level.get_node_or_null("LaserWallWave") as Node2D
+	assert_not_null(wall, "the director spawned the wall into the level root")
+	if wall == null or wave_frames.is_empty():
+		return
+	assert_eq(wall.position, Vector2(0.0, -380.0), "at the event's position (anchor WORLD), where the scene node sat")
+	assert_eq(wall.get_index(), l1.get_index() + 1, "just after the director's node, the index the scene node had")
+	var rays := 0
+	for c in wall.get_children():
+		var ray := c as LaserRay
+		if ray == null:
+			continue
+		rays += 1
+		var started: int = ray.get("_started_frame")
+		assert_lte(absi(started - wave_frames[0]), 1, "%s starts within one physics tick of deep_space's first tick" % ray.name)
+		assert_eq(started, wave_frames[0], "%s starts on that very tick (a level-load wall would be one frame early)" % ray.name)
+	assert_eq(rays, 12, "the wall's 12 rays")

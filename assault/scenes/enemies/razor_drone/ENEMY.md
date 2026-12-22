@@ -153,7 +153,7 @@ the brain's matching exports.
 | `overshoot_px` / `max_dash_seconds` | 120 px / 0.9 s | Dash length past the locked point, capped |
 | `overshoot_speed` / `overshoot_turn_rate` / `overshoot_max_seconds` | 200 / 3.0 / 1.2 s | The curve; pinned `rate × speed ≤ acceleration` and ≥ 60° after shedding the dash speed |
 | `pulse_damage` / `pulse_speed` | 10 / 250 | The post-miss pulse |
-| `engage_seconds` / `exit_speed` | 9.0 s / 320 px/s | Assault exit. Razors spawn only in DURATION sections; `test_engagement_deadline.gd` fails if one is added to an ENEMIES_CLEARED one |
+| `engage_seconds` / `exit_speed` | 9.0 s / 320 px/s | Assault exit. Razors spawn only in DURATION sections; `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* fails if one is added to an ENEMIES_CLEARED one |
 | `side_lane_min_deg` / `side_lane_max_deg` | 30 / 75 | Assault side lane |
 | `idle_radius` / `idle_radius_jitter` | 160 / 40 px | Open Space patrol ring radius, redrawn ± jitter every leg |
 | `idle_speed` / `idle_speed_jitter` | 0.5 / 0.2 rad/s | Open Space patrol ring angular speed, redrawn ± jitter every leg |

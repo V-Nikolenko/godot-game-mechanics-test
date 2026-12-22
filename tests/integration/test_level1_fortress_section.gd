@@ -8,7 +8,7 @@
 ##
 ## Row (a): the section waits while the fortress lives with escorts alive, and advances within `death_duration` + 0.5 s of the core's death with every escort
 ## scuttled. The parts are killed through `destroy()` right after spawn, before any rocket can be in flight, so the row never waits out the rocket tail (that tail
-## is arithmetic, in test_engagement_deadline.gd).
+## is arithmetic, in test_layout_boss_tails.gd since Phase 15 t20b).
 ## Row (b): with the fortress never killed, the timeout frees it and its escort container, at the cost of one escape penalty (the fortress's). The shipped 240 s is
 ## pinned by test_station_assault_section.gd; this row overrides `enemies_cleared_timeout` on its OWN built copy of the section to 2.0 s.
 extends GutTest

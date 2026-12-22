@@ -192,7 +192,7 @@ See `assault/scenes/enemies/sniper/ENEMY.md`.
 **Scene:** `gatling_interceptor.tscn`  
 **Movement:** AI (`GatlingInterceptorBrain`): holds side-on range on the player's flank, swings to the other flank between windows. **Do NOT add `.move()` in a level wave** — a rail suspends the brain and it fires the legacy stream along the path (history: only the retired station's LEFT/RIGHT reinforcements did this; no shipped spawn does now). See `assault/scenes/enemies/gatling_interceptor/ENEMY.md`.  
 **Shoots:** Yes — pressure windows: yellow spin-up, one 8–12-round Gatling Stream **aimed at the player's predicted position** (it never fires "forward"; the old "always fires forward" note was wrong), a pause, a swing. On a rail: the legacy constant stream (0.09 s, slight spread), also aimed at the player.  
-**Assault exit:** leaves after `engage_seconds` (7.0 s), never starting a window it cannot finish. **Keep it out of `ENEMIES_CLEARED` sections** — its window deferral is not in the deadline formula (a boundary row in `test_engagement_deadline.gd` pins this).  
+**Assault exit:** leaves after `engage_seconds` (7.0 s), never starting a window it cannot finish. **Keep it out of `ENEMIES_CLEARED` sections** — its window deferral is not in the deadline formula (a boundary row in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* pins this).  
 **Squads:** two Gatlings in one squad (a `.formation()` or a shared `.squad(&"<id>")`) charge together and cross their streams at the player's likely next position from the same side, leaving the other side open; a solo Gatling never does. See `ENEMY.md` → *Convergence fire*.  
 **HP:** Low–Medium  
 **Score:** Medium
@@ -312,7 +312,7 @@ outer parts are wrecks). **The core's death is the carrier's.**
 
 **Assault:** no budget and no DISENGAGE: its life is the crossing (≈ 20.6 s from design y −260), then it frees itself below the projectile rect.
 A wave spawn is **world-anchored in x**: `.at(x, y)` lands at world x `640 + 2·x` whatever the camera's pan. **Never in an `ENEMIES_CLEARED`
-section** (guard row in `test_engagement_deadline.gd`). A Support Ship never wards it (`accepts_ward()` false).
+section** (guard row in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). A Support Ship never wards it (`accepts_ward()` false).
 
 **Example:**
 ```gdscript
@@ -390,7 +390,7 @@ b.drone().at( 72, -400).delay(0.4)
 
 **Config fields** (`MissileCorvetteConfig`): `max_speed` 210, `acceleration` 240, `salvo_count` 3, `warhead_salvo_count` 2, `salvo_period_min` 4.0 — the rest in `missile_corvette_config.gd`.
 
-**Level 1:** deep_space 12.0 s, planet_approach 40.0 s and 85.0 s, AI-driven (no `.move()`). **Never place it in an `ENEMIES_CLEARED` section** — its persistent rockets would hold the section open (`test_engagement_deadline.gd`).
+**Level 1:** deep_space 12.0 s, planet_approach 40.0 s and 85.0 s, AI-driven (no `.move()`). **Never place it in an `ENEMIES_CLEARED` section** — its persistent rockets would hold the section open (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
 
 **Examples:**
 ```gdscript
@@ -428,7 +428,7 @@ b.support_ship().at(0, -400)
 
 **Config fields** (`MineLayerConfig`): `max_speed` 240, `lay_speed` 170, `exit_speed` 300, `mines_per_pass` 6, `pass_length` 600, `mine_step` 100, `max_live_mines` 18 / `assault_max_live_mines` 8, `assault_mine_life` 9.0 s, `open_space_mine_life` 0 (never fizzles) with a 240 s backstop, `engage_seconds` 9.0, `pass_period_min`/`max` 5-7 s, `perceive_radius` 650 / `lose_radius` 1500, mine weights `w_*` — the rest in `mine_layer_config.gd`. `.tres` wins over the scene.
 
-**Level 1:** deep_space 16.0 s (from the left) and planet_approach 47.0 s (from the right), AI-driven (no `.move()`). **Never place it in an `ENEMIES_CLEARED` section** — its persistent mines would hold the section open (`test_engagement_deadline.gd`). **Hub:** one patrols a 2600 px ring at bearing −22.5°. Counts as a specialist in the frozen 2.5× density gate (`EXPECTED_PH7`).
+**Level 1:** deep_space 16.0 s (from the left) and planet_approach 47.0 s (from the right), AI-driven (no `.move()`). **Never place it in an `ENEMIES_CLEARED` section** — its persistent mines would hold the section open (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). **Hub:** one patrols a 2600 px ring at bearing −22.5°. Counts as a specialist in the frozen 2.5× density gate (`EXPECTED_PH7`).
 
 **Examples:**
 ```gdscript
@@ -485,7 +485,7 @@ b.heavy_emplacement().at(0, -120)
 **Shield generator** (`shield_generator.tscn`, member only; the hub's `hub_defense_site.tscn` carries one): HP 120, score 80, `counts_as_escape` false; while powered it keeps a 360° bubble (50 points, absorbs bullets and rockets, never beams) on every other member including the power source, never on a fence post, never displacing a Support Ship ward; cyan tethers show who is covered. Killing it, or the power source, drops every bubble within about 0.6 s.  
 **Stagger:** the group's turrets start their warnings at least 0.3 s apart.
 
-**Never place it in an `ENEMIES_CLEARED` section** (persistent fire; guarded by `test_engagement_deadline.gd`). Placed: level 1's Deep Space 3.0 s wave (`assault_pair`) and the hub's defense site.
+**Never place it in an `ENEMIES_CLEARED` section** (persistent fire; guarded by `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). Placed: level 1's Deep Space 3.0 s wave (`assault_pair`) and the hub's defense site.
 
 ```gdscript
 b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(64, -220)
@@ -496,7 +496,7 @@ b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(64, -220)
 ### Laser fence (Phase 8)
 **Builder:** `b.laser_fence()` (`.prop("mode", LaserFence.Mode.CYCLE)` for a temporary barrier; `phase_offset`, `off_seconds`, `on_seconds` the same way)  
 **Scene:** `assault/scenes/structures/laser_fence/laser_fence.tscn`: two `LaserEmitter` posts (HP 140, score 40, `counts_as_escape` false) 300 px apart and a laser wall between them (12 damage, 0.9 s warning line first). In Assault its **x is world-anchored** like a turret group's.  
-**Counterplay:** shoot a post and the whole fence drops for good (it lingers one second so the explosions finish); AI enemies with hazard avoidance steer round the ends, ones without fly into it. A shield generator never shields a post. **Never place it in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd`). Placed in the hub only (`hub_barrier.tscn`, a CYCLE fence in the defense site); not in level 1.
+**Counterplay:** shoot a post and the whole fence drops for good (it lingers one second so the explosions finish); AI enemies with hazard avoidance steer round the ends, ones without fly into it. A shield generator never shields a post. **Never place it in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). Placed in the hub only (`hub_barrier.tscn`, a CYCLE fence in the defense site); not in level 1.
 
 ### `twin_laser_pair` — Twin-Laser Drones (Phase 8)
 **Builder:** `b.twin_laser_pair()`; `.at(x, y)` is the pair's midpoint, camera-relative like every ship spawn  
@@ -504,7 +504,7 @@ b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(64, -220)
 **Drone:** HP 30 (r 13), contact 8 (COLLISION), score 30 each, `max_speed` 300; the beam between them is `twin_beam.tscn` (12 per hit, re-hit 0.55 s, 0.8 s warning line)  
 **Attack A:** the drones fly to opposite sides of the player 260 px off, show the line for 0.8 s (lenses yellow), then fly the whole line through where the player was and 200 px past at 240 px/s, keeping its length. Open Space: again every 4–6 s. Assault: one attack inside the corridor (a horizontal line from above, or a vertical one from the side when the player is near the top), then they leave.  
 **Counterplay:** reach an end (the wall is slower than the player); kill either drone and the line drops at once; a gravity well or a wreck that pulls or stops one drone strains the line and collapses it; the line hurts other enemies too.  
-**Never place it in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd`). Placed: level 1 sends one pair in Deep Space's 29.0 s wave (`b.twin_laser_pair().at(-250, -220)`); the hub patrols one (draw 17). A Laser Tender (`b.laser_tender()`, below) launches its own pair. See [ENEMY.md](../assault/scenes/enemies/twin_laser_drone/ENEMY.md).
+**Never place it in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). Placed: level 1 sends one pair in Deep Space's 29.0 s wave (`b.twin_laser_pair().at(-250, -220)`); the hub patrols one (draw 17). A Laser Tender (`b.laser_tender()`, below) launches its own pair. See [ENEMY.md](../assault/scenes/enemies/twin_laser_drone/ENEMY.md).
 
 ```gdscript
 b.twin_laser_pair().at(0, -120)
@@ -517,7 +517,7 @@ b.twin_laser_pair().at(0, -120)
 **Scene:** `assault/scenes/enemies/laser_tender/laser_tender.tscn` (`LaserTender`): HP 160 (r 40), contact 15 (COLLISION), score 120, `max_speed` 200, no gun, two Twin-Laser Drones docked in visible cradles  
 **Attack B:** its cradles glow yellow for 0.6 s, then it launches both drones in a V toward two points either side of where the player is going; they land as a 420 px wall across that route, warn for 0.8 s and advance through it. Open Space: one live pair at a time, a 7 s rearm after both drones are gone, a lone survivor flies home and docks. Assault: it holds in the upper band of the screen and launches **once** (a vertical wall 180 px ahead of a strafing player, a horizontal one 260 px above a still one), then leaves; a pair is launched no later than spawn + 10.0 + 0.6 s.  
 **Counterplay:** change direction when the cradles glow; go round an end; kill a drone to drop the wall; kill the tender to stop the walls.  
-**Never place it in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd`). Placed: level 1 sends one in Planet Approach's 2.0 s wave (`b.laser_tender().at(-300, -200)`); the hub patrols one (draw 16). See [ENEMY.md](../assault/scenes/enemies/laser_tender/ENEMY.md).
+**Never place it in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). Placed: level 1 sends one in Planet Approach's 2.0 s wave (`b.laser_tender().at(-300, -200)`); the hub patrols one (draw 16). See [ENEMY.md](../assault/scenes/enemies/laser_tender/ENEMY.md).
 
 ```gdscript
 b.laser_tender().at(0, -230)  # 100 px above the view
@@ -531,7 +531,7 @@ b.laser_tender().at(0, -230)  # 100 px above the view
 **Movement:** none (static structure); drifts down at 60 px/s in Assault and frees below the world rect. **Shoots:** no; contact damage 0.  
 **Effect:** inside a lit field the player's H abilities and K rockets are refused (movement, boost, dash and the main gun never are), lifting `stabilise_seconds` after the player leaves or the field goes dark. Enemy ships ignore the field; seeking rockets fly straight in it; a Missile Corvette fires Dumb salvos at a player inside one. An EMP (the player's EMP Blast, from outside the field) switches the field off for its window; the tower stays shootable.  
 **Level 1:** one local jammer in Planet Approach's 62.0 s wave at world x 480, after the Hacker has gone (`EXPECTED_PH9`).  
-**Never place it in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd`). See [ENEMY.md](../assault/scenes/enemies/jamming_structure/ENEMY.md).
+**Never place it in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). See [ENEMY.md](../assault/scenes/enemies/jamming_structure/ENEMY.md).
 
 ```gdscript
 b.jammer(&"pulsed").at(-120, -200)  # world x 400 whatever the camera pan
@@ -543,7 +543,7 @@ b.jammer(&"pulsed").at(-120, -200)  # world x 400 whatever the camera pan
 **Movement:** AI (`HackerFrigateBrain` + `EnemyMover`, no `.move()`): orbits the player at 720 px (Assault 520) on a lopsided 0.18 / 0.30 rad/s arc, slides out of the player's nose and flight-line cones, breaks off when the player comes inside 420 px. Assault: stays on screen for 9 s, then leaves (measured exit ≤ 5.67 s). **Shoots:** no gun. Its **Hijack Pulse** (a 0.9 s charge any hit cancels, then a 1.6 s window every 6–8 s) sends up to 3 control darts at the player's homing rockets within 650 px and turns them back on the player; one pulse per Assault life. On an Assault route it pulses only on a `hijack_pulse` cue (Phase 15 t15).  
 **Hub:** one Hacker patrols the sector hub (draw 18, 2600 ring at 67.5 degrees); a sector jammer guards the derelict site, a pulsed jammer sits near the hazards and an EMP zone in the tactical space (see `open_space.md`).  
 **Level 1:** one Hacker in Planet Approach's 42.0 s wave, entering from the left (`EXPECTED_PH9`).  
-**Never place it (or the Disruptor) in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd`). See [ENEMY.md](../assault/scenes/enemies/hacker_frigate/ENEMY.md).
+**Never place it (or the Disruptor) in an `ENEMIES_CLEARED` section** (guarded by `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). See [ENEMY.md](../assault/scenes/enemies/hacker_frigate/ENEMY.md).
 
 ```gdscript
 b.hacker_frigate().at(-200, -230)  # 100 px above the view
@@ -778,7 +778,7 @@ scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up
 | **Offsets are design-unit (640×360 space)** | Do NOT multiply by 2. `WaveManager` handles the `WORLD_SCALE` conversion. |
 | **Rockets hurt enemies by impact only** | An `EnemyRocket`'s impact hits enemies, ordnance, Ram plates and asteroids; its blast hurts only the player and allies. Never put a rocket launcher where its own rockets can overlap its hull (`rocket_clear_radius()`). |
 | **Supports never repair supports** | A `SupportShip` is never a ward and `can_be_repaired()` is false; it deals 0 contact damage. |
-| **`missile_corvette` and `support_ship` are DURATION-only** | Never place either in an `ENEMIES_CLEARED` section: rockets persist and hold the section open, and a support has no wave-clear role (`test_engagement_deadline.gd`). |
+| **`missile_corvette` and `support_ship` are DURATION-only** | Never place either in an `ENEMIES_CLEARED` section: rockets persist and hold the section open, and a support has no wave-clear role (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). |
 | **`mine_layer` (and anything that drops persistent mines) is DURATION-only** | Never place it in an `ENEMIES_CLEARED` section: mines outlive the layer (`assault_mine_life` 9 s) and the layer itself defers its budget to the end of a pass. A mine is never in `enemies` and never scored. |
 
 ---
