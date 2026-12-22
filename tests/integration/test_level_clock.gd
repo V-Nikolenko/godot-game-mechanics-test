@@ -540,7 +540,6 @@ func _targets(x: float, hits: Dictionary, tag: String) -> Node2D:
 	_hurtbox(Vector2(x, 100.0), CollisionLayers.PLAYER_HURTBOX, hits, tag + "_player")
 	_hurtbox(Vector2(x, 250.0), CollisionLayers.ENEMY_HURTBOX, hits, tag + "_enemy")
 	var rock := ASTEROID_SCENE.instantiate() as Node2D
-	rock.get_node("EnemyPathMover").free()  # no rail: it stands still in the beam
 	rock.global_position = Vector2(x, 420.0)
 	add_child_autofree(rock)
 	hits[tag + "_rock"] = 0

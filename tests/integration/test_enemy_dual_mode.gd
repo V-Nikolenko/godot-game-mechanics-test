@@ -787,15 +787,12 @@ func _rail_position_after_one_second(mode: String, well: bool) -> Vector2:
 	if well:
 		_fixture_well(spawn + Vector2(100.0, 0.0))
 	var entity := _fixture_enemy(harness, spawn, Vector2(0.0, -500.0))
-	var movement := StraightMovement.new()
-	movement.speed = 60.0
-	movement.angle = 0.0
-	var rail := EnemyPathMover.new()
-	rail.movement = movement
-	entity.add_child(rail)
-	rail.set_physics_process(false)
+	entity.suspend_ai()
+	entity.set_physics_process(false)
+	var elapsed := 0.0
 	for _i in 60:
-		rail._physics_process(DT)
+		elapsed += DT
+		entity.global_position = spawn + Vector2(0.0, 60.0 * elapsed)  # the owner writes the position
 		entity._physics_process(DT)  # a stray call must not move it either
 	var at := entity.global_position
 	harness.root.free()

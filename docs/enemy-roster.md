@@ -19,17 +19,14 @@ var b := WaveBuilder.new()
 ### 2. Build wave entries using the fluent API
 
 ```gdscript
-b.fighter().at(0, -400).move(b.straight(150)).delay(0.5)
+b.fighter().route(b.straight_route(75)).delay(0.5)
 ```
 
 | Method | What it does |
 |--------|-------------|
 | `.at(x, y)` | Spawn offset from camera centre (design units). Positive Y = below camera. |
-| `.move(movement)` | Attach an `EnemyPathMover` with this movement. |
 | `.delay(seconds)` | Seconds after the wave trigger before this enemy spawns. |
-| `.free_after(seconds)` | Force-free after N seconds (use for enemies that enter from the side). |
 | `.formation(f)` | Expand one entry into multiple ships using a formation resource. |
-| `.shoot_forward()` | Set `aim_mode = "FORWARD"` on spawn. |
 | `.shoot_at_player()` | Set `aim_mode = "PLAYER"` on spawn. |
 | `.look_at_angle(radians)` | Fix rotation — `0` = down, `PI` = up, `PI/2` = left, `-PI/2` = right. |
 | `.prop(key, value)` | Set any exported property on the enemy node before `_ready()`. |
@@ -553,7 +550,7 @@ b.hacker_frigate().at(-200, -230)  # 100 px above the view
 
 **Builder:** `b.bonus_drone()`  
 **Scene:** `bonus_drone.tscn`  
-**Movement:** Delegated to `EnemyPathMover`. **Always add `.move()`.**  
+**Movement:** A two-point route (`.route(b.straight_route(...))`).  
 **Shoots:** No.  
 **Score:** Very high (medal enemy — does not count toward wave-clear bonuses).
 
@@ -588,7 +585,7 @@ b.bonus_drone().at(-680, 60).move(b.straight(560, PI / 2)).free_after(4.0)
 ### `ally` — Ally Fighter
 
 **Builder:** `b.ally()`  
-**Movement:** Delegated to `EnemyPathMover`. **Always add `.move()`.**  
+**Movement:** A two-point route (`.route(b.straight_route(...))`).  
 **Behaviour:** Friendly — kills enemies, ignored by player weapons.
 
 ```gdscript
@@ -635,24 +632,7 @@ pass, and a Ram near a gravity well lines up its charge to shove the player in. 
 
 ## Movement Types
 
-All movements are in design-unit speed (px/s in 640×360 space). `EnemyPathMover` multiplies by `WORLD_SCALE = 2.0` automatically.
-
-| Builder | What it does | Key params |
-|---------|-------------|------------|
-| `b.straight(speed, angle, duration)` | Constant velocity in direction `angle`. `angle=0` = down. `duration=0` = forever. | `speed` (px/s), `angle` (rad), `duration` (s) |
-| `b.sine(base_speed, amplitude, frequency)` | Forward movement with horizontal sine weave. | `base_speed`, `amplitude` (px), `frequency` (cycles/s, default 2.5) |
-| `b.arc(direction, amplitude, duration)` | Circular sweep left or right. | `direction` (LEFT/RIGHT), `amplitude` (px, default 130), `duration` (s, default 3.5) |
-| `b.u_sweep(sweep_width, sweep_depth, curve_duration)` | Dips down into a U shape then exits up. | `sweep_width` (px), `sweep_depth` (px), `curve_duration` (s) |
-| `b.hold(duration)` | Sits still for N seconds. Use in `sequence()`. | `duration` (s) |
-| `b.sequence(steps)` | Plays movements in order. Steps are any movement resources. | `steps: Array[MovementResource]` |
-| `b.player_focus(speed)` | Locks direction toward the player at spawn time, then flies straight. | `speed` (px/s, default 220) |
-| `b.curve(path, duration, loop)` | Follows a `Curve2D` path. | `path: Curve2D`, `duration` (s), `loop` (bool) |
-
-**Direction constants:**
-```gdscript
-var L := WaveBuilder.LEFT   # ArcMovement.ArcDirection.LEFT
-var R := WaveBuilder.RIGHT
-```
+The movement builders (`straight`, `sine`, `arc`, `u_sweep`, `hold`, `sequence`, `player_focus`, `curve`) were deleted in Phase 15 t23; Assault ships fly drawn `EnemyRoute`s (`b.straight_route(speed_units, angle, at_x, at_y)` for a straight line, in design units).
 
 **Angle quick-reference:**
 

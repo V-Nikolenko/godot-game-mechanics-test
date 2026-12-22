@@ -128,7 +128,7 @@ func test_section_advances_when_the_last_enemy_is_freed() -> void:
 
 
 ## Boundary: the safety net expires with the boss still alive. The director must not carry it into
-## the next section — a station has no EnemyPathMover, so nothing else would ever free it, and
+## the next section — a station flies no route, so nothing else would ever free it, and
 ## `_wait_enemies_cleared` polls the same container, so a leftover would block the NEXT
 ## ENEMIES_CLEARED section forever.
 ##
@@ -199,8 +199,8 @@ func test_station_assault_is_enemies_cleared_with_the_240_second_timeout() -> vo
 
 ## Pins the two traps recorded in 1-context.md, both of which silently break the gate:
 ## a non-zero spawn delay lets waves_complete fire before the station is a child (so
-## _wait_enemies_cleared sees an empty container and advances instantly), and a MovementResource
-## would attach an EnemyPathMover that frees the station on screen exit.
+## _wait_enemies_cleared sees an empty container and advances instantly), and a route
+## would attach a RouteFollower that frees the station at the route's end.
 func test_station_assault_spawns_one_fortress_at_zero_delay_with_no_movement() -> void:
 	var station: LevelSection = _level_1_sections()[2]
 
@@ -214,5 +214,4 @@ func test_station_assault_spawns_one_fortress_at_zero_delay_with_no_movement() -
 		"expected the space fortress, got %s" % entry.ship_scene.resource_path)
 	assert_eq(entry.spawn_delay, 0.0,
 		"a delayed spawn lets waves_complete fire before the station exists")
-	assert_null(entry.movement,
-		"no MovementResource: an EnemyPathMover would free the station on screen exit")
+	assert_eq(entry.motion, SpawnEntryResource.LayoutMotion.OWN, "OWN motion: no follower frees the fortress at a route end")

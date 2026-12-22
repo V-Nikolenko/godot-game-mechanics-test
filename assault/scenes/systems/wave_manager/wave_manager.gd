@@ -41,12 +41,9 @@ var _current_wave_index: int = -1
 #   "offset":                   Vector2           — camera-relative position offset
 #   "delay":                    float             — seconds after wave trigger before this spawn
 #   "on_spawned":               Callable          — optional, receives the instantiated node
-#   "movement":                 MovementResource  — optional, attaches EnemyPathMover
-#   "exit_mode":                EnemyPathMover.ExitMode  — optional, defaults to FREE_ON_SCREEN_EXIT
-#   "look_in_moving_direction": bool              — optional, defaults to true
 #   "squad_id":                 String            — optional, shared by loose entries in one wave
 #   "squad_key":                String            — written by _trigger_wave(), never by callers
-#   "route":                    EnemyRoute        — optional (Phase 15 t6): a RouteFollower flies it, `movement` / `offset` are ignored
+#   "route":                    EnemyRoute        — optional (Phase 15 t6): a RouteFollower flies it, `offset` is ignored
 #   "anchor", "spawn_name", "mirror", "train_count", "train_spacing", "seed_override", "launch_routes" — route entries only
 # }
 #
@@ -166,11 +163,6 @@ func _entry_to_dict(entry: SpawnEntryResource) -> Dictionary:
 		"ship": {"scene": entry.ship_scene},
 		"offset": entry.base_offset,
 		"delay": entry.spawn_delay,
-		"movement": entry.movement,
-		"exit_mode": entry.exit_mode,
-		"exit_time": entry.exit_time,
-		"look_in_moving_direction": entry.look_in_moving_direction,
-		"look_angle": entry.look_angle,
 		"squad_id": String(entry.squad_id),
 	}
 	if entry.formation:
@@ -235,8 +227,6 @@ func _expand_formation(spawn: Dictionary) -> Array:
 	var base_delay: float = spawn.get("delay", 0.0)
 	var expanded: Array = []
 	for slot: FormationResource.FormationSlot in slots:
-		# Shallow duplicate is intentional: MovementResource is pure data with no mutable runtime
-		# state — all expanded slots sharing the same resource reference is safe.
 		var entry: Dictionary = spawn.duplicate()
 		entry["offset"] = base_offset + slot.offset
 		entry["delay"] = base_delay + slot.delay
@@ -438,24 +428,6 @@ func _spawn_ship(spawn: Dictionary) -> Node:
 	# A route ship never gets a path mover: the follower is its only motion writer.
 	if route != null:
 		return entity
-
-	# Attach movement controller only when a real MovementResource was supplied.
-	# _entry_to_dict always writes "movement" into the dict (even as null), so
-	# checking spawn.has("movement") alone is not enough — we must also verify
-	# the value is a valid resource, otherwise EnemyPathMover._ready() would
-	# call set_physics_process(false) on the actor and kill its AI.
-	if spawn.get("movement") is MovementResource:
-		var mover := EnemyPathMover.new()
-		mover.movement = spawn["movement"] as MovementResource
-		if spawn.has("exit_mode"):
-			mover.exit_mode = spawn["exit_mode"]
-		if spawn.has("exit_time"):
-			mover.exit_time = spawn["exit_time"]
-		if spawn.has("look_in_moving_direction"):
-			mover.look_in_moving_direction = spawn["look_in_moving_direction"]  # bool — direct assignment
-		if spawn.has("look_angle"):
-			mover.look_angle = spawn["look_angle"]
-		entity.add_child(mover)
 	return entity
 
 

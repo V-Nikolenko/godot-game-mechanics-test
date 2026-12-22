@@ -1,6 +1,6 @@
 ## Wave builder utilities — shared helpers for defining enemy waves.
 ## Usage: var b = WaveBuilder.new()
-##        b.wave(3.0, [ b.fighter().at(0, -150).move(b.straight(120)).delay(0.5) ])
+##        b.wave(3.0, [ b.fighter().route(b.straight_route(120)).delay(0.5) ])
 class_name WaveBuilder
 
 # ── SpawnConfig — fluent spawn entry builder ──────────────────────────────────
@@ -8,14 +8,9 @@ class_name WaveBuilder
 class SpawnConfig:
 	var _scene: String
 	var _offset: Vector2                                             = Vector2.ZERO
-	var _movement: MovementResource                                  = null
 	var _delay: float                                                = 0.0
-	var _exit_mode: EnemyPathMover.ExitMode = EnemyPathMover.ExitMode.FREE_ON_SCREEN_EXIT
-	var _exit_time: float                                            = 0.0
 	var _formation: FormationResource                                = null
 	var _props: Dictionary                                           = {}
-	var _look_in_moving_direction: bool                              = true
-	var _look_angle: float                                           = 0.0
 	var _squad_id: StringName                                        = &""
 	# Route spawning (Phase 15 t6, plan §2.7). `_route` null = the old path.
 	var _route: EnemyRoute                                           = null
@@ -34,20 +29,9 @@ class SpawnConfig:
 		_offset = Vector2(x, y)
 		return self
 
-	## Movement path to follow.
-	func move(m: MovementResource) -> SpawnConfig:
-		_movement = m
-		return self
-
 	## Seconds after the wave trigger before this ship spawns.
 	func delay(d: float) -> SpawnConfig:
 		_delay = d
-		return self
-
-	## Free the entity after a fixed number of seconds (FREE_ON_DURATION).
-	func free_after(seconds: float) -> SpawnConfig:
-		_exit_mode = EnemyPathMover.ExitMode.FREE_ON_DURATION
-		_exit_time = seconds
 		return self
 
 	## Expand this entry into a formation of ships.
@@ -60,28 +44,6 @@ class SpawnConfig:
 	## always automatically one squad.
 	func squad(id: StringName) -> SpawnConfig:
 		_squad_id = id
-		return self
-
-	## Shoot straight in the direction of travel (ignores player position).
-	func shoot_forward() -> SpawnConfig:
-		_props["aim_mode"] = "FORWARD"
-		return self
-
-	## Aim each shot at the nearest player.
-	func shoot_at_player() -> SpawnConfig:
-		_props["aim_mode"] = "PLAYER"
-		return self
-
-	## Face the direction of travel (default — provided for symmetry/clarity).
-	func look_in_travel_direction() -> SpawnConfig:
-		_look_in_moving_direction = true
-		return self
-
-	## Lock the ship to a fixed rotation (radians).
-	## Sprite convention: 0 = down, PI = up, PI/2 = left, -PI/2 = right.
-	func look_at_angle(angle: float) -> SpawnConfig:
-		_look_in_moving_direction = false
-		_look_angle = angle
 		return self
 
 	## Fly a drawn route (view pixels, anchored at the spawn tick unless `anchor` says otherwise). `.at()` and `.move()` are
@@ -196,14 +158,7 @@ func space_fortress() -> SpawnConfig: return SpawnConfig.new(SPACE_FORTRESS)
 ## The Phase 12 hunting boss (never a "station"): world-anchored in x like the fortress. Not placed in a level yet (Ph15).
 func dreadnought() -> SpawnConfig: return SpawnConfig.new(DREADNOUGHT)
 
-# ── Movement helpers ──────────────────────────────────────────────────────────
-
-func straight(speed: float, angle: float = 0.0, duration: float = 0.0) -> StraightMovement:
-	var m := StraightMovement.new()
-	m.speed = speed
-	m.angle = angle
-	m.duration = duration
-	return m
+# ── Route helpers ──────────────────────────────────────────────────────────
 
 ## The two-point route that reproduces `.at(at_x, at_y).move(straight(speed_units, angle))` (Phase 15 t10): design-unit offset
 ## and speed, angle from straight down (0 = down, PI/2 = right, -PI/2 = left, PI = up). Point 0 is the view frame's centre plus
@@ -236,53 +191,6 @@ static func _length_to_leave(p0: Vector2, dir: Vector2, rect: Rect2) -> float:
 		best = minf(best, (rect.position.y - p0.y) / dir.y)
 	return maxf(best, 1.0) if best < INF else 1.0
 
-
-func arc(direction: ArcMovement.ArcDirection = ArcMovement.ArcDirection.LEFT, amplitude: float = 130.0, duration: float = 3.5) -> ArcMovement:
-	var m := ArcMovement.new()
-	m.direction = direction
-	m.amplitude = amplitude
-	m.duration = duration
-	return m
-
-func sine(base_speed: float, amplitude: float, frequency: float = 2.5) -> SineMovement:
-	var m := SineMovement.new()
-	m.base_speed = base_speed
-	m.amplitude = amplitude
-	m.frequency = frequency
-	return m
-
-func hold(duration: float) -> HoldMovement:
-	var m := HoldMovement.new()
-	m.duration = duration
-	return m
-
-func sequence(steps: Array) -> SequenceMovement:
-	var m := SequenceMovement.new()
-	m.steps.assign(steps)
-	return m
-
-## U-shaped sweep: dips down and left, then exits straight up.
-## Exit speed is derived from the arc tangent — no separate parameter needed.
-func u_sweep(sweep_width: float = 400.0, sweep_depth: float = 500.0, curve_duration: float = 3.0) -> USweepMovement:
-	var m := USweepMovement.new()
-	m.sweep_width    = sweep_width
-	m.sweep_depth    = sweep_depth
-	m.curve_duration = curve_duration
-	return m
-
-func curve(path: Curve2D, duration: float, loop: bool = false) -> CurveMovement:
-	var m := CurveMovement.new()
-	m.path = path
-	m.duration = duration
-	m.loop = loop
-	return m
-
-## Fly straight toward the player's position at spawn time, then continue
-## in that direction until the ship exits the screen.
-func player_focus(speed: float = 220.0) -> PlayerFocusMovement:
-	var m := PlayerFocusMovement.new()
-	m.speed = speed
-	return m
 
 # ── Formation helpers ─────────────────────────────────────────────────────────
 
@@ -342,12 +250,7 @@ func _config_to_entry(c: SpawnConfig) -> SpawnEntryResource:
 	var e := SpawnEntryResource.new()
 	e.ship_scene    = load(c._scene) as PackedScene
 	e.base_offset   = c._offset
-	e.movement      = c._movement
 	e.spawn_delay   = c._delay
-	e.exit_mode     = c._exit_mode
-	e.exit_time     = c._exit_time
-	e.look_in_moving_direction = c._look_in_moving_direction
-	e.look_angle    = c._look_angle
 	e.squad_id      = c._squad_id
 	if c._formation:
 		e.formation = c._formation
@@ -419,14 +322,3 @@ const BONUS_DRONE    := "res://assault/scenes/enemies/bonus_drone/bonus_drone.ts
 const LASER_RAY   := "res://assault/scenes/hazards/laser_ray/laser_ray.tscn"
 const SPACE_FORTRESS := "res://assault/scenes/enemies/space_fortress/space_fortress.tscn"
 const DREADNOUGHT := "res://assault/scenes/enemies/dreadnought/dreadnought.tscn"
-
-# ── Direction constants ───────────────────────────────────────────────────────
-
-const LEFT  := ArcMovement.ArcDirection.LEFT
-const RIGHT := ArcMovement.ArcDirection.RIGHT
-
-## Kept for compatibility with any code referencing ARC_LEFT / ARC_RIGHT.
-const ARC_LEFT  := ArcMovement.ArcDirection.LEFT
-const ARC_RIGHT := ArcMovement.ArcDirection.RIGHT
-
-const EXIT_SCREEN := EnemyPathMover.ExitMode.FREE_ON_SCREEN_EXIT

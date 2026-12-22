@@ -609,8 +609,7 @@ func test_a_rail_suspension_arms_the_profile_and_leaves_the_squad() -> void:
 	drone.squad = squad
 	world.add_child(drone)
 	assert_true(squad.members().has(drone), "sanity: joined")
-	var rail := EnemyPathMover.new()
-	drone.add_child(rail)
+	drone.suspend_ai()
 	assert_true(drone.is_ai_suspended(), "the rail suspended the brain")
 	assert_true(drone.contact_profile.is_armed(), "a rail drone hurts on contact, like the Kamikaze")
 	assert_eq(_light(drone).get_state(), StateLight.State.ARMED, "and shows it")
@@ -1139,7 +1138,7 @@ func test_a_rail_suspended_member_leaves_and_the_squad_reassigns(mode: String = 
 	var drones := _squad_of(h, [MID + Vector2(0, -300), MID + Vector2(-60, -310), MID + Vector2(60, -310)])
 	var squad: SquadController = drones[0].squad
 	var lead := _with_role(drones, R.LEAD)[0]
-	lead.add_child(EnemyPathMover.new())
+	lead.suspend_ai()
 	assert_true(lead.is_ai_suspended(), "%s: sanity: the rail took over" % mode)
 	assert_false(squad.members().has(lead), "%s: the railed drone left the squad" % mode)
 	var roles := []

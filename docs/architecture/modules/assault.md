@@ -54,7 +54,6 @@ assault/scenes/
 ├── levels/
 │   ├── edelia/1/                Level 1: background + level_1_director.gd (5 sections, mini-boss + "boss" phase)
 │   │                            + level_1_layout.tscn (the same level as an AssaultLayout, t20a; the director switches to it in t20b)
-│   ├── level_2_waves.gd         Level 2 wave list
 │   └── race/                    Race-level scenes/config
 ├── enemies/                     base_enemy.gd, enemy_path_mover.gd + one folder per enemy type
 ├── hazards/                     asteroid_base.gd + big/small asteroids, laser_ray, gravity_well, energy_anomaly, gravity_field, reactor_field, engine_wake (Ph12 Dreadnought exhaust puff), emp_zone (Ph9 neutral EMP pulse area), wreck (wrecks, structures, debris), minefield (Ph7 placed mines + beacon)
@@ -128,28 +127,13 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   node itself if it has one (`stamp_seed()`); a node that spawns brained members forwards
   `WaveManager.member_seed(its seed, member index)` (`TurretGroup.rng_seed` does since t5; 0 =
   writes nothing, the Open Space / hub behaviour). Emits `enemy_spawned(enemy, wave_index)` for `ScoreTracker`, and — when the
-  descriptor carries a `MovementResource` — attaches an `EnemyPathMover`. It also expands
+  descriptor carries a `route` — gives the ship a `RouteFollower`. It also expands
   `FormationResource`s into per-slot spawns.
-- **`WaveBuilder`** is a fluent authoring DSL (`b.fighter().at(x,y).move(b.straight(...))
-  .delay(...).shoot_forward()` …). It builds `SpawnEntryResource` / `WaveResource` /
-  `LevelResource` objects and centralizes the enemy scene-path constants. Movement helpers
-  (`straight`, `arc`, `sine`, `u_sweep`, `curve`, `player_focus`, `sequence`, `hold`) and
+- **`WaveBuilder`** is a fluent authoring DSL (`b.fighter().route(b.straight_route(...))
+  .delay(...)` …). It builds `SpawnEntryResource` / `WaveResource` /
+  `LevelResource` objects and centralizes the enemy scene-path constants. `straight_route()` and
   formation helpers (`v_`, `w_`, `wedge_`, `line_`, `diagonal_`, `cluster_`) live here — a formation is a *spawn layout* only; an AI enemy takes its squad role from `SquadController` once it is alive (the `w_` shape is Ph3's `WFormation`).
-- **`EnemyPathMover`** attaches to any `CharacterBody2D` enemy and drives **position only**
-  by sampling its `MovementResource` each frame plus the camera scroll offset. It suspends
-  the ship's own physics/AI (so timer-based shooting still works), faces the travel
-  direction (or a fixed `look_angle`), and frees the enemy on screen exit or after a
-  duration (`ExitMode`). `PlayerFocusMovement` is duplicated per-ship so each gets its own
-  aim vector. **Suspension is three unconditional steps, never a conditional fallback:**
-  `_actor.set_physics_process(false)`, the `"AIStateMachine"` child name lookup →
-  `PROCESS_MODE_DISABLED` (both today's behaviour), *and* `_actor.suspend_ai()` when the actor
-  `has_method` it (new — see [global.md](global.md) → *Enemy AI*). The name lookup is not a
-  fallback the brain contract can switch off. It had one subject, the old Light Assault Ship's `AIStateMachine`
-  (its states wrote `velocity` and called `move_and_slide()` from `StateMachine._process`); that state machine was
-  deleted when the ship became the Fighter (Ph3), so the lookup now has **no subject in the game** and is kept (and
-  pinned on `tests/helpers/ai_state_machine_fixture.tscn` by `tests/integration/test_enemy_path_mover.gd`) for Ph15 to drop. The path mover's facing is
-  `vel.angle() − EnemyMover.sprite_forward_angle_of(actor)`, so a rail ship noses along its path whichever way its art
-  was drawn. Level 1 no longer attaches a path mover to any Fighter or Gatling Interceptor.
+- **The old path mover is gone (Phase 15 t23).** `EnemyPathMover`, `MovementResource` and its eight subclasses, `SpawnEntryResource.movement` / `exit_mode` / `exit_time` / `look_*`, `WaveBuilder.move()` / `free_after()` / `look_*()` / `shoot_*()` and the movement builders, `ArenaCamera.enemy_cull_rect()` / `EnemyWorld.cull_rect()` and level 2 were deleted; a `RouteFollower` is the only writer of a route ship's motion. Gate `tests/integration/test_no_rails.gd` keeps the names out and `WORLD_SCALE` out of movement code.
 - **Squads from spawns.** `WaveBuilder.SpawnConfig.squad(id: StringName)` stamps a
   `SpawnEntryResource.squad_id`; a `formation()` is automatically one squad, and loose entries in
   one `b.wave()` that share a `squad()` id form one squad (level 1 uses `&"w<n>"`, `n` the wave's

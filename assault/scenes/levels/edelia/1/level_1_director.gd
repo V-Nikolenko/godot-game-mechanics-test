@@ -201,7 +201,7 @@ func _spawn_bonus_drone_at(point: Vector2) -> void:
 	_spawn_bonus_drone(offset, PI / 2 if offset.x < 0.0 else -PI / 2)
 
 ## The Bonus Drone's pace and life (Phase 15 t10): 560 design units/s (1120 px/s), freed exactly 4.0 s after it appears.
-const _BONUS_DRONE_SPEED := 560.0 * ArenaCamera.WORLD_SCALE
+const _BONUS_DRONE_SPEED := 1120.0  # px/s: the old 560 design units/s x 2
 const _BONUS_DRONE_LIFE := 4.0
 
 func _spawn_bonus_drone(camera_offset: Vector2, angle: float) -> void:
