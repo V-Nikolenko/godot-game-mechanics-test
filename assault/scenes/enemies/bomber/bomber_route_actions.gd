@@ -4,13 +4,19 @@ extends RouteActions
 ##
 ## - `mines(count = 4, spacing = 0.25)`: mine k (0-based) drops `k * spacing` s after the cue, at the hull's position and at
 ##   speed 0, so it rests exactly where it was dropped (its trigger, warning, blast and life are the config's, set by
-##   `drop()`). One at a time; the `StateLight` is ARMED while it runs (the brain's RUN light), OFF after.
+##   `drop()`). One at a time; the bay is open and the `StateLight` ARMED while it runs (the brain's RUN light), OFF after.
+## - `bay(seconds = 0.5)` (Phase 17 t5): the warning. The bay doors open and the light is CHARGING for `seconds`, then it goes
+##   back to the running action's light (`mines`: ARMED, which a `bay` during it never changes) or OFF. A second `bay` while one
+##   runs only lengthens it. Drops nothing.
 ## - `gravity_bomb(speed = 0)`: one gravity bomb along the hull's nose at `speed` (0 = `config.gravity_bomb_speed`), raised to
 ##   `min_gravity_bomb_speed()` (the bomb scene's `max_distance / max_time`, 112.5 px/s) so its distance cap ends it no later
 ##   than its clock does. Its aim point, which sets how far it travels before it goes off on its own, is the player's distance
 ##   along the nose, never closer than `release_floor()` (`gravity_release_lead`, or `trigger_radius + speed *
 ##   gravity_bomb_arm_delay` for a faster bomb).
 ## - `pursuit_bomb()`: one pursuit bomb launched at `config.pursuit_launch_speed` toward `aim_point(config.pursuit_lead)`.
+##
+## A released bomb (either kind) holds the bay open `DROP_OPEN_SECONDS` after it, without touching the light. The doors are
+## open while any of the three runs; `cancel()` (an EMP, the route's end) closes them and switches the light off.
 ##
 ## Each drop is released only while the hull is inside the shake-free view; a skipped mine is not retried and does not shift
 ## the later ones. Measured on the follower's route clock; draws no random numbers; never writes motion. `describe()` is
@@ -22,6 +28,10 @@ extends RouteActions
 const MINES := &"mines"
 const GRAVITY_BOMB := &"gravity_bomb"
 const PURSUIT_BOMB := &"pursuit_bomb"
+const BAY := &"bay"
+const BAY_DEFAULTS := {"seconds": 0.5}
+## How long the doors stay open after a bomb leaves (s).
+const DROP_OPEN_SECONDS := 0.4
 const SHIPPED_CONFIG_PATH := "res://assault/scenes/enemies/bomber/bomber_config.tres"
 const MINES_DEFAULTS := {"count": 4, "spacing": 0.25}
 
@@ -30,6 +40,12 @@ var _start := 0.0
 var _count := 0
 var _spacing := 0.0
 var _next := 0
+var _bay_running := false
+## Route time at which the running `bay` ends.
+var _bay_end := 0.0
+## The doors held open after a bomb, and until when (route time).
+var _holding := false
+var _hold_end := 0.0
 ## Every ordnance this action set released, in order (tests read it).
 var dropped: Array[EnemyOrdnance] = []
 
@@ -42,6 +58,7 @@ func describe() -> Dictionary:
 	d[MINES] = entry(duration, false, true, false, mine_tail, MINES_DEFAULTS.duplicate())
 	d[GRAVITY_BOMB] = entry(0.0, false, true, false, backstop_of(EnemyOrdnanceScenes.GRAVITY_BOMB), {"speed": 0.0})
 	d[PURSUIT_BOMB] = entry(0.0, false, true, false, backstop_of(EnemyOrdnanceScenes.PURSUIT_BOMB))
+	d[BAY] = entry(float(BAY_DEFAULTS["seconds"]), false, false, false, 0.0, BAY_DEFAULTS.duplicate())
 	return d
 
 
@@ -81,6 +98,18 @@ func start(action: StringName, params: Dictionary) -> bool:
 			_next = 0
 			_running = true
 			_set_light(StateLight.State.ARMED)
+			_refresh_bay()
+			return true
+		BAY:
+			var seconds := float(params.get("seconds", BAY_DEFAULTS["seconds"]))
+			if seconds <= 0.0:
+				seconds = float(BAY_DEFAULTS["seconds"])
+			var end := follower.route_time() + seconds
+			_bay_end = maxf(_bay_end, end) if _bay_running else end
+			_bay_running = true
+			if not _running:
+				_set_light(StateLight.State.CHARGING)
+			_refresh_bay()
 			return true
 		GRAVITY_BOMB:
 			var cfg := _config()
@@ -111,23 +140,36 @@ func start(action: StringName, params: Dictionary) -> bool:
 
 func tick(delta: float) -> void:
 	super.tick(delta)
-	if not _running:
-		return
-	var t := follower.route_time() - _start
-	while _next < _count and float(_next) * _spacing - t <= CLOCK_EPSILON:
-		_drop(EnemyOrdnance.Kind.MINE, _nose(), 0.0, actor.global_position)
-		_next += 1
-	if _next >= _count:
-		_end()
+	if _running:
+		var t := follower.route_time() - _start
+		while _next < _count and float(_next) * _spacing - t <= CLOCK_EPSILON:
+			_drop(EnemyOrdnance.Kind.MINE, _nose(), 0.0, actor.global_position)
+			_next += 1
+		if _next >= _count:
+			_end_mines()
+	if _bay_running and _bay_end - follower.route_time() <= CLOCK_EPSILON:
+		_bay_running = false
+		if not _running:
+			_set_light(StateLight.State.OFF)
+		_refresh_bay()
+	if _holding and _hold_end - follower.route_time() <= CLOCK_EPSILON:
+		_holding = false
+		_refresh_bay()
 
 
 func cancel() -> void:
 	super.cancel()
-	_end()
+	if not (_running or _bay_running or _holding):
+		return
+	_running = false
+	_bay_running = false
+	_holding = false
+	_set_light(StateLight.State.OFF)
+	_refresh_bay()
 
 
 func busy() -> bool:
-	return super.busy() or _running
+	return super.busy() or _running or _bay_running or _holding
 
 
 # --- internals --------------------------------------------------------------------------------------------------------------
@@ -146,15 +188,25 @@ func _drop(kind: EnemyOrdnance.Kind, dir: Vector2, speed: float, target_point: V
 	if not in_view() or not actor.has_method(&"drop"):
 		return
 	var o := actor.call(&"drop", kind, dir, speed, target_point) as EnemyOrdnance
-	if o != null:
-		dropped.append(o)
-
-
-func _end() -> void:
-	if not _running:
+	if o == null:
 		return
+	dropped.append(o)
+	if kind != EnemyOrdnance.Kind.MINE:
+		_holding = true
+		_hold_end = follower.route_time() + DROP_OPEN_SECONDS
+		_refresh_bay()
+
+
+## The last mine is out: back to a running `bay`'s yellow, else unlit.
+func _end_mines() -> void:
 	_running = false
-	_set_light(StateLight.State.OFF)
+	_set_light(StateLight.State.CHARGING if _bay_running else StateLight.State.OFF)
+	_refresh_bay()
+
+
+func _refresh_bay() -> void:
+	if actor != null and actor.has_method(&"set_bay_open"):
+		actor.call(&"set_bay_open", _running or _bay_running or _holding)
 
 
 func _set_light(state: int) -> void:

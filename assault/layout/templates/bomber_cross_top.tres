@@ -15,6 +15,20 @@ script = ExtResource("1_gnh1a")
 stop = 1
 action = &"gravity_bomb"
 
+[sub_resource type="Resource" id="Resource_bay0a"]
+script = ExtResource("1_gnh1a")
+stop = 0
+action = &"bay"
+params = {
+"seconds": 0.4
+}
+
+[sub_resource type="Resource" id="Resource_bay1a"]
+script = ExtResource("1_gnh1a")
+stop = 1
+offset = -0.5
+action = &"bay"
+
 [sub_resource type="Curve2D" id="Curve2D_8k3ft"]
 _data = {
 "points": PackedVector2Array(0, 0, 0, 0, 400, -440, 0, 0, 0, 0, 300, 160, 0, 0, 0, 0, 900, 200, 0, 0, 0, 0, 1700, 170)
@@ -32,6 +46,6 @@ point = 2
 script = ExtResource("2_0ixjh")
 curve = SubResource("Curve2D_8k3ft")
 stops = Array[ExtResource("3_8rpn8")]([SubResource("Resource_qyw8g"), SubResource("Resource_jt30x")])
-cues = Array[ExtResource("1_gnh1a")]([SubResource("Resource_27thv"), SubResource("Resource_412oa")])
+cues = Array[ExtResource("1_gnh1a")]([SubResource("Resource_bay0a"), SubResource("Resource_27thv"), SubResource("Resource_bay1a"), SubResource("Resource_412oa")])
 entry_edge = 0
 slide_range = Vector2(-250, 250)

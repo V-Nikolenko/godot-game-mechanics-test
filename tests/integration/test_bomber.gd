@@ -940,3 +940,184 @@ func test_a_hub_bomber_stays_in_combat_through_a_full_cycle() -> void:
 	for p in [BP.APPROACH, BP.RUN, BP.ESCAPE, BP.REPOSITION]:
 		assert_true(visited.has(p), "phase %s was visited" % p)
 	assert_lt(worst, SHIPPED.lose_radius, "the cycle opened %.0f px against lose_radius %.0f" % [worst, SHIPPED.lose_radius])
+
+
+# ══ Phase 17 t5: the bay opens and glows yellow before anything drops (epic plan cmug256vl006dm52w4lr1k3yt §2.5) ══════════
+
+## [player position, player velocity, bomber position] per case: two stationary players (a pursuit bomb from range, a gravity
+## bomb from just inside `gravity_range`) and a 200 px/s crossing one (a mine wall, the case whose first mine can leave on RUN entry).
+const BAY_CASES := {
+	"stationary_far": [FAR_PLAYER, Vector2.ZERO, FAR_BOMBER],
+	"stationary_near": [Vector2(640.0, 350.0), Vector2.ZERO, Vector2(640.0, -60.0)],
+	"crossing": [HEAD_ON_PLAYER, Vector2(200.0, 0.0), HEAD_ON_BOMBER],
+}
+## At least this much yellow with the doors open before the first drop (s).
+const MIN_BAY_WARNING := 0.25
+
+
+func _bay_bomber(harness, case_name: String) -> Bomber:
+	var c: Array = BAY_CASES[case_name]
+	harness.player.global_position = c[0]
+	harness.player.velocity = c[1]
+	return _run_bomber(harness, c[2])
+
+
+func _light_of(bomber: Bomber) -> int:
+	return (bomber.get_node("StateLight") as StateLight).get_state()
+
+
+## Hand-ticks one case for `seconds` and records `[light, bay open, phase]` per tick and every drop as `[tick, position, kind]`.
+## The world is taken out of the tree at the end, so a second run is the only one with a player in group `player`.
+func _record_bay(mode: String, case_name: String, bay_seconds := -1.0, seconds := 9.0) -> Dictionary:
+	var harness = _world(mode)
+	var bomber := _bay_bomber(harness, case_name)
+	if bay_seconds >= 0.0:
+		bomber.config.bay_open_seconds = bay_seconds
+	var rec := {"ticks": [], "drops": []}
+	var seen := {}
+	for i in int(seconds / DT):
+		if not is_instance_valid(bomber) or bomber.is_queued_for_deletion():
+			break
+		_step(harness, bomber)
+		if not is_instance_valid(bomber) or bomber.is_queued_for_deletion():
+			break
+		rec.ticks.append([_light_of(bomber), bomber.is_bay_open(), _brain(bomber).phase])
+		for o in _ordnance_in(harness.root):
+			if not seen.has(o):
+				seen[o] = true
+				rec.drops.append([i, o.global_position, o.kind])
+	harness.root.get_parent().remove_child(harness.root)
+	return rec
+
+
+func test_the_bay_overlay_is_a_hidden_sprite_over_the_hull() -> void:
+	var bomber := BOMBER_SCENE.instantiate() as Bomber
+	add_child_autofree(bomber)
+	var hull := bomber.get_node("Sprite2D") as Sprite2D
+	var bay := bomber.get_node_or_null("BayOpen") as Sprite2D
+	assert_not_null(bay, "BayOpen is a Sprite2D child of the root")
+	if bay == null:
+		return
+	assert_gt(bay.get_index(), hull.get_index(), "drawn over the hull (and never read as the hull sprite)")
+	assert_false(bay.visible, "closed by default")
+	assert_false(bomber.is_bay_open())
+	assert_almost_eq(bay.rotation, hull.rotation, 1e-6, "turned like the hull")
+	assert_eq(bay.position, hull.position)
+	assert_eq(bay.texture.get_size(), hull.texture.get_size(), "the same canvas")
+	bomber.set_bay_open(true)
+	assert_true(bay.visible and bomber.is_bay_open())
+	bomber.suspend_ai()
+	assert_false(bomber.is_bay_open(), "closed when a route takes the ship over")
+	assert_eq(SHIPPED.bay_open_seconds, 0.5)
+
+
+## At least `MIN_BAY_WARNING` of yellow with the doors open, unbroken up to the first drop; the run keeps them open in red; ESCAPE
+## closes them; and no APPROACH turns the yellow on twice.
+func test_the_bay_opens_yellow_before_the_first_drop(params: Array = use_parameters([
+		["open_space", "stationary_far"], ["open_space", "stationary_near"], ["open_space", "crossing"],
+		["assault", "stationary_far"], ["assault", "stationary_near"], ["assault", "crossing"]])) -> void:
+	var mode: String = params[0]
+	var case_name: String = params[1]
+	var tag := "%s %s" % [mode, case_name]
+	var rec := _record_bay(mode, case_name)
+	assert_gt(rec.drops.size(), 0, "%s: something is dropped" % tag)
+	if rec.drops.is_empty():
+		return
+	var first: int = rec.drops[0][0]
+	var yellow := 0
+	var opened_at := -1
+	var broken := 0
+	for i in first + 1:
+		var light: int = rec.ticks[i][0]
+		var open: bool = rec.ticks[i][1]
+		if light == StateLight.State.CHARGING and open:
+			yellow += 1
+			if opened_at < 0:
+				opened_at = i
+		if opened_at >= 0 and not open:
+			broken += 1
+	assert_gte(float(yellow) * DT, MIN_BAY_WARNING - 1e-6, "%s: %.3f s of yellow and open doors before the first drop" % [tag, yellow * DT])
+	assert_eq(broken, 0, "%s: the doors stay open from the cue to the drop" % tag)
+
+	var charges := 0  # yellow onsets in the current APPROACH
+	var worst := 0
+	var wrong_run := 0
+	var open_outside := 0
+	var was_yellow := false
+	for t: Array in rec.ticks:
+		var phase: int = t[2]
+		if phase != BomberBrain.Phase.APPROACH:
+			charges = 0
+		var yellow_now: bool = t[0] == StateLight.State.CHARGING
+		if yellow_now and not was_yellow:
+			charges += 1
+			worst = maxi(worst, charges)
+		was_yellow = yellow_now
+		if phase == BomberBrain.Phase.RUN and not (t[0] == StateLight.State.ARMED and t[1]):
+			wrong_run += 1
+		if phase != BomberBrain.Phase.RUN and phase != BomberBrain.Phase.APPROACH and (t[1] or yellow_now):
+			open_outside += 1
+	assert_eq(worst, 1, "%s: yellow comes on once per approach" % tag)
+	assert_eq(wrong_run, 0, "%s: RUN is red with the doors open" % tag)
+	assert_eq(open_outside, 0, "%s: closed and unlit in ESCAPE and every other phase" % tag)
+
+
+## The cue changes a picture, not a decision: with the same seed, a Bomber that opens `bay_open_seconds` 0 before the run drops the
+## same ordnance on the same ticks at the same places.
+func test_the_bay_cue_leaves_every_drop_as_it_was(mode: String = use_parameters(MODES)) -> void:
+	for case_name: String in BAY_CASES:
+		var with_cue := _record_bay(mode, case_name)
+		var without := _record_bay(mode, case_name, 0.0)
+		assert_gt(with_cue.drops.size(), 0, "%s %s: sanity" % [mode, case_name])
+		assert_eq(with_cue.drops, without.drops, "%s %s: the same (tick, position, kind) drops" % [mode, case_name])
+
+
+## Ticks until the yellow cue shows in APPROACH (true) or `seconds` pass.
+func _until_cue(harness, bomber: Bomber, seconds: float) -> bool:
+	for _i in int(seconds / DT):
+		_step(harness, bomber)
+		if _brain(bomber).phase == BomberBrain.Phase.APPROACH and _light_of(bomber) == StateLight.State.CHARGING:
+			return true
+	return false
+
+
+func test_an_emp_before_the_run_closes_the_bay_for_the_whole_window(mode: String = use_parameters(MODES)) -> void:
+	for case_name: String in ["stationary_near", "crossing"]:
+		var harness = _world(mode)
+		var bomber := _bay_bomber(harness, case_name)
+		var tag := "%s %s" % [mode, case_name]
+		assert_true(_until_cue(harness, bomber, 8.0), "%s: sanity: the cue shows" % tag)
+		assert_true(bomber.is_bay_open(), "%s: sanity: open" % tag)
+		bomber.apply_emp(1.0, bomber)
+		assert_eq(_light_of(bomber), StateLight.State.OFF, "%s: unlit on the tick of the hit" % tag)
+		assert_false(bomber.is_bay_open(), "%s: closed on the tick of the hit" % tag)
+		var lit := 0
+		while bomber.is_emp_disrupted():
+			_step(harness, bomber)
+			if bomber.is_emp_disrupted() and (_light_of(bomber) != StateLight.State.OFF or bomber.is_bay_open()):
+				lit += 1
+		assert_eq(lit, 0, "%s: both stay off through the window" % tag)
+		var returned := false
+		for _i in int(8.0 / DT):
+			if _brain(bomber).phase != BomberBrain.Phase.APPROACH:
+				break
+			returned = returned or (_light_of(bomber) == StateLight.State.CHARGING and bomber.is_bay_open())
+			_step(harness, bomber)
+		assert_true(returned, "%s: the cue comes back while the line's start is still ahead" % tag)
+		if case_name == "stationary_near":  # a fixed line; a crossing player keeps moving the wall away from a stopped bomber
+			assert_eq(_brain(bomber).phase, BomberBrain.Phase.RUN, "%s: and the run still happens" % tag)
+		harness.root.get_parent().remove_child(harness.root)
+
+
+func test_an_emp_in_the_run_leaves_the_light_and_the_bay_as_they_were(mode: String = use_parameters(MODES)) -> void:
+	var harness = _world(mode)
+	var bomber := _bay_bomber(harness, "crossing")
+	assert_true(_until_phase(harness, bomber, BomberBrain.Phase.RUN, 8.0), "%s: sanity: RUN" % mode)
+	bomber.apply_emp(0.5, bomber)
+	var wrong := 0
+	while bomber.is_emp_disrupted():
+		if _light_of(bomber) != StateLight.State.ARMED or not bomber.is_bay_open():
+			wrong += 1
+		_step(harness, bomber)
+	assert_eq(wrong, 0, "%s: still red with the doors open: the paused run resumes and drops" % mode)
+	assert_eq(_brain(bomber).phase, BomberBrain.Phase.RUN)

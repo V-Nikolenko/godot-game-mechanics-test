@@ -4953,6 +4953,20 @@ script = ExtResource("9_uxkvq")
 stop = 1
 action = &"gravity_bomb"
 
+[node name="BayCue" type="Node" parent="PlanetApproach/W18_58_0s/Bomber"]
+script = ExtResource("9_uxkvq")
+stop = 0
+action = &"bay"
+params = {
+"seconds": 0.4
+}
+
+[node name="BayCue1" type="Node" parent="PlanetApproach/W18_58_0s/Bomber"]
+script = ExtResource("9_uxkvq")
+stop = 1
+offset = -0.5
+action = &"bay"
+
 [node name="SwarmDrone" type="Path2D" parent="PlanetApproach/W18_58_0s" unique_id=2086253232]
 curve = SubResource("Curve2D_i6eo4")
 script = ExtResource("6_7yl8e")
@@ -5765,6 +5779,20 @@ action = &"mines"
 script = ExtResource("9_uxkvq")
 stop = 1
 action = &"gravity_bomb"
+
+[node name="BayCue" type="Node" parent="PlanetApproach/W30_98_0s/Bomber"]
+script = ExtResource("9_uxkvq")
+stop = 0
+action = &"bay"
+params = {
+"seconds": 0.4
+}
+
+[node name="BayCue1" type="Node" parent="PlanetApproach/W30_98_0s/Bomber"]
+script = ExtResource("9_uxkvq")
+stop = 1
+offset = -0.5
+action = &"bay"
 
 [node name="Fighter" type="Path2D" parent="PlanetApproach/W30_98_0s" unique_id=1039858174]
 curve = SubResource("Curve2D_6y3pa")

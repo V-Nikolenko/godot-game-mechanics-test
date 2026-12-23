@@ -615,6 +615,126 @@ func test_the_same_route_and_player_path_give_the_same_launches() -> void:
 		assert_eq(first[i][3], second[i][3], "launch %d at the same aim" % i)
 
 
+
+# --- the Bomber's bay (Phase 17 t5) ----------------------------------------------------------------------------------------
+
+## Ticks the follower to `until` and records `[route time, light, bay open]` after every tick.
+func _bay_trace(e: BaseEnemy, until: float) -> Array:
+	var out: Array = []
+	var light := e.get_node("StateLight") as StateLight
+	var bomber := e as Bomber
+	_run_to(_follower(e), until, func(t: float) -> void:
+		out.append([t, light.get_state(), bomber.is_bay_open()]))
+	return out
+
+
+## Every traced tick in [from, to) shows `light` and the bay `open`.
+func _assert_span(trace: Array, from: float, to: float, light: int, open: bool, what: String) -> void:
+	var checked := 0
+	var bad: Array = []
+	for row: Array in trace:
+		var t := float(row[0])
+		if t > from - EPS and t < to - EPS:
+			checked += 1
+			if int(row[1]) != light or bool(row[2]) != open:
+				bad.append(row)
+	assert_gt(checked, 0, "%s: ticks in [%.3f, %.3f)" % [what, from, to])
+	assert_eq(bad, [], what)
+
+
+func test_bay_is_described_as_a_half_second_cue_that_fires_nothing() -> void:
+	var info: Dictionary = RouteActions.describe_scene(load(BOMBER_PATH))[&"bay"]
+	assert_almost_eq(float(info["duration"]), 0.5, EPS)
+	assert_false(info["fires"])
+	assert_false(info["needs_stop"])
+	assert_false(info["ends_route"])
+	assert_almost_eq(float(info["ordnance_tail"]), 0.0, EPS)
+
+
+func test_bay_opens_and_shows_yellow_for_its_seconds() -> void:
+	for seconds: float in [0.5, 0.25]:
+		var h := _world()
+		var params := {} if seconds == 0.5 else {"seconds": seconds}
+		var e := _ship(h, BOMBER_PATH, _route(200.0, [_cue(1.0, &"bay", params)]))
+		var trace := _bay_trace(e, 2.0)
+		_assert_span(trace, DT, 1.0, StateLight.State.OFF, false, "closed before the cue")
+		_assert_span(trace, 1.0, 1.0 + seconds, StateLight.State.CHARGING, true, "open and yellow for %.2f s" % seconds)
+		_assert_span(trace, 1.0 + seconds, 2.0, StateLight.State.OFF, false, "closed and unlit after")
+		assert_eq(_ordnance(h).size(), 0, "a bay cue drops nothing")
+
+
+func test_mines_hold_the_bay_open_and_a_bay_during_them_stays_red() -> void:
+	var h := _world()
+	# bay 0.5..0.9, mines 0.9..1.65 (four at 0.25 s), bay again inside them.
+	var e := _ship(h, BOMBER_PATH, _route(200.0, [_cue(0.5, &"bay", {"seconds": 0.4}), _cue(0.9, &"mines"),
+			_cue(1.2, &"bay", {"seconds": 0.2})]))
+	var trace := _bay_trace(e, 2.5)
+	_assert_span(trace, 0.5, _tick_at(0.9), StateLight.State.CHARGING, true, "yellow from the bay cue to the mines")
+	_assert_span(trace, _tick_at(0.9), 1.65, StateLight.State.ARMED, true, "red and open while the mines drop, bay cue or not")
+	_assert_span(trace, _tick_at(1.65), 2.5, StateLight.State.OFF, false, "closed after the last mine")
+
+
+func test_a_bay_that_outlasts_the_mines_goes_back_to_yellow() -> void:
+	var h := _world()
+	var e := _ship(h, BOMBER_PATH, _route(200.0, [_cue(0.5, &"mines", {"count": 2}), _cue(0.625, &"bay", {"seconds": 1.0})]))
+	var trace := _bay_trace(e, 2.5)
+	_assert_span(trace, 0.5, 0.75, StateLight.State.ARMED, true, "red while the mines drop")
+	_assert_span(trace, 0.75, 1.625, StateLight.State.CHARGING, true, "then the bay cue's yellow")
+	_assert_span(trace, 1.625, 2.5, StateLight.State.OFF, false, "then closed")
+
+
+func test_a_bomb_drop_opens_the_bay_for_a_moment_after_it() -> void:
+	for action: StringName in [&"gravity_bomb", &"pursuit_bomb"]:
+		var h := _world()
+		var e := _ship(h, BOMBER_PATH, _route(200.0, [_cue(1.0, action)]))
+		var trace := _bay_trace(e, 2.0)
+		_assert_span(trace, DT, 1.0, StateLight.State.OFF, false, "%s: closed before" % action)
+		_assert_span(trace, 1.0, _tick_at(1.4), StateLight.State.OFF, true, "%s: open 0.4 s after the drop" % action)
+		_assert_span(trace, _tick_at(1.4), 2.0, StateLight.State.OFF, false, "%s: closed again" % action)
+	var out := _world()
+	var high := _ship(out, BOMBER_PATH, _route(-200.0, [_cue(1.0, &"gravity_bomb")]))
+	_assert_span(_bay_trace(high, 1.3), DT, 1.3, StateLight.State.OFF, false, "nothing dropped out of view, nothing opened")
+
+
+## The level-1 shape: the bay cue 0.5 s before the bomb ends on the drop's tick, and the doors never shut between them.
+func test_a_bay_cue_ahead_of_a_bomb_keeps_the_doors_open_through_the_drop() -> void:
+	var h := _world()
+	var e := _ship(h, BOMBER_PATH, _route(200.0, [_cue(1.0, &"bay"), _cue(1.5, &"gravity_bomb")]))
+	var trace := _bay_trace(e, 2.5)
+	_assert_span(trace, 1.0, 1.5, StateLight.State.CHARGING, true, "yellow ahead of the bomb")
+	_assert_span(trace, 1.5, _tick_at(1.9), StateLight.State.OFF, true, "open through the drop")
+	_assert_span(trace, _tick_at(1.9), 2.5, StateLight.State.OFF, false, "then closed")
+
+
+func test_an_emp_closes_the_bay_and_turns_the_light_off() -> void:
+	var h := _world()
+	var e := _ship(h, BOMBER_PATH, _route(200.0, [_cue(1.0, &"bay")])) as Bomber
+	var f := _follower(e)
+	var light := e.get_node("StateLight") as StateLight
+	_run_to(f, 1.25)
+	assert_true(e.is_bay_open(), "sanity: open")
+	assert_eq(light.get_state(), StateLight.State.CHARGING, "sanity: yellow")
+	e.apply_emp(0.5, e)
+	var lit := 0
+	for _i in int(1.5 / DT):
+		f._physics_process(DT)
+		if e.is_bay_open() or light.get_state() != StateLight.State.OFF:
+			lit += 1
+	assert_false(e.is_emp_disrupted(), "sanity: the window is over")
+	assert_eq(lit, 0, "closed and unlit from the first held tick on, and it does not reopen")
+
+
+func test_cancel_closes_the_bay_after_a_drop() -> void:
+	var h := _world()
+	var e := _ship(h, BOMBER_PATH, _route(200.0, [_cue(1.0, &"pursuit_bomb")])) as Bomber
+	var f := _follower(e)
+	_run_to(f, 1.125)
+	assert_true(e.is_bay_open(), "sanity: open after the drop")
+	f.actions().cancel()
+	assert_false(e.is_bay_open())
+	assert_false((f.actions() as RouteActions).busy())
+
+
 # --- the rail fallbacks are gone ------------------------------------------------------------------------------------------
 
 func test_the_rail_fallbacks_are_gone() -> void:

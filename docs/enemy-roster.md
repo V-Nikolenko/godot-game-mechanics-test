@@ -343,7 +343,7 @@ generator 160 (its bubble, 120 points, covers the core and both engines), core 9
 
 **Builder:** `b.bomber()`  
 **Scene:** `bomber.tscn`  
-**Movement:** AI-driven (`BomberBrain` + `EnemyMover`); On an Assault route it is suspended and drops ordnance only on a cue (`mines`, `gravity_bomb`, `pursuit_bomb`; Phase 15 t14). Otherwise it flies bombing runs (Phase 4 t10): a mine wall across where a moving player is heading, a gravity bomb on a slow close player, a pursuit bomb on a far or boosting one, then an escape arc — see `bomber/ENEMY.md`. Level 1 spawns it off rails since t21.  
+**Movement:** AI-driven (`BomberBrain` + `EnemyMover`); On an Assault route it is suspended and drops ordnance only on a cue (`mines`, `gravity_bomb`, `pursuit_bomb`; Phase 15 t14), announced by a `bay` cue. Its bay doors open and glow yellow before anything drops (Phase 17 t5). Otherwise it flies bombing runs (Phase 4 t10): a mine wall across where a moving player is heading, a gravity bomb on a slow close player, a pursuit bomb on a far or boosting one, then an escape arc — see `bomber/ENEMY.md`. Level 1 spawns it off rails since t21.  
 **Shoots:** Yes — gravity bombs, mines, pursuit bombs (`EnemyOrdnance`), shootable.  
 **HP:** 150 (a wide 96 × 44 body: the wings are shootable); every bomb, mine and pursuit bomb it leaves can be shot down  
 **Score:** 80 (ordnance scores nothing)
@@ -774,7 +774,7 @@ In Assault levels every non-boss ship flies a drawn route with its brain suspend
 | Fighter | `aimed_burst`, `forward_burst` |
 | Gatling Interceptor | `stream` |
 | Sniper | `rail_shot` |
-| Bomber | `mines`, `gravity_bomb`, `pursuit_bomb` |
+| Bomber | `bay`, `mines`, `gravity_bomb`, `pursuit_bomb` |
 | Mine Layer | `lay` |
 | Missile Corvette | `salvo` |
 | Heavy Gunship | `battery`, `cannon`, `rear_missiles` |

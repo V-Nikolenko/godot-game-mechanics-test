@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3 uid="uid://cm0uxo6q2vbin"]
+[gd_scene load_steps=20 format=3 uid="uid://cm0uxo6q2vbin"]
 
 [ext_resource type="Shader" uid="uid://d3tncaxe8rph" path="res://assault/assets/shader/hit_flash_vs.tres" id="1_bm"]
 [ext_resource type="Script" path="res://assault/scenes/enemies/bomber/bomber.gd" id="2_bm"]
@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://assault/scenes/projectiles/enemy_ordnance/gravity_bomb.tscn" id="11_bm"]
 [ext_resource type="PackedScene" path="res://assault/scenes/projectiles/enemy_ordnance/mine.tscn" id="12_bm"]
 [ext_resource type="PackedScene" path="res://assault/scenes/projectiles/enemy_ordnance/pursuit_bomb.tscn" id="13_bm"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/bomber_bay_open.png" id="14_bm"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bm"]
 resource_local_to_scene = true
@@ -67,6 +68,11 @@ script = ExtResource("2_bm")
 material = SubResource("ShaderMaterial_bm")
 rotation = 3.1415927
 texture = ExtResource("3_bm")
+
+[node name="BayOpen" type="Sprite2D" parent="."]
+visible = false
+rotation = 3.1415927
+texture = ExtResource("14_bm")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_bm")

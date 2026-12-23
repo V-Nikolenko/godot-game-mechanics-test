@@ -20,6 +20,7 @@
 | Speed | `max_speed` 240 transit, `run_speed` 170 for the bombing run |
 | Body | one 96 × 44 `RectangleShape2D`, shared by the body, `HurtBox` and `ContactHitBox` (the wings are shootable) |
 | Sprite | `bomber.png`, 104×56, drawn nose-up in the file (the scene rotates the `Sprite2D` by π so it flies nose-down); dark hull, cool edge light, red spine stripe, visible bomb-bay hatches |
+| Bay overlay | `BayOpen` (`bomber_bay_open.png`, the same 104×56 canvas, over the hatches): two open 16×10 wing bays with an amber lit rim and ordnance noses; hidden unless something is about to drop. Only `Bomber.set_bay_open()` writes it; closed on `suspend_ai()` |
 | Scene / config | `bomber.tscn` / `bomber_config.tres` (flat `BomberConfig`) |
 
 ---
@@ -44,6 +45,13 @@
   - **APPROACH:** a Dubins lead-in (radius = what the mover can hold at `max_speed`, ≈ 244 px) arriving on the line,
     re-planned from a fresh prediction every `replan_interval`; the mine wall's arrival time is the earliest one the
     lead-in can be flown in. The last stretch pursues the line itself. RUN entry: ≤ 32 px off, ≤ 12° off, before the middle.
+  - **Bay warning** (Phase 17 t5): in APPROACH, once the line's start is at most `bay_open_seconds` (0.5 s; not a difficulty lever)
+    away — `_time_to_start()` in the capture stretch, the lead-in's planned time less the time since that replan before it — the
+    bay opens and the light turns CHARGING (yellow), latched until the phase changes or the line is re-chosen. It reads only:
+    path, clocks, drops and random draws are unchanged. The measured lead is about 0.35–0.4 s (RUN entry begins up to 32 px before
+    the line's start). A bomber that is already on its line on its first APPROACH tick goes straight to RUN with no yellow.
+    RUN keeps the bay open in red; every other phase is closed and unlit. **EMP** outside RUN (`on_emp_started()`): light OFF,
+    bay closed for the window, the rule asked again on the first APPROACH tick after it. In RUN both stay (the run resumes).
   - **RUN** (StateLight ARMED, `run_speed` 170, frozen line): MINE — 3–5 mines 70 px apart around where the line crosses
     the player's track, bowed toward the player, each released 24 px past its rest point and ejected so it stops on it;
     GRAVITY — one bomb when P̂ is `gravity_release_lead` (120) ahead, inheriting the heading; PURSUIT — one bomb at the
@@ -53,7 +61,7 @@
   - **Assault:** one run per life (ESCAPE → DISENGAGE). Budget expiry mid-RUN finishes the run first, then DISENGAGE.
 - **Mover:** `EnemyMover` AUTO (`max_speed` 240, `acceleration` 260, `max_turn_rate` 1.6).
 - **Ordnance:** `Bomber.drop(kind, dir, speed, target_point)` takes it from `GravityBombPool` / `MinePool` / `PursuitBombPool`, root children with `persist_after_owner_death = true`, so a bomb or mine already dropped outlives the bomber. Pool sizes follow `EnemyOrdnanceScenes.pool_size_for()` (gated by `test_bomber.gd`).
-- **On a route (Phase 15 t14):** a route bomber (`RouteFollower`) is suspended and drops ordnance only on a cue (`bomber_route_actions.gd`), always through `Bomber.drop()`: `mines(count 4, spacing 0.25)` drops mine k at cue + k × spacing at the hull's position at speed 0, so it rests where it was dropped (light ARMED while it runs); `gravity_bomb(speed 0 = gravity_bomb_speed)` drops one along the hull's nose, a `speed` below the bomb scene's `max_distance / max_time` (112.5 px/s, `min_gravity_bomb_speed()`) raised to it, its self-detonation distance the player's distance along the nose (at least `gravity_release_lead`); `pursuit_bomb()` launches one at `pursuit_launch_speed` toward `aim_point(pursuit_lead)`. Nothing leaves with the hull outside the shake-free view. `ordnance_tail`: `mines` 8.45 s (`EnemyMineScenes.tail_of()`: life 8 + the warning 0.25 + the longest chain delay 0.2, since a CHAIN mine may chain a warning mine), the bombs their `ProjectileLifetime` 16 / 10 s. The old rail fallback (`_process` clock, `rail_bomb_*` fields) is deleted. Gate `tests/integration/test_route_actions_ordnance.gd`.
+- **On a route (Phase 15 t14):** a route bomber (`RouteFollower`) is suspended and drops ordnance only on a cue (`bomber_route_actions.gd`), always through `Bomber.drop()`: `bay(seconds 0.5)` is the warning (doors open, light CHARGING, then back to the running action's light or OFF; during `mines` it stays ARMED) — level 1 and `bomber_cross_top.tres` put one on stop 0 (0.4 s, before `mines`) and one 0.5 s before the gravity bomb; `mines` holds the bay open while it runs and each bomb holds it 0.4 s after the drop; `cancel()` (an EMP, the route's end) closes it and switches the light off; `mines(count 4, spacing 0.25)` drops mine k at cue + k × spacing at the hull's position at speed 0, so it rests where it was dropped (light ARMED while it runs); `gravity_bomb(speed 0 = gravity_bomb_speed)` drops one along the hull's nose, a `speed` below the bomb scene's `max_distance / max_time` (112.5 px/s, `min_gravity_bomb_speed()`) raised to it, its self-detonation distance the player's distance along the nose (at least `gravity_release_lead`); `pursuit_bomb()` launches one at `pursuit_launch_speed` toward `aim_point(pursuit_lead)`. Nothing leaves with the hull outside the shake-free view. `ordnance_tail`: `mines` 8.45 s (`EnemyMineScenes.tail_of()`: life 8 + the warning 0.25 + the longest chain delay 0.2, since a CHAIN mine may chain a warning mine), the bombs their `ProjectileLifetime` 16 / 10 s. The old rail fallback (`_process` clock, `rail_bomb_*` fields) is deleted. Gate `tests/integration/test_route_actions_ordnance.gd`.
 - **Death / scoring:** `BaseEnemy` emits `died`, awards `score_value` 80.
 
 ---
@@ -92,7 +100,7 @@ Open Space only (`budget.active == false` and not `start_engaged`); Assault star
 
 ## Tests
 
-`tests/integration/test_bomber.gd` (t9 structure and rails; t10 placement against P̂ and against the live player, line stand-still, choice rule, angled lines, escape, phase loop, light, edge clamp, budget deferral, the real-physics blast outcome and the WaveManager attack-in-budget row); the `Bomber` cases in `test_enemy_dual_mode.gd`; the ordnance itself in `test_enemy_ordnance.gd`.
+`tests/integration/test_bomber.gd` (t9 structure and rails; t10 placement against P̂ and against the live player, line stand-still, choice rule, angled lines, escape, phase loop, light, edge clamp, budget deferral, the real-physics blast outcome and the WaveManager attack-in-budget row; Phase 17 t5: the bay overlay, the yellow lead, identical drops with the cue off, EMP); the route `bay` rows in `test_route_actions_ordnance.gd` and the level-1 cue sweep in `test_level1_layout_play.gd`; the `Bomber` cases in `test_enemy_dual_mode.gd`; the ordnance itself in `test_enemy_ordnance.gd`.
 
 ---
 
@@ -125,5 +133,5 @@ The shipped `bomber_config.tres` sets **LOOP**: a lopsided patrol ellipse round 
 
 ## Assault: route actions (Phase 15)
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **mines, gravity_bomb, pursuit_bomb**. `BomberRouteActions`; drops only through `Bomber.drop()`; ordnance rests where dropped.
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **bay, mines, gravity_bomb, pursuit_bomb**. `BomberRouteActions`; drops only through `Bomber.drop()`; ordnance rests where dropped.
 Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

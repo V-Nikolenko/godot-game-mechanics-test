@@ -307,3 +307,68 @@ func test_cloud_descent_clears_before_its_timeout_with_the_camera_parked_low() -
 	var r: Dictionary = await _replay_parked(1.0)
 	assert_almost_eq(float(r["pan_y"]), ArenaCamera.V_LIMIT, 0.5, "precondition: the camera pans to the bottom of the corridor")
 	_assert_clears(r, "parked low")
+
+
+# ── 4. Every Bomber drop is announced (Phase 17 t5, epic plan cmug256vl006dm52w4lr1k3yt §2.5) ────────────────────────────
+
+const BOMBER_SCENE_PATH := "res://assault/scenes/enemies/bomber/bomber.tscn"
+const BOMBER_TEMPLATE_PATH := "res://assault/layout/templates/bomber_cross_top.tres"
+const BOMBER_DROPS: Array[StringName] = [&"mines", &"gravity_bomb", &"pursuit_bomb"]
+## The `bay` cue's lead on the drop it announces (s).
+const BAY_LEAD_MIN := 0.3
+const BAY_LEAD_MAX := 0.6
+
+
+## One message per drop cue of `route` with no `bay` cue 0.3-0.6 s before it that keeps the doors open up to the drop.
+func _unannounced_drops(route: EnemyRoute, where: String) -> Array[String]:
+	var out: Array[String] = []
+	var timeline := RouteTimeline.new(route)
+	for cue: RouteCue in route.cues:
+		if not BOMBER_DROPS.has(cue.action):
+			continue
+		var drop := timeline.cue_time(cue)
+		var announced := false
+		for other: RouteCue in route.cues:
+			if other.action != &"bay":
+				continue
+			var at := timeline.cue_time(other)
+			var lead := drop - at
+			if lead >= BAY_LEAD_MIN - 1e-6 and lead <= BAY_LEAD_MAX + 1e-6 and float(other.params.get("seconds", 0.5)) >= lead - 1e-6:
+				announced = true
+		if not announced:
+			out.append("%s: '%s' at %.2f s has no bay cue %.1f-%.1f s before it" % [where, cue.action, drop, BAY_LEAD_MIN, BAY_LEAD_MAX])
+	return out
+
+
+func test_every_bomber_drop_of_level_1_has_a_bay_cue_ahead_of_it() -> void:
+	var layout := (load(LAYOUT) as PackedScene).instantiate() as AssaultLayout
+	var bad: Array[String] = []
+	var drops := 0
+	for difficulty: int in EnemyDifficulty.Level.values():
+		for section: LevelSection in LayoutCompiler.compile(layout, [], difficulty):
+			for wave: WaveResource in section.waves:
+				for entry: SpawnEntryResource in wave.entries:
+					if entry.ship_scene == null or entry.ship_scene.resource_path != BOMBER_SCENE_PATH:
+						continue
+					for cue: RouteCue in entry.route.cues:
+						if BOMBER_DROPS.has(cue.action):
+							drops += 1
+					bad.append_array(_unannounced_drops(entry.route, "difficulty %d, %.1f s" % [difficulty, wave.trigger_time]))
+	layout.free()
+	assert_gte(drops, 4 * EnemyDifficulty.Level.size(), "level 1's two bombers and their drops were found (non-vacuity)")
+	assert_eq(bad, [] as Array[String])
+	assert_eq(_unannounced_drops(load(BOMBER_TEMPLATE_PATH) as EnemyRoute, "template"), [] as Array[String])
+
+
+func test_the_bay_cue_sweep_catches_a_silent_and_a_late_drop() -> void:
+	var route := (load(BOMBER_TEMPLATE_PATH) as EnemyRoute).duplicate(true) as EnemyRoute
+	var drop := RouteCue.new()
+	drop.time = 3.0
+	drop.action = &"gravity_bomb"
+	var late := RouteCue.new()
+	late.time = 2.9
+	late.action = &"bay"
+	route.cues.assign([drop])
+	assert_eq(_unannounced_drops(route, "synthetic").size(), 1, "no bay cue at all")
+	route.cues.assign([late, drop])
+	assert_eq(_unannounced_drops(route, "synthetic").size(), 1, "a bay cue 0.1 s ahead is too late")

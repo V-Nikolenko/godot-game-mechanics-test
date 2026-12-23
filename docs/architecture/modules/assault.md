@@ -297,7 +297,9 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   seams `Bomber.drop()` / `MineLayer.drop_mine()` / `MissileCorvette.fire()`. `ordnance_tail`: a mine's `EnemyMineScenes.tail_of()`
   (life + max(fizzle, warning + the longest chain delay), capped by its backstop: 8.45 / 9.45 s), a bomb's or rocket's
   `ProjectileLifetime.max_time` (16 / 10 / 7 s). The three rail fallbacks and their `rail_*` fields are deleted. Gate
-  `tests/integration/test_route_actions_ordnance.gd`.
+  `tests/integration/test_route_actions_ordnance.gd`. **The Bomber's warning (Phase 17 t5):** `bay(seconds 0.5)` opens the bay
+  doors with a CHARGING light (ARMED stays if `mines` is running); `mines` holds them open while it runs, a bomb 0.4 s after it;
+  `cancel()` closes them. Every level-1 Bomber drop has a `bay` cue 0.3–0.6 s before it (`test_level1_layout_play.gd`).
 - **Heavy hulls on cue (t15).** `HeavyGunshipRouteActions` **ticks every mount itself** on the follower's tick (the brain, which
   ticks them in the AI fight, is suspended): every mount every tick with the player as target, so every live mount tracks; `can_fire`
   only for a part with a running cue (`battery(side port | starboard, bursts 2)`, `cannon(bursts 1)`, `rear_missiles(kind DUMB |

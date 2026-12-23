@@ -75,6 +75,9 @@ const DIFFICULTY_CEILINGS := {
 @export var approach_angle: float = 35.0
 ## Assault: every endpoint and rest point stays this far inside the corridor rect (px).
 @export var drop_margin: float = 64.0
+## The bay doors open and the light goes yellow this long before the predicted RUN entry (s; Phase 17 t5). A picture, not a
+## decision: the run, its drops and its random draws do not read it, so no difficulty tunes it.
+@export var bay_open_seconds: float = 0.5
 ## APPROACH re-plans from a fresh prediction this often until RUN entry (s), capped at `approach_cap`.
 @export var replan_interval: float = 0.25
 @export var approach_cap: float = 6.0
