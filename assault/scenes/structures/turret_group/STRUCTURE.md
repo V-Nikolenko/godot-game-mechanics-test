@@ -92,3 +92,8 @@ turret_group/
     ├── assault_pair.tscn
     └── hub_defense_site.tscn
 ```
+
+## Difficulty
+
+A wave-spawned group gets the mission's `difficulty_override` from the `WaveManager` and forwards it to each member before its
+`add_child()` (Phase 16 t10a). -1 (hub, hand-placed) writes nothing: each member reads the game's difficulty.

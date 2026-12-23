@@ -47,6 +47,10 @@ const COVERAGE_STEP_DEG := 10
 ## same numbers on every run. 0 (Open Space, the hub, a hand-placed group) writes no member seed: today's behaviour.
 @export var rng_seed: int = 0
 
+## The mission's difficulty (Phase 16 t10a): a `WaveManager` stamps it on a wave spawn; `spawn_members()` forwards it to each
+## member before its `add_child()`. -1 = write nothing: each member reads the game's difficulty.
+var difficulty_override: int = -1
+
 ## Read by `ScoreTracker` for a wave spawn: the group is never in a wave tally and never an escape.
 var counts_toward_wave_clear: bool = false
 var counts_as_escape: bool = false
@@ -111,6 +115,8 @@ func spawn_members() -> void:
 			member.set("world_anchored_x", false)
 		if member.has_method("set_turret_group"):
 			member.call("set_turret_group", self)
+		if difficulty_override >= 0 and "difficulty_override" in member:
+			member.set("difficulty_override", difficulty_override)
 		if rng_seed != 0:
 			WaveManager.stamp_seed(member, WaveManager.member_seed(rng_seed, slot_index))
 		parent.add_child(member)

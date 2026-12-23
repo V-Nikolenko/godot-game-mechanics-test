@@ -1,0 +1,79 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assault/layout/assault_layout.gd" id="1_dvar"]
+[ext_resource type="Script" path="res://assault/layout/layout_section.gd" id="2_dvar"]
+[ext_resource type="Script" path="res://assault/layout/layout_wave.gd" id="3_dvar"]
+[ext_resource type="Script" path="res://assault/layout/layout_spawn.gd" id="4_dvar"]
+[ext_resource type="Script" path="res://assault/layout/route_stop_marker.gd" id="5_dvar"]
+[ext_resource type="Script" path="res://assault/layout/route_cue_marker.gd" id="6_dvar"]
+[ext_resource type="Script" path="res://assault/layout/layout_event.gd" id="7_dvar"]
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/fighter/fighter.tscn" id="8_dvar"]
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/swarm_drone/swarm_drone.tscn" id="9_dvar"]
+
+[sub_resource type="Curve2D" id="Curve2D_extra"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 200, -80, 0, 0, 0, 0, 600, 840)
+}
+point_count = 2
+
+[sub_resource type="Curve2D" id="Curve2D_own"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 300, 120)
+}
+point_count = 1
+
+[sub_resource type="Curve2D" id="Curve2D_gunner"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 900, -60, 0, 0, 0, 0, 900, 200, 0, 0, 0, 0, 900, 820)
+}
+point_count = 3
+
+[node name="DifficultyVariantLayout" type="Node2D"]
+script = ExtResource("1_dvar")
+level_name = "Difficulty variant fixture"
+
+[node name="Main" type="Node2D" parent="."]
+script = ExtResource("2_dvar")
+section_name = &"main"
+duration = 20.0
+transition_in_duration = 0.0
+
+[node name="W1" type="Node2D" parent="Main"]
+script = ExtResource("3_dvar")
+
+[node name="VeryHardExtra" type="Path2D" parent="Main/W1"]
+curve = SubResource("Curve2D_extra")
+script = ExtResource("4_dvar")
+enemy = ExtResource("9_dvar")
+difficulty_mask = 8
+speed = 260.0
+
+[node name="Own" type="Path2D" parent="Main/W1"]
+curve = SubResource("Curve2D_own")
+script = ExtResource("4_dvar")
+enemy = ExtResource("8_dvar")
+motion = 1
+
+[node name="Gunner" type="Path2D" parent="Main/W1"]
+curve = SubResource("Curve2D_gunner")
+script = ExtResource("4_dvar")
+enemy = ExtResource("8_dvar")
+speed = 600.0
+
+[node name="Stop" type="Node" parent="Main/W1/Gunner"]
+script = ExtResource("5_dvar")
+hold = 1.0
+
+[node name="EasyBurst" type="Node" parent="Main/W1/Gunner"]
+script = ExtResource("6_dvar")
+stop = 0
+offset = 0.2
+action = &"aimed_burst"
+difficulty_mask = 1
+
+[node name="NotOnEasy" type="Node2D" parent="Main"]
+position = Vector2(640, 360)
+script = ExtResource("7_dvar")
+trigger_time = 1.0
+columns = PackedInt32Array(200)
+difficulty_mask = 14

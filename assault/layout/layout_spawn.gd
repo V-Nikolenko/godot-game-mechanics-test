@@ -58,6 +58,12 @@ static var _ghost_cache: Dictionary = {}
 		_changed()
 ## Properties set on the spawned ship (`entity.set(key, value)`).
 @export var initial_props: Dictionary = {}
+## The difficulties this spawn exists at (Phase 16 t10a; bit = `1 << EnemyDifficulty.Level`, default all four): the compiler drops it
+## from a level compiled at a difficulty whose bit is off. A spawn that is not at Normal goes **after** the wave's other spawns, so their seeds do not move.
+@export_flags("Easy", "Normal", "Hard", "Very Hard") var difficulty_mask: int = EnemyDifficulty.MASK_ALL:
+	set(value):
+		difficulty_mask = value
+		_changed()
 
 
 ## The `RouteLaunchPath` children, in order.

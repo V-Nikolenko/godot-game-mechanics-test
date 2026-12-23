@@ -10,6 +10,8 @@ extends GutTest
 
 const FIXTURE_LAYOUT := "res://tests/helpers/fixture_layout.tscn"
 const FIXTURE_ENEMY := "res://tests/helpers/fixture_enemy.tscn"
+const VARIANT_LAYOUT := "res://tests/fixtures/layout/difficulty_variant_layout.tscn"
+const LEVEL_1_LAYOUT := "res://assault/scenes/levels/edelia/1/level_1_layout.tscn"
 const COUNTING_ENEMY := "res://tests/helpers/fixture_counting_enemy.tscn"
 const COUNTING_SCRIPT: GDScript = preload("res://tests/helpers/fixture_counting_enemy.gd")
 const DIRECTOR_PATH := "res://assault/scenes/levels/edelia/1/level_1_director.gd"
@@ -523,3 +525,160 @@ func test_ghost_texture_reads_the_enemy_sprite_without_instantiating() -> void:
 	var before: int = COUNTING_SCRIPT.inits
 	LayoutSpawn.ghost_texture(load(COUNTING_ENEMY))
 	assert_eq(COUNTING_SCRIPT.inits, before, "read through get_state()")
+
+
+# ── 10. Difficulty masks (Phase 16 t10a, epic plan docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md §2.12, §4.10) ──────────
+
+func _variant() -> AssaultLayout:
+	var layout := (load(VARIANT_LAYOUT) as PackedScene).instantiate() as AssaultLayout
+	autofree(layout)
+	return layout
+
+
+static func _names(sections: Array) -> Array:
+	var out: Array = []
+	for e: SpawnEntryResource in sections[0].waves[0].entries:
+		out.append(String(e.spawn_name).get_file())
+	return out
+
+
+## Everything a compiled route holds, as plain values.
+static func _route_row(r: EnemyRoute) -> Array:
+	if r == null:
+		return []
+	var out: Array = [r.speed, r.face, r.face_angle, r.ease_legs]
+	for i in r.curve.point_count:
+		out.append([r.curve.get_point_position(i), r.curve.get_point_in(i), r.curve.get_point_out(i)])
+	for st in r.stops:
+		out.append(["stop", st.point, st.hold])
+	for cue in r.cues:
+		out.append(["cue", cue.time, cue.stop, cue.offset, cue.action, cue.params])
+	return out
+
+
+## Everything compiled sections hold, as plain values (two compiles compare equal when they are the same level).
+static func _sections_row(sections: Array) -> Array:
+	var out: Array = []
+	for s: LevelSection in sections:
+		var waves: Array = []
+		for w: WaveResource in s.waves:
+			var entries: Array = []
+			for e: SpawnEntryResource in w.entries:
+				var launches: Array = []
+				for key in e.launch_routes:
+					launches.append([key, _route_row(e.launch_routes[key])])
+				var formation: Array = []
+				if e.formation != null:
+					for slot: FormationResource.FormationSlot in e.formation.compute_slots():
+						formation.append([slot.offset, slot.delay])
+				entries.append([e.ship_scene.resource_path, e.spawn_delay, e.base_offset, e.seed_index, e.motion, e.anchor,
+						e.spawn_name, e.mirror, e.train_count, e.train_spacing, e.initial_props, formation, _route_row(e.route),
+						launches])
+			waves.append([w.trigger_time, entries])
+		out.append([s.section_name, s.end_condition, s.duration, s.enemies_cleared_timeout, s.transition_in_duration, waves])
+	return out
+
+
+func test_every_layout_node_defaults_to_every_difficulty() -> void:
+	for node: Node in [LayoutSpawn.new(), RouteCueMarker.new(), LayoutEvent.new()]:
+		autofree(node)
+		assert_eq(node.get(&"difficulty_mask"), EnemyDifficulty.MASK_ALL, "%s" % node.get_script().get_global_name())
+	assert_eq(SpawnEntryResource.new().seed_index, -1, "a hand-built entry keeps its list position")
+
+
+func test_level_1_compiles_at_normal_exactly_as_with_no_difficulty() -> void:
+	var layout := (load(LEVEL_1_LAYOUT) as PackedScene).instantiate() as AssaultLayout
+	autofree(layout)
+	var plain := LayoutCompiler.compile(layout)
+	var normal := LayoutCompiler.compile(layout, [], EnemyDifficulty.Level.NORMAL)
+	assert_eq(_sections_row(normal), _sections_row(plain), "no argument is Normal")
+	assert_eq(LayoutCompiler.events(layout, EnemyDifficulty.Level.NORMAL), LayoutCompiler.events(layout))
+	# Normal seeds never move: today's seed of an entry is its list position in the wave.
+	var checked := 0
+	var moved := 0
+	for s: LevelSection in normal:
+		for w: WaveResource in s.waves:
+			for i in w.entries.size():
+				checked += 1
+				if w.entries[i].seed_index != i:
+					moved += 1
+	assert_gt(checked, 30, "non-vacuity: level 1's entries are checked")
+	assert_eq(moved, 0, "every Normal entry's seed_index is its list position")
+
+
+func test_the_variant_fixture_drops_exactly_the_masked_nodes_per_difficulty() -> void:
+	var want := {
+		EnemyDifficulty.Level.EASY: {"names": ["Own", "Gunner"], "cues": 1, "events": 0},
+		EnemyDifficulty.Level.NORMAL: {"names": ["Own", "Gunner"], "cues": 0, "events": 1},
+		EnemyDifficulty.Level.HARD: {"names": ["Own", "Gunner"], "cues": 0, "events": 1},
+		EnemyDifficulty.Level.VERY_HARD: {"names": ["VeryHardExtra", "Own", "Gunner"], "cues": 0, "events": 1},
+	}
+	var layout := _variant()
+	for level: int in want:
+		var issues: Array = []
+		var sections := LayoutCompiler.compile(layout, issues, level)
+		var at := "at difficulty %d" % level
+		assert_eq(issues, [], at)
+		assert_eq(_names(sections), want[level]["names"], at)
+		var entries: Array = sections[0].waves[0].entries
+		assert_eq((entries[entries.size() - 1] as SpawnEntryResource).route.cues.size(), want[level]["cues"], "the gunner's cues " + at)
+		assert_eq((entries[entries.size() - 1] as SpawnEntryResource).route.stops.size(), 1, "stops are never masked " + at)
+		var rows: Array = LayoutCompiler.events(layout, level)[&"main"]
+		assert_eq(rows.size(), want[level]["events"], "events " + at)
+
+
+func test_seed_index_is_the_unfiltered_position_at_every_difficulty() -> void:
+	var layout := _variant()
+	for level in EnemyDifficulty.Level.values():
+		var by_name := {}
+		for e: SpawnEntryResource in LayoutCompiler.compile(layout, [], level)[0].waves[0].entries:
+			by_name[String(e.spawn_name).get_file()] = e.seed_index
+		assert_eq(by_name.get("Own"), 1, "the ship after the masked spawn, at difficulty %d" % level)
+		assert_eq(by_name.get("Gunner"), 2)
+		if level == EnemyDifficulty.Level.VERY_HARD:
+			assert_eq(by_name.get("VeryHardExtra"), 0)
+
+
+## Boundary: a spawn with no enemy was never in the list, so it takes no seed index; a mask of 0 drops at every difficulty.
+func test_seed_index_skips_a_spawn_with_no_enemy_and_an_empty_mask_drops_everywhere() -> void:
+	var parts := _small()
+	var bare := LayoutSpawn.new()
+	bare.name = "Bare"
+	(parts[2] as LayoutWave).add_child(bare)
+	(parts[2] as LayoutWave).move_child(bare, 0)
+	var nowhere := LayoutSpawn.new()
+	nowhere.name = "Nowhere"
+	nowhere.enemy = load(FIXTURE_ENEMY)
+	nowhere.curve = _curve([Vector2(0, -50), Vector2(0, 800)])
+	nowhere.difficulty_mask = 0
+	(parts[2] as LayoutWave).add_child(nowhere)
+	(parts[2] as LayoutWave).move_child(nowhere, 1)
+	for level in EnemyDifficulty.Level.values():
+		var entries: Array = LayoutCompiler.compile(parts[0], [], level)[0].waves[0].entries
+		assert_eq(entries.size(), 1, "difficulty %d" % level)
+		assert_eq(entries[0].seed_index, 1, "after the empty-mask spawn, not counting the one with no enemy")
+
+
+func test_route_from_path_drops_a_masked_cue() -> void:
+	var gunner := _variant().get_node("Main/W1/Gunner") as LayoutSpawn
+	assert_eq(LayoutCompiler.route_from_path(gunner).cues.size(), 0, "no argument is Normal")
+	assert_eq(LayoutCompiler.route_from_path(gunner, Vector2.ZERO, EnemyDifficulty.Level.NORMAL).cues.size(), 0)
+	var easy := LayoutCompiler.route_from_path(gunner, Vector2.ZERO, EnemyDifficulty.Level.EASY)
+	assert_eq(easy.cues.size(), 1, "the Easy-only cue")
+	assert_eq(easy.cues[0].action, &"aimed_burst")
+
+
+func test_a_launch_paths_cues_are_masked_by_the_compiled_difficulty() -> void:
+	var parts := _small()
+	var launch := RouteLaunchPath.new()
+	launch.name = "Drones"
+	launch.curve = _curve([Vector2(0, 0), Vector2(0, 400)])
+	(parts[3] as LayoutSpawn).add_child(launch)
+	var cue := RouteCueMarker.new()
+	cue.time = 0.5
+	cue.action = &"wait"
+	cue.difficulty_mask = EnemyDifficulty.bit(EnemyDifficulty.Level.HARD)
+	launch.add_child(cue)
+	for level in EnemyDifficulty.Level.values():
+		var e: SpawnEntryResource = LayoutCompiler.compile(parts[0], [], level)[0].waves[0].entries[0]
+		assert_eq(e.launch_routes[&"Drones"].cues.size(), 1 if level == EnemyDifficulty.Level.HARD else 0, "difficulty %d" % level)

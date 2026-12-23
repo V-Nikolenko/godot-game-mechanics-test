@@ -27,6 +27,10 @@ const COLUMN_ACTIVE_SECONDS := 4.0
 @export var wave_manager: WaveManager
 @export var score_tracker: ScoreTracker
 
+## Test seams (Phase 16 t10a). The mission's difficulty (an `EnemyDifficulty.Level`), -1 = the game's; and the layout it plays.
+var difficulty_override: int = -1
+var layout_path: String = LAYOUT_PATH
+
 # Section-relative timers (StringName → Array[Dictionary] of pending events).
 # Each event: { "time": float, "callable": Callable }.
 var _section_schedules: Dictionary = {}
@@ -45,12 +49,16 @@ func _ready() -> void:
 		(preload("res://assault/scenes/gui/hud.tscn") as PackedScene).instantiate())
 
 	# ── Sections and their event schedules, from one instance of the layout ──
-	var layout := _layout()
-	for section: LevelSection in _sections_from(layout):
+	# The difficulty is read once, here: the whole mission plays at it, whatever Settings says later.
+	var difficulty := _mission_difficulty()
+	if wave_manager:
+		wave_manager.difficulty = difficulty
+	var layout := _layout(layout_path)
+	for section: LevelSection in _sections_from(layout, difficulty):
 		director.add_section(section)
 	# Wave manager handles enemy spawns from wave lists; everything else (bonus drones, skill challenges, laser columns, the
 	# opening wall) is scheduled here, section-relative, so it stays decoupled.
-	_section_schedules = _schedules_from(layout)
+	_section_schedules = _schedules_from(layout, difficulty)
 	if layout != null:
 		layout.free()
 
@@ -63,15 +71,20 @@ func _ready() -> void:
 
 
 ## A fresh, off-tree instance of the drawn level (the caller frees it); null if the scene is missing or not an `AssaultLayout`.
-static func _layout() -> AssaultLayout:
-	var packed := load(LAYOUT_PATH) as PackedScene
+static func _layout(path: String = LAYOUT_PATH) -> AssaultLayout:
+	var packed := load(path) as PackedScene
 	if packed == null:
-		push_error("[Level1Director] cannot load %s" % LAYOUT_PATH)
+		push_error("[Level1Director] cannot load %s" % path)
 		return null
 	var layout := packed.instantiate() as AssaultLayout
 	if layout == null:
-		push_error("[Level1Director] %s is not an AssaultLayout" % LAYOUT_PATH)
+		push_error("[Level1Director] %s is not an AssaultLayout" % path)
 	return layout
+
+
+## The difficulty this mission plays at: the override, else the game's.
+func _mission_difficulty() -> int:
+	return difficulty_override if difficulty_override >= 0 else EnemyDifficulty.current()
 
 
 ## Level 1's laser-column schedule as data: `{ section_name: [ { "time": float, "columns": Array[int] }, … ] }` — section-relative
@@ -94,10 +107,11 @@ static func laser_column_schedule() -> Dictionary:
 	return out
 
 
-## The section sequence, in order, compiled from the layout. Safe on a bare instance that never entered the tree.
+## The section sequence, in order, compiled from the layout at the mission's difficulty. Safe on a bare instance that never
+## entered the tree.
 func _build_sections() -> Array[LevelSection]:
-	var layout := _layout()
-	var out := _sections_from(layout)
+	var layout := _layout(layout_path)
+	var out := _sections_from(layout, _mission_difficulty())
 	if layout != null:
 		layout.free()
 	return out
@@ -105,8 +119,8 @@ func _build_sections() -> Array[LevelSection]:
 
 ## The per-section event lists `_physics_process` drains. Pure (touches no tree), so a director built off-tree can be asked for it.
 func _build_schedules() -> Dictionary:
-	var layout := _layout()
-	var out := _schedules_from(layout)
+	var layout := _layout(layout_path)
+	var out := _schedules_from(layout, _mission_difficulty())
 	if layout != null:
 		layout.free()
 	return out
@@ -115,9 +129,9 @@ func _build_schedules() -> Dictionary:
 ## `LayoutCompiler.compile()` of `layout`, with resources no other call shares: the compiler builds every section, wave, entry and
 ## route new, but hands back the layout's own `formation` sub-resource (one object for every instance of the cached scene), and a
 ## caller may write to what it gets (`test_level_1_sequence.gd` zeroes each stagger), so each formation is duplicated here.
-func _sections_from(layout: AssaultLayout) -> Array[LevelSection]:
+func _sections_from(layout: AssaultLayout, difficulty: int) -> Array[LevelSection]:
 	var issues: Array = []
-	var out := LayoutCompiler.compile(layout, issues)
+	var out := LayoutCompiler.compile(layout, issues, difficulty)
 	for issue: Dictionary in issues:
 		push_error("[Level1Director] %s: %s" % [issue["node_path"], issue["message"]])
 	for section in out:
@@ -130,11 +144,11 @@ func _sections_from(layout: AssaultLayout) -> Array[LevelSection]:
 
 ## One callable per `LayoutEvent` of `layout`, by kind, in time order per section; a section is listed only when it has an event.
 ## A 0.0 s event (the opening wall) fires on the section's first physics tick, the tick the `WaveManager` triggers its 0.0 s wave.
-func _schedules_from(layout: AssaultLayout) -> Dictionary:
+func _schedules_from(layout: AssaultLayout, difficulty: int) -> Dictionary:
 	var out: Dictionary = {}
 	if layout == null:
 		return out
-	var events := LayoutCompiler.events(layout)
+	var events := LayoutCompiler.events(layout, difficulty)
 	for section_name: StringName in events:
 		var rows: Array = []
 		for ev: Dictionary in events[section_name]:

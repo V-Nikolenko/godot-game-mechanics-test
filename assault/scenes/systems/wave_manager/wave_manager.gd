@@ -24,6 +24,11 @@ signal enemy_spawned(enemy: Node, wave_index: int)
 ## level spawns the same machines on every run. A node that spawns brained members itself forwards `member_seed()`.
 @export var level_seed: int = 0x5EED15
 
+## The mission's difficulty (Phase 16 t10a, an `EnemyDifficulty.Level`), set once by the level's director: every spawned node
+## with a `difficulty_override` gets it before `add_child()`, so a setting changed mid-mission never reaches this mission. A route
+## ship ignores it (always Normal). -1 = stamp nothing: each enemy reads the game's difficulty.
+var difficulty: int = -1
+
 ## Tracks the wave currently being processed in _trigger_wave so spawn
 ## callbacks can stamp the wave index on each enemy.
 var _current_wave_index: int = -1
@@ -165,6 +170,8 @@ func _entry_to_dict(entry: SpawnEntryResource) -> Dictionary:
 		"delay": entry.spawn_delay,
 		"squad_id": String(entry.squad_id),
 	}
+	if entry.seed_index >= 0:
+		d["seed_index"] = entry.seed_index
 	if entry.formation:
 		d["formation"] = entry.formation
 	if entry.is_route_entry():
@@ -201,12 +208,14 @@ func _trigger_wave(wave: Dictionary, index: int) -> void:
 		# spawn callable (delayed by .delay()) knows which wave/squad it belongs
 		# to even after _current_wave_index advances to a later wave.
 		var slot := 0
+		# The seed's entry number ignores difficulty masking (`SpawnEntryResource.seed_index`).
+		var seed_entry: int = spawn.get("seed_index", spawn_index)
 		for slot_entry in _expand_formation(spawn):
 			# A route entry fans out again into its train members and mirrored copies; every copy is its own seed slot.
 			for entry in _expand_copies(slot_entry):
 				entry["wave_index"] = index
 				entry["squad_key"] = squad_key
-				entry["rng_seed"] = spawn_seed(level_seed, maxi(_section_index, 0), index, spawn_index, slot)
+				entry["rng_seed"] = spawn_seed(level_seed, maxi(_section_index, 0), index, seed_entry, slot)
 				if int(entry.get("seed_override", 0)) != 0:
 					entry["rng_seed"] = member_seed(int(entry["seed_override"]), slot)
 				slot += 1
@@ -392,6 +401,10 @@ func _spawn_ship(spawn: Dictionary) -> Node:
 	# The level seed, before on_spawned (an explicit prop wins) and before add_child (a brain reads it in _ready()).
 	if int(spawn.get("rng_seed", 0)) != 0:
 		stamp_seed(entity, int(spawn["rng_seed"]))
+
+	# The mission's difficulty, before add_child (the seam reads it in _enter_tree()) and before on_spawned (a prop wins).
+	if difficulty >= 0 and "difficulty_override" in entity:
+		entity.set(&"difficulty_override", difficulty)
 
 	# Apply initial props BEFORE add_child so values are readable during _ready().
 	if spawn.has("on_spawned"):

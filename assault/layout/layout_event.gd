@@ -33,6 +33,12 @@ const DEFAULT_ACTIVE := 4.0
 @export var challenge: SkillChallengeResource
 ## LASER_WALL: the wall scene (null = `DEFAULT_WALL_PATH`).
 @export var scene: PackedScene
+## The difficulties this event exists at (Phase 16 t10a; bit = `1 << EnemyDifficulty.Level`, default all four): the compiler drops it
+## from a level compiled at a difficulty whose bit is off.
+@export_flags("Easy", "Normal", "Hard", "Very Hard") var difficulty_mask: int = EnemyDifficulty.MASK_ALL:
+	set(value):
+		difficulty_mask = value
+		_changed()
 
 
 ## The scene a LASER_WALL places: `scene`, or the default wall.

@@ -5816,3 +5816,15 @@ can never spawn on Easy; a later phase that wants them there changes `DIRECTOR[&
   Normal test keeps its name and assertions, `after_each` restores Normal, and one Very Hard test was added.
 - Gate time: GUT 199.87 s before, 200.10 s after; the new file runs in 0.40 s and the Very Hard row in 0.33 s (allotment 1.8 s).
   Nothing here was play-tested.
+
+**Phase 16 t10a (layout difficulty masks, seeds, mission level) - as built.** No deviation from plan §2.12. Notes later tasks depend on:
+- **t12:** `seed_index` is the position in the *unmasked* wave. It keeps seeds still when a spawn is masked out, but adding a new
+  masked spawn before others does move their Normal seeds: add it as the wave's last child (plan §2.15).
+- **t10b:** `LayoutLint` still compiles at Normal (`compile_spawn()` returns null, with no issue, for a spawn masked off the level).
+- **t11:** `LayoutTimelineModel` and the editor drawings pass no difficulty yet, so they show Normal.
+- One addition: `Level1Director.layout_path` (a second test seam beside `difficulty_override`), so a test plays a fixture layout.
+- Not forwarded (not in the plan, none in level 1): a wave-spawned `LaserFence`'s posts and a `TwinLaserPairSpawn`'s drones read the
+  live setting, not the mission's.
+- Gate time: in a full run the new rows cost about 1.0 s (compiler 0.35, `test_difficulty_layouts.gd` 0.18, the Easy determinism
+  row 0.45; allotment 1.0 s), GUT 201.2 s. Nothing here was play-tested.
+

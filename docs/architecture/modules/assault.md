@@ -121,7 +121,7 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   the visible edge regardless of how far the player has panned (`world_anchored_x` drops the x
   pan). Before `add_child()` (and before any `on_spawned` props) it stamps the spawn's seed:
   `WaveManager.spawn_seed(level_seed, section, wave, entry, slot)` (`hash(...) & 0x7FFFFFFF`, never
-  0; `level_seed` export, default `0x5EED15`) on a `Brain` child that has an `rng_seed` and on the
+  0; `level_seed` export, default `0x5EED15`; `entry` is `SpawnEntryResource.seed_index` when ≥ 0, see *Difficulty variants*) on a `Brain` child that has an `rng_seed` and on the
   node itself if it has one (`stamp_seed()`); a node that spawns brained members forwards
   `WaveManager.member_seed(its seed, member index)` (`TurretGroup.rng_seed` does since t5; 0 =
   writes nothing, the Open Space / hub behaviour). Emits `enemy_spawned(enemy, wave_index)` for `ScoreTracker`, and — when the
@@ -426,6 +426,29 @@ AssaultLayout (Node2D)            level_name, level_seed, budget: LayoutBudget (
 - `@tool` was added to `FormationResource` and its six subclasses and to `EnemyRoute`, `RouteStop`, `RouteCue`, `RouteTimeline`,
   `RouteSample` (the editor calls their methods). Gate `tests/integration/test_layout_compiler.gd` (fixture
   `tests/helpers/fixture_layout.tscn`).
+
+### Difficulty variants of a layout and the mission difficulty (Phase 16 t10a)
+
+Route ships always fly Normal numbers, so Assault difficulty is what a layout **contains**. A mission reads the difficulty once, at load.
+
+- **`difficulty_mask`** (`@export_flags("Easy", "Normal", "Hard", "Very Hard")`, default 15 = all four; bit = `1 << EnemyDifficulty.Level`)
+  is on `LayoutSpawn`, `RouteCueMarker` and `LayoutEvent`. `LayoutCompiler.compile(layout, issues, difficulty)`,
+  `events(layout, difficulty)`, `compile_spawn(…, difficulty)` and `route_from_path(path, relative_to, difficulty)` leave out a node
+  whose mask lacks the level (`in_mask()`); every difficulty argument defaults to NORMAL, and launch paths' cues follow the compile.
+  Sections, waves and stops are never masked. Boss bay routes (`ReinforcementBay`) compile at Normal: no mask there.
+- **Seeds stay put.** `compile()` writes `SpawnEntryResource.seed_index`, the spawn's position in its wave **as if nothing were
+  masked** (a spawn with no enemy takes none); `WaveManager` seeds from it instead of the list position. So a spawn dropped at one
+  difficulty moves no other seed. **Adding** a masked spawn does move the Normal seeds of the spawns after it: put a new
+  difficulty-only spawn **last** in an existing wave.
+- **The mission's level.** `Level1Director` resolves `difficulty_override` (test seam, -1) or `EnemyDifficulty.current()` once in
+  `_ready()`, compiles sections and events with it and sets `WaveManager.difficulty`. `WaveManager` (-1 = stamp nothing) writes
+  `difficulty_override` on every spawned node that has it, before `add_child()` and before `on_spawned`; `TurretGroup` forwards it to
+  its members. A route ship ignores it. Not covered: children an OWN spawn creates by another path (a laser fence's posts, a
+  `TwinLaserPairSpawn`'s drones) read the live setting; level 1 has none. `Level1Director.layout_path` is the second test seam
+  (which layout it plays).
+- The editor drawing, the timeline dock and `LayoutLint` still see the Normal level (t10b / t11).
+- Gates: the mask rows of `test_layout_compiler.gd`, `tests/integration/test_difficulty_layouts.gd` (seeds, stamp, turret group,
+  director) and the Easy rows of `test_assault_determinism.gd`, on `tests/fixtures/layout/difficulty_variant_layout.tscn`.
 
 ### Layout lint — `LayoutLint`, `LintIssue`, `LayoutBudget` (Phase 15 t8)
 
@@ -898,8 +921,8 @@ calls `wave_manager.load_section()`, and advances on the section's `EndCondition
 `level_complete`.
 
 **`level_1_director.gd`** is the level-specific orchestrator, and since Phase 15 t20b it plays the **drawn layout**
-`level_1_layout.tscn` (below). In `_ready()` it instantiates the layout once, adds every section `LayoutCompiler.compile()` makes of it,
-builds the per-section event schedule from `LayoutCompiler.events()`, boots `ScoreTracker` and spawns the HUD. `_build_sections()`,
+`level_1_layout.tscn` (below). In `_ready()` it reads the mission difficulty (Phase 16 t10a, *Difficulty variants*), instantiates the layout once, adds every section
+`LayoutCompiler.compile()` makes of it at that difficulty, builds the per-section event schedule from `LayoutCompiler.events()`, boots `ScoreTracker` and spawns the HUD. `_build_sections()`,
 `_build_schedules()` and the static `laser_column_schedule()` are the off-tree entry points tests call (each instantiates and frees its own
 layout; `load()` is lazy, so preloading the script loads no enemy scene). `_build_sections()` hands every caller resources no other call
 shares: the compiler passes the layout's own `formation` sub-resource through, so the director duplicates it (a caller may write to what

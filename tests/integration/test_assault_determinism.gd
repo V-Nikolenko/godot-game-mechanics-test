@@ -20,6 +20,8 @@ extends GutTest
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
 const REPLAY: GDScript = preload("res://tests/helpers/level1_slice_replay.gd")
 const BOUNDARY_LAYOUT := "res://tests/fixtures/layout/determinism_boundary_layout.tscn"
+const VARIANT_LAYOUT := "res://tests/fixtures/layout/difficulty_variant_layout.tscn"
+const VARIANT_SECONDS := 3.0
 
 const TICK := 1.0 / 60.0
 const SLICE_SECONDS := 12.0
@@ -129,7 +131,8 @@ static func _tick_row(container: Node) -> Array:
 
 ## Plays `sections` (resources the caller owns) in a fresh Assault harness. Options: `speedup`, `seconds`, `track` (Callable(t) ->
 ## player position), `shake_at` (seconds at which `CameraShake` is kicked), `kill_rocks` (a fixture bullet kills each big asteroid
-## once it is below view y 250), `compare` (a hash list: the run stops at the first tick that differs and reports it).
+## once it is below view y 250), `compare` (a hash list: the run stops at the first tick that differs and reports it),
+## `difficulty` (the mission difficulty the `WaveManager` stamps; absent = -1, stamps nothing).
 ## Returns `{ "hashes", "rows", "max_live", "section_starts", "spawn_ticks", "fragments", "first_diff", "ticks" }`.
 func _play(sections: Array, opts: Dictionary) -> Dictionary:
 	_scale_clock(int(opts["speedup"]))
@@ -143,6 +146,7 @@ func _play(sections: Array, opts: Dictionary) -> Dictionary:
 	h.root.add_child(container)
 	var wm := WaveManager.new()
 	wm.enemy_container = container
+	wm.difficulty = int(opts.get("difficulty", -1))
 	h.root.add_child(wm)
 	var director := LevelDirector.new()
 	director.wave_manager = wm
@@ -206,6 +210,15 @@ func _run_boundary(speedup: int) -> Dictionary:
 	var sections: Array = LayoutCompiler.compile(layout, issues)
 	layout.free()
 	return await _play(sections, {"speedup": speedup, "seconds": 6.0, "track": _eight, "kill_rocks": true})
+
+
+## The difficulty fixture as a mission at `level` plays it: compiled at that difficulty, stamped by the `WaveManager`.
+func _run_variant(level: int, compare: Array = []) -> Dictionary:
+	var layout := (load(VARIANT_LAYOUT) as PackedScene).instantiate() as AssaultLayout
+	var sections: Array = LayoutCompiler.compile(layout, [], level)
+	layout.free()
+	return await _play(sections, {"speedup": 16, "seconds": VARIANT_SECONDS, "track": _eight, "difficulty": level,
+			"compare": compare})
 
 
 ## The first tick at which two runs differ, with the first differing entity of that tick.
@@ -494,3 +507,22 @@ func test_changing_the_player_track_changes_the_hash() -> void:
 	assert_gt(int(b["first_diff"]), 0, "the runs differ on some tick (the run stopped there)")
 	assert_lt(int(b["ticks"]), (a["hashes"] as Array).size(), "and stopped before the end of the slice")
 	gut.p("player-track boundary: first differing tick %d of %d" % [int(b["first_diff"]), (a["hashes"] as Array).size()])
+
+
+# ── 6. The mission difficulty (Phase 16 t10a) ─────────────────────────────────────────────────────────────────────────
+
+func test_an_easy_mission_is_identical_on_every_run_and_differs_from_a_normal_one() -> void:
+	var easy: Dictionary = await _run_variant(EnemyDifficulty.Level.EASY)
+	var again: Dictionary = await _run_variant(EnemyDifficulty.Level.EASY)
+	var ticks := roundi(VARIANT_SECONDS / TICK)
+	assert_eq((easy["hashes"] as Array).size(), ticks, "the reference run covers the slice")
+	assert_eq((again["hashes"] as Array) == (easy["hashes"] as Array), true,
+			"Easy twice gives equal hashes; first difference: %s" % _first_difference(easy, again, ticks))
+	var rounds := 0
+	for row in easy["rows"]:
+		for part in row:
+			if part[0] == "round":
+				rounds += 1
+	assert_gt(rounds, 0, "enemy rounds are in the hash (non-vacuity)")
+	var normal: Dictionary = await _run_variant(EnemyDifficulty.Level.NORMAL, easy["hashes"])
+	assert_gt(int(normal["first_diff"]), 0, "the Normal mission differs from the Easy one on some tick")
