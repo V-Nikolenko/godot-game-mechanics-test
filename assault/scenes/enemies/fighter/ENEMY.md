@@ -21,7 +21,7 @@
 | HP | 60 (`fighter_config.tres`) |
 | Damage | 20 contact / 8 per Pulse Round (`aimed_damage`; a route burst `bullet_damage`) / 6 per Scatter Round (`forward_damage`) |
 | Speed | `max_speed` 300, `acceleration` 700, `turn_rate` 1.8 rad/s (turn radius ≈ 167 px) |
-| Sprite | `fighter.png` (64×64, drawn nose-up: dark hull, pale-blue edge light, red centre stripe, twin engines) in a single-frame `AnimatedSprite2D` flipped 180° by `_rotate_sprite`, so the nose is down in the root frame; `sprite_forward_angle` PI/2; `StateLight` sits on the cockpit at (0, 12) |
+| Sprite | `fighter.png` (64×64, drawn nose-up: dark hull, pale-blue edge light, red centre stripe, twin engines) in a single-frame `AnimatedSprite2D` flipped 180° by `_rotate_sprite`, so the nose is down in the root frame; `sprite_forward_angle` PI/2; `StateLight` sits on the cockpit at (0, 12); steel-blue edge light on the outline (`scripts/rim-sprite.sh`, Phase 17) so it reads against space |
 | Scene | `fighter.tscn` |
 | Config | `fighter_config.tres` (flat, `@export_group`ed) |
 

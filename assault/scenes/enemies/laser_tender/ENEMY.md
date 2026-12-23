@@ -25,7 +25,7 @@ tender itself is a priority target because killing it ends the supply of walls.
 | Body | one `CircleShape2D` r 40 shared by the body (layer 1 / mask 1), the `HurtBox` (512 / 65) and the `ContactHitBox` (256 / 0) |
 | Cradles | `CradleL` (-24, -15) and `CradleR` (24, -15), `Marker2D`s on the two round bays of the hull art, each with a `DockedDrone` (`Sprite2D`, `laser_tender_cradle_drone.png`, 28 px) shown while that cradle holds a drone and hidden after launch, so the bay reads empty (the bay is baked into the hull) |
 | Light | `StateLight` at (0, 10), between the cradles: CHARGING through the 0.6 s cradle telegraph (LAUNCH), OFF otherwise |
-| Sprite | `Sprite2D` `laser_tender.png` (96 px, a nose-down shield hull with two round empty bays); hit flash animates `Sprite2D:self_modulate` |
+| Sprite | `Sprite2D` `laser_tender.png` (96 px, a nose-down shield hull with two round empty bays); hit flash animates `Sprite2D:self_modulate`; steel-blue edge light on the outline (`scripts/rim-sprite.sh`, Phase 17) so it reads against space |
 | Scene / config | `laser_tender.tscn` / `laser_tender_config.tres` (flat `LaserTenderConfig`) |
 | Hazards | `hazard_avoidance` 0.8, `hazard_margin` 24, `hazard_resistance` 0.3; `wreck_chance` 0.35, `wreck_size` 1 (medium, the Mine Layer's); score 120; `counts_as_escape` true |
 

@@ -20,7 +20,7 @@
 | Damage | 20 contact (`ContactHitBox`); rail round 28 (`rail_damage`) |
 | Speed | `max_speed` 320, `relocate_speed` 260, `break_speed` 320, `exit_speed` 320 |
 | Score | 50 (`SniperConfig.score_value`; it used to be hardcoded in `_ready()`) |
-| Sprite | `sniper.png` (nose-up, so `sprite_forward_angle = -PI / 2`) plus `sniper_barrel.png` on the `Barrel` node (rear end at y -4, tip at the `Muzzle`, y -46, once unfolded) |
+| Sprite | `sniper.png` (nose-up, so `sprite_forward_angle = -PI / 2`) plus `sniper_barrel.png` on the `Barrel` node (rear end at y -4, tip at the `Muzzle`, y -46, once unfolded); steel-blue edge light on the outline (`scripts/rim-sprite.sh`, Phase 17) so it reads against space |
 | Scene / config | `sniper.tscn` / `sniper_config.tres` (flat `SniperConfig`) |
 
 ---

@@ -281,3 +281,15 @@ func test_state_never_recolours_a_hull() -> void:
 	add_child_autofree(tower)
 	assert_eq((tower.get_node("Hull") as Sprite2D).modulate, Color.WHITE, "the tower hull is untinted; its light is the state")
 	assert_eq(tower.modulate, Color.WHITE)
+
+
+func test_the_dish_lens_is_unlit_so_only_the_state_light_shines() -> void:
+	# A baked cyan lens reads as a shield and washes out the StateLight on top of it (Phase 17 §2.7).
+	var img := _image(ENEMY_ART + "hacker_dish.png")
+	var cyan := 0
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a > 0.5 and c.h > 0.44 and c.h < 0.56 and c.s > 0.15:
+				cyan += 1
+	assert_eq(cyan, 0, "no cyan left in the dish")

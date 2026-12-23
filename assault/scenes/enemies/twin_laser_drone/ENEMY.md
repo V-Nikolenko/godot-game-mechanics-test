@@ -23,7 +23,7 @@ warning line, then fly the whole line through where the player was and past it (
 | Speed | `max_speed` 300, `acceleration` 900; ADVANCE `advance_speed` 240 (a boost); BREAK `break_speed` 260; DISENGAGE `exit_speed` 420 |
 | Body | one `CircleShape2D` r 13 shared by the body (layer 1 / mask 1, so it stops on a wreck), the `HurtBox` and the `ContactHitBox` |
 | Lens | `StateLight` at (0, 6), forward of the nose-down hull: CHARGING while the beam warns, ARMED while it burns, OFF otherwise |
-| Sprite | `Sprite2D` `twin_laser_drone.png` (32 px canvas, 22 px hull, nose-down, a *dark* baked lens at (0, 10)); the `StateLight` sits on the lens and lights it red while the beam is up; hit flash animates `Sprite2D:self_modulate`. State never recolours the hull |
+| Sprite | `Sprite2D` `twin_laser_drone.png` (32 px canvas, 22 px hull, nose-down, a *dark* baked lens at (0, 10)); the `StateLight` sits on the lens and lights it red while the beam is up; hit flash animates `Sprite2D:self_modulate`. State never recolours the hull. A steel-blue edge light on the outline (`scripts/rim-sprite.sh --keep` around the lens, which stays dark; the cradle art the same) reads it against space |
 | Scene / config | `twin_laser_drone.tscn` / `twin_laser_drone_config.tres` (flat `TwinLaserDroneConfig`) |
 | Hazards | `hazard_avoidance` 0.6, `hazard_margin` 16, `hazard_resistance` 0.1 (they are the well-bait); `wreck_chance` 0; score 30; `counts_as_escape` true |
 | Rig (group "Rig") | `rig_length` L 420, `length_tolerance` 16, `strain_seconds` 0.15, `standoff` 260, `overshoot` 200, `slot_tolerance` 24, `form_timeout` 3.0, `break_seconds` 1.2, `attack_period_min..max` 4.0..6.0 (Open Space) |

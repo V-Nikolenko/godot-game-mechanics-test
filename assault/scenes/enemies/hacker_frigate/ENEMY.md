@@ -26,7 +26,7 @@ claimed rockets fizzle), lure a claimed rocket into another enemy, or chase it d
 | Dish | `Dish` (`Node2D` at (0, -8)) with an `Antenna` `Sprite2D` (`hacker_dish.png`, 32 x 32): folded at scale 0.6, it unfolds to 1.0 through TELEGRAPH and stays open in PULSE; the `StateLight` is its child |
 | Light | `Dish/StateLight`: CHARGING (yellow) in TELEGRAPH, COMMIT (white) in PULSE, OFF otherwise |
 | Darts | `DartPool` (`BulletPool`, `pool_size` 4, no `persist_after_owner_death`) of `HijackPulse` (`assault/scenes/projectiles/hijack_pulse/`) |
-| Hull | `Hull` `Sprite2D` (`hacker_frigate.png`, 96 x 96, nose-down, narrow: about 36 px wide); the Disruptor adds an `Accent` fin sprite at (14, -6) turned 90 degrees; the hit flash animates `Hull:self_modulate` |
+| Hull | `Hull` `Sprite2D` (`hacker_frigate.png`, 96 x 96, nose-down, narrow: about 36 px wide); the Disruptor adds an `Accent` fin sprite at (14, -6) turned 90 degrees; the hit flash animates `Hull:self_modulate`. Hull and fin carry a steel-blue edge light (`scripts/rim-sprite.sh`, Phase 17); the dish lens is unlit slate, so only the `StateLight` on it shines (no baked cyan, which reads as a shield) |
 | Scene / config | `hacker_frigate.tscn` / `hacker_frigate_config.tres` (flat `HackerFrigateConfig`) |
 | Hazards | `hazard_avoidance` 0.7, `hazard_margin` 80, `hazard_resistance` 0.4 (the corvette's); `wreck_chance` 0.4, `wreck_size` 1; score 90 |
 

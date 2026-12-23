@@ -18,7 +18,7 @@ deviation: `docs/plans/cmulwkar600c1qj2xnqykqsvo/3-plan.md`. Convergence fire fo
 | Damage | 20 contact (`collision_damage`, applied from config) / 4 per round (`round_damage`) |
 | Speed | 260 px/s cruise; 140 px/s strafe while firing; 520 px/s on the Assault exit |
 | Rounds | Gatling Stream (`EnemyRounds.GATLING_STREAM`): a thin red streak, 1400 px range. 240 px/s |
-| Sprite | `interceptor.png`, 64x64 top-down, drawn nose-down (`sprite_forward_angle` = PI/2, the default); a `Sprite2D`, so no 180° flip. Wide wing pods and a three-barrel rotary cannon at the nose; `StateLight` at (0, 14) on the hull |
+| Sprite | `interceptor.png`, 64x64 top-down, drawn nose-down (`sprite_forward_angle` = PI/2, the default); a `Sprite2D`, so no 180° flip. Wide wing pods and a three-barrel rotary cannon at the nose; `StateLight` at (0, 14) on the hull; steel-blue edge light on the outline (`scripts/rim-sprite.sh`, Phase 17) so it reads against space |
 | Scene | `gatling_interceptor.tscn` |
 | Config | `gatling_interceptor_config.tres` |
 
