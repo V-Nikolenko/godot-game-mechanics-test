@@ -5728,3 +5728,11 @@ write) — Phase 20; per-difficulty `LayoutBudget`s, masking whole waves, masks 
 forwarding the mission level to children OWN enemies launch later without routes (none in level 1); the Phase 4 boosting-player
 mine-wall question (unchanged); adaptive difficulty and per-axis settings. Owner choices 1-8 in the plan's summary were taken at their
 defaults pending approval.
+
+**Phase 16 t1 (difficulty value and suite guard) - as built.** No deviation from the plan. `-gpo` run of the gate's GUT command with and
+without `res://.gutconfig.json`: the only effective option that differs is `pre_run_script` (empty -> `res://tests/hooks/pre_run_difficulty.gd`),
+so the documented command-line fallback is not used. The hook (`tests/hooks/pre_run_difficulty.gd`, `GutHookScript`) calls
+`EnemyDifficulty.set_override(NORMAL)`; `tests/integration/test_difficulty_suite_guard.gd` fails if it stops running. Tests that need the
+store to answer a chosen level swap in `tests/helpers/fake_difficulty_store.gd` (never the real `SettingsState`, whose setter writes
+`user://settings.cfg`). `EnemyDifficulty` so far holds the enum, `NAMES`, `MASK_ALL`, `OVERRIDE_META`, the override trio, `current()`,
+`level_of()`, `bit()` and `FACTORS`; t3 adds the applier, t9 `DIRECTOR` / `COMMS`.

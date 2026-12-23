@@ -20,6 +20,10 @@ const KEY_OPEN_SPACE_SCHEME := "open_space_scheme"
 const SECTION_CAMERA := "camera"
 const KEY_CAMERA_MOTION := "camera_motion"
 
+## Enemy difficulty (Phase 16). Behaviour only, never hit points; read through EnemyDifficulty.
+const SECTION_GAMEPLAY := "gameplay"
+const KEY_DIFFICULTY := "difficulty"
+
 const SCHEMES: Array[StringName] = [&"mouse", &"keys"]
 const DEFAULT_SCHEME: StringName = &"mouse"
 
@@ -27,11 +31,17 @@ const DEFAULT_SCHEME: StringName = &"mouse"
 const CAMERA_MOTION_VALUES: Array[StringName] = [&"full", &"reduced", &"off"]
 const DEFAULT_CAMERA_MOTION: StringName = &"full"
 
+## Index = EnemyDifficulty.Level.
+const DIFFICULTY_VALUES: Array[StringName] = [&"easy", &"normal", &"hard", &"very_hard"]
+const DEFAULT_DIFFICULTY: StringName = &"normal"
+
 signal open_space_scheme_changed(scheme: StringName)
 signal camera_motion_changed(value: StringName)
+signal difficulty_changed(value: StringName)
 
 var _open_space_scheme: StringName = DEFAULT_SCHEME
 var _camera_motion: StringName = DEFAULT_CAMERA_MOTION
+var _difficulty: StringName = DEFAULT_DIFFICULTY
 
 func _ready() -> void:
 	_load()
@@ -66,10 +76,26 @@ func set_camera_motion(value: StringName) -> void:
 	_save()
 	camera_motion_changed.emit(_camera_motion)
 
+func get_difficulty() -> StringName:
+	return _difficulty
+
+## Validates against DIFFICULTY_VALUES, saves, and emits, only on an actual change. A live
+## enemy keeps the difficulty it spawned with; the next spawns read the new one.
+func set_difficulty(value: StringName) -> void:
+	if value not in DIFFICULTY_VALUES:
+		push_warning("SettingsState: unknown difficulty '%s'" % value)
+		return
+	if value == _difficulty:
+		return
+	_difficulty = value
+	_save()
+	difficulty_changed.emit(_difficulty)
+
 func _save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value(SECTION, KEY_OPEN_SPACE_SCHEME, String(_open_space_scheme))
 	cfg.set_value(SECTION_CAMERA, KEY_CAMERA_MOTION, String(_camera_motion))
+	cfg.set_value(SECTION_GAMEPLAY, KEY_DIFFICULTY, String(_difficulty))
 	var err := cfg.save(SAVE_PATH)
 	if err != OK:
 		push_error("SettingsState: failed to save (%s)" % error_string(err))
@@ -79,6 +105,7 @@ func _load() -> void:
 	if cfg.load(SAVE_PATH) != OK:
 		_open_space_scheme = DEFAULT_SCHEME
 		_camera_motion = DEFAULT_CAMERA_MOTION
+		_difficulty = DEFAULT_DIFFICULTY
 		return
 
 	var raw_scheme: String = cfg.get_value(SECTION, KEY_OPEN_SPACE_SCHEME, String(DEFAULT_SCHEME))
@@ -96,3 +123,11 @@ func _load() -> void:
 	else:
 		push_warning("SettingsState: unknown camera_motion '%s' on disk, using default" % raw_motion)
 		_camera_motion = DEFAULT_CAMERA_MOTION
+
+	var raw_difficulty: String = cfg.get_value(SECTION_GAMEPLAY, KEY_DIFFICULTY, String(DEFAULT_DIFFICULTY))
+	var difficulty := StringName(raw_difficulty)
+	if difficulty in DIFFICULTY_VALUES:
+		_difficulty = difficulty
+	else:
+		push_warning("SettingsState: unknown difficulty '%s' on disk, using default" % raw_difficulty)
+		_difficulty = DEFAULT_DIFFICULTY
