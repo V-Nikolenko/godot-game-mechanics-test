@@ -9,6 +9,12 @@
 class_name CarrierConfig
 extends ShipConfig
 
+## Phase 16 t7: the dorsal bank's cooldown is written onto its mount after the builder tuned it, so the config carries the difficulty
+## (epic plan cmug256v6005tm52wh0nd6wxl §2.10; t8 adds the Carrier's other levers here).
+const DIFFICULTY_LEVERS := {
+	&"missile_cooldown": &"cooldown",
+}
+
 @export_group("Movement")
 ## Open Space cruise cap (px/s) with both engines.
 @export var max_speed: float = 70.0

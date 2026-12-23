@@ -57,6 +57,10 @@ below know *why* — read the doc section the graph points you to, not the whole
   writes nothing, a `finish_route` child keeps a ship Normal, HP / damage / speeds never move (`test_difficulty_seam.gd`,
   `test_difficulty_identity.gd`; [global.md](docs/architecture/modules/global.md) → *Enemy difficulty*). Before tagging a field,
   grep `tests/` for an inequality that reads it: floor / ceiling it and register it in `tests/helpers/difficulty_inequalities.gd`.
+  **Weapon scenes (t7)** are tuned by their launcher / builder with `apply_to_object(obj, EnemyDifficulty.host_level(host))`, once,
+  on fresh values: enemy rockets (between `acquire()` and `launch()`) and gun `TurretMount`s (in `TurretMountBuilder.build()`, before
+  the pools are sized); never beam / ring mounts. A config value written over a tuned mount field must be tagged itself
+  (`CarrierConfig.missile_cooldown`). Gate `test_difficulty_weapons.gd`.
 - **The mouse is read in exactly one line project-wide** — `player_ship.gd::_handle_rotation`'s
   `get_global_mouse_position()`. Open-space steering lives in `ShipTurnController`
   (`open_space/scenes/entities/player/ship_turn_controller.gd`), a child of `player_ship.tscn` and

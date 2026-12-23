@@ -14,8 +14,8 @@ extends BaseEnemy
 ## `EnemyRocketScenes.pool_size_for()` by `tests/integration/test_missile_corvette.gd`; a difficulty that shortens the salvo
 ## period grows them (`difficulty_pool_sizes()`, `tests/integration/test_difficulty_specialists_b.gd`).
 ##
-## `fire()` is the one place a rocket is taken from a pool. It sets NO rocket field: arming, speeds and damage are
-## the rocket's own (§2.6). This script answers the two duck-typed launcher questions the rocket asks:
+## `fire()` is the one place a rocket is taken from a pool. It writes NO rocket field of its own: arming, speeds and damage are
+## the rocket's own (§2.6); it only applies the corvette's difficulty to the fresh rocket (`EnemyRocket.DIFFICULTY_LEVERS`). This script answers the two duck-typed launcher questions the rocket asks:
 ## `launch_velocity()` (inherited along the launch direction) and `rocket_clear_radius()` (the hull radius, so the
 ## rocket arms only once it is clear of the hull and the corvette never hits itself).
 ##
@@ -100,7 +100,8 @@ func _apply_config(cfg: MissileCorvetteConfig) -> void:
 
 
 ## Takes a rocket of `kind` from its pool at the next tube's position and launches it at `aim_point`. Alternates
-## tubes. Returns the rocket, or null when the pool is exhausted (counted in `rockets_refused`). Sets no rocket field.
+## tubes. Returns the rocket, or null when the pool is exhausted (counted in `rockets_refused`). The only rocket fields it changes are
+## the difficulty's (Phase 16 t7), once, on the values `acquire()` just reset.
 func fire(kind: EnemyRocket.Kind, aim_point: Vector2) -> EnemyRocket:
 	var tube := _tubes[_next_tube]
 	_next_tube = (_next_tube + 1) % _tubes.size()
@@ -108,6 +109,7 @@ func fire(kind: EnemyRocket.Kind, aim_point: Vector2) -> EnemyRocket:
 	if rocket == null:
 		rockets_refused += 1
 		return null
+	EnemyDifficulty.apply_to_object(rocket, difficulty_level())
 	rocket.launch((aim_point - tube.global_position).normalized(), aim_point, self)
 	return rocket
 

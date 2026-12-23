@@ -156,5 +156,17 @@ Actions draw no RNG, aim when they fire and release rounds only with the hull in
 
 The four rocket pools grow with the shorter period (`MissileCorvette.difficulty_pool_sizes()`, the root's
 `_on_difficulty_applied()`): 3 / 6 / 3 / 4 at Easy and Normal, 6 / 6 / 6 / 6 at Hard and Very Hard. Salvo counts and `salvo_gap`
-never move. The rockets' own guidance is the rocket scenes' (not this map). The Assault deferral bound (`attack_window()` ≤ 1.14 s)
+never move. The Assault deferral bound (`attack_window()` ≤ 1.14 s)
 is registered Normal-only (`corvette_assault_deferral`). Gate `test_difficulty_specialists_b.gd`.
+
+**The rockets (t7).** `fire()` applies the corvette's difficulty to each rocket between `acquire()` and `launch()`
+(`EnemyRocket.DIFFICULTY_LEVERS`; the turret batteries' rockets do the same with their host's level):
+
+| Rocket field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| PURSUIT `turn_rate` (rad/s, ceiling 1.76) | 1.2 | 1.6 | 1.76 | 1.76 |
+| CLUSTER / WARHEAD `turn_rate` | 0.525 / 0.45 | 0.7 / 0.6 | 0.805 / 0.69 | 0.84 / 0.72 |
+| `lead_max` (s, ceiling 1.0) | 0.48 | 0.8 | 0.96 | 0.96 |
+
+The steering window (`guidance_seconds`), the warhead's `warning_time`, speeds, damage and blast never move. Registry rules
+`pursuit_turn_radius` and `rocket_launcher_speed`; gate `test_difficulty_weapons.gd`.

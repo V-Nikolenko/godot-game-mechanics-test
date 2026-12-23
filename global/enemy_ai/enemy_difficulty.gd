@@ -75,6 +75,14 @@ static func current() -> int:
 	return level_of(store.call(&"get_difficulty"))
 
 
+## The level of the ship carrying a weapon (Phase 16 t7), found by duck typing (`difficulty_level()`, every `BaseEnemy`; a route ship
+## answers NORMAL). NORMAL for no host or a host that does not answer (a test rig).
+static func host_level(host: Object) -> int:
+	if host == null or not is_instance_valid(host) or not host.has_method(&"difficulty_level"):
+		return Level.NORMAL
+	return host.call(&"difficulty_level")
+
+
 static func set_override(level: int) -> void:
 	Engine.set_meta(OVERRIDE_META, level)
 

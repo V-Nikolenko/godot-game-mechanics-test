@@ -5803,3 +5803,16 @@ Nothing here was play-tested.
 argument `difficulty` (default Normal). The first dynamic time is picked in `setup()`, so `difficulty_override` must be set before it.
 **Consequence of the Easy budget 20:** `convoy` (25), `strike_group` (25, and so its carrier reinforcement) and `carrier_escort` (22)
 can never spawn on Easy; a later phase that wants them there changes `DIRECTOR[&"budget"]` or their threat.
+
+**Phase 16 t7 (enemy rockets and turret mounts) - as built.** The maps and read sites are plan §2.9's. Notes later tasks depend on:
+- `EnemyDifficulty.host_level(host)` (new, static) is the duck-typed level of a weapon's carrier (NORMAL with no `difficulty_level()`).
+- **One addition t8 must build on:** `CarrierConfig` already has `DIFFICULTY_LEVERS { missile_cooldown: cooldown }`. The root writes
+  that config value over the dorsal mount after the builder, so "7.0 x 0.8" needs the config tagged. t8 adds its other Carrier fields
+  to the same constant; it must not tag `missile_cooldown` twice.
+- Very Hard Heavy Gunship, measured (t7, before t8's config map): the rear pod's cycle (about 4.9 s) fits its 5.0 s emergency period,
+  so it fires every window, 22 rockets in the 60 s chase against 12 at Normal. No self-hit, no own-fire damage; no ceiling changed.
+- Heavy Gunship `attack_window()` at Very Hard is 0.91 s (>= `break_seconds` 0.7), as t8's `heavy_gunship_break_window` expects.
+- The second permitted existing-test edit: `test_heavy_gunship.gd` row 15's body is now `_emergency_chase() -> Dictionary`; the
+  Normal test keeps its name and assertions, `after_each` restores Normal, and one Very Hard test was added.
+- Gate time: GUT 199.87 s before, 200.10 s after; the new file runs in 0.40 s and the Very Hard row in 0.33 s (allotment 1.8 s).
+  Nothing here was play-tested.

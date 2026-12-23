@@ -1326,6 +1326,19 @@ Nothing here was play-tested; every number is judgement.
   `_on_difficulty_applied()` with `static difficulty_pool_sizes(cfg)` (`EnemyRocketScenes.pool_size_for` per kind). Registry rules
   added: `corvette_assault_deferral` (NORMAL), `mine_layer_lead_cycle` (all four), `hacker_assault_one_pulse` (NORMAL). Gate
   `tests/integration/test_difficulty_specialists_b.gd`.
+- **Weapon scenes: rockets and turret mounts (Phase 16 t7).** A weapon object is tuned by whoever launches or builds it, with
+  `apply_to_object(obj, EnemyDifficulty.host_level(host))` (`host_level()` is the host's duck-typed `difficulty_level()`, else NORMAL,
+  so a route ship and a test rig stay Normal). **`EnemyRocket`**: `turn_rate` (`guidance`, ceiling 1.76: PURSUIT turns at 1.2 / 1.6 /
+  1.76 / 1.76 rad/s, radius ≥ 250 px) and `lead_max` (`lead`, ceiling 1.0); applied by `MissileCorvette.fire()` and
+  `RocketBatteryMount._launch_one()` between `BulletPool.acquire()` (which `reset()`s the scene's numbers) and `launch()`, so it never
+  compounds; `guidance_seconds` / `warning_time` are never tagged. **`TurretMount`**: `cooldown_seconds` (`cooldown`) and `lead_blend`
+  (`accuracy`: 0.3 / 0.6 / 0.75 / 0.75); `charge_seconds` (`telegraph`) through the suffixed maps of `BurstCannonMount` (which also
+  serves the heavy, spread and rapid pulse scenes), `RocketBatteryMount` (and the missile fan) and `TorpedoTubeMount`.
+  `TurretMountBuilder.build()` applies it after `add_child()` and before `pool_specs()`, so the pools are sized for the tuned period,
+  and before a host writes its own value onto the mount. **Beam, sweep, lance and pulse-ring mounts are skipped.** A host value written
+  over a tuned field must carry the difficulty itself: `CarrierConfig.missile_cooldown` is tagged `cooldown`, so the dorsal bank is
+  7.0 × the factor, scaled once. Registry rules added: `pursuit_turn_radius`, `rocket_launcher_speed` (all four). Gates
+  `tests/integration/test_difficulty_weapons.gd` and the Very Hard self-hit row of `test_heavy_gunship.gd`.
 
 - **The Open Space director and the squad channel (Phase 16 t9).** `EnemyDifficulty.DIRECTOR` / `COMMS` are not map categories but two
   per-level tables, read by `EncounterDirector` ([open_space.md](open_space.md) → *Difficulty*) and `Encounter._init()`. Gates

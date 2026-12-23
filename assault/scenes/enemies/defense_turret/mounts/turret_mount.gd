@@ -32,6 +32,14 @@ enum Variant { BURST_CANNON, SWEEP_BEAM, ROCKET_BATTERY, PULSE_RING, LANCE, BEAM
 ## Append-only.
 enum Phase { SCAN, TRACK, TELEGRAPH, FIRE, COOLDOWN, UNPOWERED }
 
+## Phase 16 t7 (epic plan cmug256v6005tm52wh0nd6wxl §2.9): what the host's difficulty tunes, applied once by
+## `TurretMountBuilder.build()` before the pools are sized. A subclass adds a suffixed map for its telegraph. The beam and ring mounts
+## inherit this one but are never tuned (the builder skips them: their fairness rules read scene values).
+const DIFFICULTY_LEVERS := {
+	&"cooldown_seconds": &"cooldown",
+	&"lead_blend": &"accuracy",
+}
+
 ## Floating-point slack for clock comparisons (24 ticks of 1/60 s must reach 0.4 s).
 const CLOCK_EPS := 1e-6
 ## The droop tint of a powered-down mount's code-drawn head (placeholder until the art task).

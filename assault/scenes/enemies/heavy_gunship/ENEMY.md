@@ -100,6 +100,12 @@ Support Ship's repair cannot undo one): **CONTROLLED** at 60 % and above, **OVER
   fire, and an open VENT closes at once.
 - **Never towed** (`accepts_tow()` false). It answers EMP (AI-driven). Its own rockets have never hit it (measured over 60 s of EMERGENCY).
 
+**Difficulty (Phase 16 t7).** All four mounts and the rear pod's rockets follow the difficulty
+([defense turret](../defense_turret/ENEMY.md) → *Difficulty: the gun mounts*; [missile corvette](../missile_corvette/ENEMY.md) →
+*The rockets*). The brain reads the tuned mounts' timings for its gates. The pod's shorter Very Hard cycle (about 4.9 s against the
+5.0 s boost period) lets it fire in every window: the 60 s Open Space chase launches 22 rockets against 12 at Normal, and none hits
+the hull (`test_heavy_gunship.gd::test_at_very_hard_its_sharper_rockets_still_never_hit_it`).
+
 ## Art (t9, §2.10)
 
 All sprites are drawn top-down (nose down, no side faces) in the faction palette: dark navy hull, maroon / red trim, a cool blue edge light. Source:

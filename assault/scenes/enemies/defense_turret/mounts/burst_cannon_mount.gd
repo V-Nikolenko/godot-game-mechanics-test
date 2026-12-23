@@ -12,6 +12,11 @@
 class_name BurstCannonMount
 extends TurretMount
 
+## Phase 16 t7: beside `TurretMount`'s maps (a subclass constant needs its own name). The gap inside a burst never moves.
+const DIFFICULTY_LEVERS_BURST_CANNON := {
+	&"charge_seconds": &"telegraph",
+}
+
 ## The pool's key in `setup()`'s `pools` and the base of its node name.
 const POOL_NAME := &"PulsePool"
 ## Fallback for a round scene that does not author its `ProjectileLifetime.max_time` (the `enemy_bullet.tscn` default).

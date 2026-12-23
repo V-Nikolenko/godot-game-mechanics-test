@@ -105,6 +105,22 @@ and you can out-strafe its partial lead.
 
 ---
 
+## Difficulty: the gun mounts (Phase 16 t7)
+
+`TurretMountBuilder.build()` tunes a gun mount to its host's difficulty before the pools are sized (route ships and non-enemy hosts
+build at Normal). Judgement numbers, not play-tested.
+
+| Mount field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `cooldown_seconds` | × 1.3 | scene | × 0.8 | × 0.75 |
+| `charge_seconds` (floor 0.25 s) | × 1.3 | scene | × 0.85 | × 0.8 |
+| `lead_blend` | 0.3 | 0.6 | 0.75 | 0.75 |
+
+The maps are `TurretMount.DIFFICULTY_LEVERS` plus a suffixed `charge_seconds` map on the burst, rocket battery and torpedo scripts.
+Gaps inside a burst or salvo, turn rate, range and projectile numbers never move; **BEAM_CANNON, SWEEP_BEAM, LANCE and PULSE_RING
+are never tuned** (their fairness rules read the scene values). A rocket battery's rockets also take the host's level. Gate
+`test_difficulty_weapons.gd`.
+
 ## Config exports (`DefenseTurretConfig`)
 
 | Export | Default | Meaning |

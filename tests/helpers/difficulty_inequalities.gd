@@ -23,7 +23,7 @@ extends RefCounted
 
 
 ## Every registered rule (t4 added the first two, t5 the Ram's four and the Sniper's one, t6 the corvette's, the Mine Layer's and
-## the Hacker's; t7 and t8 append theirs).
+## the Hacker's, t7 the two rocket rules; t8 appends its own).
 static func rules() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append({
@@ -96,7 +96,57 @@ static func rules() -> Array[Dictionary]:
 		"check": _check_hacker_assault_one_pulse,
 		"reason": "The earliest second Assault TELEGRAPH is past the budget: first_pulse_delay + pulse_telegraph + pulse_seconds + pulse_period_min > engage_seconds (test_hijack_pulse.gd:339). NORMAL only: an Assault Hacker is a route ship (always Normal), and assault_pulses_per_life caps a brain-driven one at any level.",
 	})
+	out.append({
+		"name": "pursuit_turn_radius",
+		"scene": "res://assault/scenes/enemies/missile_corvette/missile_corvette.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_pursuit_turn_radius,
+		"reason": "A PURSUIT rocket stays dodgeable: cruise_speed / turn_rate >= 250 px (test_enemy_rockets.gd:310). turn_rate is a guidance field, ceilinged at 1.76.",
+	})
+	out.append({
+		"name": "rocket_launcher_speed",
+		"scene": "res://assault/scenes/enemies/missile_corvette/missile_corvette.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_rocket_launcher_speed,
+		"reason": "A corvette never catches or out-accelerates its own rocket: cruise_speed >= 1.1 x max_speed and launch_speed > acceleration x boost_seconds (test_enemy_rockets.gd:307-308). Every field is untagged today: a guard.",
+	})
 	return out
+
+
+## The rocket rules build theirs through `MissileCorvette.fire()`, so it carries the corvette's difficulty; `emit()` hands it back.
+static func _check_pursuit_turn_radius(entity: Object) -> String:
+	var corvette := entity as MissileCorvette
+	if corvette == null:
+		return "the entity is not a MissileCorvette"
+	var rocket := corvette.fire(EnemyRocket.Kind.PURSUIT, corvette.global_position + Vector2(0.0, 400.0))
+	if rocket == null:
+		return "the corvette could not fire a PURSUIT rocket"
+	var cruise := rocket.cruise_speed
+	var turn := rocket.turn_rate
+	rocket.expired.emit()
+	if turn > 0.0 and cruise / turn >= 250.0 - 1e-3:
+		return ""
+	return "PURSUIT turn radius %.0f / %.3f is under 250 px" % [cruise, turn]
+
+
+static func _check_rocket_launcher_speed(entity: Object) -> String:
+	var corvette := entity as MissileCorvette
+	if corvette == null or corvette.config == null:
+		return "the entity is not a configured MissileCorvette"
+	var cfg := corvette.config
+	for kind: EnemyRocket.Kind in [EnemyRocket.Kind.DUMB, EnemyRocket.Kind.PURSUIT, EnemyRocket.Kind.CLUSTER, EnemyRocket.Kind.WARHEAD]:
+		var rocket := corvette.fire(kind, corvette.global_position + Vector2(0.0, 400.0))
+		if rocket == null:
+			return "the corvette could not fire a kind %d rocket" % kind
+		var cruise := rocket.cruise_speed
+		var launch := rocket.launch_speed
+		var boost := rocket.boost_seconds
+		rocket.expired.emit()
+		if cruise < 1.1 * cfg.max_speed:
+			return "kind %d: cruise_speed %.0f is under 1.1 x max_speed %.0f" % [kind, cruise, cfg.max_speed]
+		if launch <= cfg.acceleration * boost:
+			return "kind %d: launch_speed %.0f does not clear acceleration %.0f x boost_seconds %.3f" % [kind, launch, cfg.acceleration, boost]
+	return ""
 
 
 static func _check_corvette_assault_deferral(entity: Object) -> String:

@@ -20,6 +20,11 @@
 class_name RocketBatteryMount
 extends TurretMount
 
+## Phase 16 t7: beside `TurretMount`'s maps (a subclass constant needs its own name).
+const DIFFICULTY_LEVERS_ROCKET_BATTERY := {
+	&"charge_seconds": &"telegraph",
+}
+
 const DUMB_POOL := &"DumbPool"
 const PURSUIT_POOL := &"PursuitPool"
 const GLOW_COLOR := Color(1.0, 0.45, 0.2, 0.85)
@@ -130,6 +135,7 @@ func _launch_one(offset: float = 0.0) -> void:
 	if rocket == null:
 		rockets_refused += 1
 		return
+	EnemyDifficulty.apply_to_object(rocket, EnemyDifficulty.host_level(_host))
 	rocket.launch(Vector2.RIGHT.rotated(global_rotation + offset), _aim_point, _host)
 	round_fired.emit(rocket)
 
