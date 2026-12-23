@@ -2037,7 +2037,7 @@ point_count = 3
 
 [sub_resource type="Curve2D" id="Curve2D_fighterhard"]
 _data = {
-"points": PackedVector2Array(0, 0, 0, 0, 1640, 300, 0, 0, 0, 0, 640, 340, 0, 0, 0, 0, -360, 260)
+"points": PackedVector2Array(0, 0, 0, 0, 1640, 300, 150, -30, -150, 30, 640, 340, 0, 0, 0, 0, -360, 260)
 }
 point_count = 3
 

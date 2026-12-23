@@ -464,8 +464,9 @@ Route ships always fly Normal numbers, so Assault difficulty is what a layout **
 | Very Hard (mask 8) | a second ram beside the 15.5 s one | `deep_space/W17_15_5s/RamCorvetteVeryHard` |
 
 The three added spawns are family templates placed with `LayoutTimelineModel.place()` and are the last child of their wave, so no
-Normal seed moves. Rows in `test_difficulty_layouts.gd` compare the content of the four difficulties and pin the wave counts and
-seed positions; no row names a variant, so moving one needs no test edit.
+Normal seed moves. Rows in `test_difficulty_layouts.gd` compare the content of the four difficulties, pin the wave counts and
+seed positions, and check each added spawn against its placed template (points, handles, speed, holds, cue actions). That row
+lists the added spawns in `LEVEL_1_ADDED`, so adding, renaming or re-templating one needs that edit; moving a cue mask does not.
 
 ### Layout lint — `LayoutLint`, `LintIssue`, `LayoutBudget` (Phase 15 t8)
 

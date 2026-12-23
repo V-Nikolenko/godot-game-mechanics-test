@@ -17,6 +17,10 @@ const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
 const DIRECTOR_SCRIPT: GDScript = preload("res://assault/scenes/levels/edelia/1/level_1_director.gd")
 const VARIANT_LAYOUT := "res://tests/fixtures/layout/difficulty_variant_layout.tscn"
 const LEVEL_1 := "res://assault/scenes/levels/edelia/1/level_1_layout.tscn"
+const TEMPLATES := "res://assault/layout/templates/%s.tres"
+## Level 1's difficulty-only spawns -> the route template each is placed from.
+const LEVEL_1_ADDED := {"SwarmDroneHard": "drone_dive_top", "FighterHard": "fighter_side_pass_left",
+		"RamCorvetteVeryHard": "ram_line_charge_top"}
 ## Level 1's sections and their wave counts, recorded before the difficulty variants were authored (t12). A new wave or section
 ## would move the seeds of everything after it.
 const LEVEL_1_WAVES: Array = [["deep_space", 32], ["asteroid_belt", 7], ["station_assault", 1], ["planet_approach", 33],
@@ -24,6 +28,7 @@ const LEVEL_1_WAVES: Array = [["deep_space", 32], ["asteroid_belt", 7], ["statio
 const TURRET_GROUP := "res://assault/scenes/structures/turret_group/presets/assault_pair.tscn"
 const DT := 1.0 / 64.0
 
+var _level_1_cache := {}
 var _wm: WaveManager
 var _container: Node2D
 var _harness: RefCounted
@@ -252,11 +257,13 @@ func test_level_1_at_easy_is_the_compilers_easy_level() -> void:
 
 # ── Level 1's variants (t12) ─────────────────────────────────────────────────────────────────────────────────────────
 
+## Level 1 compiled at `level`, once per difficulty for this file (gate time). Read only.
 func _level_1(level: int) -> Array[LevelSection]:
-	var layout := (load(LEVEL_1) as PackedScene).instantiate() as AssaultLayout
-	var out := LayoutCompiler.compile(layout, [], level)
-	layout.free()
-	return out
+	if not _level_1_cache.has(level):
+		var layout := (load(LEVEL_1) as PackedScene).instantiate() as AssaultLayout
+		_level_1_cache[level] = LayoutCompiler.compile(layout, [], level)
+		layout.free()
+	return _level_1_cache[level]
 
 
 ## Level 1's route ships at `level`: copy name (with its wave) -> the cue actions it flies, formations, trains and mirrors expanded.
@@ -312,6 +319,36 @@ func test_level_1_normal_keeps_its_sections_waves_and_seed_positions() -> void:
 	assert_eq(got, LEVEL_1_WAVES, "no new wave or section")
 	assert_gt(checked, 250, "non-vacuity")
 	assert_eq(moved, [] as Array[String], "a difficulty-only spawn goes last in its wave, so no Normal seed moves")
+
+
+## Plan §2.15: an added spawn is its family template placed by `LayoutTimelineModel.place()` at its entry point: same
+## points, handles (a burst's nose follows the incoming tangent), speed, holds and cue actions.
+func test_level_1_added_spawns_are_their_placed_templates() -> void:
+	var found := {}
+	for section: LevelSection in _level_1(EnemyDifficulty.Level.VERY_HARD):
+		for wave: WaveResource in section.waves:
+			for entry: SpawnEntryResource in wave.entries:
+				var spawn := String(entry.spawn_name).get_file()
+				if not LEVEL_1_ADDED.has(spawn):
+					continue
+				found[spawn] = true
+				var template := load(TEMPLATES % LEVEL_1_ADDED[spawn]) as EnemyRoute
+				var placed := LayoutTimelineModel.place(template, entry.route.curve.get_point_position(0))
+				assert_eq(_route_data(entry.route), _route_data(placed), "%s is %s placed" % [spawn, LEVEL_1_ADDED[spawn]])
+	assert_eq(found.size(), LEVEL_1_ADDED.size(), "non-vacuity: every added spawn is compiled at Very Hard")
+
+
+func _route_data(route: EnemyRoute) -> Dictionary:
+	var points: Array = []
+	for i in route.curve.point_count:
+		points.append([route.curve.get_point_position(i), route.curve.get_point_in(i), route.curve.get_point_out(i)])
+	var holds: Array = []
+	for stop: RouteStop in route.stops:
+		holds.append(stop.hold)
+	var cues: Array = []
+	for cue: RouteCue in route.cues:
+		cues.append([cue.stop, cue.offset, cue.action])
+	return {"points": points, "speed": route.speed, "holds": holds, "cues": cues}
 
 
 func test_level_1_is_lighter_on_easy_and_busier_on_hard_and_very_hard() -> void:
