@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tests/fixtures/difficulty/difficulty_fixture_sub_config.gd" id="1_dfc"]
+
+[resource]
+script = ExtResource("1_dfc")
+max_health = 40
+collision_damage = 7
+threat_cost = 3
+fire_cooldown = 1.0

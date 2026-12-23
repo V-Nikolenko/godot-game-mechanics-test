@@ -5738,3 +5738,25 @@ store to answer a chosen level swap in `tests/helpers/fake_difficulty_store.gd` 
 `level_of()`, `bit()` and `FACTORS`; t3 adds the applier, t9 `DIRECTOR` / `COMMS`.
 
 **Phase 16 t2 (difficulty Settings row) - as built.** No deviation. `settings_panel.tscn` gained `Rows/Row2` (label, value, hint), `_cycle_difficulty()` and a `_refresh()` branch; no signal connected. The one permitted existing-test edit: `tests/integration/test_pause_menu_settings.gd` row-count assertion 2 -> 3. The file's setup also resets / restores the difficulty (additive).
+
+**Phase 16 t3 (the seam, the merge, the applier, the identity sweep) - as built.** Task plan `docs/plans/cmxzvsae600vppk2xiug053oh/3-plan.md`
+(revision 2, `4-review.md` APPROVED in round 2). Additions later tasks depend on, beyond the epic plan's names:
+- `BaseEnemy.privatise_config()` is **public** (review round 1, #3): the shipped capture + `ShipConfig.privatise(self)`, called from
+  `_init()` / `_enter_tree()`. A test (or spawner) that writes config fields on one of the four variant scenes before `add_child()`
+  calls it instead of `ShipConfig.privatise(enemy)`, otherwise the written values become the shipped ones and are scaled off Normal.
+  `test_hijack_pulse.gd:152` / `test_enemy_dual_mode.gd:1509` still use the old call (fine at Normal; t6's Disruptor rows at Hard must not).
+- `EnemyDifficulty.map_issues(script) -> PackedStringArray` (pure, no `push_error`) is the map validator t13 should reuse: one line per
+  defect, a superset of the applier's runtime `push_error`s (it also reports a non-Dictionary map constant, a field tagged twice in one
+  script, a field in both levers and values, a floor / ceiling on a non-lever, and `*_min` / `*_max` (`min_*` / `max_*`) lever pairs with
+  different categories or unordered floors / ceilings). Runtime: each malformed field or bound is skipped with a `push_error`; the rest
+  apply. Also public: `MAP_PREFIXES`, `ACCURACY`, `ACCURACY_EASY_FACTOR`, `ACCURACY_HARD_BONUS`, `GLOBAL_FLOORS`.
+- An out-of-range `difficulty_override` is a `push_error` and resolves NORMAL (the epic plan did not say).
+- `SettingsState.DIFFICULTY_VALUES` (t1, an Array of saved names, named by the epic plan) shares the map prefix. `merged_maps()` skips a
+  non-Dictionary constant, and the forbidden-field sweep covers only scripts that declare at least one Dictionary-valued map constant
+  (`test_settings_state_names_list_is_not_a_map` pins it). **A tunable script must not declare a non-Dictionary `DIFFICULTY_*` const.**
+- The forbidden list is `FORBIDDEN_FIELDS` in `tests/integration/test_difficulty_identity.gd` (the epic's 31 patterns verbatim).
+- The identity sweep reads each `BulletPool` as its distinct (round scene, damage) set and does not walk into it, so the pool growth of
+  t4-t6 never reads as a change.
+- `tests/helpers/difficulty_inequalities.gd::evaluate()` also rejects a malformed rule (no valid check, a lambda, a check bound to an
+  instance, a non-String result, no entity) with a message, so t13 fails on it rather than skipping it.
+Nothing here was play-tested.

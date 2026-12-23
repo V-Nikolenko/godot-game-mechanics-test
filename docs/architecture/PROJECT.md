@@ -117,6 +117,12 @@ Detail and APIs: [global.md](modules/global.md).
   `preload()` in the test suite. Details and the two remaining windows: the `ShipConfig` section of
   [global.md](modules/global.md); pinned by `tests/integration/test_config_instance_isolation.gd`.
   **The object `load()`/`preload()` returns is still shared — never write to it.**
+  **Difficulty is applied to that private copy, once, at the first `_enter_tree()` (Phase 16 t3):** behaviour fields a config
+  tags in `DIFFICULTY_LEVERS` / `DIFFICULTY_VALUES` (+ `_FLOORS` / `_CEILINGS`; a subclass uses a suffixed const) are tuned from
+  the shipped `.tres` by `EnemyDifficulty.apply()`; HP, damage, speed, radii, ranges and the other `FORBIDDEN_FIELDS` of
+  `test_difficulty_identity.gd` are never tagged; Normal writes nothing; a route ship is always Normal. A test writing config
+  fields on a variant scene before `add_child()` calls `enemy.privatise_config()`. Details: *Enemy difficulty* in
+  [global.md](modules/global.md).
 - **An AI-driven enemy has one writer of its motion.** When an enemy carries an `EnemyMover`
   (`global/enemy_ai/enemy_mover.gd`), that mover is the only writer of its `velocity` and `rotation`
   and the only caller of `move_and_slide()`; its `EnemyBrain` only *requests* movement, on the one

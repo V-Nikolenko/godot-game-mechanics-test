@@ -1083,6 +1083,12 @@ afterwards and still lands before any child's `_ready()`, which a boss's behavio
 depend on. Full reasoning: the `ShipConfig` section of [global.md](global.md). Pinned by
 `tests/integration/test_config_instance_isolation.gd`.
 
+**Difficulty rides the same hooks (Phase 16 t3).** `BaseEnemy.privatise_config()` also remembers the shared `.tres` as the shipped
+values, and the first `_enter_tree()` resolves the difficulty (a `finish_route` child → Normal, so a route ship is always Normal; else
+`difficulty_override`; else `EnemyDifficulty.current()`) and, off Normal, tunes the private copy through `EnemyDifficulty.apply()`
+before any child's `_ready()`, then calls `_on_difficulty_applied(level)` for pool resizes. Normal writes nothing. Details: *Enemy
+difficulty* in [global.md](global.md); gates `test_difficulty_seam.gd`, `test_difficulty_identity.gd`.
+
 ⚠️ **The object `load()`/`preload()` returns is still shared and must never be written** — that is
 process-wide balance data. The per-instance copy is what `entity.config` holds, not what the loader
 hands you.

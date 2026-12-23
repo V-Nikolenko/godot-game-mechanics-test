@@ -62,6 +62,19 @@ var _emp_static: EmpStatic
 ## tell a hit (health went down) from a repair (it went up).
 var _last_health: int = -1
 
+## The difficulty this enemy is spawned at (Phase 16, epic plan docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md §2.3): -1 takes
+## the level from the game (`EnemyDifficulty.current()`). Set it before `add_child()`: it is read once, at the first
+## `_enter_tree()`. A route ship (a child answering `finish_route`) ignores it and stays Normal.
+var difficulty_override: int = -1
+
+## The resolved difficulty (an `EnemyDifficulty.Level`); -1 until the first `_enter_tree()`. See `difficulty_level()`.
+var _difficulty_level: int = -1
+## The shared `.tres` `privatise_config()` last duplicated: the shipped values a difficulty is applied from. Read, never written.
+## Null when the config in force was never a saved resource (an unsaved substitute); its own values then serve as shipped.
+var _shipped_config: Resource
+## The private copy `privatise_config()` made (or the unsaved config it found), to tell a later substitution from our own copy.
+var _own_config: Resource
+
 ## Give this enemy a config resource of its own, at construction and again on tree entry.
 ##
 ## Both hooks are needed, and they close different windows:
@@ -76,12 +89,79 @@ var _last_health: int = -1
 ##
 ## `ShipConfig.privatise()` is idempotent, so calling it twice costs one `duplicate()`.
 ## Pinned by `tests/integration/test_config_instance_isolation.gd`.
+##
+## The difficulty seam (Phase 16) rides the same two hooks: `privatise_config()` remembers the shared `.tres` as the shipped values,
+## and the FIRST `_enter_tree()` resolves the level and, off Normal, tunes the private copy from the shipped values
+## (`EnemyDifficulty.apply()`) and calls `_on_difficulty_applied()`, before any child's `_ready()` and the root's own (which copy
+## config values onto patterns and brain vars). Once per enemy: a re-parent changes nothing. At Normal nothing is read or written.
+## Pinned by `tests/integration/test_difficulty_seam.gd` and `test_difficulty_identity.gd`.
 func _init() -> void:
-	ShipConfig.privatise(self)
+	privatise_config()
 
 
 func _enter_tree() -> void:
+	privatise_config()
+	if _difficulty_level < 0:
+		_apply_difficulty()
+
+
+## `ShipConfig.privatise(self)` plus the shipped capture the difficulty seam needs: whenever `config` still holds a saved resource (a
+## shared `.tres` about to be duplicated) it becomes the shipped one. That is what follows a `.tscn` that reassigns `config` after
+## `_init()` (the Hacker Disruptor, the Heavy Emplacement and the Sector / Pulsed Jammers): `_init()` captures the script default,
+## then `_enter_tree()` sees the scene's variant `.tres` and captures it instead. Idempotent.
+##
+## **A test that writes config fields on one of those variant scenes before `add_child()` calls this, never
+## `ShipConfig.privatise(enemy)`**: a copy made behind the seam's back is an unsaved config it did not make, so its current
+## (written) values would serve as shipped and be scaled at a non-Normal difficulty instead of surviving.
+func privatise_config() -> void:
+	var cfg: Variant = get("config")
+	if cfg is Resource:
+		if not (cfg as Resource).resource_path.is_empty():
+			_shipped_config = cfg
+		elif cfg != _own_config:
+			_shipped_config = null
 	ShipConfig.privatise(self)
+	var now: Variant = get("config")
+	_own_config = now as Resource if now is Resource else null
+
+
+## The difficulty this enemy was spawned at (an `EnemyDifficulty.Level`); NORMAL until it is resolved at the first `_enter_tree()`.
+func difficulty_level() -> int:
+	return EnemyDifficulty.Level.NORMAL if _difficulty_level < 0 else _difficulty_level
+
+
+## Virtual (Phase 16): called once by the seam right after a non-Normal difficulty was applied to `config`, inside the root's
+## `_enter_tree()`, before any child's `_ready()`. A family whose scene `BulletPool`s are sized from a tuned field grows them here:
+## `pool.pool_size = maxi(pool.pool_size, <its static difficulty_pool_sizes(config)>)`. `@onready` vars are still null, so reach
+## nodes with `get_node()`. Never called at NORMAL.
+func _on_difficulty_applied(_level: int) -> void:
+	pass
+
+
+func _apply_difficulty() -> void:
+	_difficulty_level = _resolve_difficulty()
+	if _difficulty_level == EnemyDifficulty.Level.NORMAL:
+		return
+	var cfg: Variant = get("config")
+	if cfg is ShipConfig:
+		var shipped: Resource = _shipped_config if _shipped_config != null else (cfg as Resource).duplicate()
+		EnemyDifficulty.apply(cfg, shipped, _difficulty_level)
+		_on_difficulty_applied(_difficulty_level)
+
+
+## A route ship first (always Normal: its route actions read the private config while the layout lint reads the shipped `.tres`),
+## then `difficulty_override`, then the game's level. The follower is found by duck typing (`finish_route`), never by its class
+## name: naming it here would close a script cycle that leaks at exit (the Phase 15 rule).
+func _resolve_difficulty() -> int:
+	for child in get_children():
+		if child.has_method(&"finish_route"):
+			return EnemyDifficulty.Level.NORMAL
+	if difficulty_override >= 0:
+		if difficulty_override < EnemyDifficulty.NAMES.size():
+			return difficulty_override
+		push_error("BaseEnemy: difficulty_override %d on %s is not an EnemyDifficulty.Level; Normal" % [difficulty_override, name])
+		return EnemyDifficulty.Level.NORMAL
+	return EnemyDifficulty.current()
 
 
 func _ready() -> void:

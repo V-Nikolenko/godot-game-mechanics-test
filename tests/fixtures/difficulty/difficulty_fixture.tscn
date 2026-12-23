@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/fixtures/difficulty/difficulty_fixture_enemy.gd" id="1_dif"]
+[ext_resource type="Script" path="res://global/components/health_component.gd" id="2_dif"]
+[ext_resource type="Script" path="res://global/components/hurtbox_component.gd" id="3_dif"]
+[ext_resource type="Script" path="res://global/components/bullet_pool.gd" id="5_dif"]
+[ext_resource type="PackedScene" path="res://assault/scenes/projectiles/enemy_bullet/enemy_bullet.tscn" id="6_dif"]
+
+[sub_resource type="Animation" id="Animation_reset_dif"]
+length = 0.001
+
+[sub_resource type="Animation" id="Animation_hit_dif"]
+resource_name = "hit"
+length = 0.2
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_dif"]
+_data = {
+&"RESET": SubResource("Animation_reset_dif"),
+&"hit": SubResource("Animation_hit_dif")
+}
+
+[node name="DifficultyFixture" type="CharacterBody2D"]
+motion_mode = 1
+script = ExtResource("1_dif")
+
+[node name="HurtBox" type="Area2D" parent="."]
+collision_layer = 512
+collision_mask = 97
+script = ExtResource("3_dif")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_dif")
+max_health = 40
+current_health = 40
+
+[node name="HitFlashAnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("AnimationLibrary_dif")
+
+[node name="FixturePool" type="Node" parent="."]
+script = ExtResource("5_dif")
+bullet_scene = ExtResource("6_dif")
+pool_size = 4

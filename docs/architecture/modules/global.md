@@ -1247,4 +1247,53 @@ never write to it. Two windows stay open and are written up in that test's heade
 `Node.duplicate()` hands two nodes one private copy, and `entity.config = load(...)` on an entity
 already in the tree fires neither hook. Neither is reachable from non-addon code today.
 
+#### Enemy difficulty: the seam, the maps and the applier (Phase 16 t3)
+
+Difficulty (Easy / Normal / Hard / Very Hard, `EnemyDifficulty.Level`, `global/enemy_ai/enemy_difficulty.gd`) changes **behaviour
+numbers on an enemy's private config copy**, never HP, damage, speed, size, reach or upper-bounded warnings. Plans:
+`docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md` §2.3-§2.5 (epic) and `docs/plans/cmxzvsae600vppk2xiug053oh/3-plan.md` (t3).
+Nothing here was play-tested; every number is judgement.
+
+- **The seam** (`base_enemy.gd`). `privatise_config()` (public; called from `_init()` and `_enter_tree()`) wraps
+  `ShipConfig.privatise(self)` (unchanged) and remembers, whenever `config` still holds a saved `.tres`, that resource as
+  `_shipped_config`, so a `.tscn` that reassigns `config` after `_init()` (Hacker Disruptor, Heavy Emplacement, Sector / Pulsed Jammer)
+  is captured as shipped; an unsaved config substituted later serves as its own shipped values. The **first** `_enter_tree()` resolves
+  the level, in order: a child answering `has_method(&"finish_route")` (a `RouteFollower`, never named there) → NORMAL; else
+  `difficulty_override` (≥ 0; out of range → `push_error`, NORMAL); else `EnemyDifficulty.current()`. Off Normal it calls
+  `EnemyDifficulty.apply(config, shipped, level)` and then the virtual `_on_difficulty_applied(level)`, before any child's `_ready()`
+  and the root's own. `difficulty_level()` reports the level (NORMAL until resolved). Once per enemy; a re-parent changes nothing.
+  **At NORMAL nothing is read or written.** Children an enemy spawns resolve their own level the same way.
+- **The maps** are consts in a config (or weapon) script: `DIFFICULTY_LEVERS { field: category }`, `DIFFICULTY_VALUES { field:
+  [easy, normal, hard, very_hard] }` (absolute; the Normal entry is the shipped default), `DIFFICULTY_FLOORS` / `DIFFICULTY_CEILINGS
+  { field: number }`. GDScript 4 rejects a subclass const named like its parent's, so a subclass adds a **suffixed** one
+  (`DIFFICULTY_LEVERS_BURST_CANNON`). `EnemyDifficulty.merged_maps(script)` walks base → leaf and merges every own constant named
+  exactly a prefix or `<prefix>_…` (a later script wins per field; a non-Dictionary constant is skipped), returning read-only
+  `{levers, values, floors, ceilings}` cached per `Script` (not in the editor). **`ShipConfig` declares no map.**
+  `SettingsState.DIFFICULTY_VALUES` (the saved names, an Array) shares the prefix and is not a map.
+- **The applier** (`apply()`; `apply_to_object(obj, level)` takes the object's current values as shipped, for weapon objects, once on
+  fresh values): (1) a field whose private value differs from the shipped one was written before `add_child()` and is left alone (types
+  compared first: `==` across types is a script error in Godot 4); (2) a value entry is written only if the shipped value equals the
+  Normal entry (a variant `.tres` keeps its own); (3) multipliers `shipped × FACTORS[category][level]`, `accuracy` = Easy × 0.5, Hard /
+  Very Hard + 0.15, clamped 0..1; (4) an int rounds and never reaches 0 from ≥ 1, a bool only through values; (5) floors (global
+  telegraph 0.25 s, decision 0.1 s, or the field's own, the larger) and ceilings, each capped on the shipped side (effective floor =
+  min(floor, shipped), effective ceiling = max(ceiling, shipped)); (6) a malformed entry (missing field, non-numeric lever, unknown
+  category, accuracy on an int, a value entry not an Array of 4 of the field's type, a non-numeric bound) is a `push_error` that skips
+  that field or bound only.
+- **`EnemyDifficulty.map_issues(script)`** is the pure validator (no `push_error`): one line per defect, a superset of rule 6 (also a
+  non-Dictionary map constant, a field tagged twice in one script, a field in both levers and values, a floor / ceiling on a non-lever,
+  and `*_min` / `*_max` lever pairs with different categories or unordered bounds). A clean script never errors at runtime.
+- **Pools grow, never shrink:** a family whose scene `BulletPool`s are sized from a tuned field overrides `_on_difficulty_applied` and
+  sets `pool_size = maxi(pool_size, …)` from a `static func difficulty_pool_sizes(cfg) -> Dictionary` on its root script (reach nodes
+  with `get_node()`: `@onready` vars are still null there). The fixture enemy shows the shape.
+- **Tests that write config fields on a variant scene** before `add_child()` call `enemy.privatise_config()`, never
+  `ShipConfig.privatise(enemy)`: a copy made behind the seam's back makes the written values the shipped ones, so a non-Normal level
+  scales them (harmless at Normal; `test_hijack_pulse.gd` / `test_enemy_dual_mode.gd` still use the old call).
+- **Gates:** `tests/integration/test_difficulty_seam.gd` (37 rows on the two-level fixture `tests/fixtures/difficulty/`: every
+  category, floors, ceilings, ints, values, the merge, resolution incl. a real `RouteFollower`, the variant capture, the pool hook, the
+  broken-map fixture's 17 `map_issues()` lines and 10 runtime errors), `test_difficulty_identity.gd` (every
+  `assault/scenes/enemies/<dir>/<dir>.tscn` × four levels: `Health`, `EnemyModule`, `ArmorPlate`, `EnemyShield`, `HitBox` and every
+  untagged config field equal Normal's, a `BulletPool` read as its distinct (round scene, damage) set; the forbidden-field sweep
+  `FORBIDDEN_FIELDS` over every production map). `tests/helpers/difficulty_inequalities.gd` is the fairness-inequality registry
+  (`rules()` empty until t4-t8, `evaluate(rule, entity)`; static checks only, never a lambda), evaluated per difficulty by t13.
+
 **EMP on structures, Phase 11 (t12).** `DefenseTurret` (and the heavy emplacement), `LaserEmitter` (a fence post) and `ShieldGenerator` override `answers_emp()` → true, so `EMPBlastModule`, `EmpZone` and a placed EMP mine reach them through `apply_emp()` instead of the legacy `PROCESS_MODE_DISABLED` freeze; they stay tangible. A turret's brain gets `on_emp_started()` once (every mount `scan(0.0)`, light OFF) and is not ticked for the window; a generator's is not ticked either, so no `sustain()` is fed and its bubbles lapse and return after the window; a post has neither brain nor mover (`apply_emp`'s null guards), so `LaserFence.step()` polls both posts' `is_emp_disrupted()`: a disrupted post darkens the whole fence on that tick (beam cancelled, `&"laser_wall"` hazard unregistered, lamps OFF, schedule frozen, the later window wins) and the fence relights through a fresh warning phase (STATIC: warn then lit; CYCLE: cycle restarts, `phase_offset` not re-applied). A collapsed or unpowered fence ignores it. The Bonus Drone keeps the legacy freeze. Gate rows: `test_enemy_emp.gd`, `test_emp_blast_module.gd`, `test_laser_fence.gd`, `test_turret_group.gd`.

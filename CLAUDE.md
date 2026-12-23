@@ -51,7 +51,11 @@ below know *why* — read the doc section the graph points you to, not the whole
   `_enter_tree()` (and `AllyFighter`'s), because `ResourceLoader` caches by path and every entity of
   a type would otherwise share one object with each other and with every `preload()` in the suite.
   **The object `load()`/`preload()` returns is still shared — never write to it.** Gated by
-  `tests/integration/test_config_instance_isolation.gd`.
+  `tests/integration/test_config_instance_isolation.gd`. **Difficulty (Phase 16 t3)** tunes that private copy once, at the first
+  `_enter_tree()`, from the shipped `.tres` (`BaseEnemy.privatise_config()` captures it; `EnemyDifficulty.apply()` reads the config
+  script's `DIFFICULTY_LEVERS` / `_VALUES` / `_FLOORS` / `_CEILINGS` consts, suffixed in a subclass, never on `ShipConfig`); Normal
+  writes nothing, a `finish_route` child keeps a ship Normal, HP / damage / speeds never move (`test_difficulty_seam.gd`,
+  `test_difficulty_identity.gd`; [global.md](docs/architecture/modules/global.md) → *Enemy difficulty*).
 - **The mouse is read in exactly one line project-wide** — `player_ship.gd::_handle_rotation`'s
   `get_global_mouse_position()`. Open-space steering lives in `ShipTurnController`
   (`open_space/scenes/entities/player/ship_turn_controller.gd`), a child of `player_ship.tscn` and
