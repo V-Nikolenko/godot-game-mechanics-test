@@ -5796,3 +5796,10 @@ deviation from epic plan §2.8's maps. Notes later tasks depend on:
   salvos about 4 s apart); the growth covers the boost-cut salvo and the plan's sizing formula. The pool row, not the salvo run,
   is what proves it.
 Nothing here was play-tested.
+
+**Phase 16 t9 (director budget and squad channel) - as built.** No deviation from the numbers or the read sites of plan §2.11. Names:
+`EnemyDifficulty.DIRECTOR` keys `budget` / `interval` / `first_dynamic`, `COMMS` keys `react_cooldown` / `claim_slots`;
+`EncounterDirector.effective_reinforcement_allowance()` beside `effective_budget()`; `Encounter._init()` takes an optional fourth
+argument `difficulty` (default Normal). The first dynamic time is picked in `setup()`, so `difficulty_override` must be set before it.
+**Consequence of the Easy budget 20:** `convoy` (25), `strike_group` (25, and so its carrier reinforcement) and `carrier_escort` (22)
+can never spawn on Easy; a later phase that wants them there changes `DIRECTOR[&"budget"]` or their threat.

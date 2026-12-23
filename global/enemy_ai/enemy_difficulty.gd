@@ -42,6 +42,21 @@ const FACTORS := {
 	&"guidance": [0.75, 1.0, 1.15, 1.2],
 }
 
+## The Open Space `EncounterDirector`'s numbers per level (Phase 16 t9). At NORMAL the director reads its own exports and consts,
+## never these. `budget` multiplies `difficulty_budget` and `reinforcement_allowance` (rounded), `interval` the drawn seconds
+## between dynamic encounters; `first_dynamic` is seconds.
+const DIRECTOR := {
+	&"budget": [0.67, 1.0, 1.25, 1.5],
+	&"interval": [1.3, 1.0, 0.85, 0.75],
+	&"first_dynamic": [60.0, 45.0, 40.0, 35.0],
+}
+
+## Each new encounter's `SquadComms` values per level; NORMAL keeps the channel's own defaults.
+const COMMS := {
+	&"react_cooldown": [4.5, 3.0, 2.4, 2.4],
+	&"claim_slots": [1, 2, 2, 2],
+}
+
 
 ## The level in force: the override if set, else the saved setting, else NORMAL.
 static func current() -> int:

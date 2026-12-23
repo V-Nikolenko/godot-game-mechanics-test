@@ -673,10 +673,14 @@ false. It sits **beside** `SquadController` (the same-family role board, unchang
 - **Claims** (`claims` 2 = two side slots −1 / +1): `claim(msg, reader_id, side, required := false)` only queues; `flush()` grants required requests first,
   then preferred ones, each in request order (a required one is refused without taking a slot when its side is taken; a preferred one falls back to the other
   free slot), so two grants never share a side. `claim_result()` is `CLAIM_PENDING` (2) until the flush, then the side or `CLAIM_NONE` (0).
+  A message grants at most `claim_slots` sides (channel var, default 2; 1 = only the first resolved request, every later one is refused).
 - **Brain side** (`EnemyBrain`): `comms` (its setter floors the read cursor at the channel's `last_seq`: **a brain handed a channel reads no history**, so a
   reinforcement or adopted hangar child never reacts to the message that summoned it), `comms_kind()` (virtual, default `&""`), `post()`, `inbox(type)`,
-  `react_ready(type)` / `reacted(type)` (per-receiver cooldown `REACT_COOLDOWN` 3.0 s of channel time, counted by `note_reaction()`). With `comms == null` every
+  `react_ready(type)` / `reacted(type)` (per-receiver cooldown `comms.react_cooldown`, default `REACT_COOLDOWN` 3.0 s of channel time, counted by
+  `note_reaction()`; the Support Ship's damage switch reads the same value). With `comms == null` every
   brain is exactly what it was.
+- **Difficulty (Phase 16 t9).** `react_cooldown` and `claim_slots` are configuration (`clear()` keeps them), set once by `Encounter._init()` from the
+  director's level: `EnemyDifficulty.COMMS`, Easy 4.5 s / 1 slot, Hard and Very Hard 2.4 s / 2; Normal keeps the defaults.
 - **Encounter-side sensors (t3, `Encounter.tick(delta, player, player_cruise)`, all skipped with `comms == null`, `flush()` last):** `PLAYER_BOOSTING` (only while
   `engaged()`: speed > `BOOST_START_FACTOR` 1.15 x cruise posts once and sets `player_boosting` / `boost_direction` / `boost_started_at`; below cruise for
   `BOOST_END_HOLD` 0.5 s ends it, state only; no second start before an end; the director reads the player node's duck-typed `cruise_speed()` once per tick, else
@@ -1322,5 +1326,9 @@ Nothing here was play-tested; every number is judgement.
   `_on_difficulty_applied()` with `static difficulty_pool_sizes(cfg)` (`EnemyRocketScenes.pool_size_for` per kind). Registry rules
   added: `corvette_assault_deferral` (NORMAL), `mine_layer_lead_cycle` (all four), `hacker_assault_one_pulse` (NORMAL). Gate
   `tests/integration/test_difficulty_specialists_b.gd`.
+
+- **The Open Space director and the squad channel (Phase 16 t9).** `EnemyDifficulty.DIRECTOR` / `COMMS` are not map categories but two
+  per-level tables, read by `EncounterDirector` ([open_space.md](open_space.md) → *Difficulty*) and `Encounter._init()`. Gates
+  `tests/integration/test_difficulty_director.gd` and the difficulty rows of `tests/unit/test_squad_comms.gd`.
 
 **EMP on structures, Phase 11 (t12).** `DefenseTurret` (and the heavy emplacement), `LaserEmitter` (a fence post) and `ShieldGenerator` override `answers_emp()` → true, so `EMPBlastModule`, `EmpZone` and a placed EMP mine reach them through `apply_emp()` instead of the legacy `PROCESS_MODE_DISABLED` freeze; they stay tangible. A turret's brain gets `on_emp_started()` once (every mount `scan(0.0)`, light OFF) and is not ticked for the window; a generator's is not ticked either, so no `sustain()` is fed and its bubbles lapse and return after the window; a post has neither brain nor mover (`apply_emp`'s null guards), so `LaserFence.step()` polls both posts' `is_emp_disrupted()`: a disrupted post darkens the whole fence on that tick (beam cancelled, `&"laser_wall"` hazard unregistered, lamps OFF, schedule frozen, the later window wins) and the fence relights through a fresh warning phase (STATIC: warn then lit; CYCLE: cycle restarts, `phase_offset` not re-applied). A collapsed or unpowered fence ignores it. The Bonus Drone keeps the legacy freeze. Gate rows: `test_enemy_emp.gd`, `test_emp_blast_module.gd`, `test_laser_fence.gd`, `test_turret_group.gd`.

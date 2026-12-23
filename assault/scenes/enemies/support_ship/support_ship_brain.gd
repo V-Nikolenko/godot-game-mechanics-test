@@ -147,7 +147,7 @@ var _escort_ward_id: int = 0
 ## lost or stops being a candidate: `_update_selection()` is skipped meanwhile.
 var _damage_hold: bool = false
 var _damage_hold_since: float = 0.0
-## `_clock` of the last damage-switch (any message type); the cooldown is `SquadComms.REACT_COOLDOWN`.
+## `_clock` of the last damage-switch (any message type); the cooldown is the channel's `react_cooldown`.
 var _damage_switch_at: float = -INF
 ## Phase 14 t13 (plan §2.12): the ally the IDLE ESCORT circles (`best_candidate()`, never claimed), or null (the ring line), and the
 ## time left until it is chosen again (0 = on the next IDLE tick).
@@ -326,7 +326,7 @@ func _tick_returning() -> void:
 ## Drains the inbox once per tick, in every phase. `ALLY_DAMAGED` (health fraction at most `DAMAGED_WARD_FRACTION`) and `RETREAT` switch the
 ## ward straight to a legal candidate sender, bypassing `min_ward_seconds` and `ward_switch_margin`, and hold it (`damaged_ward_hold`).
 ## Acted on only in combat and outside ESCORT (SEEK_WARD / FOLLOW); read anywhere else (calm, ESCORT, DISENGAGE) it is consumed and
-## dropped, so a message posted earlier never fires at a later phase's entry. One switch per `REACT_COOLDOWN`, whichever type.
+## dropped, so a message posted earlier never fires at a later phase's entry. One switch per the channel's `react_cooldown`, whichever type.
 func _read_comms() -> void:
 	if comms == null:
 		return
@@ -334,7 +334,7 @@ func _read_comms() -> void:
 	var retreating := inbox(SquadComms.Type.RETREAT)
 	if phase != Phase.SEEK_WARD and phase != Phase.FOLLOW:
 		return
-	if _clock - _damage_switch_at < SquadComms.REACT_COOLDOWN - CLOCK_EPS:
+	if _clock - _damage_switch_at < comms.react_cooldown - CLOCK_EPS:
 		return
 	for msg: SquadComms.Message in damaged:
 		if msg.value <= DAMAGED_WARD_FRACTION + CLOCK_EPS and _switch_to_sender(msg, SquadComms.Type.ALLY_DAMAGED):

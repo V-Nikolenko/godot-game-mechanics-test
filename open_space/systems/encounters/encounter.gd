@@ -104,10 +104,15 @@ class _CommsTap extends RefCounted:
 			enc._on_member_died(id)
 
 
-func _init(def: EncounterDefinition, p_anchor: Vector2, origin: Vector2 = Vector2.ZERO) -> void:
+## [param difficulty] (`EnemyDifficulty.Level`) is the director's at creation: it sets the channel's two values and is never read again.
+func _init(def: EncounterDefinition, p_anchor: Vector2, origin: Vector2 = Vector2.ZERO,
+		difficulty: int = EnemyDifficulty.Level.NORMAL) -> void:
 	definition = def
 	anchor = p_anchor
 	comms = SquadComms.new()
+	if difficulty != EnemyDifficulty.Level.NORMAL:
+		comms.react_cooldown = EnemyDifficulty.COMMS[&"react_cooldown"][difficulty]
+		comms.claim_slots = EnemyDifficulty.COMMS[&"claim_slots"][difficulty]
 	no_search_center = origin
 	if def != null:
 		leash_radius = def.leash_radius

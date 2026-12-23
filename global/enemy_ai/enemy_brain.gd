@@ -243,11 +243,11 @@ func inbox(type: int) -> Array:
 	return out
 
 
-## True when this brain has not reacted to [param type] within `SquadComms.REACT_COOLDOWN` of channel time.
+## True when this brain has not reacted to [param type] within the channel's `react_cooldown` (channel time).
 func react_ready(type: int) -> bool:
 	if comms == null:
 		return false
-	return comms.time - float(_react_at.get(type, -INF)) >= SquadComms.REACT_COOLDOWN - SquadComms.TTL_EPSILON
+	return comms.time - float(_react_at.get(type, -INF)) >= comms.react_cooldown - SquadComms.TTL_EPSILON
 
 
 ## Stamps a reaction to [param type] (starts the cooldown) and counts it on the channel.

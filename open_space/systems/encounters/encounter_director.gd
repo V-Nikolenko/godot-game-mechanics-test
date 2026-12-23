@@ -16,6 +16,11 @@
 ## the next 90-150 s after a spawn, a refusal retried after 5 s, a cleared encounter relaxing the clock to at least 40 s. Everything
 ## dynamic draws from one rng seeded by `encounter_seed`, never from the ambient `patrol_seed` stream.
 ##
+## **Difficulty** (Phase 16 t9, `difficulty()`, read at each use): the one budget and the reinforcement allowance are scaled, the
+## dynamic interval is scaled after its draw (the draw count never changes), the first dynamic time is picked at `setup()`, and a new
+## encounter's channel takes that level's `react_cooldown` / `claim_slots`. Caps and lifecycle numbers never change. At Normal every
+## value is the export or const itself.
+##
 ## Clocks: `tick(delta)` is the public clock, called from `_physics_process` unless `manual_tick`. Open Space only:
 ## `tick()` returns at once while an `ArenaCamera` is in the tree (Assault), and `spawn_ambient()` is only ever called by
 ## the hub. Single writer: it sets `global_position` only before `add_child()` and brain fields only before the first tick.
@@ -49,9 +54,12 @@ const REINFORCE_SEED_SALT := 0x2E1F0C3
 @export var dynamic_enabled: bool = true
 ## The dynamic / respawn / event stream; 0 = randomize. The ambient spawn draws from `patrol_seed` only.
 @export var encounter_seed: int = 0
+## Test seam: the difficulty this director runs at instead of `EnemyDifficulty.current()`; -1 = none. Set before `setup()` for the
+## first dynamic time. It does not touch the ships it spawns: they resolve their own.
+var difficulty_override: int = -1
 ## Test-only: false hands no squad channel to anyone (`Encounter.comms` is null and every member's `comms` stays null).
 @export var comms_enabled: bool = true
-## Threat above `difficulty_budget` a reinforcement may add (the Carrier is 16).
+## Threat above `difficulty_budget` a reinforcement may add (the Carrier is 16). The Normal value: see `effective_reinforcement_allowance()`.
 @export var reinforcement_allowance: int = 16
 
 @export_group("Spawn budget")
@@ -62,7 +70,7 @@ const REINFORCE_SEED_SALT := 0x2E1F0C3
 @export var max_owned_members: int = 48
 @export var max_dynamic_encounters: int = 2
 @export var max_dynamic_members: int = 12
-## Threat points the engaged encounters plus the live dynamic ones may add up to (§2.6). One Normal value; Ph16 scales it.
+## Threat points the engaged encounters plus the live dynamic ones may add up to (§2.6). The Normal value: see `effective_budget()`.
 @export var difficulty_budget: int = 30
 
 @export_group("Cleanup")
@@ -111,6 +119,9 @@ func setup(container: Node2D, reward_parent: Node2D, p_origin: Vector2 = Vector2
 	_reward_parent = reward_parent
 	origin = p_origin
 	interactables = _collect_interactables()
+	var level := difficulty()
+	_dynamic_clock = FIRST_DYNAMIC_SECONDS if level == EnemyDifficulty.Level.NORMAL \
+			else float(EnemyDifficulty.DIRECTOR[&"first_dynamic"][level])
 	if encounter_seed != 0:
 		_rng.seed = encounter_seed
 	else:
@@ -217,6 +228,30 @@ func pending_dynamic_id() -> StringName:
 	return _retry_def.id if _retry_def != null else &""
 
 
+# ── Difficulty ───────────────────────────────────────────────────────────────────────────────────
+
+## The level in force, read at each use, so a Settings change takes effect at the next check.
+func difficulty() -> int:
+	return difficulty_override if difficulty_override >= 0 else EnemyDifficulty.current()
+
+
+## `difficulty_budget` at `difficulty()`.
+func effective_budget() -> int:
+	return _scaled_threat(difficulty_budget)
+
+
+## `reinforcement_allowance` at `difficulty()`.
+func effective_reinforcement_allowance() -> int:
+	return _scaled_threat(reinforcement_allowance)
+
+
+func _scaled_threat(normal: int) -> int:
+	var level := difficulty()
+	if level == EnemyDifficulty.Level.NORMAL:
+		return normal
+	return roundi(normal * float(EnemyDifficulty.DIRECTOR[&"budget"][level]))
+
+
 # ── Budgets ──────────────────────────────────────────────────────────────────────────────────────
 
 ## Live members of every encounter, ambient ones included (F4: all owned members count wherever they are).
@@ -270,7 +305,7 @@ func try_spawn(def: EncounterDefinition) -> int:
 		return SpawnResult.LIVE_CAP
 	if _over_type_cap(def):
 		return SpawnResult.TYPE_CAP
-	if engaged_threat() + dynamic_threat_not_engaged() + def.threat() > difficulty_budget:
+	if engaged_threat() + dynamic_threat_not_engaged() + def.threat() > effective_budget():
 		return SpawnResult.THREAT
 	var ctx := _placement_context(player)
 	var found := SpawnPlacement.find(def.anchor_rule, def.anchor_distance, def.anchor_spread_deg, def.reach(), ctx, _rng, 8,
@@ -372,8 +407,8 @@ func _tick_reinforcements(delta: float) -> void:
 
 
 ## Spawns [param enc]'s reinforcement into it if the budgets allow, else returns the first refusal: no player, one already summoned
-## (`ALREADY_REINFORCED`), the member caps, a type cap, threat (engaged + live dynamic threat + the reinforcement's over `difficulty_budget`
-## + `reinforcement_allowance`), the placement (`_reinforce_rng` only). A refusal changes nothing. The new members join [param enc]
+## (`ALREADY_REINFORCED`), the member caps, a type cap, threat (engaged + live dynamic threat + the reinforcement's over `effective_budget()`
+## + `effective_reinforcement_allowance()`), the placement (`_reinforce_rng` only). A refusal changes nothing. The new members join [param enc]
 ## (its `comms`, leash and capture) and are placed already fighting when the definition says `start_engaged`.
 func request_reinforcement(enc: Encounter) -> int:
 	var player := TargetInfo.player(get_tree())
@@ -387,7 +422,7 @@ func request_reinforcement(enc: Encounter) -> int:
 		return SpawnResult.LIVE_CAP
 	if _over_type_cap(def):
 		return SpawnResult.TYPE_CAP
-	if engaged_threat() + dynamic_threat_not_engaged() + def.threat() > difficulty_budget + reinforcement_allowance:
+	if engaged_threat() + dynamic_threat_not_engaged() + def.threat() > effective_budget() + effective_reinforcement_allowance():
 		return SpawnResult.THREAT
 	var ctx := _placement_context(player)
 	var max_dist := def.max_from_player if def.max_from_player > 0.0 else ctx.anchor_max_player_distance
@@ -410,7 +445,7 @@ func _spawn_reinforcement(enc: Encounter, def: EncounterDefinition, point: Vecto
 
 ## The one place an `Encounter` is built: its squad channel is dropped here when `comms_enabled` is off.
 func _new_encounter(def: EncounterDefinition, p_anchor: Vector2) -> Encounter:
-	var enc := Encounter.new(def, p_anchor, origin)
+	var enc := Encounter.new(def, p_anchor, origin, difficulty())
 	if not comms_enabled:
 		enc.comms = null
 	return enc
@@ -570,7 +605,11 @@ func _tick_pacing(delta: float) -> void:
 		return
 	var result := try_spawn(def)
 	if result == SpawnResult.SPAWNED:
-		_dynamic_clock = _rng.randf_range(DYNAMIC_INTERVAL_MIN, DYNAMIC_INTERVAL_MAX)
+		# Scaled after the draw: the stream is the same at every difficulty.
+		var seconds := _rng.randf_range(DYNAMIC_INTERVAL_MIN, DYNAMIC_INTERVAL_MAX)
+		var level := difficulty()
+		_dynamic_clock = seconds if level == EnemyDifficulty.Level.NORMAL \
+				else seconds * float(EnemyDifficulty.DIRECTOR[&"interval"][level])
 		return
 	if result == SpawnResult.NO_PLACEMENT:
 		_retry_def = def
