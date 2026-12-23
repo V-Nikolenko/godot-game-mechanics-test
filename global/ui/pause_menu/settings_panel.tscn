@@ -55,6 +55,30 @@ offset_bottom = 28.0
 theme_override_font_sizes/font_size = 16
 text = "Full"
 
+[node name="Row2" type="Node2D" parent="Rows"]
+position = Vector2(-440, -110)
+
+[node name="NameLabel" type="Label" parent="Rows/Row2"]
+offset_right = 320.0
+offset_bottom = 28.0
+theme_override_font_sizes/font_size = 16
+text = "Difficulty"
+
+[node name="ValueLabel" type="Label" parent="Rows/Row2"]
+offset_left = 340.0
+offset_right = 660.0
+offset_bottom = 28.0
+theme_override_font_sizes/font_size = 16
+text = "Normal"
+
+[node name="DifficultyHint" type="Label" parent="Rows/Row2"]
+offset_top = 26.0
+offset_right = 660.0
+offset_bottom = 48.0
+theme_override_font_sizes/font_size = 12
+modulate = Color(0.7, 0.7, 0.7, 1)
+text = "Applies to enemies that arrive next; in a mission, from the next mission."
+
 [node name="HintLabel" type="Label" parent="."]
 offset_left = -460.0
 offset_top = 210.0

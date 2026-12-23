@@ -21,23 +21,27 @@ var _sandbox := SaveSandbox.new()
 var _menu: PauseMenu
 var _scheme_before: StringName
 var _camera_motion_before: StringName
+var _difficulty_before: StringName
 
 
 func before_all() -> void:
 	_sandbox.capture()
 	_scheme_before = SettingsState.get_open_space_scheme()
 	_camera_motion_before = SettingsState.get_camera_motion()
+	_difficulty_before = SettingsState.get_difficulty()
 
 
 func after_all() -> void:
 	SettingsState.set_open_space_scheme(_scheme_before)
 	SettingsState.set_camera_motion(_camera_motion_before)
+	SettingsState.set_difficulty(_difficulty_before)
 	_sandbox.restore()
 
 
 func before_each() -> void:
 	SettingsState.set_open_space_scheme(&"mouse")
 	SettingsState.set_camera_motion(&"full")
+	SettingsState.set_difficulty(&"normal")
 	_menu = MISSION_SCENE.instantiate() as PauseMenu
 	add_child_autofree(_menu)
 	_menu.visible = true  ## Skip _try_open(): no tree pause, no camera/HUD side effects.
@@ -169,7 +173,7 @@ func test_two_rows_exist_and_navigate_reaches_the_camera_row() -> void:
 	_menu._confirm()
 	var panel: SettingsPanel = _menu._settings_panel
 
-	assert_eq(panel._rows.size(), 2, "the panel grew by exactly one row")
+	assert_eq(panel._rows.size(), 3, "the panel grew by exactly one row")
 	assert_eq(panel._cursor_row, 0)
 
 	panel.navigate(1)
@@ -216,3 +220,64 @@ func test_ships_rig_motion_scale_follows_a_live_camera_motion_change() -> void:
 	SettingsState.set_camera_motion(&"full")
 
 	assert_eq(rig.get_motion_scale(), 1.0)
+
+
+## ── The difficulty row (Phase 16 t2) ────────────────────────────────────────
+
+func _open_panel_on_difficulty() -> SettingsPanel:
+	_menu._cursor = 4
+	_menu._confirm()
+	var panel: SettingsPanel = _menu._settings_panel
+	panel.navigate(2)
+	return panel
+
+
+func test_difficulty_row_exists_and_is_labelled() -> void:
+	_menu._cursor = 4
+	_menu._confirm()
+	var panel: SettingsPanel = _menu._settings_panel
+
+	assert_eq((panel._rows[2].get_node(^"NameLabel") as Label).text, "Difficulty")
+	assert_eq(panel._value_lbls[2].text, "Normal")
+
+
+func test_difficulty_cycle_forward_and_back() -> void:
+	var panel: SettingsPanel = _open_panel_on_difficulty()
+	assert_eq(SettingsState.get_difficulty(), &"normal", "precondition")
+
+	panel.cycle(1)
+	assert_eq(SettingsState.get_difficulty(), &"hard")
+	panel.cycle(1)
+	assert_eq(SettingsState.get_difficulty(), &"very_hard")
+	assert_eq(panel._value_lbls[2].text, "Very Hard")
+	panel.cycle(1)
+	assert_eq(SettingsState.get_difficulty(), &"easy")
+	panel.cycle(1)
+	assert_eq(SettingsState.get_difficulty(), &"normal")
+
+	panel.cycle(-1)
+	assert_eq(SettingsState.get_difficulty(), &"easy")
+	panel.cycle(-1)
+	assert_eq(SettingsState.get_difficulty(), &"very_hard")
+	panel.cycle(-1)
+	assert_eq(SettingsState.get_difficulty(), &"hard")
+	panel.cycle(-1)
+	assert_eq(SettingsState.get_difficulty(), &"normal")
+
+
+func test_difficulty_changed_behind_the_panels_back_shows_after_open() -> void:
+	SettingsState.set_difficulty(&"hard")
+
+	_menu._cursor = 4
+	_menu._confirm()
+
+	assert_eq(_menu._settings_panel._value_lbls[2].text, "Hard")
+
+
+func test_navigate_reaches_row_two_and_clamps() -> void:
+	var panel: SettingsPanel = _open_panel_on_difficulty()
+	assert_eq(panel._cursor_row, 2)
+
+	panel.navigate(1)
+
+	assert_eq(panel._cursor_row, 2, "clamped at the last row")

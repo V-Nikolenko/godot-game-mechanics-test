@@ -5736,3 +5736,5 @@ so the documented command-line fallback is not used. The hook (`tests/hooks/pre_
 store to answer a chosen level swap in `tests/helpers/fake_difficulty_store.gd` (never the real `SettingsState`, whose setter writes
 `user://settings.cfg`). `EnemyDifficulty` so far holds the enum, `NAMES`, `MASK_ALL`, `OVERRIDE_META`, the override trio, `current()`,
 `level_of()`, `bit()` and `FACTORS`; t3 adds the applier, t9 `DIRECTOR` / `COMMS`.
+
+**Phase 16 t2 (difficulty Settings row) - as built.** No deviation. `settings_panel.tscn` gained `Rows/Row2` (label, value, hint), `_cycle_difficulty()` and a `_refresh()` branch; no signal connected. The one permitted existing-test edit: `tests/integration/test_pause_menu_settings.gd` row-count assertion 2 -> 3. The file's setup also resets / restores the difficulty (additive).
