@@ -5623,10 +5623,10 @@ replayable**; dynamic AI stays an Open Space feature.
 
 **Gaps left for later phases.** The dock and editor drawings were never seen; the default routes and level 1's drawn routes were never played (judgement values: carrier hold y 120, fighter lanes, templates). 379 L9 / 39 L12 warnings remain. The brains' unused Assault code is Phase 17's to delete or keep. Only level 1 is a layout. Gate GUT time at close 198.0 s (4034 tests).
 
-## Phase 16 - Enemy rework, phase 16: behaviour-driven difficulty tiers (2026-12-22)
+## Phase 16 - Enemy rework, phase 16: behaviour-driven difficulty tiers (2026-12-23)
 
-Plan: `docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md` revision 2 (tasks t1-t9, t10a, t10b, t11-t13 in `tasks.json`), revised after
-plan review round 1 (`4-review.md`, 15 findings, all answered in the plan's §9). Research: `1-context.md`, `2-research.md` there.
+Plan: `docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md` revision 3 (tasks t1-t9, t10a, t10b, t11-t13 in `tasks.json`), revised after
+plan review rounds 1 and 2 (`4-review.md`, 20 findings, answered in the plan's §9 and §10) and the owner's CHANGES_REQUESTED. Research: `1-context.md`, `2-research.md` there.
 Nothing here was play-tested; every number is judgement.
 
 **Architecture and names (later phases build on these).**
@@ -5652,8 +5652,17 @@ Nothing here was play-tested; every number is judgement.
   next spawns only.
 - **Pools grow, never shrink**: `BaseEnemy._on_difficulty_applied(level)` (virtual, called right after the apply, only off-Normal, before
   any child's `_ready()`) is where a family resizes scene `BulletPool`s sized from a tuned field, with the existing sizing helper on the
-  private config (Fighter, Gatling, Bomber, Missile Corvette). An empty `BulletPool.acquire()` returns null, so a missed resize makes a
+  private config (Fighter, Gatling, Bomber, Missile Corvette). It runs inside `_enter_tree()`, so it reaches pools with `get_node()` and
+  reads projectile values off the `PackedScene`, never `@onready` members. An empty `BulletPool.acquire()` returns null, so a missed resize makes a
   harder difficulty fire less; t13's pool registry sweep gates it.
+- **Fairness inequalities are kept at every difficulty.** A field used in an existing config inequality (a dodge, fairness or design
+  bound an earlier phase asserted on shipped values) gets a floor / ceiling that keeps it, or stays untagged; a floor or ceiling never
+  moves a value past its shipped one. Every such inequality is a rule in `tests/helpers/difficulty_inequalities.gd` (`rules()` of
+  `{name, scene, levels, check, reason}`, static checks on the built entity), evaluated at all four levels by t13. Applied this phase:
+  `EnemyRocket.turn_rate` ceiling 1.76 (PURSUIT `cruise_speed / turn_rate >= 250`), `guidance_seconds` untagged; Ram `lead_max` and
+  `windup_track_fraction` untagged, `wind_up_seconds` floor 0.625 (post-freeze dodge window ≥ 0.25 s), `line_up_cap` floor 0.42 (the
+  hard-brake rule); Dreadnought broadside cooldown ≥ its built mount's. **A later phase that tags a field, or adds an inequality over a
+  tagged field, adds a rule there** (Phase 20 for beams, rings, mines and hazards).
 - **The §30 profile groups are re-read as lever categories** (the 24 configs' `@export_group`s are not renamed): consts in the config /
   weapon script — `DIFFICULTY_LEVERS { field: category }`, `DIFFICULTY_VALUES { field: [easy, normal, hard, very_hard] }` (absolute,
   written only when the shipped value equals the Normal entry), `DIFFICULTY_FLOORS`, `DIFFICULTY_CEILINGS`. GDScript 4 rejects a
@@ -5666,7 +5675,7 @@ Nothing here was play-tested; every number is judgement.
   `threat_cost`, hazard / wreck fields, **every mine and bomb timing and guidance** (`mine_*`, `gravity_bomb_*`, `pursuit_lead`,
   `pursuit_turn_rate` — the Phase 7 mine warning rule is an upper bound), `stabilise_seconds`, live caps, gaps inside a burst. "HP
   identical across difficulties" is gated on built entities.
-- **Weapon scenes**: `EnemyRocket` (turn rate, guidance time, lead max) and gun `TurretMount`s (cooldown, lead blend; `charge_seconds`
+- **Weapon scenes**: `EnemyRocket` (turn rate, ceiling 1.76; lead max, ceiling 1.0) and gun `TurretMount`s (cooldown, lead blend; `charge_seconds`
   through suffixed consts on `BurstCannonMount` / `RocketBatteryMount` / `TorpedoTubeMount`) are tuned by their launcher with
   `apply_to_object(obj, level)`, the level duck-typed from the host (else NORMAL) — rockets between acquire and launch, mounts in
   `TurretMountBuilder.build()` before pool sizing and before host writes. `BeamTurretMount` / `SweepBeamMount` / `PulseRingMount` are
@@ -5687,7 +5696,7 @@ Nothing here was play-tested; every number is judgement.
   `route_from_path(path, relative_to, difficulty := NORMAL)` (boss bay routes compile at NORMAL; no masks there);
   `SpawnEntryResource.seed_index` (from the unfiltered compile) keeps seeds put; `WaveManager.difficulty` (set once by the director at
   level load) stamps `difficulty_override` on every spawn, `TurretGroup` forwards it to members, so a mission keeps the difficulty it
-  started with; `LayoutLint.check(layout, difficulty)` + rule **L14 `difficulty_mask`**; the lint sweep runs every layout at all four
+  started with (this needs the t3 seam: t10a depends on t1 and t3); `LayoutLint.check(layout, difficulty)` + rule **L14 `difficulty_mask`**; the lint sweep runs every layout at all four
   difficulties with **one** `LayoutBudget`. Level 1 variants add difficulty-only spawns only as the last child of an existing wave, so
   Normal seeds never move (pinned by a row); the variant list is logged here by t12.
 

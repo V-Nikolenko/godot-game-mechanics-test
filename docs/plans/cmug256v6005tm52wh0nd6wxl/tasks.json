@@ -1,258 +1,268 @@
 {
- "tasks": [
-  {
-   "key": "t1",
-   "title": "The game remembers a chosen difficulty (Easy / Normal / Hard / Very Hard), and the test suite always runs at Normal",
-   "description": "Add the difficulty value. `SettingsState` (global/autoloads/settings_state.gd) gains key `difficulty` in section `gameplay` (get_difficulty / set_difficulty / difficulty_changed(value: StringName)). Create `global/enemy_ai/enemy_difficulty.gd` (`@tool`, static only): `Level` enum, NAMES, MASK_ALL, `current()` (Engine-meta override, else SettingsState found through the tree root, else NORMAL), `set_override` / `clear_override` / `override_level` stored in `Engine` metadata (never a static var), `level_of`, `bit`, and the `FACTORS` table. Add `res://.gutconfig.json` + `tests/hooks/pre_run_difficulty.gd` so every GUT run is pinned to Normal; verify with `-gpo` that only `pre_run_script` changes, else use the documented command-line fallback and log it in DECISIONS.",
-   "acceptanceCriteria": "- tests/unit/test_settings_state.gd extended, tests/unit/test_enemy_difficulty.gd and tests/integration/test_difficulty_suite_guard.gd added, rows of plan §4.1 green, including the boundary (override cleared + store Hard → current() is HARD).\n- The override is held in Engine metadata.\n- The `-gpo` diff result is reported in the final message.\n- Existing suite green, unedited; bash /agent/verify.sh green; gate-time before/after reported (allotment 0.3 s).",
-   "type": "feature",
-   "complexity": "medium",
-   "dependsOn": [],
-   "planSections": [
-    "2.1",
-    "2.4",
-    "4.1",
-    "5",
-    "8"
-   ]
-  },
-  {
-   "key": "t2",
-   "title": "The player can pick the difficulty from the pause menu's Settings panel",
-   "description": "Add a third Settings row \"Difficulty\" (global/ui/pause_menu/settings_panel.tscn / settings_panel.gd) cycling Easy → Normal → Hard → Very Hard through SettingsState, with the hint line. The panel re-reads the store on open() / cycle() like the other two rows (no signal connection). The one permitted edit to an existing test: the row-count assertion in tests/integration/test_pause_menu_settings.gd:172 becomes 3 (log it in DECISIONS).",
-   "acceptanceCriteria": "- Rows of plan §4.2 appended to tests/integration/test_pause_menu_settings.gd and green.\n- Only the :172 assertion of existing rows changed.\n- bash /agent/verify.sh green; gate-time reported (allotment 0.3 s).",
-   "type": "feature",
-   "complexity": "small",
-   "dependsOn": [
-    "t1"
-   ],
-   "planSections": [
-    "2.2",
-    "4.2"
-   ],
-   "effort": "medium"
-  },
-  {
-   "key": "t3",
-   "title": "Enemies spawned at a non-Normal difficulty take tuned behaviour numbers on their own config copy, while hit points and damage stay identical",
-   "description": "Cross-cutting: the seam every enemy passes through. In assault/scenes/enemies/base_enemy.gd add difficulty_override, the shipped-config capture (whenever config still has a resource_path, covering the four scenes that reassign config in their .tscn), level resolution (follower child answering finish_route → NORMAL first, then difficulty_override, then EnemyDifficulty.current()), the one-time apply at the first _enter_tree(), difficulty_level(), and the _on_difficulty_applied(level) virtual for pool resizes. In enemy_difficulty.gd add merged_maps() (suffixed consts DIFFICULTY_LEVERS[_X] etc. merged base → leaf, later wins, cached; never a map on ShipConfig), apply() with the six applier rules and apply_to_object(). Build the two-level fixture under tests/fixtures/difficulty/, the identity sweep over every enemy scene × 4 levels and the forbidden-field sweep (String.match whole-name globs). No family maps yet (t4-t8). Needs its own plan and review.",
-   "acceptanceCriteria": "- tests/integration/test_difficulty_seam.gd and test_difficulty_identity.gd cover every row of plan §4.3, including the merge rows (subclass suffix wins, ShipConfig map empty), the real-RouteFollower row, the Disruptor variant-capture row, the pool-hook row and the forbidden-field boundaries (max_health, aimed_speed, rear_engage_seconds, mine_warning fail; pulse_lock_seconds passes).\n- At NORMAL nothing is written (existing suite green unedited, test_config_instance_isolation.gd included).\n- base_enemy.gd never names RouteFollower; ShipConfig.privatise() unchanged.\n- bash /agent/verify.sh green; scripts/check-test-leaks.sh clean; gate-time reported (allotment 2.0 s).",
-   "type": "feature",
-   "complexity": "large",
-   "dependsOn": [
-    "t1"
-   ],
-   "planSections": [
-    "2.3",
-    "2.4",
-    "2.5",
-    "4.3",
-    "5",
-    "8"
-   ],
-   "effort": "xhigh"
-  },
-  {
-   "key": "t4",
-   "title": "Swarm Drones, Razor Drones, Fighters and Gatlings aim, feint and coordinate differently per difficulty, and fire their full bursts on Hard",
-   "description": "Add DIFFICULTY_LEVERS / DIFFICULTY_VALUES to fighter_config.gd, gatling_interceptor_config.gd, razor_drone_config.gd, swarm_drone_config.gd per plan §2.6 (not rear_engage_seconds). Promote the named brain consts to config fields while keeping every const as the Normal default; promote Razor's hard-coded pulse accuracy to pulse_accuracy. Override _on_difficulty_applied() in fighter.gd and gatling_interceptor.gd so their scene pools grow to the existing pool formulas on the private config.",
-   "acceptanceCriteria": "- tests/integration/test_difficulty_small_craft.gd covers plan §4.4: accuracy 0.35/0.7/0.85 (Fighter) and 0.4/0.8/0.95 (Gatling) read from the built patterns; Razor feint ordering over a fixed seed set; Swarm lead window; promoted consts still exist and equal the field defaults; Very Hard pool rows with a control showing the scene size is short.\n- Existing family rows green unedited.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.5 s).",
-   "type": "feature",
-   "complexity": "medium",
-   "dependsOn": [
-    "t3"
-   ],
-   "planSections": [
-    "2.4",
-    "2.6",
-    "4.4",
-    "5",
-    "8"
-   ]
-  },
-  {
-   "key": "t5",
-   "title": "A Very Hard sniper shows a decoy line and leaves its firing point sooner for more varied angles; Ram Corvettes and Bombers follow difficulty too",
-   "description": "Maps for sniper_config.gd (aim_seconds, break_min, break_cap, settle_cap, aim_track_rate; Very Hard decoy_telegraph, min_bearing_change, random_candidates, seed_jitter; relocate_cap untagged; SETTLE_CAP promoted, const kept), ram_corvette_config.gd and bomber_config.gd per plan §2.7. Bomber ordnance timings and guidance (mine_warning, mine_arm_delay, gravity_bomb_*, pursuit_lead, pursuit_turn_rate) stay untagged. Bomber tags min_run_period as decision and overrides _on_difficulty_applied() so MinePool and the bomb pools grow on Hard / Very Hard.",
-   "acceptanceCriteria": "- tests/integration/test_difficulty_specialists_a.gd covers plan §4.5: DECOY at Very Hard only; AIM and LOCK durations in ticks; shot-to-RELOCATE 1.4 s at Very Hard against 2.0 s at Normal on one seed; ≥ 60° bearing change; route sniper stays Normal; Ram wind-up 0.52 / 0.845 s; Bomber lead ceiling, ordnance timings equal at all levels, pool rows with a control.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.5 s).",
-   "type": "feature",
-   "complexity": "medium",
-   "dependsOn": [
-    "t3"
-   ],
-   "planSections": [
-    "2.4",
-    "2.7",
-    "4.5",
-    "5",
-    "8"
-   ]
-  },
-  {
-   "key": "t6",
-   "title": "Missile Corvettes, Support Ships, Mine Layers, Hackers, Laser Tenders and Twin-Laser Drones follow difficulty; a Very Hard Hacker pulse locks abilities",
-   "description": "Maps per plan §2.8 for missile_corvette_config.gd, support_ship_config.gd (repair / shield fields frozen), mine_layer_config.gd (mine timings untouched), hacker_frigate_config.gd (pulse_lock_seconds [0,0,0,1.0]; Disruptor keeps 1.5), laser_tender_config.gd and twin_laser_drone_config.gd (attack_period_min/max). missile_corvette.gd overrides _on_difficulty_applied() so its four rocket pools grow to EnemyRocketScenes.pool_size_for(kind, private cfg).",
-   "acceptanceCriteria": "- tests/integration/test_difficulty_specialists_b.gd covers plan §4.6: salvo period and telegraph at Hard; Very Hard corvette pools with a control and a three-salvo run with no null acquire; Hacker lock at Very Hard only and the Disruptor at 1.5; Support repair / shield equal at all levels; Mine Layer pools and caps equal; Tender / Twin periods scaled.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.0 s).",
-   "type": "feature",
-   "complexity": "medium",
-   "dependsOn": [
-    "t3"
-   ],
-   "planSections": [
-    "2.4",
-    "2.8",
-    "4.6",
-    "5",
-    "8"
-   ]
-  },
-  {
-   "key": "t7",
-   "title": "Enemy rockets and turret guns track and fire to the difficulty of the ship that carries them",
-   "description": "EnemyRocket gets a map (turn_rate, guidance_seconds → guidance; lead_max → lead, ceiling 1.0; warning_time never), applied by MissileCorvette.fire() and RocketBatteryMount._launch_one() (and any other launcher from `q callers EnemyRocket.launch`) between acquire and launch, surviving launch()'s re-read. TurretMount gets a base map; BurstCannonMount / RocketBatteryMount / TorpedoTubeMount add suffixed consts for charge_seconds. TurretMountBuilder.build() applies after slot.add_child(mount) and before pool_specs(), with the host level duck-typed (else NORMAL), and skips BeamTurretMount / PulseRingMount.",
-   "acceptanceCriteria": "- tests/integration/test_difficulty_weapons.gd covers plan §4.7: rocket values after launch at Hard, no compounding after reset, route corvette unscaled, warning_time equal; burst-cannon cooldown × 0.8 and charge × 0.85 at Hard; Carrier dorsal cooldown exactly 7.0 × 0.8; Very Hard mount pools; beam and ring mounts untouched; a non-enemy host builds at Normal.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.0 s).",
-   "type": "feature",
-   "complexity": "medium",
-   "dependsOn": [
-    "t3",
-    "t6"
-   ],
-   "planSections": [
-    "2.3",
-    "2.4",
-    "2.9",
-    "4.7",
-    "5",
-    "8"
-   ]
-  },
-  {
-   "key": "t8",
-   "title": "Heavy Gunships, Carriers, the Space Fortress, the Dreadnought and defense turrets follow difficulty; bosses attack with one more or one fewer gun at once",
-   "description": "Maps per plan §2.10 for heavy_gunship_config.gd, carrier_config.gd, space_fortress_config.gd and dreadnought_config.gd (max_concurrent_attacks [1,2,3,3], critical [2,3,4,4]), defense_turret_config.gd (notice_time). Jamming Structure, Laser Emitter, Power Source and Shield Generator configs stay map-free (exempt, reasons in §2.10). No ladder threshold, part HP or phase field tagged.",
-   "acceptanceCriteria": "- tests/integration/test_difficulty_heavies.gd covers plan §4.8: Fortress and Dreadnought attack_gate admits 3 at Hard / 1 at Easy (critical 4 / 2); ram wind-up floor; CoreRingPool sized from the tuned period; §25 phase rule at Very Hard; Carrier explicit first_launch_delay survives Hard; turret notice_time.\n- Normal density rows unedited and green.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.5 s).",
-   "type": "feature",
-   "complexity": "medium",
-   "dependsOn": [
-    "t3",
-    "t7"
-   ],
-   "planSections": [
-    "2.4",
-    "2.9",
-    "2.10",
-    "4.8",
-    "8"
-   ]
-  },
-  {
-   "key": "t9",
-   "title": "Open Space sends fewer, sparser encounters on Easy and more, sooner ones on Hard and Very Hard; squads share fewer flank slots on Easy",
-   "description": "SquadComms gains react_cooldown (default REACT_COOLDOWN) and claim_slots (default 2); its two readers switch to the channel value. EncounterDirector gains difficulty_override / difficulty() / effective_budget(), scales the budget and reinforcement allowance, the dynamic interval after the draw (same draw count) and the first dynamic time, and sets each new encounter's channel values. Add DIRECTOR and COMMS to enemy_difficulty.gd. Lifecycle numbers and caps unchanged.",
-   "acceptanceCriteria": "- tests/integration/test_difficulty_director.gd and tests/unit/test_squad_comms.gd (append) cover plan §4.9, including the threat-25 refused at Easy / spawned at Hard row and the same-seed interval row.\n- test_encounter_dynamic.gd, test_encounter_reinforcement.gd, test_emergent_strike_group.gd unedited and green.\n- bash /agent/verify.sh green; gate-time reported (allotment 0.8 s).",
-   "type": "feature",
-   "complexity": "medium",
-   "dependsOn": [
-    "t3"
-   ],
-   "planSections": [
-    "2.4",
-    "2.11",
-    "4.9",
-    "8"
-   ]
-  },
-  {
-   "key": "t10a",
-   "title": "Assault level layouts can mark spawns, cues and events per difficulty; a mission plays at the difficulty it started with, and Normal seeds never move",
-   "description": "difficulty_mask (@export_flags, default 15) on LayoutSpawn, RouteCueMarker, LayoutEvent. LayoutCompiler.compile / events / compile_spawn and route_from_path(path, relative_to, difficulty := NORMAL) drop masked nodes; other route_from_path callers keep the default. SpawnEntryResource.seed_index (from the unfiltered compile) used by WaveManager for spawn_seed(). WaveManager.difficulty stamps difficulty_override on every spawn before add_child(); TurretGroup forwards it to its members. Level1Director resolves the level once at load (difficulty_override test seam), compiles with it and sets wave_manager.difficulty. Fixture layout tests/fixtures/layout/difficulty_variant_layout.tscn and determinism rows.",
-   "acceptanceCriteria": "- Rows of plan §4.10 green: Normal compile identical to today; exact masked drops incl. route_from_path; seed_index and runtime rng_seed equal at Easy and Normal; director EASY + global HARD → OWN ship EASY, route ship NORMAL, turret-group members EASY; difficulty -1 stamps nothing; Easy twice equal hashes, Easy vs Normal differ.\n- test_layout_lint.gd, test_level1_layout_play.gd, test_assault_determinism.gd existing rows green unedited.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.0 s).",
-   "type": "feature",
-   "complexity": "medium",
-   "dependsOn": [
-    "t1"
-   ],
-   "planSections": [
-    "2.12",
-    "4.10",
-    "8"
-   ],
-   "effort": "high"
-  },
-  {
-   "key": "t10b",
-   "title": "Assault layouts are linted at every difficulty, and a malformed difficulty mask fails the gate",
-   "description": "LayoutLint.check(layout, difficulty := NORMAL) checks each difficulty's content through the compiler; new ERROR rule L14 difficulty_mask; one LayoutBudget for every difficulty; the test_layout_lint.gd sweep runs every *_layout.tscn at all four difficulties.",
-   "acceptanceCriteria": "- Rows of plan §4.11 green: zero errors ×4 difficulties for every layout; L14 rejects masks 0 and 16 on spawn, cue and event; L11 cross-reference fails at Easy only; L10 at Very Hard reads the same budget.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.0 s).",
-   "type": "feature",
-   "complexity": "medium",
-   "dependsOn": [
-    "t10a"
-   ],
-   "planSections": [
-    "2.12",
-    "2.13",
-    "4.11",
-    "8"
-   ]
-  },
-  {
-   "key": "t11",
-   "title": "The Assault Timeline editor previews a layout at any difficulty",
-   "description": "LayoutTimelineModel.preview_difficulty honoured by alive_at() and its route_from_path() calls; dock dropdown in addons/assault_layout/ (no logic); editor drawing dims masked nodes. View state only: no undo action, layout not marked modified.",
-   "acceptanceCriteria": "- Rows of plan §4.12 appended to tests/integration/test_layout_timeline_model.gd and green.\n- scripts/check-editor-plugin.sh run and its result reported (manual smoke).\n- bash /agent/verify.sh green; gate-time reported (allotment 0.2 s).",
-   "type": "feature",
-   "complexity": "small",
-   "dependsOn": [
-    "t10b"
-   ],
-   "planSections": [
-    "2.12",
-    "2.14",
-    "4.12"
-   ]
-  },
-  {
-   "key": "t12",
-   "title": "Level 1 plays lighter on Easy and busier on Hard and Very Hard, with Normal unchanged",
-   "description": "Author masks in assault/scenes/levels/edelia/1/level_1_layout.tscn: Easy drops at least two coordinated attacks (prefer cues), Hard adds at least one spawn or cue, Very Hard one more. Difficulty-only spawns only as the last child of an existing wave; no new waves or sections. List the variants in DECISIONS Phase 16.",
-   "acceptanceCriteria": "- Rows of plan §4.13 green, including the Normal seed pin (seed_index equals the visible index; section and wave counts equal the recorded pre-edit counts).\n- Lint zero errors at all four difficulties; test_level1_layout_play.gd and test_level1_patterns.gd unedited and green.\n- bash /agent/verify.sh green; gate-time reported (allotment 0.4 s).",
-   "type": "feature",
-   "complexity": "medium",
-   "dependsOn": [
-    "t10b"
-   ],
-   "planSections": [
-    "2.12",
-    "2.13",
-    "2.15",
-    "4.13",
-    "8"
-   ]
-  },
-  {
-   "key": "t13",
-   "title": "Every enemy is covered by a difficulty map and every difficulty respects the fairness floors, mine warnings and ammunition pools — a new enemy without one fails the gate",
-   "description": "tests/integration/test_difficulty_roster.gd + tests/helpers/difficulty_pool_rules.gd: completeness over every ShipConfig subclass (EXEMPT list with reasons) and every EnemyRocket / TurretMount script (merged maps, beam and ring mounts excluded); category reach; monotonic order; telegraph floors; the Phase 7 mine warning rule per difficulty; pools never smaller than Normal and each registered formula held at Very Hard; POOL_EXEMPT with reasons. Gate-time audit of the whole phase.",
-   "acceptanceCriteria": "- Every row of plan §4.14 green, each with its synthetic failing boundary.\n- Phase total gate-time addition ≤ 13 s, reported with scripts/gate-time.sh before / after.\n- bash /agent/verify.sh green.",
-   "type": "test",
-   "complexity": "medium",
-   "dependsOn": [
-    "t4",
-    "t5",
-    "t6",
-    "t7",
-    "t8"
-   ],
-   "planSections": [
-    "2.3",
-    "2.4",
-    "2.5",
-    "2.10",
-    "2.16",
-    "4.14",
-    "8"
-   ]
-  }
- ]
+  "tasks": [
+    {
+      "key": "t1",
+      "title": "The game remembers a chosen difficulty (Easy / Normal / Hard / Very Hard), and the test suite always runs at Normal",
+      "description": "Add the difficulty value. `SettingsState` (global/autoloads/settings_state.gd) gains key `difficulty` in section `gameplay` (get_difficulty / set_difficulty / difficulty_changed(value: StringName)). Create `global/enemy_ai/enemy_difficulty.gd` (`@tool`, static only): `Level` enum, NAMES, MASK_ALL, `current()` (Engine-meta override, else SettingsState found through the tree root, else NORMAL), `set_override` / `clear_override` / `override_level` stored in `Engine` metadata (never a static var), `level_of`, `bit`, and the `FACTORS` table. Add `res://.gutconfig.json` + `tests/hooks/pre_run_difficulty.gd` so every GUT run is pinned to Normal; verify with `-gpo` that only `pre_run_script` changes, else use the documented command-line fallback and log it in DECISIONS.",
+      "acceptanceCriteria": "- tests/unit/test_settings_state.gd extended, tests/unit/test_enemy_difficulty.gd and tests/integration/test_difficulty_suite_guard.gd added, rows of plan §4.1 green, including the boundary (override cleared + store Hard → current() is HARD).\n- The override is held in Engine metadata.\n- The `-gpo` diff result is reported in the final message.\n- Existing suite green, unedited; bash /agent/verify.sh green; gate-time before/after reported (allotment 0.3 s).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [],
+      "planSections": [
+        "2.1",
+        "2.4",
+        "4.1",
+        "5",
+        "8"
+      ]
+    },
+    {
+      "key": "t2",
+      "title": "The player can pick the difficulty from the pause menu's Settings panel",
+      "description": "Add a third Settings row \"Difficulty\" (global/ui/pause_menu/settings_panel.tscn / settings_panel.gd) cycling Easy → Normal → Hard → Very Hard through SettingsState, with the hint line. The panel re-reads the store on open() / cycle() like the other two rows (no signal connection). The one permitted edit to an existing test: the row-count assertion in tests/integration/test_pause_menu_settings.gd:172 becomes 3 (log it in DECISIONS).",
+      "acceptanceCriteria": "- Rows of plan §4.2 appended to tests/integration/test_pause_menu_settings.gd and green.\n- Only the :172 assertion of existing rows changed.\n- bash /agent/verify.sh green; gate-time reported (allotment 0.3 s).",
+      "type": "feature",
+      "complexity": "small",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.2",
+        "4.2"
+      ],
+      "effort": "medium"
+    },
+    {
+      "key": "t3",
+      "title": "Enemies spawned at a non-Normal difficulty take tuned behaviour numbers on their own config copy, while hit points and damage stay identical",
+      "description": "Cross-cutting: the seam every enemy passes through. In assault/scenes/enemies/base_enemy.gd add difficulty_override, the shipped-config capture (whenever config still has a resource_path, covering the four scenes that reassign config in their .tscn), level resolution (follower child answering finish_route → NORMAL first, then difficulty_override, then EnemyDifficulty.current()), the one-time apply at the first _enter_tree(), difficulty_level(), and the _on_difficulty_applied(level) virtual for pool resizes. In enemy_difficulty.gd add merged_maps() (suffixed consts DIFFICULTY_LEVERS[_X] etc. merged base → leaf, later wins, cached; never a map on ShipConfig), apply() with the six applier rules and apply_to_object(). Build the two-level fixture under tests/fixtures/difficulty/, the identity sweep over every enemy scene × 4 levels and the forbidden-field sweep (String.match whole-name globs). No family maps yet (t4-t8). Needs its own plan and review. Also create tests/helpers/difficulty_inequalities.gd (no class_name; static rules() returning an empty Array[Dictionary] of {name, scene, levels, check: static Callable, reason}, and static evaluate(rule, entity) -> String) that t4-t8 fill and t13 evaluates, and the variant-capture fixture difficulty_variant_fixture.tscn (its .tscn reassigns config to difficulty_fixture_variant.tres, cooldown field 2.0 against the base .tres's 1.0). Floors and ceilings never move a value past its shipped one (effective floor = min(floor, shipped), effective ceiling = max(ceiling, shipped)).",
+      "acceptanceCriteria": "- tests/integration/test_difficulty_seam.gd and test_difficulty_identity.gd cover every row of plan §4.3, including the merge rows (subclass suffix wins, ShipConfig map empty), the real-RouteFollower row, the variant-capture fixture row (Hard reads 2.0 × 0.8 = 1.6, which only a correct capture of the scene's variant .tres gives; base fixture control 0.8), the pool-hook row and the forbidden-field boundaries (max_health, aimed_speed, rear_engage_seconds, mine_warning fail; pulse_lock_seconds passes).\n- At NORMAL nothing is written (existing suite green unedited, test_config_instance_isolation.gd included).\n- base_enemy.gd never names RouteFollower; ShipConfig.privatise() unchanged.\n- bash /agent/verify.sh green; scripts/check-test-leaks.sh clean; gate-time reported (allotment 2.0 s).\n- tests/helpers/difficulty_inequalities.gd exists with an empty rules() and an evaluate() proven on one synthetic holding and one synthetic broken rule; it compiles under test_project_load_integrity.gd.",
+      "type": "feature",
+      "complexity": "large",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.3",
+        "2.4",
+        "2.5",
+        "4.3",
+        "5",
+        "8"
+      ],
+      "effort": "xhigh"
+    },
+    {
+      "key": "t4",
+      "title": "Swarm Drones, Razor Drones, Fighters and Gatlings aim, feint and coordinate differently per difficulty, and fire their full bursts on Hard",
+      "description": "Add DIFFICULTY_LEVERS / DIFFICULTY_VALUES to fighter_config.gd, gatling_interceptor_config.gd, razor_drone_config.gd, swarm_drone_config.gd per plan §2.6 (not rear_engage_seconds). Promote the named brain consts to config fields while keeping every const as the Normal default; promote Razor's hard-coded pulse accuracy to pulse_accuracy. Override _on_difficulty_applied() in fighter.gd and gatling_interceptor.gd so their scene pools grow to the existing pool formulas on the private config. The pool hook runs inside _enter_tree(): reach pools with get_node(), read the round's lifetime off its PackedScene (no instancing), compute the Gatling's min_window_period() from config fields; write each formula as a static function t13's pool registry can call. Before tagging a field, grep tests/ for an existing inequality that reads it: keep it with a floor / ceiling and add a rule to tests/helpers/difficulty_inequalities.gd, or leave the field untagged.",
+      "acceptanceCriteria": "- tests/integration/test_difficulty_small_craft.gd covers plan §4.4: accuracy 0.35/0.7/0.85 (Fighter) and 0.4/0.8/0.95 (Gatling) read from the built patterns; Razor feint ordering over a fixed seed set; Swarm lead window; promoted consts still exist and equal the field defaults; Very Hard pool rows with a control showing the scene size is short.\n- Existing family rows green unedited.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.5 s).\n- The static pool formulas equal the existing pool rows' values at Normal without instancing the round; any inequality found over a tagged field is in tests/helpers/difficulty_inequalities.gd.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t3"
+      ],
+      "planSections": [
+        "2.3",
+        "2.4",
+        "2.6",
+        "4.4",
+        "5",
+        "8"
+      ]
+    },
+    {
+      "key": "t5",
+      "title": "A Very Hard sniper shows a decoy line and leaves its firing point sooner for more varied angles; Ram Corvettes and Bombers follow difficulty too",
+      "description": "Maps for sniper_config.gd (aim_seconds, break_min, break_cap, settle_cap, aim_track_rate; Very Hard decoy_telegraph, min_bearing_change, random_candidates, seed_jitter; relocate_cap untagged; SETTLE_CAP promoted, const kept), ram_corvette_config.gd and bomber_config.gd per plan §2.7. Ram fairness inequalities (review round 2): lead_max and windup_track_fraction stay untagged; wind_up_seconds gets floor 0.625 (post-freeze dodge window wind_up × (1 − 0.6) ≥ 0.25 s); line_up_cap gets floor 0.42 (hard-brake rule (700 − 30) / 1600 ≤ line_up_cap); add the worst-case, post-freeze and hard-brake rules (all four levels) and the Assault deferral rule (Normal only, with its reason) to tests/helpers/difficulty_inequalities.gd. Bomber ordnance timings and guidance (mine_warning, mine_arm_delay, gravity_bomb_*, pursuit_lead, pursuit_turn_rate) stay untagged. Bomber tags min_run_period as decision and overrides _on_difficulty_applied() so MinePool and the bomb pools grow on Hard / Very Hard. The Bomber pool hook runs inside _enter_tree(): reach pools with get_node() and read bomb max_time off the PackedScene.",
+      "acceptanceCriteria": "- tests/integration/test_difficulty_specialists_a.gd covers plan §4.5: DECOY at Very Hard only; AIM and LOCK durations in ticks; shot-to-RELOCATE 1.4 s at Very Hard against 2.0 s at Normal on one seed; ≥ 60° bearing change; route sniper stays Normal; Ram wind-up 0.625 s at Hard and Very Hard (floor) / 0.845 s at Easy measured in ticks, post-freeze window ≥ 0.25 s at all four, lead_max and windup_track_fraction 0.6 at all four, line_up_cap 0.42 at Hard / Very Hard, lead_min 0.18 at Hard; Bomber lead ceiling, ordnance timings equal at all levels, pool rows with a control.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.5 s).\n- The four Ram rules are in tests/helpers/difficulty_inequalities.gd and each holds when evaluated on the built Ram at the levels in its mask.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t3"
+      ],
+      "planSections": [
+        "2.3",
+        "2.4",
+        "2.7",
+        "4.5",
+        "5",
+        "8"
+      ]
+    },
+    {
+      "key": "t6",
+      "title": "Missile Corvettes, Support Ships, Mine Layers, Hackers, Laser Tenders and Twin-Laser Drones follow difficulty; a Very Hard Hacker pulse locks abilities",
+      "description": "Maps per plan §2.8 for missile_corvette_config.gd, support_ship_config.gd (repair / shield fields frozen), mine_layer_config.gd (mine timings untouched), hacker_frigate_config.gd (pulse_lock_seconds [0,0,0,1.0]; Disruptor keeps 1.5), laser_tender_config.gd and twin_laser_drone_config.gd (attack_period_min/max). missile_corvette.gd overrides _on_difficulty_applied() so its four rocket pools grow to EnemyRocketScenes.pool_size_for(kind, private cfg). The corvette pool hook runs inside _enter_tree(): reach pools with get_node() (the @onready refs are null there); pool_size_for reads rocket max_time off the PackedScene. The Hacker Disruptor row is a regression row only (t3's variant fixture proves the capture). Before tagging a field, grep tests/ for an existing inequality that reads it (floor / ceiling plus a registry rule, or untagged).",
+      "acceptanceCriteria": "- tests/integration/test_difficulty_specialists_b.gd covers plan §4.6: salvo period and telegraph at Hard; Very Hard corvette pools with a control and a three-salvo run with no null acquire; Hacker lock at Very Hard only and the Disruptor at 1.5; Support repair / shield equal at all levels; Mine Layer pools and caps equal; Tender / Twin periods scaled.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.0 s).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t3"
+      ],
+      "planSections": [
+        "2.3",
+        "2.4",
+        "2.8",
+        "4.6",
+        "5",
+        "8"
+      ]
+    },
+    {
+      "key": "t7",
+      "title": "Enemy rockets and turret guns track and fire to the difficulty of the ship that carries them",
+      "description": "EnemyRocket gets a map (turn_rate → guidance with ceiling 1.76, which keeps Phase 5's PURSUIT dodge rule cruise_speed / turn_rate ≥ 250; lead_max → lead, ceiling 1.0; guidance_seconds and warning_time never tagged), applied by MissileCorvette.fire() and RocketBatteryMount._launch_one() (and any other launcher from `q callers EnemyRocket.launch`) between acquire and launch, surviving launch()'s re-read. TurretMount gets a base map; BurstCannonMount / RocketBatteryMount / TorpedoTubeMount add suffixed consts for charge_seconds. TurretMountBuilder.build() applies after slot.add_child(mount) and before pool_specs(), with the host level duck-typed (else NORMAL), and skips BeamTurretMount / PulseRingMount. Add the PURSUIT turn-radius rule (all four levels, evaluated on a rocket launched by a corvette spawned at that level) to tests/helpers/difficulty_inequalities.gd.",
+      "acceptanceCriteria": "- tests/integration/test_difficulty_weapons.gd covers plan §4.7: PURSUIT turn_rate 1.2 / 1.6 / 1.76 / 1.76 after launch (radius ≥ 250 px at every level), lead_max 0.96 at Hard, guidance_seconds and warning_time equal at all levels, cluster turn_rate 0.805 at Hard, no compounding after reset, route corvette unscaled; burst-cannon cooldown × 0.8 and charge × 0.85 at Hard; Carrier dorsal cooldown exactly 7.0 × 0.8; Very Hard mount pools; beam and ring mounts untouched; a non-enemy host builds at Normal.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.0 s).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t3",
+        "t6"
+      ],
+      "planSections": [
+        "2.3",
+        "2.4",
+        "2.9",
+        "4.7",
+        "5",
+        "8"
+      ]
+    },
+    {
+      "key": "t8",
+      "title": "Heavy Gunships, Carriers, the Space Fortress, the Dreadnought and defense turrets follow difficulty; bosses attack with one more or one fewer gun at once",
+      "description": "Maps per plan §2.10 for heavy_gunship_config.gd, carrier_config.gd, space_fortress_config.gd and dreadnought_config.gd (max_concurrent_attacks [1,2,3,3], critical [2,3,4,4]), defense_turret_config.gd (notice_time). Jamming Structure, Laser Emitter, Power Source and Shield Generator configs stay map-free (exempt, reasons in §2.10). No ladder threshold, part HP or phase field tagged. Add the rule 'Dreadnought broadside_cooldown_seconds ≥ its built HEAVY_CANNON mount's cooldown' (all four levels, on built objects) to tests/helpers/difficulty_inequalities.gd; grep tests/ before tagging any other field.",
+      "acceptanceCriteria": "- tests/integration/test_difficulty_heavies.gd covers plan §4.8: Fortress and Dreadnought attack_gate admits 3 at Hard / 1 at Easy (critical 4 / 2); ram wind-up floor; CoreRingPool sized from the tuned period; §25 phase rule at Very Hard; Carrier explicit first_launch_delay survives Hard; turret notice_time.\n- Normal density rows unedited and green.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.5 s).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t3",
+        "t7"
+      ],
+      "planSections": [
+        "2.3",
+        "2.4",
+        "2.9",
+        "2.10",
+        "4.8",
+        "8"
+      ]
+    },
+    {
+      "key": "t9",
+      "title": "Open Space sends fewer, sparser encounters on Easy and more, sooner ones on Hard and Very Hard; squads share fewer flank slots on Easy",
+      "description": "SquadComms gains react_cooldown (default REACT_COOLDOWN) and claim_slots (default 2); its two readers switch to the channel value. EncounterDirector gains difficulty_override / difficulty() / effective_budget(), scales the budget and reinforcement allowance, the dynamic interval after the draw (same draw count) and the first dynamic time, and sets each new encounter's channel values. Add DIRECTOR and COMMS to enemy_difficulty.gd. Lifecycle numbers and caps unchanged.",
+      "acceptanceCriteria": "- tests/integration/test_difficulty_director.gd and tests/unit/test_squad_comms.gd (append) cover plan §4.9, including the threat-25 refused at Easy / spawned at Hard row and the same-seed interval row.\n- test_encounter_dynamic.gd, test_encounter_reinforcement.gd, test_emergent_strike_group.gd unedited and green.\n- bash /agent/verify.sh green; gate-time reported (allotment 0.8 s).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t3"
+      ],
+      "planSections": [
+        "2.4",
+        "2.11",
+        "4.9",
+        "8"
+      ]
+    },
+    {
+      "key": "t10a",
+      "title": "Assault level layouts can mark spawns, cues and events per difficulty; a mission plays at the difficulty it started with, and Normal seeds never move",
+      "description": "difficulty_mask (@export_flags, default 15) on LayoutSpawn, RouteCueMarker, LayoutEvent. LayoutCompiler.compile / events / compile_spawn and route_from_path(path, relative_to, difficulty := NORMAL) drop masked nodes; other route_from_path callers keep the default. SpawnEntryResource.seed_index (from the unfiltered compile) used by WaveManager for spawn_seed(). WaveManager.difficulty stamps difficulty_override on every spawn before add_child(); TurretGroup forwards it to its members. Level1Director resolves the level once at load (difficulty_override test seam), compiles with it and sets wave_manager.difficulty. Fixture layout tests/fixtures/layout/difficulty_variant_layout.tscn and determinism rows. Depends on t3 because the stamp writes BaseEnemy.difficulty_override and the rows read difficulty_level() and the seam's follower check, all built by t3 — do not add them here.",
+      "acceptanceCriteria": "- Rows of plan §4.10 green: Normal compile identical to today; exact masked drops incl. route_from_path; seed_index and runtime rng_seed equal at Easy and Normal; director EASY + global HARD → OWN ship EASY, route ship NORMAL, turret-group members EASY; difficulty -1 stamps nothing; Easy twice equal hashes, Easy vs Normal differ.\n- test_layout_lint.gd, test_level1_layout_play.gd, test_assault_determinism.gd existing rows green unedited.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.0 s).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t1",
+        "t3"
+      ],
+      "planSections": [
+        "2.3",
+        "2.12",
+        "4.10",
+        "8"
+      ],
+      "effort": "high"
+    },
+    {
+      "key": "t10b",
+      "title": "Assault layouts are linted at every difficulty, and a malformed difficulty mask fails the gate",
+      "description": "LayoutLint.check(layout, difficulty := NORMAL) checks each difficulty's content through the compiler; new ERROR rule L14 difficulty_mask; one LayoutBudget for every difficulty; the test_layout_lint.gd sweep runs every *_layout.tscn at all four difficulties.",
+      "acceptanceCriteria": "- Rows of plan §4.11 green: zero errors ×4 difficulties for every layout; L14 rejects masks 0 and 16 on spawn, cue and event; L11 cross-reference fails at Easy only; L10 at Very Hard reads the same budget.\n- bash /agent/verify.sh green; gate-time reported (allotment 1.0 s).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t10a"
+      ],
+      "planSections": [
+        "2.12",
+        "2.13",
+        "4.11",
+        "8"
+      ]
+    },
+    {
+      "key": "t11",
+      "title": "The Assault Timeline editor previews a layout at any difficulty",
+      "description": "LayoutTimelineModel.preview_difficulty honoured by alive_at() and its route_from_path() calls; dock dropdown in addons/assault_layout/ (no logic); editor drawing dims masked nodes. View state only: no undo action, layout not marked modified.",
+      "acceptanceCriteria": "- Rows of plan §4.12 appended to tests/integration/test_layout_timeline_model.gd and green.\n- scripts/check-editor-plugin.sh run and its result reported (manual smoke).\n- bash /agent/verify.sh green; gate-time reported (allotment 0.2 s).",
+      "type": "feature",
+      "complexity": "small",
+      "dependsOn": [
+        "t10b"
+      ],
+      "planSections": [
+        "2.12",
+        "2.14",
+        "4.12"
+      ]
+    },
+    {
+      "key": "t12",
+      "title": "Level 1 plays lighter on Easy and busier on Hard and Very Hard, with Normal unchanged",
+      "description": "Author masks in assault/scenes/levels/edelia/1/level_1_layout.tscn: Easy drops at least two coordinated attacks (prefer cues), Hard adds at least one spawn or cue, Very Hard one more. Difficulty-only spawns only as the last child of an existing wave; no new waves or sections. List the variants in DECISIONS Phase 16.",
+      "acceptanceCriteria": "- Rows of plan §4.13 green, including the Normal seed pin (seed_index equals the visible index; section and wave counts equal the recorded pre-edit counts).\n- Lint zero errors at all four difficulties; test_level1_layout_play.gd and test_level1_patterns.gd unedited and green.\n- bash /agent/verify.sh green; gate-time reported (allotment 0.4 s).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t10b"
+      ],
+      "planSections": [
+        "2.12",
+        "2.13",
+        "2.15",
+        "4.13",
+        "8"
+      ]
+    },
+    {
+      "key": "t13",
+      "title": "Every enemy is covered by a difficulty map and every difficulty respects the fairness floors, mine warnings and ammunition pools — a new enemy without one fails the gate",
+      "description": "tests/integration/test_difficulty_roster.gd + tests/helpers/difficulty_pool_rules.gd: completeness over every ShipConfig subclass (EXEMPT list with reasons) and every EnemyRocket / TurretMount script (merged maps, beam and ring mounts excluded); category reach across the configs and weapon scripts (guidance reaches only EnemyRocket.turn_rate); monotonic order; telegraph floors; the Phase 7 mine warning rule per difficulty; pools never smaller than Normal and each registered formula held at Very Hard; POOL_EXEMPT with reasons; the fairness inequality sweep: every rule in tests/helpers/difficulty_inequalities.gd holds on its built scene at every level in its mask, the six named rules (PURSUIT turn radius, Ram worst case, Ram post-freeze window, Ram hard brake, Ram Assault deferral at Normal, Dreadnought broadside cooldown) exist, with synthetic failing cases. Gate-time audit of the whole phase: t13 depends on every other task, so it runs last.",
+      "acceptanceCriteria": "- Every row of plan §4.14 green, each with its synthetic failing boundary, including the inequality sweep (a synthetic rule broken at Hard only reports at Hard and not at Normal; the PURSUIT rule fails with the ceiling removed).\n- Phase total (t1-t13) gate-time addition ≤ 13 s against the Phase 15 close (198.0 s), reported with scripts/gate-time.sh before / after.\n- bash /agent/verify.sh green.",
+      "type": "test",
+      "complexity": "medium",
+      "dependsOn": [
+        "t2",
+        "t4",
+        "t5",
+        "t6",
+        "t7",
+        "t8",
+        "t9",
+        "t11",
+        "t12"
+      ],
+      "planSections": [
+        "2.3",
+        "2.4",
+        "2.5",
+        "2.10",
+        "2.16",
+        "4.14",
+        "8"
+      ]
+    }
+  ]
 }

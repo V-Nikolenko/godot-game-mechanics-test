@@ -1,9 +1,10 @@
-# Phase 16 — behaviour-driven difficulty tiers: plan (revision 2)
+# Phase 16 — behaviour-driven difficulty tiers: plan (revision 3)
 
 Plan stage, epic `cmug256v6005tm52wh0nd6wxl`, task `cmug256vd0061m52wj2awm4l3` (2026-12-22). Built on `1-context.md` (what exists,
 requirements R1-R12, hand-overs H1-H13, lever inventory) and `2-research.md` (scope check S1-S12, findings F1-F6, options). Task keys
-(t1 … t13, with t10a / t10b) are the keys of `tasks.json` in this directory. Revision 2 answers all 15 findings of review round 1
-(`4-review.md`); §9 maps each finding to what changed.
+(t1 … t13, with t10a / t10b) are the keys of `tasks.json` in this directory. Revision 2 answered the 15 findings of review round 1
+(`4-review.md`; §9 maps each to what changed); revision 3 answers the 5 findings of review round 2 (#16-#20) and the owner's
+CHANGES_REQUESTED that followed it (§10).
 
 ## Summary for the owner
 
@@ -19,8 +20,8 @@ requirements R1-R12, hand-overs H1-H13, lever inventory) and `2-research.md` (sc
 - **Assault:** level ships fly drawn routes, so difficulty there is level content: a spawn, cue or event can be marked "not on Easy",
   "Very Hard only", and so on. Level 1 gets a few variants. Bosses, turret groups and jammers there take the mission's difficulty.
 - **Left out:** an "only N attackers at once" token system and morale; beams, mines and hazards (Phase 20); live re-tuning.
-- **Risks:** small number changes may go unnoticed (so Very Hard leans on visible behaviour); nothing was play-tested; shorter
-  telegraphs are held above reaction-time floors by tests.
+- **Risks:** small changes may go unnoticed (Very Hard leans on visible behaviour); nothing was play-tested; tests hold telegraphs
+  above reaction floors and re-check earlier dodge rules (rocket turns, the Ram's charge and dodge window) at every difficulty.
 - **Your choices (default in brackets):** (1) damage and speed frozen? [yes] (2) shields, repair and plates count as HP? [yes]
   (3) rockets and turret guns now, beams and mines later? [yes] (4) no token system? [yes] (5) Phase 4's "boosting player gets a
   homing bomb, never a mine wall" unchanged? [yes] (6) Assault bosses, turrets and jammers take the difficulty? [yes] (7) Very Hard
@@ -50,12 +51,20 @@ requirements R1-R12, hand-overs H1-H13, lever inventory) and `2-research.md` (sc
   `difficulty_level()` reports it. A field written before `add_child()` (private ≠ shipped) is left alone. The `.tres` is never written.
 - **Pools grow, never shrink.** When a family's scene `BulletPool` is sized from a field a difficulty shortens, the root overrides
   `BaseEnemy._on_difficulty_applied(level: int)` (called by the seam right after `apply()`, only when level ≠ NORMAL, before any
-  child's `_ready()`) and sets `pool.pool_size = maxi(pool.pool_size, <the existing sizing helper on the private config>)`.
+  child's `_ready()`) and sets `pool.pool_size = maxi(pool.pool_size, <the existing sizing helper on the private config>)`. It runs
+  inside `_enter_tree()`, so `@onready` vars are still null: reach pools with `get_node(^"…")`, read round / rocket / bomb values off
+  the `PackedScene` (`EnemyRocketScenes.pool_size_for`, `EnemyOrdnanceScenes.export_of()`, `get_state()`), and compute brain-derived
+  periods from the config fields the brain would read.
 - **Tag maps** are consts in the config script (and in weapon scripts): `DIFFICULTY_LEVERS` `{ &"field": &"category" }`,
   `DIFFICULTY_VALUES` `{ &"field": [easy, normal, hard, very_hard] }` (absolute; Normal entry = shipped default),
   `DIFFICULTY_FLOORS` / `DIFFICULTY_CEILINGS` `{ &"field": number }`. GDScript forbids a subclass constant with its parent's name, so a
   subclass adds a **suffixed** const (`DIFFICULTY_LEVERS_BURST_CANNON`). `merged_maps()` walks from the base script to the leaf and
   merges every own constant named exactly a prefix or `<prefix>_<SUFFIX>`; later scripts win per field. **Never a map on `ShipConfig`.**
+- **Fairness inequalities.** A field that appears in an existing config inequality (a dodge, fairness or design bound asserted by an
+  earlier phase's test on shipped values) gets a `DIFFICULTY_FLOORS` / `DIFFICULTY_CEILINGS` entry that keeps the inequality at all
+  four levels, or stays untagged. Before tagging a field, grep `tests/` for assertions that read it; add every inequality you keep to
+  the registry `tests/helpers/difficulty_inequalities.gd` (t3 creates it empty; t13 evaluates it on built entities at all four levels). A floor or ceiling
+  never moves a value past its shipped one (effective floor = min(floor, shipped), effective ceiling = max(ceiling, shipped)).
 - **Categories:** `decision`, `telegraph`, `cooldown`, `coordination` (time multipliers), `lead` (prediction, up on Hard), `accuracy`
   (0..1 knob), `spread` (aim error, down on Hard), `guidance` (rocket steering). `telegraph` is only for a field where **longer is always
   safer for the player**; anything with an upper fairness bound (mine warnings) is never tagged.
@@ -215,7 +224,9 @@ return immediately at NORMAL. For each field of `merged_maps(config.get_script()
    a sweep error).
 5. **Floors and ceilings**, after scaling: global floor 0.25 s for `telegraph`, 0.1 s for `decision`; a per-field `floors[f]` (the
    larger of the two applies); the effective floor is capped by the shipped value (a difficulty never *raises* a short value, it only
-   refuses to shorten below the floor). `ceilings[f]` caps from above.
+   refuses to shorten below the floor). `ceilings[f]` caps from above, with the effective ceiling = max(ceiling, shipped) (a ceiling
+   never lowers a value; it only refuses to raise it past the ceiling). Floors and ceilings are how a tagged field keeps an existing
+   fairness inequality (see "Fairness inequalities" below).
 6. A map key naming a missing field, or a non-numeric field in `levers`, is a `push_error` at runtime and a gate failure (§4.3).
 
 `*_min` / `*_max` pairs scaled by the same factor keep their order; a floor that breaks `min ≤ max` is a sweep failure.
@@ -224,15 +235,34 @@ return immediately at NORMAL. For each field of `merged_maps(config.get_script()
 for a Normal period silently fires *less* when a difficulty shortens that period. Rule: a family whose scene pools are sized from a
 tagged field overrides `_on_difficulty_applied(level)` and sets each such pool's `pool_size = maxi(scene size, existing helper on the
 private config)`. The seam calls it inside the root's `_enter_tree()`, when the scene's child nodes exist but before their `_ready()`
-(where `BulletPool` allocates from `pool_size`). Never shrinks; never runs at NORMAL. Families: Fighter, Gatling (t4), Bomber (t5),
+(where `BulletPool` allocates from `pool_size`). Never shrinks; never runs at NORMAL. Because it runs inside `_enter_tree()`, the
+root's `@onready` vars are still null: an override reaches its pools with `get_node(^"FooPool")`, reads round / rocket / bomb values
+(lifetime, `max_time`) off the `PackedScene` without instancing it (`EnemyRocketScenes.pool_size_for(kind, cfg)`,
+`EnemyOrdnanceScenes.export_of()`, or `PackedScene.get_state()` as `EnemyBeamScenes.export_of()` does), and computes a brain-derived
+period (the Gatling's `min_window_period()`) from the config fields the brain would read, since the brain child is not ready yet. Families: Fighter, Gatling (t4), Bomber (t5),
 Missile Corvette (t6). Mounts size their pools after the builder applies the difficulty (t7); code-built pools (Fortress
 `CoreRingPool`) are built in `_ready()` from the private config and need nothing.
+
+**Fairness inequalities.** Round 1's mine finding generalises: a difficulty that *strengthens* a field can break a lower bound an
+earlier phase asserted, and a difficulty that lengthens one can break an upper bound — and those rows read shipped values only, so the
+gate stays green. Rule: a field used in an existing config inequality gets a floor or ceiling that keeps the inequality at all four
+levels, or stays untagged. t3 creates `tests/helpers/difficulty_inequalities.gd` (no `class_name`; `static func rules() ->
+Array[Dictionary]`, each `{name: String, scene: String, levels: int (a difficulty mask), check: Callable, reason: String}` where
+`check` is a **static** method of the helper taking the built entity (or the built weapon object) and returning `""` when the
+inequality holds, else a message; never a lambda) with an empty list and `static func evaluate(rule, entity) -> String`. Tasks t4-t8
+append a rule for every inequality they keep over a field they tag; t13 spawns each rule's scene at every level in its mask and fails
+on any message. A bound that only binds in Assault, where every ship it concerns is route-driven and so always Normal, is listed with
+`levels` = NORMAL only and that reason.
 
 **Fixture** (`tests/fixtures/difficulty/`): a `BaseEnemy` fixture scene with a fixture config chain of **two levels** —
 `difficulty_fixture_config.gd` (extends `ShipConfig`; `DIFFICULTY_LEVERS` with one field per category, `DIFFICULTY_VALUES` with one
 bool and one float, one floor, one ceiling) and `difficulty_fixture_sub_config.gd` (extends it; `DIFFICULTY_LEVERS_SUB` re-categorises
 one field and adds one) — plus a `BulletPool` child sized from a cooldown field and an `_on_difficulty_applied` override, so t3 is
-complete before any family has a map.
+complete before any family has a map. **Variant-capture fixture:** a second fixture scene (`difficulty_variant_fixture.tscn`) whose
+`.tscn` reassigns `config` to `difficulty_fixture_variant.tres` — same script as the base fixture config, but its `cooldown`-tagged
+field is 2.0 against the base `.tres`'s 1.0 (the script default `config`). At Hard that field must read 2.0 × 0.8 = 1.6: only a
+capture of the scene's variant `.tres` as shipped produces it (a wrong capture of the script default sees private 2.0 ≠ shipped 1.0 and
+leaves 2.0 by rule 1). This is the row that proves the capture; the Hacker Disruptor row (t6) is a regression row only.
 
 Tests (t3): see §4.3. Gate-time allotment 2.0 s.
 
@@ -302,8 +332,12 @@ before that; rows read the **copied** value.
 pools 20 and 8; `gatling_interceptor.tscn` `StreamPool` 36; the Normal formulas are the pool rows `test_fighter.gd:259-280` —
 `EnemyRounds.pool_size_for(max_burst, round_lifetime, min_burst_period)` — and `test_gatling_interceptor.gd:208` with
 `brain.min_window_period()`). Override `_on_difficulty_applied(level)` in `fighter.gd` / `gatling_interceptor.gd` to set each pool to
-`maxi(scene size, that formula on the private config)`. If a formula needs the brain (not yet ready at `_enter_tree()`), compute the
-same value from the config fields it reads.
+`maxi(scene size, that formula on the private config)`. The hook runs inside `_enter_tree()`: reach the pools with `get_node()` (the
+`@onready` refs are still null), read the round's lifetime off the round's `PackedScene` (the `get_state()` / `export_of()` shape; the
+existing pool rows instance the round, `test_fighter.gd:258-261`, which the hook must not do), and compute the Gatling's
+`min_window_period()` from the config fields that brain method reads (the brain is not ready yet). Write each formula as a static
+function both the hook and t13's pool registry call. No Fighter / Gatling field this task tags is in an existing inequality other than
+the pool rules (check with a grep of `tests/` before tagging; any found goes into `tests/helpers/difficulty_inequalities.gd`).
 
 **R8 — the accuracy knob:** `TargetInfo.aim_direction(from, shot_speed, accuracy)` (`target_info.gd:115`) is unchanged; the difficulty
 moves the number passed: Fighter `aimed_accuracy` 0.7 → Easy 0.35 / Hard 0.85; Gatling `accuracy` 0.8 → 0.4 / 0.95; Razor
@@ -316,7 +350,7 @@ Tests (t4): §4.4. Gate-time allotment 1.5 s.
 | Family | `DIFFICULTY_LEVERS` | values / floors / promotions |
 |---|---|---|
 | Sniper (`sniper_config.gd`) | telegraph `aim_seconds` (1.3); decision `break_min` (1.0), `break_cap` (2.0), `settle_cap`; lead `aim_track_rate` (2.0) | floor `aim_seconds` 1.0; values `decoy_telegraph` [false, false, false, true], `min_bearing_change` [45, 45, 50, 60] (degrees, `sniper_config.gd:37`), `random_candidates` [3, 3, 4, 5], `seed_jitter` [15, 15, 20, 25]; **promote** `sniper_brain.gd` `SETTLE_CAP` 1.5 → `settle_cap` (the const stays as the Normal default). `lock_seconds` 0.5 never tagged (H3 floor). `relocate_cap` **not** tagged |
-| Ram Corvette (`ram_corvette_config.gd`) | telegraph `wind_up_seconds` (0.65); lead `lead_min`, `lead_max`, `windup_track_rate`; accuracy `windup_track_fraction`; decision `line_up_cap`, `stagger_seconds` | floor `wind_up_seconds` 0.5 (IDEAS §5.7 "0.5-0.8 s") |
+| Ram Corvette (`ram_corvette_config.gd`) | telegraph `wind_up_seconds` (0.65); lead `lead_min` (0.15), `windup_track_rate`; decision `line_up_cap`, `stagger_seconds` | floor `wind_up_seconds` **0.625** (keeps the post-freeze dodge window ≥ 0.25 s, below); floor `line_up_cap` **0.42** (keeps the hard-brake rule, below); **`lead_max` and `windup_track_fraction` untagged** (fairness inequalities, below) |
 | Bomber (`bomber_config.gd`) | decision `replan_interval`, `approach_cap`, `reposition_min`, `reposition_max`, `min_run_period`; lead `lead_factor`, `horizon` | ceiling `lead_factor` 1.0. **Ordnance timings and guidance never tagged** |
 
 **How the sniper "relocates sooner".** After a shot the sniper is in BREAK_CONTACT; it leaves for a new firing point (RELOCATE) once
@@ -324,6 +358,29 @@ Tests (t4): §4.4. Gate-time allotment 1.5 s.
 `break_cap` are the levers: Very Hard 0.7 / 1.4 s (Normal 1.0 / 2.0; order kept). `relocate_cap` is a travel timeout for a move already
 under way, floored by `distance / relocate_speed + 1` (`sniper_brain.gd:384-386`); shortening it only abandons far points, so it stays
 untagged.
+
+**Ram fairness inequalities (review round 2, #17).** Two existing Ram rows bound fields this phase would otherwise tag:
+
+- *Worst case fits the charge* (`test_ram_corvette.gd:718-720`): `engage_range + lead_max × 420 + overshoot <= charge_speed ×
+  charge_max_time` — 420 + 0.6 × 420 + 220 = 892 ≤ 899 at Normal. `lead_max` × 1.2 = 0.72 would give 942 > 899 (the charge times out
+  before its overshoot), and the shipped 0.6 already sits at the inequality's limit (≈ 0.617). So `lead_max` stays **untagged**;
+  `lead_min` (0.15 → 0.18 at Hard, below `lead_max`, order kept) carries the Ram's prediction lever with `windup_track_rate`.
+- *Post-freeze dodge window*: the aim tracks the player for `windup_track_fraction` (0.6) of the wind-up and then freezes
+  (`ram_corvette_config.gd:47-48`, `ram_corvette_brain.gd:538`); the window the player reacts to is `wind_up_seconds × (1 −
+  windup_track_fraction)` = 0.65 × 0.4 = 0.26 s at Normal. Tagging the fraction as `accuracy` while the wind-up shortens would give
+  0.13 s at Very Hard. So `windup_track_fraction` stays **untagged**, and `wind_up_seconds` gets the per-field floor 0.625 = 0.25 /
+  (1 − 0.6), so the window is ≥ 0.25 s (the global telegraph floor) at every level: wind-up Easy 0.845, Normal 0.65, Hard 0.625
+  (0.5525 floored), Very Hard 0.625. The 0.5 s total floor (IDEAS §5.7 "0.5-0.8 s") is implied.
+- *The hard brake fits the line-up* (`test_ram_corvette.gd:721-722`): `(max(charge_speed, exposed_charge_speed) − 30) / braking <=
+  line_up_cap` — (700 − 30) / 1600 = 0.419 ≤ 0.5. `line_up_cap` is tagged `decision`, and × 0.8 = 0.4 would break it, so it gets the
+  per-field floor 0.42: Easy 0.7, Normal 0.5, Hard 0.42 (0.4 floored), Very Hard 0.42.
+- *Assault deferral bound* (`test_ram_corvette.gd:716`, `wind_up_seconds + charge_max_time` = 2.1 s, "the Assault deferral bound
+  t21/t22 rely on"): Easy's 0.845 + 1.45 = 2.295 s exceeds it. Assault Rams are route ships (always Normal), and an AI-driven Ram on
+  Easy only defers the other attackers *longer*, which is safe; the registry lists it with `levels` NORMAL and that reason.
+
+All four go into `tests/helpers/difficulty_inequalities.gd` (the first three at all four levels). The Sniper's and Bomber's tagged fields
+were checked against their existing rows: `aim_seconds` (floor 1.0) and `lock_seconds` (untagged) are the H3 floor; `lead_factor` has
+its ceiling 1.0; no other existing inequality reads a tagged field — recheck with a grep of `tests/` before tagging.
 
 Result, the IDEAS §29 example: a Very Hard sniper aims for 1.04 s (Normal 1.3, floor 1.0), locks for 0.5 s at every difficulty,
 breaks contact and leaves for its next firing point after at most 1.4 s (Normal 2.0), demands 60° of bearing change between firing
@@ -366,8 +423,9 @@ A long Hacker movement row writes `first_pulse_delay = 1000` (CLAUDE.md) — an 
 **Missile Corvette pools.** `missile_corvette.tscn:130-151` sizes `DumbPool` / `PursuitPool` / `ClusterPool` / `WarheadPool` at 3 / 6 /
 3 / 4, which equals `EnemyRocketScenes.pool_size_for(kind, cfg)` = `count × ceil(max_time / salvo_period_min)`
 (`enemy_rocket_scenes.gd:36-38`) at the shipped period. At Hard the Dumb pool needs 3 × ceil(4.0 / 3.2) = 6. `missile_corvette.gd`
-overrides `_on_difficulty_applied(level)`: each pool's `pool_size = maxi(scene size, pool_size_for(kind, private cfg))`. This task owns
-that edit; t7 (which edits `MissileCorvette.fire()` in the same file) depends on t6.
+overrides `_on_difficulty_applied(level)`: each pool's `pool_size = maxi(scene size, pool_size_for(kind, private cfg))`, the pools
+reached with `get_node(^"DumbPool")` etc. (the hook runs in `_enter_tree()`, before `@onready`), `pool_size_for` reading each rocket's
+`max_time` off its `PackedScene` as it already does. This task owns that edit; t7 (which edits `MissileCorvette.fire()` in the same file) depends on t6.
 
 **Mine Layer pools need nothing:** they are sized from `max_live_mines` and the variant weights (`mine_layer_config.gd:35-38`), a live
 cap that is never tagged, so a shorter pass period never starves them (the cap just binds sooner). The Hacker's `DartPool` (4) holds at
@@ -385,8 +443,15 @@ duck-typed: `host.difficulty_level()` if `host.has_method(&"difficulty_level")`,
 corvette's or heavy's guns and rockets are unchanged.
 
 - **`EnemyRocket`** (`assault/scenes/projectiles/enemy_rockets/enemy_rocket.gd`): `DIFFICULTY_LEVERS = { &"turn_rate": &"guidance",
-  &"guidance_seconds": &"guidance", &"lead_max": &"lead" }`, `DIFFICULTY_CEILINGS = { &"lead_max": 1.0 }`. **`warning_time` untagged**
-  (forbidden; the warhead fairness row reads it). Applied in `MissileCorvette.fire()` and `RocketBatteryMount._launch_one()` between
+  &"lead_max": &"lead" }`, `DIFFICULTY_CEILINGS = { &"turn_rate": 1.76, &"lead_max": 1.0 }`. The `turn_rate` ceiling keeps Phase 5's
+  PURSUIT dodgeability rule `cruise_speed / turn_rate >= 250` (`test_enemy_rockets.gd:310`; `pursuit_rocket.tscn` cruise 440, turn
+  1.6 = 275 px; 440 / 250 = 1.76): PURSUIT turns at 1.2 / 1.6 / 1.76 / 1.76 rad/s (Easy / Normal / Hard / Very Hard; × 1.15 = 1.84 would
+  be 239 px). The other kinds turn at ≤ 0.7 (cluster 0.7, warhead 0.6; dumb and submunition 0) and stay far under the ceiling (cluster
+  0.84 at Very Hard = 452 px). **`guidance_seconds` untagged:** the Phase 5 dodge rows were measured against the shipped steering window
+  (3.0 s PURSUIT), and a longer window at Hard is a dodge the gate never measured. **`warning_time` untagged** (forbidden; the warhead
+  fairness row reads it). The rule `cruise_speed / turn_rate >= 250` for PURSUIT goes into `tests/helpers/difficulty_inequalities.gd`
+  (evaluated on a rocket launched by a corvette at each level), as does the launcher-speed pair at :307-308 (untagged fields, kept as
+  a guard). Applied in `MissileCorvette.fire()` and `RocketBatteryMount._launch_one()` between
   acquire and `launch()` (the rocket re-applies its exports in `launch()`, `enemy_rocket.gd:201`, so check that the applied values
   survive it; apply after that re-read if needed). Any other launcher found by `tools/codegraph/q callers EnemyRocket.launch` gets the
   same line. Cluster submunitions inherit nothing extra.
@@ -423,6 +488,12 @@ Tests (t7): §4.7. Gate-time allotment 1.0 s.
 own; the fence beam is a beam, Phase 20), `PowerSourceConfig` (no attack; `assault_drift_speed` only), `ShieldGeneratorConfig` (every
 field is shield capacity / regeneration, HP-like, owner choice 2), `BonusDroneConfig` (a score target with no attack),
 `SalvageDroneConfig` (an Open Space event, never combat).
+
+**Inequalities (registry `tests/helpers/difficulty_inequalities.gd`).** `test_dreadnought_weapons.gd:491` asserts
+`broadside_cooldown_seconds >= the HEAVY_CANNON scene's cooldown` ("only written upward"). At a non-Normal level both sides are
+scaled by the same `cooldown` factor (the config by the seam, the mount by t7's builder, before `dreadnought_brain.gd:363` writes the
+larger onto the mount), so it holds; t8 adds the rule evaluated on the **built** mount and config at all four levels. Before tagging any
+other heavy / boss field, grep `tests/` for an assertion reading it; none was found for the fields in the table above.
 
 The §25 phase rule (`phase_snapshot()`, every phase changes ≥ 2 of 6 aspects) is about the ladder's structure; no ladder threshold,
 part HP or phase field is tagged. Pools built from config periods in `_ready()` (the Fortress `CoreRingPool`, sized by
@@ -551,7 +622,8 @@ Tests (t12): §4.13. Gate-time allotment 0.4 s.
   cycle, Phase 20 / no fields, beam / no attack / shield fields are HP-like). Every `EnemyRocket` / `TurretMount` script with a
   cooldown / telegraph / lead export has a map (base or suffixed), except the beam and ring mounts, which are excluded by the builder.
   A new enemy without a map fails the gate the day it lands. `ShipConfig` itself declares no `DIFFICULTY_*` constant.
-- **Category reach:** every `FACTORS` category reaches at least one field across the roster (research F1's "not linked up in code").
+- **Category reach:** every `FACTORS` category reaches at least one field across the configs **and weapon scripts** (`EnemyRocket`,
+  `TurretMount` and its subclasses) — `guidance` reaches only `EnemyRocket.turn_rate` (research F1's "not linked up in code").
 - **Monotonic:** for every tagged field, Easy ≥ Normal ≥ Hard ≥ Very Hard for `decision` / `telegraph` / `cooldown` / `coordination` /
   `spread`; the reverse for `lead` / `guidance` / `accuracy`; `*_min ≤ *_max` at every level.
 - **Floors per difficulty:** sniper `lock_seconds` 0.5 at all levels; every `telegraph` value ≥ min(shipped, max(0.25, its floor)).
@@ -559,13 +631,24 @@ Tests (t12): §4.13. Gate-time allotment 0.4 s.
   the per-drop warning each mine-dropping family writes (Bomber `mine_warning`, the Mine Layer's per-drop values if it writes any), read
   from the built entity's private config at each of the four difficulties; plus a synthetic config whose warning scales with difficulty,
   which must fail at Easy.
+- **Fairness inequalities per difficulty:** every rule in `tests/helpers/difficulty_inequalities.gd` (created empty by t3, filled by
+  t4-t8) is evaluated on its scene **built** at every level in its `levels` mask (the entity spawned with `difficulty_override`; a
+  rocket launched by a corvette spawned at that level; a mount built for a host at that level) and must return `""`. At least these
+  rules are present (t13 asserts their names exist): PURSUIT turn radius `cruise_speed / turn_rate >= 250` (all four); Ram worst case
+  `engage_range + lead_max × 420 + overshoot <= charge_speed × charge_max_time` (all four); Ram post-freeze window `wind_up_seconds ×
+  (1 − windup_track_fraction) >= 0.25` (all four); Ram hard brake `(max(charge_speed, exposed_charge_speed) − 30) / braking <=
+  line_up_cap` (all four); Ram Assault deferral `wind_up_seconds + charge_max_time <= 2.1` (Normal only: Assault Rams are route ships);
+  Dreadnought broadside cooldown ≥ its built HEAVY_CANNON mount's (all four). Boundary: a synthetic rule over the fixture config whose
+  tagged field breaks its bound at Hard only must report a message at Hard and none at Normal; a second synthetic rule over the PURSUIT
+  rocket with the ceiling removed (`turn_rate` × 1.15 computed by the test) fails.
 - **Pools per difficulty:** every enemy scene spawned at Very Hard has no `BulletPool` smaller than at Normal; a registry
   (`tests/helpers/difficulty_pool_rules.gd`, `{scene, pool node, sizing callable}`) holds the formula of each resized family (Fighter,
   Gatling, Bomber, Missile Corvette) and each holds at Very Hard; every enemy scene with a scene-authored `BulletPool` whose config has a
   `cooldown` / `decision`-tagged field is in the registry or on `POOL_EXEMPT` with a reason (Sniper: one rail shot per cycle far longer
   than the round's life; Hacker / Disruptor `DartPool`: ≤ 3 darts per pulse; Razor: one post-miss pulse per dash; Mine Layer: sized by the
   live cap).
-- **Gate time** measured with `scripts/gate-time.sh` before / after; the phase total ≤ 13 s.
+- **Gate time** measured with `scripts/gate-time.sh` before / after; the phase total ≤ 13 s. t13 runs last (it depends on every other
+  task), so this is the phase's audit: compare against the Phase 15 close (198.0 s).
 
 Tests (t13): §4.14. Gate-time allotment 0.5 s.
 
@@ -601,15 +684,17 @@ Tests (t13): §4.14. Gate-time allotment 0.5 s.
 | t7 | Weapon scenes: rockets and turret mounts through their launchers; beam / ring mounts excluded | medium | t3, t6 |
 | t8 | Heavies, bosses, defense turrets (boss concurrency); exempt configs listed | medium | t3, t7 |
 | t9 | Coordination channel + director budget and pacing | medium | t3 |
-| t10a | Assault: masks, compiler incl. `route_from_path`, `seed_index`, `WaveManager` stamp + `TurretGroup` forward, director, fixture, determinism | medium | t1 |
+| t10a | Assault: masks, compiler incl. `route_from_path`, `seed_index`, `WaveManager` stamp + `TurretGroup` forward, director, fixture, determinism | medium | t1, t3 |
 | t10b | Assault lint per difficulty, L14, four-difficulty sweep | medium | t10a |
 | t11 | Editor preview difficulty (model + dock + drawing) | small | t10b |
 | t12 | Level 1 variants | medium | t10b |
-| t13 | Roster completeness, monotonic / floors / mine-warning / pool sweeps, gate-time audit | medium | t4, t5, t6, t7, t8 |
+| t13 | Roster completeness, monotonic / floors / mine-warning / fairness-inequality / pool sweeps, phase gate-time audit | medium | t2, t4, t5, t6, t7, t8, t9, t11, t12 |
 
 t4-t6 each touch only their own family scripts and their own `test_difficulty_<group>.gd`, so they run in any order after t3. t7 waits
-for t6 because both edit `missile_corvette.gd`. t9 waits for t3 because both edit `enemy_difficulty.gd`. t10a / t10b are independent of
-the seam except for the shared enum (t1).
+for t6 because both edit `missile_corvette.gd`. t9 waits for t3 because both edit `enemy_difficulty.gd`. t10a waits for t3 as well as t1:
+`WaveManager` stamps `BaseEnemy.difficulty_override` and `TurretGroup` forwards it, both added by t3, and its mission-level rows read
+t3's `difficulty_level()` and follower check (t10b, t11 and t12 inherit the dependency). t13 waits for every other task, so its
+roster, registry and gate-time audits cover the whole phase.
 
 ## 4. Test plan
 
@@ -648,9 +733,13 @@ On the two-level fixture (`tests/fixtures/difficulty/`):
   **and** with `difficulty_override` HARD; the same with a real `RouteFollower` child; an explicit pre-`add_child()` write survives a Hard
   spawn; a re-parent does not re-apply; the shared `.tres` is unchanged after a Very Hard spawn (fresh `load()`); `difficulty_level()`
   reports the applied level.
-- Absolute values: written at their level; skipped when the shipped value differs from the Normal entry (fixture variant `.tres`); the
-  Hacker Disruptor scene (config reassigned in its `.tscn`) spawned at Very Hard keeps `pulse_lock_seconds` 1.5 — proving the shipped
-  capture follows the scene's variant `.tres`.
+- Absolute values: written at their level; skipped when the shipped value differs from the Normal entry (fixture variant `.tres`).
+- **Variant capture:** `difficulty_variant_fixture.tscn` (its `.tscn` reassigns `config` to `difficulty_fixture_variant.tres`, whose
+  `cooldown`-tagged field is 2.0 against the base `.tres`'s 1.0) spawned at Hard reads 1.6 (= 2.0 × 0.8) — only a capture of the
+  scene's variant as shipped gives that (a capture of the script default leaves 2.0); at Normal 2.0. Control: the base fixture at Hard
+  reads 0.8.
+- Inequality registry: `tests/helpers/difficulty_inequalities.gd` compiles, `rules()` returns an empty array, `evaluate()` returns
+  `""` for a synthetic holding rule and a message for a synthetic broken one.
 - Pool hook: the fixture's pool at Very Hard has the formula's size, at Easy and Normal the scene size; `_on_difficulty_applied` is not
   called at NORMAL.
 - Boundary: a map naming a missing field → `push_error` and the map sweep fails (run over a synthetic map, asserted rejected).
@@ -669,7 +758,9 @@ On the two-level fixture (`tests/fixtures/difficulty/`):
 - Promotions: every promoted config field's default equals its const, the consts still exist, and the families' existing behaviour rows
   stay green unedited.
 - Pools at Very Hard: each Fighter pool and the Gatling `StreamPool` ≥ the existing formula with the tuned period; control: the
-  scene size is short of that need (the resize matters); at Easy and Normal the scene sizes.
+  scene size is short of that need (the resize matters); at Easy and Normal the scene sizes. The static formula functions the hook uses
+  equal the existing pool rows' values at Normal (`test_fighter.gd:259-280`, `test_gatling_interceptor.gd:208`), computed without
+  instancing the round.
 
 ### 4.5 Specialists A (t5) — `tests/integration/test_difficulty_specialists_a.gd`
 
@@ -679,7 +770,11 @@ On the two-level fixture (`tests/fixtures/difficulty/`):
   — 1.4 s at Very Hard against 2.0 s at Normal (Very Hard < Normal).
 - **More varied angles:** the second firing point's bearing change from the first is ≥ 60° at Very Hard; `random_candidates` 5.
 - Sniper on a route (`RouteFollower` child) under a Very Hard global: config Normal, no DECOY.
-- Ram: wind-up 0.65 × 0.8 = 0.52 s at Very Hard (above its 0.5 floor), 0.845 s at Easy.
+- Ram: wind-up 0.625 s at Hard and Very Hard (the 0.625 floor; 0.5525 / 0.52 unfloored), 0.845 s at Easy, 0.65 at Normal, read from
+  the built ship's private config and measured in ticks from WIND_UP entry to CHARGE; the post-freeze window `wind_up × (1 −
+  windup_track_fraction)` ≥ 0.25 s at all four; `lead_max` 0.6 and `windup_track_fraction` 0.6 at all four; `line_up_cap` 0.42 at Hard
+  and Very Hard, 0.7 at Easy; `lead_min` 0.18 at Hard. The worst-case, post-freeze and hard-brake rules are in the inequality registry
+  (evaluated by t13 at all four).
 - Bomber: `lead_factor` at Hard ≤ 1.0 (ceiling); the predicted mine-line point lies further along the player's path at Hard than at
   Easy; `mine_warning`, `mine_arm_delay`, `gravity_bomb_fuse`, `gravity_bomb_arm_delay`, `pursuit_lead`, `pursuit_turn_rate` equal at all
   four levels; at Very Hard `MinePool.pool_size` ≥ `pool_size_for(MINE, private cfg)` (control: 10 is short) and the gravity bomb pool
@@ -687,10 +782,12 @@ On the two-level fixture (`tests/fixtures/difficulty/`):
 
 ### 4.6 Specialists B (t6) — `tests/integration/test_difficulty_specialists_b.gd`
 
-- Missile Corvette: the measured salvo period at Hard lies in `[4.0, 5.0] × 0.8`; telegraph 0.595 s at Hard; at Very Hard every pool ≥
+- Missile Corvette: the pool hook reaches its pools with `get_node()` (a row spawns the corvette at Very Hard and asserts no error was
+  logged and the pools were resized before `_ready()`); the measured salvo period at Hard lies in `[4.0, 5.0] × 0.8`; telegraph 0.595 s at Hard; at Very Hard every pool ≥
   `EnemyRocketScenes.pool_size_for(kind, private cfg)` (control: the scene's `DumbPool` 3 is short); over a Very Hard run long enough for
   three salvos, no `acquire()` returns null (every salvo launches its full count).
-- Hacker: `pulse_lock_seconds` 1.0 at Very Hard, 0 below; the Disruptor keeps 1.5 at every level; a Very Hard pulse ends with
+- Hacker: `pulse_lock_seconds` 1.0 at Very Hard, 0 below; the Disruptor keeps 1.5 at every level (a regression row; the capture
+  itself is proven by t3's variant fixture); a Very Hard pulse ends with
   `lock_player_abilities()` (existing Disruptor path); Normal unchanged.
 - Support Ship: `repair_period`, `repair_fraction`, `shield_capacity` equal at all levels; `min_ward_seconds` scaled.
 - Mine Layer: pass periods scaled; mine weights, counts, live caps and every pool size equal at all levels.
@@ -698,9 +795,11 @@ On the two-level fixture (`tests/fixtures/difficulty/`):
 
 ### 4.7 Weapons (t7) — `tests/integration/test_difficulty_weapons.gd`
 
-- A Hard corvette's launched pursuit rocket has `turn_rate` × 1.15, `guidance_seconds` × 1.15, `lead_max` = min(1.0, shipped × 1.2) as
-  read after `launch()`; the next rocket from the same pool after `reset()` is scaled once, not compounded; a route corvette's rocket
-  is unscaled; `warning_time` equal at all levels.
+- A corvette's launched PURSUIT rocket, read after `launch()`: `turn_rate` 1.2 / 1.6 / 1.76 / 1.76 at Easy / Normal / Hard / Very Hard
+  (the 1.76 ceiling; turn radius 440 / 1.76 = 250 px ≥ 250), `lead_max` = min(1.0, 0.8 × 1.2) = 0.96 at Hard; `guidance_seconds` 3.0
+  and `warning_time` equal at all levels; a cluster rocket's `turn_rate` 0.7 × 1.15 = 0.805 at Hard (unaffected by the ceiling); the
+  next rocket from the same pool after `reset()` is scaled once, not compounded; a route corvette's rocket is unscaled. The PURSUIT
+  turn-radius rule is in the inequality registry.
 - A Hard defense turret's burst-cannon mount: `cooldown_seconds` = scene × 0.8 and `charge_seconds` = scene × 0.85 (the suffixed
   subclass map works); Carrier dorsal mount cooldown = 7.0 × 0.8 exactly (scaled once); mount pools at Very Hard satisfy the existing
   pool-size rule with the tuned period.
@@ -715,6 +814,7 @@ On the two-level fixture (`tests/fixtures/difficulty/`):
 - §25 phase rule (`phase_snapshot()` diff) holds at Very Hard for the Fortress (reuse `test_boss_phase_rules.gd`'s helper).
 - Carrier `first_launch_delay` written by `test_carrier.gd`'s `_spawn` (1e6) survives a Hard global (explicit-write rule).
 - Defense turret `notice_time` × 0.8 at Hard.
+- Dreadnought broadside cooldown ≥ its built HEAVY_CANNON mount's cooldown at Easy and Very Hard (also a registry rule).
 
 ### 4.9 Coordination and director (t9) — `tests/integration/test_difficulty_director.gd`, `tests/unit/test_squad_comms.gd` (append)
 
@@ -763,7 +863,10 @@ from its route; changing the preview is not an undo action and does not mark the
 The rows of the roster design (completeness, category reach, monotonic, floors, mine warning rule per difficulty, pools per
 difficulty), each with a synthetic boundary: a config class with no map and not exempt fails; a category no field uses fails; a
 non-monotonic synthetic map fails; a telegraph floor breach fails; a synthetic mine config whose warning grows on Easy fails the
-warning rule at Easy; an enemy scene with a cooldown-tagged config and a scene pool, neither registered nor exempt, fails.
+warning rule at Easy; an enemy scene with a cooldown-tagged config and a scene pool, neither registered nor exempt, fails. Plus the
+fairness inequality sweep: every registry rule holds on its built scene at every level in its mask; the six named rules exist; a
+synthetic rule broken at Hard only reports at Hard and not at Normal; the PURSUIT turn-radius rule fails with the ceiling removed.
+Gate time: the phase total (t1-t13) against the Phase 15 close, ≤ 13 s.
 
 ## 5. Risks
 
@@ -777,6 +880,10 @@ warning rule at Easy; an enemy scene with a cooldown-tagged config and a scene p
    no-null-acquire run for the corvette, and t13's pool registry sweep.
 4. **Upper-bounded warnings lengthened on Easy.** The mine warning rule bounds warning time from above. Mitigation: `telegraph` only
    where longer is always safer; all mine / bomb timings forbidden; t13 evaluates the mine rule per difficulty.
+4a. **Strengthened fields break lower bounds** (review round 2, #17): a sharper rocket turn, a longer Ram lead or a later aim freeze
+   breaks a dodge rule an earlier phase asserted on shipped values only. Mitigation: the "fairness inequalities" rule (floor / ceiling
+   or untagged), the registry `tests/helpers/difficulty_inequalities.gd` evaluated at all four levels by t13, and a grep of `tests/`
+   before tagging any field. Residue: an inequality no test states cannot be found by this; behaviour timing rows stay Normal-only.
 5. **Double scaling** where a host copies a tuned config value onto a weapon the builder also tunes (Carrier dorsal mount). Mitigation:
    the builder applies before host writes; an exact-value row.
 6. **Route-ship exemption by duck typing** (`has_method(&"finish_route")`): a renamed follower method silently tunes route ships.
@@ -834,7 +941,8 @@ warning rule at Easy; an enemy scene with a cooldown-tagged config and a scene p
 
 GUT closed Phase 15 at 198.0 s (4034 tests); the phase line is 237 s. This phase may add at most **13 s**: t1 0.3, t2 0.3, t3 2.0
 (identity sweep ≈ 30 scenes × 4 levels, instantiate-and-read), t4 1.5, t5 1.5, t6 1.0, t7 1.0, t8 1.5, t9 0.8, t10a 1.0, t10b 1.0 (lint
-×4), t11 0.2, t12 0.4, t13 0.5. Each task reports before / after from `scripts/gate-time.sh` in its final message. A task over its
+×4), t11 0.2, t12 0.4, t13 0.5 (the inequality registry adds ≈ 6 rules × 4 levels of spawn-and-read). t13 depends on every other
+task and audits the phase total. Each task reports before / after from `scripts/gate-time.sh` in its final message. A task over its
 allotment trims rows (fewer levels per behaviour row) before asking for more.
 
 ## 9. Response to review round 1
@@ -856,3 +964,16 @@ allotment trims rows (fewer levels per behaviour row) before asking for more.
 | 13 | Twin-Laser fields misplaced; three configs unowned | `attack_period_min/max` moved to the Twin-Laser row (§2.8); Jamming, Laser Emitter, Power Source, Shield Generator listed exempt with reasons (§2.10, §2.16) |
 | 14 | Beam mounts inherit the base map; non-enemy builder hosts | Builder excludes `BeamTurretMount` / `PulseRingMount`; host level duck-typed, else NORMAL (§2.9); rows for both (§4.7) |
 | 15 | Static override could reset; wrong test path | Override in `Engine` metadata (§2.1); path corrected to `tests/unit/test_settings_state.gd` (§4.1) |
+
+## 10. Response to review round 2 and the owner's CHANGES_REQUESTED
+
+The owner returned revision 2 after review round 2 without further notes; revision 3 applies every round-2 fix the reviewer listed
+(the reviewer said they were small enough to apply directly) and closes the two partly-resolved round-1 findings (#10, #12).
+
+| # | Finding | What changed |
+|---|---|---|
+| 16 | t10a needs t3's seam but depends only on t1 | t10a depends on t1 **and t3** (§3 table and tasks.json); the "independent of the seam" sentence is replaced by the reason (§3). t10b / t11 / t12 inherit it. Round-1 #10 and #12 are now fully resolved |
+| 17 | Hard / Very Hard break existing inequalities checked only at Normal | New rule in *For every task* and §2.3: a field in an existing config inequality gets a floor / ceiling that keeps it, or stays untagged; floors / ceilings never move a value past its shipped one. Concretely: `EnemyRocket` `turn_rate` ceiling 1.76 and `guidance_seconds` untagged (§2.9); Ram `lead_max` and `windup_track_fraction` untagged, `wind_up_seconds` floor 0.625 (post-freeze window ≥ 0.25 s); also found while checking: Ram `line_up_cap` floor 0.42 (the hard-brake rule `(700 − 30) / 1600 <= line_up_cap`) (§2.7); Dreadnought broadside cooldown ≥ its built mount's (§2.10). A registry `tests/helpers/difficulty_inequalities.gd` (t3 creates it, t4-t8 fill it) is evaluated on built entities at all four levels by t13, with synthetic failing cases (§2.16, §4.14); per-family Very Hard rows (§4.5, §4.7, §4.8) |
+| 18 | Disruptor capture row cannot fail | t3 adds `difficulty_variant_fixture.tscn` reassigning `config` to a variant `.tres` whose cooldown field is 2.0 against 1.0; Hard must read 1.6, which only a correct capture gives (§2.3, §4.3). The Disruptor row in t6 is a regression row only (§4.6) |
+| 19 | t13's gate-time audit can run before t9-t12; "category reach" wording | t13 depends on t2, t4-t9, t11, t12 (so on every task), and audits the phase total; category reach is "across the configs and weapon scripts" (§2.16) |
+| 20 | Pool hook runs before `@onready` | *For every task* → *Pools grow* and §2.3 *Pools*: reach pools with `get_node()`, read round / rocket / bomb values off the `PackedScene` (`pool_size_for`, `export_of()`, `get_state()`), compute brain-derived periods from config fields; per-family notes in §2.6 and §2.8; rows in §4.4 / §4.6 |
