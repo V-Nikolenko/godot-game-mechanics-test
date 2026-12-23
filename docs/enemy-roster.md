@@ -676,25 +676,26 @@ b.drone().formation(b.cluster_formation(3, 30)).at(0, -400)
 
 ## Enemy Rounds (the bullet family, Ph3)
 
-`assault/scenes/projectiles/enemy_bullet/rounds/` holds five **pooled** enemy rounds, each an inherited scene of
+`assault/scenes/projectiles/enemy_bullet/rounds/` holds six **pooled** enemy rounds, each an inherited scene of
 `enemy_bullet.tscn` (so each is an `EnemyBullet` with a `ProjectileLifetime`). `EnemyRounds` (`enemy_rounds.gd`) holds
-the five `PackedScene` constants and `pool_size_for()`. A shooter picks one by giving its `BulletPool.bullet_scene`
+the six `PackedScene` constants and `pool_size_for()`. A shooter picks one by giving its `BulletPool.bullet_scene`
 that scene — there is no per-bullet script and no per-round retuning.
 
 | Round | Constant | Scene speed | Damage | Lifetime (`max_time` / `max_distance`) | Look | Used by |
 |---|---|---|---|---|---|---|
-| Pulse | `EnemyRounds.PULSE` | 300 | 8 | 8 s / 1400 px | red-pink bolt, 3 px wide | Fighter (AIMED burst) |
+| Pulse | `EnemyRounds.PULSE` | 300 | 8 | 8 s / 1400 px | red-pink bolt, 3 px wide | Fighter (AIMED burst), Razor Drone (fired at 250, damage 10), turret mounts |
 | Scatter | `EnemyRounds.SCATTER` | 420 | 6 | 2 s / 450 px | short pink pellet, 4 px wide, 2 px hitbox | Fighter (FORWARD burst) |
 | Gatling Stream | `EnemyRounds.GATLING_STREAM` | 240 | 4 | 8 s / 1400 px | thin red streak, 2 px wide | Gatling Interceptor |
 | Rail | `EnemyRounds.RAIL` | 2200 | 28 | 4 s / 2400 px | white-hot 3 px core with a glow, and a fading `RailTrail` behind it | Sniper (AI shot and its route cue) |
 | Heavy Shell | `EnemyRounds.HEAVY_SHELL` | 160 | 20 | 12 s / 1800 px | big pale-pink slug with a dark rim | `HEAVY_CANNON` mounts: the Heavy Gunship's nose cannon and the Carrier's bow cannon (Ph10) |
+| Ring | `EnemyRounds.RING` | 250 | 10 | 18 s / 2400 px | stubby red-pink bead, 4 px wide | Space Fortress core ring (fired at 210, Ph17) |
 
 - **One pool per round per shooter**, a direct child of the enemy root. Size it with
   `EnemyRounds.pool_size_for(max_burst, round_lifetime, min_burst_period)`; a self-timed rail pattern is a burst of 1
   at its own interval. The shooter's pattern may still override `speed` / `damage` on the acquired bullet;
   `EnemyBullet.reset()` restores the scene's own authored values on reuse.
-- `enemy_bullet.tscn` itself stays the legacy orange bolt, and every other shooter (the drones' pulse shots)
-  keeps it until the Ph17 audit. The Bomber and the Ram fire no rounds.
+- `enemy_bullet.tscn` itself stays the legacy orange bolt. Since Ph17 no enemy fires it, only the race mode's
+  `RacerWeapon` (gate: `test_enemy_rounds.gd`). The Bomber and the Ram fire no rounds.
 - Each round's `max_distance / slowest speed any shooter fires it at` must fit its `max_time`
   (`test_enemy_bullet_lifetime.gd`), reading the speeds from the shooters' config fields.
 - Tests: `tests/integration/test_enemy_rounds.gd` (shape, reset, lifetimes, the Heavy Shell fixture shooter).

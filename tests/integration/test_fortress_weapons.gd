@@ -116,7 +116,7 @@ func _total(rec: Dictionary, key: String) -> int:
 	return n
 
 
-## The core ring's round life: min(`max_time`, `max_distance` / `core_ring_speed`), read off `enemy_bullet.tscn` the way the root sizes its pool (t16).
+## The core ring's round life: min(`max_time`, `max_distance` / `core_ring_speed`), read off `ring_round.tscn` the way the root sizes its pool (t16).
 func _core_life() -> float:
 	var scene := SpaceFortress.CORE_RING_ROUND
 	var max_time := float(EnemyBeamScenes.export_of_scene(scene, &"max_time", 18.0, ^"ProjectileLifetime"))

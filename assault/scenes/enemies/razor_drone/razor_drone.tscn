@@ -11,7 +11,7 @@
 [ext_resource type="Script" path="res://global/components/contact_profile.gd" id="9_dri"]
 [ext_resource type="Script" path="res://global/components/state_light.gd" id="10_dri"]
 [ext_resource type="Script" path="res://global/components/bullet_pool.gd" id="11_dri"]
-[ext_resource type="PackedScene" path="res://assault/scenes/projectiles/enemy_bullet/enemy_bullet.tscn" id="12_dri"]
+[ext_resource type="PackedScene" path="res://assault/scenes/projectiles/enemy_bullet/rounds/pulse_round.tscn" id="12_dri"]
 [ext_resource type="Script" path="res://global/components/attack_controller.gd" id="13_dri"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_dri"]

@@ -223,7 +223,7 @@ Detail and APIs: [global.md](modules/global.md).
   A hull answering duck-typed `accepts_ward() == false` is never a Support Ship's ward; `BaseEnemy.emp_seconds_left()` lets a
   brain commit a move for exactly an EMP window.
 - **An enemy picks a round, it does not retune one bullet (Ph3).** The pooled `EnemyBullet` family —
-  Pulse, Scatter, Gatling Stream, Rail (the Sniper's, Ph4), Heavy Shell (`assault/scenes/projectiles/enemy_bullet/rounds/`, `EnemyRounds`) — are
+  Pulse, Scatter, Gatling Stream, Rail (the Sniper's, Ph4), Heavy Shell, Ring (`assault/scenes/projectiles/enemy_bullet/rounds/`, `EnemyRounds`) — are
   inherited scenes of `enemy_bullet.tscn`, each with its own `ProjectileLifetime`; `EnemyBullet.reset()` restores the
   scene's authored speed and damage. **One pool per round per shooter, a direct child of the enemy root** (a pool under
   a controller would carry its live bullets with the ship), sized with `EnemyRounds.pool_size_for()` for the AI burst

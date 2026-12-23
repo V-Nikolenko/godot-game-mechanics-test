@@ -296,8 +296,8 @@ func _ready() -> void:
 ### Picking a round (the enemy bullet family, Ph3)
 
 The Fighter, the Gatling Interceptor and the Sniper (a `RailPool` of 2, not persistent) do not build a pool in code. Their scenes author a `BulletPool` node whose
-`bullet_scene` is one of the five rounds in `assault/scenes/projectiles/enemy_bullet/rounds/`
-(`EnemyRounds.PULSE / SCATTER / GATLING_STREAM / RAIL / HEAVY_SHELL` — inherited scenes of `enemy_bullet.tscn`, each with its
+`bullet_scene` is one of the six rounds in `assault/scenes/projectiles/enemy_bullet/rounds/`
+(`EnemyRounds.PULSE / SCATTER / GATLING_STREAM / RAIL / HEAVY_SHELL / RING` — inherited scenes of `enemy_bullet.tscn`, each with its
 own speed, damage, look and `ProjectileLifetime`). Rules the pool relies on:
 
 - **A pool is a direct child of the enemy root**, never of an `AttackController`. `BulletPool._ready()` resolves its

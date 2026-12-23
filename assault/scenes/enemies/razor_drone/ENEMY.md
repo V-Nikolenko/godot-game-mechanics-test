@@ -43,7 +43,7 @@ Plan: `docs/plans/cmufs7ek60001nm2x6d0bt2et/3-plan.md` §2.8.2–§2.8.3. Task p
 - **Attack:** after a *missed* dash (the boost ended with no `contact_made`), one pulse shot at OVERSHOOT entry:
   - the scene-authored `AttackController` (`driven_by_brain`, `enabled = false`) calls `fire_now()` with an
     `AimedAttackPattern` built per instance in `razor_drone.gd` (`pulse_damage` 10, `pulse_speed` 250, accuracy 0);
-  - the bullet comes from its own `BulletPool` (4 × `enemy_bullet.tscn`) and flies in the drone's container.
+  - the bullet comes from its own `BulletPool` (4 × `rounds/pulse_round.tscn`, the magenta-red Pulse Round; speed and damage are the drone's config, the round's 8 s / 1400 px lifetime) and flies in the drone's container.
   - A hit fires nothing.
 - **Assault exit:** an `EngagementBudget` of `engage_seconds` (9 s). Expiry waits for any boost to end, then the drone
   goes to DISENGAGE: it releases the corridor, seeks the nearest edge of `projectile_world_rect()`, and is freed once

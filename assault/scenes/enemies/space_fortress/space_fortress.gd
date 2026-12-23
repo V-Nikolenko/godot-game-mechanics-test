@@ -68,7 +68,7 @@ const ROCKET_CLEARANCE := 8.0
 const CORE_LIGHT_OFF := &"off"
 const CORE_LIGHT_BLINK := &"blink"
 ## The core ring's round (plan §2.7.4): the shared enemy bullet; its life sizes `CoreRingPool`.
-const CORE_RING_ROUND: PackedScene = preload("res://assault/scenes/projectiles/enemy_bullet/enemy_bullet.tscn")
+const CORE_RING_ROUND: PackedScene = EnemyRounds.RING
 
 ## Seconds the wreck stays in the tree after the core's death, copied from `config.death_sequence_duration`. Public: the override point (a test
 ## shortens it after `_ready()`, the station's rule). 0 frees in the same call, like `BaseEnemy`.
