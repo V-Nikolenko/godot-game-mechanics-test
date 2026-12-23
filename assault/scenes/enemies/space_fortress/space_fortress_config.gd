@@ -9,6 +9,25 @@
 class_name SpaceFortressConfig
 extends ShipConfig
 
+## Phase 16 t8 (epic plan cmug256v6005tm52wh0nd6wxl §2.10). The ladder's thresholds and part HP are never tuned. The critical periods
+## take the same factor as the normal-phase ones, so critical still speeds up. `critical_ring_period` is floored at 3.2: the ring is
+## busy for 1.0 + 640 / 300 = 3.133 s and refuses a start meanwhile, while the brain's countdown re-arms anyway, so a shorter period
+## would fire LESS often. Both fit rules are in tests/helpers/difficulty_inequalities.gd.
+const DIFFICULTY_LEVERS := {
+	&"spoke_period": &"cooldown",
+	&"ring_period": &"cooldown",
+	&"core_ring_period": &"cooldown",
+	&"critical_spoke_period": &"cooldown",
+	&"critical_ring_period": &"cooldown",
+}
+const DIFFICULTY_FLOORS := {
+	&"critical_ring_period": 3.2,
+}
+const DIFFICULTY_VALUES := {
+	&"max_concurrent_attacks": [1, 2, 3, 3],
+	&"critical_max_concurrent_attacks": [2, 3, 4, 4],
+}
+
 @export_group("Parts")
 ## HP of each of the five outer batteries (station turret 120, scaled for ~5 s of focused default fire).
 @export var battery_health: int = 260

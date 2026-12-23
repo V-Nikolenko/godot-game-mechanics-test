@@ -9,6 +9,26 @@
 class_name DreadnoughtConfig
 extends ShipConfig
 
+## Phase 16 t8 (epic plan cmug256v6005tm52wh0nd6wxl §2.10). `ram_wind_up_seconds` is floored at 1.0 and `ram_track_fraction` stays
+## untagged: the frozen lane (wind_up x (1 - track_fraction)) must stay long enough for the Assault fighter to step out (0.576 s).
+## Both inequalities these reach are in tests/helpers/difficulty_inequalities.gd.
+const DIFFICULTY_LEVERS := {
+	&"ram_wind_up_seconds": &"telegraph",
+	&"broadside_cooldown_seconds": &"cooldown",
+	&"ram_cooldown": &"cooldown",
+	&"jets_cooldown": &"cooldown",
+	&"ram_lead_min": &"lead",
+	&"ram_lead_max": &"lead",
+	&"hunt_lead": &"lead",
+}
+const DIFFICULTY_FLOORS := {
+	&"ram_wind_up_seconds": 1.0,
+}
+const DIFFICULTY_VALUES := {
+	&"max_concurrent_attacks": [1, 2, 3, 3],
+	&"critical_max_concurrent_attacks": [2, 3, 4, 4],
+}
+
 @export_group("Parts")
 ## HP of each part (§2.16, judged against the fortress). The root `Health` is written to `core_health` (the death plumbing; hits never lower it).
 @export var torpedo_tube_health: int = 200

@@ -217,6 +217,14 @@ root's `rocket_clear_radius()` (half the hull diagonal + 8 = 255 px, past every 
 its HurtBox (mask 96) never sees a part or the contact box, and its `ContactBlast` (256) is in no part's or the hull's hurtbox mask. The one own-on-own
 collision, a fan rocket on its own torpedo, is what gate rule 2 prevents.
 
+**Difficulty (Phase 16 t8)** (Easy / Normal / Hard / Very Hard): `broadside_cooldown_seconds` 4.16 / 3.2 / 2.56 / 2.4 s (the same
+factor as the mounts it is written onto), `ram_wind_up_seconds` 1.56 / 1.2 / 1.02 / **1.0** s (floored: the frozen lane
+`wind_up × (1 − ram_track_fraction)` must stay ≥ 0.576 s for the Assault fighter; `ram_track_fraction` is never tuned),
+`ram_cooldown` and `jets_cooldown` 10.4 / 8 / 6.4 / 6 s, `ram_lead_min` / `max` and `hunt_lead` × 0.6 / 1 / 1.2 / 1.2,
+`max_concurrent_attacks` 1 / 2 / 3 / 3, critical 2 / 3 / 4 / 4. **The raised caps have no effect against one player:** the two
+broadsides face opposite ways and the rack and tube take turns, so at most two parts (one side + rack or tube) can commit on one
+target; only Easy's 1 before `critical` / `crippled` changes what the player meets. Gate `test_difficulty_heavies.gd`.
+
 ## Engine wake (t9, plan §2.9)
 
 Each live engine's `WakePoint` lays one `EngineWake` puff (`assault/scenes/hazards/engine_wake/`, [HAZARD.md](../../hazards/engine_wake/HAZARD.md)) every

@@ -1799,14 +1799,15 @@ func test_in_open_space_it_stays_in_the_fight_60_s_into_emergency_and_never_hits
 		assert_eq(parts[k], 0, "part %d took nothing" % k)
 
 
-## Phase 16 t7: the same chase with the rockets at Very Hard (1.76 rad/s, 0.96 s of lead). Only the self-hit set is asserted; the
-## rest of the fight is Normal-tuned and only reported.
-func test_at_very_hard_its_sharper_rockets_still_never_hit_it() -> void:
+## Phase 16 t7 / t8: the same chase at Very Hard (shorter boost period and pod cooldown). The gunship's own rockets keep Normal's
+## guidance (`rocket_difficulty_cap()`: at 1.76 rad/s with t8's 3.75 s period the hull flew into them). Only the self-hit set is
+## asserted, on this one seed; the rest of the fight is Normal-tuned and only reported.
+func test_at_very_hard_its_own_rockets_still_never_hit_it() -> void:
 	EnemyDifficulty.set_override(EnemyDifficulty.Level.VERY_HARD)
 	var run: Dictionary = await _emergency_chase()
 	gut.p("very hard chase: EMERGENCY %s, farthest %.0f px, %d rockets launched" % [run["phase"] == Phase.EMERGENCY, run["farthest"], run["launched"]])
-	assert_almost_eq(run["rocket_turn_rate"], 1.76, 1e-5, "the difficulty reached the rockets' turn rate")
-	assert_almost_eq(run["rocket_lead_max"], 0.96, 1e-5, "and their lead")
+	assert_almost_eq(run["rocket_turn_rate"], 1.6, 1e-5, "its rockets turn no harder than Normal's")
+	assert_almost_eq(run["rocket_lead_max"], 0.8, 1e-5, "nor lead further")
 	assert_gte(run["launched"], 1, "it fired, so the row proves something")
 	assert_eq(run["overlaps"], 0, "no open rocket ever overlapped its own hull")
 	assert_eq(run["hull_lost"], 0, "its hull took nothing")

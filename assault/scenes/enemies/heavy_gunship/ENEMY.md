@@ -98,13 +98,22 @@ Support Ship's repair cannot undo one): **CONTROLLED** at 60 % and above, **OVER
 - **EMP:** every mount `scan(0.0)`s (a charge never lands), the hull and weapon-part lights go OFF and the brain is frozen for the window, so a VENT
   in progress stays open (and orange) through it and resumes its clock after. **A rail** (`.move()`) suspends the brain: it rides and does not
   fire, and an open VENT closes at once.
-- **Never towed** (`accepts_tow()` false). It answers EMP (AI-driven). Its own rockets have never hit it (measured over 60 s of EMERGENCY).
+- **Never towed** (`accepts_tow()` false). It answers EMP (AI-driven). **Its own rockets can hit it** (no launcher guard): the hull flies
+  into a rocket that has stopped steering. The 60 s EMERGENCY gate is clean on its one seed, but over 24 seeds Normal has a self-hit on 10
+  (measured, Phase 16 t8).
 
 **Difficulty (Phase 16 t7).** All four mounts and the rear pod's rockets follow the difficulty
 ([defense turret](../defense_turret/ENEMY.md) → *Difficulty: the gun mounts*; [missile corvette](../missile_corvette/ENEMY.md) →
-*The rockets*). The brain reads the tuned mounts' timings for its gates. The pod's shorter Very Hard cycle (about 4.9 s against the
-5.0 s boost period) lets it fire in every window: the 60 s Open Space chase launches 22 rockets against 12 at Normal, and none hits
-the hull (`test_heavy_gunship.gd::test_at_very_hard_its_sharper_rockets_still_never_hit_it`).
+*The rockets*). The brain reads the tuned mounts' timings for its gates. **The pod's rockets never steer harder than Normal's**
+(t8, `HeavyGunship.rocket_difficulty_cap()`, read by `RocketBatteryMount`): Easy 1.2 rad/s and 0.48 s of lead, else 1.6 and 0.8. With
+Hard / Very Hard guidance and t8's shorter boost period the hull was hit by its own rockets on 11 of 12 seeds; with the cap, over 24
+seeds: Easy 0, Normal 10, Hard 3, Very Hard 8 (`test_heavy_gunship.gd::test_at_very_hard_its_own_rockets_still_never_hit_it` runs
+one clean seed).
+
+**Difficulty (Phase 16 t8)**, the hull's own timings (Easy / Normal / Hard / Very Hard): `emergency_period` 6.5 / 5 / 4 / 3.75 s,
+`break_rearm` 3.9 / 3 / 2.4 / 2.25 s, `vent_seconds` 2.86 / 2.2 / 1.87 / 1.76 s (a longer vent on Easy is a longer opening).
+`emergency_boost_seconds` and `break_seconds` never move and stay inside their bounds (registry rules). Gate
+`test_difficulty_heavies.gd`.
 
 ## Art (t9, §2.10)
 

@@ -82,6 +82,21 @@ alternates. `movement` is `[translation_mode, spin_mode, reposition_period, trav
 `[1.0, 2, 0, 0, false, 0]` → `[1.0, 2, 2, 8, false, 0]` → (unchanged in `core_exposed`) → `[0.6, 3, 4, 6, true, 2]`; `arena` = `[ring_pulse_armed, ring_period]`:
 `[false, 0]` → `[false, 0]` → `[true, 6]` → `[true, 3.5]` (t7, t16). `reinforcements` = `[sorted ids of the bays the ladder has activated, escorts the surge queued on entering this phase]`: `[[north_defenders, south_defenders], 0]` → `[[hangar, north_defenders, south_defenders], 0]` (the hangar bay activates) → unchanged → `[[...], 4]` (the `critical` surge; `0` with the hangar dead, a dead bay stays listed) (t8).
 
+## Difficulty (Phase 16 t8)
+
+| Field (s) | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `spoke_period` / `critical_spoke_period` | 10.4 / 7.8 | 8 / 6 | 6.4 / 4.8 | 6 / 4.5 |
+| `ring_period` / `critical_ring_period` | 7.8 / 4.55 | 6 / 3.5 | 4.8 / **3.2** | 4.5 / **3.2** |
+| `core_ring_period` (`CoreRingPool` is sized from it) | 2.6 | 2 | 1.6 | 1.5 |
+| `max_concurrent_attacks` / critical | 1 / 2 | 2 / 3 | 3 / 4 | 3 / 4 |
+
+`critical_ring_period` is floored at 3.2: the ring is busy 3.133 s, refuses a start meanwhile and the countdown re-arms anyway.
+**The raised caps have no effect against one player:** the battery arcs let at most two batteries see the same point (checked
+220–900 px from the centre), so Hard / Very Hard never reach 3 and Easy's critical 2 equals Normal's practice; only Easy's 1
+before `critical` changes what the player meets. The five battery mounts and their rockets also follow the
+[mount table](../defense_turret/ENEMY.md). Its Assault escorts fly routes and stay Normal. Gate `test_difficulty_heavies.gd`.
+
 ## Batteries (t7)
 
 Five battery mounts, one per battery part, built by `ModularHull.build_mounts(self, rng, owner_group, brain.attack_gate, 0)` from each battery's `MountSlots/Slot0`

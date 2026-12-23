@@ -5828,3 +5828,24 @@ can never spawn on Easy; a later phase that wants them there changes `DIRECTOR[&
 - Gate time: in a full run the new rows cost about 1.0 s (compiler 0.35, `test_difficulty_layouts.gd` 0.18, the Easy determinism
   row 0.45; allotment 1.0 s), GUT 201.2 s. Nothing here was play-tested.
 
+**Phase 16 t8 (heavies, bosses, defense turret) - as built.** The numbers and rules of plan §2.10 are unchanged. **One deviation
+from §2.9 (t7):** the Heavy Gunship's rear rockets are not sharpened past Normal (`HeavyGunship.rocket_difficulty_cap()` →
+NORMAL, read by `RocketBatteryMount._rocket_level()`; Easy still softens them: 1.2 rad/s, 0.48 s lead). t8's shorter
+`emergency_period` turned t7's Very Hard self-hit row red, and the plan's remedy for that is a lower rocket ceiling for this host.
+The t7 row was renamed `test_at_very_hard_its_own_rockets_still_never_hit_it` and now expects 1.6 / 0.8.
+- **"The gunship never hits itself" is one seed's measurement, not a property** (pre-existing; no launcher guard): over 24 seeds
+  of the same 60 s chase a self-hit happens on 0 (Easy), 10 (Normal), 3 (Hard), 8 (Very Hard). Fixing it needs a launcher guard,
+  which the Phase 10 / 16 plans ruled out: an owner decision (Phase 17 candidate). Any change to the gunship's emergency timings can
+  flip the single-seed rows.
+Notes later tasks and phases depend on:
+- **The raised boss concurrency caps have no effect against one player (found while building; not changed).** Fortress battery
+  arcs overlap at most two deep (checked 220-900 px from the centre); on the Dreadnought the broadsides face opposite ways and the
+  rack and tube take turns. So Hard / Very Hard's cap 3 (critical 4) is never reached, and Easy's critical cap 2 equals what Normal
+  already does; only Easy's cap 1 before `critical` changes play. Hard / Very Hard bosses are harder through cooldowns and periods
+  only. Making "one more gun" real needs wider or overlapping arcs (a scene change): Phase 17 / 18 / 20 decide.
+- Six registry rules added, all four levels (names as planned). The registry's Dreadnought lane rule reads the hull half width off
+  the built body shape and both player scenes' hurt radius / `cruise_speed()`.
+- `tests/integration/test_difficulty_heavies.gd` checks section 25 at Very Hard itself (ladder `validate()` plus a
+  `phase_snapshot()` diff), since the snapshot helper in `test_space_fortress.gd` is private to that file.
+Nothing here was play-tested.
+

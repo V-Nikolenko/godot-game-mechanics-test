@@ -23,7 +23,7 @@ extends RefCounted
 
 
 ## Every registered rule (t4 added the first two, t5 the Ram's four and the Sniper's one, t6 the corvette's, the Mine Layer's and
-## the Hacker's, t7 the two rocket rules; t8 appends its own).
+## the Hacker's, t7 the two rocket rules, t8 the Dreadnought's two, the Fortress's two and the Heavy Gunship's two).
 static func rules() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append({
@@ -109,6 +109,48 @@ static func rules() -> Array[Dictionary]:
 		"levels": EnemyDifficulty.MASK_ALL,
 		"check": _check_rocket_launcher_speed,
 		"reason": "A corvette never catches or out-accelerates its own rocket: cruise_speed >= 1.1 x max_speed and launch_speed > acceleration x boost_seconds (test_enemy_rockets.gd:307-308). Every field is untagged today: a guard.",
+	})
+	out.append({
+		"name": "dreadnought_broadside_cooldown",
+		"scene": "res://assault/scenes/enemies/dreadnought/dreadnought.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_dreadnought_broadside_cooldown,
+		"reason": "The broadside cooldown is only written upward: broadside_cooldown_seconds >= the built HEAVY_CANNON mounts' cooldown_seconds (test_dreadnought_weapons.gd:491). Both sides are cooldown fields.",
+	})
+	out.append({
+		"name": "dreadnought_ram_lane",
+		"scene": "res://assault/scenes/enemies/dreadnought/dreadnought.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_dreadnought_ram_lane,
+		"reason": "The frozen ram lane leaves time to step out: ram_wind_up_seconds x (1 - ram_track_fraction) >= (104 + player hurt radius) / cruise + 0.25 for both player ships (test_dreadnought_ram.gd:518). ram_wind_up_seconds is a telegraph field, floored at 1.0; ram_track_fraction stays untagged.",
+	})
+	out.append({
+		"name": "fortress_ring_fits_period",
+		"scene": "res://assault/scenes/enemies/space_fortress/space_fortress.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_fortress_ring_fits_period,
+		"reason": "The ring refuses start() while it warns or expands and the brain's countdown re-arms anyway: ring_period and critical_ring_period >= telegraph_seconds + max_radius / ring_speed + 1/60. Both are cooldown fields; critical_ring_period is floored at 3.2.",
+	})
+	out.append({
+		"name": "fortress_spoke_fits_period",
+		"scene": "res://assault/scenes/enemies/space_fortress/space_fortress.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_fortress_spoke_fits_period,
+		"reason": "A spoke refuses start() while it warns or is lit: spoke_period and critical_spoke_period >= telegraph_seconds + commit_seconds + active_seconds + 1/60. Both are cooldown fields.",
+	})
+	out.append({
+		"name": "heavy_gunship_emergency_boost",
+		"scene": "res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_heavy_gunship_emergency_boost,
+		"reason": "One emergency boost ends before the next is due: emergency_boost_seconds <= emergency_period (test_heavy_gunship.gd:296). emergency_period is a cooldown field.",
+	})
+	out.append({
+		"name": "heavy_gunship_break_window",
+		"scene": "res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_heavy_gunship_break_window,
+		"reason": "A break-away never defers DISENGAGE past the attack window: break_seconds <= brain.attack_window() (test_heavy_gunship.gd:293). The window is the built cannon mount's, whose charge is a telegraph field.",
 	})
 	return out
 
@@ -256,6 +298,85 @@ static func _check_gatling_assault_deferral(entity: Object) -> String:
 	if window <= 2.08 + 1e-6:
 		return ""
 	return "spin_up_seconds %.3f + sync_wait_max %.3f + %d x stream_interval %.3f = %.3f s exceeds the 2.08 s deferral bound" % [cfg.spin_up_seconds, cfg.sync_wait_max, cfg.stream_rounds_max, cfg.stream_interval, window]
+
+
+static func _check_dreadnought_broadside_cooldown(entity: Object) -> String:
+	var ship := entity as Dreadnought
+	if ship == null or ship.config == null:
+		return "the entity is not a configured Dreadnought"
+	var mounts := 0
+	for id: StringName in [&"broadside_port", &"broadside_starboard"]:
+		for mount: TurretMount in ship.modular_hull().mounts_of(id):
+			mounts += 1
+			if ship.config.broadside_cooldown_seconds < mount.cooldown_seconds - 1e-6:
+				return "broadside_cooldown_seconds %.3f is under the %s mount's cooldown %.3f" % [ship.config.broadside_cooldown_seconds, id, mount.cooldown_seconds]
+	return "" if mounts > 0 else "no broadside mount was built"
+
+
+static func _check_dreadnought_ram_lane(entity: Object) -> String:
+	var ship := entity as Dreadnought
+	if ship == null or ship.config == null:
+		return "the entity is not a configured Dreadnought"
+	var hull := (ship.get_node(^"CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D
+	var window: float = ship.config.ram_wind_up_seconds * (1.0 - ship.config.ram_track_fraction)
+	for path: String in ["res://assault/scenes/player/player_fighter.tscn", "res://open_space/scenes/entities/player/player_ship.tscn"]:
+		var player := (load(path) as PackedScene).instantiate()
+		var radius := 0.0
+		for node in player.find_children("*", "CollisionShape2D", true, false):
+			if node.get_parent() is HurtBox:
+				var shape := (node as CollisionShape2D).shape
+				var k: float = (node as CollisionShape2D).scale.x
+				radius = maxf(radius, (shape as CircleShape2D).radius * k if shape is CircleShape2D else shape.get_rect().size.length() * 0.5 * k)
+		var cruise: float = player.cruise_speed()
+		player.free()
+		var need: float = (hull.size.x * 0.5 + radius) / cruise + 0.25
+		if radius <= 0.0 or window < need - 1e-6:
+			return "%s: %.4f s of frozen lane, %.4f s needed to clear it" % [path.get_file(), window, need]
+	return ""
+
+
+static func _check_fortress_ring_fits_period(entity: Object) -> String:
+	var fortress := entity as SpaceFortress
+	if fortress == null or fortress.config == null or fortress.pulse_ring() == null:
+		return "the entity is not a built SpaceFortress"
+	var ring := fortress.pulse_ring()
+	var busy: float = ring.telegraph_seconds + ring.max_radius / ring.ring_speed + 1.0 / 60.0
+	for field: StringName in [&"ring_period", &"critical_ring_period"]:
+		if float(fortress.config.get(field)) < busy - 1e-6:
+			return "%s %.3f s is under the ring's busy time %.3f s" % [field, fortress.config.get(field), busy]
+	return ""
+
+
+static func _check_fortress_spoke_fits_period(entity: Object) -> String:
+	var fortress := entity as SpaceFortress
+	if fortress == null or fortress.config == null or fortress.spoke_beams().is_empty():
+		return "the entity is not a built SpaceFortress"
+	for spoke in fortress.spoke_beams():
+		var busy: float = spoke.telegraph_seconds + spoke.commit_seconds + spoke.active_seconds + 1.0 / 60.0
+		for field: StringName in [&"spoke_period", &"critical_spoke_period"]:
+			if float(fortress.config.get(field)) < busy - 1e-6:
+				return "%s %.3f s is under the spoke's busy time %.3f s" % [field, fortress.config.get(field), busy]
+	return ""
+
+
+static func _check_heavy_gunship_emergency_boost(entity: Object) -> String:
+	var cfg := entity.get(&"config") as HeavyGunshipConfig
+	if cfg == null:
+		return "no HeavyGunshipConfig on the entity"
+	if cfg.emergency_boost_seconds <= cfg.emergency_period + 1e-6:
+		return ""
+	return "emergency_boost_seconds %.3f outlasts emergency_period %.3f" % [cfg.emergency_boost_seconds, cfg.emergency_period]
+
+
+static func _check_heavy_gunship_break_window(entity: Object) -> String:
+	var cfg := entity.get(&"config") as HeavyGunshipConfig
+	var brain := (entity as Node).get_node_or_null(^"Brain") as HeavyGunshipBrain
+	if cfg == null or brain == null:
+		return "no HeavyGunshipConfig or brain on the entity"
+	var window := brain.attack_window()
+	if cfg.break_seconds <= window + 1e-6:
+		return ""
+	return "break_seconds %.3f exceeds attack_window() %.3f" % [cfg.break_seconds, window]
 
 
 ## Runs one rule's check on a built entity (or weapon object): "" when the inequality holds, else "<name>: <message>". A malformed

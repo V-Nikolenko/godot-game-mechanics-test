@@ -1343,6 +1343,18 @@ Nothing here was play-tested; every number is judgement.
   7.0 × the factor, scaled once. Registry rules added: `pursuit_turn_radius`, `rocket_launcher_speed` (all four). Gates
   `tests/integration/test_difficulty_weapons.gd` and the Very Hard self-hit row of `test_heavy_gunship.gd`.
 
+- **Heavies, bosses and defense turrets (Phase 16 t8).** `HeavyGunshipConfig`, `CarrierConfig`, `SpaceFortressConfig`,
+  `DreadnoughtConfig` and `DefenseTurretConfig` (plan §2.10; per-level tables in each `ENEMY.md`). Bosses:
+  `max_concurrent_attacks` [1, 2, 3, 3] and `critical_max_concurrent_attacks` [2, 3, 4, 4]; ladder thresholds, part HP and phase
+  structure are never tuned. **Busy-time rule:** a period a difficulty shortens stays ≥ the busy time + 1/60 s of a weapon that
+  refuses `start()` while running, when the owner's countdown re-arms anyway (`FortressBrain._countdown()`), hence
+  `critical_ring_period`'s 3.2 floor (the ring is busy 3.133 s; unfloored, the harder level would fire half as often). Registry
+  rules added (all four): `dreadnought_broadside_cooldown`, `dreadnought_ram_lane`, `fortress_ring_fits_period`,
+  `fortress_spoke_fits_period`, `heavy_gunship_emergency_boost`, `heavy_gunship_break_window`. The other structure configs (Jamming
+  Structure, Laser Emitter, Power Source, Shield Generator) carry no map. **A host can hold its pod's rockets down:**
+  `RocketBatteryMount` takes `min(host level, host.rocket_difficulty_cap())`; the Heavy Gunship answers NORMAL, because sharper
+  rockets made it fly into its own far more often (heavy gunship `ENEMY.md`). Gate `tests/integration/test_difficulty_heavies.gd`.
+
 - **The Open Space director and the squad channel (Phase 16 t9).** `EnemyDifficulty.DIRECTOR` / `COMMS` are not map categories but two
   per-level tables, read by `EncounterDirector` ([open_space.md](open_space.md) → *Difficulty*) and `Encounter._init()`. Gates
   `tests/integration/test_difficulty_director.gd` and the difficulty rows of `tests/unit/test_squad_comms.gd`.

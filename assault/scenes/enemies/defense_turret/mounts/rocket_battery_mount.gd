@@ -135,9 +135,17 @@ func _launch_one(offset: float = 0.0) -> void:
 	if rocket == null:
 		rockets_refused += 1
 		return
-	EnemyDifficulty.apply_to_object(rocket, EnemyDifficulty.host_level(_host))
+	EnemyDifficulty.apply_to_object(rocket, _rocket_level())
 	rocket.launch(Vector2.RIGHT.rotated(global_rotation + offset), _aim_point, _host)
 	round_fired.emit(rocket)
+
+
+## The difficulty the rockets are tuned to: the host's, held down by a host that answers `rocket_difficulty_cap()` (Phase 16 t8).
+func _rocket_level() -> int:
+	var level := EnemyDifficulty.host_level(_host)
+	if _host != null and is_instance_valid(_host) and _host.has_method(&"rocket_difficulty_cap"):
+		level = mini(level, int(_host.call(&"rocket_difficulty_cap")))
+	return level
 
 
 ## The muzzle lamp glows through TELEGRAPH (a code-drawn light; the head is the `Head` sprite).

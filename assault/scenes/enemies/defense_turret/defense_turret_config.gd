@@ -6,6 +6,11 @@
 class_name DefenseTurretConfig
 extends ShipConfig
 
+## Phase 16 t8: the turret's guns are tuned by their mounts (t7); its own lever is how fast it reacts.
+const DIFFICULTY_LEVERS := {
+	&"notice_time": &"decision",
+}
+
 @export_group("Perception")
 ## Open Space: the player is noticed within this distance of the turret, px.
 @export var perceive_radius: float = 900.0

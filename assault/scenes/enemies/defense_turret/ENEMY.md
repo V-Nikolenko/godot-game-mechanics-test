@@ -121,6 +121,8 @@ Gaps inside a burst or salvo, turn rate, range and projectile numbers never move
 are never tuned** (their fairness rules read the scene values). A rocket battery's rockets also take the host's level. Gate
 `test_difficulty_weapons.gd`.
 
+The turret's own lever (Phase 16 t8) is `notice_time`: 0.42 / 0.3 / 0.24 / 0.21 s (`test_difficulty_heavies.gd`).
+
 ## Config exports (`DefenseTurretConfig`)
 
 | Export | Default | Meaning |
