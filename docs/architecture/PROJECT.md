@@ -100,7 +100,8 @@ Detail and APIs: [global.md](modules/global.md).
   [assault.md](modules/assault.md) → *Levels & director*.
 - **Levels have an editor clock (Phase 15 t9).** The `addons/assault_layout/` plugin's *Assault Timeline* bottom panel scrubs / plays
   a layout's section clock, lists waves (kept in child order = trigger order, the order `WaveManager` fires them), adds waves, spawns
-  from route templates, mirrors, stops and cues as undoable scene edits, and shows the lint. All logic is `LayoutTimelineModel`
+  from route templates, mirrors, stops and cues as undoable scene edits, shows the lint, and previews the level at any difficulty
+  (Phase 16 t11; view state, never saved). All logic is `LayoutTimelineModel`
   (`assault/layout/`, GUT-tested); the plugin holds none. [assault.md](modules/assault.md) → *The timeline dock*.
 - **Composition over inheritance:** entities are assembled from `global/components/`
   (Health, Hurtbox/Hitbox, Shield, Overheat, DamageReaction, effects). See the

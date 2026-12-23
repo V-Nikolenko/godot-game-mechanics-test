@@ -8,6 +8,8 @@ extends VBoxContainer
 
 const SPEEDS := [0.25, 1.0, 4.0]
 const SPEED_LABELS := ["0.25x", "1x", "4x"]
+## In `EnemyDifficulty.Level` order: an item's index is its level.
+const DIFFICULTY_LABELS := ["Easy", "Normal", "Hard", "Very Hard"]
 const SMOKE_TEMPLATE := "res://tests/fixtures/layout/fixture_template.tres"
 const SMOKE_ENEMY := "res://tests/helpers/fixture_enemy.tscn"
 const COLOR_ERROR := Color(1.0, 0.45, 0.45)
@@ -29,6 +31,7 @@ var _status: Label
 var _section_pick: OptionButton
 var _play: Button
 var _speed_pick: OptionButton
+var _difficulty_pick: OptionButton
 var _time_label: Label
 var _slider: HSlider
 var _wave_list: ItemList
@@ -52,6 +55,8 @@ func _ready() -> void:
 func set_layout(layout: AssaultLayout) -> void:
 	_layout = layout
 	_model = LayoutTimelineModel.new(layout) if layout != null else null
+	if _model != null and _difficulty_pick != null:
+		_model.preview_difficulty = _difficulty_pick.selected
 	_playing = false
 	mark_dirty()
 
@@ -92,6 +97,14 @@ func _build_ui() -> void:
 	_speed_pick.select(1)
 	_speed_pick.item_selected.connect(func(i: int) -> void: _speed = SPEEDS[i])
 	top.add_child(_speed_pick)
+	_difficulty_pick = OptionButton.new()
+	_difficulty_pick.tooltip_text = "Difficulty previewed: what it lacks is dimmed, not listed alive and not linted"
+	for label in DIFFICULTY_LABELS:
+		_difficulty_pick.add_item(label)
+	_difficulty_pick.select(EnemyDifficulty.Level.NORMAL)
+	_difficulty_pick.item_selected.connect(_on_difficulty_selected)
+	top.add_child(_difficulty_pick)
+	_buttons.append(_difficulty_pick)
 	_time_label = Label.new()
 	_time_label.custom_minimum_size = Vector2(110.0, 0.0)
 	top.add_child(_time_label)
@@ -225,7 +238,8 @@ func _refresh_lint() -> void:
 		_lint_list.set_item_custom_fg_color(i, COLOR_ERROR if issue.is_error() else COLOR_WARNING)
 		if issue.is_error():
 			errors += 1
-	_lint_label.text = "Lint: %d errors, %d warnings" % [errors, _issues.size() - errors]
+	_lint_label.text = "Lint (%s): %d errors, %d warnings" % [DIFFICULTY_LABELS[_model.preview_difficulty], errors,
+			_issues.size() - errors]
 
 
 func _refresh_templates() -> void:
@@ -303,6 +317,14 @@ func _on_play_pressed() -> void:
 
 func _on_slider_changed(v: float) -> void:
 	_set_time(v)
+
+
+## View state, not an edit: no undo action, the scene is not marked modified.
+func _on_difficulty_selected(i: int) -> void:
+	if _model == null:
+		return
+	_model.preview_difficulty = i
+	mark_dirty()
 
 
 func _on_section_selected(i: int) -> void:
@@ -510,6 +532,12 @@ func run_smoke() -> void:
 	var ur := plugin.get_undo_redo()
 	var history := ur.get_history_undo_redo(ur.get_object_history_id(root))
 	var before_actions := _undo_depth(history)
+	var version := history.get_version() if history != null else 0
+	_on_difficulty_selected(EnemyDifficulty.Level.EASY)
+	_refresh()
+	var preview_ok := root.preview_difficulty == EnemyDifficulty.Level.EASY and _undo_depth(history) == before_actions \
+			and (history == null or history.get_version() == version)
+	_on_difficulty_selected(EnemyDifficulty.Level.NORMAL)
 	_set_time(2.0)
 	EditorInterface.get_selection().clear()
 	_on_add_wave()  # 1: a wave at 2.0 s
@@ -544,11 +572,11 @@ func run_smoke() -> void:
 	var final_nodes := _count(root)
 	_refresh()
 	var ok := actions == 6 and undone == 6 and redone == 6 and after_undo == start_nodes and final_nodes == start_nodes \
-			and after_redo == start_nodes + added and added > 0 and order_ok \
+			and after_redo == start_nodes + added and added > 0 and order_ok and preview_ok \
 			and _issues.size() == lint_issues
-	print("ASSAULT_LAYOUT_SMOKE %s sections=%d waves=%d alive=%d cue_actions=%d slots=%d lint=%d actions=%d undo=%d redo=%d nodes=%d/%d/%d/%d added=%d order=%s" % [
+	print("ASSAULT_LAYOUT_SMOKE %s sections=%d waves=%d alive=%d cue_actions=%d slots=%d lint=%d actions=%d undo=%d redo=%d nodes=%d/%d/%d/%d added=%d order=%s preview=%s" % [
 		"OK" if ok else "FAIL", sections.size(), waves, alive, cues, slots, lint_issues, actions, undone, redone, start_nodes,
-		after_undo, after_redo - added, final_nodes, added, order_ok])
+		after_undo, after_redo - added, final_nodes, added, order_ok, preview_ok])
 
 
 func _count(n: Node) -> int:

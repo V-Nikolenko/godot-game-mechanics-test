@@ -673,3 +673,121 @@ func test_source_rules_model_and_plugin() -> void:
 	assert_eq(cfg.load("res://project.godot"), OK)
 	var enabled: PackedStringArray = cfg.get_value("editor_plugins", "enabled", PackedStringArray())
 	assert_true(enabled.has(PLUGIN_CFG), "the plugin is enabled in project.godot")
+
+
+# ── 10. the preview difficulty (Phase 16 t11, plan §4.12) ────────────────────────────────────────────────────────────
+
+func _alive_names(model: LayoutTimelineModel, section: LayoutSection, t: float) -> Array:
+	var out: Array = []
+	for a: Dictionary in model.alive_at(section, t):
+		out.append(String(a["name"]).get_file())
+	return out
+
+
+func test_alive_at_omits_a_spawn_masked_out_at_the_preview_difficulty() -> void:
+	var l := _layout()
+	var w := _wave(_section(l), 0.0, "W1")
+	_spawn(w, DOWN, FIXTURE_ENEMY, "All")
+	_spawn(w, DOWN, FIXTURE_ENEMY, "NotEasy").difficulty_mask = 14
+	_spawn(w, DOWN, FIXTURE_ENEMY, "VeryHardOnly").difficulty_mask = 8
+	var model := LayoutTimelineModel.new(l)
+	var s := l.sections()[0]
+	assert_eq(model.preview_difficulty, EnemyDifficulty.Level.NORMAL, "a new model previews Normal")
+	assert_eq(_alive_names(model, s, 1.0), ["All", "NotEasy"], "Normal")
+	model.preview_difficulty = EnemyDifficulty.Level.EASY  # the copies are cached: changing the preview rebuilds them
+	assert_eq(_alive_names(model, s, 1.0), ["All"], "Easy omits the spawn Normal reports")
+	model.preview_difficulty = EnemyDifficulty.Level.VERY_HARD
+	assert_eq(_alive_names(model, s, 1.0), ["All", "NotEasy", "VeryHardOnly"], "Very Hard")
+	model.preview_difficulty = EnemyDifficulty.Level.NORMAL
+	assert_eq(_alive_names(model, s, 1.0), ["All", "NotEasy"], "back to Normal")
+
+
+func test_a_cue_masked_out_at_the_preview_difficulty_is_absent_from_its_route() -> void:
+	var l := _layout()
+	var sp := _spawn(_wave(_section(l), 0.0, "W1"))
+	_cue(sp, &"wait", 0.5)
+	_cue(sp, &"face_player", 1.0).difficulty_mask = 14
+	var model := LayoutTimelineModel.new(l)
+	var actions := func() -> Array:
+		var out: Array = []
+		for c: RouteCue in (model.alive_at(l.sections()[0], 0.2)[0]["route"] as EnemyRoute).cues:
+			out.append(c.action)
+		return out
+	assert_eq(actions.call(), [&"wait", &"face_player"], "Normal flies both cues")
+	model.preview_difficulty = EnemyDifficulty.Level.EASY
+	assert_eq(actions.call(), [&"wait"], "Easy does not have the masked cue")
+
+
+func test_changing_the_preview_is_view_state_only() -> void:
+	var l := _layout()
+	var sp := _spawn(_wave(_section(l), 0.0, "W1"))
+	sp.owner = l
+	sp.get_parent().owner = l
+	l.sections()[0].owner = l
+	var model := LayoutTimelineModel.new(l)
+	model.preview_difficulty = EnemyDifficulty.Level.EASY
+	assert_eq(l.preview_difficulty, EnemyDifficulty.Level.EASY, "the editor drawing reads it off the layout")
+	var listed := false
+	for p in l.get_property_list():
+		if p["name"] == "preview_difficulty":
+			listed = true
+			assert_eq(int(p["usage"]) & PROPERTY_USAGE_STORAGE, 0, "never saved into the scene")
+	assert_true(listed, "precondition: the property exists")
+	var packed := PackedScene.new()
+	assert_eq(packed.pack(l), OK)
+	var again := packed.instantiate() as AssaultLayout
+	autofree(again)
+	assert_eq(again.preview_difficulty, EnemyDifficulty.Level.NORMAL, "a saved layout reopens at Normal")
+	var dock := _source(PLUGIN_DIR + "timeline_dock.gd")
+	var from := dock.find("func _on_difficulty_selected(")
+	assert_gt(from, -1, "the dock has a difficulty dropdown handler")
+	var body := dock.substr(from, dock.find("\nfunc ", from + 1) - from)
+	assert_true(body.contains("preview_difficulty"), "bound to the model's preview")
+	for banned: String in ["create_action", "get_undo_redo", "_commit_add", "mark_scene_as_unsaved"]:
+		assert_false(body.contains(banned), "changing the preview is not an edit (%s)" % banned)
+
+
+func test_the_editor_drawing_dims_what_the_preview_difficulty_lacks() -> void:
+	var l := _layout()
+	var s := _section(l)
+	var sp := _spawn(_wave(s, 0.0, "W1"))
+	sp.difficulty_mask = 14
+	var cue := _cue(sp, &"wait", 0.5)
+	cue.difficulty_mask = 8
+	var lp := RouteLaunchPath.new()
+	lp.name = "Drones"
+	lp.curve = _curve(DOWN)
+	sp.add_child(lp)
+	var ev := LayoutEvent.new()
+	ev.difficulty_mask = 14
+	s.add_child(ev)
+	assert_eq(AssaultLayout.preview_alpha(sp, sp.difficulty_mask), 1.0, "at Normal the spawn exists")
+	assert_eq(AssaultLayout.preview_alpha(cue, cue.difficulty_mask), AssaultLayout.MASKED_ALPHA, "a Very Hard cue does not")
+	l.preview_difficulty = EnemyDifficulty.Level.EASY
+	assert_eq(AssaultLayout.preview_alpha(sp, sp.difficulty_mask), AssaultLayout.MASKED_ALPHA, "Easy dims the spawn")
+	assert_eq(AssaultLayout.preview_alpha(ev, ev.difficulty_mask), AssaultLayout.MASKED_ALPHA, "and the event")
+	assert_eq(sp.timing_route().cues.size(), 1, "a masked cue is still drawn (dimmed), not dropped")
+	# The drawing itself runs (it only fires from `_draw()` in the editor): call it from each node's `draw` signal.
+	add_child(l)
+	var drawn: Array = []
+	for n: CanvasItem in [sp, lp, ev]:
+		n.draw.connect(func() -> void:
+			n.call(&"_draw_overlay")
+			drawn.append(n))
+		n.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	remove_child(l)
+	assert_eq(drawn.size(), 3, "spawn, launch path and event drew without an error")
+
+
+func test_the_lint_list_is_the_preview_difficultys() -> void:
+	var l := _layout()
+	var bad := _spawn(_wave(_section(l), 0.0, "W1"), [Vector2(640, -40)], FIXTURE_ENEMY, "EasyOnly")
+	bad.difficulty_mask = 1  # a one-point route: an error, but only where the spawn exists
+	var model := LayoutTimelineModel.new(l)
+	var about_it := func() -> int:
+		return model.lint().filter(func(i: LintIssue) -> bool: return model.node_for(i) == bad).size()
+	assert_eq(about_it.call(), 0, "Normal does not have the spawn")
+	model.preview_difficulty = EnemyDifficulty.Level.EASY
+	assert_gt(about_it.call(), 0, "Easy does")

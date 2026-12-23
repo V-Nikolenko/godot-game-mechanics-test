@@ -446,8 +446,8 @@ Route ships always fly Normal numbers, so Assault difficulty is what a layout **
   its members. A route ship ignores it. Not covered: children an OWN spawn creates by another path (a laser fence's posts, a
   `TwinLaserPairSpawn`'s drones) read the live setting; level 1 has none. `Level1Director.layout_path` is the second test seam
   (which layout it plays).
-- `LayoutLint` checks any level (t10b, → *Layout lint*, **Per difficulty**). The editor drawing and the timeline dock still see the
-  Normal level (t11).
+- `LayoutLint` checks any level (t10b, → *Layout lint*, **Per difficulty**), and the editor previews any level (t11, →
+  *The timeline dock*, **Previewing a difficulty**).
 - Gates: the mask rows of `test_layout_compiler.gd`, `tests/integration/test_difficulty_layouts.gd` (seeds, stamp, turret group,
   director) and the Easy rows of `test_assault_determinism.gd`, on `tests/fixtures/layout/difficulty_variant_layout.tscn`.
 
@@ -536,9 +536,17 @@ ships alive now, and the `LayoutLint` list (click selects the node). Every edit 
 prints "UndoRedo history mismatch"); views rebuild once per frame after any undo / redo version change. The plugin scripts have no
 `class_name` and no logic.
 
+**Previewing a difficulty (Phase 16 t11).** A dropdown in the dock (Easy / Normal / Hard / Very Hard, Normal when the dock opens)
+sets `LayoutTimelineModel.preview_difficulty`. `alive_at()` then lists only what a level compiled at it has, each copy's `route`
+carries only its cues, and the lint list is that difficulty's (its label names it). The editor drawing multiplies the alpha of a
+masked spawn (path, ghosts and launch paths), cue or event by `AssaultLayout.MASKED_ALPHA` through the static
+`AssaultLayout.preview_alpha(node, mask)`; `LayoutPath.timing_route()` keeps every cue so a masked one is drawn dimmed, not dropped.
+This is view state: `AssaultLayout.preview_difficulty` is **not exported** (never saved), and changing it adds no undo action and
+does not mark the scene modified. Masks themselves are set in the inspector. The slider's length counts every spawn, masked or not.
+
 **All logic is `LayoutTimelineModel`** (`assault/layout/layout_timeline_model.gd`, `@tool`, GUT-tested): `sections()`, `waves(section)`
 (sorted, ties in child order), `length(section)` (DURATION: `duration`; else the last trigger or route end), `alive_at(section, t)`
-(`{ name, spawn, position, heading, rotation }` per ROUTE copy, from `RouteTimeline`; rotation is the follower's facing rule with the
+(`{ name, spawn, route, position, heading, rotation }` per ROUTE copy, from `RouteTimeline`; rotation is the follower's facing rule with the
 scene's `sprite_forward_angle()`, read through `get_state()` / the root script default), `add_wave()`, `set_trigger()` /
 `sorted_index()`, `add_spawn(wave, template, enemy, at)`, static `place(template, p)` (§2.20's placement rule: edge from p, RIGHT and a
 right-half TOP / BOTTOM mirror first, slide clamped to `slide_range`, point 0 = p), `mirror(spawn)`, `add_stop(spawn, point)` (appended,

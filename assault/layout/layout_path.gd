@@ -65,9 +65,24 @@ func _draw() -> void:
 	_draw_overlay()
 
 
-## Subclasses draw more on top; the base draws this path's timing at `alpha`.
+## Subclasses draw more on top; the base draws this path's timing, dimmed with a parent the preview difficulty lacks.
 func _draw_overlay() -> void:
-	_draw_timing(1.0)
+	var parent := get_parent()
+	var alpha := 1.0
+	if parent != null and &"difficulty_mask" in parent:
+		alpha = AssaultLayout.preview_alpha(parent, parent.get(&"difficulty_mask"))
+	_draw_timing(alpha)
+
+
+## The route the overlay draws: `route_from_path()` with **every** cue marker, masked or not, in `cue_markers()` order, so a cue the
+## preview difficulty lacks is drawn dimmed instead of dropped.
+func timing_route() -> EnemyRoute:
+	var route := LayoutCompiler.route_from_path(self)
+	var cues: Array[RouteCue] = []
+	for marker in cue_markers():
+		cues.append(marker.to_cue())
+	route.cues = cues
+	return route
 
 
 ## Ticks, stops and cues of this path's own route, in local coordinates.
@@ -75,7 +90,8 @@ func _draw_timing(alpha: float) -> void:
 	if point_count() < 2:
 		return
 	var to_local_xf := LayoutCompiler.frame_transform(self).affine_inverse()
-	var route := LayoutCompiler.drawable_route(LayoutCompiler.route_from_path(self))
+	var route := LayoutCompiler.drawable_route(timing_route())
+	var markers := cue_markers()
 	var timeline := RouteTimeline.new(route)
 	var total := timeline.total_time()
 	var font := ThemeDB.fallback_font
@@ -88,15 +104,17 @@ func _draw_timing(alpha: float) -> void:
 		draw_arc(p, 9.0, 0.0, TAU, 20, _a(COLOR_STOP, alpha), 2.0)
 		draw_string(font, p + Vector2(12.0, -6.0), "hold %.1f s" % st.hold, HORIZONTAL_ALIGNMENT_LEFT, -1, 12,
 				_a(COLOR_STOP, alpha))
-	for cue in route.cues:
+	for i in route.cues.size():
+		var cue := route.cues[i]
+		var cue_alpha := alpha * AssaultLayout.preview_alpha(self, markers[i].difficulty_mask)
 		var at := timeline.cue_time(cue)
 		if at < 0.0 or at > total:
 			continue
 		var p := to_local_xf * timeline.sample(at).position
 		var d := 7.0
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -d), p + Vector2(d, 0), p + Vector2(0, d), p + Vector2(-d, 0)]),
-				_a(COLOR_CUE, alpha))
-		draw_string(font, p + Vector2(10.0, 14.0), String(cue.action), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, _a(COLOR_CUE, alpha))
+				_a(COLOR_CUE, cue_alpha))
+		draw_string(font, p + Vector2(10.0, 14.0), String(cue.action), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, _a(COLOR_CUE, cue_alpha))
 
 
 ## A polyline of `route` (frame coordinates) sampled every `TICK_SECONDS / 2`, drawn in local coordinates.
