@@ -451,6 +451,22 @@ Route ships always fly Normal numbers, so Assault difficulty is what a layout **
 - Gates: the mask rows of `test_layout_compiler.gd`, `tests/integration/test_difficulty_layouts.gd` (seeds, stamp, turret group,
   director) and the Easy rows of `test_assault_determinism.gd`, on `tests/fixtures/layout/difficulty_variant_layout.tscn`.
 
+**Level 1's variants (Phase 16 t12; judgement, not play-tested).** In `level_1_layout.tscn`; Normal flies what it flew before.
+
+| Difficulty | Change | Where (`<section>/<wave>/<spawn>`) |
+|---|---|---|
+| Not on Easy (mask 14) | the pair's first volley is one rail shot, not two | `deep_space/W13_11_0s/Sniper2`, first `rail_shot` |
+| Not on Easy | the diagonal five flies the corridor without firing | `deep_space/W16_14_0s/Fighter`, `aimed_burst` |
+| Not on Easy | the third ram passes without charging | `planet_approach/W08_28_0s/RamCorvette3`, `charge` |
+| Not on Easy | the second gunship holds its opening broadside | `cloud_descent/W19_62_0s/HeavyGunship2`, port `battery` |
+| Hard and up (mask 12) | a third drone dives down the centre | `deep_space/W02_1_0s/SwarmDroneHard` |
+| Hard and up | a fighter crosses against the left one | `planet_approach/W03_11_0s/FighterHard` |
+| Very Hard (mask 8) | a second ram beside the 15.5 s one | `deep_space/W17_15_5s/RamCorvetteVeryHard` |
+
+The three added spawns are family templates placed with `LayoutTimelineModel.place()` and are the last child of their wave, so no
+Normal seed moves. Rows in `test_difficulty_layouts.gd` compare the content of the four difficulties and pin the wave counts and
+seed positions; no row names a variant, so moving one needs no test edit.
+
 ### Layout lint — `LayoutLint`, `LintIssue`, `LayoutBudget` (Phase 15 t8)
 
 `LayoutLint.check(layout, difficulty := NORMAL) -> Array[LintIssue]` (`assault/layout/layout_lint.gd`, static, pure, off-tree safe,

@@ -8,11 +8,19 @@
 ##
 ## `WaveManager` rows are hand-ticked. The `Level1Director` rows run the real script with its `difficulty_override` and `layout_path`
 ## seams over the fixture.
+##
+## Level 1's own variants (t12, §2.15 / §4.13) are at the end: which content each difficulty flies, compared against Normal. No row
+## names a variant, so the owner may move them; lint cleanliness at all four is `test_layout_lint.gd`'s sweep.
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
 const DIRECTOR_SCRIPT: GDScript = preload("res://assault/scenes/levels/edelia/1/level_1_director.gd")
 const VARIANT_LAYOUT := "res://tests/fixtures/layout/difficulty_variant_layout.tscn"
+const LEVEL_1 := "res://assault/scenes/levels/edelia/1/level_1_layout.tscn"
+## Level 1's sections and their wave counts, recorded before the difficulty variants were authored (t12). A new wave or section
+## would move the seeds of everything after it.
+const LEVEL_1_WAVES: Array = [["deep_space", 32], ["asteroid_belt", 7], ["station_assault", 1], ["planet_approach", 33],
+		["cloud_descent", 24]]
 const TURRET_GROUP := "res://assault/scenes/structures/turret_group/presets/assault_pair.tscn"
 const DT := 1.0 / 64.0
 
@@ -240,3 +248,86 @@ func test_level_1_at_easy_is_the_compilers_easy_level() -> void:
 		for w: WaveResource in compiled[i].waves:
 			expected += w.entries.size()
 		assert_eq(got, expected, "section %s" % compiled[i].section_name)
+
+
+# ── Level 1's variants (t12) ─────────────────────────────────────────────────────────────────────────────────────────
+
+func _level_1(level: int) -> Array[LevelSection]:
+	var layout := (load(LEVEL_1) as PackedScene).instantiate() as AssaultLayout
+	var out := LayoutCompiler.compile(layout, [], level)
+	layout.free()
+	return out
+
+
+## Level 1's route ships at `level`: copy name (with its wave) -> the cue actions it flies, formations, trains and mirrors expanded.
+## A second copy under one name (a formation slot) is keyed `<name>#<n>`.
+func _level_1_copies(level: int) -> Dictionary:
+	var out := {}
+	for section: LevelSection in _level_1(level):
+		for wave: WaveResource in section.waves:
+			for entry: SpawnEntryResource in wave.entries:
+				if entry.route == null:
+					continue
+				for copy: Dictionary in LayoutCompiler.copies(entry, wave.trigger_time):
+					var key := String(copy["name"])
+					var n := 1
+					while out.has(key):
+						n += 1
+						key = "%s#%d" % [copy["name"], n]
+					var cues: Array[String] = []
+					for cue: RouteCue in (copy["route"] as EnemyRoute).cues:
+						cues.append(String(cue.action))
+					out[key] = cues
+	return out
+
+
+func _cue_count(copies: Dictionary) -> int:
+	var n := 0
+	for key: String in copies:
+		n += (copies[key] as Array).size()
+	return n
+
+
+## Asserts every copy of `less` is in `more` with at least as many cues.
+func _assert_contains(more: Dictionary, less: Dictionary, label: String) -> void:
+	var missing: Array[String] = []
+	for key: String in less:
+		if not more.has(key) or (more[key] as Array).size() < (less[key] as Array).size():
+			missing.append(key)
+	assert_eq(missing, [] as Array[String], label)
+
+
+func test_level_1_normal_keeps_its_sections_waves_and_seed_positions() -> void:
+	var sections := _level_1(EnemyDifficulty.Level.NORMAL)
+	var got: Array = []
+	var moved: Array[String] = []
+	var checked := 0
+	for section in sections:
+		got.append([String(section.section_name), section.waves.size()])
+		for wave: WaveResource in section.waves:
+			for i in wave.entries.size():
+				checked += 1
+				if wave.entries[i].seed_index != i:
+					moved.append(String(wave.entries[i].spawn_name))
+	assert_eq(got, LEVEL_1_WAVES, "no new wave or section")
+	assert_gt(checked, 250, "non-vacuity")
+	assert_eq(moved, [] as Array[String], "a difficulty-only spawn goes last in its wave, so no Normal seed moves")
+
+
+func test_level_1_is_lighter_on_easy_and_busier_on_hard_and_very_hard() -> void:
+	var easy := _level_1_copies(EnemyDifficulty.Level.EASY)
+	var normal := _level_1_copies(EnemyDifficulty.Level.NORMAL)
+	var hard := _level_1_copies(EnemyDifficulty.Level.HARD)
+	var very_hard := _level_1_copies(EnemyDifficulty.Level.VERY_HARD)
+	_assert_contains(normal, easy, "Easy adds nothing")
+	_assert_contains(hard, normal, "Hard keeps everything Normal has")
+	_assert_contains(very_hard, hard, "Very Hard keeps everything Hard has")
+	var silenced := 0
+	for key: String in normal:
+		if not easy.has(key) or (easy[key] as Array).size() < (normal[key] as Array).size():
+			silenced += 1
+	assert_gte(silenced, 2, "Easy drops at least two coordinated attacks")
+	assert_gt(hard.size() + _cue_count(hard), normal.size() + _cue_count(normal), "Hard adds a spawn or a cue")
+	assert_gt(very_hard.size() + _cue_count(very_hard), hard.size() + _cue_count(hard), "Very Hard adds one more")
+	gut.p("level 1 ships/cues: easy %d/%d, normal %d/%d, hard %d/%d, very hard %d/%d" % [easy.size(), _cue_count(easy),
+			normal.size(), _cue_count(normal), hard.size(), _cue_count(hard), very_hard.size(), _cue_count(very_hard)])

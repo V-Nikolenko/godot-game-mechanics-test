@@ -5857,3 +5857,15 @@ Nothing here was play-tested.
 - **t12 / t13:** a difficulty-only spawn in level 1 must lint clean at its difficulty under the unchanged `level_1_budget.tres`.
 - One addition for gate time (rule 4, bit-identical): the lint reuses one `RouteTimeline` per route. A temporary differential run
   (old / new, level 1 and three fixture layouts, four difficulties) gave identical issues; level 1's lint fell 0.40 -> 0.30 s.
+
+**Phase 16 t12 (level 1 difficulty variants) - as built.** As plan §2.15. Judgement, not play-tested. All in
+`level_1_layout.tscn`; Normal compiles to the same 303 entries, 290 cues and 418 lint warnings as before; 0 lint errors at all four.
+- **Easy** (mask 14 on four cues, no spawn dropped): `deep_space/W13_11_0s/Sniper2`'s first `rail_shot`;
+  `deep_space/W16_14_0s/Fighter`'s `aimed_burst` (the diagonal five holds fire); `planet_approach/W08_28_0s/RamCorvette3`'s
+  `charge`; `cloud_descent/W19_62_0s/HeavyGunship2`'s opening (port) `battery`.
+- **Hard and Very Hard** (mask 12): `deep_space/W02_1_0s/SwarmDroneHard` (centre dive, x 640, delay 0.4) and
+  `planet_approach/W03_11_0s/FighterHard` (from the right against the left fighter, delay 0.3).
+- **Very Hard only** (mask 8): `deep_space/W17_15_5s/RamCorvetteVeryHard` (x 880, delay 0.4).
+- The three spawns are family templates placed by `LayoutTimelineModel.place()`, each the last child of an existing wave.
+- `test_difficulty_layouts.gd` pins level 1's wave counts and `seed_index` positions (not the variants' names). **A later phase
+  that adds or removes a level-1 wave or section updates `LEVEL_1_WAVES` there.**
