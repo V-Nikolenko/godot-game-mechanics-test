@@ -681,3 +681,94 @@ rule. The owner can apply it directly; no re-plan is needed. The other two findi
 - **Gate time:** §8 sums to 13.8 s on the 198.0 s Phase 15 close, ≈ 212 s, under 237 s. The Heavy Gunship 60 s chase was part of a
   file that summed ≈ 3.4 s for 45 functions (tests/README Phase 10 t5), so 0.8 s for one more run is plausible. Two extra registry
   rules from #27 read built values only.
+
+# Round 5
+
+VERDICT: APPROVED
+
+Reviewed revision 5 (`git diff 37bdb29 cabd645`), `tasks.json`, and the code and scenes the round-4 fixes cite.
+
+## Resolution of round-4 findings
+
+- **#27 (blocking): resolved.** I checked the numbers against the code:
+  - **Ring busy time.** `fortress_pulse_ring.tscn` authors `telegraph_seconds` 1.0, `ring_speed` 300 and `max_radius` 640.
+    `EnergyRing._expand_duration()` is `max_radius / ring_speed` (`energy_ring.gd:184-185`), so the ring is busy for 1.0 + 2.133 =
+    3.133 s. `start()` refuses only in TELEGRAPH / EXPANDING (`:98-100`), and FADE accepts a restart.
+  - **Spoke busy time.** `fortress_spoke_beam.tscn` authors 1.2 + 2.5 s. `commit_seconds` is the *last part of* TELEGRAPH
+    (`enemy_beam.gd:218-220`), not a separate phase. So adding it in `fortress_spoke_fits_period` over-counts, but only to the safe
+    side, and the value is 0.0 anyway. `start()` refuses in TELEGRAPH / ACTIVE (`:154-156`).
+  - **A volley lasts no longer than one beam.** `_start_volley()` starts every spoke on the same tick (`fortress_brain.gd:697-703`).
+    The spin is edge-triggered off the volley's ACTIVE state (`:721-731`) and gates nothing, so a volley is busy exactly as long as one
+    beam (3.7 s). The tuned spoke periods all clear 3.7 + 1/60: `spoke_period` ≥ 6.0 and `critical_spoke_period` ≥ 4.5.
+  - **`attack_gate()` does not interfere.** It counts battery mounts only (`:191-202`). The geometry countdowns in `_tick_geometry()`
+    never consult it, so no gate refusal can bend the §4.8 cadence row.
+  - **Tick granularity: the ring is always startable when its countdown fires.**
+    - Each tick, `_tick_geometry()` ticks the ring *before* running the countdown (`:666-680`).
+    - The ring leaves EXPANDING after 60 + 128 = 188 ticks and is in FADE from then on.
+    - The 3.2 s countdown fires at tick 192, because `_countdown()` carries the overshoot, `:686-693`.
+    - So there are 4 ticks of margin, and FADE accepts the start anyway.
+    - At the unfloored 2.8 s (168 ticks) the start lands in EXPANDING and is refused. The next fire, at 336 ticks (5.6 s), succeeds,
+      so the boundary's "gap ≥ 5.5 s" is achievable and meaningful.
+  - **Entering critical cannot cause a refusal either.** `_armed_left()` (`:267-268`) makes the first critical fire land at
+    min(P_core − τ, 3.2) after entry, while the ring stays busy until 3.133 − τ. Both terms clear that, so the "no refused start" half
+    of the row holds from the first period.
+  - **The row can be built with existing machinery.** `test_fortress_weapons.gd` already has `_ladder_to`, `_stub`,
+    `_watch_geometry` / `_starts` and `_run(step = DT)`. The `_spawn` props write onto the private config before `add_child()`.
+  - **The boundary write reaches the brain.** The brain reads `critical_ring_period` only on phase entry (`:253-255`). A write made
+    after the spawn and before `_ladder_to(&"critical")` therefore takes effect.
+  - **Per-level values.** The floor gives Easy 4.55, Normal 3.5, Hard 3.2 and Very Hard 3.2, each strictly below `ring_period` at the
+    same level: 7.8 / 6.0 / 4.8 / 4.5 (shipped values from `space_fortress_config.tres:66-70`).
+  - **No other owner has this shape.** I swept every `EnemyBeam` / `EnergyRing` user:
+    - Carrier: waits for its ring (`carrier_brain.gd:521-528`).
+    - Twin-Laser pair: its WAIT period starts only after BREAK (`twin_laser_pair.gd:505-510`).
+    - Laser fence: map-free.
+    - Beam and ring mounts: skipped by the builder.
+    - Route actions: Normal only.
+- **#28 (minor): resolved.**
+  - **The extraction is feasible.** The row's body (`test_heavy_gunship.gd:1722-1776`) is self-contained and uses `await`. As a helper
+    it becomes a coroutine, `var r: Dictionary = await _emergency_chase()`, which GDScript allows with a typed return. Every value the
+    Normal assertions read maps onto the listed keys.
+  - **The rocket rates read correctly.** The Missiles mount draws PURSUIT or DUMB (`rocket_battery_mount.gd:111-127`), so reading
+    `rocket_turn_rate` / `rocket_lead_max` off the first *PURSUIT* rocket, as the plan says, is right.
+  - **Very Hard values check out.** 1.6 × 1.2 = 1.92 is capped to 1.76, and 0.8 × 1.2 = 0.96.
+  - **The NORMAL restore is covered.** The file's `after_each` (`:76-79`) needs one added restore line. The plan names that
+    restore in §2.9 and in t7's description, so it is covered by the named edit.
+- **#29 (minor): resolved.**
+  - **`emergency_boost_seconds` (`test_heavy_gunship.gd:296`).** 0.9 ≤ 5.0 × 0.75 = 3.75 at Very Hard.
+  - **Break window (`:293`).** `attack_window()` is the longest gun-mount charge + (count − 1) × gap (`heavy_gunship_brain.gd:281-287`).
+    For the heavy cannon at Very Hard that is 0.7 × 0.8 + 0.35 = 0.91 ≥ 0.7. `burst_gap` is untagged.
+  - **Sniper rail pool (`test_sniper.gd:66`).** Round life = min(4.0, 2400 / 2200) = 1.09 s (`rail_round.tscn`, `sniper_config.gd:84`).
+    The Very Hard cycle is 1.04 + 0.5 = 1.54 s, so one round is needed, and the scene pool holds 2 (`sniper.tscn:127`).
+  - **Wiring.** The rules are owned by t5 and t8, and t8 depends on t7 for the built cannon mount.
+
+## New findings
+
+None.
+
+## Verified with no new finding
+
+- **The sixteen rule names are consistent.** The same 16 names and masks appear in the §2.16 table, the §4.14 list, the t13
+  description and the §5 risk 4a count. The three `*_assault_deferral` rules are NORMAL-only and the other thirteen apply at all four
+  levels. No stale "eleven" or "13.8" remains.
+- **Gate time.** §8 sums to 14.2 s (t1 0.3 … t13 0.5). That projects ≈ 212.2 s against the 237 s line. *For every task*, §2.16 and
+  t13's acceptance all say 14.2.
+- **Dependencies.** They are unchanged and still right:
+  - t8 depends on t7 (built cannon mount for `heavy_gunship_break_window`).
+  - t5 owns `sniper_rail_pool`.
+  - t13 depends on every task that writes a rule.
+- **`planSections`.**
+  - Every listed heading exists.
+  - t8 carries 2.3 (busy-time rule), 2.9 and 2.10.
+  - t7 carries 2.9 (the chase-helper extraction).
+  - t13 carries 2.6-2.10 and 2.16.
+  - *For every task* names both permitted edits to existing tests.
+- **Floor and monotonic rules.** The `critical_ring_period` floor obeys effective floor = min(floor, shipped). The Easy → Very Hard
+  order stays monotonic (non-increasing) for every tagged field.
+- **No new inequality over newly tagged heavy / boss fields.** I re-grepped `tests/` for `assert_lte/gte/lt/gt` over every newly
+  tagged heavy / boss field. The only hits are the rules above and behaviour rows (Hacker rearm, Carrier hangar cadence, hub carrier
+  row) that read `SHIPPED` at Normal.
+- **Dreadnought.** Its tagged cooldowns (`broadside_cooldown_seconds`, `ram_cooldown`, `jets_cooldown`) re-arm only after the attack
+  ends. None of them restarts a refusing weapon.
+- **Two cosmetic inaccuracies, no action needed.** Neither is in any task's `planSections`, and neither affects implementation:
+  - §7's R4 row still says "one named edit" (it is now two).
+  - `fortress_spoke_fits_period` adds `commit_seconds` to the telegraph, which over-counts on the safe side.
