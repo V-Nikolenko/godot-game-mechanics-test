@@ -525,3 +525,159 @@ helper), or name this residue in §5 4a and in DECISIONS.
   *For every task* plus its sections.
 - **Gate time (§8):** 13.0 s summed. Phase 15 closed at 198.0 s (tests/README), so the projection is about 211 s, under the 237 s
   escalation line and the 240 s ceiling.
+
+# Review round 4 (2026-12-23)
+
+VERDICT: CHANGES_REQUESTED
+
+Reviewed `3-plan.md` revision 4 (§11), `tasks.json`, the Phase 16 section of `DECISIONS.md` (L5626) and the code at `732bdb0`.
+Revision 4 resolves all six round-3 findings in both the plan and `tasks.json`. I re-did the arithmetic from the shipped `.tres` and
+scene values, and it holds. The systematic sweep of every tagged field against `tests/` finds no further broken test inequality.
+
+One new problem blocks unattended work. Round 3's fix #23 tags the Fortress's `critical_ring_period`. The Fortress brain fires its ring
+on a fixed countdown, and the ring refuses a `start()` while it is still running. So at Hard and Very Hard the critical ring pulse fires
+**less** often than at Normal: every second start is refused. Every planned row still passes, so the defect is silent. It also affects
+the shipped game: the level-1 Fortress takes the mission's difficulty. The fix is one floor (or untagging the field) plus one registry
+rule. The owner can apply it directly; no re-plan is needed. The other two findings are minor.
+
+## Earlier findings
+
+| # | Status | Evidence |
+|---|---|---|
+| 21 Dreadnought ram lane | resolved | Checked against the code and test:<br>- `dreadnought_config.tres:53-54`: `ram_wind_up_seconds` 1.2, `ram_track_fraction` 0.4. The heading freezes at `ram_wind_up_seconds × ram_track_fraction` (`dreadnought_brain.gd:963`) and CHARGE starts at `ram_wind_up_seconds` (`:968`).<br>- The test (`test_dreadnought_ram.gd:518-522`) needs (104 + 13.5) / 360 + 0.25 = 0.5764 s.<br>- With floor 1.0 the wind-up is 1.56 / 1.2 / 1.02 / 1.0, so the window is 0.936 / 0.72 / 0.612 / 0.6 s. All four pass.<br>- The effective floor is min(max(0.25, 1.0), 1.2) = 1.0.<br>- `dreadnought_ram_lane` is in §2.10, §2.16, §4.8, §4.14, t8 and t13, with a boundary case that removes the floor. The "none was found" sentence is replaced. |
+| 22 Cover / deferral rules | resolved | Shipped values: `fighter_config.tres:58-62` gives Easy 3.0 + 1.68 = 4.68 ≤ 5.0. The Gatling (`:20-24`) gives 0.325 + 1.125 + 1.08 = 2.53 s at Easy. The corvette (`:23-26`) gives 0.7 + 2 × 0.22 = 1.14 at Normal and 1.35 at Easy. All three rules are named in §2.6, §2.8 and §2.16, and in t4 and t6 (acceptance with a hand-run Easy failure). The §2.6 sentence is corrected. |
+| 23 Fortress critical cadence | resolved as asked, but the fix creates **#27** | Both fields are tagged `cooldown` (§2.10 table, t8, §4.8), and the config-level ratio is kept. The ring's runtime refusal makes the effective critical ring cadence slower at Hard and Very Hard (#27). |
+| 24 Very Hard self-hit | resolved (see #28 for a build note) | §2.9 and §4.7 add one Very Hard run. Its acceptance requires turn rate 1.76, lead 0.96 and zero self-hits. §5 4a and DECISIONS name the Dreadnought residue. t7's allotment is 1.8 s, and §8 totals 13.8 s. |
+| 25 t13 sections / formulas / names | resolved | t13's `planSections` now include 2.6, 2.7, 2.8 and 2.9. *Pools grow* gives each family `static func difficulty_pool_sizes(cfg)`, and §2.16 lists the formula per family. The eleven names are identical in §2.6-§2.10, §2.16, §4.14, the descriptions of t4-t8 and t13, and DECISIONS. Every listed heading exists. |
+| 26 Leftover text | resolved | §2.4's `guidance` row reads "rocket turn rate only". §2.16 and §4.14 run the monotonic check over `levers` only, with a passing synthetic rising `DIFFICULTY_VALUES` map. |
+
+**Regressions:** none.
+- #1, #2, #14 and #20: the merge, pool-hook and builder text is unchanged from round 3.
+- #16 and #19: t10a depends on t1 and t3, and t13 depends on t2, t4-t9, t11 and t12.
+- #17: the PURSUIT ceiling 1.76 and the Ram floors 0.625 / 0.42 are unchanged, and their arithmetic was re-checked (`pursuit_rocket.tscn` 440 / 1.6; `ram_corvette_config.tres`).
+
+## New findings
+
+### 27. blocking: at Hard and Very Hard the Fortress's critical ring pulse fires less often than at Normal (t8, t13)
+
+**Code:**
+- `FortressBrain._tick_geometry()` (`fortress_brain.gd:665-680`) runs `_countdown(_ring_left, _ring_period, …, _start_ring)`.
+- `_countdown` (`:686-693`) calls `fire` and always re-arms `left + period`.
+- `_start_ring()` (`:707-709`) calls `EnergyRing.start()`, which **returns without starting** while the ring is in TELEGRAPH or EXPANDING
+  (`energy_ring.gd:98-100`).
+- The Carrier guards against this: `carrier_brain.gd:521-528` waits for the ring to finish. The Fortress does not.
+
+**Numbers:**
+- `fortress_pulse_ring.tscn`: `telegraph_seconds` 1.0, `ring_speed` 300, `max_radius` 640. The expansion takes 640 / 300 = 2.133 s
+  (`energy_ring.gd:184-185`), so the ring is busy for 3.133 s.
+- `critical_ring_period` is 3.5 at Normal (it fits), 2.8 at Hard and 2.625 at Very Hard.
+- Checked headless: a ring started at t = 0 is still EXPANDING at 2.633 s and 2.8 s, and enters FADE at 3.2 s.
+- So the Hard tick's start is refused, the countdown re-arms, and the next ring comes one more period later. The effective critical
+  cadence is **5.6 s at Hard and 5.25 s at Very Hard, against 3.5 s at Normal**. That is the opposite of what #23 set out to do.
+- The normal-phase `ring_period` is fine at every level: 6.0 × 0.75 = 4.5 > 3.133.
+- The spokes are fine too. A spoke is busy for 1.2 + 2.5 = 3.7 s (`fortress_spoke_beam.tscn`; `enemy_beam.gd:154-156` refuses
+  TELEGRAPH / ACTIVE). The shortest tuned spoke period is 4.5 s.
+
+**Why nothing catches it:**
+- §4.8 asserts the *config* critical periods are below the normal ones.
+- The §25 row reads `_ring_period`, which is a config value.
+- `test_fortress_weapons.gd:782` measures the cadence at Normal only.
+- Every row passes while the climax slows.
+- The level-1 Fortress is `OWN` and takes the mission's difficulty (owner choice 6), so this affects the shipped game on Hard, not
+  only an unplaced boss.
+
+**Fix (t8, t13, §2.10, §2.16, §4.8):**
+- Choose one:
+  - (a) `DIFFICULTY_FLOORS { critical_ring_period: 3.2 }` (> 3.133 s plus a tick). This gives Easy 4.55, Normal 3.5, Hard and Very
+    Hard 3.2, still below the tuned `ring_period` at every level.
+  - (b) Untag `critical_ring_period`. Very Hard `ring_period` 4.5 is still above the critical 3.5.
+- Register `fortress_ring_fits_period` at all four levels: each of `ring_period` and `critical_ring_period` must be ≥ the built
+  `PulseRing`'s `telegraph_seconds + max_radius / ring_speed`.
+- Register `fortress_spoke_fits_period` likewise: `spoke_period` and `critical_spoke_period` must be ≥ the spoke's `telegraph_seconds +
+  commit_seconds + active_seconds`.
+- Make the §4.8 row measure the critical ring cadence in ticks at Hard (≤ 3.5 s between ring starts), not only the config value.
+- Add both rule names to the §2.16 table, the t13 list and DECISIONS. That makes thirteen rules.
+- Add one sentence to *For every task* → *Fairness inequalities*: a tuned period must also cover the busy time of anything it
+  restarts that refuses a restart while running (an owner-ticked beam or ring).
+
+### 28. minor: t7's Very Hard self-hit run needs an edit to an existing test that *For every task* does not permit, and it re-asserts Normal-tuned outcomes (t7)
+
+- The row (`test_heavy_gunship.gd:1722-1776`) has no reusable helper: its whole body is inline. So the "thin wrapper that runs the
+  existing body once more" means extracting the body into a helper. That edits an existing test.
+- *For every task* says "an existing test is edited only where this plan names the edit (**one: §2.2**)". t7's agent gets both texts
+  and they conflict.
+- The body also asserts outcomes unrelated to self-hits: `phase == EMERGENCY`, `farthest < lose_radius` and `launched >= 4`.
+  - At Very Hard, `emergency_period` 3.75, `break_rearm` 2.25 and the mount timings change, so one of these could fail for a reason
+    other than a self-hit.
+  - §2.9's remedy ("lower this host's rocket ceilings") would then be the wrong lever.
+
+**Fix:**
+- In *For every task*, list the extraction as the second permitted edit: the body moves into a helper, the Normal test keeps its name
+  and assertions, and the edit is logged in DECISIONS.
+- In §2.9 and §4.7, say the Very Hard run requires only the self-hit, hull-HP and part-HP assertions, plus the 1.76 / 0.96 reads. A
+  failure of the other assertions at Very Hard is reported, not "fixed" by lowering ceilings.
+
+### 29. minor (nit): registry scope is inconsistent for inequalities that hold at all four levels (t4, t8)
+
+- *For every task* says "add every inequality you keep to the registry".
+- `fighter_cover_budget` holds unfloored at all four levels and is registered.
+- `test_heavy_gunship.gd:296` (`emergency_boost_seconds 0.9 <= emergency_period`, tagged `cooldown`; Very Hard 3.75) also holds, but
+  §2.10 cites it without registering it.
+- **Fix:** either register it (`heavy_gunship_emergency_boost`), or say in *For every task* that a bound which holds unfloored at all
+  four levels with a wide margin needs only a mention in its design section.
+
+## Verified with no new finding
+
+**Systematic tagged-field sweep.** For every field in the maps of §2.6-§2.10 (73 config fields, plus the weapon fields `turn_rate`,
+`lead_max`, `cooldown_seconds`, `lead_blend` and `charge_seconds`), I grepped `tests/` for every
+`assert_lt/lte/gt/gte/between/true`, `<=` and `>=` line naming the field, plus the promoted consts (`LEAD_MAX`, `REACTION_LEAD`,
+`SWARM_BOOST_LEAD`, `SETTLE_CAP`, `CONVERGENCE_LEAD_*`). Every hit is one of the following:
+
+- **A registered rule:**
+  - `test_fighter.gd:1490`
+  - `test_gatling_interceptor.gd:548`
+  - `test_ram_corvette.gd:718-722` and `:716`
+  - `test_missile_corvette.gd:765-771`
+  - `test_enemy_rockets.gd:307-310`
+  - `test_dreadnought_weapons.gd:491`
+  - `test_dreadnought_ram.gd:518-522`
+- **A bound that holds at all four levels:**
+  - `test_heavy_gunship.gd:296` (#29)
+  - `test_sniper.gd:66`: the Sniper pool at Very Hard is 1 × ceil(1.09 / 1.54) = 1.
+  - `cover_hold` against `cover_max` 5.0: Easy 1.68.
+  - Ram `lead_min` against the untagged `lead_max`: 0.18 ≤ 0.6.
+  - The Fighter `burst_telegraph` (0.3 → 0.24) is floored to 0.25.
+- **A Normal-pinned behaviour or timing row:**
+  - Fighter squad waits, `run_in_max`, spreads
+  - Gatling convergence cap (`test_gatling_convergence.gd:328`)
+  - Razor and Swarm wind-ups
+  - Sniper break and bearing rows
+  - Ram line-up rows
+  - Support Ship `min_ward_seconds` and `no_ward_grace`
+  - Mine Layer pass gaps
+  - Hacker pulse periods
+  - Tender rearm, telegraph and `lead_time_max`
+  - Twin-Laser periods
+  - Carrier hangar `launch_period` and `door_open_seconds`, and the hub carrier row (`test_sector_hub_patrol.gd:1977`)
+  - Fortress period, cadence and core-pool rows
+  - Turret cadence rows
+- **A route-ship-only bound:** `test_route_templates.gd:305` (stop hold ≥ aim + lock + 0.4; route ships are always Normal).
+
+`tests/unit` has no such inequality.
+
+**Other checks that held:**
+- **Busy-time check on other owner-ticked or periodic weapons:**
+  - Carrier pulse: it waits for the ring (`carrier_brain.gd:521-528`). The Very Hard panic 1.875 s becomes ≈ 2.17 s, still faster than
+    Normal's 2.5 s.
+  - Hacker, Twin-Laser, Mine Layer, Tender, Gunship and Dreadnought cooldowns: each counts from the end of its attack.
+  - Corvette salvo period at Very Hard: 3.0 ≥ 1.14.
+  - Carrier `launch_period` at Very Hard: 6.75 ≥ door 0.8 + hold 2.0 (4.05 supported).
+  - Gunship missile window 0.9-2.9 s against `emergency_period` 3.75 at Very Hard.
+- **`*_min ≤ *_max` pairs:** every tagged pair is scaled by one category. Ram `lead_min` (tagged) stays ≤ `lead_max` (untagged).
+- **TurretMount subclasses** (grep `extends TurretMount`): only BurstCannon, RocketBattery and TorpedoTube own `charge_seconds`.
+  `burst_gap` and `salvo_gap` stay untagged. The beam and pulse-ring mounts are excluded by the builder.
+- **`planSections`:** every heading listed by every task exists. With *For every task*, each task can be built from its sections. #27's
+  fix lands in §2.10 / §2.16, which t8 and t13 already list.
+- **Gate time:** §8 sums to 13.8 s on the 198.0 s Phase 15 close, ≈ 212 s, under 237 s. The Heavy Gunship 60 s chase was part of a
+  file that summed ≈ 3.4 s for 45 functions (tests/README Phase 10 t5), so 0.8 s for one more run is plausible. Two extra registry
+  rules from #27 read built values only.
