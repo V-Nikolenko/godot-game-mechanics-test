@@ -8,6 +8,14 @@
 class_name LaserTenderConfig
 extends ShipConfig
 
+## Phase 16 t6 (epic plan cmug256v6005tm52wh0nd6wxl §2.8): what a difficulty tunes, the launch's telegraph, cadence and lead.
+const DIFFICULTY_LEVERS := {
+	&"launch_telegraph": &"telegraph",
+	&"rearm_seconds": &"cooldown",
+	&"lead_time_max": &"lead",
+	&"notice_time": &"decision",
+}
+
 @export_group("Movement")
 ## Cap on the tender's own speed (px/s).
 @export var max_speed: float = 200.0

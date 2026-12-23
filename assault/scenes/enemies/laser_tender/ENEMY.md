@@ -193,3 +193,16 @@ In the Open Space hub this ship is a member of an `Encounter` (`open_space/syste
 
 In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **launch_pair**. `LaserTenderRouteActions`; launches the pair onto two `RouteLaunchPath`s.
 Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+
+## Difficulty (Phase 16 t6)
+
+`LaserTenderConfig`'s maps, applied to the private copy (route tenders stay Normal). Judgement numbers, not play-tested.
+
+| Field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `launch_telegraph` (s) | 0.78 | 0.6 | 0.51 | 0.48 |
+| `rearm_seconds` (s) | 9.1 | 7.0 | 5.6 | 5.25 |
+| `lead_time_max` (s) | 0.9 | 1.5 | 1.8 | 1.8 |
+| `notice_time` (s) | 0.49 | 0.35 | 0.28 | 0.245 |
+
+The launched drones take the level themselves (their own maps). Gate `test_difficulty_specialists_b.gd`.

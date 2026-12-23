@@ -1297,7 +1297,8 @@ Nothing here was play-tested; every number is judgement.
   (`rules()`, `evaluate(rule, entity)`; static checks only, never a lambda), evaluated per difficulty by t13; t4 registered
   `fighter_cover_budget` (all four levels) and `gatling_assault_deferral` (NORMAL only: an Easy Gatling window is 2.53 s, and a level's Gatlings are route ships);
   t5 added `ram_worst_case`, `ram_post_freeze`, `ram_hard_brake`, `sniper_rail_pool` (all four) and `ram_assault_deferral` (NORMAL only: an Easy
-  Ram's wind-up + charge is 2.295 s, and a level's Rams are route ships).
+  Ram's wind-up + charge is 2.295 s, and a level's Rams are route ships);
+  t6 added `corvette_assault_deferral`, `mine_layer_lead_cycle` and `hacker_assault_one_pulse` (below).
 - **Small craft (Phase 16 t4).** `FighterConfig`, `GatlingInterceptorConfig`, `RazorDroneConfig` and `SwarmDroneConfig` carry the first family
   maps (plan §2.6): telegraphs, cooldowns, accuracy / spread, squad waits, decision times and prediction leads, plus Razor's absolute
   `fake_chance` / `reverse_chance`. Promoted from brain consts to config fields (the consts stay as the Normal defaults, a test pins
@@ -1314,5 +1315,12 @@ Nothing here was play-tested; every number is judgement.
   `horizon`; ordnance timings and guidance untouched. `Bomber` overrides `_on_difficulty_applied()` with
   `static difficulty_pool_sizes(cfg)` (mines `pool_size_for(MINE)`, each bomb pool `maxi(4, ceil(bomb max_time / min_run_period))`).
   Gate `tests/integration/test_difficulty_specialists_a.gd`.
+- **Specialists B (Phase 16 t6).** `MissileCorvetteConfig`, `SupportShipConfig`, `MineLayerConfig`, `HackerFrigateConfig`,
+  `LaserTenderConfig` and `TwinLaserDroneConfig` (plan §2.8; per-level tables in each `ENEMY.md`): telegraphs, attack periods, leads
+  and decision times. Frozen: the Support Ship's repair / shield numbers, the Mine Layer's mine timings, weights and caps, beam
+  numbers. Very Hard adds the Hacker's `pulse_lock_seconds` 1.0 (the Disruptor keeps its 1.5). `MissileCorvette` overrides
+  `_on_difficulty_applied()` with `static difficulty_pool_sizes(cfg)` (`EnemyRocketScenes.pool_size_for` per kind). Registry rules
+  added: `corvette_assault_deferral` (NORMAL), `mine_layer_lead_cycle` (all four), `hacker_assault_one_pulse` (NORMAL). Gate
+  `tests/integration/test_difficulty_specialists_b.gd`.
 
 **EMP on structures, Phase 11 (t12).** `DefenseTurret` (and the heavy emplacement), `LaserEmitter` (a fence post) and `ShieldGenerator` override `answers_emp()` → true, so `EMPBlastModule`, `EmpZone` and a placed EMP mine reach them through `apply_emp()` instead of the legacy `PROCESS_MODE_DISABLED` freeze; they stay tangible. A turret's brain gets `on_emp_started()` once (every mount `scan(0.0)`, light OFF) and is not ticked for the window; a generator's is not ticked either, so no `sustain()` is fed and its bubbles lapse and return after the window; a post has neither brain nor mover (`apply_emp`'s null guards), so `LaserFence.step()` polls both posts' `is_emp_disrupted()`: a disrupted post darkens the whole fence on that tick (beam cancelled, `&"laser_wall"` hazard unregistered, lamps OFF, schedule frozen, the later window wins) and the fence relights through a fresh warning phase (STATIC: warn then lit; CYCLE: cycle restarts, `phase_offset` not re-applied). A collapsed or unpowered fence ignores it. The Bonus Drone keeps the legacy freeze. Gate rows: `test_enemy_emp.gd`, `test_emp_blast_module.gd`, `test_laser_fence.gd`, `test_turret_group.gd`.

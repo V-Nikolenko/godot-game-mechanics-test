@@ -7,6 +7,14 @@
 class_name TwinLaserDroneConfig
 extends ShipConfig
 
+## Phase 16 t6 (epic plan cmug256v6005tm52wh0nd6wxl §2.8): what a difficulty tunes, the pause between attacks and the notice beat.
+## The beam's telegraph lives in `twin_beam.tscn` and is out of scope.
+const DIFFICULTY_LEVERS := {
+	&"attack_period_min": &"cooldown",
+	&"attack_period_max": &"cooldown",
+	&"notice_time": &"decision",
+}
+
 @export_group("Movement")
 ## Cap on the drone's own (non-boost) speed, px/s: FORM and the hold.
 @export var max_speed: float = 300.0

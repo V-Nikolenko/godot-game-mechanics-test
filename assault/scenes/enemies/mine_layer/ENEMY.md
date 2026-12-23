@@ -147,3 +147,18 @@ The shipped `mine_layer_config.tres` sets **FIGURE_EIGHT**: a 1 : 2 lissajous of
 
 In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **lay**. `MineLayerRouteActions`; lays through `MineLayer.drop_mine()`.
 Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+
+## Difficulty (Phase 16 t6)
+
+`MineLayerConfig`'s maps, applied to the private copy (route layers stay Normal). Judgement numbers, not play-tested.
+
+| Field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `pass_period_min` – `pass_period_max` (s) | 6.5–9.1 | 5.0–7.0 | 4.0–5.6 | 3.75–5.25 |
+| `tail_drop_cooldown` (s) | 3.25 | 2.5 | 2.0 | 1.875 |
+| `lead_horizon` (s) | 1.8 | 3.0 | 3.6 | 3.6 |
+| `approach_max_seconds` (s) | 8.4 | 6.0 | 4.8 | 4.2 |
+
+Mine timings, variant weights, counts, live caps and so the mine pools are the same at every level. At the shipped pass numbers the
+line's own lead time is about 2.26 s, so `lead_horizon` binds on Easy only. Registry rule `mine_layer_lead_cycle` (all four
+levels: `lose_radius` clears the lead form's farthest point). Gate `test_difficulty_specialists_b.gd`.

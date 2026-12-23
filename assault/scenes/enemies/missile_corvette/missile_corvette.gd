@@ -11,7 +11,8 @@ extends BaseEnemy
 ## ROCKETS. `DumbPool`, `PursuitPool`, `ClusterPool` and `WarheadPool` are direct children of this root, all with
 ## `persist_after_owner_death`: `BulletPool` resolves its container as `get_parent().get_parent()`, and a rocket
 ## already in flight must outlive the corvette that fired it. Their sizes are authored in the scene and gated against
-## `EnemyRocketScenes.pool_size_for()` by `tests/integration/test_missile_corvette.gd`.
+## `EnemyRocketScenes.pool_size_for()` by `tests/integration/test_missile_corvette.gd`; a difficulty that shortens the salvo
+## period grows them (`difficulty_pool_sizes()`, `tests/integration/test_difficulty_specialists_b.gd`).
 ##
 ## `fire()` is the one place a rocket is taken from a pool. It sets NO rocket field: arming, speeds and damage are
 ## the rocket's own (§2.6). This script answers the two duck-typed launcher questions the rocket asks:
@@ -48,6 +49,27 @@ var _next_tube: int = 0
 	EnemyRocket.Kind.CLUSTER: $ClusterPool,
 	EnemyRocket.Kind.WARHEAD: $WarheadPool,
 }
+
+
+## The pool sizes (node path -> size) [param cfg] needs: `EnemyRocketScenes.pool_size_for()` per kind. At the shipped numbers that
+## is 3 / 6 / 3 / 4, the scene's sizes. Phase 16 t6: `_on_difficulty_applied()` and t13's pool registry both call it.
+static func difficulty_pool_sizes(cfg: MissileCorvetteConfig) -> Dictionary:
+	return {
+		"DumbPool": EnemyRocketScenes.pool_size_for(EnemyRocket.Kind.DUMB, cfg),
+		"PursuitPool": EnemyRocketScenes.pool_size_for(EnemyRocket.Kind.PURSUIT, cfg),
+		"ClusterPool": EnemyRocketScenes.pool_size_for(EnemyRocket.Kind.CLUSTER, cfg),
+		"WarheadPool": EnemyRocketScenes.pool_size_for(EnemyRocket.Kind.WARHEAD, cfg),
+	}
+
+
+## A shorter `salvo_period_min` (Hard / Very Hard) needs bigger pools; they only grow (`BulletPool` allocates from `pool_size` in
+## its `_ready()`, which has not run: this is inside `_enter_tree()`, so the `@onready` refs are null and the pools are reached by
+## path).
+func _on_difficulty_applied(_level: int) -> void:
+	var sizes := difficulty_pool_sizes(config)
+	for path: String in sizes:
+		var pool := get_node(path) as BulletPool
+		pool.pool_size = maxi(pool.pool_size, sizes[path])
 
 
 func _ready() -> void:

@@ -10,6 +10,16 @@
 class_name MineLayerConfig
 extends ShipConfig
 
+## Phase 16 t6 (epic plan cmug256v6005tm52wh0nd6wxl §2.8): what a difficulty tunes, the pass cadence and the planner. Mine timings,
+## weights, counts and live caps are never tagged (the mine warning rule is an upper bound), so the mine pools never change.
+const DIFFICULTY_LEVERS := {
+	&"pass_period_min": &"cooldown",
+	&"pass_period_max": &"cooldown",
+	&"tail_drop_cooldown": &"cooldown",
+	&"lead_horizon": &"lead",
+	&"approach_max_seconds": &"decision",
+}
+
 @export_group("Movement")
 ## Transit speed (px/s): APPROACH and the mover's cap.
 @export var max_speed: float = 240.0

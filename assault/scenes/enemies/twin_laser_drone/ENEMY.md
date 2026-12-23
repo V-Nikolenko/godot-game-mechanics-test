@@ -203,3 +203,15 @@ twin_laser_drone/
 
 In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **beam_on, beam_off**. `TwinLaserDroneRouteActions`; drone A drives the beam to partner B.
 Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+
+## Difficulty (Phase 16 t6)
+
+`TwinLaserDroneConfig`'s maps, applied to the private copy (route drones stay Normal). Judgement numbers, not play-tested.
+
+| Field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `attack_period_min` – `attack_period_max` (s) | 5.2–7.8 | 4.0–6.0 | 3.2–4.8 | 3.0–4.5 |
+| `notice_time` (s) | 0.49 | 0.35 | 0.28 | 0.245 |
+
+The pair is tuned by drone A's copy. The beam's telegraph and numbers (`twin_beam.tscn`) are the same at every level. Gate
+`test_difficulty_specialists_b.gd`.

@@ -5784,3 +5784,15 @@ Nothing here was play-tested.
 - Registry rules added: `ram_worst_case`, `ram_post_freeze`, `ram_hard_brake`, `sniper_rail_pool` (all four), `ram_assault_deferral`
   (NORMAL). The Sniper's rail pool stays at its scene size (on t13's `POOL_EXEMPT`, as planned).
 Nothing here was play-tested.
+
+**Phase 16 t6 (specialists B: Missile Corvette, Support Ship, Mine Layer, Hacker, Laser Tender, Twin-Laser Drone) - as built.** No
+deviation from epic plan §2.8's maps. Notes later tasks depend on:
+- `MissileCorvette.difficulty_pool_sizes(cfg)` keys are `"DumbPool"`, `"PursuitPool"`, `"ClusterPool"`, `"WarheadPool"` (Normal 3 / 6 /
+  3 / 4, Hard and Very Hard 6 / 6 / 6 / 6). t7 edits `MissileCorvette.fire()` in the same file.
+- Registry rules: `corvette_assault_deferral` (NORMAL), and two the plan's table of sixteen does not list, found by its own "grep the
+  tests" rule: `mine_layer_lead_cycle` (all four, `test_mine_layer.gd`'s lead-form radius) and `hacker_assault_one_pulse` (NORMAL,
+  `test_hijack_pulse.gd`'s "second TELEGRAPH is past the budget"). The registry therefore holds at least eighteen rules at the close.
+- The corvette's natural salvo cycle does not starve even the scene-sized pools at Very Hard (a salvo's own telegraph and gaps keep
+  salvos about 4 s apart); the growth covers the boost-cut salvo and the plan's sizing formula. The pool row, not the salvo run,
+  is what proves it.
+Nothing here was play-tested.

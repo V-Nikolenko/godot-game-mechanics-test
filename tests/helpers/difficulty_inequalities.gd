@@ -22,7 +22,8 @@
 extends RefCounted
 
 
-## Every registered rule (t4 added the first two, t5 the Ram's four and the Sniper's one; t6-t8 append theirs).
+## Every registered rule (t4 added the first two, t5 the Ram's four and the Sniper's one, t6 the corvette's, the Mine Layer's and
+## the Hacker's; t7 and t8 append theirs).
 static func rules() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append({
@@ -74,7 +75,60 @@ static func rules() -> Array[Dictionary]:
 		"check": _check_sniper_rail_pool,
 		"reason": "The rail pool covers a round's whole life at the AI cadence: RailPool.pool_size >= EnemyRounds.pool_size_for(1, round life, aim_seconds + lock_seconds) (test_sniper.gd:66). aim_seconds is a telegraph field.",
 	})
+	out.append({
+		"name": "corvette_assault_deferral",
+		"scene": "res://assault/scenes/enemies/missile_corvette/missile_corvette.tscn",
+		"levels": EnemyDifficulty.bit(EnemyDifficulty.Level.NORMAL),
+		"check": _check_corvette_assault_deferral,
+		"reason": "Assault deferral bound (test_missile_corvette.gd:765): attack_window() = salvo_telegraph + (max salvo count - 1) x salvo_gap <= 1.14. NORMAL only: an Assault corvette is a route ship (always Normal), and a longer Easy window only defers the other attackers longer, which is safe.",
+	})
+	out.append({
+		"name": "mine_layer_lead_cycle",
+		"scene": "res://assault/scenes/enemies/mine_layer/mine_layer.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_mine_layer_lead_cycle,
+		"reason": "lose_radius clears the lead form's farthest point against a 220 px/s player, whose lead time is capped by lead_horizon (test_mine_layer.gd:1196), so the layer's own pass never sends it home. lead_horizon is a lead field.",
+	})
+	out.append({
+		"name": "hacker_assault_one_pulse",
+		"scene": "res://assault/scenes/enemies/hacker_frigate/hacker_frigate.tscn",
+		"levels": EnemyDifficulty.bit(EnemyDifficulty.Level.NORMAL),
+		"check": _check_hacker_assault_one_pulse,
+		"reason": "The earliest second Assault TELEGRAPH is past the budget: first_pulse_delay + pulse_telegraph + pulse_seconds + pulse_period_min > engage_seconds (test_hijack_pulse.gd:339). NORMAL only: an Assault Hacker is a route ship (always Normal), and assault_pulses_per_life caps a brain-driven one at any level.",
+	})
 	return out
+
+
+static func _check_corvette_assault_deferral(entity: Object) -> String:
+	var brain := (entity as Node).get_node_or_null(^"Brain") as MissileCorvetteBrain
+	if brain == null or brain.config == null:
+		return "no configured MissileCorvetteBrain on the entity"
+	var window := brain.attack_window()
+	if window <= 1.14 + 1e-6:
+		return ""
+	return "attack_window() %.3f s exceeds the 1.14 s deferral bound" % window
+
+
+static func _check_mine_layer_lead_cycle(entity: Object) -> String:
+	var cfg := entity.get(&"config") as MineLayerConfig
+	if cfg == null:
+		return "no MineLayerConfig on the entity"
+	var lead: float = minf(cfg.pass_length * 0.5 / cfg.lay_speed + cfg.mine_arm_delay, cfg.lead_horizon)
+	var ahead: float = 220.0 * (cfg.run_in / cfg.lay_speed + lead) + cfg.ahead_distance + cfg.min_pass_separation + MineLayerBrain.SPREAD_EXTRA
+	var farthest: float = Vector2(ahead, cfg.pass_length * 0.5 + cfg.run_in).length()
+	if cfg.lose_radius > farthest:
+		return ""
+	return "lose_radius %.1f px does not clear the lead form's farthest point %.1f px" % [cfg.lose_radius, farthest]
+
+
+static func _check_hacker_assault_one_pulse(entity: Object) -> String:
+	var cfg := entity.get(&"config") as HackerFrigateConfig
+	if cfg == null:
+		return "no HackerFrigateConfig on the entity"
+	var second: float = cfg.first_pulse_delay + cfg.pulse_telegraph + cfg.pulse_seconds + cfg.pulse_period_min
+	if second > cfg.engage_seconds:
+		return ""
+	return "a second TELEGRAPH at %.3f s fits engage_seconds %.3f" % [second, cfg.engage_seconds]
 
 
 static func _check_ram_worst_case(entity: Object) -> String:

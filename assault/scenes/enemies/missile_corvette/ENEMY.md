@@ -142,3 +142,19 @@ The shipped `missile_corvette_config.tres` sets **LOOP**: a lopsided patrol elli
 
 In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **salvo**. `MissileCorvetteRouteActions`; flies at the point locked at the telegraph end.
 Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+
+## Difficulty (Phase 16 t6)
+
+`MissileCorvetteConfig`'s maps, applied to the private copy (route corvettes stay Normal). Judgement numbers, not play-tested.
+
+| Field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `salvo_telegraph` (s, floor 0.5) | 0.91 | 0.7 | 0.595 | 0.56 |
+| `salvo_period_min` – `salvo_period_max` (s) | 5.2–6.5 | 4.0–5.0 | 3.2–4.0 | 3.0–3.75 |
+| `boost_salvo_cooldown` (s) | 1.3 | 1.0 | 0.8 | 0.75 |
+| `salvo_lead_step` (s) | 0.15 | 0.25 | 0.3 | 0.3 |
+
+The four rocket pools grow with the shorter period (`MissileCorvette.difficulty_pool_sizes()`, the root's
+`_on_difficulty_applied()`): 3 / 6 / 3 / 4 at Easy and Normal, 6 / 6 / 6 / 6 at Hard and Very Hard. Salvo counts and `salvo_gap`
+never move. The rockets' own guidance is the rocket scenes' (not this map). The Assault deferral bound (`attack_window()` ≤ 1.14 s)
+is registered Normal-only (`corvette_assault_deferral`). Gate `test_difficulty_specialists_b.gd`.

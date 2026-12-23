@@ -12,6 +12,19 @@
 class_name MissileCorvetteConfig
 extends ShipConfig
 
+## Phase 16 t6 (epic plan cmug256v6005tm52wh0nd6wxl §2.8): what a difficulty tunes. `salvo_period_min` also sizes the four
+## rocket pools, which grow with it (`MissileCorvette.difficulty_pool_sizes()`). The floor keeps the telegraph readable.
+const DIFFICULTY_LEVERS := {
+	&"salvo_telegraph": &"telegraph",
+	&"salvo_period_min": &"cooldown",
+	&"salvo_period_max": &"cooldown",
+	&"boost_salvo_cooldown": &"cooldown",
+	&"salvo_lead_step": &"lead",
+}
+const DIFFICULTY_FLOORS := {
+	&"salvo_telegraph": 0.5,
+}
+
 @export_group("Movement")
 ## Transit speed (px/s): APPROACH, and the mover's cap.
 @export var max_speed: float = 210.0

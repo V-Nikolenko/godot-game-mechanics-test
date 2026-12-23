@@ -193,3 +193,19 @@ In the Open Space hub this ship is a member of an `Encounter` (`open_space/syste
 
 In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **hijack_pulse**. `HackerFrigateRouteActions`; telegraph (damage cancels it), then darts at eligible rockets in view.
 Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+
+## Difficulty (Phase 16 t6)
+
+`HackerFrigateConfig`'s maps, applied to the private copy (route Hackers stay Normal). Judgement numbers, not play-tested.
+
+| Field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `pulse_telegraph` (s, floor 0.6) | 1.17 | 0.9 | 0.765 | 0.72 |
+| `pulse_period_min` – `pulse_period_max` (s) | 7.8–10.4 | 6.0–8.0 | 4.8–6.4 | 4.5–6.0 |
+| `first_pulse_delay` (s) | 2.6 | 2.0 | 1.6 | 1.5 |
+| `pulse_lock_seconds` (s) | 0 | 0 | 0 | 1.0 |
+
+A Very Hard Hacker's pulse ends by locking the player's abilities (the Disruptor hook). The Hacker Disruptor's `.tres` shares the
+script and keeps its 1.5 s at every level. `pulse_seconds`, ranges and `max_claims_per_pulse` never move. Registry rule
+`hacker_assault_one_pulse` (Normal only: below Normal's cycle a second TELEGRAPH would fit the Assault budget; the one-pulse cap
+still holds it). Gate `test_difficulty_specialists_b.gd`.
