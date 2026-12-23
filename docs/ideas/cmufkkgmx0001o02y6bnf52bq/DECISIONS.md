@@ -5737,7 +5737,7 @@ store to answer a chosen level swap in `tests/helpers/fake_difficulty_store.gd` 
 `user://settings.cfg`). `EnemyDifficulty` so far holds the enum, `NAMES`, `MASK_ALL`, `OVERRIDE_META`, the override trio, `current()`,
 `level_of()`, `bit()` and `FACTORS`; t3 adds the applier, t9 `DIRECTOR` / `COMMS`.
 
-**Phase 16 t2 (difficulty Settings row) - as built.** No deviation. `settings_panel.tscn` gained `Rows/Row2` (label, value, hint), `_cycle_difficulty()` and a `_refresh()` branch; no signal connected. The one permitted existing-test edit: `tests/integration/test_pause_menu_settings.gd` row-count assertion 2 -> 3. The file's setup also resets / restores the difficulty (additive).
+**Phase 16 t2 (difficulty Settings row) - as built.** No deviation. `settings_panel.tscn` gained `Rows/Row2` (label, value, hint), `_cycle_difficulty()` and a `_refresh()` branch; no signal connected. The one permitted existing-test edit: `tests/integration/test_pause_menu_settings.gd` row-count assertion 2 -> 3. The file's setup also resets / restores the difficulty (additive). Gate time (per-file, headless GUT, 2 runs each): `test_pause_menu_settings.gd` 0.434-0.441 s with 11 tests before, 0.443-0.456 s with the 15 after, so the four new rows add about 0.01-0.02 s against the 0.3 s allotment (full-suite GUT time was not re-measured; the row cost is far below run-to-run noise).
 
 **Phase 16 t3 (the seam, the merge, the applier, the identity sweep) - as built.** Task plan `docs/plans/cmxzvsae600vppk2xiug053oh/3-plan.md`
 (revision 2, `4-review.md` APPROVED in round 2). Additions later tasks depend on, beyond the epic plan's names:
