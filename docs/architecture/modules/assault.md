@@ -185,6 +185,13 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   correct in angle and palette is `./scripts/strip-sprite-bg.sh` (border flood fill) rather than a
   regeneration.
 
+  A fourth polices **readability and size** (Phase 17): `tests/integration/test_sprite_readability.gd`.
+  Enemy hulls, rockets and mines must keep ≥ 60 % of their outline readable against the hub's background
+  and against the clouds, and each hull's longest drawn side must lie in its class (player 64 px; swarm
+  24–36 up to boss 320–512). Sprites an open task still has to fix sit in its `PENDING` list, which can
+  only shrink. A too-dark sprite is fixed in place with `./scripts/rim-sprite.sh` (recolours dark outline
+  pixels only, alpha untouched; `--ordnance` for rockets), with the numbers in `scripts/lib/sprite_edge.gd`.
+
 ### The level clock (Phase 15 t5)
 
 Level time advances **only on physics ticks**, so the same level spawns every ship, lights every laser and ends every section

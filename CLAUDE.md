@@ -317,6 +317,14 @@ below know *why* — read the doc section the graph points you to, not the whole
   textures and four of its five roots contribute nothing. Fix a sprite that trips it with
   `./scripts/strip-sprite-bg.sh <png>` (border flood fill, then `--import`) rather than a
   regeneration, which gives a different sprite and so breaks a set drawn to match it.
+  `tests/integration/test_sprite_readability.gd` (Phase 17) is its companion over **readability and size**: every `BaseEnemy`
+  scene's hull sprite (the first `Sprite2D` / `AnimatedSprite2D` child of the root), three extra silhouette sprites, every enemy
+  rocket and every mine needs ≥ 60 % of its outline readable (contrast ≥ 3 within 2 px; rockets also pixel by pixel) on the hub's
+  background and on the clouds, and every hull's drawn size lies in its class (`SIZE_CLASSES`, no tolerance; a new enemy directory
+  owes an entry). Its `PENDING` list can only shrink: an entry that passes, or names nothing, fails. Fix a dark sprite with
+  `./scripts/rim-sprite.sh <png> [--ordnance] [--keep x,y,w,h]` (then `--import`): it recolours only dark outline pixels and never
+  touches alpha. Rim hulls, bases and ordnance, never wrecks, parts or overlays. Numbers and rules: `scripts/lib/sprite_edge.gd`
+  (`tests/unit/test_sprite_edge.gd`).
   `tests/integration/test_config_instance_isolation.gd` is a ninth, over resource **ownership**:
   no two entity instances may share a `*_config.tres` object, the private copy must be
   value-identical to the shipped `.tres`, and every config class must stay flat enough for the

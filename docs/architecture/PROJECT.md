@@ -368,6 +368,9 @@ Detail and APIs: [global.md](modules/global.md).
   It reads scenes through `PackedScene.get_state()` rather than instantiating them, and resolves
   `Sprite2D.texture`, `AnimatedSprite2D.sprite_frames` and `AtlasTexture.atlas` — a
   `Sprite2D`-only walk finds 9 textures and four of the five roots contribute nothing)
+  and `tests/integration/test_sprite_readability.gd` (Phase 17: enemy hulls, rockets and mines can be told from the hub's
+  background and from the clouds, and every hull is the size of its class; its `PENDING` list only shrinks; a dark sprite is
+  fixed with `scripts/rim-sprite.sh`, which shares `scripts/lib/sprite_edge.gd` with the gate)
   and `tests/integration/test_enemy_hurtbox_geometry.gd` (the other side of the same collision
   pair: every assault entity's `HurtBox` must **cover** its body `CollisionShape2D`, so armour is
   a damage *rule* on a full-size hurtbox and never an absent one — it carries a permanent

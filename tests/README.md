@@ -1049,6 +1049,11 @@ may be 90%+ fully opaque. Reads scenes via `PackedScene.get_state()` (never inst
 resolves `Sprite2D.texture`, `AnimatedSprite2D.sprite_frames` and `AtlasTexture.atlas`; walks 25
 scenes to 16 distinct textures. Two knowingly uncovered: both asteroid hazards assign their sheet
 at runtime from a `tileset_texture` export, so no node property holds it.
+Art: readability and size (`integration/test_sprite_readability.gd`, rules in `scripts/lib/sprite_edge.gd`, unit rows in
+`unit/test_sprite_edge.gd`): every enemy hull, rocket and mine has ≥ 60 % of its outline readable on the hub's background and
+on the clouds, and every hull is the size of its class (`SIZE_CLASSES`; a new enemy directory owes an entry). A sprite it rejects
+is fixed with `scripts/rim-sprite.sh`. `PENDING` names what an open task still has to fix; the task that fixes one deletes its
+line, and an entry that passes fails the gate.
 Entities: the Space Fortress (`integration/test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`,
 `test_fortress_sprites.gd`) — its own ENEMY.md lists every row.
 Entities, the layers: every way damage reaches the boss (`integration/test_fortress_incoming_damage_paths.gd`, above).
