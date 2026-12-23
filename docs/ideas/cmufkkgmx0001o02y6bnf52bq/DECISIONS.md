@@ -5920,17 +5920,20 @@ Plan: `docs/plans/cmug256vl006dm52w4lr1k3yt/3-plan.md` (17 tasks, t1-t17). Propo
 - **The brains' Assault code stays** (closes Phase 15's open question). It drives Fortress hangar drones and `OWN`-motion ships, and the both-modes rule needs a constrained brain.
 - **State language:** COMMIT (white) = the aim is frozen, from that tick, in brains **and** on routes (`RouteDash._commit_light_seconds()`; the Ram is white for its whole charge). A `critical` boss core blinks VENTING (orange), no
   longer COMMIT. `SHIELDED` is also the Shield Generator's light. Exceptions: beams (the drawn line is the lock cue; never raise `commit_seconds` for a colour, it is also the aim-lock time), Fighter / Gatling / Missile Corvette (never white). This widens Phase 2's
-  "white only before a real dash" to every frozen aim; a feint still never shows white.
-- **Light scale by drawn hull length:** <= 40 px 1.0, <= 120 px 1.5, above 2.0 (host lights only; part lights are authored). Gate `test_state_light_sizes.gd`.
+  "white only before a real dash" to every frozen aim; a feint still never shows white. Two whites have no aim to freeze and stay: an explosive wreck's fuse blink and the Hacker's whole Hijack Pulse.
+- **Light scale by drawn hull length:** <= 40 px 1.0, <= 120 px 1.5, above 2.0 (host lights only; part lights are authored). Gate `test_state_light_sizes.gd`; no light: Power Source, Bonus Drone, Support Ship.
 - **Edge rule:** `scripts/lib/sprite_edge.gd` is the one home of the contrast numbers (hub (0.04, 0.04, 0.08), clouds (0.81, 0.87, 0.94), 3:1 within 2 px, floor 60 % of the outline; rims (0.33, 0.45, 0.62) for hulls, (0.80, 0.30, 0.30) for rockets).
-  `scripts/rim-sprite.sh` recolours only failing outermost pixels, never alpha. Never rim wrecks, parts or overlays. Gate `test_sprite_readability.gd` (also the size classes).
+  `scripts/rim-sprite.sh` recolours only failing outermost pixels, never alpha. Never rim wrecks, parts or overlays. Gate `test_sprite_readability.gd` (also the size classes: no tolerance, read from the scene file; the hull is the first root-level sprite in tree order; the Twin-Laser Drone has its own range, 22-36 px).
 - **A new enemy owes:** a readable outline, a size class, a light scale (or a reason), a `mode_specs.gd` entry, an `ENEMY.md` with a unique verb and the 17-row checklist, a roster-table row, besides the difficulty roster of Phase 16.
 - **`BossPhaseDriver.own_phase(id)`** gives a host a private phase to write its config's thresholds into before `bind()`; the scene's `BossPhase` sub-resources are shared and are defaults only. Phase 18 uses it for any boss-machinery threshold.
-- The Bomber gets `set_bay_open()`, `bay_open_seconds` and a `bay` route action; an authored Bomber drop cue owes a `bay` cue 0.3-0.6 s before it.
+- The Bomber gets `set_bay_open()`, `bay_open_seconds` and a `bay` route action; an authored Bomber drop cue owes a `bay` cue 0.3-0.6 s before it. An EMP outside its run closes the bay and turns the light off (`BomberBrain.on_emp_started()`).
 - The Razor Drone's hurtbox grows to r 18 (body and contact stay 12.5 px). The Razor fires the Pulse Round; `EnemyRounds.RING` is the Fortress core's round; only racers use the legacy `enemy_bullet.tscn`.
+- An `ENEMY.md` may not name a test that does not exist, bare file names included (`test_enemy_docs.gd`).
 - The four heavy / boss checklists are the baseline for Phase 20's audit.
 
 **Deferred.**
 - Separate ideas (the owner's call): all audio (`EventBus` seams stay), the off-screen attacker marker (the largest readability gap left) and Salvage indicator, boss / part / cooldown HUD, barks, per-part score, placing the Hacker Disruptor, unused racer / menu / icon images.
 - Phase 18: Heavy Gunship self-hits, overlapping boss arcs ("one more gun"), Carrier / Gunship behaviour. Phase 19: damaged looks for plain hulls. Phase 20: attack tokens, morale, beam / mine / hazard difficulty.
 - Not taken: muzzle flash, spin-up particles, spinning barrels, `spawn_offset` turning with the nose, the drifting mine's nozzle, the `Hazards` pre-filter, a shader outline (possible high-contrast option later).
+- Declined hand-overs of Phases 4, 7 and 14 (new behaviour or encounters, which this phase does not change): defense-site encounters, squad beams and re-pairing lone Twin-Laser Drones stay with Phase 18, which Phase 14 also named; an
+  idle ring around an actual structure and player knockback from anything but armour contact are the owner's call. Play-testing the mine, minefield and EMP starting values goes on the owner's play-check list.

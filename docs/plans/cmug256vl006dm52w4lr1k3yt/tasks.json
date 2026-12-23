@@ -33,10 +33,12 @@
       "key": "t3",
       "title": "A white enemy light always means \"locked on, move now\", in level 1 too; damaged boss cores blink orange",
       "description": "RouteDash shows COMMIT from the lock (Ram for its whole charge, Swarm and Razor for 0.15 s, then ARMED); the Ram brain shows COMMIT when its aim freezes; the Swarm lunge starts white; Fortress and Dreadnought cores blink VENTING in critical; the Shield Generator gets a cyan StateLight. Only lights change.",
-      "acceptanceCriteria": "The light rows of plan 2.3 pass in both modes and on routes. Position, rotation and timing traces are unedited and green; describe() durations unchanged; lint at 0 errors. The state-language rule is written in state_light.gd and global.md.",
+      "acceptanceCriteria": "The light rows of plan 2.3 pass in both modes and on routes. Position, rotation and timing traces are unedited and green; describe() durations unchanged; lint at 0 errors. The state-language rule is written in state_light.gd and global.md with its two exceptions (wreck fuse, Hijack Pulse), whose code is unchanged.",
       "type": "feature",
       "complexity": "medium",
-      "dependsOn": [],
+      "dependsOn": [
+        "t2"
+      ],
       "planSections": [
         "2.3"
       ]
@@ -45,7 +47,7 @@
       "key": "t4",
       "title": "Enemy warning lights are as big as the ship they belong to",
       "description": "Set the host StateLight scale per scene by drawn hull length (1.0 / 1.5 / 2.0) and add tests/integration/test_state_light_sizes.gd.",
-      "acceptanceCriteria": "Every host light has its class scale; scenes without a light carry a reason; a synthetic wrong scale fails. Existing light-position rows are green unedited.",
+      "acceptanceCriteria": "Every host light has its class scale; the Salvage Drone is at 1.5; only the Power Source, Bonus Drone and Support Ship are listed as having no light, each with a reason; a synthetic wrong scale fails. Existing light-position rows are green unedited.",
       "type": "feature",
       "complexity": "small",
       "dependsOn": [
@@ -60,8 +62,8 @@
     {
       "key": "t5",
       "title": "The Bomber opens its bay doors and glows yellow before it drops anything",
-      "description": "New overlay sprite bomber_bay_open.png and BayOpen node, Bomber.set_bay_open(), bay_open_seconds, the brain's CHARGING cue at the end of APPROACH, a `bay` route action, and `bay` cues for level 1's two bombers and any bomber template that drops. Art through the pixel-art-generation skill.",
-      "acceptanceCriteria": "At least 0.25 s of yellow and open doors before the first drop in both modes; for a fixed seed the drops are identical to before; the `bay` action opens, lights, closes and is cancelled by an EMP; every level 1 Bomber drop has a bay cue 0.3-0.6 s before it; lint at 0 errors; the sprite was opened and judged at 1x on both backgrounds.",
+      "description": "New overlay sprite bomber_bay_open.png and BayOpen node, Bomber.set_bay_open(), bay_open_seconds, the brain's CHARGING cue at the end of APPROACH and its on_emp_started(), a `bay` route action, and `bay` cues for level 1's two bombers and any bomber template that drops. Art through the pixel-art-generation skill.",
+      "acceptanceCriteria": "At least 0.25 s of yellow and open doors before the first drop in both modes; for a fixed seed the drops are identical to before; the `bay` action opens, lights, closes and is cancelled by an EMP; an EMP on an AI Bomber outside its run turns the light off and closes the doors for the whole window; every level 1 Bomber drop has a bay cue 0.3-0.6 s before it; lint at 0 errors; the sprite was opened and judged at 1x on both backgrounds.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -76,7 +78,7 @@
       "key": "t6",
       "title": "A tool can give a dark sprite a readable edge, and a check fails when an enemy is unreadable or the wrong size",
       "description": "scripts/lib/sprite_edge.gd (measuring and rim rules), scripts/rim-sprite.sh + scripts/lib/rim_sprite.gd (modelled on strip-sprite-bg), tests/unit/test_sprite_edge.gd and tests/integration/test_sprite_readability.gd with its shrinking PENDING list. No game sprite is changed in this task.",
-      "acceptanceCriteria": "Measured shares match plan 2.6 within 2 points; the tool never changes alpha or an interior pixel, is idempotent and refuses an opaque-corner image; the gate is green with exactly the listed PENDING entries, and its synthetic failing cases fail; at most 2 s of GUT time.",
+      "acceptanceCriteria": "Measured shares match plan 2.6 within 2 points; the tool never changes alpha or an interior pixel, is idempotent and refuses an opaque-corner image; the size rule has no tolerance and reads the scene file; the gate is green with exactly the listed PENDING entries (sizes: Razor 36, Corvette 69, Bonus Drone 18), and its synthetic failing cases fail; at most 2 s of GUT time.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -123,10 +125,11 @@
       "key": "t9",
       "title": "Enemy rockets and mines are easy to see, and no enemy fires the old orange bullet",
       "description": "Warm-red edge on the rocket sprites, steel edge on four mine sprites; the Razor Drone fires the Pulse Round; a new RING round for the Fortress core. Racers keep the old bullet.",
-      "acceptanceCriteria": "Rockets and mines pass the gate and are off PENDING; nothing under assault/scenes/enemies/ references enemy_bullet.tscn; the core ring pool stays 72 and lifetime sweeps pass; speeds and damage unchanged; racer weapon untouched.",
+      "acceptanceCriteria": "Rockets and mines pass the gate and are off PENDING; nothing under assault/scenes/enemies/ uses enemy_bullet.tscn (script comments ignored); the core ring pool stays 72; the round-lifetime sweep covers the Razor's Pulse Round and the new RING round and passes; docs/BULLET_POOL.md lists RING; speeds and damage unchanged; racer weapon untouched.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
+        "t4",
         "t6"
       ],
       "planSections": [
@@ -139,10 +142,11 @@
       "key": "t10",
       "title": "The Bonus Drone looks like a golden prize, not like a small red enemy",
       "description": "New 32 x 32 bonus_drone.png through the pixel-art-generation skill, runtime tint and scale removed, drone.png deleted.",
-      "acceptanceCriteria": "Drawn 26-32 px, gold, no red accent, passes readability and size gates and is off PENDING; still 1 HP, harmless, same body and hurtbox; drone.png has no reference left; candidates were compared at 1x.",
+      "acceptanceCriteria": "Drawn 26-32 px, gold, no red accent, passes readability and size gates with the scene's sprite scale at 1, and both its PENDING entries (share and size) are gone; still 1 HP, harmless, same body and hurtbox; drone.png has no reference left; candidates were compared at 1x.",
       "type": "art",
       "complexity": "medium",
       "dependsOn": [
+        "t2",
         "t6"
       ],
       "planSections": [
@@ -154,7 +158,7 @@
       "key": "t11",
       "title": "The Razor Drone is as big as its class, and its wings can be hit",
       "description": "Redraw razor_drone.png on the same 48 x 48 canvas at 44-48 px, give the hurtbox its own radius-18 circle, keep body and contact shapes.",
-      "acceptanceCriteria": "Drawn 44-48 px long and at least 34 px wide; readable; off PENDING and off DRAWN_OVERRIDE; hurtbox radius 18, body and contact 12.5; geometry gates green; a bullet 15 px off-centre hits; moved numbers in other rows are reported, not retuned.",
+      "acceptanceCriteria": "Drawn 44-48 px long and at least 34 px wide; readable; off PENDING and off DRAWN_OVERRIDE; hurtbox radius 18, body and contact 12.5; geometry gates green; a player bullet 18 px off-centre hits and one 22 px off-centre misses; moved numbers in other rows are reported, not retuned.",
       "type": "art",
       "complexity": "medium",
       "dependsOn": [
@@ -185,7 +189,7 @@
       "key": "t13",
       "title": "Every enemy is proven to live, fight and die in both Open Space and Assault, and a new enemy without that proof fails the gate",
       "description": "tests/integration/test_mode_compatibility.gd and tests/helpers/mode_specs.gd: a sweep over every enemy scene, one shared spec and one family spec run with the same parameters in both harnesses, including the first both-modes test of the Bonus Drone, and a check that routed families have route actions.",
-      "acceptanceCriteria": "All enemy scenes (at least 28) have an entry and pass in both worlds; no spec branches on the mode; missing, stale, unreachable, self-freeing and twice-dying cases fail; at most 4 s of GUT time; no leaks; test_enemy_dual_mode.gd unchanged.",
+      "acceptanceCriteria": "All enemy scenes (at least 28) have an entry and pass in both worlds; no spec branches on the mode; the Ram dies after its three plates are broken; the Hacker and Disruptor are spawned between 420 and 870 px; missing, stale, unreachable, self-freeing and twice-dying cases fail; at most 4 s of GUT time; no leaks; test_enemy_dual_mode.gd unchanged.",
       "type": "test",
       "complexity": "medium",
       "dependsOn": [],
@@ -197,8 +201,8 @@
     {
       "key": "t14",
       "title": "Each fighter, small ship and specialist states the question it asks the player and answers the 17-point design checklist",
-      "description": "tests/integration/test_enemy_docs.gd plus the verb, checklist, variants paragraph and stale-line fixes in the eleven ENEMY.md files of plan 2.15. Confirm each answer in config, scene or test.",
-      "acceptanceCriteria": "The gate is green with only the t15 / t16 directories PENDING; eleven files (and the Disruptor variant) pass; every answer names a field, node or test; no sentence describes rails or an AI-flown level 1; weak answers are listed as known gaps with an owner.",
+      "description": "tests/integration/test_enemy_docs.gd plus the verb, checklist, variants paragraph and stale-line fixes in the eleven ENEMY.md files of plan 2.15. Confirm each answer in config, scene or test. The gate also rejects bare names of deleted tests; its output is the full list of stale references.",
+      "acceptanceCriteria": "The gate is green with only the t15 / t16 directories PENDING; eleven files (and the Disruptor variant) pass; every answer names a field, node or test; no file names a deleted test; no sentence describes rails or an AI-flown level 1; weak answers are listed as known gaps with an owner.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -220,7 +224,7 @@
     {
       "key": "t15",
       "title": "Each turret, jammer, generator, laser drone and target drone states its question and answers the design checklist",
-      "description": "The verb, checklist, variants paragraph and stale-line fixes in the ten ENEMY.md files of plan 2.16.",
+      "description": "The verb, checklist, variants paragraph and stale-line fixes in the ten ENEMY.md files of plan 2.16. The gate's output is the full list of stale references, deleted test names included.",
       "acceptanceCriteria": "Ten files (and the two jammer variants) pass test_enemy_docs.gd and are off PENDING; every answer names a field, node or test; known gaps listed with an owner.",
       "type": "chore",
       "complexity": "medium",
@@ -239,7 +243,7 @@
     {
       "key": "t16",
       "title": "The Heavy Gunship, Carrier, Space Fortress and Dreadnought state their question and answer the design checklist",
-      "description": "The verb, checklist and stale-line fixes in the four ENEMY.md files of plan 2.17; the docs gate's PENDING list is then removed. These are the baseline Phase 20 audits against.",
+      "description": "The verb, checklist and stale-line fixes in the four ENEMY.md files of plan 2.17 (the gate's output is the full list of stale references, deleted test names included); the docs gate's PENDING list is then removed. These are the baseline Phase 20 audits against.",
       "acceptanceCriteria": "Four files pass; PENDING is gone from test_enemy_docs.gd; numbers match the shipped configs; each open gap names its owner phase.",
       "type": "chore",
       "complexity": "medium",
@@ -258,7 +262,7 @@
       "key": "t17",
       "title": "The whole enemy roster fits on one page and the game documentation describes the game as it is now",
       "description": "Roster at a glance and first-pass table in docs/enemy-roster.md (gated), docs/game-structure.md rewritten, module docs, tests/README.md and CLAUDE.md updated, both PENDING lists confirmed empty, the epic dossier with an owner play-check list and the as-built section of DECISIONS.md.",
-      "acceptanceCriteria": "Every enemy directory is in the table with the same verb as its ENEMY.md (test); game-structure.md names no deleted file or class; readability PENDING is empty and removed; GUT at most 215 s; dossier and as-built section written.",
+      "acceptanceCriteria": "Every enemy directory is in the table with the same verb as its ENEMY.md (test); game-structure.md names no deleted file or class; readability PENDING is empty and removed; GUT at most 215 s; dossier and as-built section written; the hand-overs declined in plan section 6 are named there, and mine / EMP values are on the owner's play-check list.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [

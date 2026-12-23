@@ -30,7 +30,9 @@
   **COMMIT white = the aim is frozen**, from the tick the attack direction can no longer change; VENTING orange = overheating or a critical
   reactor; SHIELDED cyan = sustaining a shield; OFF = destroyed, unpowered or harmless. Never tint a hull by state. Recorded exceptions:
   a beam's own drawn line is its lock cue (its light stays yellow); Fighter, Gatling and Missile Corvette re-aim or fan while firing, so
-  they go yellow → red and never white; baked cyan pixels are cockpit glass (a shield is always a ring, arc or bubble).
+  they go yellow → red and never white; baked cyan pixels are cockpit glass (a shield is always a ring, arc or bubble). Two existing whites
+  have no aim to freeze and stay as they are: an explosive wreck's fuse (`wreck.gd`, white / yellow blink = "about to explode") and the
+  Hacker's 1.6 s Hijack Pulse (white = "the pulse is out"; brain and route).
 - **Visual ranking:** bullet > state light > edge > hull.
 - **Edge numbers** (one home: `scripts/lib/sprite_edge.gd`, built in t6): `HUB_SPACE` (0.04, 0.04, 0.08), `CLOUD` (0.81, 0.87, 0.94),
   `MIN_CONTRAST` 3.0 (WCAG ratio), `REACH` 2 px, `SOLID_ALPHA` 0.5, `RIM_HULL` (0.33, 0.45, 0.62), `RIM_ORDNANCE` (0.80, 0.30, 0.30).
@@ -82,7 +84,9 @@ marks a 90 px frigate as it does a 26 px drone. No document says what question e
 - **Decided: the brains' Assault code stays** (Phase 15 left this open). It drives the Fortress's hangar drones and any `OWN`-motion ship,
   the both-modes rule needs a constrained brain, and deleting it would edit fourteen families just before Phase 18 reworks two of them.
 - **Not taken,** though earlier phases pointed here: audio, HUD (boss / part health, off-screen marker, cooldowns, barks), per-part score,
-  attack tokens, Gunship self-hits, muzzle flash and spin-up particles, the `Hazards` pre-filter. None is in this phase's scope (§6).
+  attack tokens, Gunship self-hits, muzzle flash and spin-up particles, the `Hazards` pre-filter, an idle ring around a real structure, defense-site
+  encounters, squad beams, re-pairing lone Twin-Laser Drones, more player knockback, play-testing of tuning values. None is in this phase's scope;
+  section 6 gives the reason for each.
 
 ### 1.3 Requirements coverage
 
@@ -191,7 +195,9 @@ time). The Power Source's amber glow and power lines are its cue: it never attac
 charge is COMMIT from the lock to the end; the existing position and rotation traces are unedited. `test_ram_corvette.gd` wind-up row: CHARGING exactly while
 `aim_frozen` is false, COMMIT after, both modes. `test_swarm_drone.gd` burst row: COMMIT, then ARMED from 0.12 s, both modes. `test_space_fortress.gd` and
 `test_dreadnought.gd` blink rows: VENTING. New Shield Generator rows, both modes: OFF with no group, SHIELDED while it holds a bubble, OFF on power-down
-and in an EMP. Also state the rule in `state_light.gd`'s header and in `docs/architecture/modules/global.md` → *StateLight*.
+and in an EMP. Also state the rule in `state_light.gd`'s header and in `docs/architecture/modules/global.md` → *StateLight*, in both places with its two exceptions, or the text is false: an explosive
+wreck's burning fuse blinks white / yellow (`assault/scenes/hazards/wreck/wreck.gd`, "about to explode"), and the Hacker shows white for its whole 1.6 s Hijack Pulse (`hacker_frigate_brain.gd`,
+`hacker_frigate_route_actions.gd`, "the pulse is out"). Neither has an aim to freeze; their code and `test_hijack_pulse.gd` do not change.
 
 ### 2.4 Lights sized to the ship (t4)
 
@@ -200,7 +206,7 @@ scene by the hull's longest **drawn** side (used rect × sprite scale): up to 40
 
 - 1.0: Swarm, Twin-Laser Drone, Laser Emitter.
 - 1.5: Razor (36 px now, about 46 after its redraw), Fighter, Gatling, Bomber, Sniper, Ram, Missile Corvette, Support Ship, Mine Layer, Hacker and Disruptor
-  (`Dish/StateLight`), Laser Tender, Defense Turret, Shield Generator, three jammers.
+  (`Dish/StateLight`), Laser Tender, Defense Turret, Shield Generator, three jammers, Salvage Drone (44 px).
 - 2.0: Heavy Emplacement, Heavy Gunship, Carrier, Space Fortress, Dreadnought root lights, where the scene has one.
 
 Part lights (`Modules/*/Light`) keep their authored scale. `StateLight` code, colours, alpha cap and positions do not change. If a scaled light
@@ -208,8 +214,9 @@ visibly spills past a narrow hull (Sniper), keep 1.5 and say so rather than movi
 
 **Test.** `tests/integration/test_state_light_sizes.gd`: sweep every `BaseEnemy` scene under `assault/scenes/enemies/` for a host light (a `StateLight` not
 under `Modules`), assert its effective scale is the class's, with a synthetic 90 px hull at scale 1.0 that must fail. The Razor is measured against
-its target length 46 through a `DRAWN_OVERRIDE` entry that t11 deletes. A scene with no host light must be on `NO_LIGHT` with a reason (Power
-Source, Bonus Drone, Salvage Drone, Support Ship if it has none).
+its target length 46 through a `DRAWN_OVERRIDE` entry that t11 deletes. A scene with no host light must be on `NO_LIGHT` with a reason. After t3 these are
+exactly three: Power Source (its glow is the cue), Bonus Drone (it never attacks), Support Ship (its projector and tether are the cue). An entry whose scene has a light fails.
+The hull is the **first** `Sprite2D` / `AnimatedSprite2D` child of the root in tree order (later ones are overlays), read from an instance that never enters the tree.
 
 ### 2.5 The Bomber warns before it drops (t5)
 
@@ -229,17 +236,23 @@ decision. Add it to the whole-config rows if any pin the Bomber's fields.
 `_time_to_start()`, before that `_t_approach_left` less the time since the last replan), set CHARGING and open the bay. Latched for this APPROACH until the phase changes
 or a new `_choose()`, so it cannot flicker. RUN: ARMED, bay open. ESCAPE and every other phase: OFF, closed. The run starts, drops and draws random numbers exactly as before.
 
+**Brain and EMP.** The brain is not ticked during an EMP window, so an open bay and a yellow light would hang through it. Add `on_emp_started()` (`BaseEnemy.apply_emp()` calls it once; the
+Bomber's brain has none today): outside RUN, light OFF, bay closed, latch cleared. The first APPROACH tick after the window evaluates the rule above again and may open the bay a second time. In RUN
+nothing changes: it stays ARMED and open, because the paused run resumes and drops. The handler touches no clock, path, prediction or random draw.
+
 **Routes** (`bomber_route_actions.gd`): a new action `bay(seconds = 0.5)`: opens the doors and shows CHARGING for `seconds`, then back to the running action's light or OFF.
 `mines` opens the bay while it runs; `gravity_bomb` / `pursuit_bomb` open it for 0.4 s after the drop. Existing light behaviour of `mines` (ARMED while running,
-OFF after) does not change; a `bay` during `mines` stays ARMED. `describe()` entry: duration 0.5, `fires` false, `needs_stop` false. `cancel()` closes the bay.
+OFF after) does not change; a `bay` during `mines` stays ARMED. `describe()` entry: duration 0.5, `fires` false, `needs_stop` false. `cancel()` (an EMP, the route's end) closes the bay and
+switches the light OFF.
 
 **Level 1** (`assault/scenes/levels/edelia/1/level_1_layout.tscn`): two bombers (planet_approach 58.0 s and 98.0 s), each with `mines` at stop 0 + 0.4 s and `gravity_bomb`
 at stop 1. Add to each a `bay` cue at stop 0 + 0.0 with `seconds` 0.4, and one at stop 1 − 0.5 (a cue fires at stop arrival + `offset`; a negative offset resolves).
 Also add `bay` ahead of the drops in any Bomber route template under `assault/layout/templates/` that carries a drop cue. No drop, route or timing moves.
 
 **Tests.** `test_bomber.gd`, both modes: CHARGING and the bay open at least 0.25 s before the first drop for a stationary and a 200 px/s crossing player; never CHARGING
-twice in one approach; bay closed in ESCAPE; the recorded drops (time, position, kind) for a fixed seed equal those of a Bomber with `bay_open_seconds` 0.
-`test_route_actions_ordnance.gd`: `bay` opens, lights and closes on time; an EMP closes it; the existing mines light row is unedited. `test_level1_layout_play.gd` or a
+twice in one approach (without an EMP); an EMP on an AI Bomber showing the cue turns the light OFF and closes the bay on that tick, both stay so through the window, and the cue returns after it if the
+line start is still ahead; an EMP in RUN leaves both as they were; bay closed in ESCAPE; the recorded drops (time, position, kind) for a fixed seed equal those of a Bomber with `bay_open_seconds` 0.
+`test_route_actions_ordnance.gd`: `bay` opens, lights and closes on time; an EMP closes it and turns the light off; the existing mines light row is unedited. `test_level1_layout_play.gd` or a
 small layout row: every Bomber drop cue in level 1 has a `bay` cue 0.3–0.6 s before it. Lint stays at 0 errors.
 
 ### 2.6 The edge library, the rim tool and the readability gate (t6)
@@ -265,21 +278,24 @@ Prototype results on the real files: every sprite listed below reaches 100 % on 
 
 **The gate** `tests/integration/test_sprite_readability.gd`:
 
-1. **Hulls.** For every scene under `assault/scenes/enemies/` with a `BaseEnemy` root (sweep, not a list), the root-level `Sprite2D` / `AnimatedSprite2D` texture has
-   `readable_share` ≥ 0.60 on `HUB_SPACE` and on `CLOUD`. Plus an `EXTRA` list: `sniper_barrel.png`, `hacker_disruptor_fin.png`, `laser_tender_cradle_drone.png` (they
+1. **Hulls.** For every scene under `assault/scenes/enemies/` with a `BaseEnemy` root (sweep, not a list), the **hull sprite** has `readable_share` ≥ 0.60 on `HUB_SPACE` and on `CLOUD`. The hull
+   sprite is the **first** `Sprite2D` / `AnimatedSprite2D` child of the root in tree order; later ones are overlays and are not measured (Mine Layer `Hatch`, Power Source `Glow`, Sniper `Barrel`, Support Ship
+   `Projector`, Disruptor `Accent`). This picks the hull in all 28 scenes, whatever the node is called. Plus an `EXTRA` list: `sniper_barrel.png`, `hacker_disruptor_fin.png`, `laser_tender_cradle_drone.png` (they
    extend the silhouette or stand in for a hull).
 2. **Ordnance.** The same for each sprite of `assault/scenes/projectiles/enemy_rockets/*.tscn` and each mine scene's body sprite; rockets also need ≥ 60 % of the outline pixels to pass
    **on their own** (`REACH` 0), because an 8 px rocket passes the 2 px rule through its core.
-3. **Size.** `SIZE_CLASSES`: scene directory → [min, max] px for the longest drawn side × scale, with a 10 % tolerance: swarm 24–36, twin-laser drone 24–36, bonus drone 24–36,
-   razor 40–56, fighter and gatling 56–72, sniper 48–64, bomber 88–120, ram 72–96, missile corvette 80–112, support 72–104, mine layer 80–112, hacker 80–120, tender 80–120,
-   gunship 112–160, carrier 192–320, dreadnought 320–480, fortress 320–512, turret 48–96, emplacement 128–192; structures and the Salvage Drone, for which the idea names no size, 32–96. A scene
-   without an entry fails.
+3. **Size.** `SIZE_CLASSES`: scene directory → [min, max] px, inclusive, **no tolerance**, for the hull sprite's longest used side × the sprite's scale **as the scene file has it**: read it from an instance that never
+   enters the tree, so nothing `_ready()` writes counts (the Bonus Drone is 18 px here; its 1.5× is written at runtime). Swarm 24–36, twin-laser drone **22–36**, bonus drone 24–36, razor 40–56, fighter and gatling 56–72,
+   sniper 48–64, bomber 88–120, ram 72–96, missile corvette 80–112, support 72–104, mine layer 80–112, hacker and disruptor 80–120, tender 80–120, gunship 112–160, carrier 192–320, dreadnought 320–480, fortress
+   320–512, turret 48–96, emplacement 128–192; structures and the Salvage Drone, for which the idea names no size, 32–96. The twin-laser drone has its own range because it is drawn 22 px on purpose: the weapon
+   is the beam between two of them (write that reason beside the entry). Measured today, every ship lies in its range except the three `PENDING` ones. A scene without an entry fails.
 4. **`PENDING`**: one entry per rule (share or size) and texture or directory → the task that fixes it. A pending entry that passes fails the gate. Start with (share on the hub today): Hacker 0, fin 41, Carrier hull 7, Sniper 14, barrel
    44, Emplacement 16, Support 17, Gunship hull 17, Bonus 24, Ram hull 32, Gatling 35, Pulsed Jammer 44, Sector Jammer 45, Fighter 48, Dreadnought hull 51, Twin-Laser and cradle drone 53, Shield
-   Generator 54, Tender 57, Corvette 58, warhead 45, mines chain 40 / EMP 44 / homing 48 / pulse 41, the rockets under rule 2; sizes Razor 36, Corvette 69.
+   Generator 54, Tender 57, Corvette 58, warhead 45, mines chain 40 / EMP 44 / homing 48 / pulse 41, the rockets under rule 2. Sizes, exactly three: Razor 36 (t11), Corvette 69 (t12), Bonus Drone 18 (t10).
 
 **Tests of the library** (`tests/unit/test_sprite_edge.gd`): black/white contrast is 21; an all-dark disc scores 0 on the hub; an all-white disc scores 0 on the clouds; a dark outline with a bright second ring
-passes; an enclosed hole is not outline; `rimmed` keeps every alpha, changes no interior pixel, keeps red accents and `keep` rects, and is idempotent. In the gate: a synthetic dark hull fails, a stale `PENDING` name fails.
+passes; an enclosed hole is not outline; `rimmed` keeps every alpha, changes no interior pixel, keeps red accents and `keep` rects, and is idempotent. In the gate: a synthetic dark hull fails, a 39 px hull in a 40–56 class fails,
+a stale `PENDING` name fails.
 Allotment 2 s of GUT time; load each texture once.
 
 ### 2.7 Edges for the small ships and specialists (t7)
@@ -316,8 +332,14 @@ The Bomber's code-drawn bombs have a mid-grey ring that passes: leave them. Remo
 - **Fortress core ring:** new `assault/scenes/projectiles/enemy_bullet/rounds/ring_round.tscn`, inherited from `enemy_bullet.tscn`, changing **only** `Visual`: colour (1, 0.3, 0.5), points (0, −5)–(0, 5), width 4, a stubby bead unlike the long Pulse
   Round. Add `EnemyRounds.RING`; `SpaceFortress.CORE_RING_ROUND` uses it. Same lifetime caps, so `CoreRingPool` stays 72 and the 210 px/s source row stays true.
 
-**Tests.** `test_enemy_rounds.gd`: `RING` joins the per-round rows (is an `EnemyBullet`, has a lifetime, `reset()` restores its values). `test_enemy_bullet_lifetime.gd` and `test_fortress_weapons.gd` pass unedited apart from a scene path. A new row: no scene or script under
-`assault/scenes/enemies/` references `enemy_bullet.tscn` itself. Update the Phase 17 notes in `docs/enemy-roster.md` and `docs/architecture/modules/assault.md` that say these keep the legacy round.
+**Tests.** `test_enemy_rounds.gd`: `RING` joins the per-round rows (is an `EnemyBullet`, has a lifetime, `reset()` restores its values). `test_fortress_weapons.gd` passes unedited apart from a scene path. `test_enemy_bullet_lifetime.gd`,
+`test_every_round_clears_its_own_lifetime_at_its_slowest_fired_speed()`: add the Razor's `pulse_speed` (250) to the `PULSE` entry's speeds and a `RING` entry (floor `_ROUNDS_RANGE_FLOOR_PX`, speed the Fortress's `core_ring_speed`, 210), both read
+from the shipped `.tres` / config, never typed; both pass (1400 / 250 = 5.6 s ≤ 8 s; 2400 / 210 = 11.4 s ≤ 18 s). Add the Razor to `_named_speed_sources()` too; the slowest source stays the core ring at 210.
+
+A new row: nothing under `assault/scenes/enemies/` uses `enemy_bullet.tscn` itself. In scenes and resources it reads the `ext_resource` lines (path **or** the scene's uid); in scripts it strips comments first (`defense_turret/mounts/burst_cannon_mount.gd`
+names the file in a doc comment, which is fine). Synthetic lines prove both: a `preload` fails, a comment passes.
+
+**Docs.** `docs/BULLET_POOL.md` → *Picking a round* lists the round constants ("one of the five rounds"): add `RING`. Update the Phase 17 notes in `docs/enemy-roster.md` and `docs/architecture/modules/assault.md` that say these keep the legacy round.
 
 ### 2.10 A new Bonus Drone (t10)
 
@@ -327,7 +349,8 @@ New `assault/assets/sprites/enemies/bonus_drone.png`, 32 × 32 canvas, 26–32 p
 and a small cargo capsule, no red accent, no gun, a silhouette unlike the X-shaped Swarm Drone and the teal Salvage Drone. Generate several candidates and choose at 1×.
 
 Delete the runtime tint and scale from `bonus_drone.gd` (sprite `modulate` white, `scale` 1), keep the `Sprite2D` node name, the r 12 body and hurtbox, 1 HP and no `ContactHitBox`. Delete `drone.png` + `.import` once nothing references it (the
-Salvage Drone's comment mentions it). Remove it from `PENDING`; the size row expects 24–36 px. A row in `test_rail_baselines.gd` or the mode gate already covers its flight: do not duplicate it.
+Salvage Drone's comment mentions it). Remove **both** its entries from the readability gate's `PENDING`: the share (24 % today) and the size (18 px today;
+the gate reads the scene's own scale and expects 24–36 px, so the size must come from the art, not from a scale). A row in `test_rail_baselines.gd` or the mode gate already covers its flight: do not duplicate it.
 
 ### 2.11 A Razor Drone the size of its class (t11)
 
@@ -337,7 +360,8 @@ two red dots), bolder and with a readable outline. Regenerate with the current s
 **Hit area.** Body and `ContactHitBox` keep their circle (r 10 × 1.25 = 12.5 px): the drone does not become harder to dodge, and movement and corridor behaviour are unchanged. The **hurtbox** gets its own `CircleShape2D` of radius 18 (scale 1), so shots at the bigger wings
 count instead of flying through them. This makes it slightly easier to hit: a deliberate, owner-visible change. `test_enemy_hurtbox_geometry.gd` (hurtbox covers the body) and `test_contact_hitbox_geometry.gd` stay green. Record both radii in `razor_drone/ENEMY.md`.
 
-**Tests.** A row in `test_razor_drone.gd`: hurtbox radius 18, body and contact 12.5 px, the drawn longest side 44–48, a bullet passing 15 px off-centre hits. Remove the Razor from `PENDING` and from `DRAWN_OVERRIDE` in `test_state_light_sizes.gd`; its light keeps scale 1.5. If a kill-time or
+**Tests.** A row in `test_razor_drone.gd`: hurtbox radius 18, body and contact 12.5 px, the drawn longest side 44–48, a real player bullet (half-width 2.36 px) passing 18 px off-centre hits, and one passing 22 px off-centre misses (the new
+reach is 20.36 px; the old one was 14.86 px, so the 18 px row fails on the old hurtbox). Remove the Razor's size entry from `PENDING` and the Razor from `DRAWN_OVERRIDE` in `test_state_light_sizes.gd`; its light keeps scale 1.5. If a kill-time or
 density row moves, report it rather than retune it.
 
 ### 2.12 A Missile Corvette the size of its class (t12)
@@ -370,7 +394,11 @@ hull may lie outside the r 40 circle. Remove it from `PENDING` (share and size).
 | `structure` | does its job on a group or field: powers, shields, holds a fence beam, locks abilities | Power Source, Shield Generator, Laser Emitter (through its fence), three jammers |
 | `target` | never hurts (no contact box, or damage 0), dies to its config HP, carries its `score_value` | Bonus Drone, Salvage Drone |
 
-`kill` defaults to a `received_damage` on the root hurtbox of at least `max_health`; the Carrier, Fortress and Dreadnought die through their `core` part's `destroy()` (set the death duration to 0 or tick it out). Where a family already has a both-modes row in
+`kill` defaults to a `received_damage` on the root hurtbox of at least `max_health`. Exceptions: the Carrier, Fortress and Dreadnought die through their `core` part's `destroy()` (set the death duration to 0 or tick it out). The **Ram Corvette** refuses every hull
+hit while a plate lives and exposes itself deferred: break its three plates with a ROCKET-typed `HitBox` (as `test_ram_corvette.gd::_break_plate()` does), await one frame so `_expose()` runs, then hit the root hurtbox.
+
+`params` carry the family's own geometry, identical in both worlds. The shared 360 px distance does not suit the **Hacker and Disruptor**: inside `min_range` 420 px they break off first, and beyond `pulse_trigger_range` 870 px they never start. Spawn them 520 px from the
+player ((640, 100) against (640, 620)); the first TELEGRAPH comes after `first_pulse_delay` 2.0 s. Where a family already has a both-modes row in
 `test_enemy_dual_mode.gd`, copy its spawn and timing; that file is not rewritten. Set phases and seconds so that each holds with a margin **inside the Assault engagement budget**.
 
 4. **Mobile families in levels have route actions.** Every scene constant of `WaveBuilder` whose root has an `EnemyMover` resolves, through `RouteActions.script_for_scene()`, to a family script and not to the base one; exemptions carry a reason (the bosses and structures are `OWN`-motion; the Bonus Drone
@@ -381,11 +409,9 @@ shared `.tres`; at most 4 s of GUT time; `scripts/check-test-leaks.sh` clean. Ha
 
 ### 2.14 Verbs, checklists and their gate (format)
 
-Every directory under `assault/scenes/enemies/` with a `BaseEnemy` scene has an `ENEMY.md` containing exactly:
+Every directory under `assault/scenes/enemies/` with a `BaseEnemy` scene has an `ENEMY.md` with the level-2 heading `## Design checklist (IDEAS §43)` followed by exactly:
 
 ```markdown
-## Design checklist (IDEAS §43)
-
 **Combat verb:** <the one question it asks the player, ending in "?">
 
 | # | Question | Answer |
@@ -403,8 +429,14 @@ converted (their answers are good; re-check numbers and cues), not rewritten.
 A variant without its own file (`hacker_disruptor` in `hacker_frigate/ENEMY.md`; `sector_jammer` and `pulsed_jammer` in `jamming_structure/ENEMY.md`) is covered by a *Variants* paragraph in its base's file that names the directory and what changes.
 
 **Gate** `tests/integration/test_enemy_docs.gd`: sweeps the directories; the file or the named variant base exists; the heading, a verb ending in "?", 17 numbered rows, no empty answer; no two enemies share a verb. No `ENEMY.md` names a deleted thing: `EnemyPathMover`, `MovementResource`, `.move(`, `.free_after(`,
-`shoot_forward`, `shoot_at_player`, `rail fallback`, or a `res://` / `tests/….gd` path that does not exist. `PENDING` lists directories still to do (it only shrinks; a pending file that passes fails). Synthetic cases: a 16-row table, an empty answer, a duplicate verb, a missing test path. The header says plainly
+`shoot_forward`, `shoot_at_player`, `rail fallback`, a `res://` / `tests/….gd` path that does not exist, or a **bare test file name** (`test_[a-z0-9_]+\.gd`) that is no file under `tests/`: most dead pointers
+are bare names, and a dead one must not pass as evidence. `PENDING` lists directories still to do (it only shrinks; a pending file that passes fails). Synthetic cases: a 16-row table, an empty answer, a duplicate verb, a missing test path, a bare name of a missing test. The header says plainly
 that the gate cannot tell whether an answer is true. No `res://` path check for prose that is explicitly history (keep history out of `ENEMY.md` instead).
+
+**Dead test names today:** 15 of the 25 files hold ten names, `test_engagement_deadline.gd` in fourteen of them, the rest `test_level1_*` (`drone_exit`, `drone_spawns`, `fighter_exit`, `fighter_fire_density`, `fighter_spawns`,
+`heavy_spawns`, `specialist_spawns`, `ph8_attacks`, `ph9_attacks`). Replace each by the test that covers the claim now (usually `test_layout_lint.gd`, `test_level1_layout_play.gd`, `test_level1_patterns.gd` or the family's own test), or delete the claim.
+**How to work a batch:** take your directories off `PENDING` first; the gate's failure output is then the complete list of dead references and banned words in them (the lists in this plan and in `1-context.md` are not complete). It cannot see a sentence that
+merely says level 1 is flown by AI, so also read each file through.
 
 ### 2.15 Checklists for fighters, small ships and specialists (t14)
 
@@ -413,7 +445,7 @@ Builds the gate of §2.14 with everything else on `PENDING`, then writes eleven 
 | Directory | Verb | Points to settle |
 |---|---|---|
 | `swarm_drone` | Can you dodge the lunge twice? | stale lines on `.move()` and an AI-flown level 1; a pointer to a deleted exit test |
-| `razor_drone` | Is this dash a bluff or real? | white before a real dash only; new size, hurtbox r 18, Pulse Round |
+| `razor_drone` | Is this dash a bluff or real? | white from the lock of a real dash only, never in a feint; new size, hurtbox r 18, Pulse Round |
 | `fighter` | Can you evade its attack run? | stale rows on `shoot_forward()`; yellow → red, no white, and why |
 | `gatling_interceptor` | Can you leave its lane before the stream? | barrels do not spin: accepted |
 | `sniper` | Can you break the line before it locks? | no reaction to a player closing in before AIM: accepted, that is the counterplay window |
@@ -422,9 +454,10 @@ Builds the gate of §2.14 with everything else on `PENDING`, then writes eleven 
 | `mine_layer` | Can you remember where it is unsafe? | its mines outlive it; hatch on a route |
 | `missile_corvette` | Can you survive the salvo and get behind it? | new size; never white, and why |
 | `support_ship` | Can you kill it before the formation becomes overwhelming? | projector and tether are its state cue |
-| `hacker_frigate` (+ Disruptor) | Can you stop it from turning your weapons against you? (Disruptor: Can you interrupt it before your abilities lock?) | the Disruptor is built, tested and placed nowhere (owner's decision) |
+| `hacker_frigate` (+ Disruptor) | Can you stop it from turning your weapons against you? (Disruptor: Can you interrupt it before your abilities lock?) | white for the whole pulse: a recorded exception to "white = frozen aim", say so; the Disruptor is built, tested and placed nowhere (owner's decision) |
 
-In the same files fix every sentence that still describes rails, `EnemyPathMover`, `.move()`, a rail fallback, or level 1 as flown by AI: level 1 ships fly drawn routes with the brain suspended and act on cues. The lines found are listed in `1-context.md` §7.
+In the same files fix every sentence that still describes rails, `EnemyPathMover`, `.move()`, a rail fallback, or level 1 as flown by AI: level 1 ships fly drawn routes with the brain suspended and act on cues. `1-context.md` §7 lists the lines the research found; the gate's own output is the full list of dead references. Dead test names sit in nine of
+these files: Fighter, Gatling, Hacker, Mine Layer, Missile Corvette, Ram, Razor, Support Ship, Swarm.
 
 ### 2.16 Checklists for structures, drones and targets (t15)
 
@@ -443,7 +476,7 @@ Same format and gate. Ten files; remove each from `PENDING`:
 | `bonus_drone` | Can you hit it before it is gone? | new art; stale `.move()` speed text |
 | `salvage_drone` | Can you catch it before it warps out? | no off-screen indicator: a HUD idea |
 
-Correct the stale lines `1-context.md` §7 lists for these files (level ships fly drawn routes; no rails).
+Correct the stale lines of these files (level ships fly drawn routes; no rails): `1-context.md` §7 lists some, the gate's own output is the full list of dead references. Dead test names sit in three of them: Jamming Structure, Laser Tender, Twin-Laser Drone.
 
 ### 2.17 Checklists for heavies and bosses (t16)
 
@@ -455,6 +488,8 @@ Same format and gate. Four files; `PENDING` is then empty: delete the constant a
 | `carrier` | Which part do you take apart first? | hangar yellow means "doors opening / open"; no reaction asked of Phase 17 |
 | `space_fortress` | Which sector do you open? | critical core now orange; stale `_build_station_assault()` pointer |
 | `dreadnought` | What do you dismantle while it hunts you? | critical core now orange; engine lights white in the ram; placed in the hub, in no level |
+
+Dead test names sit in three of these files (Carrier, Heavy Gunship, Space Fortress); the gate's own output is the full list of stale references.
 
 These four checklists are the baseline Phase 20 compares against after Phases 18–19, so keep numbers in them exact and list each open gap with its owner phase. Also check that at least two of the six phase aspects per boss phase and the module consequences are described as built.
 
@@ -468,7 +503,7 @@ These four checklists are the baseline Phase 20 compares against after Phases 18
   short bullet. `docs/enemy-rework/current-enemies.md` and `assault/DEVELOPMENT_PLAN.md` are "before" snapshots: leave them. `tests/README.md`: the new gates and the phase's gate-time figures.
 - **Check the phase is closed:** `PENDING` empty in both gates; GUT ≤ 215 s.
 - **Dossier** `docs/epics-done/cmug256vl006dm52w4lr1k3yt/` (`PRD.md`, `SOURCES.md`, `REPORT.md`) and `## Phase 17 - as built (<date>)` in `DECISIONS.md`: what changed, deviations, gaps per later phase. `REPORT.md` ends with a **play-check list for the owner** of at most ten items (hub patrols at cruise zoom, level 1 rams / swarms / bombers, a rocket
-  salvo over clouds, both boss cores at critical, the Bonus Drone, the Razor's new size).
+  salvo over clouds, both boss cores at critical, the Bonus Drone, the Razor's new size, the hub minefield and Mine Layer trail: density, homing, EMP).
 
 ## 3. Build sequence
 
@@ -478,7 +513,8 @@ These four checklists are the baseline Phase 20 compares against after Phases 18
 4. t13 both-modes gate (independent; any time).
 5. t14, t15, t16 checklists after the changes they describe; t17 closes.
 
-Tasks that touch the same files are ordered: Bomber scene and config (t2 → t4 → t5), Razor (t4, t9 → t11), Corvette (t4 → t12), Shield Generator (t3 → t4), both `PENDING` lists.
+Tasks that touch the same files are ordered by `dependsOn`: boss scripts and their tests (t2 → t3 → t9), Bomber scene and config (t2 → t4 → t5), Razor (t4 → t9 → t11), Corvette (t4 → t12), Shield Generator (t3 → t4), Bonus Drone document (t2 → t10). t7–t12 each
+delete their own lines from the readability gate's `PENDING`.
 
 ## 4. Test plan
 
@@ -487,10 +523,10 @@ Tasks that touch the same files are ordered: Bomber scene and config (t2 → t4 
 | File | Proves | Can it fail? |
 |---|---|---|
 | `tests/unit/test_sprite_edge.gd` (t6) | contrast, outline, share, rim rules | synthetic dark, white, ringed, holed and red images |
-| `tests/integration/test_sprite_readability.gd` (t6) | every hull and rocket readable on both backgrounds; every ship in its size class | dark synthetic hull; stale or already-passing `PENDING` entry; scene without a size class |
+| `tests/integration/test_sprite_readability.gd` (t6) | every hull and rocket readable on both backgrounds; every ship in its size class | dark synthetic hull; 39 px hull in a 40–56 class; stale or already-passing `PENDING` entry; scene without a size class |
 | `tests/integration/test_state_light_sizes.gd` (t4) | light scale matches the hull | 90 px hull at scale 1.0 |
 | `tests/integration/test_mode_compatibility.gd` (t13) | every enemy lives, does its job and dies in both worlds under one spec; level families have route actions | missing entry, unreachable phase, self-freeing and twice-dying fixtures |
-| `tests/integration/test_enemy_docs.gd` (t14) | every enemy has a verb and 17 answers, no deleted names | short table, empty cell, duplicate verb, dead test path |
+| `tests/integration/test_enemy_docs.gd` (t14) | every enemy has a verb and 17 answers, no deleted names | short table, empty cell, duplicate verb, dead test path, dead bare test name |
 
 ### 4.2 What no test can say
 
@@ -516,4 +552,25 @@ Whether an edge looks good, whether white is noticed in time, whether the bay do
 - **Placing the Hacker Disruptor**: new content, needs a play-test (owner choice 3).
 - **Phase 18:** Heavy Gunship self-hits, Carrier and Gunship behaviour, "one more gun" for bosses. **Phase 19:** damaged looks for plain hulls, wrecks of capital ships, hull line of sight. **Phase 20:** beam / mine / hazard difficulty, attack tokens, morale, re-audit of Phase 18–19 behaviour.
 - **Polish not taken:** muzzle flash, spinning barrels, spin-up particles, muzzle offsets turning with the nose, the drifting mine's nozzle, the `Hazards` query pre-filter, squad reactions for the families that have none.
+- **Handed here by Phases 4, 7 and 14, declined:** an idle ring around an actual structure, defense-site encounters, squad beams, re-pairing lone Twin-Laser Drones and player knockback from anything but armour contact are new behaviour or
+  new encounters, and this phase changes neither. Phase 14 named Phase 18 as the other candidate for the defense-site, squad-beam and re-pairing items, so Phase 18 decides on those; the ring and the knockback are the owner's call. Play-testing the mine, minefield and EMP starting values needs a person: it goes on the owner's play-check list.
 - **Infiltration, racers, menus** and their unused images. A shader outline (kept in mind as a future high-contrast option: no per-sprite material exists for many enemies and it cannot be judged headless). Changing the backgrounds.
+
+## 7. Answers to the plan review (round 1)
+
+All twelve findings were checked against the code and accepted. The design and the owner's eight choices are unchanged.
+
+| # | Change | Where |
+|---|---|---|
+| 1 | No size tolerance; Twin-Laser Drone 22–36 with its reason; size read from the scene; `PENDING` sizes are Razor, Corvette, Bonus Drone. All 28 hulls re-measured: only these three are out of range | 2.6, 2.10, t6, t10 |
+| 2 | "The first root-level sprite in tree order" | 2.4, 2.6 |
+| 3 | Salvage Drone light 1.5; three scenes on `NO_LIGHT` | 2.4 |
+| 4 | Wreck fuse and Hijack Pulse recorded as white exceptions | For every task, 2.3, 2.15 |
+| 5 | Ram kill through its plates; Hacker spawned at 520 px | 2.13 |
+| 6 | Razor and Fortress ring in the round-lifetime sweep | 2.9 |
+| 7 | Old-bullet row ignores script comments; `docs/BULLET_POOL.md` | 2.9 |
+| 8 | Docs gate checks bare test names; its output is the full list | 2.14–2.17 |
+| 9 | Remaining hand-overs declined with reasons | 1.2, 6, `DECISIONS.md` |
+| 10 | t3 after t2, t9 after t4, t10 after t2 | `tasks.json`, 3 |
+| 11 | Razor hit row at 18 px, miss at 22 px | 2.11 |
+| 12 | `on_emp_started()` for the Bomber's cue | 2.5 |
