@@ -5625,8 +5625,8 @@ replayable**; dynamic AI stays an Open Space feature.
 
 ## Phase 16 - Enemy rework, phase 16: behaviour-driven difficulty tiers (2026-12-23)
 
-Plan: `docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md` revision 4 (tasks t1-t9, t10a, t10b, t11-t13 in `tasks.json`), revised after
-plan review rounds 1-3 (`4-review.md`, 26 findings, answered in the plan's §9, §10 and §11) and the owner's CHANGES_REQUESTED after each. Research: `1-context.md`, `2-research.md` there.
+Plan: `docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md` revision 5 (tasks t1-t9, t10a, t10b, t11-t13 in `tasks.json`), revised after
+plan review rounds 1-4 (`4-review.md`, 29 findings, answered in the plan's §9, §10, §11 and §12) and the owner's CHANGES_REQUESTED after each. Research: `1-context.md`, `2-research.md` there.
 Nothing here was play-tested; every number is judgement.
 
 **Architecture and names (later phases build on these).**
@@ -5643,7 +5643,9 @@ Nothing here was play-tested; every number is judgement.
   every per-difficulty test restores NORMAL in `after_each`; `test_difficulty_suite_guard.gd` fails if the hook stops running (fallback
   if the gutconfig changes GUT defaults: a command-line check, logged here by t1).
 - **Normal is identity, bit for bit**: the applier, pool resizes, the director and the compiler do nothing at NORMAL. Every existing gate
-  stays a Normal characterisation; the only planned edit to an existing test is the Settings panel's row count (2 → 3).
+  stays a Normal characterisation; the only planned edits to existing tests are the Settings panel's row count (2 → 3) and moving the
+  Heavy Gunship's 60 s emergency-chase body (`test_heavy_gunship.gd` row 15) into a helper `_emergency_chase() -> Dictionary` so t7
+  can run it again at Very Hard (the Normal test keeps its name and every assertion; the Very Hard run asserts only the self-hit set).
 - **The seam**: once per enemy, at the first `BaseEnemy._enter_tree()` after `privatise()`, onto the private config, from the shipped
   values (captured whenever `config` still has a `resource_path`, so a `.tscn` that reassigns `config` is honoured). Level resolution
   order: a child answering `has_method(&"finish_route")` → NORMAL (route ships are always Normal; `base_enemy.gd` never names
@@ -5664,9 +5666,17 @@ Nothing here was play-tested; every number is judgement.
   `EnemyRocket.turn_rate` ceiling 1.76 (PURSUIT `cruise_speed / turn_rate >= 250`), `guidance_seconds` untagged; Ram `lead_max` and
   `windup_track_fraction` untagged, `wind_up_seconds` floor 0.625 (post-freeze dodge window ≥ 0.25 s), `line_up_cap` floor 0.42 (the
   hard-brake rule); Dreadnought broadside cooldown ≥ its built mount's; Dreadnought `ram_wind_up_seconds` floor 1.0 and
-  `ram_track_fraction` untagged (the ram lane rule, 0.5764 s for the Assault fighter). The eleven rule names: `fighter_cover_budget`,
-  `gatling_assault_deferral`, `ram_worst_case`, `ram_post_freeze`, `ram_hard_brake`, `ram_assault_deferral`,
-  `corvette_assault_deferral`, `pursuit_turn_radius`, `rocket_launcher_speed`, `dreadnought_broadside_cooldown`, `dreadnought_ram_lane`.
+  `ram_track_fraction` untagged (the ram lane rule, 0.5764 s for the Assault fighter); Fortress `critical_ring_period` floor 3.2 (the
+  busy-time rule below). **Every** kept inequality over a tagged field is registered, also one that holds unfloored at all four levels.
+  The sixteen rule names: `fighter_cover_budget`, `gatling_assault_deferral`, `ram_worst_case`, `ram_post_freeze`, `ram_hard_brake`,
+  `ram_assault_deferral`, `corvette_assault_deferral`, `pursuit_turn_radius`, `rocket_launcher_speed`, `dreadnought_broadside_cooldown`,
+  `dreadnought_ram_lane`, `sniper_rail_pool`, `fortress_ring_fits_period`, `fortress_spoke_fits_period`,
+  `heavy_gunship_emergency_boost`, `heavy_gunship_break_window`.
+- **Busy-time rule.** A period a difficulty shortens stays ≥ the busy time + 1/60 s of any weapon it restarts that refuses `start()`
+  mid-shot (`EnergyRing` in TELEGRAPH / EXPANDING, `EnemyBeam` in TELEGRAPH / ACTIVE) when the owner's countdown re-arms regardless
+  (`FortressBrain._countdown()`): otherwise every other start is refused and the harder level fires less. Fortress ring busy time
+  1.0 + 640 / 300 = 3.133 s, spoke 1.2 + 0 + 2.5 = 3.7 s. Owners that wait for the weapon (the Carrier ring) are unaffected. A later
+  phase that tunes such a period (Phase 18's geometry weapons on the Carrier / Heavy Gunship, Phase 20's beams) applies the same rule.
   An Assault deferral bound (`*_assault_deferral`) is registered NORMAL-only: Assault ships it concerns are route ships (always Normal),
   and a longer Easy window only defers other attackers longer. **A later phase that tags a field, or adds an inequality over a
   tagged field, adds a rule there** (Phase 20 for beams, rings, mines and hazards).
@@ -5689,7 +5699,8 @@ Nothing here was play-tested; every number is judgement.
   skipped by the builder. Beams, rings, mines, laser walls and hazards are not tuned.
 - **Bosses**: `max_concurrent_attacks` / `critical_max_concurrent_attacks` take [1, 2, 3, 3] / [2, 3, 4, 4]; the §25 ladder structure is
   never tuned. The Fortress's critical periods (`critical_spoke_period`, `critical_ring_period`) are tuned with the same `cooldown`
-  factor as the normal-phase ones, so the critical phase still speeds up at every difficulty. **Exempt configs** (no map, reason in t13's list): Bonus Drone, Salvage Drone, Jamming Structure (hazard cycle),
+  factor as the normal-phase ones, `critical_ring_period` floored at 3.2 (Easy 4.55, Normal 3.5, Hard / Very Hard 3.2), so the critical
+  phase still speeds up at every difficulty, measured in ticks at Hard. **Exempt configs** (no map, reason in t13's list): Bonus Drone, Salvage Drone, Jamming Structure (hazard cycle),
   Laser Emitter, Power Source, Shield Generator.
 - **Very Hard branches**: sniper `decoy_telegraph`, sooner relocation through `break_min` / `break_cap` (not `relocate_cap`, a travel
   timeout), more varied angles (`min_bearing_change`, `random_candidates`, `seed_jitter`), Razor `fake_chance` / `reverse_chance`, base
