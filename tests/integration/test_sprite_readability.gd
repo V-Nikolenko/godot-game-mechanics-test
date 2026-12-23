@@ -66,13 +66,6 @@ const SIZE_CLASSES: Dictionary = {
 
 ## "share:<sprite under SPRITES>" or "size:<enemy directory>" -> the task of the epic plan that fixes it.
 const PENDING: Dictionary = {
-	"share:enemies/sector_jammer.png": "t8",
-	"share:enemies/pulsed_jammer.png": "t8",
-	"share:enemies/heavy_emplacement_base.png": "t8",
-	"share:enemies/shield_generator.png": "t8",
-	"share:enemies/carrier/hull.png": "t8",
-	"share:enemies/heavy_gunship/hull.png": "t8",
-	"share:enemies/dreadnought/dreadnought_hull.png": "t8",
 	"share:projectiles/enemy_rocket.png": "t9",
 	"share:projectiles/enemy_cluster_rocket.png": "t9",
 	"share:projectiles/enemy_submunition.png": "t9",
