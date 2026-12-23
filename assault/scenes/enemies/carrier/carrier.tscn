@@ -135,6 +135,7 @@ constraint_mode = 1
 script = ExtResource("7_cv")
 
 [node name="StateLight" type="Node2D" parent="."]
+scale = Vector2(2, 2)
 script = ExtResource("11_cv")
 
 [node name="HullMounts" type="Node2D" parent="."]

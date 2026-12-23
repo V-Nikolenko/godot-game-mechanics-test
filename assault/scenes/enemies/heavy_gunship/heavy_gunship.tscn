@@ -124,6 +124,7 @@ script = ExtResource("8_gs")
 script = ExtResource("7_gs")
 
 [node name="StateLight" type="Node2D" parent="."]
+scale = Vector2(2, 2)
 script = ExtResource("11_gs")
 
 [node name="Modules" type="Node2D" parent="."]

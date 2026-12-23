@@ -188,6 +188,7 @@ braking = 0.0
 script = ExtResource("7_dn")
 
 [node name="StateLight" type="Node2D" parent="."]
+scale = Vector2(2, 2)
 script = ExtResource("11_dn")
 
 [node name="ModularHull" type="Node" parent="."]

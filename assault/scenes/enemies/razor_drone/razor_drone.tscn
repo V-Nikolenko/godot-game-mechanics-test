@@ -118,6 +118,7 @@ mode = 2
 
 [node name="StateLight" type="Node2D" parent="."]
 position = Vector2(0, -10)
+scale = Vector2(1.5, 1.5)
 script = ExtResource("10_dri")
 
 [node name="BulletPool" type="Node" parent="."]

@@ -615,6 +615,10 @@ sees it; the state colour lives entirely in `modulate`, capped at `MAX_ALPHA = 0
 projectile stays the most vivid thing on screen. Brains resolve it duck-typed
 (`actor.get_node_or_null("StateLight")`).
 
+**Size.** The host light's `scale` is authored per scene by the hull's longest drawn side (used rect × sprite scale): up to 40 px →
+1.0, up to 120 px → 1.5, above → 2.0. Part lights (`Modules/*/Light`) keep their own scale. Power Source, Bonus Drone and Support
+Ship have no host light (glow / never attacks / projector and tether). A new enemy owes `tests/integration/test_state_light_sizes.gd`.
+
 **The state language** (the rule, also in `state_light.gd`'s header):
 
 | State | Colour | Means |

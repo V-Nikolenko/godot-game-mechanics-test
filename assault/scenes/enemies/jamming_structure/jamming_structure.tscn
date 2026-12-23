@@ -89,6 +89,7 @@ show_behind_parent = true
 texture = ExtResource("tex_js")
 
 [node name="StateLight" type="Node2D" parent="."]
+scale = Vector2(1.5, 1.5)
 script = ExtResource("6_js")
 
 [node name="Field" type="Node2D" parent="."]

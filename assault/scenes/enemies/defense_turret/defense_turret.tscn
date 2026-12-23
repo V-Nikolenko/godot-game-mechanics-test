@@ -97,4 +97,5 @@ rest_bearing_deg = 90.0
 turn_rate_override = -1.0
 
 [node name="StateLight" type="Node2D" parent="."]
+scale = Vector2(1.5, 1.5)
 script = ExtResource("8_dt")

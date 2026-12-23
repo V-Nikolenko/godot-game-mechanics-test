@@ -214,6 +214,7 @@ turn_lerp = 0.0
 script = ExtResource("7_sf")
 
 [node name="StateLight" type="Node2D" parent="."]
+scale = Vector2(2, 2)
 script = ExtResource("11_sf")
 
 [node name="ModularHull" type="Node" parent="."]

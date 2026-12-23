@@ -109,6 +109,7 @@ position = Vector2(0, -8)
 texture = ExtResource("dish_tex")
 
 [node name="StateLight" type="Node2D" parent="Dish"]
+scale = Vector2(1.5, 1.5)
 script = ExtResource("8_hf")
 
 [node name="DartPool" type="Node" parent="."]

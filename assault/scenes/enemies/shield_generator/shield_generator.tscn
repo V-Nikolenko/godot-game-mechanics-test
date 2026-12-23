@@ -89,4 +89,5 @@ show_behind_parent = true
 texture = ExtResource("sprite_tex")
 
 [node name="StateLight" type="Node2D" parent="."]
+scale = Vector2(1.5, 1.5)
 script = ExtResource("7_sg")
