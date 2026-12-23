@@ -446,15 +446,16 @@ Route ships always fly Normal numbers, so Assault difficulty is what a layout **
   its members. A route ship ignores it. Not covered: children an OWN spawn creates by another path (a laser fence's posts, a
   `TwinLaserPairSpawn`'s drones) read the live setting; level 1 has none. `Level1Director.layout_path` is the second test seam
   (which layout it plays).
-- The editor drawing, the timeline dock and `LayoutLint` still see the Normal level (t10b / t11).
+- `LayoutLint` checks any level (t10b, → *Layout lint*, **Per difficulty**). The editor drawing and the timeline dock still see the
+  Normal level (t11).
 - Gates: the mask rows of `test_layout_compiler.gd`, `tests/integration/test_difficulty_layouts.gd` (seeds, stamp, turret group,
   director) and the Easy rows of `test_assault_determinism.gd`, on `tests/fixtures/layout/difficulty_variant_layout.tscn`.
 
 ### Layout lint — `LayoutLint`, `LintIssue`, `LayoutBudget` (Phase 15 t8)
 
-`LayoutLint.check(layout) -> Array[LintIssue]` (`assault/layout/layout_lint.gd`, static, pure, off-tree safe, `@tool`) checks a layout
-by rules; the gate fails on an ERROR (`test_layout_lint.gd` sweeps every `*_layout.tscn` under `assault/`) and the editor dock (t9)
-shows both severities. `LintIssue` (`lint_issue.gd`): `severity` (`LintIssue.Severity { ERROR, WARNING }`, append-only), `rule`,
+`LayoutLint.check(layout, difficulty := NORMAL) -> Array[LintIssue]` (`assault/layout/layout_lint.gd`, static, pure, off-tree safe,
+`@tool`) checks a layout by rules; the gate fails on an ERROR (`test_layout_lint.gd` sweeps every `*_layout.tscn` under `assault/` at
+all four difficulties) and the editor dock (t9) shows both severities. `LintIssue` (`lint_issue.gd`): `severity` (`LintIssue.Severity { ERROR, WARNING }`, append-only), `rule`,
 `node_path` (relative to the layout root), `message`; `str()` is one line, `ERROR L2 no_pop_in opening/W1/Lead: ...`;
 `LayoutLint.format(issues, max_lines)` caps a print. **It never instantiates an enemy scene**: the hull is `hull_rect(scene)` (the
 first root `CollisionShape2D` with a shape, read through `get_state()`, its rect x scale, rotation ignored: the `RouteFollower` end
@@ -483,6 +484,12 @@ rule's box), classes are `root_classes(scene)` (root script `get_global_name()` 
 | L11 `names` | ERROR | copy names unique across the layout; a `NAME_PARAMS` param (`partner`, `target`) holds another copy's **full** name, alive in the same section at the cue time |
 | L12 `section_time` | WARNING | a DURATION section's last trigger and every copy's route end fit its duration |
 | L13 `no_emp_in_assault` | ERROR | no EMP zone, sector jammer, EMP mine, EMP-laying minefield (`w_emp` > 0 or an EMP child mine) or `lay` cue with `variant` EMP |
+| L14 `difficulty_mask` | ERROR | every `LayoutSpawn`, `RouteCueMarker` (launch paths' too) and `LayoutEvent` has a `difficulty_mask` naming at least one of the four difficulties and no bit above them; the same at every difficulty |
+
+**Per difficulty (Phase 16 t10b).** L1-L13 judge what the compiler emits at `difficulty`: a masked-off spawn, cue or event does not
+exist there (L11 fails a `partner` / `target` param whose spawn is masked out at that level; L13 skips a masked-off wall). L10 reads the
+**same** `LayoutBudget` at every difficulty, so a Very Hard addition must fit under the level's ceilings. Waves are never dropped, so
+L8's and L12's last trigger is unchanged.
 
 **L9's pre-reject (Phase 15 t20a, bit-identical):** per copy, `route_reach(route)` is a box holding every position the timeline can
 sample (the box of the curve's points and absolute handles, grown by max(1, s / 8 + 0.5) px, s = max(`bake_interval`, 3 x the longest
@@ -491,6 +498,10 @@ a strip that meets neither that box swept by the hull nor the box itself is skip
 `RouteTimeline.position_at(t)` (`sample(t).position` by the same arithmetic, no heading, no `RouteSample`; pinned bit for bit by
 `tests/unit/test_route_timeline_position_at.gd`). A differential run (old / new lint over level 1 and every fixture layout) gave
 identical issues; level 1's lint fell from about 1.07 s to 0.40 s.
+
+**One timeline per route (Phase 16 t10b, bit-identical):** the `RouteTimeline` L1 builds for a spawn is reused by L4-L6 and by every
+copy flying that very route (it is immutable once built). A differential run over level 1 and three fixtures at all four
+difficulties gave identical issues; level 1's lint fell from about 0.40 s to 0.30 s.
 
 **Not modelled:** the player's EMP Blast holds a route ship up to 5 s, so L8 / L10 are exact only for a player who never fires it;
 L10 does not count OWN spawns (a turret group's members, a jammer) or ships a launcher sends out; formation slots after the first

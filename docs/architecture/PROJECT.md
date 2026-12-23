@@ -88,10 +88,11 @@ Detail and APIs: [global.md](modules/global.md).
   instantiated enemy is a placeholder. Level layouts (`assault/layout/`, all `@tool`) read enemy scenes through `PackedScene.get_state()`
   and actions through `RouteActions.describe_scene()`; a resource the editor calls a method on is `@tool` (formations, route data). A
   level's waves are an `AssaultLayout` scene compiled by `LayoutCompiler`. [assault.md](modules/assault.md) → *Level layouts*.
-- **Every level is checked by rules, not pinned (Phase 15 t8).** `LayoutLint.check(layout)` (L1-L13: route shape, no pop-in / pop-out
+- **Every level is checked by rules, not pinned (Phase 15 t8).** `LayoutLint.check(layout, difficulty)` (L1-L14: route shape, no pop-in / pop-out
   over the camera pan box, valid cues, fire inside the frame, OWN only for allowlisted bosses and structures, ENEMIES_CLEARED
   sections that clear in time, density under the owner-editable `LayoutBudget`, names, section time, no EMP in Assault; L9
-  `laser_crossing` and L12 are WARNINGs) returns `LintIssue`s; the gate fails on an ERROR. Level 1's ceilings live in
+  `laser_crossing` and L12 are WARNINGs; well-formed difficulty masks) returns `LintIssue`s; the gate fails on an ERROR at any of the
+  four difficulties. Level 1's ceilings live in
   `level_1_budget.tres`. [assault.md](modules/assault.md) → *Layout lint*.
 - **Level 1 exists as a layout (Phase 15 t20a).** `assault/scenes/levels/edelia/1/level_1_layout.tscn` is level 1 drawn as an
   `AssaultLayout` (same sections, wave times, delays and entry points; every non-boss ship on a template route; the opening laser wall

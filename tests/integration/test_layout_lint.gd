@@ -759,6 +759,107 @@ func test_l13_an_emp_lay_cue() -> void:
 	_assert_error(int_variant, "no_emp_in_assault", false)
 
 
+# ── Per difficulty (Phase 16 t10b) and L14 difficulty_mask ───────────────────────────────────────────────────────────
+
+const TWIN_DRONE := "res://assault/scenes/enemies/twin_laser_drone/twin_laser_drone.tscn"
+
+
+## One `[marker node, its layout]` per kind of node that carries a mask; each layout lints clean while the mask is left alone.
+func _maskable() -> Dictionary:
+	var spawn := _one()
+	var cue_spawn := _one()
+	var cue := _cue(cue_spawn, &"wait", 1.0)
+	var bay_spawn := _one()
+	var path := RouteLaunchPath.new()
+	path.name = "Bay"
+	bay_spawn.add_child(path)
+	var bay_cue := RouteCueMarker.new()
+	bay_cue.action = &"wait"
+	bay_cue.time = 1.0
+	path.add_child(bay_cue)
+	var path_curve := Curve2D.new()
+	for p: Vector2 in DOWN:
+		path_curve.add_point(p)
+	path.curve = path_curve
+	var event_spawn := _one()
+	var event := _column(event_spawn.get_parent().get_parent() as LayoutSection, 0.0, 300)
+	return {
+		"spawn": [spawn, _layout_root(spawn)],
+		"cue": [cue, _layout_root(cue)],
+		"launch path cue": [bay_cue, _layout_root(bay_cue)],
+		"event": [event, _layout_root(event)],
+	}
+
+
+func test_l14_a_mask_with_no_difficulty_or_a_bit_above_3_is_an_error_at_every_difficulty() -> void:
+	# 31 has all four difficulties and a stray bit: only the "bit above 3" half of the rule catches it.
+	for mask: int in [0, 16, 31]:
+		var rows := _maskable()
+		for kind: String in rows:
+			var node: Node = rows[kind][0]
+			var l: AssaultLayout = rows[kind][1]
+			node.set(&"difficulty_mask", mask)
+			for level: int in EnemyDifficulty.Level.values():
+				var issues := LayoutLint.check(l, level)
+				var why := "%s mask %d at %s; got:\n%s" % [kind, mask, EnemyDifficulty.NAMES[level], _show(issues)]
+				assert_eq(issues.size(), 1, why)
+				if issues.size() == 1:
+					assert_eq(issues[0].rule, &"difficulty_mask", why)
+					assert_true(issues[0].is_error(), why)
+					assert_eq(issues[0].node_path, l.get_path_to(node), why)
+	assert_eq(LayoutLint.RULE_IDS[&"difficulty_mask"], "L14")
+
+
+func test_l14_all_four_or_one_difficulty_is_legal() -> void:
+	for mask: int in [EnemyDifficulty.MASK_ALL, EnemyDifficulty.bit(EnemyDifficulty.Level.HARD)]:
+		var rows := _maskable()
+		for kind: String in rows:
+			(rows[kind][0] as Node).set(&"difficulty_mask", mask)
+			for level: int in EnemyDifficulty.Level.values():
+				var issues := LayoutLint.check(rows[kind][1], level)
+				assert_eq(issues.size(), 0, "%s mask %d at %s:\n%s" % [kind, mask, EnemyDifficulty.NAMES[level], _show(issues)])
+
+
+func test_l11_a_partner_masked_out_at_easy_fails_at_easy_only() -> void:
+	var l := _layout()
+	var w := _wave(_section(l, "s"), 0.0, "W")
+	var lead := _spawn(w, TWIN_DRONE, [Vector2(640.0, -100.0), Vector2(640.0, 900.0)], 240.0, "Lead")
+	var ward := _spawn(w, TWIN_DRONE, [Vector2(400.0, -100.0), Vector2(400.0, 900.0)], 240.0, "Ward")
+	ward.difficulty_mask = EnemyDifficulty.MASK_ALL & ~EnemyDifficulty.bit(EnemyDifficulty.Level.EASY)
+	_cue(lead, &"beam_on", 1.0, -1, {"partner": "s/W/Ward"})
+	var normal := LayoutLint.check(l)
+	assert_eq(normal.size(), 0, "the default difficulty is Normal, where the partner exists:\n%s" % _show(normal))
+	var easy := LayoutLint.check(l, EnemyDifficulty.Level.EASY)
+	assert_eq(_rules(easy), ["names"], _show(easy))
+	assert_true(easy.size() == 1 and easy[0].message.contains("s/W/Ward"), _show(easy))
+
+
+func test_l10_a_very_hard_only_spawn_counts_against_the_same_budget() -> void:
+	var l := _density_layout(2)
+	var w := l.sections()[0].waves()[0]
+	var extra := _spawn(w, FIXTURE_ENEMY, [Vector2(900.0, -40.0), Vector2(900.0, 800.0)], 240.0, "C")
+	extra.difficulty_mask = EnemyDifficulty.bit(EnemyDifficulty.Level.VERY_HARD)
+	for level: int in [EnemyDifficulty.Level.EASY, EnemyDifficulty.Level.NORMAL, EnemyDifficulty.Level.HARD]:
+		var issues := LayoutLint.check(l, level)
+		assert_eq(issues.size(), 0, "two ships at %s:\n%s" % [EnemyDifficulty.NAMES[level], _show(issues)])
+	var very_hard := LayoutLint.check(l, EnemyDifficulty.Level.VERY_HARD)
+	assert_eq(_rules(very_hard), ["density"], "three ships against the one ceiling of 2:\n%s" % _show(very_hard))
+
+
+func test_a_masked_off_emp_wall_is_skipped() -> void:
+	var sp := _one()
+	var section := sp.get_parent().get_parent() as LayoutSection
+	var ev := LayoutEvent.new()
+	ev.kind = LayoutEvent.LayoutEventKind.LASER_WALL
+	ev.scene = load(EMP_ZONE)  # not a wall: only there so the event-scene rule has something to refuse
+	ev.difficulty_mask = EnemyDifficulty.bit(EnemyDifficulty.Level.HARD)
+	section.add_child(ev)
+	var l := _layout_root(sp)
+	assert_eq(_rules(LayoutLint.check(l, EnemyDifficulty.Level.HARD)), ["no_emp_in_assault"])
+	var normal := LayoutLint.check(l)
+	assert_eq(normal.size(), 0, "the event does not exist at Normal:\n%s" % _show(normal))
+
+
 # ── The clean fixture and the sweep ──────────────────────────────────────────────────────────────────────────────────
 
 func test_the_clean_fixture_has_no_issue_of_any_severity() -> void:
@@ -784,8 +885,9 @@ func test_every_layout_lints_with_zero_errors() -> void:
 		assert_not_null(l, "%s is an AssaultLayout" % p)
 		if l == null:
 			continue
-		var errs := LayoutLint.errors(LayoutLint.check(l))
-		assert_eq(errs.size(), 0, "%s:\n%s" % [p, _show(errs)])
+		for level: int in EnemyDifficulty.Level.values():
+			var errs := LayoutLint.errors(LayoutLint.check(l, level))
+			assert_eq(errs.size(), 0, "%s at %s:\n%s" % [p, EnemyDifficulty.NAMES[level], _show(errs)])
 		l.free()
 
 

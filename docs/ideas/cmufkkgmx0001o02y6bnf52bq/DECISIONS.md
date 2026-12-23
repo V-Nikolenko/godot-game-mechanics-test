@@ -5849,3 +5849,10 @@ Notes later tasks and phases depend on:
   `phase_snapshot()` diff), since the snapshot helper in `test_space_fortress.gd` is private to that file.
 Nothing here was play-tested.
 
+
+**Phase 16 t10b (lint per difficulty) - as built.** As plan §2.13: `LayoutLint.check(layout, difficulty := NORMAL)`, ERROR L14
+`difficulty_mask`, one `LayoutBudget` for every difficulty, the sweep at all four. No deviation in behaviour.
+- **t11:** `LayoutTimelineModel.lint()` and the dock still call `check(layout)` (Normal); pass the preview difficulty there.
+- **t12 / t13:** a difficulty-only spawn in level 1 must lint clean at its difficulty under the unchanged `level_1_budget.tres`.
+- One addition for gate time (rule 4, bit-identical): the lint reuses one `RouteTimeline` per route. A temporary differential run
+  (old / new, level 1 and three fixture layouts, four difficulties) gave identical issues; level 1's lint fell 0.40 -> 0.30 s.
