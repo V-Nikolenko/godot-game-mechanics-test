@@ -65,10 +65,6 @@ const DIFFICULTY_FLOORS := {
 ## ... leashed to this far either side of the spawn x (px): the level-1 column lanes are narrow (§2.13).
 @export var assault_sway_leash: float = 30.0
 
-@export_group("Geometry")
-## Every part's hurtbox stays within this far of the hull centre in x (px). Level 1's lane maths (§2.13) depend on it; pinned by test_carrier.gd.
-@export var module_x_extent: float = 100.0
-
 @export_group("Idle")
 ## Open Space hub only: a slow orbit round `patrol_anchor` until the player comes within `perceive_radius`; home again beyond `lose_radius` (px).
 @export var perceive_radius: float = 1100.0

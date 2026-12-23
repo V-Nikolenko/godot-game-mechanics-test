@@ -145,6 +145,8 @@ func _ready() -> void:
 	if core != null:
 		core.destroyed.connect(_on_core_destroyed)
 	_driver.phase_entered.connect(_on_phase_entered)
+	_driver.own_phase(&"shields_exposed").count = cfg.shields_exposed_battery_losses
+	_driver.own_phase(&"critical").health_ratio = cfg.critical_core_ratio
 	_driver.bind(_hull, health)
 	set_process(false)
 

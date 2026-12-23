@@ -6,7 +6,7 @@
 ## destruction, the hangar has three door textures and the core three plating states. Whether it *looks* right (strictly top-down, nose-down, faction palette, sockets
 ## where the parts sit) was checked by eye at 6x over a dark ground (see DECISIONS.md, t9).
 ##
-## Geometry is frozen in t9: the flush-edge row of `test_heavy_gunship.gd` and the `module_x_extent` row of `test_carrier.gd` are the gates for it, and they pass unchanged.
+## Geometry is frozen in t9: the flush-edge row of `test_heavy_gunship.gd` and the module x-extent row of `test_carrier.gd` are the gates for it, and they pass unchanged.
 extends GutTest
 
 const ART := "res://assault/assets/sprites/enemies/"

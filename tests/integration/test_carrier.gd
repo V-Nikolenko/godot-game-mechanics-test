@@ -24,6 +24,8 @@ const Phase := CarrierBrain.Phase
 const Role := EnemyModule.Role
 
 const DT := 1.0 / 60.0
+## Every part hurtbox stays this close to the hull centre in x (px): level 1's lane maths (Phase 10 §2.13).
+const MODULE_X_EXTENT := 100.0
 const MODES := ["open_space", "assault"]
 const ASSAULT_PLAYER := Vector2(640.0, 620.0)
 ## (node name, id, role, max_health, starts_vulnerable) in tree order.
@@ -437,8 +439,7 @@ func test_seven_parts_as_authored_within_the_module_x_extent(mode: String = use_
 		assert_eq(part.get_parent().name, &"Modules", "%s: under Modules" % mode)
 	assert_eq(c.contact_hit_box.damage, SHIPPED.collision_damage, "%s: contact 15" % mode)
 	assert_eq([c.contact_profile.mode, c.contact_profile.shove_speed], [ContactProfile.Mode.ARMOR, 220.0], "%s: ARMOR, 220" % mode)
-	assert_eq(SHIPPED.module_x_extent, 100.0)
-	assert_eq(_x_extent_violations(c, SHIPPED.module_x_extent), [], "%s: every part within x +-module_x_extent" % mode)
+	assert_eq(_x_extent_violations(c, MODULE_X_EXTENT), [], "%s: every part within x +-MODULE_X_EXTENT" % mode)
 	assert_true(c.deflects_hit(null) and c.is_armored(), "%s: the hull is armour" % mode)
 	assert_false(c.is_laser_blocking(), "%s: the beam passes over it" % mode)
 	assert_false(c.can_be_repaired() or c.accepts_ward() or c.accept_tow(Vector2(50.0, 0.0)), "%s: never repaired, warded or towed" % mode)
@@ -458,7 +459,7 @@ func test_seven_parts_as_authored_within_the_module_x_extent(mode: String = use_
 	_part(moved, "GunPort").position.x = 120.0
 	h.root.add_child(moved)
 	moved.set_physics_process(false)
-	assert_eq(_x_extent_violations(moved, SHIPPED.module_x_extent), [&"gun_port"], "%s: boundary: a part past the extent is reported" % mode)
+	assert_eq(_x_extent_violations(moved, MODULE_X_EXTENT), [&"gun_port"], "%s: boundary: a part past the extent is reported" % mode)
 
 
 ## 8. Config and builder.
@@ -469,7 +470,7 @@ func test_the_config_the_builder_and_the_phase_order() -> void:
 		"one_engine_turn": 0.5, "no_engine_turn": 0.15, "one_engine_speed": 0.8, "no_engine_speed": 0.4, "list_rate": 0.06, "list_hold_deg": 10.0,
 		"screen_range_min": 600.0, "screen_range_max": 950.0, "leash_radius": 900.0, "core_exposure_count": 3, "assault_cross_speed": 90.0,
 		"assault_max_speed": 110.0, "assault_sway_speed": 30.0, "one_engine_sway": 0.5, "no_engine_sway": 0.1, "assault_sway_leash": 30.0,
-		"module_x_extent": 100.0, "perceive_radius": 1100.0, "lose_radius": 1800.0, "notice_time": 0.6, "idle_radius": 220.0, "idle_speed": 0.12,
+		"perceive_radius": 1100.0, "lose_radius": 1800.0, "notice_time": 0.6, "idle_radius": 220.0, "idle_speed": 0.12,
 		"pulse_trigger_range": 340.0, "pulse_cooldown": 5.0, "missile_min_range": 450.0, "missile_cooldown": 7.0, "missile_pursuit_chance": 1.0,
 		"panic_pulse_factor": 0.5, "panic_battery_factor": 0.7,
 	}

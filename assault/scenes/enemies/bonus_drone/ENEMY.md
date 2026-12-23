@@ -11,7 +11,7 @@
 |---|---|
 | HP | 1 |
 | Damage | 0 (`bonus_drone.tscn` authors no `ContactHitBox` node) |
-| Speed | 280 (`movement_speed`; effective speed comes from the `.move()` path) |
+| Speed | 1120 px/s, set by its spawn route (no config field) |
 | Sprite | `drone.png` (gold modulate, 1.5× scale) |
 | Scene | `bonus_drone.tscn` |
 | Config | `bonus_drone_config.tres` |
@@ -38,7 +38,6 @@
 | `score_value` | `500` | Large bonus payout. |
 | `counts_toward_wave_clear` | `false` | Excluded from wave-clear bonus accounting. |
 | `counts_as_escape` | `false` | Excluded from `ScoreTracker`'s escape-combo penalty — missing it truly costs nothing. |
-| `movement_speed` | `280.0` | Nominal speed (actual path speed set by `.move()`). |
 
 (Read the real defaults from `bonus_drone_config.gd` and `bonus_drone_config.tres`.)
 

@@ -32,7 +32,6 @@ assault_sway_speed = 30.0
 one_engine_sway = 0.5
 no_engine_sway = 0.1
 assault_sway_leash = 30.0
-module_x_extent = 100.0
 perceive_radius = 1100.0
 lose_radius = 1800.0
 notice_time = 0.6

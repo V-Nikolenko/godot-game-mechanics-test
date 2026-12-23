@@ -485,6 +485,30 @@ func test_the_ladder_batteries_shields_core_critical(mode: String = use_paramete
 	assert_eq(driver.current_id(), &"critical", "%s: exactly 40 %% enters critical" % mode)
 
 
+func test_the_config_critical_ratio_wins_over_the_scenes(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var f := _spawn(h, SPAWN, {"critical_core_ratio": 0.6})
+	var other := _spawn(h, Vector2(640.0, -600.0))
+	for id in [&"battery_sweep", &"battery_missiles", &"shield_north", &"shield_south"]:
+		_part(f, id).destroy()
+		await _settle()
+	var core := _part(f, &"core")
+	var threshold := roundi(0.6 * SHIPPED.core_health)
+	core.hurt_box.received_damage.emit(SHIPPED.core_health - threshold - 1)
+	assert_eq(f.phase_driver().current_id(), &"core_exposed", "%s: boundary: one point above 60 %%" % mode)
+	core.hurt_box.received_damage.emit(1)
+	assert_eq(f.phase_driver().current_id(), &"critical", "%s: exactly 60 %% enters critical" % mode)
+	assert_eq(other.phase_driver().phase(3).health_ratio, SHIPPED.critical_core_ratio, "%s: a second fortress keeps its own" % mode)
+
+
+func test_the_config_battery_losses_win_over_the_scenes(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var f := _spawn(h, SPAWN, {"shields_exposed_battery_losses": 1})
+	_part(f, &"battery_sweep").destroy()
+	await _settle()
+	assert_eq(f.phase_driver().current_id(), &"shields_exposed", "%s: one battery is enough" % mode)
+
+
 # ══ 6. §25: every declared change shows in phase_snapshot() ═════════════════════════════════════
 
 func test_each_phase_shows_its_declared_changes(mode: String = use_parameters(MODES)) -> void:

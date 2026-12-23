@@ -343,6 +343,7 @@ A boss's phases are data, and the driver that walks them applies nothing (IDEAS 
   good); a protected part's death frees its own only. The generator's `Light` shows `StateLight.State.SHIELDED` (cyan, appended) while it lives.
   `shield_of(id)`, `shields()`, `generator()`, `protected_ids()`. A locked part's bubble absorbs nothing (`EnemyShield` reads `is_armored()`). Gate
   `tests/integration/test_shield_sector.gd`.
+- **`BossPhaseDriver.own_phase(id)`** returns a private, writable copy of one phase (the scene's sub-resource is shared by every instance and never written), so a host applies its config **before** `bind()` (null for an unknown id or after `bind()`): the Space Fortress (`shields_exposed_battery_losses`, `critical_core_ratio`) and the Dreadnought (`critical_core_ratio`).
 - **`BossPhaseDriver`** (Node `PhaseDriver`, a host root child): `bind(hull, host_health)` enters phase 0 and listens to the hull's
   `module_destroyed` / `module_damaged` and to `Health.amount_changed` of the host and of every part a HEALTH rule names. `evaluate()` enters
   each **next** phase whose condition holds, in order, one `phase_entered(index, phase_id)` each (one hit satisfying two rules enters both

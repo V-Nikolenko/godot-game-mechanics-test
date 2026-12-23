@@ -8,7 +8,7 @@ extends BaseEnemy
 ## being consumed and reaches whichever part it meets; `_on_received_damage` refuses every hit (white flash, `armor_deflected`), so bullets, rockets,
 ## the beam, the nova and a level laser never lower the hull `Health`. THE PARTS are seven `EnemyModule`s under `Modules` with a `ModularHull` beside them:
 ## two engines aft, two gun batteries amidships, two hangars (locked: open, and hittable, only while their doors are, t8) and the core (locked). Every part's hurtbox lies within
-## `config.module_x_extent` of the centre in x (level 1's lane maths, §2.13).
+## 100 px of the centre in x (level 1's lane maths, §2.13; pinned by test_carrier.gd).
 ##
 ## THE CORE opens when `core_exposure_count` (3) outer parts (engines, guns, hangars) are wrecks: `set_vulnerable(true)` deferred (the third kill lands in a
 ## physics flush, so the next physics frame sees an open core), its plating art opens and the brain panics on its next tick. Until then a hit on the

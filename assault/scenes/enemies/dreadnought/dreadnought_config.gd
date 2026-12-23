@@ -4,7 +4,8 @@
 ##
 ## Flat by design (test_config_instance_isolation.gd): every field is a plain number, so the shallow `ShipConfig.privatise()` copy is complete.
 ## Values are §2.16's unless marked [fortress] (the Space Fortress's, where §2.16 is silent). The phase rules themselves are `BossPhase` sub-resources on the
-## scene's `PhaseDriver` / `EngineDriver`; `critical_core_ratio` must stay equal to the scene's `critical` ratio (pinned by test_dreadnought.gd).
+## scene's `PhaseDriver` / `EngineDriver`; `critical_core_ratio` WINS over the scene's `critical`
+## ratio (`Dreadnought._ready()`, `BossPhaseDriver.own_phase()`); the scene value is the authored default, kept equal (pinned by test_dreadnought.gd).
 ## Movement (t7), weapons (t8), wake (t9), ram (t10) and bays (t11) append their own groups.
 class_name DreadnoughtConfig
 extends ShipConfig

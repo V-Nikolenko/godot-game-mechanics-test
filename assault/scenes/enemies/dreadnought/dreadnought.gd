@@ -155,6 +155,7 @@ func _ready() -> void:
 		p.destroyed.connect(_on_part_destroyed)
 	_driver.phase_entered.connect(_on_phase_entered.bind(TRACK_HULL))
 	_engine_driver.phase_entered.connect(_on_phase_entered.bind(TRACK_ENGINES))
+	_driver.own_phase(&"critical").health_ratio = cfg.critical_core_ratio
 	_driver.bind(_hull, health)
 	_engine_driver.bind(_hull, health)
 	set_process(false)

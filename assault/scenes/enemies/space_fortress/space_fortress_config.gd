@@ -4,7 +4,8 @@
 ##
 ## Flat by design (test_config_instance_isolation.gd): every field is a plain number, so the shallow `ShipConfig.privatise()` copy is complete.
 ## Values are §2.16's [judgement] unless marked. The phase rules themselves are `BossPhase` sub-resources on the scene's `PhaseDriver`; the two numbers
-## they share with this file (`shields_exposed_battery_losses`, `critical_core_ratio`) must stay equal to the scene's (pinned by test_space_fortress.gd).
+## they share with this file (`shields_exposed_battery_losses`, `critical_core_ratio`) WIN over the scene's (`SpaceFortress._ready()` writes them on its own copy
+## of the phase, `BossPhaseDriver.own_phase()`); the scene values are authored defaults, kept equal (pinned by test_space_fortress.gd).
 ## Movement (t6), batteries (t7), geometry weapons (t16) and bays (t8) append their own groups.
 class_name SpaceFortressConfig
 extends ShipConfig
