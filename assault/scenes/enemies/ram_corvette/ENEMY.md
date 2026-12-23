@@ -115,6 +115,24 @@ Signals: `armor_deflected(damage: int)`, `plate_broken(plate_name: StringName)`,
 
 ---
 
+## Difficulty (Phase 16 t5)
+
+`RamCorvetteConfig`'s maps, applied to the private copy (route Rams stay Normal). Judgement numbers, not play-tested.
+
+| Field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `wind_up_seconds` (floor 0.625) | 0.845 | 0.65 | 0.625 | 0.625 |
+| `lead_min` (s) | 0.09 | 0.15 | 0.18 | 0.18 |
+| `windup_track_rate` (rad/s) | 0.48 | 0.8 | 0.96 | 0.96 |
+| `line_up_cap` (floor 0.42) | 0.7 | 0.5 | 0.42 | 0.42 |
+| `stagger_seconds` | 0.56 | 0.4 | 0.32 | 0.28 |
+
+`lead_max` 0.6 (the charge's worst case) and `windup_track_fraction` 0.6 (the dodge window) never move. The floors keep the post-freeze
+window at 0.25 s or more and the hard brake inside the line-up (registry rules `ram_worst_case`, `ram_post_freeze`, `ram_hard_brake`,
+and `ram_assault_deferral` for Normal). Gate `test_difficulty_specialists_a.gd`.
+
+---
+
 ## Hub idle (t19)
 
 Open Space only (`budget.active == false` and not `start_engaged`); Assault starts in combat and builds no `AnchorIdle`.

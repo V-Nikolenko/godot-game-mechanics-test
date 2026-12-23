@@ -1,6 +1,6 @@
 ## EnemyRocket - the enemy rocket family's common contract (docs/plans/cmufs7elw001pnm2xr3b6fteb/3-plan.md §2.6,
 ## §2.7). One script; `kind` and the authored exports differ per scene, and **the tuning lives in those exports** (one
-## source of truth per kind, whoever fires it; a difficulty tier sets exports before `launch()`).
+## source of truth per kind, whoever fires it; the launcher tunes `DIFFICULTY_LEVERS` to its ship's difficulty before `launch()`).
 ##
 ## A sibling of `EnemyOrdnance`, not new kinds on it: a rocket has a heading, a nose-up rotation, a launch boost and an
 ## impact trigger. Never in group `enemies`, never scored.
@@ -86,6 +86,19 @@ enum Kind { DUMB, PURSUIT, CLUSTER, WARHEAD, SUBMUNITION }
 @export var prox_arm_seconds: float = 0.6
 ## From the trigger to the detonation: the rocket is stopped dead and blinking.
 @export var warning_time: float = 0.4
+
+## Phase 16 t7 (epic plan cmug256v6005tm52wh0nd6wxl §2.9): what the launching ship's difficulty tunes, applied by the launcher
+## (`EnemyDifficulty.apply_to_object()`) between `BulletPool.acquire()` (which `reset()`s the scene's numbers) and `launch()`. The
+## `turn_rate` ceiling keeps a PURSUIT rocket dodgeable (`cruise_speed / turn_rate >= 250`, 440 / 250 = 1.76). The steering window and the
+## warning time never move: the dodge rows were measured against them.
+const DIFFICULTY_LEVERS := {
+	&"turn_rate": &"guidance",
+	&"lead_max": &"lead",
+}
+const DIFFICULTY_CEILINGS := {
+	&"turn_rate": 1.76,
+	&"lead_max": 1.0,
+}
 
 ## Properties `reset()` restores. Captured once in `_ready()`.
 const _RESET_PROPS: Array[StringName] = [

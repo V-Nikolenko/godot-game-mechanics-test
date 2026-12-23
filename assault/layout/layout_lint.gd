@@ -3,14 +3,19 @@ class_name LayoutLint
 extends RefCounted
 ## The rules every Assault layout is checked by (Phase 15 t8, docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md §2.9): no pop-in or
 ## pop-out, valid cues, fire only inside the frame, strict motion only, ENEMIES_CLEARED sections that clear in time, a readability
-## warning for a path through a lit level laser, density inside the `LayoutBudget`, resolvable names, section time, and no EMP
-## threat in Assault. `check()` returns `LintIssue`s; the gate fails on an ERROR (`test_layout_lint.gd` sweeps every
+## warning for a path through a lit level laser, density inside the `LayoutBudget`, resolvable names, section time, no EMP
+## threat in Assault, and well-formed difficulty masks. `check()` returns `LintIssue`s; the gate fails on an ERROR (`test_layout_lint.gd` sweeps every
 ## `*_layout.tscn`) and the editor dock (t9) shows both severities. Static and pure: it works on a freshly instantiated,
 ## off-tree layout and modifies nothing.
 ##
 ## **It never instantiates an enemy scene** (an enemy root script is not `@tool`, so in the editor it is a placeholder): the hull is
 ## the scene's body `CollisionShape2D` read through `PackedScene.get_state()` (`hull_rect()`), the actions come from
 ## `RouteActions.describe_scene()`, and a scene's classes from its root script's `get_global_name()` and its bases'.
+##
+## **Difficulty (Phase 16 t10b).** `check()` takes an `EnemyDifficulty.Level` and lints what the compiler emits at it: a masked-off
+## spawn, cue or event does not exist there for any rule (so L11 fails a name param whose spawn is absent at that difficulty). One
+## `LayoutBudget` holds for every difficulty. L14 is the one rule about the masks themselves and reports the same at all four. The
+## gate sweeps every layout at all four; the editor dock still checks Normal.
 ##
 ## **Copies.** A spawn is linted per copy, expanded exactly as `WaveManager` spawns it: each formation slot (route translated by
 ## the slot offset x `ArenaCamera.WORLD_SCALE`, start + the slot delay) x each train member (start + k x spacing, name `_t<k>`) x
@@ -31,7 +36,7 @@ const RULE_IDS := {
 	&"no_enemy": "L0", &"no_points": "L0",
 	&"route_shape": "L1", &"no_pop_in": "L2", &"no_pop_out": "L3", &"cue_valid": "L4", &"stop_fits": "L5",
 	&"fire_in_frame": "L6", &"strict_only": "L7", &"clears_in_time": "L8", &"laser_crossing": "L9", &"density": "L10",
-	&"names": "L11", &"section_time": "L12", &"no_emp_in_assault": "L13",
+	&"names": "L11", &"section_time": "L12", &"no_emp_in_assault": "L13", &"difficulty_mask": "L14",
 }
 ## Cue params that name another spawn (§2.16's ward `target`, §2.17's twin `partner`): L11 resolves them. The value is the
 ## other copy's **full compiled name**, the key `WaveManager.live_spawn()` takes: `<section>/<wave>/<spawn>[_t<k>][_m]`.
@@ -60,13 +65,14 @@ static var _class_cache: Dictionary = {}
 
 # --- the checker ---------------------------------------------------------------------------------------------------------------
 
-## Every issue of `layout`, in section order. A layout with no `budget` is checked against `LayoutBudget.new()`.
-static func check(layout: AssaultLayout) -> Array[LintIssue]:
+## Every issue of `layout` as compiled at `difficulty` (an `EnemyDifficulty.Level`), in section order, then the L14 mask issues. A
+## layout with no `budget` is checked against `LayoutBudget.new()`, the same budget at every difficulty.
+static func check(layout: AssaultLayout, difficulty := EnemyDifficulty.Level.NORMAL) -> Array[LintIssue]:
 	var out: Array[LintIssue] = []
 	if layout == null:
 		return out
 	var budget: LayoutBudget = layout.budget if layout.budget != null else LayoutBudget.new()
-	var events := LayoutCompiler.events(layout)
+	var events := LayoutCompiler.events(layout, difficulty)
 	var all_names: Dictionary = {}  # copy name -> node path of its first spawn
 	for section in layout.sections():
 		var copies: Array = []
@@ -75,7 +81,7 @@ static func check(layout: AssaultLayout) -> Array[LintIssue]:
 			last_trigger = maxf(last_trigger, wave.trigger_time)
 			for spawn in wave.spawns():
 				var compile_issues: Array = []
-				var entry := LayoutCompiler.compile_spawn(layout, section, wave, spawn, compile_issues)
+				var entry := LayoutCompiler.compile_spawn(layout, section, wave, spawn, compile_issues, difficulty)
 				for ci: Dictionary in compile_issues:
 					out.append(LintIssue.new(LintIssue.Severity.ERROR, ci["rule"], ci["node_path"], ci["message"]))
 				if entry == null:
@@ -88,12 +94,14 @@ static func check(layout: AssaultLayout) -> Array[LintIssue]:
 					continue
 				if entry.route.curve.point_count == 0:
 					continue
-				if not _check_shape(out, budget, where, entry.route):
+				# One timeline per route for this spawn (shape, cues and the unshifted copy): it is immutable once built.
+				var timeline := _check_shape(out, budget, where, entry.route)
+				if timeline == null:
 					continue
 				for lp in spawn.launch_paths():
 					_check_shape(out, budget, layout.get_path_to(lp), entry.launch_routes.get(StringName(lp.name)))
-				var spawn_copies := _copies(wave, where, entry, classes)
-				_check_cues(out, budget, where, spawn, entry, spawn_copies)
+				var spawn_copies := _copies(wave, where, entry, classes, timeline)
+				_check_cues(out, budget, where, spawn, entry, spawn_copies, timeline)
 				for copy: Dictionary in spawn_copies:
 					_check_ends(out, budget, where, copy)
 					var name: StringName = copy["name"]
@@ -108,7 +116,8 @@ static func check(layout: AssaultLayout) -> Array[LintIssue]:
 		_check_density(out, budget, section, copies)
 		_check_name_params(out, section, copies)
 		_check_section_time(out, layout, section, last_trigger, copies)
-	_check_event_scenes(out, layout)
+	_check_event_scenes(out, layout, difficulty)
+	_check_masks(out, layout, layout)
 	return out
 
 
@@ -206,28 +215,30 @@ static func scene_paths(scene: PackedScene) -> PackedStringArray:
 
 # --- rules -----------------------------------------------------------------------------------------------------------------------
 
-## L1: >= 2 points, speed > 0, every stop on points 1 ... n-2, total <= `max_route_seconds`. False when the route cannot be
-## timed (< 2 points, no speed) or is too long: the other route rules then skip it, so no swept rule runs on a ~1e7 s route.
-static func _check_shape(out: Array[LintIssue], budget: LayoutBudget, where: NodePath, route: EnemyRoute) -> bool:
+## L1: >= 2 points, speed > 0, every stop on points 1 ... n-2, total <= `max_route_seconds`. Returns the route's timeline; null
+## when the route cannot be timed (< 2 points, no speed) or is too long: the other route rules then skip it, so no swept rule runs
+## on a ~1e7 s route.
+static func _check_shape(out: Array[LintIssue], budget: LayoutBudget, where: NodePath, route: EnemyRoute) -> RouteTimeline:
 	if route == null:
-		return false
+		return null
 	var n := route.curve.point_count if route.curve != null else 0
 	if n < 2:
 		out.append(_err(&"route_shape", where, "a route needs at least 2 points (has %d)" % n))
-		return false
+		return null
 	if route.speed <= 0.0:
 		out.append(_err(&"route_shape", where, "route speed %.1f px/s is not > 0" % route.speed))
-		return false
+		return null
 	for i in route.stops.size():
 		var st := route.stops[i]
 		if st != null and (st.point < 1 or st.point > n - 2):
 			out.append(_err(&"route_shape", where, "stop %d is on point %d; stops go on points 1 ... %d" % [i, st.point, n - 2]))
-	var total := RouteTimeline.new(LayoutCompiler.drawable_route(route)).total_time()
+	var timeline := RouteTimeline.new(LayoutCompiler.drawable_route(route))
+	var total := timeline.total_time()
 	if total > budget.max_route_seconds + EPS:
 		# Not expanded either: a near-zero speed or a huge hold lasts up to ~1e7 s, which a swept rule would never finish.
 		out.append(_err(&"route_shape", where, "route lasts %.2f s, over the %.1f s limit" % [total, budget.max_route_seconds]))
-		return false
-	return true
+		return null
+	return timeline
 
 
 ## L2 and L3 for one copy.
@@ -254,12 +265,11 @@ static func _check_ends(out: Array[LintIssue], budget: LayoutBudget, where: Node
 
 ## L4, L5 and L6 for one spawn's cues (L6 per copy).
 static func _check_cues(out: Array[LintIssue], budget: LayoutBudget, where: NodePath, spawn: LayoutSpawn,
-		entry: SpawnEntryResource, copies: Array) -> void:
+		entry: SpawnEntryResource, copies: Array, timeline: RouteTimeline) -> void:
 	var cues := entry.route.cues
 	if cues.is_empty():
 		return
 	var described := RouteActions.describe_scene(entry.ship_scene)
-	var timeline := RouteTimeline.new(LayoutCompiler.drawable_route(entry.route))
 	var total := timeline.total_time()
 	var launch_names: Dictionary = {}
 	for lp in spawn.launch_paths():
@@ -525,14 +535,27 @@ static func _check_emp(out: Array[LintIssue], where: NodePath, entry: SpawnEntry
 			out.append(_err(&"no_emp_in_assault", where, "a 'lay' cue lays EMP mines"))
 
 
-static func _check_event_scenes(out: Array[LintIssue], layout: AssaultLayout) -> void:
+static func _check_event_scenes(out: Array[LintIssue], layout: AssaultLayout, difficulty: int) -> void:
 	for section in layout.sections():
 		for ev in _events_under(section):
-			if ev.kind != LayoutEvent.LayoutEventKind.LASER_WALL:
+			if ev.kind != LayoutEvent.LayoutEventKind.LASER_WALL or not LayoutCompiler.in_mask(ev.difficulty_mask, difficulty):
 				continue
 			var why := emp_threat(ev.wall_scene(), {})
 			if why != "":
 				out.append(_err(&"no_emp_in_assault", layout.get_path_to(ev), why))
+
+
+## L14 for every node under `node` that carries a `difficulty_mask` (cue markers under a `RouteLaunchPath` included): it names at
+## least one of the four difficulties and no bit above them.
+static func _check_masks(out: Array[LintIssue], layout: AssaultLayout, node: Node) -> void:
+	for c in node.get_children():
+		if c is LayoutSpawn or c is RouteCueMarker or c is LayoutEvent:
+			var mask: int = c.get(&"difficulty_mask")
+			if mask & EnemyDifficulty.MASK_ALL == 0 or mask & ~EnemyDifficulty.MASK_ALL != 0:
+				out.append(_err(&"difficulty_mask", layout.get_path_to(c),
+						"difficulty_mask %d must name at least one difficulty and no bit above Very Hard (1 ... %d)"
+						% [mask, EnemyDifficulty.MASK_ALL]))
+		_check_masks(out, layout, c)
 
 
 ## Why `scene` (with `props` set on it) is an EMP threat, or "".
@@ -605,7 +628,9 @@ static func wall_rays(scene: PackedScene) -> Array:
 
 ## Every copy `WaveManager` spawns of one ROUTE entry: { name, where, route, timeline, start, total, overrun, tail, hull, classes,
 ## anchor, main, slot_twin }. `slot_twin` marks a formation slot after the first (they share the compiled name at runtime).
-static func _copies(wave: LayoutWave, where: NodePath, entry: SpawnEntryResource, classes: Array[StringName]) -> Array:
+## `entry_timeline` (optional) is the timeline of `entry.route`, reused by every copy that flies that very route.
+static func _copies(wave: LayoutWave, where: NodePath, entry: SpawnEntryResource, classes: Array[StringName],
+		entry_timeline: RouteTimeline = null) -> Array:
 	var base := wave.trigger_time + entry.spawn_delay
 	var hull := hull_rect(entry.ship_scene)
 	var actions_script := RouteActions.script_for_scene(entry.ship_scene)
@@ -622,8 +647,10 @@ static func _copies(wave: LayoutWave, where: NodePath, entry: SpawnEntryResource
 				enders.append([cue, float(info.get("duration", 0.0))])
 	var out: Array = []
 	for c: Dictionary in LayoutCompiler.copies(entry, base):
-		out.append(_copy(String(c["name"]), where, c["route"], float(c["start"]), hull, classes, entry.anchor, tail, enders,
-				bool(c["main"]), bool(c["slot_twin"])))
+		var route: EnemyRoute = c["route"]
+		var timeline := entry_timeline if entry_timeline != null and route == entry.route else null
+		out.append(_copy(String(c["name"]), where, route, float(c["start"]), hull, classes, entry.anchor, tail, enders,
+				bool(c["main"]), bool(c["slot_twin"]), timeline))
 	return out
 
 
@@ -631,8 +658,10 @@ static func _copies(wave: LayoutWave, where: NodePath, entry: SpawnEntryResource
 ## cue may finish the route early (the action can also be refused, so both count), that cue's time (or its time + the action's
 ## duration) + the overrun from there.
 static func _copy(name: String, where: NodePath, route: EnemyRoute, start: float, hull: Rect2, classes: Array[StringName],
-		anchor: AssaultFrame.RouteSpawnAnchor, tail: float, enders: Array, main: bool, slot_twin: bool) -> Dictionary:
-	var timeline := RouteTimeline.new(LayoutCompiler.drawable_route(route))
+		anchor: AssaultFrame.RouteSpawnAnchor, tail: float, enders: Array, main: bool, slot_twin: bool,
+		timeline: RouteTimeline = null) -> Dictionary:
+	if timeline == null:
+		timeline = RouteTimeline.new(LayoutCompiler.drawable_route(route))
 	var total := timeline.total_time()
 	var overrun := exit_overrun(timeline, hull, anchor)
 	var life := total + overrun

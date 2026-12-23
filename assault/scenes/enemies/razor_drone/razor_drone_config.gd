@@ -7,6 +7,21 @@
 class_name RazorDroneConfig
 extends ShipConfig
 
+## Difficulty (Phase 16 t4, plan §2.6; mechanism: `FighterConfig.DIFFICULTY_LEVERS`). `fake_chance` / `reverse_chance` are absolute
+## per-level values (more feints and reversals on Very Hard, fewer on Easy); the wind-up is the yellow telegraph (longer is safer).
+## Nothing here was play-tested.
+const DIFFICULTY_LEVERS := {
+	&"windup_seconds": &"telegraph",
+	&"dash_prediction_time": &"lead",
+	&"pulse_accuracy": &"accuracy",
+	&"notice_time": &"decision",
+}
+## [easy, normal, hard, very_hard]; the Normal entry is the shipped default.
+const DIFFICULTY_VALUES := {
+	&"fake_chance": [0.15, 0.35, 0.45, 0.6],
+	&"reverse_chance": [0.2, 0.35, 0.45, 0.5],
+}
+
 @export_group("Movement")
 ## Preferred distance from the player while orbiting (px).
 @export var orbit_radius         : float = 130.0
@@ -60,6 +75,9 @@ extends ShipConfig
 ## The single pulse shot fired after a missed dash.
 @export var pulse_damage         : int = 10
 @export var pulse_speed          : float = 250.0
+## The pulse's aim accuracy (`TargetInfo.aim_direction`: 0 = at the player, 1 = lead the intercept). Promoted from the hard-coded
+## `pattern.accuracy = 0.0` in `razor_drone.gd` (Phase 16 t4); 0.0 stays the Normal value.
+@export var pulse_accuracy       : float = 0.0
 
 @export_group("Assault")
 ## Assault only: seconds in the fight before DISENGAGE.

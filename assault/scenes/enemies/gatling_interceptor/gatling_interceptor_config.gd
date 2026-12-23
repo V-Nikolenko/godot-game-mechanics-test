@@ -10,6 +10,28 @@
 class_name GatlingInterceptorConfig
 extends ShipConfig
 
+## Difficulty (Phase 16 t4, plan §2.6; see `FighterConfig.DIFFICULTY_LEVERS` for the mechanism). Untagged on purpose: `stream_interval`
+## and the round counts (density and the pool sizing), `reposition_cap`. `spin_up_seconds` keeps the 0.25 s telegraph
+## floor, so Hard / Very Hard leave it at the shipped 0.25. The Assault deferral bound `gatling_assault_deferral` (spin_up_seconds +
+## sync_wait_max + stream_rounds_max x stream_interval <= 2.08) holds at Normal, Hard and Very Hard; an Easy window is longer (2.53 s), which is
+## registered NORMAL-only because an Assault Gatling in a level is a route ship (always Normal). Nothing here was play-tested.
+const DIFFICULTY_LEVERS := {
+	&"spin_up_seconds": &"telegraph",
+	&"cooldown_seconds": &"cooldown",
+	&"reposition_min": &"cooldown",
+	&"reposition_max": &"cooldown",
+	&"accuracy": &"accuracy",
+	&"stream_spread": &"spread",
+	&"convergence_aim_error_deg": &"spread",
+	&"sync_wait_max": &"coordination",
+	&"swing_in_max": &"coordination",
+	&"notice_time": &"decision",
+	&"aim_lead_min": &"lead",
+	&"aim_lead_max": &"lead",
+	&"convergence_lead_min": &"lead",
+	&"convergence_lead_max": &"lead",
+}
+
 @export_group("Movement")
 @export var max_speed: float = 260.0
 @export var acceleration: float = 600.0
@@ -57,6 +79,15 @@ extends ShipConfig
 @export var stream_spread: float = 0.05
 ## 0 = direct aim at the player, 1 = lead the intercept (`TargetInfo.aim_direction`).
 @export var accuracy: float = 0.8
+
+@export_group("Prediction")
+## Phase 16 t4: promoted from the `GatlingInterceptorBrain` consts `LEAD_MIN` / `LEAD_MAX` and `CONVERGENCE_LEAD_MIN` / `CONVERGENCE_LEAD_MAX`
+## (which stay, as the Normal defaults these literals equal). A solo window leads the player by clamp(distance / max_speed, aim_lead_min,
+## aim_lead_max) seconds; a convergence pair's shared point by clamp(distance / round_speed, convergence_lead_min, convergence_lead_max).
+@export var aim_lead_min: float = 0.3
+@export var aim_lead_max: float = 0.8
+@export var convergence_lead_min: float = 0.4
+@export var convergence_lead_max: float = 0.8
 
 @export_group("Convergence")
 ## A FLANK's flank point sits this many degrees of bearing from the LEAD's, toward the player's

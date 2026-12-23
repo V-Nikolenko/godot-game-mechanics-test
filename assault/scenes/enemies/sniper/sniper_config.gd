@@ -9,6 +9,25 @@
 class_name SniperConfig
 extends ShipConfig
 
+## Phase 16 t5 (epic plan cmug256v6005tm52wh0nd6wxl §2.7): what a difficulty tunes. `lock_seconds` is never tagged (the dodge
+## window) and `relocate_cap` is not (a travel timeout); the Very Hard branches are the absolute values (Easy, Normal, Hard, Very Hard).
+const DIFFICULTY_LEVERS := {
+	&"aim_seconds": &"telegraph",
+	&"break_min": &"decision",
+	&"break_cap": &"decision",
+	&"settle_cap": &"decision",
+	&"aim_track_rate": &"lead",
+}
+const DIFFICULTY_VALUES := {
+	&"decoy_telegraph": [false, false, false, true],
+	&"min_bearing_change": [45.0, 45.0, 50.0, 60.0],
+	&"random_candidates": [3, 3, 4, 5],
+	&"seed_jitter": [15.0, 15.0, 20.0, 25.0],
+}
+const DIFFICULTY_FLOORS := {
+	&"aim_seconds": 1.0,
+}
+
 @export_group("Movement")
 ## The mover's cap and limits (px/s, px/s², px/s², rad/s).
 @export var max_speed: float = 320.0
@@ -43,6 +62,9 @@ extends ShipConfig
 @export var relocate_cap: float = 4.0
 ## BREAK_CONTACT never ends sooner than this, so a shot is always followed by a real break (s).
 @export var break_min: float = 1.0
+## SETTLE gives up after this long and breaks contact, so the loop cannot stall (s). Phase 16 t5: promoted from
+## `SniperBrain.SETTLE_CAP` (which stays, as the Normal default this literal equals).
+@export var settle_cap: float = 1.5
 ## The player's velocity is smoothed with this time constant before it orients the player frame (s).
 @export var velocity_smoothing: float = 0.3
 ## Below this smoothed speed the player frame is the player's facing, not its velocity (px/s).
@@ -94,7 +116,7 @@ extends ShipConfig
 @export var engage_seconds: float = 9.0
 
 @export_group("Decoy")
-## The difficulty flag (IDEAS §5.6): a fake orange aim line before the real one. Off in the shipped game.
+## The difficulty flag (IDEAS §5.6): a fake orange aim line before the real one. On only at Very Hard (`DIFFICULTY_VALUES`).
 @export var decoy_telegraph: bool = false
 @export var decoy_seconds: float = 0.6
 ## The decoy line's bearing offset from the player, uniform in this range, either side (deg).

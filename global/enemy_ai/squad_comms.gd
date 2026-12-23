@@ -9,7 +9,7 @@
 ## it was posted, never on the same tick, and the result never depends on the order the members tick in. A sender never reads its
 ## own message (`unread()` skips `reader_id == sender_id`).
 ##
-## **Claims** are two side slots (-1 and +1) on a message posted with `claims` 2. `claim()` only queues a request;
+## **Claims** are two side slots (-1 and +1) on a message posted with `claims` 2 (`claim_slots` of them may be granted). `claim()` only queues a request;
 ## `flush()` resolves the queue before it drops expired messages: every *required* request first, then every *preferred* one, each
 ## in request order. A required request takes slot `side` if it is free and is otherwise refused without taking a slot; a preferred
 ## one takes `side`, else the other free slot, else is refused. Two grants therefore never share a side, whatever the request
@@ -29,7 +29,7 @@ const DEFAULT_TTL := {
 	Type.TARGET_MARKED: 3.0, Type.BEGIN_ATTACK: 1.5, Type.PLAYER_BOOSTING: 1.5, Type.ALLY_DAMAGED: 1.0,
 	Type.ALLY_DESTROYED: 3.0, Type.RETREAT: 3.0, Type.REPOSITION: 3.0, Type.FORMATION_BROKEN: 5.0,
 }
-## Per receiver and type, in channel seconds (`EnemyBrain.react_ready()`).
+## Per receiver and type, in channel seconds (`EnemyBrain.react_ready()`). The Normal value of `react_cooldown`.
 const REACT_COOLDOWN := 3.0
 ## The player's cruise speed when none is known (px/s).
 const DEFAULT_CRUISE := 420.0
@@ -72,6 +72,12 @@ class Message extends RefCounted:
 var last_seq: int = 0
 ## Channel time, seconds; advanced only by `flush()`.
 var time: float = 0.0
+
+## The two values difficulty sets (Phase 16; `Encounter._init()`, off Normal only). Configuration, not state: `clear()` keeps them.
+## Seconds a receiver waits before reacting to the same message type again.
+var react_cooldown: float = REACT_COOLDOWN
+## Side slots a claimable message grants, at most 2 (1 = one flank only).
+var claim_slots: int = 2
 
 ## State written only by `Encounter` (t3 onwards); read by brains.
 var player_boosting: bool = false
@@ -215,6 +221,8 @@ func _resolve_claims() -> void:
 			var reader: int = req[1]
 			msg.pending.erase(reader)
 			if not msg.live:
+				continue
+			if msg.slots.size() >= claim_slots:
 				continue
 			var side: int = req[2]
 			if not msg.slots.has(side):

@@ -7,8 +7,8 @@ extends Node2D
 ## never fall through to _confirm() and re-open this panel) and ui_cancel returns to the option
 ## list rather than closing the whole pause menu.
 ##
-## Two rows: which steering scheme the open-space ship flies with, and how much automatic
-## camera motion (lead + speed-zoom) it applies. Both rows are shown in every mode because
+## Three rows: which steering scheme the open-space ship flies with, how much automatic
+## camera motion (lead + speed-zoom) it applies, and the enemy difficulty. All rows are shown in every mode because
 ## they are stored preferences, not mode-local toggles — a player in a mission who wants to
 ## change their controls should not have to fly back to the hub first.
 ##
@@ -33,6 +33,14 @@ const _CAMERA_MOTION_LABELS: Dictionary = {
 	&"off": "Off",
 }
 
+## difficulty StringName -> the wording the player reads.
+const _DIFFICULTY_LABELS: Dictionary = {
+	&"easy": "Easy",
+	&"normal": "Normal",
+	&"hard": "Hard",
+	&"very_hard": "Very Hard",
+}
+
 ## Kept as its own accessor (rather than folded into _value_lbls only) because existing tests
 ## address the steering row's label directly, the same way the panel's own callers do.
 @onready var _value_lbl: Label = $Rows/Row0/ValueLabel
@@ -45,8 +53,8 @@ var _cursor_row: int = 0
 
 
 func _ready() -> void:
-	_rows = [$Rows/Row0, $Rows/Row1]
-	_value_lbls = [_value_lbl, $Rows/Row1/ValueLabel as Label]
+	_rows = [$Rows/Row0, $Rows/Row1, $Rows/Row2]
+	_value_lbls = [_value_lbl, $Rows/Row1/ValueLabel as Label, $Rows/Row2/ValueLabel as Label]
 	visible = false
 
 
@@ -76,6 +84,8 @@ func cycle(delta: int) -> void:
 			_cycle_open_space_scheme(delta)
 		1:
 			_cycle_camera_motion(delta)
+		2:
+			_cycle_difficulty(delta)
 	_refresh()
 
 
@@ -99,6 +109,16 @@ func _cycle_camera_motion(delta: int) -> void:
 	SettingsState.set_camera_motion(values[wrapi(i + delta, 0, values.size())])
 
 
+func _cycle_difficulty(delta: int) -> void:
+	var values: Array[StringName] = SettingsState.DIFFICULTY_VALUES
+	if values.is_empty():
+		return
+	var i: int = values.find(SettingsState.get_difficulty())
+	if i < 0:
+		i = 0
+	SettingsState.set_difficulty(values[wrapi(i + delta, 0, values.size())])
+
+
 ## Rebuilt from SettingsState on every open() and every cycle(), never cached: the panel is
 ## instantiated with the pause-menu scene and the value can change behind its back long before
 ## anyone opens it.
@@ -107,5 +127,7 @@ func _refresh() -> void:
 	_value_lbls[0].text = _SCHEME_LABELS.get(scheme, String(scheme))
 	var motion: StringName = SettingsState.get_camera_motion()
 	_value_lbls[1].text = _CAMERA_MOTION_LABELS.get(motion, String(motion))
+	var difficulty: StringName = SettingsState.get_difficulty()
+	_value_lbls[2].text = _DIFFICULTY_LABELS.get(difficulty, String(difficulty))
 	for i: int in _rows.size():
 		_rows[i].modulate = _CURSOR_COLOR if i == _cursor_row else _NORMAL_COLOR

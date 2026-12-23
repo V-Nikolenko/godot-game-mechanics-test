@@ -20,6 +20,11 @@
 class_name RocketBatteryMount
 extends TurretMount
 
+## Phase 16 t7: beside `TurretMount`'s maps (a subclass constant needs its own name).
+const DIFFICULTY_LEVERS_ROCKET_BATTERY := {
+	&"charge_seconds": &"telegraph",
+}
+
 const DUMB_POOL := &"DumbPool"
 const PURSUIT_POOL := &"PursuitPool"
 const GLOW_COLOR := Color(1.0, 0.45, 0.2, 0.85)
@@ -130,8 +135,17 @@ func _launch_one(offset: float = 0.0) -> void:
 	if rocket == null:
 		rockets_refused += 1
 		return
+	EnemyDifficulty.apply_to_object(rocket, _rocket_level())
 	rocket.launch(Vector2.RIGHT.rotated(global_rotation + offset), _aim_point, _host)
 	round_fired.emit(rocket)
+
+
+## The difficulty the rockets are tuned to: the host's, held down by a host that answers `rocket_difficulty_cap()` (Phase 16 t8).
+func _rocket_level() -> int:
+	var level := EnemyDifficulty.host_level(_host)
+	if _host != null and is_instance_valid(_host) and _host.has_method(&"rocket_difficulty_cap"):
+		level = mini(level, int(_host.call(&"rocket_difficulty_cap")))
+	return level
 
 
 ## The muzzle lamp glows through TELEGRAPH (a code-drawn light; the head is the `Head` sprite).

@@ -113,6 +113,8 @@ const SWARM_BOOST_LEAD := 0.6
 @export var burst_seconds: float = 0.45
 @export var lead_time_min: float = 0.4
 @export var lead_time_max: float = 0.8
+## The boost lead the root writes from `SwarmDroneConfig.boost_lead`; `SWARM_BOOST_LEAD` is its Normal default (Phase 16 t4).
+@export var boost_lead: float = SWARM_BOOST_LEAD
 @export var overshoot_seconds: float = 0.8
 @export var overshoot_turn_rate: float = 2.4
 @export var second_passes: int = 1
@@ -339,7 +341,7 @@ func _tick_approach(delta: float, target: TargetInfo) -> void:
 		return
 	approach_aim = target.position
 	if _boost_window_open():
-		approach_aim = target.predicted_position(SWARM_BOOST_LEAD)
+		approach_aim = target.predicted_position(boost_lead)
 		if not _boost_noted:
 			_boost_noted = true
 			comms.note_reaction(SquadComms.Type.PLAYER_BOOSTING, get_instance_id())

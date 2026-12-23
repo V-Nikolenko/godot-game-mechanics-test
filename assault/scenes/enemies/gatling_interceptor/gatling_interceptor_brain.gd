@@ -58,6 +58,7 @@ enum Phase { APPROACH, SWING_IN, SPIN_UP, STREAM, COOLDOWN, REPOSITION, DISENGAG
 signal phase_changed(new_phase: int)
 
 ## The player-lead window P̂ uses (s).
+## Phase 16 t4: the Normal defaults of `GatlingInterceptorConfig.aim_lead_min` / `aim_lead_max` / `convergence_lead_min` / `convergence_lead_max`, which the brain reads.
 const LEAD_MIN := 0.3
 const LEAD_MAX := 0.8
 ## DISENGAGE seeks a point this far beyond the chosen edge (px).
@@ -576,7 +577,7 @@ func _lead_brain(squad: SquadController) -> GatlingInterceptorBrain:
 ## The shared aim point: the player predicted `d / round_speed` seconds ahead, `d` this shooter's range.
 func _convergence_point(target: TargetInfo) -> Vector2:
 	var d := actor.global_position.distance_to(target.position)
-	return target.predicted_position(Steering.clamped_lead_time(d, config.round_speed, CONVERGENCE_LEAD_MIN, CONVERGENCE_LEAD_MAX))
+	return target.predicted_position(Steering.clamped_lead_time(d, config.round_speed, config.convergence_lead_min, config.convergence_lead_max))
 
 
 ## A FLANK's flank point: the LEAD's (same `side`) rotated `convergence_bearing_offset_deg` toward the
@@ -682,7 +683,7 @@ func _flip_side(target: TargetInfo) -> void:
 
 ## P̂: the player's position `lead` seconds ahead.
 func _anchor(target: TargetInfo) -> Vector2:
-	var lead := Steering.clamped_lead_time(actor.global_position.distance_to(target.position), config.max_speed, LEAD_MIN, LEAD_MAX)
+	var lead := Steering.clamped_lead_time(actor.global_position.distance_to(target.position), config.max_speed, config.aim_lead_min, config.aim_lead_max)
 	return target.predicted_position(lead)
 
 

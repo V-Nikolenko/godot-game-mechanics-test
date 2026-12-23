@@ -1063,6 +1063,25 @@ the race hazards and Level 1's laser columns cannot be silently narrowed, and pi
 "collide with nothing". Plus the shared ring pattern (`integration/test_radial_attack_pattern.gd`) — ring vs fan spacing, aiming,
 `spawn_radius`, that it ignores `ship.rotation`, and that `bullet_count <= 0` fires nothing.
 
+### Difficulty in tests (Phase 16)
+
+- **The suite runs at Normal.** `res://.gutconfig.json`'s pre-run hook calls `EnemyDifficulty.set_override(NORMAL)`. A row that
+  wants another level uses `enemy.difficulty_override = level` before `add_child()` (one entity) or `EnemyDifficulty.set_override()`
+  (a whole family, spawned children included), and restores `set_override(EnemyDifficulty.Level.NORMAL)` in `after_each`. Never pick a
+  level by writing `SettingsState` (its setter writes `user://settings.cfg`; `helpers/fake_difficulty_store.gd` stands in for it).
+- **A level is applied once, at the first `_enter_tree()`**, onto the private config. A write before `add_child()` survives (the
+  field no longer equals the shipped value), **but on one of the four variant scenes** (Hacker Disruptor, Heavy Emplacement, Sector /
+  Pulsed Jammer, whose `.tscn` reassigns `config`) make the private copy with `enemy.privatise_config()`, never
+  `ShipConfig.privatise(enemy)`: a copy the seam did not make turns the written values into the shipped ones, and a non-Normal level
+  scales them (`test_difficulty_seam.gd::test_privatise_config_keeps_writes_on_a_variant_scene` pins both).
+- **Read the value the entity actually uses** (the config field after the spawn, a built pool's child count, a brain var), not the
+  map. A route ship (a `RouteFollower` child) is always Normal.
+- **A fairness inequality over a tagged field** goes into `helpers/difficulty_inequalities.gd` as a static check, never a lambda.
+- **`integration/test_difficulty_roster.gd` fails a new enemy that has not answered the difficulty question:** its config needs a
+  difficulty map (or an `EXEMPT` reason), a scene `BulletPool` beside a tuned cooldown / decision field needs a row in
+  `helpers/difficulty_pool_rules.gd` (or a `POOL_EXEMPT` reason), a mine-laying family goes on `MINE_DROPPERS`, and every registry
+  rule must hold at every level in its mask.
+
 ### Traps the boss tests had to work around
 
 - **`entity.config` is private per instance; the object `load()`/`preload()` returns is not.** `ResourceLoader` caches by path, so

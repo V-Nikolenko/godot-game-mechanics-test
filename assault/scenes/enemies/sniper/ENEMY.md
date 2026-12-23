@@ -4,7 +4,7 @@
 **Fantasy / threat:** A patient sniper. The shot is broadcast by a red line that turns bright when it locks; reading that tell and stepping aside is the whole fight.
 
 > **Build state (Phase 4, complete).** The scene, config, rail round and trail, aim line, rail fallback, Assault exit, the AI
-> relocation cycle (firing-point choice, line-of-sight refusal), the decoy (t14, behind `decoy_telegraph`, off by default),
+> relocation cycle (firing-point choice, line-of-sight refusal), the decoy (t14, behind `decoy_telegraph`, on only at Very Hard),
 > the art (t15: a narrow 48x64 top-down hull `sniper.png` and an 8x42 `sniper_barrel.png` whose length the brain scales),
 > the hub idle (t19), the hub patrol (t20) and level 1 off rails in every section (t21, t22) are built.
 > Plans: `docs/plans/cmufs7ele0015nm2xvag3vrwc/3-plan.md` §2.5, §2.8; `docs/plans/cmuyk2qq0008loa2xqwco8raj/3-plan.md` (the cycle).
@@ -46,14 +46,14 @@ ENTER ──arrived──► SETTLE ──still, LOS clear──► AIM ──1.
                      ▲                        ▼                                         ▼       ▼
                   RELOCATE ◄──point chosen── BREAK_CONTACT ◄────────────────────────────┴───────┘
 Assault budget expiry: DISENGAGE at once, except in AIM / LOCK, where it waits for the shot or the refusal.
-With `SniperConfig.decoy_telegraph` (default false) SETTLE -> DECOY -> AIM: a 0.6 s dim orange line 25-35 deg off the player, CHARGING, never COMMIT, no round. A budget expiry in DECOY disengages at once.
+With `SniperConfig.decoy_telegraph` (default false, true at Very Hard) SETTLE -> DECOY -> AIM: a 0.6 s dim orange line 25-35 deg off the player, CHARGING, never COMMIT, no round. A budget expiry in DECOY disengages at once.
 ```
 
 ### ENTER
 Seeks the first firing point from `choose_firing_point()` — with no last bearing the score is pure travel, so it is the **nearest legal candidate** (fallback: the t12 `nearest_firing_point()` ring point) — at `relocate_speed`, with an arrival latch (`arrive_radius` 12 px, released at twice that). No fly-in timer: its length is `distance / relocate_speed`.
 
 ### SETTLE
-Zero velocity, faces the player. Once under `settle_epsilon` 2 px/s it re-checks line of sight from the muzzle: clear → AIM, blocked → BREAK_CONTACT (a refusal). `SETTLE_CAP` 1.5 s → BREAK_CONTACT.
+Zero velocity, faces the player. Once under `settle_epsilon` 2 px/s it re-checks line of sight from the muzzle: clear → AIM, blocked → BREAK_CONTACT (a refusal). `settle_cap` 1.5 s (Normal; the `SETTLE_CAP` default) → BREAK_CONTACT.
 
 ### AIM / LOCK — the player's window
 Stationary. AIM (1.3 s, light CHARGING, dim line) tracks the **full intercept** of the player for a 2200 px/s round, turning at most `aim_track_rate` 2 rad/s; the barrel unfolds over `barrel_unfold_seconds` 0.4. LOCK (0.5 s, light COMMIT, bright line) freezes the point. On the tick it would fire it re-checks line of sight to the player **and** along the locked line; either blocked → no round (a refusal) → BREAK_CONTACT.
@@ -96,6 +96,25 @@ With `Hazards.count() > 0` the choice also: rejects a candidate inside a non-blo
 | `barrel_unfold_seconds` / `barrel_fold_seconds` | 0.4 / 0.3 | Barrel animation (s) |
 | `cover_search_radius` / `cover_gap` / `cover_radius` | 700 / 50 / 140 | Cover: wreck search reach, gap behind the wreck, "near cover" radius (px) |
 | `w_cover` / `cover_hysteresis` | 1.0 / 0.15 | Score bonus near a blocker; re-pick margin that keeps a cover point |
+
+---
+
+## Difficulty (Phase 16 t5)
+
+`SniperConfig`'s maps, applied to the private copy (route snipers stay Normal). Judgement numbers, not play-tested.
+
+| Field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `aim_seconds` (floor 1.0) | 1.69 | 1.3 | 1.105 | 1.04 |
+| `break_min` / `break_cap` (s) | 1.4 / 2.8 | 1.0 / 2.0 | 0.8 / 1.6 | 0.7 / 1.4 |
+| `settle_cap` (s) | 2.1 | 1.5 | 1.2 | 1.05 |
+| `aim_track_rate` (rad/s) | 1.2 | 2.0 | 2.4 | 2.4 |
+| `min_bearing_change` (deg) | 45 | 45 | 50 | 60 |
+| `random_candidates` / `seed_jitter` (deg) | 3 / 15 | 3 / 15 | 4 / 20 | 5 / 25 |
+| `decoy_telegraph` | off | off | off | **on** |
+
+`lock_seconds` 0.5 (the dodge window) and `relocate_cap` (a travel timeout) are the same at every level; so are HP and damage. The
+rail pool (2) covers a round's life at every level (registry rule `sniper_rail_pool`). Gate `test_difficulty_specialists_a.gd`.
 
 ---
 

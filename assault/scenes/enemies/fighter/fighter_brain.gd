@@ -84,6 +84,7 @@ signal phase_changed(new_phase: int)
 signal weapon_mode_changed(mode: int)
 
 ## The player-lead window P̂ uses (s).
+## Phase 16 t4: the Normal defaults of `FighterConfig.aim_lead_min` / `aim_lead_max`, which the brain reads; `LEAD_MAX` also seeds `_lead`.
 const LEAD_MIN := 0.3
 const LEAD_MAX := 0.8
 ## DISENGAGE seeks a point this far beyond the chosen edge (px).
@@ -188,6 +189,7 @@ const MAX_IDLE_PHASE_OFFSET := 0.35
 # ── Squad reactions (Phase 14 t4; docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md §2.4) ──────────────
 ## The lead a reaction flies a pass with (s), applied WITHOUT the distance clamp: every comms-off latch already sits at `LEAD_MAX`
 ## (a fighter at its station is past the 240 px where the clamp reaches it), so a reaction lead equal to `LEAD_MAX` would be a no-op.
+## Phase 16 t4: the Normal default of `FighterConfig.reaction_lead`, which the brain reads.
 const REACTION_LEAD := 1.2
 ## The safety bound (s): an unspent reaction is dropped this long after its last landed write. Empirical: the §42 calibration
 ## (DECISIONS.md, Phase 14 t4) measured the boost -> next counting latch interval; this is `max(24.0, ceil(measured max + 2 s))`.
@@ -665,7 +667,7 @@ func _derive_pass(target: TargetInfo) -> void:
 		_lead = _reaction_lead
 		_pass_from_reaction = true
 	else:
-		_lead = Steering.clamped_lead_time(pos.distance_to(target.position), config.max_speed, LEAD_MIN, LEAD_MAX)
+		_lead = Steering.clamped_lead_time(pos.distance_to(target.position), config.max_speed, config.aim_lead_min, config.aim_lead_max)
 	var anchor := target.predicted_position(_lead)
 	var h := heading_ref(target)
 	var right := h.rotated(PI / 2.0)
@@ -851,7 +853,7 @@ func _write_slot(type: int, prec: int, kind: int, side: float, lead: bool, sigma
 		_prec_kind = prec
 		landed = true
 	if lead and (_reaction_lead < 0.0 or prec > _prec_lead):
-		_reaction_lead = REACTION_LEAD
+		_reaction_lead = config.reaction_lead
 		_prec_lead = prec
 		landed = true
 	if sigma != 0.0 and (_reaction_sigma == 0.0 or prec > _prec_sigma):
@@ -1108,7 +1110,7 @@ func _tick_approach(delta: float, target: TargetInfo) -> void:
 ## perpendicular to the NEW run direction, on the side the fighter is already drifting to.
 func _begin_breach_pass(target: TargetInfo) -> void:
 	var pos := actor.global_position
-	_lead = Steering.clamped_lead_time(pos.distance_to(target.position), config.max_speed, LEAD_MIN, LEAD_MAX)
+	_lead = Steering.clamped_lead_time(pos.distance_to(target.position), config.max_speed, config.aim_lead_min, config.aim_lead_max)
 	var anchor := target.predicted_position(_lead)
 	var b := (pos - anchor).normalized()
 	if b == Vector2.ZERO:

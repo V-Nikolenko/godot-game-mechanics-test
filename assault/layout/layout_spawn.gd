@@ -58,6 +58,13 @@ static var _ghost_cache: Dictionary = {}
 		_changed()
 ## Properties set on the spawned ship (`entity.set(key, value)`).
 @export var initial_props: Dictionary = {}
+## The difficulties this spawn exists at (Phase 16 t10a; bit = `1 << EnemyDifficulty.Level`, default all four): the compiler drops it
+## from a level compiled at a difficulty whose bit is off. A spawn that is not at Normal goes **after** the wave's other spawns, so their seeds do not move.
+@export_flags("Easy", "Normal", "Hard", "Very Hard") var difficulty_mask: int = EnemyDifficulty.MASK_ALL:
+	set(value):
+		difficulty_mask = value
+		if Engine.is_editor_hint() and is_inside_tree():
+			propagate_call(&"queue_redraw")  # the launch paths dim with the spawn
 
 
 ## The `RouteLaunchPath` children, in order.
@@ -130,7 +137,8 @@ func _draw_overlay() -> void:
 	var in_section := layout == null or _section_index() == layout.preview_section
 	var lit := (layout != null and layout.show_all_paths) or (in_section
 			and window.x - PREVIEW_SLACK <= preview and preview <= window.y + PREVIEW_SLACK)
-	var alpha := 1.0 if lit else FAINT
+	var masked := AssaultLayout.preview_alpha(self, difficulty_mask)
+	var alpha := (1.0 if lit else FAINT) * masked
 	var route := LayoutCompiler.route_from_path(self)
 	for copy: Dictionary in _copies(route):
 		if copy["main"]:
@@ -140,7 +148,7 @@ func _draw_overlay() -> void:
 	draw_string(ThemeDB.fallback_font, curve.get_point_position(0) + Vector2(10.0, -10.0),
 			"%s  %.1f–%.1f s" % [name, window.x, window.y], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LayoutPath._a(COLOR_LABEL, alpha))
 	if in_section:
-		_draw_ghosts(route, preview)
+		_draw_ghosts(route, preview, masked)
 
 
 ## Every copy the runtime spawns: { "route": frame-space route, "start": section time it spawns, "main": the drawn one }.
@@ -155,7 +163,7 @@ func _copies(route: EnemyRoute) -> Array:
 	return out
 
 
-func _draw_ghosts(route: EnemyRoute, preview: float) -> void:
+func _draw_ghosts(route: EnemyRoute, preview: float, alpha: float) -> void:
 	var tex := ghost_texture(enemy)
 	var to_local_xf := LayoutCompiler.frame_transform(self).affine_inverse()
 	for copy: Dictionary in _copies(route):
@@ -173,10 +181,10 @@ func _draw_ghosts(route: EnemyRoute, preview: float) -> void:
 			EnemyRoute.RouteFace.FIXED:
 				rot = (copy["route"] as EnemyRoute).face_angle
 		if tex == null:
-			draw_circle(p, 10.0, Color(1, 1, 1, 0.5))
+			draw_circle(p, 10.0, Color(1, 1, 1, 0.5 * alpha))
 			continue
 		draw_set_transform(p, rot, Vector2.ONE)
-		draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, 0.55))
+		draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, 0.55 * alpha))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

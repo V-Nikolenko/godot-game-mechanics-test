@@ -13,6 +13,11 @@
 class_name TorpedoTubeMount
 extends TurretMount
 
+## Phase 16 t7: beside `TurretMount`'s maps (a subclass constant needs its own name).
+const DIFFICULTY_LEVERS_TORPEDO_TUBE := {
+	&"charge_seconds": &"telegraph",
+}
+
 const TORPEDO_POOL := &"TorpedoPool"
 ## The lock glow at the muzzle: white-blue, "locked".
 const GLOW_COLOR := Color(0.85, 0.95, 1.0, 0.9)

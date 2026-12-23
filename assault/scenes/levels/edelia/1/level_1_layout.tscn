@@ -2029,6 +2029,24 @@ _data = {
 }
 point_count = 3
 
+[sub_resource type="Curve2D" id="Curve2D_swarmdronehard"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 640, -440, 0, 0, 0, 0, 640, 250, 0, 0, 0, 0, 640, 900)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_fighterhard"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 1640, 300, 150, -30, -150, 30, 640, 340, 0, 0, 0, 0, -360, 260)
+}
+point_count = 3
+
+[sub_resource type="Curve2D" id="Curve2D_ramcorvetteveryhard"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 880, -440, 0, 0, 0, 0, 880, 140, 0, 0, 0, 0, 880, 900)
+}
+point_count = 3
+
 [node name="Level1Layout" type="Node2D" unique_id=1178985681]
 script = ExtResource("1_8oypy")
 level_name = "Edelia 1"
@@ -2167,6 +2185,23 @@ script = ExtResource("8_vp8bo")
 hold = 0.5
 
 [node name="Cue" type="Node" parent="DeepSpace/W02_1_0s/SwarmDrone2" unique_id=639687896]
+script = ExtResource("9_uxkvq")
+stop = 0
+action = &"dash"
+
+[node name="SwarmDroneHard" type="Path2D" parent="DeepSpace/W02_1_0s"]
+curve = SubResource("Curve2D_swarmdronehard")
+script = ExtResource("6_7yl8e")
+enemy = ExtResource("11_flods")
+delay = 0.4
+speed = 220.0
+difficulty_mask = 12
+
+[node name="Stop" type="Node" parent="DeepSpace/W02_1_0s/SwarmDroneHard"]
+script = ExtResource("8_vp8bo")
+hold = 0.5
+
+[node name="Cue" type="Node" parent="DeepSpace/W02_1_0s/SwarmDroneHard"]
 script = ExtResource("9_uxkvq")
 stop = 0
 action = &"dash"
@@ -2665,6 +2700,7 @@ script = ExtResource("9_uxkvq")
 stop = 0
 offset = 0.2
 action = &"rail_shot"
+difficulty_mask = 14
 
 [node name="Cue1" type="Node" parent="DeepSpace/W13_11_0s/Sniper2" unique_id=756210803]
 script = ExtResource("9_uxkvq")
@@ -2768,6 +2804,7 @@ script = ExtResource("9_uxkvq")
 stop = 0
 offset = 0.1
 action = &"aimed_burst"
+difficulty_mask = 14
 
 [node name="SwarmDrone" type="Path2D" parent="DeepSpace/W16_14_0s" unique_id=1780574041]
 curve = SubResource("Curve2D_ik2bb")
@@ -2816,6 +2853,24 @@ script = ExtResource("8_vp8bo")
 hold = 2.3
 
 [node name="Cue" type="Node" parent="DeepSpace/W17_15_5s/RamCorvette" unique_id=960571650]
+script = ExtResource("9_uxkvq")
+stop = 0
+offset = 0.1
+action = &"charge"
+
+[node name="RamCorvetteVeryHard" type="Path2D" parent="DeepSpace/W17_15_5s"]
+curve = SubResource("Curve2D_ramcorvetteveryhard")
+script = ExtResource("6_7yl8e")
+enemy = ExtResource("19_dpwcl")
+delay = 0.4
+speed = 280.0
+difficulty_mask = 8
+
+[node name="Stop" type="Node" parent="DeepSpace/W17_15_5s/RamCorvetteVeryHard"]
+script = ExtResource("8_vp8bo")
+hold = 2.3
+
+[node name="Cue" type="Node" parent="DeepSpace/W17_15_5s/RamCorvetteVeryHard"]
 script = ExtResource("9_uxkvq")
 stop = 0
 offset = 0.1
@@ -4102,6 +4157,24 @@ stop = 0
 offset = 0.1
 action = &"forward_burst"
 
+[node name="FighterHard" type="Path2D" parent="PlanetApproach/W03_11_0s"]
+curve = SubResource("Curve2D_fighterhard")
+script = ExtResource("6_7yl8e")
+enemy = ExtResource("14_ok4r7")
+delay = 0.3
+speed = 320.0
+difficulty_mask = 12
+
+[node name="Stop" type="Node" parent="PlanetApproach/W03_11_0s/FighterHard"]
+script = ExtResource("8_vp8bo")
+hold = 0.6
+
+[node name="Cue" type="Node" parent="PlanetApproach/W03_11_0s/FighterHard"]
+script = ExtResource("9_uxkvq")
+stop = 0
+offset = 0.1
+action = &"forward_burst"
+
 [node name="W04_13_0s" type="Node2D" parent="PlanetApproach" unique_id=499073216]
 script = ExtResource("5_d4aij")
 trigger_time = 13.0
@@ -4362,6 +4435,7 @@ script = ExtResource("9_uxkvq")
 stop = 0
 offset = 0.1
 action = &"charge"
+difficulty_mask = 14
 
 [node name="W09_32_0s" type="Node2D" parent="PlanetApproach" unique_id=1299872078]
 script = ExtResource("5_d4aij")
@@ -7055,6 +7129,7 @@ action = &"battery"
 params = {
 "side": &"port"
 }
+difficulty_mask = 14
 
 [node name="Cue1" type="Node" parent="CloudDescent/W19_62_0s/HeavyGunship2" unique_id=666751019]
 script = ExtResource("9_uxkvq")

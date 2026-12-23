@@ -22,3 +22,12 @@ const HEAVY_SHELL: PackedScene = \
 ## burst grouping is max_burst = 1 and min_burst_period = its fire interval.
 static func pool_size_for(max_burst: int, round_lifetime: float, min_burst_period: float) -> int:
 	return max_burst * int(ceil(round_lifetime / min_burst_period))
+
+
+## How long a pooled [param round_scene] round lives flying at [param speed] (s): its `ProjectileLifetime.max_distance / speed`, read off
+## the scene's authored state WITHOUT instancing it (Phase 16 t4: a difficulty pool hook runs inside `_enter_tree()`, where an instance per
+## spawn would be a cost and a leak risk). The rounds author `max_distance` on their own `ProjectileLifetime`; the base scene's 2400 is the
+## fallback.
+static func lifetime_of(round_scene: PackedScene, speed: float) -> float:
+	var max_distance: float = EnemyBeamScenes.export_of_scene(round_scene, &"max_distance", 2400.0, ^"ProjectileLifetime")
+	return max_distance / speed

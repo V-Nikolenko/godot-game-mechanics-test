@@ -28,6 +28,12 @@ extends Node
 		_redraw_parent()
 ## Flat values only (numbers, strings, StringNames, bools). A launched route is named by its `RouteLaunchPath` node name.
 @export var params: Dictionary = {}
+## The difficulties this cue exists at (Phase 16 t10a; bit = `1 << EnemyDifficulty.Level`, default all four): the compiler drops it
+## from a level compiled at a difficulty whose bit is off. A boss bay's route path is always compiled at Normal: no mask there.
+@export_flags("Easy", "Normal", "Hard", "Very Hard") var difficulty_mask: int = EnemyDifficulty.MASK_ALL:
+	set(value):
+		difficulty_mask = value
+		_redraw_parent()
 
 
 func _validate_property(property: Dictionary) -> void:

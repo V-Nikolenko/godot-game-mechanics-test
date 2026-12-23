@@ -8,6 +8,21 @@
 class_name HackerFrigateConfig
 extends ShipConfig
 
+## Phase 16 t6 (epic plan cmug256v6005tm52wh0nd6wxl §2.8): what a difficulty tunes, the Hijack Pulse's cadence. Very Hard adds
+## the ability lock (owner choice 7). The Disruptor's `.tres` shares this script: its 1.5 s is not the Normal entry, so it keeps it.
+const DIFFICULTY_LEVERS := {
+	&"pulse_telegraph": &"telegraph",
+	&"pulse_period_min": &"cooldown",
+	&"pulse_period_max": &"cooldown",
+	&"first_pulse_delay": &"cooldown",
+}
+const DIFFICULTY_VALUES := {
+	&"pulse_lock_seconds": [0.0, 0.0, 0.0, 1.0],
+}
+const DIFFICULTY_FLOORS := {
+	&"pulse_telegraph": 0.6,
+}
+
 @export_group("Movement")
 ## The mover's cap (px/s): the orbit's correction speed and the Assault break-off.
 @export var max_speed: float = 230.0

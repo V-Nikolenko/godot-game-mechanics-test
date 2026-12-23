@@ -35,6 +35,9 @@ enum LayoutMotion { ROUTE, OWN }
 @export var train_spacing: float = 0.0
 ## 0 = derived from the level seed (`WaveManager.spawn_seed()`); otherwise each copy gets `WaveManager.member_seed(rng_seed, slot)`.
 @export var rng_seed: int = 0
+## The entry's position in its wave as if no spawn were masked by difficulty (Phase 16 t10a, `LayoutCompiler.compile()` writes
+## it): `WaveManager` derives the seed from it, so a spawn dropped at one difficulty moves no other seed. -1 = the list position.
+@export var seed_index: int = -1
 ## Routes a launcher action sends its launched ships on (StringName -> `EnemyRoute`, points relative to the launch point).
 @export var launch_routes: Dictionary = {}
 

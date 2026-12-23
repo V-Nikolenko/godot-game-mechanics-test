@@ -172,3 +172,16 @@ The shipped `support_ship_config.tres` sets `idle_profile` **ESCORT**: in IDLE t
 
 In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **ward, unward**. `SupportShipRouteActions`; the partner is named by its full spawn name.
 Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+
+## Difficulty (Phase 16 t6)
+
+`SupportShipConfig`'s maps, applied to the private copy (route support ships stay Normal). Judgement numbers, not play-tested.
+
+| Field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `min_ward_seconds` (s) | 2.8 | 2.0 | 1.6 | 1.4 |
+| `no_ward_grace` (s) | 2.1 | 1.5 | 1.2 | 1.05 |
+| `escort_cooldown` (s) | 7.8 | 6.0 | 4.8 | 4.5 |
+
+`repair_period`, `repair_fraction`, `repair_budget` and the shield numbers are HP-like and the same at every level. Gate
+`test_difficulty_specialists_b.gd`.

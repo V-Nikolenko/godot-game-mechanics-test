@@ -58,6 +58,23 @@
 
 ---
 
+## Difficulty (Phase 16 t5)
+
+`BomberConfig`'s maps, applied to the private copy (route bombers stay Normal). Judgement numbers, not play-tested.
+
+| Field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `replan_interval` / `approach_cap` (s) | 0.35 / 8.4 | 0.25 / 6.0 | 0.2 / 4.8 | 0.175 / 4.2 |
+| `reposition_min` – `reposition_max` (s) | 1.4–2.52 | 1.0–1.8 | 0.8–1.44 | 0.7–1.26 |
+| `min_run_period` (s) | 5.6 | 4.0 | 3.2 | 2.8 |
+| `lead_factor` (ceiling 1.0) / `horizon` (s) | 0.36 / 0.72 | 0.6 / 1.2 | 0.72 / 1.44 | 0.72 / 1.44 |
+
+`lead_factor` / `horizon` move the gravity / pursuit aim point; the mine wall's lead is made of mine timings, which (with every bomb
+timing and guidance) are the same at every level. Pools grow with the shorter run period (`Bomber.difficulty_pool_sizes()`): mines
+10 → 15 on Hard / Very Hard, gravity bombs 4 → 5 / 6, pursuit bombs stay 4. Gate `test_difficulty_specialists_a.gd`.
+
+---
+
 ## Hub idle (t19)
 
 Open Space only (`budget.active == false` and not `start_engaged`); Assault starts in combat and builds no `AnchorIdle`.

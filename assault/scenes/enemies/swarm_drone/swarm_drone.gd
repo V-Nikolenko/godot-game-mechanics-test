@@ -64,6 +64,7 @@ func _apply_config(cfg: SwarmDroneConfig) -> void:
 	_drone_brain.burst_seconds = cfg.burst_seconds
 	_drone_brain.lead_time_min = cfg.lead_time_min
 	_drone_brain.lead_time_max = cfg.lead_time_max
+	_drone_brain.boost_lead = cfg.boost_lead
 	_drone_brain.overshoot_seconds = cfg.overshoot_seconds
 	_drone_brain.overshoot_turn_rate = cfg.overshoot_turn_rate
 	_drone_brain.second_passes = cfg.second_passes

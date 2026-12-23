@@ -33,6 +33,12 @@ const DEFAULT_ACTIVE := 4.0
 @export var challenge: SkillChallengeResource
 ## LASER_WALL: the wall scene (null = `DEFAULT_WALL_PATH`).
 @export var scene: PackedScene
+## The difficulties this event exists at (Phase 16 t10a; bit = `1 << EnemyDifficulty.Level`, default all four): the compiler drops it
+## from a level compiled at a difficulty whose bit is off.
+@export_flags("Easy", "Normal", "Hard", "Very Hard") var difficulty_mask: int = EnemyDifficulty.MASK_ALL:
+	set(value):
+		difficulty_mask = value
+		_changed()
 
 
 ## The scene a LASER_WALL places: `scene`, or the default wall.
@@ -50,8 +56,12 @@ func _changed() -> void:
 func _draw() -> void:
 	if not Engine.is_editor_hint():
 		return
+	_draw_overlay()
+
+
+func _draw_overlay() -> void:
 	var label: String = LayoutEventKind.keys()[kind]
-	var color := Color(1.0, 0.4, 0.9, 0.9)
+	var color := Color(1.0, 0.4, 0.9, 0.9 * AssaultLayout.preview_alpha(self, difficulty_mask))
 	draw_arc(Vector2.ZERO, 12.0, 0.0, TAU, 24, color, 2.0)
 	draw_string(ThemeDB.fallback_font, Vector2(16.0, 4.0), "%s @ %.1f s" % [label, trigger_time], HORIZONTAL_ALIGNMENT_LEFT, -1,
 			12, color)

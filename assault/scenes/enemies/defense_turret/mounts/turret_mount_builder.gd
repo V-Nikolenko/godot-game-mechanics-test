@@ -6,6 +6,7 @@
 ## [param bearing_override] when not NAN), a non-negative `turn_rate_override` and `traverse_deg_override`, hands the mount [param rng] and
 ## [param telegraph_gate], adds it under the slot, builds each `pool_specs()` pool as a **root child of [param host]** named
 ## `"<spec name>_<index>"` (so rounds land in the host's container and the names are unique over one running index) and calls `setup()`.
+## The host's difficulty (`EnemyDifficulty.host_level()`) tunes a gun mount's `DIFFICULTY_LEVERS` in between (Phase 16 t7).
 ## Returns null, with a warning, for a variant that has no scene.
 class_name TurretMountBuilder
 extends RefCounted
@@ -28,6 +29,10 @@ static func build(host: Node2D, slot: TurretMountSlot, index: int, rng: RandomNu
 	mount.rng = rng
 	mount.telegraph_gate = telegraph_gate
 	slot.add_child(mount)
+	# The host's difficulty (Phase 16 t7), before `pool_specs()` sizes the pools and before any host writes its own config value onto
+	# the mount (such a value is scaled by the config, never twice). Beam, sweep, lance and pulse-ring mounts are not tuned.
+	if not (mount is BeamTurretMount or mount is PulseRingMount):
+		EnemyDifficulty.apply_to_object(mount, EnemyDifficulty.host_level(host))
 	var pools := {}
 	for spec in mount.pool_specs():
 		var pool := BulletPool.new()

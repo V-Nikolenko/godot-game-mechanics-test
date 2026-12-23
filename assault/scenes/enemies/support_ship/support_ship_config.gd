@@ -10,6 +10,14 @@
 class_name SupportShipConfig
 extends ShipConfig
 
+## Phase 16 t6 (epic plan cmug256v6005tm52wh0nd6wxl §2.8): what a difficulty tunes, decision times only. The repair and shield
+## numbers are HP-like and never tagged (owner choice 2).
+const DIFFICULTY_LEVERS := {
+	&"min_ward_seconds": &"decision",
+	&"no_ward_grace": &"decision",
+	&"escort_cooldown": &"cooldown",
+}
+
 @export_group("Movement")
 ## Transit speed (px/s): the mover's cap.
 @export var max_speed: float = 270.0

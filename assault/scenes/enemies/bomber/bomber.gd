@@ -12,7 +12,8 @@ extends BaseEnemy
 ## `persist_after_owner_death`: `BulletPool` resolves its container as `get_parent().get_parent()`, and a
 ## bomb or mine already dropped must outlive the bomber that dropped it (the pool hands it over when the
 ## bomber leaves the tree). Their sizes are authored in the scene and gated against
-## `EnemyOrdnanceScenes.pool_size_for()` by `tests/integration/test_bomber.gd`.
+## `EnemyOrdnanceScenes.pool_size_for()` by `tests/integration/test_bomber.gd`; a difficulty with a shorter run period grows
+## them (`difficulty_pool_sizes()`).
 ##
 ## Routes: a route bomber's brain is suspended and it drops ordnance only on a cue (`BomberRouteActions`:
 ## `mines`, `gravity_bomb`, `pursuit_bomb`, through `drop()`; Phase 15 t14). Nothing here runs a clock.
@@ -26,6 +27,31 @@ extends BaseEnemy
 @onready var _gravity_pool: BulletPool = $GravityBombPool
 @onready var _mine_pool: BulletPool = $MinePool
 @onready var _pursuit_pool: BulletPool = $PursuitBombPool
+
+
+## The pool sizes (node path -> size) [param cfg] needs: mines by `EnemyOrdnanceScenes.pool_size_for()`, each bomb pool one bomb
+## per `min_run_period` for as long as a bomb can live (at least 4). At the shipped numbers that is 4 / 10 / 4, the scene's sizes.
+## Phase 16 t5: `_on_difficulty_applied()` and t13's pool registry both call it.
+static func difficulty_pool_sizes(cfg: BomberConfig) -> Dictionary:
+	return {
+		"GravityBombPool": _bomb_pool_size(EnemyOrdnanceScenes.GRAVITY_BOMB, cfg),
+		"MinePool": EnemyOrdnanceScenes.pool_size_for(EnemyOrdnance.Kind.MINE, cfg),
+		"PursuitBombPool": _bomb_pool_size(EnemyOrdnanceScenes.PURSUIT_BOMB, cfg),
+	}
+
+
+static func _bomb_pool_size(bomb: PackedScene, cfg: BomberConfig) -> int:
+	var max_time: float = EnemyOrdnanceScenes.export_of(bomb, &"max_time", 0.0, ^"ProjectileLifetime")
+	return maxi(4, ceili(max_time / cfg.min_run_period))
+
+
+## A shorter `min_run_period` (Hard / Very Hard) needs bigger pools; they only grow (`BulletPool` allocates from `pool_size` in its
+## `_ready()`, which has not run: this is inside `_enter_tree()`, so the `@onready` refs are null and the pools are reached by path).
+func _on_difficulty_applied(_level: int) -> void:
+	var sizes := difficulty_pool_sizes(config)
+	for path: String in sizes:
+		var pool := get_node(path) as BulletPool
+		pool.pool_size = maxi(pool.pool_size, sizes[path])
 
 
 func _ready() -> void:

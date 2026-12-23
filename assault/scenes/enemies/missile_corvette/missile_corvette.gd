@@ -11,10 +11,11 @@ extends BaseEnemy
 ## ROCKETS. `DumbPool`, `PursuitPool`, `ClusterPool` and `WarheadPool` are direct children of this root, all with
 ## `persist_after_owner_death`: `BulletPool` resolves its container as `get_parent().get_parent()`, and a rocket
 ## already in flight must outlive the corvette that fired it. Their sizes are authored in the scene and gated against
-## `EnemyRocketScenes.pool_size_for()` by `tests/integration/test_missile_corvette.gd`.
+## `EnemyRocketScenes.pool_size_for()` by `tests/integration/test_missile_corvette.gd`; a difficulty that shortens the salvo
+## period grows them (`difficulty_pool_sizes()`, `tests/integration/test_difficulty_specialists_b.gd`).
 ##
-## `fire()` is the one place a rocket is taken from a pool. It sets NO rocket field: arming, speeds and damage are
-## the rocket's own (§2.6). This script answers the two duck-typed launcher questions the rocket asks:
+## `fire()` is the one place a rocket is taken from a pool. It writes NO rocket field of its own: arming, speeds and damage are
+## the rocket's own (§2.6); it only applies the corvette's difficulty to the fresh rocket (`EnemyRocket.DIFFICULTY_LEVERS`). This script answers the two duck-typed launcher questions the rocket asks:
 ## `launch_velocity()` (inherited along the launch direction) and `rocket_clear_radius()` (the hull radius, so the
 ## rocket arms only once it is clear of the hull and the corvette never hits itself).
 ##
@@ -50,6 +51,27 @@ var _next_tube: int = 0
 }
 
 
+## The pool sizes (node path -> size) [param cfg] needs: `EnemyRocketScenes.pool_size_for()` per kind. At the shipped numbers that
+## is 3 / 6 / 3 / 4, the scene's sizes. Phase 16 t6: `_on_difficulty_applied()` and t13's pool registry both call it.
+static func difficulty_pool_sizes(cfg: MissileCorvetteConfig) -> Dictionary:
+	return {
+		"DumbPool": EnemyRocketScenes.pool_size_for(EnemyRocket.Kind.DUMB, cfg),
+		"PursuitPool": EnemyRocketScenes.pool_size_for(EnemyRocket.Kind.PURSUIT, cfg),
+		"ClusterPool": EnemyRocketScenes.pool_size_for(EnemyRocket.Kind.CLUSTER, cfg),
+		"WarheadPool": EnemyRocketScenes.pool_size_for(EnemyRocket.Kind.WARHEAD, cfg),
+	}
+
+
+## A shorter `salvo_period_min` (Hard / Very Hard) needs bigger pools; they only grow (`BulletPool` allocates from `pool_size` in
+## its `_ready()`, which has not run: this is inside `_enter_tree()`, so the `@onready` refs are null and the pools are reached by
+## path).
+func _on_difficulty_applied(_level: int) -> void:
+	var sizes := difficulty_pool_sizes(config)
+	for path: String in sizes:
+		var pool := get_node(path) as BulletPool
+		pool.pool_size = maxi(pool.pool_size, sizes[path])
+
+
 func _ready() -> void:
 	super._ready()
 	add_to_group("enemies")
@@ -78,7 +100,8 @@ func _apply_config(cfg: MissileCorvetteConfig) -> void:
 
 
 ## Takes a rocket of `kind` from its pool at the next tube's position and launches it at `aim_point`. Alternates
-## tubes. Returns the rocket, or null when the pool is exhausted (counted in `rockets_refused`). Sets no rocket field.
+## tubes. Returns the rocket, or null when the pool is exhausted (counted in `rockets_refused`). The only rocket fields it changes are
+## the difficulty's (Phase 16 t7), once, on the values `acquire()` just reset.
 func fire(kind: EnemyRocket.Kind, aim_point: Vector2) -> EnemyRocket:
 	var tube := _tubes[_next_tube]
 	_next_tube = (_next_tube + 1) % _tubes.size()
@@ -86,6 +109,7 @@ func fire(kind: EnemyRocket.Kind, aim_point: Vector2) -> EnemyRocket:
 	if rocket == null:
 		rockets_refused += 1
 		return null
+	EnemyDifficulty.apply_to_object(rocket, difficulty_level())
 	rocket.launch((aim_point - tube.global_position).normalized(), aim_point, self)
 	return rocket
 

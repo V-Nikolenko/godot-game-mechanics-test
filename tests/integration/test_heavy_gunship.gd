@@ -74,6 +74,7 @@ func before_all() -> void:
 
 
 func after_each() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.NORMAL)
 	_thaw_idle_clock()
 	_restore_clock()
 	_roots.clear()
@@ -1715,11 +1716,9 @@ func test_a_destroyed_battery_or_missile_pod_never_fires_again(mode: String = us
 	assert_eq((run["lights_after"] as Array).size(), int(round(30.0 / DT)), "%s: 30 s watched" % mode)
 
 
-## Row 15 (Open Space only). The gunship's rockets are hand-ticked with it (their own physics and their lifetime's off, re-applied on every launch:
-## a pool's `reset()` turns the lifetime back on); a tick on which one expired is followed by one awaited frame so the pool's deferred recycle runs.
-## A self-hit is an OPEN rocket HitBox whose shape overlaps the hull's root hurtbox shape (every part lies inside it): the overlap the physics
-## step would report, on the same 1/60 steps (review round 1, finding 2).
-func test_in_open_space_it_stays_in_the_fight_60_s_into_emergency_and_never_hits_itself() -> void:
+## The 60 s Open Space emergency chase (row 15's body; Phase 16 t7 moved it here to run it at two difficulties). `parts_hit` is the
+## damaged count per part in module order; `rocket_turn_rate` / `rocket_lead_max` are 0 when no PURSUIT rocket left.
+func _emergency_chase() -> Dictionary:
 	await _fresh_idle_delta()
 	var h = _world("open_space")
 	var g := _spawn(h, Vector2(0.0, -PURSUIT_RANGE))
@@ -1729,10 +1728,14 @@ func test_in_open_space_it_stays_in_the_fight_60_s_into_emergency_and_never_hits
 	var rockets: Array[EnemyRocket] = []
 	var launched := [0]
 	var expired := [false]
+	var pursuit := [0.0, 0.0]  # turn_rate, lead_max of the first launched PURSUIT rocket
 	for mount in g.modular_hull().mounts_of(HeavyGunshipBrain.MISSILES):
 		mount.round_fired.connect(func(r: Node2D) -> void:
 			var rocket := r as EnemyRocket
 			launched[0] += 1
+			if rocket.kind == EnemyRocket.Kind.PURSUIT and pursuit[0] == 0.0:
+				pursuit[0] = rocket.turn_rate
+				pursuit[1] = rocket.lead_max
 			rocket.set_physics_process(false)
 			rocket.get_node("ProjectileLifetime").set_physics_process(false)
 			if not rockets.has(rocket):
@@ -1765,14 +1768,52 @@ func test_in_open_space_it_stays_in_the_fight_60_s_into_emergency_and_never_hits
 		if expired[0]:
 			await get_tree().process_frame
 	gut.p("open-space emergency chase: %d rockets launched, an open rocket came within %.1f px of the hull centre" % [launched[0], closest])
-	assert_true(is_instance_valid(g) and not g.is_queued_for_deletion(), "it is still alive")
-	assert_eq(brain.phase, Phase.EMERGENCY, "still in EMERGENCY after 60 s")
-	assert_lt(farthest, SHIPPED.lose_radius, "never further than lose_radius from its pursuer (%.0f px)" % farthest)
-	assert_gte(launched[0], 4, "it fired its rear missiles")
-	assert_eq(overlaps, 0, "no open rocket ever overlapped its own hull")
-	assert_eq(g.health.current_health, hp, "its hull took nothing")
-	for k in part_hits.size():
-		assert_eq((part_hits[k] as Array)[0], 0, "part %d took nothing" % k)
+	var alive := is_instance_valid(g) and not g.is_queued_for_deletion()
+	return {
+		"alive": alive,
+		"phase": brain.phase if alive else -1,
+		"farthest": farthest,
+		"launched": launched[0],
+		"overlaps": overlaps,
+		"hull_lost": hp - g.health.current_health if alive else hp,
+		"parts_hit": part_hits.map(func(c: Array) -> int: return c[0]),
+		"rocket_turn_rate": pursuit[0],
+		"rocket_lead_max": pursuit[1],
+	}
+
+
+## Row 15 (Open Space only). The gunship's rockets are hand-ticked with it (their own physics and their lifetime's off, re-applied on every launch:
+## a pool's `reset()` turns the lifetime back on); a tick on which one expired is followed by one awaited frame so the pool's deferred recycle runs.
+## A self-hit is an OPEN rocket HitBox whose shape overlaps the hull's root hurtbox shape (every part lies inside it): the overlap the physics
+## step would report, on the same 1/60 steps (review round 1, finding 2).
+func test_in_open_space_it_stays_in_the_fight_60_s_into_emergency_and_never_hits_itself() -> void:
+	var run: Dictionary = await _emergency_chase()
+	assert_true(run["alive"], "it is still alive")
+	assert_eq(run["phase"], Phase.EMERGENCY, "still in EMERGENCY after 60 s")
+	assert_lt(run["farthest"], SHIPPED.lose_radius, "never further than lose_radius from its pursuer (%.0f px)" % run["farthest"])
+	assert_gte(run["launched"], 4, "it fired its rear missiles")
+	assert_eq(run["overlaps"], 0, "no open rocket ever overlapped its own hull")
+	assert_eq(run["hull_lost"], 0, "its hull took nothing")
+	var parts: Array = run["parts_hit"]
+	for k in parts.size():
+		assert_eq(parts[k], 0, "part %d took nothing" % k)
+
+
+## Phase 16 t7 / t8: the same chase at Very Hard (shorter boost period and pod cooldown). The gunship's own rockets keep Normal's
+## guidance (`rocket_difficulty_cap()`: at 1.76 rad/s with t8's 3.75 s period the hull flew into them). Only the self-hit set is
+## asserted, on this one seed; the rest of the fight is Normal-tuned and only reported.
+func test_at_very_hard_its_own_rockets_still_never_hit_it() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.VERY_HARD)
+	var run: Dictionary = await _emergency_chase()
+	gut.p("very hard chase: EMERGENCY %s, farthest %.0f px, %d rockets launched" % [run["phase"] == Phase.EMERGENCY, run["farthest"], run["launched"]])
+	assert_almost_eq(run["rocket_turn_rate"], 1.6, 1e-5, "its rockets turn no harder than Normal's")
+	assert_almost_eq(run["rocket_lead_max"], 0.8, 1e-5, "nor lead further")
+	assert_gte(run["launched"], 1, "it fired, so the row proves something")
+	assert_eq(run["overlaps"], 0, "no open rocket ever overlapped its own hull")
+	assert_eq(run["hull_lost"], 0, "its hull took nothing")
+	var parts: Array = run["parts_hit"]
+	for k in parts.size():
+		assert_eq(parts[k], 0, "part %d took nothing" % k)
 
 
 ## One Assault closure run (rows 16 / 16b): the hull held at (900, 300) with its starboard to the still player at (450, 300) and HP 200 from

@@ -29,6 +29,16 @@ const EPS := 1e-6
 
 var layout: AssaultLayout
 
+## The difficulty the ships are previewed at (Phase 16 t11, an `EnemyDifficulty.Level`): `alive_at()` leaves out the spawns and cues
+## a level compiled at it would not have. View state, not an edit: setting it drops the cache and writes only the layout's unsaved
+## `preview_difficulty`, which dims the editor drawing.
+var preview_difficulty: int = EnemyDifficulty.Level.NORMAL:
+	set(value):
+		preview_difficulty = value
+		if layout != null:
+			layout.preview_difficulty = value
+		invalidate()
+
 ## section instance id -> Array of copy dictionaries (see `_section_copies()`).
 var _cache: Dictionary = {}
 
@@ -82,8 +92,9 @@ func length(section: LayoutSection) -> float:
 	return out
 
 
-## Every ROUTE copy alive at section time `t` (route time `t - start` in [0, total]), sorted by name:
-## `{ name: StringName, spawn: LayoutSpawn, position: Vector2 (view px in the section frame), heading: float, rotation: float }`.
+## Every ROUTE copy alive at section time `t` (route time `t - start` in [0, total]) at `preview_difficulty`, sorted by name:
+## `{ name: StringName, spawn: LayoutSpawn, route: EnemyRoute (the copy's compiled route), position: Vector2 (view px in the section
+## frame), heading: float, rotation: float }`.
 ## `rotation` is the `RouteFollower`'s facing rule with no player: TRAVEL `heading - forward`, FIXED `PI/2 + face_angle - forward`
 ## (`forward` = `sprite_forward_angle()`); PLAYER facing is approximated by TRAVEL (the follower turns toward the player). OWN spawns
 ## and spawns that do not compile are not listed.
@@ -100,7 +111,8 @@ func alive_at(section: LayoutSection, t: float) -> Array[Dictionary]:
 		var rot := s.heading - forward
 		if route.face == EnemyRoute.RouteFace.FIXED:
 			rot = PI / 2.0 + route.face_angle - forward
-		out.append({"name": c["name"], "spawn": c["spawn"], "position": s.position, "heading": s.heading, "rotation": rot})
+		out.append({"name": c["name"], "spawn": c["spawn"], "route": route, "position": s.position, "heading": s.heading,
+				"rotation": rot})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["name"]) < String(b["name"]))
 	return out
 
@@ -127,7 +139,7 @@ static func sprite_forward_angle(scene: PackedScene) -> float:
 func point_near(spawn: LayoutSpawn, t: float) -> int:
 	if spawn == null or spawn.point_count() < 3:
 		return -1
-	var route := LayoutCompiler.route_from_path(spawn)
+	var route := LayoutCompiler.route_from_path(spawn, Vector2.ZERO, preview_difficulty)
 	var timeline := RouteTimeline.new(LayoutCompiler.drawable_route(route))
 	var p := timeline.sample(clampf(t - _start_of(spawn), 0.0, timeline.total_time())).position
 	var best := -1
@@ -140,9 +152,9 @@ func point_near(spawn: LayoutSpawn, t: float) -> int:
 	return best
 
 
-## The lint of the whole layout.
+## The lint of the whole layout, as compiled at `preview_difficulty`.
 func lint() -> Array[LintIssue]:
-	return LayoutLint.check(layout)
+	return LayoutLint.check(layout, preview_difficulty)
 
 
 ## The node an issue names (its path is relative to the layout root), or null.
@@ -395,7 +407,7 @@ func add_stop(spawn: LayoutSpawn, point: int, hold := DEFAULT_HOLD) -> RouteStop
 func add_cue(spawn: LayoutSpawn, t: float, action := &"") -> RouteCueMarker:
 	if spawn == null or spawn.point_count() < 2:
 		return null
-	var route := LayoutCompiler.route_from_path(spawn)
+	var route := LayoutCompiler.route_from_path(spawn, Vector2.ZERO, preview_difficulty)
 	var timeline := RouteTimeline.new(LayoutCompiler.drawable_route(route))
 	var rt := t - _start_of(spawn)
 	if rt < -EPS or rt >= timeline.total_time():
@@ -471,7 +483,7 @@ func _section_copies(section: LayoutSection) -> Array:
 	for wave in section.waves():
 		for spawn in wave.spawns():
 			var issues: Array = []
-			var entry := LayoutCompiler.compile_spawn(layout, section, wave, spawn, issues)
+			var entry := LayoutCompiler.compile_spawn(layout, section, wave, spawn, issues, preview_difficulty)
 			if entry == null or entry.motion != SpawnEntryResource.LayoutMotion.ROUTE or entry.route.curve.point_count < 2:
 				continue
 			var forward := sprite_forward_angle(entry.ship_scene)

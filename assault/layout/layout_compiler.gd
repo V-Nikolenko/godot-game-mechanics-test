@@ -12,28 +12,40 @@ extends RefCounted
 const VIEW_CENTRE := Vector2(640.0, 360.0)
 
 
+## Whether a node carrying `mask` (`difficulty_mask`) exists at `difficulty` (an `EnemyDifficulty.Level`).
+static func in_mask(mask: int, difficulty: int) -> bool:
+	return mask & EnemyDifficulty.bit(difficulty) != 0
+
+
 ## Every section of `layout`. Problems that are not a crash (a spawn with no enemy, a path with no points) are appended to
 ## `issues` as `{ "rule": StringName, "node_path": NodePath (relative to the layout root), "message": String }`; t8's lint
 ## reports them. A spawn with no enemy is skipped.
-static func compile(layout: AssaultLayout, issues: Array = []) -> Array[LevelSection]:
+##
+## `difficulty` (Phase 16 t10a): a `LayoutSpawn` or `RouteCueMarker` whose `difficulty_mask` lacks it is left out. Every entry's
+## `seed_index` is its position in the wave as if nothing were masked, so a dropped spawn moves no other spawn's seed. Sections and
+## waves are never dropped.
+static func compile(layout: AssaultLayout, issues: Array = [], difficulty := EnemyDifficulty.Level.NORMAL) -> Array[LevelSection]:
 	var out: Array[LevelSection] = []
 	if layout == null:
 		return out
 	for section in layout.sections():
-		out.append(_compile_section(layout, section, issues))
+		out.append(_compile_section(layout, section, issues, difficulty))
 	return out
 
 
 ## `{ section_name: [ { "time", "kind", "columns", "warn", "active", "challenge", "scene", "position" } ] }`, each list sorted
 ## by time (stable). `columns` is an Array of ints (the shape of `Level1Director.laser_column_schedule()`); `position` is the
 ## event's point in its section frame (a LASER_WALL is placed there, anchor WORLD); `scene` is the LASER_WALL scene (else null).
-static func events(layout: AssaultLayout) -> Dictionary:
+## An event whose `difficulty_mask` lacks `difficulty` is left out.
+static func events(layout: AssaultLayout, difficulty := EnemyDifficulty.Level.NORMAL) -> Dictionary:
 	var out: Dictionary = {}
 	if layout == null:
 		return out
 	for section in layout.sections():
 		var rows: Array = []
 		for ev in _events_under(section):
+			if not in_mask(ev.difficulty_mask, difficulty):
+				continue
 			var columns: Array = []
 			for x in ev.columns:
 				columns.append(int(x))
@@ -63,8 +75,9 @@ static func events(layout: AssaultLayout) -> Dictionary:
 ## One `Path2D` (a `LayoutSpawn`, a `RouteLaunchPath`, a boss bay's route path) and its `RouteStopMarker` / `RouteCueMarker`
 ## children as an `EnemyRoute`: each point (handles through the basis only) in its section frame, minus `relative_to`. With no
 ## `LayoutSection` ancestor the path's own local points are used. Speed and facing come from a `LayoutPath`; a plain `Path2D`
-## keeps the `EnemyRoute` defaults. A null path or curve gives an empty curve.
-static func route_from_path(path: Path2D, relative_to := Vector2.ZERO) -> EnemyRoute:
+## keeps the `EnemyRoute` defaults. A null path or curve gives an empty curve. A cue marker whose `difficulty_mask` lacks
+## `difficulty` is left out (a cue names a stop by index and stops are never masked, so the other cues are unaffected).
+static func route_from_path(path: Path2D, relative_to := Vector2.ZERO, difficulty := EnemyDifficulty.Level.NORMAL) -> EnemyRoute:
 	var r := EnemyRoute.new()
 	var c := Curve2D.new()
 	r.curve = c
@@ -87,7 +100,7 @@ static func route_from_path(path: Path2D, relative_to := Vector2.ZERO) -> EnemyR
 	for child in path.get_children():
 		if child is RouteStopMarker:
 			stops.append((child as RouteStopMarker).to_stop())
-		elif child is RouteCueMarker:
+		elif child is RouteCueMarker and in_mask((child as RouteCueMarker).difficulty_mask, difficulty):
 			cues.append((child as RouteCueMarker).to_cue())
 	r.stops = stops
 	r.cues = cues
@@ -190,7 +203,7 @@ static func drawable_route(route: EnemyRoute) -> EnemyRoute:
 
 # --- internals ------------------------------------------------------------------------------------------------------------------
 
-static func _compile_section(layout: AssaultLayout, section: LayoutSection, issues: Array) -> LevelSection:
+static func _compile_section(layout: AssaultLayout, section: LayoutSection, issues: Array, difficulty: int) -> LevelSection:
 	var ls := LevelSection.new()
 	ls.section_name = section.resolved_name()
 	ls.end_condition = section.end_condition
@@ -203,28 +216,35 @@ static func _compile_section(layout: AssaultLayout, section: LayoutSection, issu
 		var wr := WaveResource.new()
 		wr.trigger_time = wave.trigger_time
 		var entries: Array[SpawnEntryResource] = []
+		var unfiltered := 0  # this spawn's position among the wave's compilable spawns, masked or not
 		for spawn in wave.spawns():
-			var entry := compile_spawn(layout, section, wave, spawn, issues)
+			var entry := compile_spawn(layout, section, wave, spawn, issues, difficulty)
 			if entry != null:
+				entry.seed_index = unfiltered
 				entries.append(entry)
+			if spawn.enemy != null:
+				unfiltered += 1
 		wr.entries = entries
 		waves.append(wr)
 	ls.waves = waves
 	return ls
 
 
-## One `LayoutSpawn` as a `SpawnEntryResource` (null, with a `no_enemy` issue, when it has no enemy). Public for `LayoutLint`
-## (t8), which lints the compiled entry while keeping the spawn node for its issue paths.
+## One `LayoutSpawn` as a `SpawnEntryResource` (null, with a `no_enemy` issue, when it has no enemy; null with no issue when its
+## `difficulty_mask` lacks `difficulty`). Public for `LayoutLint` (t8), which lints the compiled entry while keeping the spawn
+## node for its issue paths. `seed_index` is left at -1: only `compile()` knows the spawn's position in its wave.
 static func compile_spawn(layout: AssaultLayout, section: LayoutSection, wave: LayoutWave, spawn: LayoutSpawn,
-		issues: Array) -> SpawnEntryResource:
+		issues: Array, difficulty := EnemyDifficulty.Level.NORMAL) -> SpawnEntryResource:
 	var where := layout.get_path_to(spawn)
 	if spawn.enemy == null:
 		issues.append({"rule": &"no_enemy", "node_path": where, "message": "spawn %s has no enemy scene; skipped" % where})
 		return null
+	if not in_mask(spawn.difficulty_mask, difficulty):
+		return null
 	var e := SpawnEntryResource.new()
 	e.ship_scene = spawn.enemy
 	e.spawn_delay = spawn.delay
-	e.route = route_from_path(spawn)
+	e.route = route_from_path(spawn, Vector2.ZERO, difficulty)
 	e.anchor = spawn.anchor
 	e.motion = spawn.motion
 	e.spawn_name = StringName("%s/%s/%s" % [section.resolved_name(), wave.name, spawn.name])
@@ -238,7 +258,7 @@ static func compile_spawn(layout: AssaultLayout, section: LayoutSection, wave: L
 		var start := Vector2.ZERO
 		if lp.point_count() > 0:
 			start = frame_transform(lp) * lp.curve.get_point_position(0)
-		launch[StringName(lp.name)] = route_from_path(lp, start)
+		launch[StringName(lp.name)] = route_from_path(lp, start, difficulty)
 	e.launch_routes = launch
 	if e.route.curve.point_count > 0:
 		# Design units for any old reader and for an OWN spawn, which WaveManager places by `base_offset` (plan §2.7): the view

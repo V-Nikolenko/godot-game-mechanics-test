@@ -107,6 +107,14 @@ cools down or the band expands, else OFF; in PANIC it strobes (0.25 s, ARMED / O
 expanding band is cancelled and its fade finished on the spot, since the brain is not ticked through the window), lights OFF. **Death** ends the
 ring in the same call (`died` → `cancel_pulse()`).
 
+**Difficulty (Phase 16 t7).** The batteries and the bow cannon follow the mount table
+([defense turret](../defense_turret/ENEMY.md) → *Difficulty: the gun mounts*). The bank's cooldown is the config's, written over the
+builder's, so `missile_cooldown` carries the difficulty itself (9.1 / 7.0 / 5.6 / 5.25 s); its telegraph and lead are the mount's.
+
+**Difficulty (Phase 16 t8)** (Easy / Normal / Hard / Very Hard): `pulse_cooldown` 6.5 / 5 / 4 / 3.75 s, `launch_period` 11.7 / 9 /
+7.2 / 6.75 s, `first_launch_delay` 3.9 / 3 / 2.4 / 2.25 s, `door_open_seconds` 1.04 / 0.8 / 0.68 / 0.64 s (floor 0.6). Launch
+counts, live caps and `starboard_launch_delay` never move; a route Carrier stays Normal. Gate `test_difficulty_heavies.gd`.
+
 ## Art (t9, §2.10)
 
 Top-down, nose-down, no side faces; faction palette (dark navy hull, maroon / red trim, cool blue edge lights). Source:

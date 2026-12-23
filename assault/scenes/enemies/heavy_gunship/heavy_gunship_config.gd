@@ -9,6 +9,14 @@
 class_name HeavyGunshipConfig
 extends ShipConfig
 
+## Phase 16 t8 (epic plan cmug256v6005tm52wh0nd6wxl §2.10). A longer vent on Easy is a longer opening (slower ship, no new burst).
+## The guns are tuned by their mounts (t7). Both bounds these three reach are in tests/helpers/difficulty_inequalities.gd.
+const DIFFICULTY_LEVERS := {
+	&"emergency_period": &"cooldown",
+	&"break_rearm": &"cooldown",
+	&"vent_seconds": &"telegraph",
+}
+
 @export_group("Movement")
 ## Cruise cap (px/s): APPROACH, the arc and the hub idle. A heavy hull: slower than the Missile Corvette's 210.
 @export var max_speed: float = 140.0

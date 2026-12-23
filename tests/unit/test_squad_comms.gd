@@ -384,3 +384,55 @@ func test_clear_returns_everything_to_empty() -> void:
 	assert_eq(_ch.unread(BOOST, 0, 0).size(), 0, "the outbox was dropped too")
 	_ch.claim(m, 11, -1)
 	assert_eq(_ch.claim_result(m, 11), SquadComms.CLAIM_NONE, "a cleared message is no longer claimable")
+
+
+# ── Difficulty's two channel values (Phase 16 t9, plan cmug256v6005tm52wh0nd6wxl §2.11 / §4.9) ──────
+
+func test_the_channel_values_default_to_todays() -> void:
+	assert_eq(_ch.react_cooldown, 3.0)
+	assert_eq(_ch.react_cooldown, SquadComms.REACT_COOLDOWN)
+	assert_eq(_ch.claim_slots, 2)
+
+
+func test_one_claim_slot_grants_the_first_request_and_refuses_the_second() -> void:
+	_ch.claim_slots = 1
+	var m := _claimable()
+	_ch.claim(m, 11, -1)
+	_ch.claim(m, 12, 1)  # the other side is free, and still refused
+	_ch.claim(m, 13, -1)  # no fallback either
+	_ch.flush(DT)
+	assert_eq(_ch.claim_result(m, 11), -1)
+	assert_eq(_ch.claim_result(m, 12), SquadComms.CLAIM_NONE)
+	assert_eq(_ch.claim_result(m, 13), SquadComms.CLAIM_NONE)
+	_ch.claim(m, 14, 1, true)  # a later flush, required
+	_ch.flush(DT)
+	assert_eq(_ch.claim_result(m, 14), SquadComms.CLAIM_NONE)
+
+
+func test_one_claim_slot_still_goes_to_a_required_request_first() -> void:
+	_ch.claim_slots = 1
+	var m := _claimable()
+	_ch.claim(m, 11, -1)
+	_ch.claim(m, 12, 1, true)
+	_ch.flush(DT)
+	assert_eq(_ch.claim_result(m, 12), 1)
+	assert_eq(_ch.claim_result(m, 11), SquadComms.CLAIM_NONE)
+
+
+func test_a_longer_react_cooldown_holds_a_receiver_back() -> void:
+	_ch.react_cooldown = 4.5
+	var brain: EnemyBrain = autofree(EnemyBrain.new())
+	brain.comms = _ch
+	brain.reacted(MARK)
+	_ch.flush(4.0)
+	assert_false(brain.react_ready(MARK), "4.0 s: still cooling down")
+	_ch.flush(0.5)
+	assert_true(brain.react_ready(MARK), "4.5 s")
+
+
+func test_clear_keeps_the_channel_values() -> void:
+	_ch.react_cooldown = 4.5
+	_ch.claim_slots = 1
+	_ch.clear()
+	assert_eq(_ch.react_cooldown, 4.5, "configuration, not state")
+	assert_eq(_ch.claim_slots, 1)

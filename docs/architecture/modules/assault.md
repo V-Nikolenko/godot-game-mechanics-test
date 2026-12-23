@@ -121,7 +121,7 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   the visible edge regardless of how far the player has panned (`world_anchored_x` drops the x
   pan). Before `add_child()` (and before any `on_spawned` props) it stamps the spawn's seed:
   `WaveManager.spawn_seed(level_seed, section, wave, entry, slot)` (`hash(...) & 0x7FFFFFFF`, never
-  0; `level_seed` export, default `0x5EED15`) on a `Brain` child that has an `rng_seed` and on the
+  0; `level_seed` export, default `0x5EED15`; `entry` is `SpawnEntryResource.seed_index` when ≥ 0, see *Difficulty variants*) on a `Brain` child that has an `rng_seed` and on the
   node itself if it has one (`stamp_seed()`); a node that spawns brained members forwards
   `WaveManager.member_seed(its seed, member index)` (`TurretGroup.rng_seed` does since t5; 0 =
   writes nothing, the Open Space / hub behaviour). Emits `enemy_spawned(enemy, wave_index)` for `ScoreTracker`, and — when the
@@ -427,11 +427,52 @@ AssaultLayout (Node2D)            level_name, level_seed, budget: LayoutBudget (
   `RouteSample` (the editor calls their methods). Gate `tests/integration/test_layout_compiler.gd` (fixture
   `tests/helpers/fixture_layout.tscn`).
 
+### Difficulty variants of a layout and the mission difficulty (Phase 16 t10a)
+
+Route ships always fly Normal numbers, so Assault difficulty is what a layout **contains**. A mission reads the difficulty once, at load.
+
+- **`difficulty_mask`** (`@export_flags("Easy", "Normal", "Hard", "Very Hard")`, default 15 = all four; bit = `1 << EnemyDifficulty.Level`)
+  is on `LayoutSpawn`, `RouteCueMarker` and `LayoutEvent`. `LayoutCompiler.compile(layout, issues, difficulty)`,
+  `events(layout, difficulty)`, `compile_spawn(…, difficulty)` and `route_from_path(path, relative_to, difficulty)` leave out a node
+  whose mask lacks the level (`in_mask()`); every difficulty argument defaults to NORMAL, and launch paths' cues follow the compile.
+  Sections, waves and stops are never masked. Boss bay routes (`ReinforcementBay`) compile at Normal: no mask there.
+- **Seeds stay put.** `compile()` writes `SpawnEntryResource.seed_index`, the spawn's position in its wave **as if nothing were
+  masked** (a spawn with no enemy takes none); `WaveManager` seeds from it instead of the list position. So a spawn dropped at one
+  difficulty moves no other seed. **Adding** a masked spawn does move the Normal seeds of the spawns after it: put a new
+  difficulty-only spawn **last** in an existing wave.
+- **The mission's level.** `Level1Director` resolves `difficulty_override` (test seam, -1) or `EnemyDifficulty.current()` once in
+  `_ready()`, compiles sections and events with it and sets `WaveManager.difficulty`. `WaveManager` (-1 = stamp nothing) writes
+  `difficulty_override` on every spawned node that has it, before `add_child()` and before `on_spawned`; `TurretGroup` forwards it to
+  its members. A route ship ignores it. Not covered: children an OWN spawn creates by another path (a laser fence's posts, a
+  `TwinLaserPairSpawn`'s drones) read the live setting; level 1 has none. `Level1Director.layout_path` is the second test seam
+  (which layout it plays).
+- `LayoutLint` checks any level (t10b, → *Layout lint*, **Per difficulty**), and the editor previews any level (t11, →
+  *The timeline dock*, **Previewing a difficulty**).
+- Gates: the mask rows of `test_layout_compiler.gd`, `tests/integration/test_difficulty_layouts.gd` (seeds, stamp, turret group,
+  director) and the Easy rows of `test_assault_determinism.gd`, on `tests/fixtures/layout/difficulty_variant_layout.tscn`.
+
+**Level 1's variants (Phase 16 t12; judgement, not play-tested).** In `level_1_layout.tscn`; Normal flies what it flew before.
+
+| Difficulty | Change | Where (`<section>/<wave>/<spawn>`) |
+|---|---|---|
+| Not on Easy (mask 14) | the pair's first volley is one rail shot, not two | `deep_space/W13_11_0s/Sniper2`, first `rail_shot` |
+| Not on Easy | the diagonal five flies the corridor without firing | `deep_space/W16_14_0s/Fighter`, `aimed_burst` |
+| Not on Easy | the third ram passes without charging | `planet_approach/W08_28_0s/RamCorvette3`, `charge` |
+| Not on Easy | the second gunship holds its opening broadside | `cloud_descent/W19_62_0s/HeavyGunship2`, port `battery` |
+| Hard and up (mask 12) | a third drone dives down the centre | `deep_space/W02_1_0s/SwarmDroneHard` |
+| Hard and up | a fighter crosses against the left one | `planet_approach/W03_11_0s/FighterHard` |
+| Very Hard (mask 8) | a second ram beside the 15.5 s one | `deep_space/W17_15_5s/RamCorvetteVeryHard` |
+
+The three added spawns are family templates placed with `LayoutTimelineModel.place()` and are the last child of their wave, so no
+Normal seed moves. Rows in `test_difficulty_layouts.gd` compare the content of the four difficulties, pin the wave counts and
+seed positions, and check each added spawn against its placed template (points, handles, speed, holds, cue actions). That row
+lists the added spawns in `LEVEL_1_ADDED`, so adding, renaming or re-templating one needs that edit; moving a cue mask does not.
+
 ### Layout lint — `LayoutLint`, `LintIssue`, `LayoutBudget` (Phase 15 t8)
 
-`LayoutLint.check(layout) -> Array[LintIssue]` (`assault/layout/layout_lint.gd`, static, pure, off-tree safe, `@tool`) checks a layout
-by rules; the gate fails on an ERROR (`test_layout_lint.gd` sweeps every `*_layout.tscn` under `assault/`) and the editor dock (t9)
-shows both severities. `LintIssue` (`lint_issue.gd`): `severity` (`LintIssue.Severity { ERROR, WARNING }`, append-only), `rule`,
+`LayoutLint.check(layout, difficulty := NORMAL) -> Array[LintIssue]` (`assault/layout/layout_lint.gd`, static, pure, off-tree safe,
+`@tool`) checks a layout by rules; the gate fails on an ERROR (`test_layout_lint.gd` sweeps every `*_layout.tscn` under `assault/` at
+all four difficulties) and the editor dock (t9) shows both severities. `LintIssue` (`lint_issue.gd`): `severity` (`LintIssue.Severity { ERROR, WARNING }`, append-only), `rule`,
 `node_path` (relative to the layout root), `message`; `str()` is one line, `ERROR L2 no_pop_in opening/W1/Lead: ...`;
 `LayoutLint.format(issues, max_lines)` caps a print. **It never instantiates an enemy scene**: the hull is `hull_rect(scene)` (the
 first root `CollisionShape2D` with a shape, read through `get_state()`, its rect x scale, rotation ignored: the `RouteFollower` end
@@ -460,6 +501,12 @@ rule's box), classes are `root_classes(scene)` (root script `get_global_name()` 
 | L11 `names` | ERROR | copy names unique across the layout; a `NAME_PARAMS` param (`partner`, `target`) holds another copy's **full** name, alive in the same section at the cue time |
 | L12 `section_time` | WARNING | a DURATION section's last trigger and every copy's route end fit its duration |
 | L13 `no_emp_in_assault` | ERROR | no EMP zone, sector jammer, EMP mine, EMP-laying minefield (`w_emp` > 0 or an EMP child mine) or `lay` cue with `variant` EMP |
+| L14 `difficulty_mask` | ERROR | every `LayoutSpawn`, `RouteCueMarker` (launch paths' too) and `LayoutEvent` has a `difficulty_mask` naming at least one of the four difficulties and no bit above them; the same at every difficulty |
+
+**Per difficulty (Phase 16 t10b).** L1-L13 judge what the compiler emits at `difficulty`: a masked-off spawn, cue or event does not
+exist there (L11 fails a `partner` / `target` param whose spawn is masked out at that level; L13 skips a masked-off wall). L10 reads the
+**same** `LayoutBudget` at every difficulty, so a Very Hard addition must fit under the level's ceilings. Waves are never dropped, so
+L8's and L12's last trigger is unchanged.
 
 **L9's pre-reject (Phase 15 t20a, bit-identical):** per copy, `route_reach(route)` is a box holding every position the timeline can
 sample (the box of the curve's points and absolute handles, grown by max(1, s / 8 + 0.5) px, s = max(`bake_interval`, 3 x the longest
@@ -468,6 +515,10 @@ a strip that meets neither that box swept by the hull nor the box itself is skip
 `RouteTimeline.position_at(t)` (`sample(t).position` by the same arithmetic, no heading, no `RouteSample`; pinned bit for bit by
 `tests/unit/test_route_timeline_position_at.gd`). A differential run (old / new lint over level 1 and every fixture layout) gave
 identical issues; level 1's lint fell from about 1.07 s to 0.40 s.
+
+**One timeline per route (Phase 16 t10b, bit-identical):** the `RouteTimeline` L1 builds for a spawn is reused by L4-L6 and by every
+copy flying that very route (it is immutable once built). A differential run over level 1 and three fixtures at all four
+difficulties gave identical issues; level 1's lint fell from about 0.40 s to 0.30 s.
 
 **Not modelled:** the player's EMP Blast holds a route ship up to 5 s, so L8 / L10 are exact only for a player who never fires it;
 L10 does not count OWN spawns (a turret group's members, a jammer) or ships a launcher sends out; formation slots after the first
@@ -502,9 +553,17 @@ ships alive now, and the `LayoutLint` list (click selects the node). Every edit 
 prints "UndoRedo history mismatch"); views rebuild once per frame after any undo / redo version change. The plugin scripts have no
 `class_name` and no logic.
 
+**Previewing a difficulty (Phase 16 t11).** A dropdown in the dock (Easy / Normal / Hard / Very Hard, Normal when the dock opens)
+sets `LayoutTimelineModel.preview_difficulty`. `alive_at()` then lists only what a level compiled at it has, each copy's `route`
+carries only its cues, and the lint list is that difficulty's (its label names it). The editor drawing multiplies the alpha of a
+masked spawn (path, ghosts and launch paths), cue or event by `AssaultLayout.MASKED_ALPHA` through the static
+`AssaultLayout.preview_alpha(node, mask)`; `LayoutPath.timing_route()` keeps every cue so a masked one is drawn dimmed, not dropped.
+This is view state: `AssaultLayout.preview_difficulty` is **not exported** (never saved), and changing it adds no undo action and
+does not mark the scene modified. Masks themselves are set in the inspector. The slider's length counts every spawn, masked or not.
+
 **All logic is `LayoutTimelineModel`** (`assault/layout/layout_timeline_model.gd`, `@tool`, GUT-tested): `sections()`, `waves(section)`
 (sorted, ties in child order), `length(section)` (DURATION: `duration`; else the last trigger or route end), `alive_at(section, t)`
-(`{ name, spawn, position, heading, rotation }` per ROUTE copy, from `RouteTimeline`; rotation is the follower's facing rule with the
+(`{ name, spawn, route, position, heading, rotation }` per ROUTE copy, from `RouteTimeline`; rotation is the follower's facing rule with the
 scene's `sprite_forward_angle()`, read through `get_state()` / the root script default), `add_wave()`, `set_trigger()` /
 `sorted_index()`, `add_spawn(wave, template, enemy, at)`, static `place(template, p)` (§2.20's placement rule: edge from p, RIGHT and a
 right-half TOP / BOTTOM mirror first, slide clamped to `slide_range`, point 0 = p), `mirror(spawn)`, `add_stop(spawn, point)` (appended,
@@ -731,7 +790,7 @@ Source: `assault/scenes/projectiles/`. Pooling: `global/components/bullet_pool.g
   `enemy_bullet.tscn` until Ph17's audit. `test_enemy_bullet_lifetime.gd` sweeps every round: `max_distance` over the
   slowest speed any shooter fires it at (read from config fields, never typed) must fit `max_time`.
 - `enemy_ordnance/` — **enemy ordnance** (Ph4): `enemy_ordnance.gd` (`EnemyOrdnance`, an `Area2D` with a `Kind` enum), `gravity_bomb.tscn`, `mine.tscn`, `pursuit_bomb.tscn`, `energy_torpedo.tscn` (Ph12 t4, a second PURSUIT_BOMB scene with 120 damage-unit Health; the named const `ENERGY_TORPEDO`, not in `scene_for()`), and `enemy_ordnance_scenes.gd` (`EnemyOrdnanceScenes`: the scene constants, `scene_for(kind)`, `pool_size_for(kind, cfg)`). Not an `EnemyBullet` and not a `BaseEnemy` (never in `enemies`, no score). `HurtBox` 512/96 + `Health` 1: any player bullet or rocket **defuses** it (a pop, no blast). A `ProximityArea` (mask 128) is polled each tick once armed; set off, it blinks for `warning_time` then detonates via `ContactBlast.spawn` into its parent. Gravity bomb: straight at `launch` speed, 16 s / 1800 px. Mine: ejected for 0.3 s, then stationary, fizzles (no blast) at `mine_life`, 10 s backstop. Pursuit bomb: steers at `turn_rate` for `steer_window`, then freezes its heading and accelerates, 10 s / 2400 px. One accumulated clock, no `Timer`. Pools should set `persist_after_owner_death`. Its speeds are NOT in `_every_shipped_enemy_bullet_speed()`; `test_enemy_bullet_lifetime.gd` has per-kind rows. Behaviour: `tests/integration/test_enemy_ordnance.gd`. The Bomber (`bomber/bomber.gd`, `Bomber.drop()`) takes it from three `persist_after_owner_death` pools; on an Assault route it drops only on a cue (`BomberRouteActions`); otherwise `BomberBrain` flies bombing runs (t10: mine walls placed by distance on an undamped lead, gravity / pursuit bombs on a damped one — `bomber/ENEMY.md`).
-- `enemy_rockets/` — **enemy rockets** (Ph5, t5 + t6): `enemy_rocket.gd` (`EnemyRocket`, an `Area2D`, `enum Kind { DUMB, PURSUIT, CLUSTER, WARHEAD, SUBMUNITION }`), `dumb_rocket.tscn`, `pursuit_rocket.tscn`, `cluster_rocket.tscn`, `submunition.tscn`, `delayed_warhead.tscn`, `enemy_rocket_scenes.gd` (`EnemyRocketScenes.scene_for(kind)`, `pool_size_for(kind, cfg)` = `count × ceil(max_time / cfg.salvo_period_min)`). A sibling of `EnemyOrdnance`; never in `enemies`, never scored. **Tuning lives in each scene's exports** (DUMB 140 → 520 px/s, no steering, 16 / 16, blast r 36, 4.0 s / 1800 px; PURSUIT 120 → 440 px/s, 1.6 rad/s for 3.0 s after a 0.35 s boost, `lead_max` 0.8, 18 / 18, blast r 40, 6.0 s / 2400 px). `launch(dir, aim_point, launcher)`: the launcher's `launch_velocity()` component along `dir` is inherited; the impact `HitBox` (layer 32 only, mask 640, `ROCKET`) opens only once the rocket is `rocket_clear_radius() + body_radius + arm_clearance` from the launcher's **current** position. The impact hurts enemies, ordnance, Ram plates (an armoured hull lets it through via `ArmorQuery`) and asteroids; the player and allies take only the `ContactBlast` (256). Shoot-down `HurtBox` 512 / mask 96, resolved by the rocket's own `area_entered`: a player bullet or missile and the rocket destroy each other with no blast (another rocket's HitBox and a `CONTACT` HitBox are ignored). PURSUIT steers by lead pursuit (`TargetInfo.intercept`, else `predicted_position(lead_max)`) capped by `Steering.turn_toward`; no player → no turn; after the window the heading freezes. **EMP (Ph9 t5):** a steering rocket (`turn_rate > 0`) is in `SeekingOrdnance.ENEMY_GROUP` from `launch()` to `_mark_done()` / `reset()`; `jam_guidance(source)` (`EmpPulse.TARGET_SEEKERS`) ends its guidance window for that life (it flies straight and keeps its blast). **CLUSTER** (120 → 380 px/s, 0.7 rad/s, 16 / 16, 4.0 s / 1200 px) splits when the player is within `split_distance` 260 px or on the tick that reaches `split_time` 2.0 s: it emits `expired` with no blast and spawns `cluster_count` 4 unpooled, self-freeing **SUBMUNITION**s (520 px/s, 8 / 8, blast r 22, 1.2 s / 600 px) into its own container, fanned over `cluster_fan_deg` 36° about the predicted point, launched with `launcher = null`; shot first, it leaves nothing. **WARHEAD** (100 → 240 px/s, 0.6 rad/s, 12 impact / 30 blast, blast r 110, 7.0 s / 1300 px): after `prox_arm_seconds` 0.6 it polls its `ProximityArea` (r 70, mask 128), stops dead on the first hit, blinks 12 Hz for `warning_time` 0.4 and blasts; (trigger + blast) / warning = 450 ≥ 420. Nose-up (`rotation = heading.angle() + PI / 2`) with a `RocketTrail` and a `Sprite2D` body (t9: `enemy_rocket.png` for DUMB and PURSUIT - the latter tinted violet -, `enemy_cluster_rocket.png`, `enemy_submunition.png`, `enemy_warhead.png` with a code-glow `BlinkLight` sprite that glows dim in flight and blinks 12 Hz while the warhead counts down, all in `assault/assets/sprites/projectiles/`; the only `_draw()` left is the warhead's blast-radius ring); `RocketTrail.offset_behind` is per scene, at the tail of its art. Lifetime expiry is a fizzle (pop, no blast); after a detonation or shoot-down `expired` goes out two physics ticks later (see `_end_after_overlaps()`: an immediate pool recycle re-hit the enemy). Behaviour: `tests/integration/test_enemy_rockets.gd` (fixture launcher `tests/helpers/rocket_launcher_fixture.gd`); lifetime rows in `test_enemy_bullet_lifetime.gd`. The **Missile Corvette** (`enemies/missile_corvette/`, Ph5 t7) fires them from four `persist_after_owner_death` pools (3 / 6 / 3 / 4) via `MissileCorvette.fire(kind, aim_point)`, which sets no rocket field and answers `launch_velocity()` / `rocket_clear_radius()` (40); shell and fight (t8: HOLD_ARC broad arc, 45° launch cone, TELEGRAPH / SALVO with predicted aim points per kind) in `tests/integration/test_missile_corvette.gd` — `missile_corvette/ENEMY.md`. `EnemyRocketScenes.export_of(kind, property, fallback)` reads any rocket scene export without instantiating it (the corvette reads `cruise_speed` for its intercepts).
+- `enemy_rockets/` — **enemy rockets** (Ph5, t5 + t6): `enemy_rocket.gd` (`EnemyRocket`, an `Area2D`, `enum Kind { DUMB, PURSUIT, CLUSTER, WARHEAD, SUBMUNITION }`), `dumb_rocket.tscn`, `pursuit_rocket.tscn`, `cluster_rocket.tscn`, `submunition.tscn`, `delayed_warhead.tscn`, `enemy_rocket_scenes.gd` (`EnemyRocketScenes.scene_for(kind)`, `pool_size_for(kind, cfg)` = `count × ceil(max_time / cfg.salvo_period_min)`). A sibling of `EnemyOrdnance`; never in `enemies`, never scored. **Tuning lives in each scene's exports** (DUMB 140 → 520 px/s, no steering, 16 / 16, blast r 36, 4.0 s / 1800 px; PURSUIT 120 → 440 px/s, 1.6 rad/s for 3.0 s after a 0.35 s boost, `lead_max` 0.8, 18 / 18, blast r 40, 6.0 s / 2400 px). `launch(dir, aim_point, launcher)`: the launcher's `launch_velocity()` component along `dir` is inherited; the impact `HitBox` (layer 32 only, mask 640, `ROCKET`) opens only once the rocket is `rocket_clear_radius() + body_radius + arm_clearance` from the launcher's **current** position. The impact hurts enemies, ordnance, Ram plates (an armoured hull lets it through via `ArmorQuery`) and asteroids; the player and allies take only the `ContactBlast` (256). Shoot-down `HurtBox` 512 / mask 96, resolved by the rocket's own `area_entered`: a player bullet or missile and the rocket destroy each other with no blast (another rocket's HitBox and a `CONTACT` HitBox are ignored). PURSUIT steers by lead pursuit (`TargetInfo.intercept`, else `predicted_position(lead_max)`) capped by `Steering.turn_toward`; no player → no turn; after the window the heading freezes. **EMP (Ph9 t5):** a steering rocket (`turn_rate > 0`) is in `SeekingOrdnance.ENEMY_GROUP` from `launch()` to `_mark_done()` / `reset()`; `jam_guidance(source)` (`EmpPulse.TARGET_SEEKERS`) ends its guidance window for that life (it flies straight and keeps its blast). **CLUSTER** (120 → 380 px/s, 0.7 rad/s, 16 / 16, 4.0 s / 1200 px) splits when the player is within `split_distance` 260 px or on the tick that reaches `split_time` 2.0 s: it emits `expired` with no blast and spawns `cluster_count` 4 unpooled, self-freeing **SUBMUNITION**s (520 px/s, 8 / 8, blast r 22, 1.2 s / 600 px) into its own container, fanned over `cluster_fan_deg` 36° about the predicted point, launched with `launcher = null`; shot first, it leaves nothing. **WARHEAD** (100 → 240 px/s, 0.6 rad/s, 12 impact / 30 blast, blast r 110, 7.0 s / 1300 px): after `prox_arm_seconds` 0.6 it polls its `ProximityArea` (r 70, mask 128), stops dead on the first hit, blinks 12 Hz for `warning_time` 0.4 and blasts; (trigger + blast) / warning = 450 ≥ 420. Nose-up (`rotation = heading.angle() + PI / 2`) with a `RocketTrail` and a `Sprite2D` body (t9: `enemy_rocket.png` for DUMB and PURSUIT - the latter tinted violet -, `enemy_cluster_rocket.png`, `enemy_submunition.png`, `enemy_warhead.png` with a code-glow `BlinkLight` sprite that glows dim in flight and blinks 12 Hz while the warhead counts down, all in `assault/assets/sprites/projectiles/`; the only `_draw()` left is the warhead's blast-radius ring); `RocketTrail.offset_behind` is per scene, at the tail of its art. Lifetime expiry is a fizzle (pop, no blast); after a detonation or shoot-down `expired` goes out two physics ticks later (see `_end_after_overlaps()`: an immediate pool recycle re-hit the enemy). Behaviour: `tests/integration/test_enemy_rockets.gd` (fixture launcher `tests/helpers/rocket_launcher_fixture.gd`); lifetime rows in `test_enemy_bullet_lifetime.gd`. The **Missile Corvette** (`enemies/missile_corvette/`, Ph5 t7) fires them from four `persist_after_owner_death` pools (3 / 6 / 3 / 4) via `MissileCorvette.fire(kind, aim_point)`, which sets no rocket field and answers `launch_velocity()` / `rocket_clear_radius()` (40); shell and fight (t8: HOLD_ARC broad arc, 45° launch cone, TELEGRAPH / SALVO with predicted aim points per kind) in `tests/integration/test_missile_corvette.gd` — `missile_corvette/ENEMY.md`. `EnemyRocketScenes.export_of(kind, property, fallback)` reads any rocket scene export without instantiating it (the corvette reads `cruise_speed` for its intercepts). **Difficulty (Ph16 t7):** the launcher tunes `turn_rate` (ceiling 1.76) and `lead_max` to its ship's level between `acquire()` and `launch()` ([global.md](global.md) → *Enemy difficulty*).
 - `missiles/` — `homing/` and `warhead/` secondary munitions fired by `RocketState`. The homing rocket (Ph9 t3/t4) expires through a `ProjectileLifetime` (6 s / 2400 px / the Assault world rect) and implements the seeking-ordnance retarget contract (`SeekingOrdnance`, [global.md](global.md) → *Seeking ordnance*): a hijacked rocket turns slowly back at its target, blasts the player for 18 (never 100), can be shot down or lured into an enemy, and fizzles after 2.5 s. Neither rocket hits another player rocket.
 - `hijack_pulse/` — **the Hacker Frigate's control dart** (Ph9 t9): `hijack_pulse.gd` (`HijackPulse`, a `Node2D` with **no collision areas**: it claims by distance) and `hijack_pulse.tscn` (`speed` 900, `claim_radius` 16, a `ProjectileLifetime` 1.6 s / 1400 px / the world rect). `launch(rocket, source)` places it at the source's hull centre; it homes exactly on the rocket and, within 16 px, calls `retarget(player, -1.0, source)` and expires on the same tick (the rocket draws the tether). Pooled by the Hacker's `DartPool`; never self-freed. Its row in `test_enemy_bullet_lifetime.gd` (1400 / 900 = 1.56 s ≤ 1.6 s).
 - `piercing_beam/` — the sustained beam projectile for the BEAM weapon behavior.
@@ -836,7 +895,7 @@ Built in t6 (shell, burst cannon), t7 / t8 (the other mounts) and t9 (`TurretGro
   `StateLight`.
 - **`TurretMount extends Node2D`** (`mounts/turret_mount.gd`; the Ph10 seam, never reads its host's type): `enum Variant { BURST_CANNON, SWEEP_BEAM, ROCKET_BATTERY,
   PULSE_RING, LANCE, BEAM_CANNON, HEAVY_CANNON, SPREAD_CANNON, RAPID_PULSE, MISSILE_FAN, TORPEDO_TUBE }`, `enum Phase { SCAN, TRACK, TELEGRAPH, FIRE, COOLDOWN, UNPOWERED }` (both append-only), signals `phase_changed(phase: int)` and
-  `round_fired(projectile: Node2D)`. Writes only its own `rotation` (turn-rate limited, local to its parent). `traverse_deg` (default 360; a slot's `traverse_deg_override` replaces it) limits the arc it aims, scans and fires in, turning along the arc and never through the blocked sector. `TurretMountBuilder.build()` builds mount + pools for `DefenseTurret` and `ModularHull.build_mounts()`. Partial lead `P.lerp(intercept, lead_blend)`, fires only
+  `round_fired(projectile: Node2D)`. Writes only its own `rotation` (turn-rate limited, local to its parent). `traverse_deg` (default 360; a slot's `traverse_deg_override` replaces it) limits the arc it aims, scans and fires in, turning along the arc and never through the blocked sector. `TurretMountBuilder.build()` builds mount + pools for `DefenseTurret` and `ModularHull.build_mounts()`, and tunes a gun mount (not a beam or ring mount) to the host's difficulty before sizing its pools (Ph16 t7). Partial lead `P.lerp(intercept, lead_blend)`, fires only
   inside `fire_cone_deg / 2`, a cooldown clock that survives perception flicker, and an optional `telegraph_gate: Callable` (a group's stagger). A variant is a
   subclass overriding hooks (`_aim_point_for`, `_shot_speed`, `_tracks`, `_wants_telegraph`, `_telegraph_seconds`, `_telegraph_done`, `_on_telegraph_start`,
   `_fire_tick`, `_pre_tick`, `_weapon_tick`, `_stop_weapon`, `pool_specs`); tuning lives in its scene's exports, read by gates through `TurretMountScenes.export_of()`.
@@ -898,8 +957,8 @@ calls `wave_manager.load_section()`, and advances on the section's `EndCondition
 `level_complete`.
 
 **`level_1_director.gd`** is the level-specific orchestrator, and since Phase 15 t20b it plays the **drawn layout**
-`level_1_layout.tscn` (below). In `_ready()` it instantiates the layout once, adds every section `LayoutCompiler.compile()` makes of it,
-builds the per-section event schedule from `LayoutCompiler.events()`, boots `ScoreTracker` and spawns the HUD. `_build_sections()`,
+`level_1_layout.tscn` (below). In `_ready()` it reads the mission difficulty (Phase 16 t10a, *Difficulty variants*), instantiates the layout once, adds every section
+`LayoutCompiler.compile()` makes of it at that difficulty, builds the per-section event schedule from `LayoutCompiler.events()`, boots `ScoreTracker` and spawns the HUD. `_build_sections()`,
 `_build_schedules()` and the static `laser_column_schedule()` are the off-tree entry points tests call (each instantiates and frees its own
 layout; `load()` is lazy, so preloading the script loads no enemy scene). `_build_sections()` hands every caller resources no other call
 shares: the compiler passes the layout's own `formation` sub-resource through, so the director duplicates it (a caller may write to what
@@ -1082,6 +1141,12 @@ where `WaveManager` applies `initial_props`; `_enter_tree()` covers an override 
 afterwards and still lands before any child's `_ready()`, which a boss's behaviour children
 depend on. Full reasoning: the `ShipConfig` section of [global.md](global.md). Pinned by
 `tests/integration/test_config_instance_isolation.gd`.
+
+**Difficulty rides the same hooks (Phase 16 t3).** `BaseEnemy.privatise_config()` also remembers the shared `.tres` as the shipped
+values, and the first `_enter_tree()` resolves the difficulty (a `finish_route` child → Normal, so a route ship is always Normal; else
+`difficulty_override`; else `EnemyDifficulty.current()`) and, off Normal, tunes the private copy through `EnemyDifficulty.apply()`
+before any child's `_ready()`, then calls `_on_difficulty_applied(level)` for pool resizes. Normal writes nothing. Details: *Enemy
+difficulty* in [global.md](global.md); gates `test_difficulty_seam.gd`, `test_difficulty_identity.gd`.
 
 ⚠️ **The object `load()`/`preload()` returns is still shared and must never be written** — that is
 process-wide balance data. The per-instance copy is what `entity.config` holds, not what the loader

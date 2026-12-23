@@ -173,3 +173,120 @@ func test_camera_motion_changed_signal_carries_the_new_value() -> void:
 	s.set_camera_motion(&"off")
 	assert_eq(seen, [&"off"])
 	s.free()
+
+
+# --- difficulty (Phase 16 t1) -------------------------------------------------------------
+
+func test_default_difficulty_on_empty_disk() -> void:
+	_sandbox.clear_all()
+	var s := _fresh()
+	s._load()
+	assert_eq(s.get_difficulty(), &"normal", "Normal is the stated default")
+	s.free()
+
+
+func test_difficulty_round_trips_through_a_second_instance() -> void:
+	_sandbox.clear_all()
+	var writer := _fresh()
+	writer._load()
+	writer.set_difficulty(&"very_hard")
+	writer.free()
+
+	var reader := _fresh()
+	reader._load()
+	assert_eq(reader.get_difficulty(), &"very_hard")
+	reader.free()
+
+
+func test_difficulty_rejects_an_unknown_value_without_a_signal() -> void:
+	## BOUNDARY. push_warning is expected and not asserted on.
+	_sandbox.clear_all()
+	var s := _fresh()
+	s._load()
+	s.set_difficulty(&"hard")
+	var seen: Array = []
+	s.difficulty_changed.connect(func(value: StringName) -> void: seen.append(value))
+	s.set_difficulty(&"nightmare")
+	assert_eq(s.get_difficulty(), &"hard", "an unknown value is refused")
+	assert_eq(seen, [], "a refused value emits nothing")
+	s.free()
+
+
+func test_difficulty_load_falls_back_to_normal_on_an_unknown_stored_value() -> void:
+	_sandbox.clear_all()
+	var cfg := ConfigFile.new()
+	cfg.set_value(SettingsStateScript.SECTION_GAMEPLAY, SettingsStateScript.KEY_DIFFICULTY, "nightmare")
+	cfg.save(SettingsStateScript.SAVE_PATH)
+
+	var reader := _fresh()
+	reader._load()
+	assert_eq(reader.get_difficulty(), &"normal", "an unknown value on disk falls back to Normal")
+	reader.free()
+
+
+func test_setting_the_same_difficulty_emits_nothing() -> void:
+	_sandbox.clear_all()
+	var s := _fresh()
+	s._load()
+	var seen: Array = []
+	s.difficulty_changed.connect(func(value: StringName) -> void: seen.append(value))
+	s.set_difficulty(&"normal")
+	assert_eq(seen, [], "setting the current value emits nothing")
+	s.free()
+
+
+func test_difficulty_changed_signal_carries_the_new_value() -> void:
+	_sandbox.clear_all()
+	var s := _fresh()
+	s._load()
+	var seen: Array = []
+	s.difficulty_changed.connect(func(value: StringName) -> void: seen.append(value))
+	s.set_difficulty(&"easy")
+	assert_eq(seen, [&"easy"])
+	s.free()
+
+
+func test_difficulty_changed_is_declared_with_one_stringname_argument() -> void:
+	var s := _fresh()
+	var found := false
+	for sig: Dictionary in s.get_signal_list():
+		if sig["name"] == &"difficulty_changed":
+			found = true
+			var args: Array = sig["args"]
+			assert_eq(args.size(), 1, "one argument")
+			assert_eq(args[0]["type"], TYPE_STRING_NAME, "a StringName")
+	assert_true(found, "difficulty_changed is declared")
+	s.free()
+
+
+func test_a_difficulty_save_leaves_the_other_keys_alone() -> void:
+	## BOUNDARY: _save() writes every key, so a difficulty write must not clobber them.
+	_sandbox.clear_all()
+	var writer := _fresh()
+	writer._load()
+	writer.set_open_space_scheme(&"keys")
+	writer.set_camera_motion(&"off")
+	writer.set_difficulty(&"hard")
+	writer.free()
+
+	var reader := _fresh()
+	reader._load()
+	assert_eq(reader.get_open_space_scheme(), &"keys")
+	assert_eq(reader.get_camera_motion(), &"off")
+	assert_eq(reader.get_difficulty(), &"hard")
+	reader.free()
+
+
+func test_scheme_and_motion_saves_keep_the_difficulty() -> void:
+	_sandbox.clear_all()
+	var writer := _fresh()
+	writer._load()
+	writer.set_difficulty(&"easy")
+	writer.set_open_space_scheme(&"keys")
+	writer.set_camera_motion(&"reduced")
+	writer.free()
+
+	var reader := _fresh()
+	reader._load()
+	assert_eq(reader.get_difficulty(), &"easy", "the other saves must not clobber difficulty")
+	reader.free()
