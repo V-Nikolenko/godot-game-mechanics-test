@@ -5625,8 +5625,8 @@ replayable**; dynamic AI stays an Open Space feature.
 
 ## Phase 16 - Enemy rework, phase 16: behaviour-driven difficulty tiers (2026-12-23)
 
-Plan: `docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md` revision 3 (tasks t1-t9, t10a, t10b, t11-t13 in `tasks.json`), revised after
-plan review rounds 1 and 2 (`4-review.md`, 20 findings, answered in the plan's §9 and §10) and the owner's CHANGES_REQUESTED. Research: `1-context.md`, `2-research.md` there.
+Plan: `docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md` revision 4 (tasks t1-t9, t10a, t10b, t11-t13 in `tasks.json`), revised after
+plan review rounds 1-3 (`4-review.md`, 26 findings, answered in the plan's §9, §10 and §11) and the owner's CHANGES_REQUESTED after each. Research: `1-context.md`, `2-research.md` there.
 Nothing here was play-tested; every number is judgement.
 
 **Architecture and names (later phases build on these).**
@@ -5653,7 +5653,9 @@ Nothing here was play-tested; every number is judgement.
 - **Pools grow, never shrink**: `BaseEnemy._on_difficulty_applied(level)` (virtual, called right after the apply, only off-Normal, before
   any child's `_ready()`) is where a family resizes scene `BulletPool`s sized from a tuned field, with the existing sizing helper on the
   private config (Fighter, Gatling, Bomber, Missile Corvette). It runs inside `_enter_tree()`, so it reaches pools with `get_node()` and
-  reads projectile values off the `PackedScene`, never `@onready` members. An empty `BulletPool.acquire()` returns null, so a missed resize makes a
+  reads projectile values off the `PackedScene`, never `@onready` members. Each resizing family's formula is
+  `static func difficulty_pool_sizes(cfg) -> Dictionary` (pool node path → needed size) on its root script, shared by the hook and the
+  t13 pool registry. An empty `BulletPool.acquire()` returns null, so a missed resize makes a
   harder difficulty fire less; t13's pool registry sweep gates it.
 - **Fairness inequalities are kept at every difficulty.** A field used in an existing config inequality (a dodge, fairness or design
   bound an earlier phase asserted on shipped values) gets a floor / ceiling that keeps it, or stays untagged; a floor or ceiling never
@@ -5661,7 +5663,12 @@ Nothing here was play-tested; every number is judgement.
   `{name, scene, levels, check, reason}`, static checks on the built entity), evaluated at all four levels by t13. Applied this phase:
   `EnemyRocket.turn_rate` ceiling 1.76 (PURSUIT `cruise_speed / turn_rate >= 250`), `guidance_seconds` untagged; Ram `lead_max` and
   `windup_track_fraction` untagged, `wind_up_seconds` floor 0.625 (post-freeze dodge window ≥ 0.25 s), `line_up_cap` floor 0.42 (the
-  hard-brake rule); Dreadnought broadside cooldown ≥ its built mount's. **A later phase that tags a field, or adds an inequality over a
+  hard-brake rule); Dreadnought broadside cooldown ≥ its built mount's; Dreadnought `ram_wind_up_seconds` floor 1.0 and
+  `ram_track_fraction` untagged (the ram lane rule, 0.5764 s for the Assault fighter). The eleven rule names: `fighter_cover_budget`,
+  `gatling_assault_deferral`, `ram_worst_case`, `ram_post_freeze`, `ram_hard_brake`, `ram_assault_deferral`,
+  `corvette_assault_deferral`, `pursuit_turn_radius`, `rocket_launcher_speed`, `dreadnought_broadside_cooldown`, `dreadnought_ram_lane`.
+  An Assault deferral bound (`*_assault_deferral`) is registered NORMAL-only: Assault ships it concerns are route ships (always Normal),
+  and a longer Easy window only defers other attackers longer. **A later phase that tags a field, or adds an inequality over a
   tagged field, adds a rule there** (Phase 20 for beams, rings, mines and hazards).
 - **The §30 profile groups are re-read as lever categories** (the 24 configs' `@export_group`s are not renamed): consts in the config /
   weapon script — `DIFFICULTY_LEVERS { field: category }`, `DIFFICULTY_VALUES { field: [easy, normal, hard, very_hard] }` (absolute,
@@ -5681,7 +5688,8 @@ Nothing here was play-tested; every number is judgement.
   `TurretMountBuilder.build()` before pool sizing and before host writes. `BeamTurretMount` / `SweepBeamMount` / `PulseRingMount` are
   skipped by the builder. Beams, rings, mines, laser walls and hazards are not tuned.
 - **Bosses**: `max_concurrent_attacks` / `critical_max_concurrent_attacks` take [1, 2, 3, 3] / [2, 3, 4, 4]; the §25 ladder structure is
-  never tuned. **Exempt configs** (no map, reason in t13's list): Bonus Drone, Salvage Drone, Jamming Structure (hazard cycle),
+  never tuned. The Fortress's critical periods (`critical_spoke_period`, `critical_ring_period`) are tuned with the same `cooldown`
+  factor as the normal-phase ones, so the critical phase still speeds up at every difficulty. **Exempt configs** (no map, reason in t13's list): Bonus Drone, Salvage Drone, Jamming Structure (hazard cycle),
   Laser Emitter, Power Source, Shield Generator.
 - **Very Hard branches**: sniper `decoy_telegraph`, sooner relocation through `break_min` / `break_cap` (not `relocate_cap`, a travel
   timeout), more varied angles (`min_bearing_change`, `random_candidates`, `seed_jitter`), Razor `fake_chance` / `reverse_chance`, base
@@ -5699,6 +5707,9 @@ Nothing here was play-tested; every number is judgement.
   started with (this needs the t3 seam: t10a depends on t1 and t3); `LayoutLint.check(layout, difficulty)` + rule **L14 `difficulty_mask`**; the lint sweep runs every layout at all four
   difficulties with **one** `LayoutBudget`. Level 1 variants add difficulty-only spawns only as the last child of an existing wave, so
   Normal seeds never move (pinned by a row); the variant list is logged here by t12.
+
+**Accepted residue.** The Heavy Gunship's own-rockets-never-hit-it row is repeated at Very Hard (t7); the Dreadnought's "own fire never
+hits it" row is measured at Normal only — the phase that places the Dreadnought in a level should run it at Very Hard.
 
 **Deferred.** General attack tokens and morale (Phase 14 H1 / F4) — Phase 17 / 20 candidates; beam / ring / mine / bomb / laser-wall /
 hazard / jammer-field difficulty and their fairness inequalities per difficulty (incl. the per-drop mine warnings Bombers and Mine Layers
