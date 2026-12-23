@@ -265,7 +265,7 @@ Corvette's cycle: HUNT → LINE_UP → WIND_UP → CHARGE → RECOVER → HUNT. 
   the angle to the pursuit direction, never negative), so the swing happens where the charge stopped.
 - **RECOVER** `ram_recover_seconds` 2.0, speed × 0.5, the ordinary hunt guidance: the punish window. An EMP or the death cancels the cycle (`on_emp_started()`,
   `silence()`); losing one engine mid-cycle keeps it.
-- API: `ram_aborts()`, `ram_charges()`, `ram_ready_in()`, `charge_dir()`, `charge_point()`, `charge_length()`, `edge_limit()`, `ram_aim_point()`,
+- API: `ram_aborts()`, `ram_charges()`, `charge_dir()`, `charge_point()`, `charge_length()`, `edge_limit()`, `ram_aim_point()`,
   `ram_line_frozen()`, `ram_lane()`. Fairness: the frozen lane (`wind_up × (1 − track_fraction)` = 0.72 s) outlasts (104 + the player's hurt radius) / its
   `cruise_speed()` + 0.25 s for both player scenes. The ram's own torpedo is overtaken by the charge and hurts nothing (real-physics row).
 

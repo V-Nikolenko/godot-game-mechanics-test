@@ -100,7 +100,6 @@ func fighter()        -> SpawnConfig: return SpawnConfig.new(FIGHTER)
 func drone()          -> SpawnConfig: return SpawnConfig.new(DRONE)
 func ram()            -> SpawnConfig: return SpawnConfig.new(RAM)
 func sniper()         -> SpawnConfig: return SpawnConfig.new(SNIPER)
-func sniper_enemy()   -> SpawnConfig: return SpawnConfig.new(SNIPER_ENEMY)
 func gatling_interceptor() -> SpawnConfig: return SpawnConfig.new(GATLING_INTERCEPTOR)
 func razor_drone()    -> SpawnConfig: return SpawnConfig.new(RAZOR_DRONE)
 ## The Heavy Gunship (Phase 10): a modular gun platform with its own brain and mover. Never give it a `.move()` (t11 takes level 1's rails off).
@@ -284,19 +283,12 @@ func wave(trigger_time: float, entries: Array) -> WaveResource:
 	w.entries.assign(resolved)
 	return w
 
-func level(name: String, waves: Array) -> LevelResource:
-	var l := LevelResource.new()
-	l.level_name = name
-	l.waves.assign(waves)
-	return l
-
 # ── Scene path constants ──────────────────────────────────────────────────────
 
 const FIGHTER        := "res://assault/scenes/enemies/fighter/fighter.tscn"
 const DRONE          := "res://assault/scenes/enemies/swarm_drone/swarm_drone.tscn"
 const RAM            := "res://assault/scenes/enemies/ram_corvette/ram_corvette.tscn"
 const SNIPER         := "res://assault/scenes/enemies/sniper/sniper.tscn"
-const SNIPER_ENEMY   := SNIPER  ## Alias kept so existing b.sniper_enemy() calls still compile.
 const GATLING_INTERCEPTOR := "res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor.tscn"
 const RAZOR_DRONE    := "res://assault/scenes/enemies/razor_drone/razor_drone.tscn"
 const HEAVY_GUNSHIP  := "res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn"

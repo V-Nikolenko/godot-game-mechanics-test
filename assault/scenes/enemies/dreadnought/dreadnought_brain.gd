@@ -846,11 +846,6 @@ func _hold_desired(target: TargetInfo, pos: Vector2) -> Vector2:
 # HUNT -> LINE_UP (the nose comes on at the side rates x `jets_turn_factor`) -> WIND_UP (a lane from the bow, the line freezes) -> CHARGE (a `mover.boost` along
 # the frozen nose) -> RECOVER (the punish window) -> HUNT. The charge always runs along the NOSE: it never follows an aim the nose is not on.
 
-## Seconds until the next LINE_UP may start (INF before `critical`).
-func ram_ready_in() -> float:
-	return _ram_ready_in
-
-
 ## LINE_UPs that ran out of `ram_line_up_cap` not aimed and went back to HUNT.
 func ram_aborts() -> int:
 	return _ram_aborts

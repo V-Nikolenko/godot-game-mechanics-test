@@ -14,10 +14,6 @@ enum RouteSpawnAnchor { VIEW_AT_SPAWN, WORLD_X_VIEW_Y, WORLD }
 const VIEW_SIZE := Vector2(1280.0, 720.0)
 
 
-static func view_size() -> Vector2:
-	return VIEW_SIZE
-
-
 ## The camera a route is anchored to: the Assault `ArenaCamera` (found through `EnemyWorld.arena()`, the one lookup of its
 ## group), else the root viewport's current `Camera2D` (a few tests use a plain one), else null.
 static func camera(tree: SceneTree) -> Camera2D:

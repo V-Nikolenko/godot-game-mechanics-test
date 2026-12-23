@@ -53,13 +53,3 @@ func _on_hit_box_area_entered(area: Area2D) -> void:
 static func _stops_rounds(area: Area2D) -> bool:
 	var host: Node = area.owner if area.owner != null else area.get_parent()
 	return host != null and host.has_method(&"stops_enemy_rounds") and host.call(&"stops_enemy_rounds") == true
-
-## Reflect-mode flip: reverses this enemy bullet so it becomes a friendly projectile.
-## Layers/mask are swapped to player-projectile (64) hitting enemy hurt (513).
-func become_friendly() -> void:
-	_direction = -_direction
-	rotation += PI
-	var hb := get_node_or_null("HitBox") as HitBox
-	if hb:
-		hb.collision_layer = 64
-		hb.collision_mask = 513

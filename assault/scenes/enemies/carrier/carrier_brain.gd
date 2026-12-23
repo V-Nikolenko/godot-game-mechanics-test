@@ -171,11 +171,6 @@ func accepts_tow() -> bool:
 	return false
 
 
-## True while the hull is in a panic (the core exposed).
-func is_panicking() -> bool:
-	return phase == Phase.PANIC
-
-
 ## 1 / `one_engine_turn` / `no_engine_turn` with 2 / 1 / 0 engines.
 func turn_factor() -> float:
 	return [config.no_engine_turn, config.one_engine_turn, 1.0][clampi(engines_alive, 0, 2)]
@@ -189,11 +184,6 @@ func speed_factor() -> float:
 ## 1 / `one_engine_sway` / `no_engine_sway` (Assault).
 func sway_factor() -> float:
 	return [config.no_engine_sway, config.one_engine_sway, 1.0][clampi(engines_alive, 0, 2)]
-
-
-## The rotation sign toward the dead engine's side with exactly one lost, else 0. Port (local +x) dead: the nose yaws toward +x, rotation decreasing.
-func list_sign() -> float:
-	return _list_sign
 
 
 ## Assault: the sway's leash centre.

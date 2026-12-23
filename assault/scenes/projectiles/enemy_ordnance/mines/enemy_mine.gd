@@ -205,10 +205,6 @@ func chain_trigger(delay: float) -> void:
 	_chain_clock = 0.0
 
 
-func is_chained() -> bool:
-	return _chained
-
-
 ## Global positions of the live mines within `chain_radius` of this CHAIN mine, as of its last refresh (every
 ## `LINK_REFRESH` s); the "fuse links" it draws. Empty for any other variant.
 func link_points() -> Array[Vector2]:

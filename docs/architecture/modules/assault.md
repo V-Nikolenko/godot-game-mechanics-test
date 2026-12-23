@@ -35,7 +35,7 @@ assault/scenes/
 │       └── visualizers/         e.g. sniper aim line
 ├── projectiles/                 Player + enemy ordnance
 │   ├── bullets/bullet.gd        Player bullet — UNPOOLED, frees itself off-screen (pierce, sniper)
-│   ├── enemy_bullet/            EnemyBullet (become_friendly() flips it to a player projectile)
+│   ├── enemy_bullet/            EnemyBullet
 │   │   └── rounds/              The pooled enemy round family: pulse_round / scatter_round / gatling_stream_round / heavy_shell / rail_round .tscn + EnemyRounds + RailTrail (the sniper shot's fading trail)
 │   ├── enemy_ordnance/         EnemyOrdnance: gravity_bomb / mine / pursuit_bomb .tscn + EnemyOrdnanceScenes (persistent, shoot-down-able, not in `enemies`); mines/ = the Ph7 EnemyMine family (6 variant scenes, EnemyMineScenes, PulseRing, EmpRing)
 │   ├── enemy_rockets/           EnemyRocket: dumb / pursuit / cluster / submunition / delayed_warhead .tscn + EnemyRocketScenes (Ph5; impact hurts enemies, blast hurts the player)
@@ -128,8 +128,8 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   descriptor carries a `route` — gives the ship a `RouteFollower`. It also expands
   `FormationResource`s into per-slot spawns.
 - **`WaveBuilder`** is a fluent authoring DSL (`b.fighter().route(b.straight_route(...))
-  .delay(...)` …). It builds `SpawnEntryResource` / `WaveResource` /
-  `LevelResource` objects and centralizes the enemy scene-path constants. `straight_route()` and
+  .delay(...)` …). It builds `SpawnEntryResource` / `WaveResource`
+  objects and centralizes the enemy scene-path constants. `straight_route()` and
   formation helpers (`v_`, `w_`, `wedge_`, `line_`, `diagonal_`, `cluster_`) live here — a formation is a *spawn layout* only; an AI enemy takes its squad role from `SquadController` once it is alive (the `w_` shape is Ph3's `WFormation`).
 - **The old path mover is gone (Phase 15 t23).** `EnemyPathMover`, `MovementResource` and its eight subclasses, `SpawnEntryResource.movement` / `exit_mode` / `exit_time` / `look_*`, `WaveBuilder.move()` / `free_after()` / `look_*()` / `shoot_*()` and the movement builders, `ArenaCamera.enemy_cull_rect()` / `EnemyWorld.cull_rect()` and level 2 were deleted; a `RouteFollower` is the only writer of a route ship's motion. Gate `tests/integration/test_no_rails.gd` keeps the names out and `WORLD_SCALE` out of movement code.
 - **Squads from spawns.** `WaveBuilder.SpawnConfig.squad(id: StringName)` stamps a
@@ -234,7 +234,7 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
 - **`AssaultFrame`** (`routes/assault_frame.gd`, static): `origin(tree, anchor)` is the world position of a route's view pixel (0, 0):
   `AssaultFrame.RouteSpawnAnchor { VIEW_AT_SPAWN, WORLD_X_VIEW_Y, WORLD }` (nested, append-only) = camera `global_position +
   follow_offset() - (640, 360)`, its y part only, or (0, 0). The camera is the `ArenaCamera` (`EnemyWorld.arena()`), else the root
-  viewport's current plain `Camera2D` (its `offset`), else none (origin ZERO). `view_size()` = 1280 x 720.
+  viewport's current plain `Camera2D` (its `offset`), else none (origin ZERO). `VIEW_SIZE` = 1280 x 720.
 - **`RouteFollower`** (`routes/route_follower.gd`, a `Node` child of the ship) is the **only writer** of a route ship's position and
   rotation. Exports `route`, `anchor`, `origin_override` (INF = use the frame; a launcher's world origin), `min_exit_speed` 120 and
   `face_turn_rate` 3.0 rad/s (both judgement). Its `_ready()` awaits the actor's `ready` when needed, then runs the suspension sequence
@@ -774,10 +774,7 @@ Source: `assault/scenes/projectiles/`. Pooling: `global/components/bullet_pool.g
 
   All of the above is pinned by `tests/integration/test_player_bullet_lifetime.gd` and
   `tests/integration/test_enemy_bullet_lifetime.gd`.
-- `enemy_bullet/enemy_bullet.gd` — `EnemyBullet`; `become_friendly()` flips its direction and
-  collision so it damages enemies instead of the player. Currently unused — its only caller,
-  the parry ability `reflect_state.gd`, was removed as dead code (2026-09-08): its input action
-  had already been replaced by `use_ability` and no scene instanced it.
+- `enemy_bullet/enemy_bullet.gd` — `EnemyBullet`, the base enemy round.
 - `enemy_bullet/rounds/` — **the enemy round family** (Ph3): `pulse_round.tscn`, `scatter_round.tscn`,
   `gatling_stream_round.tscn` and `heavy_shell.tscn`, each an *inherited scene* of `enemy_bullet.tscn` with no new
   script (so each is a pooled `EnemyBullet` with its own `ProjectileLifetime`), plus `EnemyRounds`
@@ -825,7 +822,7 @@ Conventions: [PROJECT.md](../PROJECT.md) → *Mines, minefields and the Mine Lay
   Warning rule for every scene (asserted from exports): `(trigger_radius + effect_radius) / warning_time >= 440 + own_speed`.
 - **Registration and footprint.** A mine is a `HazardInfo` (`kind = &"mine"`, `radius = trigger_radius + hazard_pad` 60, `avoid_weight` 1.0) that
   registers on `launch()`, unregisters in `_mark_done()` / `_exit_tree()` / `retire()` / the tick a natural fizzle starts, and re-registers after a
-  `reparent()`. `carry_velocity` (set by a moving `Minefield`) is added to the reported velocity only. `is_live()`, `is_fizzling()`, `is_chained()`.
+  `reparent()`. `carry_velocity` (set by a moving `Minefield`) is added to the reported velocity only. `is_live()`, `is_fizzling()`.
 - **Placed mines** (`placed = true`): self-owned, no backstop (`use_world_rect` off too, so a mine authored above the Assault corridor does not
   expire on its first tick), `mine_life = placed_life` (0). A deferred `_start_if_placed()` runs it after the parent's `_ready()`.
 - **`Minefield`** (`hazards/minefield/`, [HAZARD.md](../../../assault/scenes/hazards/minefield/HAZARD.md)): AUTHORED / RING / GRID / SCATTER patterns, seeded

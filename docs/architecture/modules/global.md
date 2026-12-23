@@ -94,7 +94,7 @@ global/
 ├── resources/                 # data-driven Resource definitions
 │   ├── attack/                # AttackPatternResource + subtypes
 │   ├── formation/             # FormationResource + formation subtypes
-│   ├── waves/                 # LevelResource / WaveResource / SpawnEntryResource
+│   ├── waves/                 # WaveResource / SpawnEntryResource
 │   ├── levels/                # LevelSection / BackgroundPhase
 │   ├── ship_config.gd, score_config.gd, skill_challenge_resource.gd
 └── ui/                        # dialog system, pause menu, player/ship menu, mission HUD
@@ -425,21 +425,14 @@ constant of the right value.
 `DefenseProfile` (`class_name DefenseProfile extends Node`) is per-instance data for what a
 `HurtBox` accepts, replacing a hardcoded mask assignment. A `Node`, not a `Resource`, because
 armour state is runtime state that must be per-instance — a shared `Resource` would leak one
-instance's "armour stripped" flip to every instance using it, the same trap `ShipConfig.privatise()`
+instance's changed flags to every instance using it, the same trap `ShipConfig.privatise()`
 exists to avoid.
 
 Exports `accepts_player_bullets` / `accepts_player_rockets` / `accepts_environment` /
 `accepts_hazard_contact` (all default `true`) and `accepted_damage_types: Array[HitBox.DamageType]`
 (default empty = accept all). `mask()` folds the four flags into a `CollisionLayers` bitmask (all
 four true = 1121: `PLAYER_HITBOX | PLAYER_ROCKETS | ENVIRONMENT | HAZARD_CONTACT`). `apply_to(hurt_box)`
-writes `mask()` and `accepted_damage_types` onto a `HurtBox` and remembers it for later.
-
-`apply_alternate()` is a **one-way** switch to a second flag set (`alternate_accepts_*`, same
-defaults) and re-applies to the last `HurtBox` passed to `apply_to()`. It was built for the legacy
-ram ship's "armour breaks on the first missile hit" rule; **no shipped enemy uses it** since the Ram
-Corvette's armour became a deflection rule on a full-size hurtbox (`ArmorPlate`, Phase 4 t16). It is
-kept and unit-tested on a fixture (`tests/unit/test_defense_profile.gd`). There is no way back to the
-primary flags once switched.
+writes `mask()` and `accepted_damage_types` onto a `HurtBox`.
 
 `BaseEnemy._ready()` resolves a `DefenseProfile` child by type if the scene authored one (no shipped
 scene does today), otherwise creates a default one on the fly (mask 1121, so no scene needs editing)
@@ -448,13 +441,6 @@ default 1121 and refuses damage in `_on_received_damage` (`RamCorvette`, `Carrie
 `ArmorPlate` / `ArmorQuery`). An `EnemyModule` part (not a `BaseEnemy`) writes its own hurtbox layer and mask (1120) through
 the same `CollisionLayers` constants rather than using a profile, since it has nothing to
 resolve one for it.
-
-```gdscript
-# A scene-authored profile (no shipped enemy does this today):
-@onready var defense_profile: DefenseProfile = $DefenseProfile   # or BaseEnemy.defense_profile
-func _on_some_one_way_event() -> void:
-    defense_profile.apply_alternate()   # one-way; re-applies to the HurtBox automatically
-```
 
 ### ContactProfile and ContactBlast — `contact_profile.gd`, `contact_blast.gd`
 
@@ -1209,7 +1195,7 @@ Pure-data `Resource` types (shareable `.tres` assets; runtime state is kept out 
     ⚠️ Unlike its two siblings it **deliberately ignores `ship.rotation`** — `base_angle` is absolute world space and the caller owns any precession. A boss hull spins while its core ring fires (the Space Fortress's `critical` spin; first the retired station's 0.5 rad/s laser phase, where folding in the hull rotation would have added ~1.6 ring spacings of uncontrolled drift per ring). Pinned by `tests/integration/test_radial_attack_pattern.gd`.
 - **movement/** — deleted in Phase 15 t23 (`MovementResource` and its subtypes; Assault ships fly `EnemyRoute`s).
 - **formation/** — `FormationResource` (base; `compute_slots() -> Array[FormationSlot]`, each slot an `offset` + `delay`). Subtypes: `line`, `v`, `w` (`WFormation`, Ph3: centre first, odd slots trailing at `−depth`, delay growing outward), `wedge`, `diagonal`, `cluster`. `WaveManager` spawns one ship per slot. **A formation is a spawn layout, not a behaviour**: for an AI enemy it only decides where and when the ships appear — their squad roles come from `SquadController` afterwards.
-- **waves/** — `LevelResource` (`level_name` + ordered `waves`), `WaveResource` (`trigger_time` + `entries`), `SpawnEntryResource` (one ship/formation: `ship_scene`, `base_offset`, `spawn_delay`, `route` fields, optional `formation`, `initial_props`).
+- **waves/** — `WaveResource` (`trigger_time` + `entries`), `SpawnEntryResource` (one ship/formation: `ship_scene`, `base_offset`, `spawn_delay`, `route` fields, optional `formation`, `initial_props`).
 - **levels/** — `LevelSection` (one timed segment: `background_phase`, `transition_in_duration`, section-relative `waves`, `end_condition` ∈ {DURATION, WAVES_COMPLETE, ENEMIES_CLEARED}, `duration`) and `BackgroundPhase` (target alphas/scales/timings for the background renderer to tween toward).
 - **logs/** — `LogEntryResource` (`id`, `title`, `body`, `sequence`). One `.tres` per lore-log
   entry; the catalogue is whatever sits in `entries/` at runtime — `LogState` sweeps the directory

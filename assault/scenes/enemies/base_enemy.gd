@@ -33,9 +33,7 @@ var _hit_effect: HitEffect
 var _explosion_effect: ExplosionEffect
 
 ## Resolved in `_ready()`: the scene-authored `DefenseProfile` child if there is one, otherwise a
-## default one (all `accepts_*` true, mask 1121) created on the fly. Exposed so a subclass can
-## call `apply_alternate()` on it (no shipped enemy does since the Ram Corvette's armour became a
-## deflection rule, t16).
+## default one (all `accepts_*` true, mask 1121) created on the fly.
 var defense_profile: DefenseProfile
 
 ## Resolved in `_ready()` the same way: the scene-authored `ContactProfile` child, otherwise a default

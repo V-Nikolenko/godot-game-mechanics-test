@@ -273,11 +273,6 @@ func clock() -> float:
 	return _clock
 
 
-## The hangars' module ids, port first.
-func hangar_ids() -> Array:
-	return _bays.keys()
-
-
 ## Phase 14 t13 (plan §2.13): the live hangar whose `Mouth` is nearest [param from], or `&""` when none lives. A destroyed hangar's mouth is
 ## never offered (an idle child's dock leg goes only to a live one).
 func nearest_live_hangar(from: Vector2) -> StringName:

@@ -140,7 +140,7 @@ cooldown draw (the cue decides; no rng). `cancel()` folds the tell; darts in fli
 
 ### Test seams
 
-`force_orbit_direction(dir)` (±1; a cone still overrides it while inside), `orbit_angle()`, `orbit_speed(dir)`, `held_range()`, `in_cone`,
+`force_orbit_direction(dir)` (±1; a cone still overrides it while inside), `orbit_speed(dir)`, `held_range()`, `in_cone`,
 `cone_kind`, `view_clamp_bound`, `break_offs`, `start_engaged`, `patrol_anchor`. The pulse (read-only): `pulse_cooldown`, `pulses_fired`, `telegraphs`,
 `telegraph_cancels`, `darts_fired`, `claims_this_pulse`, `live_darts()`; on the ship `dart_pool()`, `dish_open()`, `tell_kind()`, `charge_ring_radius()`,
 `ripple_count()`. **A long movement row must switch the pulse off** (`first_pulse_delay = 1000`, as `test_hacker_frigate.gd::_spawn()` does).

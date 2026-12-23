@@ -167,9 +167,9 @@ b.ram().at(0, -400).route(b.straight_route(140))
 
 ---
 
-### `sniper` — Sniper (alias `sniper_enemy`)
+### `sniper` — Sniper
 
-**Builder:** `b.sniper()` (alias `b.sniper_enemy()`)  
+**Builder:** `b.sniper()`  
 **Scene:** `sniper.tscn`  
 **Movement:** AI (`SniperBrain`): a relocation cycle — flies to its nearest legal firing point, settles, aims (1.3 s, dim line) and locks (0.5 s, bright line) standing still, fires one rail round (with a fading `RailTrail`), breaks contact, then relocates to a new firing angle at least 45° round the player, never across it; it holds fire when a rock blocks its line of sight. In Assault the firing points stay a margin inside the corridor and a budget expiry in AIM/LOCK waits for the shot. In Open Space it has no route. On an Assault route a `RouteFollower` suspends the brain and the sniper fires only on its cue, from a pause on screen (the legacy rail cycle was deleted in Phase 15 t11–t14).  
 **Shoots:** Yes — one rail round per telegraphed shot (`rail_round.tscn`).  
@@ -747,7 +747,7 @@ scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up
 | **Route-flying enemies** | Every non-boss level ship flies a `.route(...)`; the old `.move()` rail is deleted (Phase 15 t23). |
 | **Routes suspend self-AI enemies** | `drone`, `razor_drone`, `heavy_gunship`, `carrier`, `fighter`, `gatling_interceptor`, `ram`, `sniper`, `bomber` — a `RouteFollower` suspends their AI (`suspend_ai()`); they act only on cues. The ram keeps its ARMOR contact armed. |
 | **Routes end by their own rule** | A route frees its ship at its end (off the view or flying out along its last heading); there is no `free_after`. |
-| **`sniper_enemy` on a route** | The brain is suspended; it shoots only on a cue from a stop. Spawned without a route it runs its AI relocation loop. |
+| **`sniper` on a route** | The brain is suspended; it shoots only on a cue from a stop. Spawned without a route it runs its AI relocation loop. |
 | **Heavy Gunship spawns above the screen** | Use `y` between `-400` and `-600` in design units so it enters from off-screen top (level 1: `.at(0, -500)` / `.at(160, -500)`, never `-160`, which is inside the level-start laser wall). A Carrier uses `y` about `-260` (world-anchored x) and never goes in an `ENEMIES_CLEARED` section. |
 | **Offsets are design-unit (640×360 space)** | Do NOT multiply by 2. `WaveManager` handles the `WORLD_SCALE` conversion. |
 | **Rockets hurt enemies by impact only** | An `EnemyRocket`'s impact hits enemies, ordnance, Ram plates and asteroids; its blast hurts only the player and allies. Never put a rocket launcher where its own rockets can overlap its hull (`rocket_clear_radius()`). |

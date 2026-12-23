@@ -232,11 +232,6 @@ func is_fusing() -> bool:
 	return _fusing
 
 
-## True once the fuse has run out or HP reached 0.
-func is_detonated() -> bool:
-	return _detonated
-
-
 ## Starts the fuse the first tick a ship's hurtbox overlaps the armed contact box, then counts it in accumulated `delta`
 ## (no `Timer`). The light blinks while it burns. A retiring wreck never fuses: its boxes are off.
 func _tick_fuse(delta: float) -> void:

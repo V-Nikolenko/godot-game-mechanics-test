@@ -17,7 +17,7 @@ post, not the gap.
 | Damage | 0: `ContactProfile` NONE and **no `ContactHitBox`** (the power source / turret precedent) |
 | Speed | none: no brain, no `EnemyMover`, no `AssaultDrift` of its own — the fence's `AssaultDrift` carries both posts in Assault |
 | Body | one `CircleShape2D` r 18 shared by the body (layer 1) and the `HurtBox` (layer 512, mask 65) |
-| Sprite | `laser_emitter.png` (40 px post with a red lens, `Sprite2D`); its state light is the `StateLight`. The orphan `laser_wall.png` was rejected (a shield dome, not a post) |
+| Sprite | `laser_emitter.png` (40 px post with a red lens, `Sprite2D`); its state light is the `StateLight` |
 | Scene / config | `laser_emitter.tscn` / `laser_emitter_config.tres` (flat `LaserEmitterConfig`, no extra fields) |
 | Score | 40; **`counts_as_escape` false**, so a post that drifts off the bottom never breaks the combo |
 
