@@ -13,7 +13,7 @@
 ## `PENDING` names what an open task still has to fix. The task that fixes one deletes its line: an entry that already passes,
 ## or names nothing measured, fails the gate, so the list can only shrink.
 ##
-## Scenes are instantiated and never enter the tree, so nothing a `_ready()` writes is counted (the Bonus Drone's 1.5 scale).
+## Scenes are instantiated and never enter the tree, so nothing a `_ready()` writes is counted (so a scale or tint set there would slip past it).
 extends GutTest
 
 const EDGE: GDScript = preload("res://scripts/lib/sprite_edge.gd")
@@ -66,9 +66,7 @@ const SIZE_CLASSES: Dictionary = {
 
 ## "share:<sprite under SPRITES>" or "size:<enemy directory>" -> the task of the epic plan that fixes it.
 const PENDING: Dictionary = {
-	"share:enemies/drone.png": "t10",
 	"share:enemies/missile_corvette.png": "t12",
-	"size:bonus_drone": "t10",
 	"size:razor_drone": "t11",
 	"size:missile_corvette": "t12",
 }

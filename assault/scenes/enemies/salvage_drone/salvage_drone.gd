@@ -14,7 +14,7 @@ extends BaseEnemy
 ## into `reward_parent`, or the drone's own parent when none is set. A pickup keeps an empty `persistent_id`, so
 ## `PickupState` never records it. A warp-out pays nothing and never sets `was_killed`.
 ##
-## Visual until the art task (§2.15): `drone.png` tinted teal-white at 1.3 scale; body and hurtbox share one r 22 circle.
+## Visual: `salvage_drone.png`, untinted at scale 1 (see ENEMY.md); body and hurtbox share one r 22 circle.
 
 ## The warp-out burst colour.
 const WARP_COLOR := Color(0.55, 1.0, 0.95)

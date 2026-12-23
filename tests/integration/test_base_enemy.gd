@@ -350,6 +350,36 @@ func test_the_bonus_drone_resolves_a_profile_without_a_contact_hitbox() -> void:
 	assert_eq(drone.hurt_box.collision_mask, _DEFAULT_MASK_AFTER_READY, "hurtbox mask unchanged")
 
 
+## The Bonus Drone is a gold prize, not a small threat (Phase 17 t10): the art carries the colour and the size, so
+## `_ready()` tints and scales nothing.
+func test_the_bonus_drone_is_gold_by_its_art_and_is_drawn_as_authored() -> void:
+	var drone := _spawn("%s/bonus_drone/bonus_drone.tscn" % _ENEMY_ROOT) as BaseEnemy
+	var sprite := drone.get_node("Sprite2D") as Sprite2D
+	assert_eq(sprite.scale, Vector2.ONE, "no runtime scale")
+	assert_eq(sprite.modulate, Color.WHITE, "no runtime tint")
+	assert_eq(sprite.texture.resource_path, "res://assault/assets/sprites/enemies/bonus_drone.png")
+	assert_eq(drone.health.max_health, 1, "one hit")
+
+	var img := sprite.texture.get_image()
+	var drawn := img.get_used_rect().size
+	assert_between(maxi(drawn.x, drawn.y), 26, 32, "drawn size")
+	var strong := 0
+	var gold := 0
+	var red := 0
+	for y in img.get_height():
+		for x in img.get_width():
+			var p := img.get_pixel(x, y)
+			if p.a < 0.5 or p.v < 0.3 or p.s < 0.5:
+				continue
+			strong += 1
+			if p.h >= 0.07 and p.h <= 0.17:
+				gold += 1
+			elif p.h < 0.05 or p.h > 0.92:
+				red += 1
+	assert_eq(red, 0, "a red accent reads as a threat")
+	assert_gt(float(gold), 0.5 * float(strong), "gold is its main colour: %d of %d" % [gold, strong])
+
+
 func test_a_scene_authored_contact_profile_is_used_instead_of_a_default() -> void:
 	var container := Node2D.new()
 	add_child_autofree(container)

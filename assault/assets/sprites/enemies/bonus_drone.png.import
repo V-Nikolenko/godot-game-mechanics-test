@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b26xhr1bfvoqf"
-path="res://.godot/imported/drone.png-b00c500edb30df0dd55baf012315408a.ctex"
+uid="uid://b7c66bvd511d3"
+path="res://.godot/imported/bonus_drone.png-d9de264e75b9db753d8d0314fc23d324.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assault/assets/sprites/enemies/drone.png"
-dest_files=["res://.godot/imported/drone.png-b00c500edb30df0dd55baf012315408a.ctex"]
+source_file="res://assault/assets/sprites/enemies/bonus_drone.png"
+dest_files=["res://.godot/imported/bonus_drone.png-d9de264e75b9db753d8d0314fc23d324.ctex"]
 
 [params]
 

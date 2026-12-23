@@ -12,7 +12,7 @@
 | HP | 1 |
 | Damage | 0 (`bonus_drone.tscn` authors no `ContactHitBox` node) |
 | Speed | 1120 px/s, set by its spawn route (no config field) |
-| Sprite | `drone.png` (gold modulate, 1.5× scale) |
+| Sprite | `assault/assets/sprites/enemies/bonus_drone.png`, 32×32 canvas, 32×26 drawn: a gold cargo capsule between two gold-tipped navy side pods, nose-up (scene turns it by π), no red, no gun, no tint or scale |
 | Scene | `bonus_drone.tscn` |
 | Config | `bonus_drone_config.tres` |
 
