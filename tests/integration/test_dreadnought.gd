@@ -515,7 +515,7 @@ func test_the_core_blink_and_the_emergency_strobe_never_touch_the_snapshot(mode:
 		d._process(0.0 if i == 0 else 0.05)
 		blink.append(light.get_state())
 		strobe.append(lights.visible)
-	var on := StateLight.State.COMMIT
+	var on := StateLight.State.VENTING
 	var off := StateLight.State.OFF
 	assert_eq(blink, [on, on, on, on, on, off, off, off, off, off], "%s: the core blinks on %.2f s" % [mode, blink_period])
 	assert_eq(strobe, [true, true, true, true, false, false, false, false, true, true], "%s: the lights strobe on %.2f s" % [mode, strobe_period])

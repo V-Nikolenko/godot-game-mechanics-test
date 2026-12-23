@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://assault/scenes/enemies/shield_generator/shield_generator.gd" id="1_sg"]
 [ext_resource type="Script" path="res://global/components/hurtbox_component.gd" id="2_sg"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://global/components/assault_drift.gd" id="5_sg"]
 [ext_resource type="Script" path="res://assault/scenes/enemies/shield_generator/shield_generator_brain.gd" id="6_sg"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/shield_generator.png" id="sprite_tex"]
+[ext_resource type="Script" path="res://global/components/state_light.gd" id="7_sg"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_sg"]
 radius = 30.0
@@ -86,3 +87,6 @@ script = ExtResource("6_sg")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 show_behind_parent = true
 texture = ExtResource("sprite_tex")
+
+[node name="StateLight" type="Node2D" parent="."]
+script = ExtResource("7_sg")

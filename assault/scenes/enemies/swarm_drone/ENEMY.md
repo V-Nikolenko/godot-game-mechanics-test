@@ -4,7 +4,7 @@
 is *going*, and on a miss curves round for exactly one more pass. Replaces the old Kamikaze Drone
 (now deleted) on every level-1 and station-reinforcement rail, and the old Open Space PatrolDrone
 (now deleted) in the hub's ambient patrol — see "Spawn notes" below.
-**Fantasy / threat:** A hornet that circles, tenses (yellow light), then lunges (red light) — dodge
+**Fantasy / threat:** A hornet that circles, tenses (yellow light), then lunges (a white flash, then red) — dodge
 the lunge and it swings back once for a second try. Harmless to touch unless its red light is on.
 
 ---
@@ -31,8 +31,8 @@ the lunge and it swings back once for a second try. Harmless to touch unless its
 - **Attack:** no projectiles. An EXPLOSIVE `ContactProfile`: the `ContactHitBox` is live only while
   armed (BURST, or permanently under a rail). A touch deals `collision_damage`, detonates a
   `ContactBlast` (48 px, 15 damage) and kills the drone. Shot down while armed, it also detonates.
-- **Light:** `StateLight` — yellow (CHARGING) in WINDUP, red (ARMED) in BURST and on rails, off
-  otherwise.
+- **Light:** `StateLight` — yellow (CHARGING) in WINDUP; white (COMMIT) as the BURST starts, the tick its direction freezes, and
+  red (ARMED) from `BURST_COMMIT_LIGHT` 0.12 s on (an EMP in the white drops it to red); red on rails; off otherwise.
 - **Death / scoring:** 10 points. A contact death is scored as a kill (`was_killed`), like the
   Kamikaze. Leaving the arena in Assault is an escape.
 - **Squad:** `squad` (a `SquadController`) may be set before `add_child`; the drone joins it in
@@ -194,7 +194,7 @@ A hub Swarm Drone keeps its own signature idle (the shared ring + flocking). **A
 
 ## Route dash (Phase 15 t12)
 
-A route Swarm Drone (a `RouteFollower` owns its motion and suspends the brain; `on_suspended()` only lights it ARMED and leaves the squad) acts through `SwarmDroneRouteActions` (`swarm_drone_route_actions.gd`): `dash(telegraph, speed, seconds, lead)`, the shared `RouteDash` (`assault/scenes/systems/routes/route_dash.gd`). Telegraph (CHARGING; it keeps its route and turns toward the aim at the follower's `face_turn_rate`), then it **locks** `dir = (aim_point(lead) - position).normalized()` and flies straight along it for `seconds`, whatever the player does after, then hands back to the follower's end rule along `dir` (`finish_route(dir, speed)`); no later cue fires. Numbers (config group *Route dash*, *judgement*): 0.3 s, 520 px/s, 1.6 s, lead 0.4 s. A missing / non-positive param means the config value; an EMP before the lock drops the dash, after the lock it hands back at once. Gate `tests/integration/test_route_actions_dash.gd`.
+A route Swarm Drone (a `RouteFollower` owns its motion and suspends the brain; `on_suspended()` only lights it ARMED and leaves the squad) acts through `SwarmDroneRouteActions` (`swarm_drone_route_actions.gd`): `dash(telegraph, speed, seconds, lead)`, the shared `RouteDash` (`assault/scenes/systems/routes/route_dash.gd`). Telegraph (CHARGING; it keeps its route and turns toward the aim at the follower's `face_turn_rate`), then it **locks** (light COMMIT for 0.15 s, then ARMED) `dir = (aim_point(lead) - position).normalized()` and flies straight along it for `seconds`, whatever the player does after, then hands back to the follower's end rule along `dir` (`finish_route(dir, speed)`); no later cue fires. Numbers (config group *Route dash*, *judgement*): 0.3 s, 520 px/s, 1.6 s, lead 0.4 s. A missing / non-positive param means the config value; an EMP before the lock drops the dash, after the lock it hands back at once. Gate `tests/integration/test_route_actions_dash.gd`.
 
 ## Assault: route actions (Phase 15)
 

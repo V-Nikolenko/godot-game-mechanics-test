@@ -86,7 +86,7 @@ its visuals; **nothing is applied once dying** (a part killed during the death s
 Visuals (the shell's part):
 - `listing`: `dead_engine_side()` is written (+1 port, −1 starboard) and that side's `ListSmoke/Port` or `ListSmoke/Starboard` sprite shows.
 - `crippled`: `dead_engine_side()` back to 0 (both dead); `EmergencyLights` strobes (`visible` toggled every `emergency_strobe_period` 0.2 s from `_process`).
-- `critical`: the core `Light` blinks COMMIT / OFF every `core_blink_period` 0.25 s (never over a wreck) and `CriticalOverlay` shows.
+- `critical`: the core `Light` blinks VENTING (orange, an overloading reactor; white is the engines' real ram) / OFF every `core_blink_period` 0.25 s (never over a wreck) and `CriticalOverlay` shows.
 
 The brain's attack cap (`attack_cap()`): `max_concurrent_attacks` 2, `critical_max_concurrent_attacks` 3 once `critical` **or** `crippled` has been entered (a later
 entry on the other track never lowers it).

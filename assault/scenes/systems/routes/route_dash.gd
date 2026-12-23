@@ -4,7 +4,8 @@ extends RouteActions
 ## docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md §2.13). A dash is an `ends_route` action that takes over motion: a **telegraph**
 ## (`StateLight` CHARGING; the ship keeps flying its route and turns toward the aim at the follower's `face_turn_rate`), then it
 ## **locks** `dir = (aim_point(lead) - position).normalized()` and flies straight along `dir` at `speed` for `seconds`, whatever the
-## player does after the lock. Then it finishes the route (`RouteFollower.finish_route(dir, speed)`): the end rule frees the hull at
+## player does after the lock. The lock shows COMMIT (white: the direction is frozen) for the first `_commit_light_seconds()` of the
+## flight, then ARMED (Phase 17 t3); a flight cut or ended inside that window drops to ARMED too. Then it finishes the route (`RouteFollower.finish_route(dir, speed)`): the end rule frees the hull at
 ## once when it is out of the shake-free view and otherwise lets it keep going along `dir` until it leaves. No later cue fires.
 ##
 ## Contact is already armed on a route ship, so a dash arms nothing. A family subclass says what a dash takes from its config
@@ -15,6 +16,8 @@ extends RouteActions
 enum DashPhase { IDLE, TELEGRAPH, FLY }
 
 const DASH := &"dash"
+## How long the flight shows COMMIT after the lock before ARMED (s).
+const COMMIT_LIGHT_SECONDS := 0.15
 
 var dash_phase: DashPhase = DashPhase.IDLE
 ## Seconds / speed / duration / lead the running dash was started with.
@@ -29,6 +32,9 @@ var locked := false
 
 var _start := 0.0
 var _fly_left := 0.0
+## Seconds of COMMIT left in this flight, and whether the light still owes its change to ARMED.
+var _commit_left := 0.0
+var _commit_showing := false
 var _rotation := 0.0
 
 
@@ -42,6 +48,11 @@ func _resolve(_params: Dictionary) -> Dictionary:
 ## The lead (seconds of the player's velocity) used at the lock: `params_lead` as authored by default.
 func _lead_for(_distance: float, params_lead: float) -> float:
 	return params_lead
+
+
+## How much of the flight stays COMMIT; INF keeps it white for the whole flight.
+func _commit_light_seconds() -> float:
+	return COMMIT_LIGHT_SECONDS
 
 
 func _on_telegraph_start() -> void:
@@ -108,7 +119,13 @@ func override_rotation() -> float:
 
 func tick(delta: float) -> void:
 	super.tick(delta)
-	if dash_phase == DashPhase.FLY and _fly_left <= CLOCK_EPSILON:
+	if dash_phase != DashPhase.FLY:
+		return
+	if _commit_showing:
+		_commit_left -= delta
+		if _commit_left <= CLOCK_EPSILON:
+			_arm_light()
+	if _fly_left <= CLOCK_EPSILON:
 		_finish(true)
 
 
@@ -138,7 +155,9 @@ func _lock() -> void:
 	locked = true
 	dash_phase = DashPhase.FLY
 	_fly_left = seconds
-	_set_light(StateLight.State.ARMED)
+	_commit_left = _commit_light_seconds()
+	_commit_showing = true
+	_set_light(StateLight.State.COMMIT)
 	_on_lock()
 
 
@@ -155,10 +174,18 @@ func _turn_toward_aim(delta: float) -> void:
 ## along the locked direction at the dash speed.
 func _finish(completed: bool) -> void:
 	dash_phase = DashPhase.IDLE
+	# No tick follows the flight, so a white still showing would stay for good.
+	if _commit_showing and is_finite(_commit_left):
+		_arm_light()
 	_on_end(completed)
 	if follower != null and is_instance_valid(follower) and follower.is_inside_tree() and actor != null and is_instance_valid(actor) \
 			and actor.is_inside_tree() and not actor.is_queued_for_deletion():
 		follower.finish_route(dir, speed)
+
+
+func _arm_light() -> void:
+	_commit_showing = false
+	_set_light(StateLight.State.ARMED)
 
 
 func _set_light(state: int) -> void:

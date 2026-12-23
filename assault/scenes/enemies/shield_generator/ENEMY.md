@@ -37,6 +37,8 @@
   once the slot is free it takes it.
 - **What a bubble does.** It absorbs bullets and rockets (an absorbed hit consumes a default bullet and never reaches the hull) and takes the hit's
   damage off its points; a break reboots it. **Beams bypass it** (direct emitters, owner choice 7), so a beam turret still hurts a shielded one.
+- **Light.** A `StateLight` on the dish lens (`StateLight` child at (0, 0)): SHIELDED (cyan) while it holds a bubble (`PROJECTING`),
+  OFF while it shields nothing or is unpowered, and OFF through an EMP window (restored on the first brain tick after it).
 - **Lapse.** No more `sustain()` — the generator died, or `set_powered(false)` (the group's power source died; same call) — and each bubble lapses
   after its `heartbeat` 0.3 s, then fades 0.3 s and frees. The generator survives a power loss, dark and shooting-gallery-destructible.
 - **Tethers.** One cyan `Line2D` (`top_level`, width 2, the Support Ship's tether colour) to every member it shields, refreshed every tick; a dead

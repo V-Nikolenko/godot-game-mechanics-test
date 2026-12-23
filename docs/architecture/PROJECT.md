@@ -256,9 +256,9 @@ Detail and APIs: [global.md](modules/global.md).
   acceleration` so the mover can keep up. Recipe: [global.md](modules/global.md) → *Enemy AI*.
 - **An enemy telegraphs its own attack state with one small light, never a recoloured hull.**
   `StateLight` (`global/components/state_light.gd`) is OFF / ARMED (red) / CHARGING (yellow) /
-  COMMIT (white) / VENTING (orange, appended in Ph10 t5: a hull cooling with its weak points open);
-  COMMIT is reserved for a real, committed attack, so a feint or a fake can only
-  ever show CHARGING. A large enemy's parts each carry their own (`Modules/<Part>/Light`). Its texture is a radial gradient built in code, never scene-authored, so it
+  COMMIT (white) / VENTING (orange: a hull cooling with its weak points open, or a critical boss core) / SHIELDED (cyan: sustaining
+  a shield). COMMIT means **the aim is frozen** and shows from the tick the attack direction can no longer change, so a feint or a
+  fake can only ever show CHARGING (the two exceptions, a wreck's fuse and the Hijack Pulse, are listed in global.md). A large enemy's parts each carry their own (`Modules/<Part>/Light`). Its texture is a radial gradient built in code, never scene-authored, so it
   never trips the sprite-transparency gate below. Recipe: [global.md](modules/global.md) →
   *StateLight*.
 - **Brains tick on physics, on one clock, with no `Timer` nodes.** `BaseEnemy._physics_process`

@@ -37,7 +37,7 @@ Plan: `docs/plans/cmufs7ek60001nm2x6d0bt2et/3-plan.md` §2.8.2–§2.8.3. Task p
   marks the dash as a hit; it does **not** kill the drone.
 - **Telegraph:** a `StateLight` at the nose:
   - CHARGING (yellow) during both wind-ups;
-  - COMMIT (white) only in the 0.12 s before a real dash (the only code path that shows white);
+  - COMMIT (white) only in the 0.12 s before a real dash, from the tick its aim freezes (a feint never shows white);
   - ARMED (red) while dashing;
   - OFF otherwise, including during the feint's lunge and brake.
 - **Attack:** after a *missed* dash (the boost ended with no `contact_made`), one pulse shot at OVERSHOOT entry:
@@ -197,7 +197,7 @@ DASH in progress is never changed. With `comms == null` the brain is bit-identic
 
 ## Route dash and pulse (Phase 15 t12)
 
-A route Razor Drone acts through `RazorDroneRouteActions`: `dash` (the shared `RouteDash` with `windup_seconds`, `dash_speed`, `max_dash_seconds` and `dash_prediction_time` as the lead) and `pulse(count 3, spread 12 deg)`, a fixed fan from its `BulletPool` at the player (`pulse_damage`, `pulse_speed`), released only while the hull is inside the shake-free view. A dash fires its pulse right after the flight ends (`pulse_count` param, 0 = none; an EMP-cut dash fires none). The dash locks its direction at the telegraph's end and flies it out; see the Swarm Drone's section and `route_dash.gd`. Gate `tests/integration/test_route_actions_dash.gd`.
+A route Razor Drone acts through `RazorDroneRouteActions`: `dash` (the shared `RouteDash` with `windup_seconds`, `dash_speed`, `max_dash_seconds` and `dash_prediction_time` as the lead) and `pulse(count 3, spread 12 deg)`, a fixed fan from its `BulletPool` at the player (`pulse_damage`, `pulse_speed`), released only while the hull is inside the shake-free view. A dash fires its pulse right after the flight ends (`pulse_count` param, 0 = none; an EMP-cut dash fires none). The dash locks its direction at the telegraph's end (light COMMIT for 0.15 s, then ARMED) and flies it out; see the Swarm Drone's section and `route_dash.gd`. Gate `tests/integration/test_route_actions_dash.gd`.
 
 ## Assault: route actions (Phase 15)
 

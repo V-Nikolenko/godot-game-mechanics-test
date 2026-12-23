@@ -38,7 +38,7 @@ global/
 │   ├── defense_profile.gd         # DefenseProfile (Node) — per-instance HurtBox mask/damage-type data
 │   ├── contact_profile.gd         # ContactProfile (Node) — what touching an enemy does: NONE / COLLISION / RAMMING / EXPLOSIVE / ARMOR
 │   ├── contact_blast.gd           # ContactBlast (HitBox) — code-built blast an EXPLOSIVE profile leaves in the owner's parent
-│   ├── state_light.gd             # StateLight (Node2D) — one small red/yellow/white/orange attack-telegraph light
+│   ├── state_light.gd             # StateLight (Node2D) — one small red/yellow/white/orange/cyan attack-telegraph light
 │   ├── assault_drift.gd           # AssaultDrift (Node) — Ph8: static structures scroll down with the Assault corridor and free below the world; no-op in Open Space
 │   ├── overheat_component.gd      # Overheat (Node) — weapon heat
 │   ├── attack_controller.gd       # AttackController (Node) — drives an AttackPatternResource
@@ -605,17 +605,36 @@ var state := anchor_idle.update(delta, actor.global_position, TargetInfo.player(
 
 `StateLight` (`class_name StateLight extends Node2D`) is the **one small light** an enemy shows
 to telegraph its own attack intent (IDEAS §21.1 — one gameplay light per state, never a recoloured
-hull): `set_state(OFF | ARMED | CHARGING | COMMIT | VENTING)` maps to invisible / red / yellow / white / orange
-(`VENTING_COLOR`, appended in Phase 10 t5 for the Heavy Gunship's open vents; the enum is append-only), and
+hull): `set_state(OFF | ARMED | CHARGING | COMMIT | VENTING | SHIELDED)` maps to invisible / red / yellow / white / orange / cyan
+(`VENTING_COLOR`, `SHIELDED_COLOR`; the enum is append-only), and
 `blink_once()` flashes CHARGING for `BLINK_SECONDS` then restores whatever state was active
 before the call (used for a NOTICING beat, which is not a threat level of its own). Its texture is
 a radial `GradientTexture2D` **built in code in `_ready()`**, 8×8 px, white fading to alpha 0 at
 the edge — never scene-authored, so `test_entity_sprite_transparency.gd`'s `.tscn` sweep never
 sees it; the state colour lives entirely in `modulate`, capped at `MAX_ALPHA = 0.85` so a
 projectile stays the most vivid thing on screen. Brains resolve it duck-typed
-(`actor.get_node_or_null("StateLight")`). **`COMMIT` (white) is exclusive to a real, committed
-attack — a feint may only ever show CHARGING**, so the white flash is the one moment worth
-reacting to.
+(`actor.get_node_or_null("StateLight")`).
+
+**The state language** (the rule, also in `state_light.gd`'s header):
+
+| State | Colour | Means |
+|---|---|---|
+| ARMED | red | the threat is live |
+| CHARGING | yellow | winding up |
+| COMMIT | white | **the aim is frozen** ("locked on, move now"), shown from the tick the attack direction can no longer change |
+| VENTING | orange | overheating, or a critical reactor (the Heavy Gunship's vents, the two bosses' `critical` core blink) |
+| SHIELDED | cyan | sustaining a shield (a Space Fortress generator, the Shield Generator) |
+| OFF | invisible | destroyed, unpowered or harmless |
+
+A hull is never tinted by state. A feint may only ever show CHARGING. A route dash (`RouteDash`) is COMMIT from its lock: a Ram for
+the whole charge, a Swarm or Razor Drone for 0.15 s and then ARMED; the Ram brain turns white when its wind-up aim freezes, and a
+Swarm lunge starts white (0.12 s). A beam's own drawn line is its lock cue (its light stays yellow); the Fighter, Gatling and
+Missile Corvette re-aim or fan while firing, so they go yellow → red and never white; baked cyan pixels on a sprite are cockpit
+glass (a shield is always a ring, arc or bubble).
+
+**Two exceptions** show white with no aim to freeze, and are left as they are: an explosive wreck's burning fuse blinks white /
+yellow (`assault/scenes/hazards/wreck/wreck.gd`, "about to explode"), and the Hacker Frigate shows white for its whole 1.6 s
+Hijack Pulse (`hacker_frigate_brain.gd`, `hacker_frigate_route_actions.gd`, "the pulse is out").
 
 ### AttackController — `attack_controller.gd` (extended for the enemy AI stack)
 

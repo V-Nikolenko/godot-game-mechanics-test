@@ -90,7 +90,8 @@ Signals: `armor_deflected(damage: int)`, `plate_broken(plate_name: StringName)`,
     / STAGGER) and turns its nose onto the aim, P̂ = the player `clamped_lead_time(d, charge speed, 0.15, 0.6)` ahead,
     clamped to the corridor. Ends early once within 8° and at a crawl.
   - **WIND_UP** (0.65 s): a 20 px/s creep along the aim, every live plate's glow ramps to 1, `StateLight` CHARGING.
-    The aim tracks P̂ at ≤ 0.8 rad/s for the first 60 %, then freezes (`charge_dir`, `charge_point`).
+    The aim tracks P̂ at ≤ 0.8 rad/s for the first 60 %, then freezes (`charge_dir`, `charge_point`) and the light turns COMMIT
+    (white) for the rest of the wind-up and the charge.
   - **CHARGE:** `mover.boost` along the frozen aim to `overshoot` (220 px) past the point, never longer than
     `charge_max_time` (1.45 s). `StateLight` COMMIT. Never re-aimed.
   - **WIDE_TURN:** the heading turns toward the player at `wide_turn_rate` (1.4 rad/s) at cruise; the glow fades over
@@ -192,7 +193,7 @@ The shipped `ram_corvette_config.tres` sets **BURSTS** with `idle_burst_preset` 
 
 ## Route charge (Phase 15 t12)
 
-A route Ram Corvette acts through `RamCorvetteRouteActions`: `charge(telegraph = wind_up_seconds, speed = charge_speed, seconds = charge_max_time, lead)`, the shared `RouteDash`. The lead is the brain's LINE_UP rule, `Steering.clamped_lead_time(distance, charge_speed, lead_min, lead_max)`, evaluated at the lock on the player's velocity: this is §20's "the ram predicts horizontal and diagonal movement" (an authored `lead` > 0 overrides it). Plates glow 0 to 1 across the telegraph and stay lit through the flight (`set_plate_glow()`); the light is CHARGING, then ARMED, then OFF. The ARMOR contact is armed for life on a route, so the config's `collision_damage` applies during the charge (an exposed hull's `exposed_collision_damage` comes from `_expose()`); the charge speed is always `charge_speed` (not `exposed_charge_speed`). The Ram stays immune to EMP. Gate `tests/integration/test_route_actions_dash.gd`.
+A route Ram Corvette acts through `RamCorvetteRouteActions`: `charge(telegraph = wind_up_seconds, speed = charge_speed, seconds = charge_max_time, lead)`, the shared `RouteDash`. The lead is the brain's LINE_UP rule, `Steering.clamped_lead_time(distance, charge_speed, lead_min, lead_max)`, evaluated at the lock on the player's velocity: this is §20's "the ram predicts horizontal and diagonal movement" (an authored `lead` > 0 overrides it). Plates glow 0 to 1 across the telegraph and stay lit through the flight (`set_plate_glow()`); the light is CHARGING, then COMMIT from the lock for the whole charge, then OFF. The ARMOR contact is armed for life on a route, so the config's `collision_damage` applies during the charge (an exposed hull's `exposed_collision_damage` comes from `_expose()`); the charge speed is always `charge_speed` (not `exposed_charge_speed`). The Ram stays immune to EMP. Gate `tests/integration/test_route_actions_dash.gd`.
 
 ## Assault: route actions (Phase 15)
 

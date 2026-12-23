@@ -565,7 +565,7 @@ func test_each_phase_shows_its_declared_changes(mode: String = use_parameters(MO
 	assert_eq(before[&"reinforcements"], [[&"hangar", &"north_defenders", &"south_defenders"], 0], "%s: the bays activated, no surge before critical" % mode)
 	assert_eq(f.phase_snapshot()[&"reinforcements"], [[&"hangar", &"north_defenders", &"south_defenders"], 4], "%s: the hangar surge of 4 is queued on critical" % mode)
 
-	# The critical core light blinks COMMIT / OFF on the config period (hand-stepped; nothing awaited in between).
+	# The critical core light blinks VENTING / OFF on the config period (hand-stepped; nothing awaited in between).
 	var light := core.get_node("Light") as StateLight
 	var period := SHIPPED.core_blink_period
 	f.set_process(false)  # the real idle tick toggled it while the frames above ran: start the hand-stepped blink from its entry state
@@ -579,7 +579,7 @@ func test_each_phase_shows_its_declared_changes(mode: String = use_parameters(MO
 	states.append(light.get_state())
 	f._process(period)
 	states.append(light.get_state())
-	assert_eq(states, [StateLight.State.COMMIT, StateLight.State.COMMIT, StateLight.State.OFF, StateLight.State.COMMIT], "%s: the blink" % mode)
+	assert_eq(states, [StateLight.State.VENTING, StateLight.State.VENTING, StateLight.State.OFF, StateLight.State.VENTING], "%s: the blink" % mode)
 	var during := f.phase_snapshot()
 	f._process(period)
 	assert_eq(f.phase_snapshot(), during, "%s: the blink itself never changes the snapshot" % mode)

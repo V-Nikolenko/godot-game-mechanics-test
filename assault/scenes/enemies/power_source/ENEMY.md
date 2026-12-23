@@ -37,6 +37,7 @@ around it. You get through by finding a lane to the reactor.
   it. Alone it is `&"power_source_<instance id>"`.
 - **Power lines.** While its group is powered, it draws one amber `Line2D` (code-built, `top_level`, width 3) from itself to every live member that is
   not itself a provider, refreshed every frame; the lines go when the group goes dark or a member dies. `power_lines()` returns them (refreshed).
+- **No state light, on purpose.** It never attacks, so there is nothing to telegraph: its amber glow and the power lines are its cue.
 
 ---
 

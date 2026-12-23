@@ -20,7 +20,8 @@
 ##   FORM      [POSITION]  FLANK slot or REAR ring, by role (t8c).
 ##   CLOSE_IN  [POSITION]  the LEAD spirals in on a shrinking ring to `flank_distance`.
 ##   WINDUP    [ATTACK]    hold at the stopping point, face the clamped 0.4-0.8 s prediction; yellow.
-##   BURST     [ATTACK]    `mover.boost()` at the aim locked on WINDUP's last tick; red, contact armed.
+##   BURST     [ATTACK]    `mover.boost()` at the aim locked on WINDUP's last tick; white for `BURST_COMMIT_LIGHT`, then red;
+##                          contact armed.
 ##   OVERSHOOT [REPOSITION] a missed burst curves back toward the player — `Steering.turn_toward()`
 ##                          from the actor's CURRENT velocity every tick (D7), never a zero request.
 ##   REJOIN    one tick: hand the lead on (a pass made as LEAD), reset the passes, then CLOSE_IN
@@ -94,6 +95,8 @@ const HEADING_MIN_SPEED := 20.0
 const EXIT_OVERSHOOT := 64.0
 ## Slack on the WINDUP budget gate (s) — a few physics ticks of rounding on each phase.
 const ATTACK_GATE_MARGIN := 0.15
+## A burst shows COMMIT (its direction has just frozen) for this long, then ARMED (Phase 17 t3, s).
+const BURST_COMMIT_LIGHT := 0.12
 ## Phase 14 t5 (plan cmug256ua004pm52wdvir9jd0 §2.5): for this long after a `PLAYER_BOOSTING` message (channel time) an APPROACH
 ## drone centres its corkscrew on where the player will be `SWARM_BOOST_LEAD` seconds from now, not where it is (s).
 const BOOST_REACT_SECONDS := 3.0
@@ -308,7 +311,7 @@ func _tick_phase(delta: float, target: TargetInfo) -> void:
 		Phase.APPROACH: _tick_approach(delta, target)
 		Phase.CLOSE_IN: _tick_close_in(delta, target)
 		Phase.WINDUP: _tick_windup(delta, target)
-		Phase.BURST: _tick_burst()
+		Phase.BURST: _tick_burst(delta)
 		Phase.OVERSHOOT: _tick_overshoot(delta, target)
 		Phase.REJOIN: _tick_rejoin(target)
 		Phase.DISENGAGE: _tick_disengage()
@@ -479,7 +482,7 @@ func _enter_burst() -> void:
 		dir = _facing()
 	_burst_dir = dir.normalized()
 	_set_armed(true)
-	_set_light(StateLight.State.ARMED)
+	_set_light(StateLight.State.COMMIT)
 	if _pass_role < 0:
 		_pass_role = _role()  # a burst entered without a WINDUP (the `enter_phase` test seam)
 	# Only a lead that wound up as lead and still is opens the window: one demoted during its
@@ -490,10 +493,20 @@ func _enter_burst() -> void:
 	mover.boost(_burst_dir, burst_speed, burst_seconds)
 
 
-func _tick_burst() -> void:
+func _tick_burst(delta: float) -> void:
 	# The boost ignores requests; a contact would already have detonated and freed the drone.
 	if not mover.is_boosting():
 		enter_phase(Phase.OVERSHOOT)
+		return
+	_phase_time += delta
+	if _phase_time >= BURST_COMMIT_LIGHT - 0.0001:
+		_set_light(StateLight.State.ARMED)
+
+
+## An EMP halts the boost and stops the ticks: the drone it leaves standing is not left white.
+func on_emp_started() -> void:
+	if phase == Phase.BURST:
+		_set_light(StateLight.State.ARMED)
 
 
 # ── OVERSHOOT ────────────────────────────────────────────────────────────────────────────────────

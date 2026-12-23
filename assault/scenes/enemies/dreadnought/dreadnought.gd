@@ -319,7 +319,7 @@ func _show_list_smoke(side: int) -> void:
 		starboard.visible = side < 0
 
 
-## The `critical` core blink (COMMIT / OFF every `core_blink_period`, never over a wreck: `StateLight` has no COMMIT blink) and the `crippled` emergency
+## The `critical` core blink (VENTING / OFF every `core_blink_period`, orange: an overloading reactor; never over a wreck) and the `crippled` emergency
 ## strobe (`EmergencyLights.visible` every `emergency_strobe_period`), independently; off once neither runs or dying.
 func _process(delta: float) -> void:
 	var blinking := _step_blink(delta)
@@ -340,7 +340,7 @@ func _step_blink(delta: float) -> bool:
 		return true
 	_blink_left = maxf(_blink_left + (config.core_blink_period if config != null else 0.25), 0.0)
 	_blink_lit = not _blink_lit
-	light.set_state(StateLight.State.COMMIT if _blink_lit else StateLight.State.OFF)
+	light.set_state(StateLight.State.VENTING if _blink_lit else StateLight.State.OFF)
 	return true
 
 

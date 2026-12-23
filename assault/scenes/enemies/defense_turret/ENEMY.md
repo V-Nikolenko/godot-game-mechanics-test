@@ -80,6 +80,8 @@ and you can out-strafe its partial lead.
   frees the beam). The mount ticks the beam from `_pre_tick`, **before** the phase step, so the mount and the host's light change on the beam's own tick.
   **The shown line is the line that fires:** the mount stops turning (and its aim point freezes) when TELEGRAPH starts, or - the lance - at the last
   `commit_seconds`. Aim is `P + v * telegraph_seconds * lead_blend`; no fire without line of sight.
+  The Beam and Sweep cannons freeze at TELEGRAPH start and their light stays yellow on purpose: the warning line is drawn on the exact path, so
+  the line is the lock cue. Raising `commit_seconds` to get a white light would let them re-aim (`beam_turret_mount.gd` uses it as the lock time).
   - **BEAM_CANNON** - `beam.tscn`, range 700, cooldown 3.0: bearing frozen at TELEGRAPH start; 0.9 s warning, 1.2 s lit.
   - **HEAVY_CANNON** (Ph10 t3, for ship hulls; `heavy_cannon_mount.tscn` on `BurstCannonMount`) - 0.7 s charge, 2 Heavy Shells 0.35 s apart at 220 px/s, range 900, cooldown 3.2, `turn_rate` 0.9, cone 6°, `traverse_deg` 70. No placed turret uses it yet.
   - **SPREAD_CANNON** (Ph11 t3, a Space Fortress battery; `spread_cannon_mount.tscn`, a standalone scene on `BurstCannonMount`) - 0.5 s charge, 2 volleys 0.45 s apart of `pellets` 5 Scatter rounds fanned over `pellet_spread_deg` 40° (outer pellets ±20° from the aim, one cone check per volley) at 260 px/s, `fire_range` 420 (inside the Scatter round's 450 px reach + the 28 px muzzle), cooldown 2.8. The pool holds `burst_count × pellets` rounds.

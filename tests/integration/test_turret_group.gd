@@ -961,3 +961,54 @@ func test_an_emp_d_generator_stops_sustaining_so_bubbles_lapse_and_return_after_
 		assert_not_null(fresh, "%s: %s carries a new bubble" % [mode, m.name])
 		if fresh != null:
 			assert_true(fresh.is_up(), "%s: and it is up" % mode)
+
+
+# ── Phase 17 t3: the generator's state light (plan §2.3) ─────────────────────────────────────────────────────────────
+
+func _gen_light(gen: ShieldGenerator) -> StateLight:
+	return gen.get_node_or_null("StateLight") as StateLight
+
+
+func test_a_generator_with_no_group_shows_no_light(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var lone := GENERATOR.instantiate() as ShieldGenerator
+	lone.position = G
+	h.root.add_child(lone)
+	lone.set_physics_process(false)
+	assert_not_null(_gen_light(lone), "%s: the generator carries a StateLight" % mode)
+	if _gen_light(lone) == null:
+		return
+	lone._physics_process(DT)
+	assert_eq(_gen_light(lone).get_state(), StateLight.State.OFF, "%s: it shields nothing, so it is dark" % mode)
+
+
+func test_a_generator_is_cyan_while_it_holds_a_bubble_and_dark_once_powered_down(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var site := _site(h)
+	var gen: ShieldGenerator = site[2]
+	assert_eq(_gen_light(gen).get_state(), StateLight.State.OFF, "%s: dark before its first tick" % mode)
+	_gen_step(site[0], site[1], gen)
+	assert_eq(_gen_light(gen).get_state(), StateLight.State.SHIELDED, "%s: cyan while it sustains" % mode)
+	gen.set_powered(false)
+	assert_eq(_gen_light(gen).get_state(), StateLight.State.OFF, "%s: dark in the power-down call" % mode)
+	_gen_step(site[0], site[1], gen, 3)
+	assert_eq(_gen_light(gen).get_state(), StateLight.State.OFF, "%s: and it stays dark" % mode)
+
+
+func test_an_emp_darkens_a_generator_and_the_first_tick_after_it_relights(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var site := _site(h)
+	var gen: ShieldGenerator = site[2]
+	_gen_step(site[0], site[1], gen)
+	gen.apply_emp(0.5, null)
+	assert_eq(_gen_light(gen).get_state(), StateLight.State.OFF, "%s: dark on the EMP call" % mode)
+	_gen_step(site[0], site[1], gen, 10)
+	assert_true(gen.is_emp_disrupted(), "sanity: still in the window")
+	assert_eq(_gen_light(gen).get_state(), StateLight.State.OFF, "%s: dark through the window" % mode)
+	var ticks := 0
+	while gen.is_emp_disrupted() and ticks < 100:
+		_gen_step(site[0], site[1], gen)
+		ticks += 1
+	# The window ended and the brain was ticked on that same tick; the phase (PROJECTING) never changed.
+	assert_eq(_gen_light(gen).get_state(), StateLight.State.SHIELDED, "%s: relit" % mode)
+

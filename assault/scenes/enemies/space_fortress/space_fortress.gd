@@ -336,7 +336,7 @@ func _on_door_changed(bay_id: StringName, open: bool) -> void:
 	hangar.sprite.texture = hangar_open_texture if open else hangar.intact_texture
 
 
-## The core light blink in `critical` (COMMIT / OFF every `core_blink_period`): `StateLight` has no COMMIT blink.
+## The core light blink in `critical` (VENTING / OFF every `core_blink_period`: orange, an overloading reactor): `StateLight.blink_once()` only flashes yellow.
 func _process(delta: float) -> void:
 	var core := part(CORE)
 	if _dying or _core_light_mode != CORE_LIGHT_BLINK or core == null or core.is_destroyed():
@@ -351,7 +351,7 @@ func _process(delta: float) -> void:
 	_blink_left += config.core_blink_period if config != null else 0.25
 	_blink_left = maxf(_blink_left, 0.0)
 	_blink_lit = not _blink_lit
-	light.set_state(StateLight.State.COMMIT if _blink_lit else StateLight.State.OFF)
+	light.set_state(StateLight.State.VENTING if _blink_lit else StateLight.State.OFF)
 
 
 ## IDEAS §25 as a gate: six keys, each built ONLY from phase-driven state (what `_on_phase_entered` and the brain's per-phase settings set), never from
