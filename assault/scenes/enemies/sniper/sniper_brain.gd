@@ -62,7 +62,8 @@ const SEED_BEARINGS: Array[float] = [60.0, -60.0, 90.0, -90.0, 135.0, -135.0, 18
 ## Tier A keeps this margin above `min_bearing_change`, because the shot is fired from where the sniper settles,
 ## not from the exact point: a point picked at 45.1 degrees could be fired from at 44 (deg).
 const BEARING_SLACK := 5.0
-## A sniper that has not settled after this long breaks contact instead, so the loop cannot stall (s).
+## A sniper that has not settled after this long breaks contact instead, so the loop cannot stall (s). The Normal default of
+## `SniperConfig.settle_cap`, which the brain reads (a difficulty tunes it).
 const SETTLE_CAP := 1.5
 ## Assault BREAK_CONTACT stops moving outward on an axis this far before the corridor's edge (px).
 const EDGE_KEEP := 16.0
@@ -695,12 +696,12 @@ func _tick_settle() -> void:
 	if mover.own_velocity().length() < config.settle_epsilon:
 		if _line_clear():
 			enter_phase(Phase.DECOY if config.decoy_telegraph else Phase.AIM)
-		elif _still_turning_to_player() and _phase_time < SETTLE_CAP:
+		elif _still_turning_to_player() and _phase_time < config.settle_cap:
 			pass  # cover: the muzzle swings out from behind the wreck as the nose comes round; look again next tick
 		else:
 			refusals += 1
 			enter_phase(Phase.BREAK_CONTACT)
-	elif _phase_time >= SETTLE_CAP:
+	elif _phase_time >= config.settle_cap:
 		enter_phase(Phase.BREAK_CONTACT)
 
 

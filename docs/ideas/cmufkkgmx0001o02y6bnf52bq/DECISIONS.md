@@ -5774,3 +5774,13 @@ Nothing here was play-tested.
   The 0.25 s telegraph floor leaves the Gatling `spin_up_seconds` at 0.25 on Hard / Very Hard and Fighter `burst_telegraph` at 0.25 on Very Hard.
 - Swarm's `windup_seconds` and Razor's `windup_seconds` use the global telegraph floor only. Promoted consts are all prediction levers (bigger
   = better prediction), so none was dropped from the map.
+
+**Phase 16 t5 (specialists A: Sniper, Ram Corvette, Bomber) - as built.** No deviation from epic plan §2.7. Notes later tasks depend on:
+- `Bomber.difficulty_pool_sizes(cfg)` keys are `"GravityBombPool"`, `"MinePool"`, `"PursuitBombPool"` (Normal 4 / 10 / 4, the scene sizes;
+  Very Hard 6 / 15 / 4). The bomb `max_time` is read with `EnemyOrdnanceScenes.export_of(scene, &"max_time", 0.0, ^"ProjectileLifetime")`.
+- Plan §4.5's "predicted mine-line point lies further along at Hard" holds only for the damped aim point (gravity / pursuit runs:
+  `lead_factor`, `horizon`). The mine wall's own lead is undamped and made of `mine_*` fields, which are never tagged, so it is the same at
+  every difficulty; the test checks the damped point. Phase 20 (mines) owns any change there.
+- Registry rules added: `ram_worst_case`, `ram_post_freeze`, `ram_hard_brake`, `sniper_rail_pool` (all four), `ram_assault_deferral`
+  (NORMAL). The Sniper's rail pool stays at its scene size (on t13's `POOL_EXEMPT`, as planned).
+Nothing here was play-tested.

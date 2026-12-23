@@ -11,6 +11,22 @@
 class_name BomberConfig
 extends ShipConfig
 
+## Phase 16 t5 (epic plan cmug256v6005tm52wh0nd6wxl §2.7): what a difficulty tunes. Ordnance timings and guidance are never
+## tagged (the mine warning rule is an upper bound). `min_run_period` moves with the run cycle it describes, and the pools sized
+## from it grow (`Bomber.difficulty_pool_sizes()`).
+const DIFFICULTY_LEVERS := {
+	&"replan_interval": &"decision",
+	&"approach_cap": &"decision",
+	&"reposition_min": &"decision",
+	&"reposition_max": &"decision",
+	&"min_run_period": &"decision",
+	&"lead_factor": &"lead",
+	&"horizon": &"lead",
+}
+const DIFFICULTY_CEILINGS := {
+	&"lead_factor": 1.0,
+}
+
 @export_group("Movement")
 ## Transit speed (px/s): APPROACH and the Assault exit's mover cap.
 @export var max_speed: float = 240.0

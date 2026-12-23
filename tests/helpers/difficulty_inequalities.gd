@@ -22,7 +22,7 @@
 extends RefCounted
 
 
-## Every registered rule (t4 added the first two; t5-t8 append theirs).
+## Every registered rule (t4 added the first two, t5 the Ram's four and the Sniper's one; t6-t8 append theirs).
 static func rules() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append({
@@ -39,7 +39,99 @@ static func rules() -> Array[Dictionary]:
 		"check": _check_gatling_assault_deferral,
 		"reason": "Assault deferral bound (test_gatling_interceptor.gd:548): spin_up_seconds + sync_wait_max + stream_rounds_max x stream_interval <= 2.08. NORMAL only: an Assault Gatling in a level is a route ship (always Normal); the only brain-driven Assault Gatlings are escorts of the unplaced Dreadnought, and a longer Easy window only defers the other attackers longer, which is safe (the Ram's ram_assault_deferral reasoning).",
 	})
+	out.append({
+		"name": "ram_worst_case",
+		"scene": "res://assault/scenes/enemies/ram_corvette/ram_corvette.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_ram_worst_case,
+		"reason": "The designed worst case fits the charge: engage_range + lead_max x 420 + overshoot <= charge_speed x charge_max_time (test_ram_corvette.gd:718). lead_max stays untagged.",
+	})
+	out.append({
+		"name": "ram_post_freeze",
+		"scene": "res://assault/scenes/enemies/ram_corvette/ram_corvette.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_ram_post_freeze,
+		"reason": "The dodge window after the aim freezes: wind_up_seconds x (1 - windup_track_fraction) >= 0.25 s. wind_up_seconds is a telegraph field, floored at 0.625; windup_track_fraction stays untagged.",
+	})
+	out.append({
+		"name": "ram_hard_brake",
+		"scene": "res://assault/scenes/enemies/ram_corvette/ram_corvette.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_ram_hard_brake,
+		"reason": "The hard brake takes a full-speed charge down to a crawl inside the line-up: (max(charge_speed, exposed_charge_speed) - 30) / braking <= line_up_cap (test_ram_corvette.gd:721). line_up_cap is a decision field, floored at 0.42.",
+	})
+	out.append({
+		"name": "ram_assault_deferral",
+		"scene": "res://assault/scenes/enemies/ram_corvette/ram_corvette.tscn",
+		"levels": EnemyDifficulty.bit(EnemyDifficulty.Level.NORMAL),
+		"check": _check_ram_assault_deferral,
+		"reason": "Assault deferral bound (test_ram_corvette.gd:716): wind_up_seconds + charge_max_time <= 2.1. NORMAL only: an Assault Ram is a route ship (always Normal), and a longer Easy wind-up only defers the other attackers longer, which is safe.",
+	})
+	out.append({
+		"name": "sniper_rail_pool",
+		"scene": "res://assault/scenes/enemies/sniper/sniper.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_sniper_rail_pool,
+		"reason": "The rail pool covers a round's whole life at the AI cadence: RailPool.pool_size >= EnemyRounds.pool_size_for(1, round life, aim_seconds + lock_seconds) (test_sniper.gd:66). aim_seconds is a telegraph field.",
+	})
 	return out
+
+
+static func _check_ram_worst_case(entity: Object) -> String:
+	var cfg := entity.get(&"config") as RamCorvetteConfig
+	if cfg == null:
+		return "no RamCorvetteConfig on the entity"
+	var need: float = cfg.engage_range + cfg.lead_max * 420.0 + cfg.overshoot
+	var reach: float = cfg.charge_speed * cfg.charge_max_time
+	if need <= reach:
+		return ""
+	return "engage_range %.0f + lead_max %.3f x 420 + overshoot %.0f = %.1f px exceeds charge_speed x charge_max_time = %.1f" % [cfg.engage_range, cfg.lead_max, cfg.overshoot, need, reach]
+
+
+static func _check_ram_post_freeze(entity: Object) -> String:
+	var cfg := entity.get(&"config") as RamCorvetteConfig
+	if cfg == null:
+		return "no RamCorvetteConfig on the entity"
+	var window: float = cfg.wind_up_seconds * (1.0 - cfg.windup_track_fraction)
+	if window >= 0.25 - 1e-6:
+		return ""
+	return "wind_up_seconds %.3f x (1 - windup_track_fraction %.3f) = %.3f s is under 0.25 s" % [cfg.wind_up_seconds, cfg.windup_track_fraction, window]
+
+
+static func _check_ram_hard_brake(entity: Object) -> String:
+	var cfg := entity.get(&"config") as RamCorvetteConfig
+	if cfg == null:
+		return "no RamCorvetteConfig on the entity"
+	var stop: float = (maxf(cfg.charge_speed, cfg.exposed_charge_speed) - 30.0) / cfg.braking
+	if stop <= cfg.line_up_cap + 1e-6:
+		return ""
+	return "braking a charge takes %.3f s, over line_up_cap %.3f" % [stop, cfg.line_up_cap]
+
+
+static func _check_ram_assault_deferral(entity: Object) -> String:
+	var cfg := entity.get(&"config") as RamCorvetteConfig
+	if cfg == null:
+		return "no RamCorvetteConfig on the entity"
+	var span: float = cfg.wind_up_seconds + cfg.charge_max_time
+	if span <= 2.1 + 1e-6:
+		return ""
+	return "wind_up_seconds %.3f + charge_max_time %.3f = %.3f s exceeds the 2.1 s deferral bound" % [cfg.wind_up_seconds, cfg.charge_max_time, span]
+
+
+static func _check_sniper_rail_pool(entity: Object) -> String:
+	var cfg := entity.get(&"config") as SniperConfig
+	var pool := (entity as Node).get_node_or_null(^"RailPool") as BulletPool
+	if cfg == null or pool == null:
+		return "no SniperConfig or RailPool on the entity"
+	var round_ := EnemyRounds.RAIL.instantiate()
+	var lifetime := round_.get_node("ProjectileLifetime") as ProjectileLifetime
+	# A round lives until it has flown `max_distance`, or `max_time` if that is sooner.
+	var life: float = minf(lifetime.max_time, lifetime.max_distance / cfg.rail_speed)
+	round_.free()
+	var need: int = EnemyRounds.pool_size_for(1, life, cfg.aim_seconds + cfg.lock_seconds)
+	if pool.pool_size >= need:
+		return ""
+	return "RailPool holds %d, a %.3f s round every %.3f s needs %d" % [pool.pool_size, life, cfg.aim_seconds + cfg.lock_seconds, need]
 
 
 static func _check_fighter_cover_budget(entity: Object) -> String:

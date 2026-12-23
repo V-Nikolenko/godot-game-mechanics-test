@@ -7,6 +7,21 @@
 class_name RamCorvetteConfig
 extends ShipConfig
 
+## Phase 16 t5 (epic plan cmug256v6005tm52wh0nd6wxl §2.7): what a difficulty tunes. `lead_max` and `windup_track_fraction` stay
+## untagged: a longer lead overruns the charge's worst case, a later freeze shrinks the dodge window. The floors keep the post-freeze
+## window at 0.25 s and the hard brake inside the line-up (tests/helpers/difficulty_inequalities.gd, `ram_*`).
+const DIFFICULTY_LEVERS := {
+	&"wind_up_seconds": &"telegraph",
+	&"lead_min": &"lead",
+	&"windup_track_rate": &"lead",
+	&"line_up_cap": &"decision",
+	&"stagger_seconds": &"decision",
+}
+const DIFFICULTY_FLOORS := {
+	&"wind_up_seconds": 0.625,
+	&"line_up_cap": 0.42,
+}
+
 @export_group("Armour")
 ## HP of each of the three `ArmorPlate`s: one rocket of either kind breaks one, two Sniper Shots (40) do.
 @export var plate_health: int = 50

@@ -1295,7 +1295,9 @@ Nothing here was play-tested; every number is judgement.
   untagged config field equal Normal's, a `BulletPool` read as its distinct (round scene, damage) set; the forbidden-field sweep
   `FORBIDDEN_FIELDS` over every production map). `tests/helpers/difficulty_inequalities.gd` is the fairness-inequality registry
   (`rules()`, `evaluate(rule, entity)`; static checks only, never a lambda), evaluated per difficulty by t13; t4 registered
-  `fighter_cover_budget` (all four levels) and `gatling_assault_deferral` (NORMAL only: an Easy Gatling window is 2.53 s, and a level's Gatlings are route ships).
+  `fighter_cover_budget` (all four levels) and `gatling_assault_deferral` (NORMAL only: an Easy Gatling window is 2.53 s, and a level's Gatlings are route ships);
+  t5 added `ram_worst_case`, `ram_post_freeze`, `ram_hard_brake`, `sniper_rail_pool` (all four) and `ram_assault_deferral` (NORMAL only: an Easy
+  Ram's wind-up + charge is 2.295 s, and a level's Rams are route ships).
 - **Small craft (Phase 16 t4).** `FighterConfig`, `GatlingInterceptorConfig`, `RazorDroneConfig` and `SwarmDroneConfig` carry the first family
   maps (plan §2.6): telegraphs, cooldowns, accuracy / spread, squad waits, decision times and prediction leads, plus Razor's absolute
   `fake_chance` / `reverse_chance`. Promoted from brain consts to config fields (the consts stay as the Normal defaults, a test pins
@@ -1304,5 +1306,13 @@ Nothing here was play-tested; every number is judgement.
   `_on_difficulty_applied()` and size their pools from `static difficulty_pool_sizes(cfg)`, which reads the round's lifetime without
   instancing it (`EnemyRounds.lifetime_of()`, off the scene state) and, for the Gatling, `min_window_period_of(cfg)`. Gate
   `tests/integration/test_difficulty_small_craft.gd`.
+- **Specialists A (Phase 16 t5).** `SniperConfig`, `RamCorvetteConfig` and `BomberConfig` (plan §2.7). Sniper: aim time (floor 1.0),
+  `break_min` / `break_cap` / `settle_cap` (promoted from `SniperBrain.SETTLE_CAP`), aim tracking rate, and Very Hard absolutes
+  `decoy_telegraph`, `min_bearing_change` 60, `random_candidates` 5, `seed_jitter` 25 (`lock_seconds`, `relocate_cap` untagged). Ram:
+  wind-up (floor 0.625), `lead_min`, wind-up tracking rate, `line_up_cap` (floor 0.42), stagger (`lead_max`,
+  `windup_track_fraction` untagged). Bomber: re-plan / approach / reposition times, `min_run_period`, `lead_factor` (ceiling 1.0),
+  `horizon`; ordnance timings and guidance untouched. `Bomber` overrides `_on_difficulty_applied()` with
+  `static difficulty_pool_sizes(cfg)` (mines `pool_size_for(MINE)`, each bomb pool `maxi(4, ceil(bomb max_time / min_run_period))`).
+  Gate `tests/integration/test_difficulty_specialists_a.gd`.
 
 **EMP on structures, Phase 11 (t12).** `DefenseTurret` (and the heavy emplacement), `LaserEmitter` (a fence post) and `ShieldGenerator` override `answers_emp()` → true, so `EMPBlastModule`, `EmpZone` and a placed EMP mine reach them through `apply_emp()` instead of the legacy `PROCESS_MODE_DISABLED` freeze; they stay tangible. A turret's brain gets `on_emp_started()` once (every mount `scan(0.0)`, light OFF) and is not ticked for the window; a generator's is not ticked either, so no `sustain()` is fed and its bubbles lapse and return after the window; a post has neither brain nor mover (`apply_emp`'s null guards), so `LaserFence.step()` polls both posts' `is_emp_disrupted()`: a disrupted post darkens the whole fence on that tick (beam cancelled, `&"laser_wall"` hazard unregistered, lamps OFF, schedule frozen, the later window wins) and the fence relights through a fresh warning phase (STATIC: warn then lit; CYCLE: cycle restarts, `phase_offset` not re-applied). A collapsed or unpowered fence ignores it. The Bonus Drone keeps the legacy freeze. Gate rows: `test_enemy_emp.gd`, `test_emp_blast_module.gd`, `test_laser_fence.gd`, `test_turret_group.gd`.
