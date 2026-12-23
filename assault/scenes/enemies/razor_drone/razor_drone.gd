@@ -49,7 +49,7 @@ func _apply_config(cfg: RazorDroneConfig) -> void:
 	pattern.bullet_damage = cfg.pulse_damage
 	pattern.bullet_speed = cfg.pulse_speed
 	pattern.aim_at_player = true
-	pattern.accuracy = 0.0
+	pattern.accuracy = cfg.pulse_accuracy
 	pattern.spawn_offset = Vector2.ZERO
 	_attack.pattern = pattern
 

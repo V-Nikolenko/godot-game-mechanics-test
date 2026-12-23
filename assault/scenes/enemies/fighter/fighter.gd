@@ -53,6 +53,25 @@ func _ready() -> void:
 		squad.join(self)
 
 
+## The scene pools' need on [param cfg], pool node path -> size: the AI burst cadence the existing pool rows pin
+## (`EnemyRounds.pool_size_for(max_burst, round lifetime, min_burst_period)`), computed without instancing a round. At Normal these are
+## 20 / 7, under the scene's 20 / 8. Phase 16 t4: `_on_difficulty_applied()` and t13's pool registry both call it.
+static func difficulty_pool_sizes(cfg: FighterConfig) -> Dictionary:
+	return {
+		"AimedPool": EnemyRounds.pool_size_for(cfg.aimed_max, EnemyRounds.lifetime_of(EnemyRounds.PULSE, cfg.aimed_speed), cfg.min_burst_period),
+		"ForwardPool": EnemyRounds.pool_size_for(cfg.forward_max, EnemyRounds.lifetime_of(EnemyRounds.SCATTER, cfg.forward_speed), cfg.min_burst_period),
+	}
+
+
+## A shorter `min_burst_period` (Hard / Very Hard) needs bigger pools; they only grow (`BulletPool` allocates from `pool_size` in its
+## `_ready()`, which has not run: this is inside `_enter_tree()`, so the `@onready` refs are null and the pools are reached by path).
+func _on_difficulty_applied(_level: int) -> void:
+	var sizes := difficulty_pool_sizes(config)
+	for path: String in sizes:
+		var pool := get_node(path) as BulletPool
+		pool.pool_size = maxi(pool.pool_size, sizes[path])
+
+
 func _apply_config(cfg: FighterConfig) -> void:
 	health.max_health = cfg.max_health
 	health.current_health = cfg.max_health

@@ -22,10 +22,44 @@
 extends RefCounted
 
 
-## Every registered rule. Empty until t4-t8 add theirs.
+## Every registered rule (t4 added the first two; t5-t8 append theirs).
 static func rules() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	out.append({
+		"name": "fighter_cover_budget",
+		"scene": "res://assault/scenes/enemies/fighter/fighter.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_fighter_cover_budget,
+		"reason": "COVER needs the budget to cover the straight trip to the pass and the hold: cover_min_budget >= cover_pass_reserve + cover_hold (test_fighter.gd:1490). cover_hold is a decision field.",
+	})
+	out.append({
+		"name": "gatling_assault_deferral",
+		"scene": "res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor.tscn",
+		"levels": EnemyDifficulty.bit(EnemyDifficulty.Level.NORMAL),
+		"check": _check_gatling_assault_deferral,
+		"reason": "Assault deferral bound (test_gatling_interceptor.gd:548): spin_up_seconds + sync_wait_max + stream_rounds_max x stream_interval <= 2.08. NORMAL only: an Assault Gatling in a level is a route ship (always Normal); the only brain-driven Assault Gatlings are escorts of the unplaced Dreadnought, and a longer Easy window only defers the other attackers longer, which is safe (the Ram's ram_assault_deferral reasoning).",
+	})
 	return out
+
+
+static func _check_fighter_cover_budget(entity: Object) -> String:
+	var cfg := entity.get(&"config") as FighterConfig
+	if cfg == null:
+		return "no FighterConfig on the entity"
+	var need: float = cfg.cover_pass_reserve + cfg.cover_hold
+	if cfg.cover_min_budget >= need:
+		return ""
+	return "cover_min_budget %.3f < cover_pass_reserve %.3f + cover_hold %.3f = %.3f" % [cfg.cover_min_budget, cfg.cover_pass_reserve, cfg.cover_hold, need]
+
+
+static func _check_gatling_assault_deferral(entity: Object) -> String:
+	var cfg := entity.get(&"config") as GatlingInterceptorConfig
+	if cfg == null:
+		return "no GatlingInterceptorConfig on the entity"
+	var window: float = cfg.spin_up_seconds + cfg.sync_wait_max + cfg.stream_rounds_max * cfg.stream_interval
+	if window <= 2.08 + 1e-6:
+		return ""
+	return "spin_up_seconds %.3f + sync_wait_max %.3f + %d x stream_interval %.3f = %.3f s exceeds the 2.08 s deferral bound" % [cfg.spin_up_seconds, cfg.sync_wait_max, cfg.stream_rounds_max, cfg.stream_interval, window]
 
 
 ## Runs one rule's check on a built entity (or weapon object): "" when the inequality holds, else "<name>: <message>". A malformed

@@ -8,6 +8,29 @@
 class_name FighterConfig
 extends ShipConfig
 
+## Difficulty (Phase 16 t4, plan §2.6; applied once at the Fighter's first `_enter_tree()` by `EnemyDifficulty.apply()`, read through
+## `EnemyDifficulty.merged_maps()`). Normal is the shipped value and is never written. HP, damage, speeds, burst gaps, round counts and
+## `commit`-style flashes stay untagged. Fairness: `cover_hold` keeps `fighter_cover_budget` (`cover_min_budget >= cover_pass_reserve +
+## cover_hold`) at all four levels with no floor needed (Easy 1.68 + 3.0 = 4.68 <= 5.0); registered in tests/helpers/difficulty_inequalities.gd.
+## Nothing here was play-tested.
+const DIFFICULTY_LEVERS := {
+	&"burst_telegraph": &"telegraph",
+	&"min_burst_period": &"cooldown",
+	&"aimed_accuracy": &"accuracy",
+	&"aimed_spread": &"spread",
+	&"forward_spread": &"spread",
+	&"flank_wait_max": &"coordination",
+	&"lead_wait_max": &"coordination",
+	&"flank_stagger": &"coordination",
+	&"run_in_max": &"coordination",
+	&"cover_hold": &"decision",
+	&"reposition_max": &"decision",
+	&"notice_time": &"decision",
+	&"aim_lead_min": &"lead",
+	&"aim_lead_max": &"lead",
+	&"reaction_lead": &"lead",
+}
+
 @export_group("Movement")
 @export var max_speed: float = 300.0
 @export var acceleration: float = 700.0
@@ -35,6 +58,14 @@ extends ShipConfig
 @export var reposition_max: float = 3.0
 ## Passes per cycle.
 @export var passes: int = 2
+
+@export_group("Prediction")
+## Phase 16 t4: the prediction window of a pass, promoted from the `FighterBrain` consts `LEAD_MIN` / `LEAD_MAX` (which stay, as the
+## Normal defaults these literals equal). The lead is `clamp(distance / max_speed, aim_lead_min, aim_lead_max)` seconds (s).
+@export var aim_lead_min: float = 0.3
+@export var aim_lead_max: float = 0.8
+## The lead a squad reaction flies a pass with, applied without the distance clamp; promoted from `FighterBrain.REACTION_LEAD` (s).
+@export var reaction_lead: float = 1.2
 
 @export_group("Attack")
 ## A burst opportunity opens inside this distance to the player (px).

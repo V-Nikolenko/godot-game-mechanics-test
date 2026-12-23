@@ -5760,3 +5760,17 @@ store to answer a chosen level swap in `tests/helpers/fake_difficulty_store.gd` 
 - `tests/helpers/difficulty_inequalities.gd::evaluate()` also rejects a malformed rule (no valid check, a lambda, a check bound to an
   instance, a non-String result, no entity) with a message, so t13 fails on it rather than skipping it.
 Nothing here was play-tested.
+
+**Phase 16 t4 (small craft: Fighter, Gatling, Razor, Swarm) - as built.** No deviation from epic plan §2.6. Notes later tasks depend on:
+- `EnemyRounds.lifetime_of(round_scene, speed)` (new, `rounds/enemy_rounds.gd`) reads a pooled round's `ProjectileLifetime.max_distance` off the
+  scene state (through `EnemyBeamScenes.export_of_scene`, fallback 2400) without instancing it; t5 / t6 pool hooks (Bomber, Missile Corvette)
+  can use it for bullets. `GatlingInterceptor.min_window_period_of(cfg)` is the brain's `min_window_period()` computed from the config.
+- `difficulty_pool_sizes(cfg)` keys are node paths relative to the root (`"AimedPool"`, `"ForwardPool"`, `"StreamPool"`); Normal gives
+  Fighter 20 / 7 (scene 20 / 8) and Gatling 36. Very Hard: Fighter 30 / 14, Gatling 48.
+- One existing test was edited: `test_difficulty_seam.gd::test_inequality_registry_starts_empty` (asserted `rules()` empty; t4 registers the
+  first rules) became `test_inequality_registry_is_a_typed_list_of_complete_rules`.
+- Tagged but with no stated bound in `tests/` (so unregistered; grep re-done): Gatling `swing_in_max` (coordination), the lead fields, the
+  Fighter / Gatling / Razor / Swarm `notice_time` (decision). `fighter_cover_budget` holds unfloored at all four levels (Easy 4.68 <= 5.0).
+  The 0.25 s telegraph floor leaves the Gatling `spin_up_seconds` at 0.25 on Hard / Very Hard and Fighter `burst_telegraph` at 0.25 on Very Hard.
+- Swarm's `windup_seconds` and Razor's `windup_seconds` use the global telegraph floor only. Promoted consts are all prediction levers (bigger
+  = better prediction), so none was dropped from the map.

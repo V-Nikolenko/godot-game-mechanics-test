@@ -7,6 +7,16 @@
 class_name SwarmDroneConfig
 extends ShipConfig
 
+## Difficulty (Phase 16 t4, plan §2.6; mechanism: `FighterConfig.DIFFICULTY_LEVERS`). NOT `rear_engage_seconds`: an engagement deadline
+## (it must not exceed `engage_seconds`; forbidden by the `*engage_seconds` sweep). Nothing here was play-tested.
+const DIFFICULTY_LEVERS := {
+	&"windup_seconds": &"telegraph",
+	&"lead_time_min": &"lead",
+	&"lead_time_max": &"lead",
+	&"boost_lead": &"lead",
+	&"notice_time": &"decision",
+}
+
 @export_group("Movement")
 ## Non-burst speed cap (px/s) — also the overshoot request speed.
 @export var max_speed: float = 220.0
@@ -35,6 +45,9 @@ extends ShipConfig
 ## The ram prediction is clamp(distance / burst_speed, lead_time_min, lead_time_max) seconds ahead.
 @export var lead_time_min: float = 0.4
 @export var lead_time_max: float = 0.8
+## A boosting player is led by this many seconds: the drone centres its corkscrew on where the player will be then. Promoted from
+## the `SwarmDroneBrain.SWARM_BOOST_LEAD` const (Phase 16 t4), which stays as the Normal default this literal equals (s).
+@export var boost_lead: float = 0.6
 ## After a missed burst, the drone curves back toward the player for this long (s), never stopping.
 @export var overshoot_seconds: float = 0.8
 ## How fast the overshoot curve bends the drone's heading (rad/s).

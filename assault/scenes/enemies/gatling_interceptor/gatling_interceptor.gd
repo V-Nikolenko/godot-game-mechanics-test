@@ -45,6 +45,31 @@ func _ready() -> void:
 		squad.join(self)
 
 
+## The brain's shortest time between two stream starts (s), computed from the config fields `GatlingInterceptorBrain.min_window_period()`
+## reads (the brain child is not ready when the pool hook runs). Phase 16 t4: keep the two formulas equal (a test pins it).
+static func min_window_period_of(cfg: GatlingInterceptorConfig) -> float:
+	return cfg.spin_up_seconds + (cfg.stream_rounds_min - 1) * cfg.stream_interval + cfg.cooldown_seconds + cfg.reposition_min
+
+
+## The scene pool's need on [param cfg], pool node path -> size: the longest stream, alive for its whole range, at most one stream per
+## window period (`test_the_stream_pool_covers_the_ai_stream`: 36 at Normal), computed without instancing the round. The hook below and
+## t13's pool registry both call it.
+static func difficulty_pool_sizes(cfg: GatlingInterceptorConfig) -> Dictionary:
+	return {
+		"StreamPool": EnemyRounds.pool_size_for(cfg.stream_rounds_max, EnemyRounds.lifetime_of(EnemyRounds.GATLING_STREAM, cfg.round_speed),
+				min_window_period_of(cfg)),
+	}
+
+
+## A shorter cooldown / reposition (Hard / Very Hard) shortens the window period and so needs a bigger pool; it only grows. Runs inside
+## `_enter_tree()`: reach the pool by path.
+func _on_difficulty_applied(_level: int) -> void:
+	var sizes := difficulty_pool_sizes(config)
+	for path: String in sizes:
+		var pool := get_node(path) as BulletPool
+		pool.pool_size = maxi(pool.pool_size, sizes[path])
+
+
 func _apply_config(cfg: GatlingInterceptorConfig) -> void:
 	health.max_health = cfg.max_health
 	health.current_health = cfg.max_health

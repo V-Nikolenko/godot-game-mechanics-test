@@ -399,10 +399,13 @@ func test_pool_hook_sizes_and_never_shrinks() -> void:
 
 # --- the inequality registry ---------------------------------------------------------------------------------------------------
 
-func test_inequality_registry_starts_empty() -> void:
+## t3 pinned the registry empty; t4 registered the first rules (edit logged in DECISIONS Phase 16 t4), so this row now pins the shape.
+func test_inequality_registry_is_a_typed_list_of_complete_rules() -> void:
 	var rules: Array[Dictionary] = INEQUALITIES.rules()
-	assert_eq(rules.size(), 0, "t4-t8 fill it")
 	assert_true(rules.is_typed())
+	for rule in rules:
+		for key in ["name", "scene", "levels", "check", "reason"]:
+			assert_true(rule.has(key), "%s has %s" % [rule.get("name"), key])
 
 
 func test_evaluate_holding_rule() -> void:
