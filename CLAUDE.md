@@ -55,7 +55,9 @@ below know *why* — read the doc section the graph points you to, not the whole
   `_enter_tree()`, from the shipped `.tres` (`BaseEnemy.privatise_config()` captures it; `EnemyDifficulty.apply()` reads the config
   script's `DIFFICULTY_LEVERS` / `_VALUES` / `_FLOORS` / `_CEILINGS` consts, suffixed in a subclass, never on `ShipConfig`); Normal
   writes nothing, a `finish_route` child keeps a ship Normal, HP / damage / speeds never move (`test_difficulty_seam.gd`,
-  `test_difficulty_identity.gd`; [global.md](docs/architecture/modules/global.md) → *Enemy difficulty*). Before tagging a field,
+  `test_difficulty_identity.gd`; [global.md](docs/architecture/modules/global.md) → *Enemy difficulty*). **A new enemy owes the roster
+  gate** (`test_difficulty_roster.gd`): a difficulty map or an `EXEMPT` reason, its scene pools in
+  `tests/helpers/difficulty_pool_rules.gd` or `POOL_EXEMPT`. Before tagging a field,
   grep `tests/` for an inequality that reads it: floor / ceiling it and register it in `tests/helpers/difficulty_inequalities.gd`.
   **Weapon scenes (t7)** are tuned by their launcher / builder with `apply_to_object(obj, EnemyDifficulty.host_level(host))`, once,
   on fresh values: enemy rockets (between `acquire()` and `launch()`) and gun `TurretMount`s (in `TurretMountBuilder.build()`, before

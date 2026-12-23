@@ -1358,5 +1358,15 @@ Nothing here was play-tested; every number is judgement.
 - **The Open Space director and the squad channel (Phase 16 t9).** `EnemyDifficulty.DIRECTOR` / `COMMS` are not map categories but two
   per-level tables, read by `EncounterDirector` ([open_space.md](open_space.md) → *Difficulty*) and `Encounter._init()`. Gates
   `tests/integration/test_difficulty_director.gd` and the difficulty rows of `tests/unit/test_squad_comms.gd`.
+- **The roster gate (Phase 16 t13), `tests/integration/test_difficulty_roster.gd`: what a new enemy, weapon or pool owes.**
+  (1) Every `ShipConfig` subclass under `assault/scenes/enemies/`, and every enemy scene's config, has a `levers` or `values` map, or is
+  on the test's `EXEMPT` list with a reason (Bonus Drone, Salvage Drone, Jamming Structure, Laser Emitter, Power Source, Shield
+  Generator). (2) Every gun mount / rocket export named like a cooldown, charge, telegraph or lead is tagged (beam and ring mounts
+  excepted). (3) Every category reaches a field; `levers` never move the wrong way from Easy to Very Hard (`values` may);
+  `*_min ≤ *_max`; telegraphs keep their floors. (4) Every mine actually dropped passes the Phase 7 warning rule at all four levels.
+  (5) No `BulletPool` is smaller at Very Hard than at Normal; a scene pool of an enemy whose config tags a `cooldown` / `decision`
+  field is in `tests/helpers/difficulty_pool_rules.gd` (`rules()`, the family's `difficulty_pool_sizes()`) or in its `POOL_EXEMPT`.
+  (6) Every registry rule returns "" on its built scene at every level in its mask, and the sixteen rules of plan §2.16 exist with
+  those masks. Each check has a synthetic failing case.
 
 **EMP on structures, Phase 11 (t12).** `DefenseTurret` (and the heavy emplacement), `LaserEmitter` (a fence post) and `ShieldGenerator` override `answers_emp()` → true, so `EMPBlastModule`, `EmpZone` and a placed EMP mine reach them through `apply_emp()` instead of the legacy `PROCESS_MODE_DISABLED` freeze; they stay tangible. A turret's brain gets `on_emp_started()` once (every mount `scan(0.0)`, light OFF) and is not ticked for the window; a generator's is not ticked either, so no `sustain()` is fed and its bubbles lapse and return after the window; a post has neither brain nor mover (`apply_emp`'s null guards), so `LaserFence.step()` polls both posts' `is_emp_disrupted()`: a disrupted post darkens the whole fence on that tick (beam cancelled, `&"laser_wall"` hazard unregistered, lamps OFF, schedule frozen, the later window wins) and the fence relights through a fresh warning phase (STATIC: warn then lit; CYCLE: cycle restarts, `phase_offset` not re-applied). A collapsed or unpowered fence ignores it. The Bonus Drone keeps the legacy freeze. Gate rows: `test_enemy_emp.gd`, `test_emp_blast_module.gd`, `test_laser_fence.gd`, `test_turret_group.gd`.

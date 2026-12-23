@@ -122,7 +122,8 @@ Detail and APIs: [global.md](modules/global.md).
   **Difficulty is applied to that private copy, once, at the first `_enter_tree()` (Phase 16 t3):** behaviour fields a config
   tags in `DIFFICULTY_LEVERS` / `DIFFICULTY_VALUES` (+ `_FLOORS` / `_CEILINGS`; a subclass uses a suffixed const) are tuned from
   the shipped `.tres` by `EnemyDifficulty.apply()`; HP, damage, speed, radii, ranges and the other `FORBIDDEN_FIELDS` of
-  `test_difficulty_identity.gd` are never tagged; Normal writes nothing; a route ship is always Normal. A test writing config
+  `test_difficulty_identity.gd` are never tagged; Normal writes nothing; a route ship is always Normal. A new enemy without a
+  map, or with a scene pool nobody sized, fails `test_difficulty_roster.gd`. A test writing config
   fields on a variant scene before `add_child()` calls `enemy.privatise_config()`. Details: *Enemy difficulty* in
   [global.md](modules/global.md). The Open Space director's budget, pacing and squad-channel values follow difficulty too
   (Phase 16 t9, [open_space.md](modules/open_space.md) → *Difficulty*).

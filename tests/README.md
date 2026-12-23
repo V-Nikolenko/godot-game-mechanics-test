@@ -1077,6 +1077,10 @@ the race hazards and Level 1's laser columns cannot be silently narrowed, and pi
 - **Read the value the entity actually uses** (the config field after the spawn, a built pool's child count, a brain var), not the
   map. A route ship (a `RouteFollower` child) is always Normal.
 - **A fairness inequality over a tagged field** goes into `helpers/difficulty_inequalities.gd` as a static check, never a lambda.
+- **`integration/test_difficulty_roster.gd` fails a new enemy that has not answered the difficulty question:** its config needs a
+  difficulty map (or an `EXEMPT` reason), a scene `BulletPool` beside a tuned cooldown / decision field needs a row in
+  `helpers/difficulty_pool_rules.gd` (or a `POOL_EXEMPT` reason), a mine-laying family goes on `MINE_DROPPERS`, and every registry
+  rule must hold at every level in its mask.
 
 ### Traps the boss tests had to work around
 

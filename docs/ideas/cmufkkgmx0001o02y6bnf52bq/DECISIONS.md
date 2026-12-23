@@ -5869,3 +5869,40 @@ Nothing here was play-tested.
 - The three spawns are family templates placed by `LayoutTimelineModel.place()`, each the last child of an existing wave.
 - `test_difficulty_layouts.gd` pins level 1's wave counts and `seed_index` positions (not the variants' names). **A later phase
   that adds or removes a level-1 wave or section updates `LEVEL_1_WAVES` there.**
+
+**Phase 16 t13 (the roster gate) - as built.** Plan §2.16 / §4.14. `tests/integration/test_difficulty_roster.gd` and
+`tests/helpers/difficulty_pool_rules.gd` (`rules()` rows `{scene, pool, sizes}`, `POOL_EXEMPT` keyed `"<scene>::<pool>"`). Stronger than
+the plan in one place: every enemy **scene's** config is checked too, so a scene using `ShipConfig` directly cannot slip past the
+script sweep. **What a later phase owes:** a new enemy needs a difficulty map or an `EXEMPT` reason; a scene pool beside a tuned
+cooldown / decision field needs a pool row or a `POOL_EXEMPT` reason; a new mine-laying family goes on `MINE_DROPPERS` and into the
+warning row; a new fairness rule goes in the inequality registry. Gate time: GUT 203.08 s before, 203.65 s after.
+
+## Phase 16 - as built (2026-12-23)
+
+Dossier: `docs/epics-done/cmug256v6005tm52wh0nd6wxl/` (REPORT.md). The *Phase 16* section above, with its per-task "as built" notes,
+is the detail. **Nothing was play-tested; every number is judgement.**
+
+**Built.** Easy / Normal / Hard / Very Hard, picked in ESC → Settings (`SettingsState` `difficulty`). `EnemyDifficulty`
+(`global/enemy_ai/enemy_difficulty.gd`): `Level`, `FACTORS`, `DIRECTOR`, `COMMS`, `merged_maps()`, `map_issues()`, `apply()`,
+`apply_to_object()`, `host_level()`. `BaseEnemy.difficulty_override` / `difficulty_level()` / `privatise_config()` /
+`_on_difficulty_applied()`. Maps on every mobile family, heavy, boss, the defense turret, gun mounts and enemy rockets. Director budget,
+pacing and `SquadComms.react_cooldown` / `claim_slots`. Layout `difficulty_mask`, `SpawnEntryResource.seed_index`,
+`WaveManager.difficulty`, `Level1Director.difficulty_override` / `layout_path`, lint rule L14, the editor preview, level 1's variants.
+Gates: `tests/integration/test_difficulty_*.gd`; registries `tests/helpers/difficulty_inequalities.gd` (18 rules) and
+`difficulty_pool_rules.gd`. GUT 4034 → 4245 tests, 198.0 → 203.65 s.
+
+**Deviations from the plan.** The Heavy Gunship's rear rockets are never sharper than Normal (`rocket_difficulty_cap()`, t8). Two
+registry rules beyond the sixteen (`mine_layer_lead_cycle`, `hacker_assault_one_pulse`). `CarrierConfig.missile_cooldown` was tagged in
+t7. Otherwise the plan's names, numbers and scope.
+
+**Gaps left for later phases.**
+- Phase 17 / 18 / 20: the bosses' raised concurrency caps do nothing against one player (weapon arcs overlap two deep at most).
+- Phase 17 (owner decision): Heavy Gunship self-hits on its own rockets at every level but Easy (0 / 10 / 3 / 8 of 24 seeds); no
+  launcher guard exists.
+- Easy's budget 20 never spawns `convoy`, `strike_group` (nor its reinforcement) or `carrier_escort`.
+- Possible Normal bug, unreproduced: the Corvette's boost-cut Dumb salvo against its 3-rocket pool.
+- Phase 18: tune any new Carrier / Heavy Gunship geometry weapon under the busy-time rule, and register its inequalities.
+- Phase 19: a new hazard or line-of-sight field follows the same forbidden list; hazard difficulty is Phase 20's.
+- Phase 20: beams, rings, mines, bombs, laser walls, jammer fields and hazards are untuned; so are the per-drop mine warnings. A
+  wave-spawned laser fence's posts and a twin pair's drones do not take the mission's difficulty.
+- The phase that places the Dreadnought runs its "own fire never hits it" row at Very Hard.
