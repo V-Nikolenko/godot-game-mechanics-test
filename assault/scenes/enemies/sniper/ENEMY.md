@@ -176,7 +176,7 @@ sniper/
 | 16 | Better combined with? | Swarm Drones and flanking fighters (`swarm_sniper`, `sniper_ambush`, `carrier_sniper`); it shoots as a swarm commits (`SniperBrain._read_comms()`). |
 | 17 | Deterministic tests? | `test_sniper.gd`, `test_route_actions_sniper.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** no reaction to a player closing in before AIM (accepted: that is the counterplay window); a plain hull never looks damaged (Phase 19).
+**Known gaps:** no reaction to a player closing in before AIM (accepted: that is the counterplay window); killing it changes nothing beyond removing its own shot (accepted: it is the long-range threat by design); a plain hull never looks damaged (Phase 19).
 
 ## Encounter lifecycle (Phase 13)
 

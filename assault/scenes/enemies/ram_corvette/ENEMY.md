@@ -203,7 +203,7 @@ ram_corvette/
 | 16 | Better combined with? | The Support Ship (`support_ram` encounter and the ambient pair, `test_encounter_dynamic.gd`): it shields and repairs the exposed hull. |
 | 17 | Deterministic tests? | `test_ram_corvette.gd`, `test_route_actions_dash.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** a route Ram always charges at `charge_speed`, never the faster exposed speed (accepted: the cue owns the timing); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
+**Known gaps:** a route Ram always charges at `charge_speed`, never the faster exposed speed (accepted: the cue owns the timing); no rear defence, it can only turn to face a player behind it (accepted: getting behind it between charges is the counterplay); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 

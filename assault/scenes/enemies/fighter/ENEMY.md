@@ -268,7 +268,7 @@ Gates: `tests/integration/test_layout_lint.gd` (density), `test_level1_layout_pl
 | 16 | Better combined with? | Its own V3 pincer, and the Bomber or Missile Corvette (`bomber_fighters`, `corvette_fighters`); it reacts to their attacks (`test_fighter_reactions.gd`). |
 | 17 | Deterministic tests? | `test_fighter.gd`, `test_fighter_squad.gd`, `test_route_actions_guns.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** never white: an AIMED burst locks its aim as the light turns red, with no lock window (accepted: fixing it would change the attack timing; a route burst does the same at its first round); state on the light only (accepted); two fighters can come together after a squad member dies, and a late flank can leave an Assault pass without firing (accepted, §Squad); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
+**Known gaps:** never white: an AIMED burst locks its aim as the light turns red, with no lock window (accepted: fixing it would change the attack timing; a route burst does the same at its first round); state on the light only (accepted); against a boosting player its attack degrades to a breach-shaped pass about every 15 s (accepted: boosting away is how the player breaks off); two fighters can come together after a squad member dies, and a late flank can leave an Assault pass without firing (accepted, §Squad); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
 
 ## Tests
 

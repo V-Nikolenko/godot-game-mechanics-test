@@ -201,7 +201,7 @@ plus the automatic sweeps.
 | 16 | Better combined with? | Anything that makes the player fire homing rockets, or an enemy a claimed rocket (`max_claims_per_pulse` 3) can be lured into. No dynamic encounter lists it; the hub has one ambient ship (`test_sector_hub_patrol.gd`). |
 | 17 | Deterministic tests? | `test_hacker_frigate.gd`, `test_hijack_pulse.gd`, `test_route_actions_heavy.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** a still player who fires at it loses the salvo but is not hit (accepted here; the hijack tuning is the owner's); line of sight ignores enemy bodies (Phase 19); in the hub it is only an ambient ship, in no dynamic encounter (accepted); the Disruptor variant is placed nowhere (owner's decision); a plain hull never looks damaged (Phase 19).
+**Known gaps:** alone it is no threat to a player who fires no homing rockets (accepted: it is a support specialist by design); a player at cruise speed outruns both its burst and its follow speed (accepted: closing in is the counterplay); a still player who fires at it loses the salvo but is not hit (accepted here; the hijack tuning is the owner's); line of sight ignores enemy bodies (Phase 19); in the hub it is only an ambient ship, in no dynamic encounter (accepted); the Disruptor variant is placed nowhere (owner's decision); a plain hull never looks damaged (Phase 19).
 
 ## Variants
 
