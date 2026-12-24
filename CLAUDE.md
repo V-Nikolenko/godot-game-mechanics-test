@@ -150,7 +150,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   `EnemyMine` inside `enemy_mine.gd` (a self-reference leaks at exit and fails the gate with every test green). [PROJECT.md](docs/architecture/PROJECT.md) → Conventions →
   *Mines, minefields and the Mine Layer*. Phase 7 gates: `tests/integration/test_enemy_mines.gd` (each variant's trigger, scene numbers, the warning rule read from scene exports,
   chain ripple, pulse / EMP application, sprites; both harnesses), `test_minefield.gd` (patterns, seeds, the ready-order boundary, 60 s no-fizzle, Assault drift, avoidance at
-  8x), `test_mine_layer.gd` (passes and trail placement, the planner's lead / fence forms, hub idle, persistence, hatch, `MineWake`, level-1 slice replays),
+  8x), `test_mine_layer.gd` (passes and trail placement, the planner's lead / fence forms, hub idle, persistence, hatch, `MineWake`),
   `test_player_boost_disruption.gd` (both ships: efficiency, the excess rule, refused boosts spend nothing, EMP), `tests/unit/test_emp_pulse.gd`, and the Mine Layer rows of
   `test_sector_hub_patrol.gd` (its level-1 pin and deadline rows were retired in Phase 15 t20b)
   (pre-approved levers on `mine.tscn`, in order: `hazard_pad = 0`, then `registers_hazard = false`; neither was needed).

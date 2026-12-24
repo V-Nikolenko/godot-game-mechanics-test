@@ -831,7 +831,7 @@ mode provider.** The provider is whatever node has joined group `&"assault_arena
 project-wide that looks that group up, and it does so duck-typed (`has_method`), so nothing under
 `global/` names the Assault-only `ArenaCamera` class. With no provider, the mode is Open Space:
 every `EnemyWorld` getter returns empty/null. `arena(tree)` returns the provider node or `null`;
-`projectile_world_rect(tree)`, `cull_rect(tree)`, `movement_constraint(tree)` and `view_rect(tree)` each have a
+`projectile_world_rect(tree)`, `movement_constraint(tree)` and `view_rect(tree)` each have a
 `has_*` companion, because an absent result and a legitimately empty `Rect2()` are not
 distinguishable by value alone. `EnemyMover`'s `AUTO` constraint mode and `ProjectileLifetime`
 (below) are its two callers; tests inject a rect/constraint directly instead of building a provider. **`view_rect(tree)` (Ph5 t4, with `has_view_rect(tree)`) is what the camera shows right now** (`ArenaCamera.enemy_view_rect()`: centre `global_position + follow_offset()`, i.e. the camera's offset **without its shake** since Phase 15 t3, size `viewport size / zoom`), unlike the 1480 x 1480 corridor rect; only the Support Ship reads it, to stay on screen in Assault.

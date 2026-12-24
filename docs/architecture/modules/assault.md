@@ -51,8 +51,8 @@ assault/scenes/
 │   ├── score_tracker/           ScoreTracker — all scoring/combo math
 │   └── skill_challenge/         SkillChallengeRunner — timed dodge bonuses
 ├── levels/
-│   ├── edelia/1/                Level 1: background + level_1_director.gd (5 sections, mini-boss + "boss" phase)
-│   │                            + level_1_layout.tscn (the same level as an AssaultLayout, t20a; the director switches to it in t20b)
+│   ├── edelia/1/                Level 1: background + level_1_director.gd (5 sections: the Space Fortress boss and a climax section)
+│   │                            + level_1_layout.tscn (level 1 drawn as an AssaultLayout; the director plays it)
 │   └── race/                    Race-level scenes/config
 ├── enemies/                     base_enemy.gd + one folder per enemy type
 ├── hazards/                     asteroid_base.gd + big/small asteroids, laser_ray, gravity_well, energy_anomaly, gravity_field, reactor_field, engine_wake (Ph12 Dreadnought exhaust puff), emp_zone (Ph9 neutral EMP pulse area), wreck (wrecks, structures, debris), minefield (Ph7 placed mines + beacon)
@@ -160,7 +160,7 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   symptom; `tests/integration/test_enemy_contact_damage.gd` asserts it for the whole roster.
   *When* that hitbox is live is the enemy's `contact_profile` (`ContactProfile`, resolved like
   `defense_profile`): every legacy enemy gets the default COLLISION (always live, hitbox untouched);
-  RAMMING and EXPLOSIVE arm it only in a committed state, and `suspend_ai()` arms it on rails — see
+  RAMMING and EXPLOSIVE arm it only in a committed state, and `suspend_ai()` arms it for a route ship — see
   [global.md](global.md) → ContactProfile.
   The hitbox's *geometry* is handled for you: every `ContactHitBox` node's `CollisionShape2D`
   references the same `SubResource` shape id as the body's and copies its `scale`, so a scaled
@@ -211,7 +211,7 @@ delayed spawns, waits, the ray).
   freed and the pending list is kept (a still-pending spawn appears on its tick, in the next section).
 - **`Level1Director`** drains its column / bonus-drone / skill-challenge schedule from `_physics_process` and returns early while
   `get_tree().paused` (it stays `PROCESS_MODE_ALWAYS`). After a DURATION boundary its clock runs one tick ahead of the
-  `WaveManager`'s (deterministic; t20b moves those events into the layout).
+  `WaveManager`'s (deterministic; the events themselves are the layout's `LayoutEvent`s).
 - **`LaserRay.physics_clock`** (see Hazards): level lasers count every phase on physics; **level lasers hit only the player**.
 - Gate: `tests/integration/test_level_clock.gd`.
 
@@ -376,7 +376,7 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   samples its velocity in `route_tick()`. **`SmallAsteroid` fragments** (own `drift_velocity`, not route ships) are freed when their centre leaves the
   projectile world rect instead of a camera margin (with no Assault arena there is no rect and they keep flying).
 - **The Bonus Drone** route is exactly 4.0 s long at 1120 px/s; `RouteFollower.overrun` (default true) false frees the ship at the route end even in view.
-  The spawn dict key `"overrun"` sets it. The director spawns it through `WaveManager.spawn_now()` until t20b makes it a layout event.
+  The spawn dict key `"overrun"` sets it. In level 1 it is a `BONUS_DRONE` layout event, which the director spawns through `WaveManager.spawn_now()`.
 - Gate `tests/integration/test_rail_baselines.gd` (frozen rail positions and rotations as pasted constants, seeded splits, the physics-clock ally gun).
 
 ### Levels are layouts — how to draw one (Phase 15 close)
@@ -399,7 +399,7 @@ A level's waves are a scene the owner edits in Godot (plan §2.8). Every script 
 or draws at runtime (`_draw()` returns unless `Engine.is_editor_hint()`).
 
 ```
-AssaultLayout (Node2D)            level_name, level_seed, budget: LayoutBudget (t8 stub), preview_time / preview_section / show_all_paths
+AssaultLayout (Node2D)            level_name, level_seed, budget: LayoutBudget, preview_time / preview_section / show_all_paths
 └── LayoutSection (Node2D)        section_name (empty = node name), end_condition, duration, enemies_cleared_timeout, background_phase,
     │                             transition_in_duration; draws the 1280 x 720 frame and the dashed camera pan range (x +-100, y +-380)
     ├── LayoutWave (Node2D)       trigger_time (section-relative)
@@ -554,7 +554,7 @@ An editor bottom panel, **Assault Timeline** (`addons/assault_layout/`: `plugin.
 `project.godot` `[editor_plugins]`), active when the edited scene's root is an `AssaultLayout`: a section picker (`preview_section`), a
 clock slider bound to `preview_time` with play / pause at 0.25x / 1x / 4x, the waves sorted by trigger (click selects and jumps; a spin
 box edits the trigger), "add wave at current time", "add spawn from template" (template picker over `assault/layout/templates/*.tres`
-`EnemyRoute`s, empty until t19, plus an enemy-scene picker), "mirror selected spawn", "add stop at nearest point" (Godot's path editor
+`EnemyRoute`s, plus an enemy-scene picker), "mirror selected spawn", "add stop at nearest point" (Godot's path editor
 does not expose its selected point, so the interior curve point nearest the ship at the clock's time), "add cue at current time", the
 ships alive now, and the `LayoutLint` list (click selects the node). Every edit is one undo action in the **scene's** history
 (`create_action(name, UndoRedo.MERGE_DISABLE, layout)`; the plugin as first object without that context lands in the global history and
@@ -598,18 +598,19 @@ seen the dock**: it has only run headless.
 
 ### Enemy AI in Assault — the `ArenaCamera` provider and the corridor constraint
 
+Level 1's ships fly authored routes with their brains suspended and act only on cues (*Flying a route* above). Everything
+this section says a **brain** does in Assault (corridor, lanes, engagement budget, exit) applies only to a brain-driven
+ship: the Space Fortress's hangar drones, and any ship spawned without a route.
+
 The mode-neutral enemy AI stack (`global/enemy_ai/`, see [global.md](global.md) → *Enemy AI*)
 knows nothing about Assault by name. It finds the mode by duck type, through one group:
 `ArenaCamera` (`systems/arena_camera.gd`) joins `&"assault_arena"` in `_ready()`, **before** its
 early return for a missing `Level1Background` sibling — a bare `ArenaCamera` (e.g. in a test) is
-still a provider. It answers four methods, each with an `EnemyWorld.has_*` companion so "no
+still a provider. It answers three methods, each with an `EnemyWorld.has_*` companion so "no
 provider" and "a legitimately empty `Rect2()`" are never confused:
 
 - **`projectile_world_rect()`** — the corridor's visible rect grown by 64 px: x −164…1444, y
   −444…1164. Consumed by `ProjectileLifetime` (above).
-- **`enemy_cull_rect()`** — the legacy off-screen cull: `global_position` ± half the viewport ± 80 px. Phase 1's
-  Razor Drone ended its dash with it; since Phase 2 (t10) the Razor survives its dash and leaves through
-  `EngagementBudget` instead, so nothing in production reads it. It is kept behind `EnemyWorld.cull_rect()`.
 - **`enemy_movement_constraint()`** — a fresh `AssaultCorridorConstraint` instance per call (a
   constraint holds a per-enemy "entered" latch, so `EnemyMover.AUTO` must get its own).
 - **`enemy_view_rect()`** (Phase 5, t4) — what the camera shows *right now*, **shake excluded since Phase 15 t3**: centre
@@ -683,26 +684,17 @@ ram's WIND_UP/CHARGE. See each enemy's ENEMY.md "Hub idle" section.
 Phase 3 shooters, and each adds one battlefield mechanic: the Sniper relocates to a fresh firing angle, holds dead still
 through its aim and lock, fires a rail round and breaks away (it holds fire when `LineOfSight` finds a rock in the way);
 the Bomber lays persistent `EnemyOrdnance` across the player's predicted track; the Ram Corvette wears three
-`ArmorPlate`s that only rockets (or a Sniper Shot) break, then charges at the predicted point. **In Assault a
-specialist's life is one attack** (sniper `engage_seconds` 9.0, ram 4.0, bomber 8.0), and each has an *attack-in-budget
-row* proving it reaches its attack state from every level-1 spawn class before its budget expires. **All 50 of level 1's
-sniper / ram / bomber spawns are off rails** (26 / 22 / 2) with their trigger, offset and delay unchanged
-(`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*); a route suspends the brain and each acts only on its cues (the rail fallbacks were deleted in Phase 15 t11–t14). **A Bomber must never spawn in
-an `ENEMIES_CLEARED` section** — its persisted ordnance would hold the section open (layout lint L8 `clears_in_time`).
+`ArmorPlate`s that only rockets (or a Sniper Shot) break, then charges at the predicted point. A **brain-driven** specialist
+in Assault gets **one attack per life** (`engage_seconds`: sniper 9.0, ram 4.0, bomber 8.0). **Level 1's snipers, rams and
+bombers are route spawns** in `level_1_layout.tscn`: they act only on their cues (`rail_shot`, `charge`, `bay` / `mines` /
+`gravity_bomb`) and leave by the route's end rule. **A Bomber must never spawn in an `ENEMIES_CLEARED` section** — its
+persisted ordnance would hold the section open (layout lint L8 `clears_in_time`).
 
-**Level 1 placement of the Phase 5 enemies (t17).** Three Missile Corvettes (deep_space 12.0 s, planet_approach 40.0 s and
-85.0 s) and two Support Ships (with deep_space's 26.0 s ram pair and planet_approach's 28.0 s ram triple), all AI-driven, all
-in DURATION sections, each added inside an existing wave so no other wave's effective trigger moves. Both kinds count as
-specialists in the frozen 2.5x gate (planet_approach peaks at 7 of 7.5, at 98.0 s) with corridor-measured exits, and are
-pinned in `EXPECTED_PH5` (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*, which also checks that nothing from deep_space or
-planet_approach, a corvette's last rocket included, outlives the next `ENEMIES_CLEARED` section's last trigger). **Neither may
-spawn in an `ENEMIES_CLEARED` section**: a corvette's persistent rockets would hold it open (layout lint L8 `clears_in_time`).
-The attack-in-budget rows replayed only `rel - 1 s .. rel + engage + 2 s` of a section through a real `WaveManager`
-(`tests/helpers/level1_slice_replay.gd`; the replay, its lit-laser mode and these rows were retired in Phase 15 t1 / t20b, the helper keeps
-only `section()` / `placed()`). Since Phase 10 t11 that helper could also light the section's real lasers (opt-in
-`light_lasers`: the level-start `LaserWallWave` and the director's own `_spawn_laser_columns()` on an idle clock, a row carried
-over the slice start relit by `warm_start()`) and report every death of its target ships covered by a lethal ray. Phase 10 t12 adds an opt-in
-`player_offset` (default `PLAYER_OFFSET`): the Carrier replay parks the stub high so the camera pans to its highest view, the carrier's worst case.
+**Level 1's Missile Corvettes and Support Ships.** Three corvettes (deep_space 12.0 s, planet_approach 40.0 s and 85.0 s),
+each with one `salvo` cue, and two Support Ships (with deep_space's 26.0 s ram pair and planet_approach's 28.0 s ram
+triple), each with a `ward` cue on the first ram. All are route spawns in DURATION sections, held to the specialist
+density ceiling by layout lint L10. **Neither may spawn in an `ENEMIES_CLEARED` section**: a corvette's persistent rockets
+would hold it open (L8).
 
 **The Missile Corvette (Phase 5, t7 shell, t8 fight, t9 art)** — see [missile_corvette/ENEMY.md](../../../assault/scenes/enemies/missile_corvette/ENEMY.md).
 A brain + flat-config enemy (`MissileCorvetteBrain`, `MissileCorvetteConfig`) that closes to its held range (460 px in Assault), circles the
@@ -714,7 +706,7 @@ Assault budget (it defers, bounded by `attack_window()`), and `accepts_tow()` is
 **The Support Ship (Phase 5, t10 shell, t11 ward, t12 repair and shield, t13 escort)** — see [support_ship/ENEMY.md](../../../assault/scenes/enemies/support_ship/ENEMY.md). An
 unarmed brain + flat-config enemy (`SupportShipBrain`, `SupportShipConfig`, contact profile NONE, `can_be_repaired()` false) with a
 folded `Projector` and a hidden world-space `Tether`. It picks a ward (the highest-threat AI-driven combatant worth >= 20, claimed
-so two supports never share one), re-picks the next tick when the ward dies or is railed, shadows it on a soft anchor behind it with
+so two supports never share one), re-picks the next tick when the ward dies or stops being AI-driven, shadows it on a soft anchor behind it with
 jink and break-contact evasion, and in Assault is clamped into `EnemyWorld.view_rect()` and supports only while on screen
 (`is_supporting()`); it leaves on its Assault budget, or after `no_ward_grace` in view with no ward. It repairs its ward in pulses, projects a cyan `ProjectedShield` arc, and when the ward falls to 35 % HP escorts it (ESCORT: a tow away from the player that a telegraphing ward refuses, interposing, a 360° bubble).
 
@@ -727,11 +719,13 @@ wide turn, reposition, second pass — and picks an aimed Pulse burst or a forwa
 (`GatlingInterceptorBrain`, formerly the Interceptor) holds a side-on flank and fires one pressure window at a time
 (spin-up, an 8–12 round Gatling Stream aimed at the player's predicted point, a pause, a swing to the other flank),
 two of them converging their streams from one side. Both run in both harnesses (`test_fighter.gd`,
-`test_gatling_interceptor.gd`, `test_enemy_dual_mode.gd`), both fight as `SquadController` squads, both act only on cues on a route (`FighterRouteActions` / `GatlingRouteActions`; the legacy rail fallback was deleted in Phase 15 t11), and the fortress's escorts are brain-driven, and **all 64 of level 1's
-fighter and Gatling spawns are AI spawns** (no `.move()`, `.free_after()` or `shoot_*()`): the three level-1 sections
-arrive at the same moments and places as before and then fight inside the corridor and leave on their
-`EngagementBudget`. Their corridor behaviour is the shared `AssaultCorridorConstraint` above — a Fighter's flank
-lanes flip behind the player near the corridor top, a Gatling's first side is the half opposite the player.
+`test_gatling_interceptor.gd`, `test_enemy_dual_mode.gd`) and both fight as `SquadController` squads when brain-driven.
+**Level 1's fighters and Gatlings fly drawn routes** with their brains suspended: they fire only on cues
+(`aimed_burst` / `forward_burst` / `stream`, `FighterRouteActions` / `GatlingRouteActions`) and leave by the route's end
+rule. The Space Fortress's shield-bay fighter and Gatling escorts fly the bays' authored routes too. Corridor and
+`EngagementBudget` behaviour applies only to a brain-driven one (Open Space has no corridor or budget): in Assault a
+Fighter's flank lanes then flip behind the player near the corridor top, and a Gatling's first side is the half opposite
+the player.
 Since Phase 6 t14 a solo Fighter or a squad LEAD can open with a **`COVER` phase**. On APPROACH's first tick it claims
 a wreck on its way in and waits on the wreck's far side from the player, out of sight. It then swoops straight into its
 pass: a solo breaches, a LEAD slides onto its station. It only hides where it can do that (the swoop rule), so Assault
@@ -757,8 +751,8 @@ Source: `assault/scenes/projectiles/`. Pooling: `global/components/bullet_pool.g
   **`expired` means "something happened", not "I am done".** It fires on an ordinary hurtbox hit
   as well as at the range cap and the screen edge, and only the range cap frees. A pool can
   legitimately listen to it (recycling is reversible); the player path must not wire it to
-  `queue_free`, because that consumes the shot on first contact and makes the space-station boss
-  unkillable — see the ENEMY.md link above.
+  `queue_free`, because that consumes the shot on first contact and makes a boss behind an armoured hull
+  unkillable.
 
   **Player and enemy projectiles despawn on different boundaries, deliberately.** Player bullets
   use `VisibleOnScreenNotifier2D` (the *viewport* edge); `EnemyBullet` carries a
@@ -790,7 +784,7 @@ Source: `assault/scenes/projectiles/`. Pooling: `global/components/bullet_pool.g
   per shooter, a direct child of the enemy root**. `EnemyBullet.reset()` restores the *scene's authored* speed and
   damage (captured in `_ready()`), so a pooled Scatter pellet never comes back with a Pulse's numbers. Stats, looks and
   users are tabled in the [enemy roster](../../enemy-roster.md) → *Enemy Rounds*. The Fighter fires Pulse and Scatter,
-  the Gatling fires Gatling Stream, the the Heavy Shell is the heavy cannon mounts', the Razor Drone fires Pulse and the Space
+  the Gatling fires Gatling Stream, the Heavy Shell is the heavy cannon mounts', the Razor Drone fires Pulse and the Space
   Fortress's core fires Ring. No enemy fires the legacy orange `enemy_bullet.tscn` (Ph17); the racers still do. `test_enemy_bullet_lifetime.gd` sweeps every round: `max_distance` over the
   slowest speed any shooter fires it at (read from config fields, never typed) must fit `max_time`.
 - `enemy_ordnance/` — **enemy ordnance** (Ph4): `enemy_ordnance.gd` (`EnemyOrdnance`, an `Area2D` with a `Kind` enum), `gravity_bomb.tscn`, `mine.tscn`, `pursuit_bomb.tscn`, `energy_torpedo.tscn` (Ph12 t4, a second PURSUIT_BOMB scene with 120 damage-unit Health; the named const `ENERGY_TORPEDO`, not in `scene_for()`), and `enemy_ordnance_scenes.gd` (`EnemyOrdnanceScenes`: the scene constants, `scene_for(kind)`, `pool_size_for(kind, cfg)`). Not an `EnemyBullet` and not a `BaseEnemy` (never in `enemies`, no score). `HurtBox` 512/96 + `Health` 1: any player bullet or rocket **defuses** it (a pop, no blast). A `ProximityArea` (mask 128) is polled each tick once armed; set off, it blinks for `warning_time` then detonates via `ContactBlast.spawn` into its parent. Gravity bomb: straight at `launch` speed, 16 s / 1800 px. Mine: ejected for 0.3 s, then stationary, fizzles (no blast) at `mine_life`, 10 s backstop. Pursuit bomb: steers at `turn_rate` for `steer_window`, then freezes its heading and accelerates, 10 s / 2400 px. One accumulated clock, no `Timer`. Pools should set `persist_after_owner_death`. Its speeds are NOT in `_every_shipped_enemy_bullet_speed()`; `test_enemy_bullet_lifetime.gd` has per-kind rows. Behaviour: `tests/integration/test_enemy_ordnance.gd`. The Bomber (`bomber/bomber.gd`, `Bomber.drop()`) takes it from three `persist_after_owner_death` pools; on an Assault route it drops only on a cue (`BomberRouteActions`); otherwise `BomberBrain` flies bombing runs (t10: mine walls placed by distance on an undamped lead, gravity / pursuit bombs on a damped one — `bomber/ENEMY.md`).
@@ -838,21 +832,21 @@ Conventions: [PROJECT.md](../PROJECT.md) → *Mines, minefields and the Mine Lay
   contact COLLISION, HP 140), `MineLayerBrain` (`Phase { APPROACH, LAY, BREAK_OFF, REPOSITION, DISENGAGE, IDLE, NOTICING, RETURNING }`), flat
   `MineLayerConfig`. `drop_mine(variant, rest_point)` is the only call that configures a mine (arm delay, eject time and life only); per-variant root pools
   (`ProximityPool` 20 / `ChainPool` 6 / `PulsePool` 5 / `HomingPool` 5) use `persist_after_owner_death`. `WaveBuilder.MINE_LAYER` / `mine_layer()`.
-  - **A pass.** APPROACH flies to a run-in point 150 px before the line start, follows it at `lay_speed`, and LAY starts as it crosses the start;
+  - **A pass** (brain-driven). APPROACH flies to a run-in point 150 px before the line start, follows it at `lay_speed`, and LAY starts as it crosses the start;
     6 mines on a ZIGZAG (vertices, +-35 px) or ARC (depth 110) line, 600 px long, laid across the player's path. Open Space plans the line as a *lead*
     (a moving player the layer can get ahead of, by the Bomber's earliest-feasible scan) or a *fence* (a standing or fast player), freezes it within
     `commit_distance` 200 of the run-in point, and spreads successive lines >= 380 px apart; passes are 5-7 s apart plus a 1.2 s break-off (one line
-    per ~10-14 s). Assault flies horizontally, clamps into `view_rect().grow(-174)`, lays one pass per life, defers its budget to the end of LAY and
+    per ~10-14 s). A brain-driven layer in Assault flies horizontally, clamps into `view_rect().grow(-174)`, lays one pass per life, defers its budget to the end of LAY and
     leaves with `release_constraint()`. Live-mine cap 18 / 8 (the oldest is `retire()`d). A tail drop punishes a chaser in the rear 60° cone.
   - **Hub idle.** In Open Space it idles on `AnchorIdle` at its patrol point, notices a player within 650 px, waits a fresh pass period, and goes home
     beyond 1500 px. Laid mines never fizzle (240 s backstop) and survive the layer's return and death: the area stays dangerous.
   - **Art.** `mine_layer.png` hull, a `Hatch` that opens during LAY (`set_hatch_open()`), a `MineWake` `Line2D` in the enemy container that follows the
-    dispenser and fades over 2.5 s. Rail fallback: a PROXIMITY mine every 1.6 s.
-  - **Level 1.** `b.mine_layer().at(-400, -160)` in deep_space's 16.0 s wave and `at(400, -160)` in planet_approach's 47.0 s wave. They count as
-    specialists in the frozen 2.5x gate (peaks 8 of 12.5 and 7 of 7.5), pinned in `EXPECTED_PH7`; the exit is measured at 7.53 s over 2166 starts;
-    mines add `assault_mine_life` 9 s to the spill-over row. Never in an `ENEMIES_CLEARED` section.
+    dispenser and fades over 2.5 s.
+  - **Level 1.** Two route spawns of `level_1_layout.tscn` (deep_space's 16.0 s wave and planet_approach's 47.0 s wave), each
+    with one `lay` cue (`MineLayerRouteActions`): the brain is suspended and the mines rest where they are dropped, with the
+    Assault life of 9 s. Lint L8 counts that life through the cue's `ordnance_tail`; never in an `ENEMIES_CLEARED` section.
 - **Tests.** `test_enemy_mines.gd` (every variant: trigger, warning rule, art, chain ripple, pulse / EMP application, real-physics rows, both harnesses),
-  `test_minefield.gd`, `test_mine_layer.gd` (passes, trail placement, hub idle, persistence, art, level-1 slice replays), `test_emp_pulse.gd`,
+  `test_minefield.gd`, `test_mine_layer.gd` (passes, trail placement, hub idle, persistence, art), `test_route_actions_ordnance.gd` (the `lay` cue), `test_emp_pulse.gd`,
   `test_player_boost_disruption.gd`, `test_sector_hub_patrol.gd`.
 
 #### Enemy energy weapons (Phase 8)
@@ -911,7 +905,7 @@ Built in t6 (shell, burst cannon), t7 / t8 (the other mounts) and t9 (`TurretGro
 - **Shield generator (t9s)** (`assault/scenes/enemies/shield_generator/` [ENEMY.md](../../../assault/scenes/enemies/shield_generator/ENEMY.md)): `ShieldGenerator` (no mover, `ShieldGeneratorBrain`, flat `ShieldGeneratorConfig`, `AssaultDrift`, `counts_as_escape` false) sustains a 360° `EnemyShield` (`GeneratorShield`, capacity 50, radius = body + 8) on every other live `BaseEnemy` member of its `TurretGroup`, skipping itself, a member answering `is_fence_post()`, and any hurtbox whose absorber slot is held (a Support Ship ward is never displaced). It stops `sustain()` when it dies or `set_powered(false)` reaches it, so every bubble lapses within heartbeat + fade (0.6 s). Beams bypass bubbles. Cyan tethers (`tethers()`). Test preset `tests/helpers/shielded_site.tscn`; gate `test_turret_group.gd` §13.
 - **Heavy emplacement (t11)** (`assault/scenes/enemies/heavy_emplacement/` [ENEMY.md](../../../assault/scenes/enemies/heavy_emplacement/ENEMY.md)): the `DefenseTurret` root and brain on a second scene with its own `DefenseTurretConfig` (HP 260, score 150, `counts_as_escape` false), body r 64 and two `TurretMountSlot`s - a `BEAM_CANNON` at (0, -30) and a `BURST_CANNON` at (0, 34), each with `turn_rate_override` 1.2 - so the two heads aim independently and share one owner group (the beam never burns its own hull). `WaveBuilder.HEAVY_EMPLACEMENT` / `heavy_emplacement()`
 - **Laser fence (t10)** (`assault/scenes/structures/laser_fence/` [STRUCTURE.md](../../../assault/scenes/structures/laser_fence/STRUCTURE.md), `assault/scenes/enemies/laser_emitter/` [ENEMY.md](../../../assault/scenes/enemies/laser_emitter/ENEMY.md)): `LaserFence` (a `Node2D`, not an enemy) holds `PostA` / `PostB` (`LaserEmitter`, HP 140, score 40, r 18, no mover, `counts_as_escape` false, `is_fence_post()`), a `twin_beam.tscn` beam with fence overrides (damage 12, `avoid_weight` 1.0, registers a `&"laser_wall"` hazard) it ticks from `step(delta)`, and an `AssaultDrift`. `STATIC` / `CYCLE` modes (`off_seconds` 2.5, `on_seconds` 3.0, `phase_offset`), `set_powered()`, `set_turret_group()`, a post's death collapses the beam for good and the fence frees itself `linger_seconds` 1.0 after the last post. Gate `tests/integration/test_laser_fence.gd`, the post's case in `test_enemy_dual_mode.gd`, and the fence slot of `tests/helpers/shielded_site.tscn`.
-- **Twin-Laser Drones (t12)** (`assault/scenes/enemies/twin_laser_drone/` [ENEMY.md](../../../assault/scenes/enemies/twin_laser_drone/ENEMY.md)): `TwinLaserDrone` (a small `BaseEnemy`, r 13 shared by body / hurtbox / contact box, `EnemyMover`, COLLISION contact, lens `StateLight`), `TwinLaserDroneBrain` (`Phase { FORM, TELEGRAPH, ADVANCE, BREAK, WAIT, SOLO, DISENGAGE, LAUNCHED, IDLE, NOTICING, RETURNING }`, append-only; LAUNCHED is t13's, IDLE / NOTICING / RETURNING t14's hub idle), flat `TwinLaserDroneConfig`. The rig `TwinLaserPair` (a `RefCounted` both brains hold) binds two drones (and a controller) into `owner_group` `&"twin_pair_<id>"`, owns one `twin_beam.tscn` as a child of drone A (`setup(A, owner_group)`), and runs the one phase clock in the leader's tick (`tick(delta, caller)`: A while it lives, else B); `tick_beam()` (A only) feeds the endpoints and strain. Attack A: FORM on slots `centre ∓ u·L/2` round the player, TELEGRAPH on a latched frame, ADVANCE as identical per-drone `mover.boost(−n, …)`, BREAK, WAIT (Open Space); a separation error past `length_tolerance` for `strain_seconds` collapses the beam, and a drone's death breaks the pair in the same call. Assault: `TwinLaserPair.assault_frame()` plans inside `inner_rect()` inset by `slot_tolerance`, one attack per life with the TELEGRAPH / ADVANCE deferral, then DISENGAGE. `TwinLaserPairSpawn` (deferred, idempotent `spawn_pair()`, `EventBus.enemy_spawned_orphan`) and `WaveBuilder.TWIN_LASER_PAIR` / `twin_laser_pair()`. **Hub idle (t14):** a standalone Open Space pair (not `start_engaged`) idles through an `AnchorIdle` updated only by its leader: rig `TwinLaserPair.Phase.IDLE` (appended; `stand_down(anchor)` / `engage()`, never in a busy phase, `idle_slot_angle()` puts the drones opposite on the `idle_radius` 140 ring), NOTICING (lens blink) -> FORM, RETURNING past `lose_radius` 1500; a launched pair reads its controller's duck-typed `recalls_drones()` and flies back to dock. Measured Assault exit 5.37 s + 0.463 s reversal (`tests/helpers/ph8_exit_keys.gd`). **EMP (Ph9 t5):** `on_emp_started()` releases the drone from the rig like a rail (an EMP-disrupted drone A frees the beam). Gate `tests/integration/test_twin_laser_drones.gd`, the twin row of `test_enemy_beams.gd`, the dual-mode case.
+- **Twin-Laser Drones (t12)** (`assault/scenes/enemies/twin_laser_drone/` [ENEMY.md](../../../assault/scenes/enemies/twin_laser_drone/ENEMY.md)): `TwinLaserDrone` (a small `BaseEnemy`, r 13 shared by body / hurtbox / contact box, `EnemyMover`, COLLISION contact, lens `StateLight`), `TwinLaserDroneBrain` (`Phase { FORM, TELEGRAPH, ADVANCE, BREAK, WAIT, SOLO, DISENGAGE, LAUNCHED, IDLE, NOTICING, RETURNING }`, append-only; LAUNCHED is t13's, IDLE / NOTICING / RETURNING t14's hub idle), flat `TwinLaserDroneConfig`. The rig `TwinLaserPair` (a `RefCounted` both brains hold) binds two drones (and a controller) into `owner_group` `&"twin_pair_<id>"`, owns one `twin_beam.tscn` as a child of drone A (`setup(A, owner_group)`), and runs the one phase clock in the leader's tick (`tick(delta, caller)`: A while it lives, else B); `tick_beam()` (A only) feeds the endpoints and strain. Attack A: FORM on slots `centre ∓ u·L/2` round the player, TELEGRAPH on a latched frame, ADVANCE as identical per-drone `mover.boost(−n, …)`, BREAK, WAIT (Open Space); a separation error past `length_tolerance` for `strain_seconds` collapses the beam, and a drone's death breaks the pair in the same call. Assault: `TwinLaserPair.assault_frame()` plans inside `inner_rect()` inset by `slot_tolerance`, one attack per life with the TELEGRAPH / ADVANCE deferral, then DISENGAGE. `TwinLaserPairSpawn` (deferred, idempotent `spawn_pair()`, `EventBus.enemy_spawned_orphan`) and `WaveBuilder.TWIN_LASER_PAIR` / `twin_laser_pair()`. **Hub idle (t14):** a standalone Open Space pair (not `start_engaged`) idles through an `AnchorIdle` updated only by its leader: rig `TwinLaserPair.Phase.IDLE` (appended; `stand_down(anchor)` / `engage()`, never in a busy phase, `idle_slot_angle()` puts the drones opposite on the `idle_radius` 140 ring), NOTICING (lens blink) -> FORM, RETURNING past `lose_radius` 1500; a launched pair reads its controller's duck-typed `recalls_drones()` and flies back to dock. Measured Assault exit 5.37 s + 0.463 s reversal (`tests/helpers/ph8_exit_keys.gd`). **EMP (Ph9 t5):** `on_emp_started()` releases the drone from the rig as a suspension does (an EMP-disrupted drone A frees the beam). Gate `tests/integration/test_twin_laser_drones.gd`, the twin row of `test_enemy_beams.gd`, the dual-mode case.
 - **Laser Tender (t13)** (`assault/scenes/enemies/laser_tender/` [ENEMY.md](../../../assault/scenes/enemies/laser_tender/ENEMY.md)): `LaserTender` (a `BaseEnemy`, r 40 shared by body / hurtbox / contact box, `EnemyMover`, COLLISION contact, no gun, `CradleL` / `CradleR` `Marker2D`s with `DockedDrone` visuals, the cradle `StateLight`), `LaserTenderBrain` (`Phase { APPROACH, HOLD, LAUNCH, WAIT, REARM, DISENGAGE, IDLE, NOTICING, RETURNING }`, append-only; IDLE / NOTICING / RETURNING are t14's hub idle), flat `LaserTenderConfig`. `launch_pair(points) -> TwinLaserPair` (the Ph10 / Ph11 seam: two drones at the cradles, synchronous, mutual collision exceptions, `TwinLaserPair.bind(a, b, self)`, `rig.launch(...)`, `EventBus.enemy_spawned_orphan`), `dock(drone)`, `rearm_cradles()`. Attack B points: `LaserTenderBrain.open_space_points()` / `assault_points()` / `order_for_cradles()` (pure statics). The rig gained `TwinLaserPair.Phase.LAUNCHED` (appended), `launch()`, `frame_fixed` and `LAUNCH_SETTLE_TICKS`; the drone brain plays LAUNCHED. One live pair, 7 s rearm, docking of a lone SOLO drone (Open Space); Assault: the upper hold band, one launch per life with the cradle-telegraph deferral, then DISENGAGE. **Hub idle (t14):** an `AnchorIdle` round `patrol_anchor` (700 / 1600 / 0.35 s, `idle_radius` 160) with its pair docked; NOTICING -> APPROACH; RETURNING; `LaserTender.recalls_drones()` (true in the idle phases) recalls a launched pair to dock; one rearm clock across idle and REARM. Measured Assault exit 3.82 s (`tests/helpers/ph8_exit_keys.gd`). **EMP (Ph9 t5):** `on_emp_started()` drops a launch telegraph (LAUNCH → HOLD, or DISENGAGE when the budget had promised that launch as the last act). `WaveBuilder.LASER_TENDER` / `laser_tender()`. Gate `tests/integration/test_laser_tender.gd`, the dual-mode case.
 - **Jamming Structure (Phase 9 t7)** (`assault/scenes/enemies/jamming_structure/` [ENEMY.md](../../../assault/scenes/enemies/jamming_structure/ENEMY.md), plus `sector_jammer/` and `pulsed_jammer/`, each a scene + config sharing the scripts): `JammingStructure` (a static `BaseEnemy`: no brain, no mover, `ContactProfile` NONE, no `ContactHitBox`, `AssaultDrift` 60 px/s, `world_anchored_x`, `is_laser_blocking()` false, joins `enemies`), flat `JammingStructureConfig` (`field_radius`, `stabilise_seconds`, `cycle_telegraph` / `cycle_active` / `cycle_quiet`, `assault_drift_speed`), a child `Field` `HazardField` (kind `&"jammer"`, `avoid_weight` 0, `disables_abilities`; the config is written onto it in `_ready()` then `restart_cycle()`), a code-drawn `JammerFieldArt` (48 crawling amber-white dashes; TELEGRAPH flicker; QUIET / suppressed a faint outline) and a `StateLight`. Local 140 HP / r 240 / 0.75 s; sector 260 / 640 / 1.25 s (Open Space only); pulsed 160 / 300 / 0.75 s, cycle 0.8 / 3.0 / 2.5. **EMP:** `answers_emp()` true; `apply_emp()` = BaseEnemy's window + `Field.suppress(seconds)` (the field quiet, the tower shootable, the cycle running underneath), so the EMP Blast (pressable only from outside a lit field), the EMP zone and a placed EMP mine switch it off. **Around it:** an `EnemyRocket` skips `_steer()` inside a lit field (`_in_lit_jammer()`, behind `Hazards.count() > 0`); `MissileCorvetteBrain._roll_kind()` turns PURSUIT / CLUSTER into DUMB while the player stands in one (after the 1-in-4 swap; `force_next_kind` wins); the Sniper's and Fighter's spot selectors skip `&"jammer"` infos (`JAMMER_KIND`). `WaveBuilder.JAMMER` / `SECTOR_JAMMER` / `PULSED_JAMMER`, `jammer(variant)`; never in an `ENEMIES_CLEARED` section, sector never in Assault. Gate `tests/integration/test_jamming_structure.gd` (both harnesses, real player scenes), the jammer rows of `test_emp_blast_module.gd` / `test_emp_zone.gd` / `test_missile_corvette.gd` / `tests/unit/test_hazard_field.gd`, and the roster gates.
 - **Hacker Frigate (Phase 9 t8)** (`assault/scenes/enemies/hacker_frigate/` [ENEMY.md](../../../assault/scenes/enemies/hacker_frigate/ENEMY.md)): `HackerFrigate` (a `BaseEnemy`, r 40 shared by body / hurtbox / contact box, `EnemyMover`, COLLISION contact 15, `Hull` `Sprite2D` (t12 art), a `Dish` part with an `Antenna` sprite carrying the `StateLight`), `HackerFrigateBrain` (`Phase { HOLD_ARC, TELEGRAPH, PULSE, BREAK_OFF, DISENGAGE, IDLE, NOTICING, RETURNING }`, append-only), flat `HackerFrigateConfig` (a `Pulse` group since t9). **HOLD_ARC** is the corvette's target-angle orbit at 720 (Open Space) / 520 (Assault) ± 90 drift, lopsided (`orbit_dir` +1 = clockwise at 0.18 rad/s, -1 at 0.30) with 3–6 s random reversals, and a **bearing penalty**: inside the player's nose cone (± 30° of its facing) or route cone (± 25° of its velocity above 80 px/s) the arc is forced toward the nearer edge at 0.30 rad/s and reversals wait (cone sizes read from config every tick). `acceleration` 700 (the Support Ship's) makes the wrong-way stop take 0.31 s. **BREAK_OFF** inside `min_range` 420 (1.0 s rearm): Open Space committed `mover.boost` bursts at 360 px/s along `break_contact(..., 0.25)` (radial ≈ 322 px/s: beats a 300 px/s rusher, loses to the 420 cruise); Assault a clamped `max_speed` request; ends beyond 540 px or after 3.0 s. **Assault:** every target point clamped into `view_rect().grow(-(60 + 8))` (`VIEW_CLAMP_PAD`), `EngagementBudget` 9.0 s, the corvette's DISENGAGE at 300 px/s (measured worst 5.67 s over `corridor_starts()`, `tests/helpers/ph9_exit_keys.gd`). **Hub idle:** `AnchorIdle` (760 / 1600 / 0.35 s, ring 160 at 0.45 / 0.27 rad/s), NOTICING -> HOLD_ARC. Test seam `force_orbit_direction(dir)`. `WaveBuilder.HACKER_FRIGATE` / `hacker_frigate()`; never in an `ENEMIES_CLEARED` section. **The Hijack Pulse (t9):** from HOLD_ARC with the cooldown out (`first_pulse_delay` 2.0, then 6–8 s), the player within `pulse_trigger_range` 870 and in sight (Ph6 LOS: asteroids and wrecks only, never an enemy body; cast on the physics step only), Assault at most `assault_pulses_per_life` 1: **TELEGRAPH** 0.9 s (yellow light, the `Dish` unfolding 0.6 -> 1.0, 6 dashes closing r 60 -> 40; any damage, an EMP, a lost player or the budget expiry cancels it) then **PULSE** 1.6 s (white light, ripples every 0.4 s): every tick a `HijackPulse` dart from the hull centre (`DartPool`, `BulletPool` 4, no `persist_after_owner_death`) at each `SeekingOrdnance.eligible(tree, hull, hijack_range 650)` rocket in sight not already darted, at most `max_claims_per_pulse` 3 darts a pulse (a missed dart counts). At PULSE end the Disruptor hook: `pulse_lock_seconds` (0 here, t10: 1.5) > 0 with the player in range and sight -> `HackerFrigate.lock_player_abilities()`. The arc runs on through both phases; BREAK_OFF waits for the next HOLD_ARC tick. Killing it frees its darts and fizzles its claimed rockets. Gates `tests/integration/test_hacker_frigate.gd` (movement rows switch the pulse off with `first_pulse_delay` 1000) and `test_hijack_pulse.gd` (both harnesses), the dual-mode case and the roster gates.
@@ -1029,12 +1023,12 @@ them: `level1_carrier_timeline.gd`, `level1_drone_concurrency.gd`, `level1_colum
 the layout's `CloudDescent` section.
 Instead of a single boss node, the phase is an **`ENEMIES_CLEARED` section**: it opens with
 a 5-ship ally escort arrowhead, then escalates through fighter sweeps, sniper crossfire,
-ram surprises, and two **Heavy Gunship waves** (the heaviest enemies in the roster; off rails
-since Phase 10 t11, so each fights and leaves by itself inside the 10 s net, its last rocket
-included: `test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)*, `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*) interleaved
-with drone screens. Because the section ends on `ENEMIES_CLEARED` (not a timer), the level
-will not complete until the player has destroyed/cleared every remaining enemy — the
-director's `_wait_enemies_cleared()` polls the enemy container before advancing.
+ram surprises, and two **Heavy Gunship waves** (50.0 s, and a pair at 62.0 s; the heaviest ships of the section) interleaved
+with drone screens. The gunships fly authored routes with their brains suspended and fire only on cues (level 1 cues only
+`battery`, port then starboard; `cannon` and `rear_missiles` exist but no level-1 gunship uses them). Because the section
+ends on `ENEMIES_CLEARED` (not a timer), the level will not complete until the enemy container is empty — the director's
+`_wait_enemies_cleared()` polls it before advancing, and lint L8 `clears_in_time` checks that every route copy has left
+by the section's last trigger plus its timeout.
 `_on_level_complete()` then plays the debrief dialog, computes the final score/stars from
 `ScoreTracker`, shows `gui/level_debrief.tscn`, persists to `MissionState`, and transitions
 to the exit cutscene.
@@ -1189,7 +1183,7 @@ wait for `enemy_container` to empty before giving up. It defaults to `10.0` — 
 replaced, sized for "wait for the last stragglers to leave", which is what `cloud_descent` wants —
 and `station_assault` sets `240.0` (the Space Fortress, Ph11 t10; it was 180.0 for the station), because there the fight *is* the section. On expiry
 `LevelDirector` now **frees whatever is left** in the container before advancing, rather than
-carrying it into the next section: a mini-boss has no `RouteFollower`, so nothing else would ever
+carrying it into the next section: a boss has no `RouteFollower`, so nothing else would ever
 remove it, and `_wait_enemies_cleared()` polls that same container, so a leftover would block the
 next `ENEMIES_CLEARED` section forever. Each freed child takes `ScoreTracker`'s escape path, so
 timing out costs one combo penalty (x0.75) per leftover.
