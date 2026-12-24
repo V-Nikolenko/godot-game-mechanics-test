@@ -38,7 +38,7 @@ enum Trigger { PERIODIC, ON_SECTOR_LOSS, ON_PHASE, ON_OWN_DESTROYED }
 @export var first_delay: float = 3.0
 ## Empty = active from the start; otherwise no trigger counts until the boss has reached this phase.
 @export var active_from_phase: StringName = &""
-## ON_SECTOR_LOSS: the part ids whose destruction each queues one launch.
+## ON_SECTOR_LOSS (and any trigger with `loss_count` above 0): the part ids whose destruction each queues one launch.
 @export var watch_ids: Array[StringName] = []
 ## ON_PHASE: the boss phase whose entry queues one launch.
 @export var on_phase: StringName = &""
@@ -59,6 +59,23 @@ enum Trigger { PERIODIC, ON_SECTOR_LOSS, ON_PHASE, ON_OWN_DESTROYED }
 ## Escort `i` of a launch takes route `i mod n`; a bay whose mouth lies left of the host's centre flies them mirrored about 0 (`route_for()`).
 ## **Empty (the default) keeps the escort exactly as before: `start_engaged`, boosted outward.** Open Space never reads it.
 @export var assault_routes: Array[EnemyRoute] = []
+
+## The options below (Phase 18 t1, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.1) are what a Carrier hangar needs of its bay. Each default is the
+## launcher without the option, bit for bit.
+@export_group("Hangar options")
+## Most live escorts of this bay at once, beside the launcher's total cap (-1 = only the total cap).
+@export var live_cap: int = -1
+## PERIODIC only. The clock never queues a launch: the bay opens once the clock has reached its due time, its doors are shut, nothing is queued, its Assault
+## limit is not reached and there is room, so a full bay keeps its doors shut until an escort is gone instead of skipping a beat. Every opening that
+## is not a cue moves the due time to `period` from then. A `surge()` or a loss launch does not wait: with no room it is skipped.
+@export var wait_for_room: bool = false
+## True: a door cycle under way when the launcher goes inactive runs to its end, launch included, instead of closing and going back to the queue.
+@export var finish_cycle: bool = false
+## True: escorts leave from the part's centre through the mouth, not from the host's centre (a hangar on a flank launches sideways).
+@export var outward_from_part: bool = false
+## Above 0: each destroyed part among `watch_ids` also queues one launch of this many, whatever the trigger. So one bay can be PERIODIC and answer a
+## loss: the launcher reads one `Bay` per part.
+@export var loss_count: int = 0
 
 
 ## Child path nodes compiled into `assault_routes` in `_ready()`.
@@ -104,10 +121,12 @@ func mouth_position() -> Vector2:
 	return mouth.global_position if mouth != null else global_position
 
 
-## Outward: from the host's centre through the mouth, normalised (the host's facing when the mouth sits on the centre).
+## Outward: from the host's centre (`outward_from_part`: the part's) through the mouth, normalised (the host's facing when the mouth sits on
+## that centre).
 func launch_direction() -> Vector2:
 	var host := _host()
-	var centre := host.global_position if host != null else global_position
+	var from: Node2D = part() if outward_from_part else host
+	var centre := from.global_position if from != null else global_position
 	var out := mouth_position() - centre
 	if out.length_squared() > 1e-6:
 		return out.normalized()

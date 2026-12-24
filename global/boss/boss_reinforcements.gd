@@ -36,6 +36,18 @@
 ## escort index])`; the container rule, the owner group and `boss_escort_spawned` are unchanged, and a scuttle kills a route escort like any other.
 ## An empty `assault_routes` (the default, every Open Space launch, every Dreadnought bay) keeps the `start_engaged` launch bit for bit.
 ##
+## HANGAR OPTIONS (Phase 18 t1, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.1), all opt-in; with the defaults every line above holds bit for bit:
+##   `live_cap`          a bay's own cap beside the total one.
+##   `wait_for_room`     a PERIODIC bay whose clock never queues: it opens at `due` or, when full, on the first tick with room after it. Every launch opening (clock,
+##                       surge, loss) moves `due` to `period` later. A queued launch does not wait: with no room it is skipped, `due` unmoved.
+##   `finish_cycle`      going inactive lets a door cycle under way run out, launch included.
+##   `loss_count`        each lost part among `watch_ids` queues one launch, whatever the trigger.
+##   `set_tempo()` scales the period and lifts the caps, `pull_forward()` brings one waiting bay's `due` up to its clock.
+## A CUE LAUNCH (`cue_launch()`, the hangar cue of a level route) opens the doors now and releases children the caller builds, one by one. It
+## runs on an inactive launcher and ignores caps, `due`, the Assault limit, the payload and the rng; only moving doors refuse it. A child gets an
+## escort's place (container, collision exceptions, owner group, `boss_escort_spawned`, `launched`), never its orders (seed, squad, boost,
+## `start_engaged`, `config_overrides`: the caller's). `seal_cue_bays()` shuts it at once. Cue state never outlives its door cycle.
+##
 ## Tests: tests/integration/test_boss_reinforcements.gd (fixture tests/helpers/fixture_boss_host.tscn), tests/integration/test_boss_escort_routes.gd.
 class_name BossReinforcements
 extends RefCounted
@@ -79,6 +91,17 @@ class BayState extends RefCounted:
 	var dead: bool = false
 	## ON_OWN_DESTROYED: the part is a wreck and the one launch is still to run (the bay dies when it ends).
 	var breaching: bool = false
+	## The escorts this bay launched (pruned when read).
+	var children: Array[Node2D] = []
+	## This door cycle was opened by `cue_launch()`; the fields below mean something only then. `cue_fresh`: opened since the last tick (that tick does
+	## not advance the doors); `cue_counted`: a child came out, so the cycle counts in `launches`.
+	var cue: bool = false
+	var cue_left: int = 0
+	var cue_spacing: float = 0.0
+	var cue_wait: float = 0.0
+	var cue_make: Callable = Callable()
+	var cue_fresh: bool = false
+	var cue_counted: bool = false
 
 
 var _host: Node2D
@@ -91,6 +114,8 @@ var _boost_seconds: float
 var _bays: Dictionary = {}  # bay_id -> BayState
 var _order: Array[BayState] = []
 var _squads: Dictionary = {}  # payload scene key -> SquadController
+var _period_scale: float = 1.0
+var _cap_bonus: int = 0
 
 
 func _init(host: Node2D, hull: ModularHull, driver: BossPhaseDriver, rng: RandomNumberGenerator, owner_group: StringName, live_cap: int,
@@ -128,24 +153,37 @@ func tick(delta: float, active: bool) -> void:
 	for s in _order:
 		if s.dead:
 			continue
-		if not active:
+		if not active and not _runs_on(s):
 			_hold(s)
 			continue
-		if s.activated and s.bay.trigger == ReinforcementBay.Trigger.PERIODIC:
+		if active and s.activated and s.bay.trigger == ReinforcementBay.Trigger.PERIODIC:
 			s.clock += delta
-			while s.clock >= s.due - CLOCK_EPS:
+			while not s.bay.wait_for_room and s.clock >= s.due - CLOCK_EPS:
 				s.queue.append(s.bay.count_for(_is_assault()))
 				s.due += maxf(s.bay.period_for(_is_assault()), MIN_PERIOD)
+		if s.cue_fresh:
+			s.cue_fresh = false
+			continue
 		s.door_time += delta
 		match s.door:
 			Door.CLOSED:
 				if not s.queue.is_empty():
 					_open(s)
+				elif _is_due(s):
+					_open_launch(s, s.bay.count_for(_is_assault()))
 			Door.OPENING:
 				if s.door_time >= s.bay.door_seconds - CLOCK_EPS:
-					_launch(s)
+					if s.cue:
+						s.door = Door.OPEN
+						_cue_release(s)
+					else:
+						_launch(s)
 			Door.OPEN:
-				if s.door_time >= s.bay.open_hold_seconds - CLOCK_EPS:
+				if s.cue_left > 0:
+					s.cue_wait -= delta
+					if s.cue_wait <= CLOCK_EPS:
+						_cue_release(s)
+				elif s.door_time >= s.bay.open_hold_seconds - CLOCK_EPS:
 					_close(s)
 
 
@@ -157,6 +195,71 @@ func surge(bay_id: StringName, count: int) -> int:
 		return 0
 	s.queue.append(count)
 	return count
+
+
+## From now on (Open Space, Assault alike) every `wait_for_room` bay that opens waits [param period_scale] x its period for the next opening, and
+## the total cap and every `live_cap` are [param cap_bonus] higher. A `due` already set does not move. 1.0 / 0 is the launcher as authored.
+func set_tempo(period_scale: float, cap_bonus: int) -> void:
+	_period_scale = period_scale
+	_cap_bonus = cap_bonus
+
+
+## The `wait_for_room` bay that is due first among those that could open (PERIODIC, activated, doors shut, under its Assault limit, with room) becomes due
+## now; its doors still telegraph. Returns its id, or `&""` when none qualified. The first in module order wins a tie.
+func pull_forward() -> StringName:
+	var best: BayState = null
+	for s in _order:
+		if s.dead or s.door != Door.CLOSED or not _may_wait_open(s):
+			continue
+		if best == null or s.due < best.due:
+			best = s
+	if best == null:
+		return &""
+	best.due = minf(best.due, best.clock)
+	return best.bay.bay_id
+
+
+## Opens the doors of [param bay_id] now and, `door_seconds` later, releases [param count] children [param spacing] s apart (0 = one per tick), then holds
+## the doors open for `open_hold_seconds` after the last. Each child is `make_child.call(mouth: Vector2) -> Node2D` (the mouth's global position on
+## its release tick), a node not yet in the tree, or null to skip that one. See A CUE LAUNCH in the file comment. The tick this is called on does
+## not advance the doors (a route cue fires before the launcher's tick). False, and nothing changes, for an unknown or dead bay, a wrecked part,
+## doors that are not CLOSED, or [param count] <= 0; a queued launch does not refuse it and stays queued.
+func cue_launch(bay_id: StringName, count: int, spacing: float, make_child: Callable) -> bool:
+	var s: BayState = _bays.get(bay_id)
+	if s == null or s.dead or s.breaching or s.part.is_destroyed() or s.door != Door.CLOSED or count <= 0:
+		return false
+	s.cue = true
+	s.cue_left = count
+	s.cue_spacing = maxf(spacing, 0.0)
+	s.cue_make = make_child
+	s.cue_fresh = true
+	_open_doors(s, Door.OPENING)
+	return true
+
+
+## Shuts every door cycle a cue opened, at once: no child still to come comes. Any other cycle is left alone.
+func seal_cue_bays() -> void:
+	for s in _order:
+		if s.cue and not s.dead:
+			_close(s)
+
+
+## True while a door cycle opened by `cue_launch()` runs on [param bay_id].
+func is_cue_cycle(bay_id: StringName) -> bool:
+	var s: BayState = _bays.get(bay_id)
+	return s != null and s.cue
+
+
+## Test hook: the doors of a live [param bay_id] stand open for `open_hold_seconds` from now, with no launch and `due` untouched. No-op while a
+## launch or a cue is on its way out.
+func hold_open(bay_id: StringName) -> void:
+	var s: BayState = _bays.get(bay_id)
+	if s == null or s.dead or s.breaching or s.cue or s.door == Door.OPENING:
+		return
+	if s.door == Door.OPEN:
+		s.door_time = 0.0
+	else:
+		_open_doors(s, Door.OPEN)
 
 
 ## The ids of the bays the boss phase ladder has activated (a bay with no `active_from_phase` counts from the start; a dead bay stays listed),
@@ -201,7 +304,13 @@ func bay_ids() -> Array[StringName]:
 	return out
 
 
-## Launches of [param bay_id] that put out at least one escort.
+## The live escorts [param bay_id] launched (valid and not queued for deletion).
+func children_of(bay_id: StringName) -> Array[Node2D]:
+	var s: BayState = _bays.get(bay_id)
+	return _children(s).duplicate() if s != null else [] as Array[Node2D]
+
+
+## Launches of [param bay_id] that put out at least one escort (a cue's whole door cycle is one).
 func launches(bay_id: StringName) -> int:
 	var s: BayState = _bays.get(bay_id)
 	return s.launches if s != null else 0
@@ -231,6 +340,28 @@ func door(bay_id: StringName) -> int:
 	return s.door if s != null else Door.CLOSED
 
 
+## How far the doors of [param bay_id] are open: 0..1 through OPENING, 1 while OPEN, 0 while CLOSED.
+func door_progress(bay_id: StringName) -> float:
+	var s: BayState = _bays.get(bay_id)
+	if s == null or s.door == Door.CLOSED:
+		return 0.0
+	if s.door == Door.OPEN or s.bay.door_seconds <= CLOCK_EPS:
+		return 1.0
+	return clampf(s.door_time / s.bay.door_seconds, 0.0, 1.0)
+
+
+## PERIODIC: the seconds [param bay_id] has been active since its activation. Each bay has its own; a dead bay's stands still.
+func clock(bay_id: StringName) -> float:
+	var s: BayState = _bays.get(bay_id)
+	return s.clock if s != null else 0.0
+
+
+## PERIODIC: the `clock()` time [param bay_id] is next due at.
+func due(bay_id: StringName) -> float:
+	var s: BayState = _bays.get(bay_id)
+	return s.due if s != null else 0.0
+
+
 ## True from the destruction of an ON_OWN_DESTROYED bay's part until its one launch has run or been refused.
 func is_breaching(bay_id: StringName) -> bool:
 	var s: BayState = _bays.get(bay_id)
@@ -254,8 +385,33 @@ func _parts(host: Node2D, hull: ModularHull) -> Array[EnemyModule]:
 	return out
 
 
-func _room() -> int:
-	return _live_cap - live_count()
+## How many more escorts bay `s` may have out now: under the total cap, and under its own when it has one.
+func _room(s: BayState) -> int:
+	var total := _live_cap + _cap_bonus - live_count()
+	return total if s.bay.live_cap < 0 else mini(total, s.bay.live_cap + _cap_bonus - _children(s).size())
+
+
+## `s.children` with the freed ones dropped.
+func _children(s: BayState) -> Array[Node2D]:
+	for i in range(s.children.size() - 1, -1, -1):
+		var child: Variant = s.children[i]
+		if not is_instance_valid(child) or (child as Node).is_queued_for_deletion():
+			s.children.remove_at(i)
+	return s.children
+
+
+## `active` false: true while the door cycle under way may still run out (a cue's always, any with `finish_cycle`).
+func _runs_on(s: BayState) -> bool:
+	return s.cue or (s.bay.finish_cycle and s.door != Door.CLOSED)
+
+
+## A `wait_for_room` bay that could open but for its clock and its doors.
+func _may_wait_open(s: BayState) -> bool:
+	return s.bay.wait_for_room and s.activated and s.bay.trigger == ReinforcementBay.Trigger.PERIODIC and not _assault_limit_reached(s) and _room(s) > 0
+
+
+func _is_due(s: BayState) -> bool:
+	return s.clock >= s.due - CLOCK_EPS and _may_wait_open(s)
 
 
 func _is_assault() -> bool:
@@ -274,12 +430,27 @@ func _open(s: BayState) -> void:
 		_end_breach(s)
 		return
 	var asked: int = s.queue.pop_front()
-	if _room() <= 0:
+	if _room(s) <= 0:
 		s.skipped += 1
 		_end_breach(s)
 		return
-	s.current = asked
-	s.door = Door.OPENING
+	_open_launch(s, asked)
+
+
+## CLOSED -> OPENING for a launch of [param count] (never for a cue or `hold_open()`): it moves a waiting bay's `due`, and with no door time the
+## launch comes out at once.
+func _open_launch(s: BayState, count: int) -> void:
+	s.current = count
+	if s.bay.wait_for_room:
+		s.due = s.clock + maxf(s.bay.period_for(_is_assault()) * _period_scale, MIN_PERIOD)
+	_open_doors(s, Door.OPENING)
+	if s.bay.door_seconds <= CLOCK_EPS:
+		_launch(s)
+
+
+## What every opening shares: the door state, the light, the unlocked part, the signal.
+func _open_doors(s: BayState, state: int) -> void:
+	s.door = state
 	s.door_time = 0.0
 	if s.light != null:
 		s.light_before = s.light.get_state()
@@ -287,13 +458,11 @@ func _open(s: BayState) -> void:
 	if s.bay.opens_part:
 		s.part.set_vulnerable(true)
 	door_changed.emit(s.bay.bay_id, true)
-	if s.bay.door_seconds <= CLOCK_EPS:
-		_launch(s)
 
 
 ## LAUNCH then OPEN (then CLOSED at once when `open_hold_seconds` is 0). The count is clamped to the room left now.
 func _launch(s: BayState) -> void:
-	var n := mini(s.current, _room())
+	var n := mini(s.current, _room(s))
 	var out: Array = _spawn(s, n) if n > 0 else []
 	if out.is_empty():
 		s.skipped += 1
@@ -309,9 +478,48 @@ func _launch(s: BayState) -> void:
 		_close(s)
 
 
+## The next child of a cue cycle whose doors stand OPEN; the hold restarts from it. The door state is settled before the caller's Callable and the signals
+## run, and read again after them: one that wrecks the part or seals the bay wins, and the child it still returned is freed, never announced.
+func _cue_release(s: BayState) -> void:
+	s.door_time = 0.0
+	s.cue_left -= 1
+	s.cue_wait = s.cue_spacing
+	var mouth := s.bay.mouth_position()
+	var child: Node2D = s.cue_make.call(mouth) if s.cue_make.is_valid() else null
+	if child != null:
+		var container := EscortContainer.ensure(_host) if s.cue and s.door == Door.OPEN else null
+		if container == null:
+			child.free()
+		else:
+			child.position = container.to_local(mouth)
+			_except_host(child)
+			if not s.cue_counted:
+				s.cue_counted = true
+				s.launches += 1
+			container.add_child(child)
+			child.add_to_group(_owner_group)
+			s.children.append(child)
+			EventBus.boss_escort_spawned.emit(child, _host)
+			launched.emit(s.bay.bay_id, [child])
+			if OS.is_stdout_verbose():
+				print("[BossReinforcements] %s released %s on cue (%d to come)" % [s.bay.bay_id, child.name, s.cue_left])
+	if s.cue and s.door == Door.OPEN and s.cue_left <= 0 and s.bay.open_hold_seconds <= CLOCK_EPS:
+		_close(s)
+
+
+## The cue is over with its door cycle (closed, sealed, the part lost): nothing of it reaches the bay's next launch.
+func _end_cue(s: BayState) -> void:
+	s.cue = false
+	s.cue_left = 0
+	s.cue_make = Callable()
+	s.cue_fresh = false
+	s.cue_counted = false
+
+
 func _close(s: BayState) -> void:
 	s.door = Door.CLOSED
 	s.door_time = 0.0
+	_end_cue(s)
 	if s.light != null:
 		s.light.set_state(s.light_before)
 	if s.bay.opens_part:
@@ -369,18 +577,24 @@ func _spawn(s: BayState, n: int) -> Array:
 				brain.set(&"start_engaged", true)
 		if &"squad" in escort:
 			escort.set(&"squad", _squad(scene))
-		if escort is PhysicsBody2D and _host is PhysicsBody2D:
-			(escort as PhysicsBody2D).add_collision_exception_with(_host)
-			(_host as PhysicsBody2D).add_collision_exception_with(escort)
+		_except_host(escort)
 		out.append(escort)
 	for escort: Node2D in out:
 		container.add_child(escort)
 		escort.add_to_group(_owner_group)
+		s.children.append(escort)
 		var mover := escort.get_node_or_null(^"EnemyMover") as EnemyMover
 		if mover != null and not routed:
 			mover.boost(outward, _boost_speed, _boost_seconds)
 		EventBus.boss_escort_spawned.emit(escort, _host)
 	return out
+
+
+## The boss and [param escort] never collide: it comes out of the hull.
+func _except_host(escort: Node2D) -> void:
+	if escort is PhysicsBody2D and _host is PhysicsBody2D:
+		(escort as PhysicsBody2D).add_collision_exception_with(_host)
+		(_host as PhysicsBody2D).add_collision_exception_with(escort)
 
 
 ## The seed of escort [param escort_index] of bay `s`'s next launch: `hash([hash([boss seed, bay index]), launch index])` (Phase 15 t18, the
@@ -428,8 +642,11 @@ func _on_module_destroyed(part: EnemyModule) -> void:
 				_start_breach(s)
 			else:
 				_kill(s)
-		elif s.activated and s.bay.trigger == ReinforcementBay.Trigger.ON_SECTOR_LOSS and s.bay.watch_ids.has(part.module_id):
-			s.queue.append(s.bay.count_for(_is_assault()))
+		elif s.activated and s.bay.watch_ids.has(part.module_id):
+			if s.bay.trigger == ReinforcementBay.Trigger.ON_SECTOR_LOSS:
+				s.queue.append(s.bay.count_for(_is_assault()))
+			if s.bay.loss_count > 0 and not s.breaching:
+				s.queue.append(s.bay.loss_count)
 
 
 func _on_phase_entered(_index: int, phase_id: StringName) -> void:
@@ -447,6 +664,7 @@ func _on_phase_entered(_index: int, phase_id: StringName) -> void:
 func _kill(s: BayState) -> void:
 	s.dead = true
 	s.queue.clear()
+	_end_cue(s)
 	if s.door != Door.CLOSED:
 		s.door = Door.CLOSED
 		door_changed.emit(s.bay.bay_id, false)
@@ -456,6 +674,7 @@ func _kill(s: BayState) -> void:
 func _start_breach(s: BayState) -> void:
 	s.breaching = true
 	s.queue.clear()
+	_end_cue(s)
 	if s.door != Door.CLOSED:
 		s.door = Door.CLOSED
 		door_changed.emit(s.bay.bay_id, false)

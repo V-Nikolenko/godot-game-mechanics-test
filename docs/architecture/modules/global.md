@@ -382,8 +382,19 @@ Defenders launch from specific parts, so destroying a part changes what the play
   (`Brain.rng_seed`, non-zero), `start_engaged`, one `SquadController` per payload scene for the object's life, spread at the mouth, collision
   exceptions both ways, added to the escort container, owner group, `mover.boost` outward, `EventBus.boss_escort_spawned(escort, boss)`.
   **Never writes `counts_toward_wave_clear` / `counts_as_escape`** and never emits `enemy_spawned_orphan`.
+- **Hangar options (Phase 18 t1), all opt-in; no ship uses them yet (the Carrier's hangars will).** On the bay: `live_cap` −1 (its own cap beside
+  the total one), `wait_for_room` (PERIODIC: the clock never queues; the bay opens once `due` is reached **and** there is room, so a full bay keeps
+  its doors shut; every launch opening sets `due = clock + period`), `finish_cycle` (going inactive lets a door cycle under way run out),
+  `outward_from_part` (`launch_direction()` = part centre → mouth), `loss_count` (each lost part among `watch_ids` queues one launch of that many, on
+  a bay of any trigger; one `Bay` per part stays the rule). On the launcher: `set_tempo(period_scale, cap_bonus)`, `pull_forward() -> StringName`,
+  `cue_launch(bay_id, count, spacing, make_child) -> bool` / `seal_cue_bays()` / `is_cue_cycle()` (a level route's launch: runs while inactive, ignores
+  caps, `due`, the Assault limit, the payload and the rng; refused only for an unknown or dead bay, a count ≤ 0 or doors that are not CLOSED, never for a
+  queued launch; a child gets the container, exceptions, owner group and signals, not seed, squad, boost, `start_engaged` or `config_overrides`),
+  `hold_open()` (test hook), `children_of()`, `door_progress()`, `clock()`, `due()`. **A queued launch (surge, loss) without room is skipped on a waiting
+  bay too**, and `due` does not move.
 - **`EscortContainer`** (static): `ensure(host)` creates (lazily) a `Node2D` `<host name>Escorts` sibling of the host (group `&"boss_escorts"`,
-  meta `boss`), freed on the host's `tree_exiting`; `of(host)`. `LevelDirector` keeps counting the enemy container's children, so an
+  meta `boss`), freed on the host's `tree_exiting`; `of(host)`; `linger(host, seconds)` (opt-in, Phase 18 t1) frees it that long after the host instead
+  (a `Timer` node in the container), for a boss that frees itself on the tick it dies. `LevelDirector` keeps counting the enemy container's children, so an
   `ENEMIES_CLEARED` section waits on the boss, its bullets and this one container. Escort pools resolve their container as the nearest
   `BulletPool.CONTAINER_GROUP` ancestor (`ensure()` joins the group), so escort bullets live and die there too.
 - **Scoring:** `ScoreTracker._on_boss_escort_spawned` pays an escort kill `floor(score_value × combo)` and the combo step, nothing else (no
