@@ -461,7 +461,7 @@ type, otherwise creates a default, exposes it as `contact_profile`, and calls
   committed" is full damage while armed and none at rest.
 - `set_armed(bool)` (RAMMING / EXPLOSIVE / ARMOR only; a no-op otherwise) toggles `monitorable` + `monitoring` with
   `set_deferred`, so it is legal from a physics callback. Arming while already overlapping the player registers
-  exactly one hit (pinned engine behaviour). `BaseEnemy.suspend_ai()` arms the profile, so a rail-driven enemy hurts
+  exactly one hit (pinned engine behaviour). `BaseEnemy.suspend_ai()` arms the profile, so a route-driven enemy hurts
   on contact.
 - EXPLOSIVE also detonates when the owner's `Health` (the one passed to `setup()`) reaches 0 **while armed**; dying
   unarmed never detonates. `detonate()` is idempotent and emits `detonated(position)` once.
@@ -487,7 +487,7 @@ mover** — it holds `LEAD` / `FLANK_LEFT` / `FLANK_RIGHT` / `REAR` assignments 
 **event-driven**: roles are recomputed only inside `join()`, `leave()` and `release_lead()` —
 there is no clock and no `_process`.
 
-- `join(member)` / `leave(member)` (explicit and idempotent — rail suspension calls `leave()`
+- `join(member)` / `leave(member)` (explicit and idempotent — route suspension calls `leave()`
   directly, same as a free) / `role_of(member)` / `members()`.
 - **Assignment is a full recompute every time**, not an incremental fill: on any join/leave/
   release it re-sorts every current member by distance to `target_position_hint` (ties by join
@@ -798,7 +798,7 @@ func tick(delta: float) -> void:
   drops the constraint for good (a field write, not a motion write — see the Assault exit below).
 - **Single writer:** with a mover present, nothing else writes the body's `velocity`/`rotation` or
   calls `move_and_slide()` — gated by `tests/integration/test_enemy_mover_single_writer.gd`.
-- **The idle cost tier (Phase 14 t14, plan cmug256ua004pm52wdvir9jd0 §2.14).** Before every `tick()` (past the EMP and rail branches)
+- **The idle cost tier (Phase 14 t14, plan cmug256ua004pm52wdvir9jd0 §2.14).** Before every `tick()` (past the suspension and EMP branches)
   of a brain with a `tether`, `BaseEnemy._physics_process` asks `EnemyBrain.idle_tier_skip(delta) -> bool` (a brain with none is
   ticked with `delta` and never asked: one null check on the hot path). It skips the think only when **all** hold: the brain's
   `tether` has `EncounterTether.idle_tier` (true from `EncounterCatalog.tether_for()` for every non-bespoke scene, so only

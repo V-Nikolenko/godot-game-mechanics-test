@@ -17,6 +17,7 @@ truth that `CLAUDE.md` and the per-module docs derive from.
 
 ```
 First launch:  Boot → Intro Cutscene → Assault L1 → Level-Exit Cutscene → Infiltration
+               (the step into L1 is broken today: the intro names a scene path that no longer exists)
 Every launch:  Boot → Open Space Hub → (select mission) → play → return to Hub
 ```
 
@@ -94,10 +95,10 @@ Detail and APIs: [global.md](modules/global.md).
   `laser_crossing` and L12 are WARNINGs; well-formed difficulty masks) returns `LintIssue`s; the gate fails on an ERROR at any of the
   four difficulties. Level 1's ceilings live in
   `level_1_budget.tres`. [assault.md](modules/assault.md) → *Layout lint*.
-- **Level 1 exists as a layout (Phase 15 t20a).** `assault/scenes/levels/edelia/1/level_1_layout.tscn` is level 1 drawn as an
-  `AssaultLayout` (same sections, wave times, delays and entry points; every non-boss ship on a template route; the opening laser wall
-  as a `LASER_WALL` event), lint-clean, beside the director, which still runs its builder until t20b.
-  [assault.md](modules/assault.md) → *Levels & director*.
+- **Level 1 is a layout (Phase 15 t20a / t20b).** `assault/scenes/levels/edelia/1/level_1_layout.tscn` is level 1, drawn as an
+  `AssaultLayout`: `Level1Director` instantiates it, compiles its sections through `LayoutCompiler` and plays them. Every non-boss
+  ship flies an authored route with its brain suspended; the opening laser wall is a `LASER_WALL` event. The old code builder is
+  deleted. [assault.md](modules/assault.md) → *Levels & director*.
 - **Levels have an editor clock (Phase 15 t9).** The `addons/assault_layout/` plugin's *Assault Timeline* bottom panel scrubs / plays
   a layout's section clock, lists waves (kept in child order = trigger order, the order `WaveManager` fires them), adds waves, spawns
   from route templates, mirrors, stops and cues as undoable scene edits, shows the lint, and previews the level at any difficulty
@@ -140,7 +141,7 @@ Detail and APIs: [global.md](modules/global.md).
   `ARMOR` (Ph4: armed from `setup()`, never detonates and never hurts its owner, with an optional `shove_speed` that hands the touched ship an `apply_knockback(impulse)`) or `EXPLOSIVE` (RAMMING, plus a `ContactBlast` — a separate `HitBox` re-homed into the *owner's
   parent* so it survives the owner's death, following `ExplosionEffect`'s pattern, since a child
   node dies with its parent in the same frame it would need to be detected in). `BaseEnemy.
-  suspend_ai()` arms the profile, so a rail-driven rammer still hurts on contact. Recipe:
+  suspend_ai()` arms the profile, so a route-driven rammer still hurts on contact. Recipe:
   [global.md](modules/global.md) → *ContactProfile and ContactBlast*.
 - **Open Space enemies belong to encounters, not to the camera (Phase 13).** `EncounterDirector` (`open_space/systems/encounters/`, a child of `SectorHub`, never of `EnemyContainer`) spawns the hub's ambient patrols, paced dynamic encounters and the Salvage Drone event; membership is a registry (ships stay flat in `EnemyContainer`, because `BulletPool` resolves its container as the ship's grandparent). An enemy leaves only by dying, by its launcher's warp-out, or through `EncounterDirector._tick_cleanup()`, the **only non-death removal path** (a cleared dynamic encounter the player left beyond its reach + 1200 px for 30 s); never by camera, screen or distance culling. The lifecycle (VISIBLE → FAR → SEARCHING → REENGAGE, RETURNING, LEASHED) is `AnchorIdle`'s, opt-in through an `EncounterTether`; a brain with no tether is bit-identical to before and Assault never builds one. The director writes no motion (single writer rule). Gates: `test_open_space_no_camera_despawn.gd`, `test_encounter_director.gd`, `test_encounter_dynamic.gd`, `test_encounter_cleanup.gd`, `test_encounter_children.gd`. See [open_space.md](modules/open_space.md) → *Encounters*.
 - **Open Space encounters share a message channel (Phase 14).** `SquadComms` (`global/enemy_ai/squad_comms.gd`, `RefCounted`) is owned by each `Encounter` and handed to every member's `EnemyBrain.comms` by `EncounterDirector` (null in Assault and for scene-placed enemies). Eight append-only message types (`TARGET_MARKED`, `BEGIN_ATTACK`, `PLAYER_BOOSTING`, `ALLY_DAMAGED`, `ALLY_DESTROYED`, `RETREAT`, `REPOSITION`, `FORMATION_BROKEN`) are **facts, never orders**; delivery is one tick late (outbox flushed last in `Encounter.tick()`), a sender never reads its own message, and a brain handed a channel reads no history (the `comms` setter floors its cursor at `last_seq`, so a joiner never reacts to the message that summoned it). A reaction is a bounded impulse read in the phase where the family decides anyway, never interrupting a committed phase, with a per-receiver cooldown; every reaction test carries a comms-off control. `AnchorIdle.Lifecycle.REGROUPING` (appended) is the 2.5 s collapse `Encounter` orders on survivors when `FORMATION_BROKEN` posts; the `strike_group.reinforcement` Carrier is summoned once by the director after a break. `IdleProfile` (`global/enemy_ai/idle_profile.gd`; RING / LOOP / FIGURE_EIGHT / BURSTS / FORMATION / ESCORT, mover requests only, own rng) gives each family its idle motion via `config.idle_profile`. Nothing in it was play-tested. See [global.md](modules/global.md) → *SquadComms*, [open_space.md](modules/open_space.md) → *Encounters*.
@@ -226,8 +227,8 @@ Detail and APIs: [global.md](modules/global.md).
   Pulse, Scatter, Gatling Stream, Rail (the Sniper's, Ph4), Heavy Shell, Ring (`assault/scenes/projectiles/enemy_bullet/rounds/`, `EnemyRounds`) — are
   inherited scenes of `enemy_bullet.tscn`, each with its own `ProjectileLifetime`; `EnemyBullet.reset()` restores the
   scene's authored speed and damage. **One pool per round per shooter, a direct child of the enemy root** (a pool under
-  a controller would carry its live bullets with the ship), sized with `EnemyRounds.pool_size_for()` for the AI burst
-  *and* the rail cadence. Every round's range must fit its lifetime at the slowest speed any shooter fires it at, read
+  a controller would carry its live bullets with the ship), sized with `EnemyRounds.pool_size_for()` for the shooter's
+  burst. Every round's range must fit its lifetime at the slowest speed any shooter fires it at, read
   from config fields (`tests/integration/test_enemy_bullet_lifetime.gd`). Detail: [assault.md](modules/assault.md) →
   *Projectiles & bullet pool*; [BULLET_POOL.md](../BULLET_POOL.md).
 - **A burst has an exact size, and "forward" is the nose.** `BurstClock` (`global/enemy_ai/burst_clock.gd`) is the one way
@@ -246,7 +247,7 @@ Detail and APIs: [global.md](modules/global.md).
   the nearest point **outside `EnemyWorld.projectile_world_rect()`**, freeing itself once strictly
   past that edge — the corridor constraint otherwise forces re-entry forever, so without this an
   AI drone would live until killed and stall a level's `ENEMIES_CLEARED` section. Scored as an
-  escape, same as a legacy rail enemy leaving the bottom of the screen. Recipe:
+  escape, same as a route ship that flies out unshot. Recipe:
   [global.md](modules/global.md) → *EngagementBudget*.
 - **`EnemyMover.max_turn_rate` turns the sprite only — a curved path is always a brain-side
   request.** `step()` moves `velocity` by `move_toward`, so bending a path (an overshoot after a
@@ -270,7 +271,7 @@ Detail and APIs: [global.md](modules/global.md).
   `ArenaCamera` joins group `&"assault_arena"`; `EnemyWorld` (`global/enemy_ai/enemy_world.gd`) is
   the *only* code that looks that group up, and does so via `has_method` rather than importing the
   Assault-only `ArenaCamera` class — nothing under `global/` may reference it by name. With no
-  provider in the tree the mode is Open Space: no projectile rect, no cull rect, no movement
+  provider in the tree the mode is Open Space: no projectile rect, no movement
   constraint. See [global.md](modules/global.md) → *Enemy AI* and
   [assault.md](modules/assault.md) → *Enemy AI in Assault*.
 - **Every physics collision layer bit in use has a name.** `project.godot [layer_names]` is the
@@ -346,7 +347,7 @@ Detail and APIs: [global.md](modules/global.md).
   references in `project.godot` / `export_presets.cfg`),
   `tests/integration/test_suite_integrity.gd` (every `tests/**/test_*.gd` compiles and extends
   `GutTest`, because GUT otherwise drops an unloadable test script with only a warning and still
-  exits 0), `tests/integration/test_gut_local_patches.gd` (the two local patches
+  exits 0), `tests/integration/test_gut_local_patches.gd` (the three local patches
   `addons/gut/LOCAL_PATCHES.md` documents are still applied, since re-vendoring GUT drops them
   and the resulting breakage is silent) and `tests/integration/test_project_load_integrity.gd`
   (every `.tscn`/`.tres`/`.gd` outside `addons/` loads, instantiates and compiles, and the engine
@@ -588,13 +589,13 @@ Each combat entity carries a behaviour doc **beside its scene**, mirroring a com
 
 - **Racers:** `assault/scenes/race/racers/<name>/RACER.md` (6 racers)
 - **Assault enemies:** `assault/scenes/enemies/<name>/ENEMY.md` (the wave enemies + the `space_fortress` and `dreadnought` bosses)
-- **Assault hazards:** `assault/scenes/hazards/<name>/HAZARD.md` (10 hazard folders: big/small asteroid, laser_ray, gravity_well, energy_anomaly, gravity_field, reactor_field, engine_wake, wreck — wrecks, derelict structures and drifting debris — and minefield)
-- **Assault structures:** `assault/scenes/structures/<name>/STRUCTURE.md` (Ph8: turret_group)
+- **Assault hazards:** `assault/scenes/hazards/<name>/HAZARD.md` (11 hazard folders: big/small asteroid, laser_ray, gravity_well, energy_anomaly, gravity_field, reactor_field, engine_wake, emp_zone, wreck — wrecks, derelict structures and drifting debris — and minefield)
+- **Assault structures:** `assault/scenes/structures/<name>/STRUCTURE.md` (Ph8: turret_group, laser_fence)
 - **Race track hazards:** `assault/scenes/race/track/RACE_HAZARDS.md` (walls, asteroids, lasers + the lethal-hazard / AI-avoidance system)
 
-Level 1's **finale** phase is still the `ENEMIES_CLEARED` section in
-`assault/scenes/levels/edelia/1/level_1_director.gd`, documented in
-[assault.md](modules/assault.md) — it is a wave, not an entity.
+Level 1's **finale** is the `ENEMIES_CLEARED` `CloudDescent` section of
+`assault/scenes/levels/edelia/1/level_1_layout.tscn`, documented in
+[assault.md](modules/assault.md) — it is a run of waves, not an entity.
 
 The first **boss entity** is `assault/scenes/enemies/space_fortress/` — the **Space Fortress** (Phase 11), a 360° armoured ring hull
 over nine destructible parts (five batteries, a hangar, two shield generators, a core) that runs four boss phases (`batteries` →

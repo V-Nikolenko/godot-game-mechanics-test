@@ -22,7 +22,7 @@ cross it. Plan §2.6 (`docs/plans/cmug23om70001m52wqfwclf3l/3-plan.md`).
   `Hazards.accel_at()` into its drift (scaled by `1 − hazard_resistance`); the Open Space player adds the same
   acceleration to its velocity. A swirl never rotates a ship.
 - **No physics body, no line-of-sight blocking.** Ships and shots pass through; collision bit 12 stays free.
-- Opted-in projectiles (rockets, bombs) are bent by it through `Hazards` (a later task); bullets fly true.
+- Opted-in projectiles (rockets, bombs) are bent by it through `Hazards`; bullets fly true.
 
 ## Telegraph
 

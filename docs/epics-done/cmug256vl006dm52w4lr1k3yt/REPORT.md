@@ -100,6 +100,9 @@ Earlier phases pointed some of these here. None was built.
   `res://assault/scenes/levels/level_1.tscn`, which does not exist (level 1 is at `assault/scenes/levels/edelia/1/level_1.tscn`),
   so a first launch cannot get from the intro into level 1. The Fortuna race mission's `scene_path` is an absolute Windows path.
   Nothing in the gate checks a scene path held in a string.
+- **A route big asteroid never one-shots** (found by reading the code while checking the docs, older than this phase, not
+  reproduced in play): `AsteroidBase.current_contact_damage()` needs `velocity`, which a route ship never writes, so flying into
+  a fast big asteroid in level 1 costs 40 instead of 9999. Not fixed: it is a damage change. `HAZARD.md` says what happens today.
 - The gate-time line is 215 s; see the figure above. Phases 18–20 have the room up to the 240 s ceiling.
 
 ## Play-check list for the owner

@@ -5977,3 +5977,4 @@ table row; Phase 20 audits them.
   hits in one frame would emit `died` twice; from reading the code).
 - No phase owns, found by t17 and older than this epic: `intro_cutscene.tscn` and the Voeter K05M assault mission point at
   `res://assault/scenes/levels/level_1.tscn`, which does not exist; the Fortuna race mission's `scene_path` is an absolute Windows path.
+  A route big asteroid never applies its 9999 one-shot (`velocity` is never written on a route), so it deals 40.

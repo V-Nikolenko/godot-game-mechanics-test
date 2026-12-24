@@ -244,8 +244,8 @@ Covered by `tests/integration/test_open_space_flight_feel.gd`: `_step_bank()` dr
 
 ### 3.3 Ambient patrol — Swarm Drone squad, Razor Drone, fighter pair, Gatling pair, Sniper, Bomber, Ram Corvette, Missile Corvette, Support Ship, Mine Layer, Laser Tender, Twin-Laser Drone pair (and the defended derelict site)
 
-`SectorHub._spawn_patrol()` (`open_space/scenes/levels/sector_hub.gd`) is the hub's only enemy
-spawn. It reuses the Assault roster's Tier-1 drones directly — `assault/scenes/enemies/
+`SectorHub._spawn_patrol()` (`open_space/scenes/levels/sector_hub.gd`) spawns the hub's ambient
+patrols (dynamic encounters and the Salvage Drone come from the `EncounterDirector`, below). It reuses the Assault roster's Tier-1 drones directly — `assault/scenes/enemies/
 swarm_drone/swarm_drone.tscn` and `.../razor_drone/razor_drone.tscn` — rather than a hub-local
 enemy scene; see [`./assault.md`](./assault.md) and each drone's own `ENEMY.md` for behaviour.
 The `PatrolDrone` this replaced (a straight-line-drift `CharacterBody2D` with no AI) is gone.

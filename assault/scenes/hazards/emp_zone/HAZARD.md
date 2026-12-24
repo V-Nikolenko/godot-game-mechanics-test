@@ -22,7 +22,7 @@ player, enemies and seeking rockets alike. It is not an enemy and hurts nothing.
   itself in its own `_enter_tree()` and unregisters in `_exit_tree()`, so freeing the zone frees the footprint.
 - **TARGET_ALL** = the player (`apply_emp`: ability lock + boost refusal, `emp_changed`), every `enemies` node that answers
   `answers_emp()` (halted, brain not ticked, still shootable), and seeking rockets of both sides (guidance jammed). Enemies that do
-  not answer (structures, railed ships) are ignored.
+  not answer (most structures) are ignored.
 - **Look (`EmpZoneArt`, code-drawn).** QUIET a dim 1 px ring at `radius`; TELEGRAPH a ring contracting from `radius` to 0.6 · `radius`
   with brightening alpha (the arm time is the counterplay: leave before it closes); ACTIVE an `EmpRing` expanding from the centre.
   The centre beacon is a `Beacon` `Sprite2D` on the zone root (`assault/assets/sprites/hazards/emp_zone_beacon.png`, 32 x 32, neutral grey / blue-white; t12, gate `test_ph9_sprites.gd`); the rings stay code-drawn.

@@ -134,8 +134,8 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
 - **The old path mover is gone (Phase 15 t23).** `EnemyPathMover`, `MovementResource` and its eight subclasses, `SpawnEntryResource.movement` / `exit_mode` / `exit_time` / `look_*`, `WaveBuilder.move()` / `free_after()` / `look_*()` / `shoot_*()` and the movement builders, `ArenaCamera.enemy_cull_rect()` / `EnemyWorld.cull_rect()` and level 2 were deleted; a `RouteFollower` is the only writer of a route ship's motion. Gate `tests/integration/test_no_rails.gd` keeps the names out and `WORLD_SCALE` out of movement code.
 - **Squads from spawns.** `WaveBuilder.SpawnConfig.squad(id: StringName)` stamps a
   `SpawnEntryResource.squad_id`; a `formation()` is automatically one squad, and loose entries in
-  one `b.wave()` that share a `squad()` id form one squad (level 1 uses `&"w<n>"`, `n` the wave's
-  index, for every loose wave of 2–7 drones, `&"w<n>f"` for loose fighters and `&"w<n>g"` for the Gatling pair — squads stay per family — see [enemy roster](../../enemy-roster.md)). A loose
+  one `b.wave()` that share a `squad()` id form one squad (squads stay per family — see [enemy roster](../../enemy-roster.md)). This
+  only matters to a brain-driven ship: level 1 sets no squad ids, and its ships fly routes with their brains suspended. A loose
   entry with no id gets a squad of one. `WaveManager` never stores a `SquadController` object in
   its own spawn dicts, only a `"<wave index>:<id-or-slot-index>"` **key** string; `_spawn_ship()`
   resolves that key against its own `_squads: Dictionary` of key → `WeakRef(SquadController)` —
@@ -150,8 +150,8 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   fields (`score_value`, `counts_toward_wave_clear`, `counts_as_escape`) are pulled from
   the subclass's `ShipConfig` resource. Each concrete enemy lives in its own folder under
   `assault/scenes/enemies/<type>/` with a `*_config.tres` and (often) bespoke AI states.
-  **Contact damage is the one stat the base scene does not wire up for you:** every `BaseEnemy`
-  subclass's `.tscn` authors a `ContactHitBox` node with `damage = 20`, which knows nothing about
+  **Contact damage is the one stat the base scene does not wire up for you:** every ramming `BaseEnemy`
+  subclass's `.tscn` authors a `ContactHitBox` node with `damage = 20` (structures and the Salvage and Bonus drones have none), which knows nothing about
   the subclass's own `.tres`, so a subclass wanting its configured `collision_damage` must
   re-apply it in `_ready()` off `contact_hit_box` (`heavy_gunship.gd`, `bomber.gd`,
   `fighter.gd`, `ram_corvette.gd` (which also swaps to `exposed_collision_damage` once its plates are gone), `space_fortress.gd`) or author a different default
@@ -827,7 +827,7 @@ Conventions: [PROJECT.md](../PROJECT.md) → *Mines, minefields and the Mine Lay
 - **Placed mines** (`placed = true`): self-owned, no backstop (`use_world_rect` off too, so a mine authored above the Assault corridor does not
   expire on its first tick), `mine_life = placed_life` (0). A deferred `_start_if_placed()` runs it after the parent's `_ready()`.
 - **`Minefield`** (`hazards/minefield/`, [HAZARD.md](../../../assault/scenes/hazards/minefield/HAZARD.md)): AUTHORED / RING / GRID / SCATTER patterns, seeded
-  weights, `hostility` ALL, a beacon sprite, drifts down at 60 px/s in Assault. Placed in the hub (`sector_hub.tscn`), not in an Assault level (Ph15).
+  weights, `hostility` ALL, a beacon sprite, drifts down at 60 px/s in Assault. Placed in the hub (`sector_hub.tscn`), not in an Assault level.
 - **Mine Layer** (`enemies/mine_layer/`, [ENEMY.md](../../../assault/scenes/enemies/mine_layer/ENEMY.md)): `MineLayer extends BaseEnemy` (r 40 body, 96 px hull,
   contact COLLISION, HP 140), `MineLayerBrain` (`Phase { APPROACH, LAY, BREAK_OFF, REPOSITION, DISENGAGE, IDLE, NOTICING, RETURNING }`), flat
   `MineLayerConfig`. `drop_mine(variant, rest_point)` is the only call that configures a mine (arm delay, eject time and life only); per-variant root pools
@@ -851,8 +851,8 @@ Conventions: [PROJECT.md](../PROJECT.md) → *Mines, minefields and the Mine Lay
 
 #### Enemy energy weapons (Phase 8)
 
-Source: `assault/scenes/projectiles/enemy_beams/` (notes: `BEAMS.md` there). Built in t2 (beams) and t3 (the Pulse Ring); later Phase 8 tasks add the
-endpoint beam (`twin_beam.tscn`, cover, strain, laser-wall registration) and the owners (turret mounts, fences, twin drones).
+Source: `assault/scenes/projectiles/enemy_beams/` (notes: `BEAMS.md` there). Phase 8 built the emitter beams, the Pulse Ring, the
+endpoint beam (`twin_beam.tscn`, cover, strain, laser-wall registration) and their owners (turret mounts, fences, twin drones).
 
 - **`EnemyBeam`** (`enemy_beam.gd`, `extends Node2D`): `enum Kind { BEAM, SWEEP, LANCE, TWIN }`, `enum Phase { OFF, TELEGRAPH, ACTIVE, FADE }` (append-only);
   signals `phase_changed(phase: int)`, `target_hit(target: Node2D, damage: int)`. The owner calls `setup(host, owner_group)`, `start(telegraph_override,
@@ -881,7 +881,7 @@ endpoint beam (`twin_beam.tscn`, cover, strain, laser-wall registration) and the
 #### Stationary Defense Turret and the turret mount (Phase 8)
 
 Source: `assault/scenes/enemies/defense_turret/` ([ENEMY.md](../../../assault/scenes/enemies/defense_turret/ENEMY.md)), `global/components/assault_drift.gd`.
-Built in t6 (shell, burst cannon), t7 / t8 (the other mounts) and t9 (`TurretGroup`, power source); later Phase 8 tasks add the shield generator and the heavy emplacement.
+Built in Phase 8: the shell, the mounts, `TurretGroup` with its power source, the shield generator and the heavy emplacement.
 
 - **`DefenseTurret extends BaseEnemy`**: no `EnemyMover` (never AI-driven, refuses tows), the root never rotates, `ContactProfile` NONE with no `ContactHitBox`,
   `is_laser_blocking()` false, HP 90, `counts_as_escape` false. `MountSlots` holds `TurretMountSlot` markers (`variant`, `rest_bearing_deg`, `turn_rate_override`:
@@ -971,8 +971,8 @@ on that very tick). The old `_build_section_*()` bodies are deleted. The five se
 1. `deep_space` — 30 s timed, fighters/drones.
 2. `asteroid_belt` — 30 s timed asteroid gauntlet (no enemies).
 3. `station_assault` — the **Space Fortress boss** (Phase 11 t10; the legacy station was retired in t11), `ENEMIES_CLEARED` (see below).
-4. `planet_approach` — 110 s cinematic with light harassment; since Phase 10 t12 a Carrier crosses it at 65.0 s (world x 750, between
-   two laser-column volleys).
+4. `planet_approach` — 110 s, the long middle section; a Carrier enters at 65.0 s, holds at view (750, 120) and leaves by about 85 s
+   (*Level 1's §20 patterns* below).
 5. `cloud_descent` — the **boss-phase / climax** section.
 
 **Level 1 as a layout (Phase 15 t20a; played since t20b).** `assault/scenes/levels/edelia/1/level_1_layout.tscn` (`AssaultLayout` `Level1Layout`,
@@ -988,13 +988,13 @@ turret group and the local jammer `LayoutMotion.OWN` at the old point; the twin 
 `LayoutTimelineModel.add_spawn()` (30 fallbacks to a family's TOP template where it has none for that edge, e.g. a bottom drone or a
 side sniper), delays and formations carried, the Carrier `WORLD_X_VIEW_Y`. Converter-added cues: the twin pair's beam, the tender's
 two symmetric `RouteLaunchPath`s `LaunchA` / `LaunchB` and its `launch_pair`, the two Support Ships' `ward` on their wave's ram
-(*judgement* values). The Carrier keeps the template's battery / bow / ring cues and **launches no drones** until t21 adds its hangar
-launches. Events: a `LASER_WALL` at deep_space 0.0 s at (0, -380) (`laser_wall.tscn`, the `LaserWallWave` position of
+(*judgement* values). The Carrier has the template's battery / bow / ring cues and (t21) two `launch` cues onto its `Drones`
+`RouteLaunchPath`, one per hangar. Events: a `LASER_WALL` at deep_space 0.0 s at (0, -380) (`laser_wall.tscn`, the `LaserWallWave` position of
 `level_1.tscn` before t20b removed that node), the 12 column rows, 4 `BONUS_DRONE`s (position = the old spawn point in view
 pixels, (-40, 420) flying +x or (1320, 420) flying -x) and 2 `SKILL_CHALLENGE`s. Lint: 0 errors, 379 L9 and 39 L12 warnings; one L2
 push (the Laser Tender's point 0, (40, -40) -> (40, -56)) and 9 hand-fixed spawns (8 old entries), listed in DECISIONS (Phase 15,
-built in t20a). Gate: the lint sweep of `test_layout_lint.gd`, (and the one-time equivalence gate
-`test_level1_layout_conversion.gd`, deleted by t21).
+built in t20a). Gate: the lint sweep of `test_layout_lint.gd` (the one-time equivalence gate
+`test_level1_layout_conversion.gd` was deleted by t21).
 
 **Level 1's §20 patterns (Phase 15 t21).** deep_space 11.0 s: the sniper pair flies `sniper_corner_shot` (a `rail_shot` at each of its two
 stops, out of the view between them: first stop 1.9-4.1 s after spawn, second 12.9-15.1 s); the 13.5 s fighter (from the left, `fighter_low_sweep_left` unslid) and the
@@ -1019,7 +1019,7 @@ section's last trigger" rows have **no error-level replacement** (L12 only warns
 them: `level1_carrier_timeline.gd`, `level1_drone_concurrency.gd`, `level1_column_replay*.gd`, `scripts/measure-level1-columns.sh`;
 `level1_slice_replay.gd` keeps only `section()` / `placed()`.
 
-**Boss-phase logic (there is no discrete boss entity).** The climax is encoded entirely in
+**The climax (there is no boss entity in it; the level's boss is in `station_assault`).** It is encoded entirely in
 the layout's `CloudDescent` section.
 Instead of a single boss node, the phase is an **`ENEMIES_CLEARED` section**: it opens with
 a 5-ship ally escort arrowhead, then escalates through fighter sweeps, sniper crossfire,
@@ -1051,9 +1051,9 @@ Source: `assault/scenes/hazards/`.
 
 Hazards share `asteroid_base.gd` (`AsteroidBase`, which emits `died(world_position)` and
 splits into shards) and include `big_asteroid/`, `small_asteroid/`, and `laser_ray/`
-(telegraphed vertical laser columns lit by the level director). They are spawned through
-the same `WaveManager`/`WaveBuilder` path as enemies (`b.big_asteroid()`, `b.laser()`,
-etc.). For per-hazard detail, see the source folders under `assault/scenes/hazards/<type>/`
+(telegraphed vertical laser columns lit by the level director). Asteroids are spawned by
+`WaveManager` like enemies: in level 1 as route spawns of the layout, from code through
+`WaveBuilder` (`b.big_asteroid()`, `b.small_asteroid()`). For per-hazard detail, see the source folders under `assault/scenes/hazards/<type>/`
 (each has its `.gd` + `.tscn`).
 
 `LaserRay` is also used **outside** the wave path, as a component: the race gauntlet instances it
@@ -1158,7 +1158,7 @@ generators and a core — coordinated by a `ModularHull`. The root answers `defl
 phases and the geometry weapons, a `BossPhaseDriver` the four boss phases, `BossReinforcements` the escorts (into a
 `<name>Escorts` container, scored through `EventBus.boss_escort_spawned`), and `BossDeathSequence` (`global/boss/`) the death
 spectacle while the fortress itself owns the timer that frees the wreck. It is spawned by the **`station_assault`** section
-(`_build_station_assault()`, `b.space_fortress().at(0, -230)`) as a single zero-delay wave with no route. Behaviour,
+of `level_1_layout.tscn`: one zero-delay wave holding one `LayoutMotion.OWN` spawn with no route. Behaviour,
 numbers and gates: [`space_fortress/ENEMY.md`](../../../assault/scenes/enemies/space_fortress/ENEMY.md); the shared boss machinery:
 [global.md](global.md).
 
@@ -1175,7 +1175,7 @@ hull). Pinned by `tests/integration/test_boss_death_sequence.gd`, `test_fortress
 player chooses the order: torpedo tube, missile rack and two broadsides (WEAPON), a shield generator whose one `ShieldSector` bubbles the core and both
 engines, the core (**its death is the Dreadnought's**) and two engines. The fortress's armour, laser, death and EMP rules carry over unchanged. Because
 the order is free it runs **two ordinary `BossPhaseDriver`s** on one host: `PhaseDriver` (hull: `hunting` → `critical` at core ≤ 35 %) and `EngineDriver`
-(engines: `twin_engines` → `listing` → `crippled`), each entry forwarded to `DreadnoughtBrain.on_boss_phase(track, phase_id)`. Built in tasks: t6 the shell and `tests/helpers/dreadnought_fixture.gd`; t7 the movement (`DreadnoughtBrain` keeps its own heading and turns it at per-side rates: the Open Space hunt round a 700 px loiter orbit with jets and a leash, engine loss as a path property, the Assault stadium loop); t8 the weapons (rippling six-shell broadsides, the `MISSILE_FAN` rack, the `TORPEDO_TUBE`, the per-part gate with own-ordnance turn-taking); t9 the `EngineWake` hazard behind each live engine; t10 the critical ram (`RamLane`); t11 two Gatling Interceptors bursting from each wrecked weapon (`ON_OWN_DESTROYED` bays); t12 the measured Assault density; t13 hand-drawn modular art with wreck stumps and visual `DreadnoughtChunk`s; t14 hub draw 22 (far south-west). Spawn with `b.dreadnought()`; **not placed in a level** (Phase 15), and nothing was play-tested. Behaviour, numbers and gates: [`dreadnought/ENEMY.md`](../../../assault/scenes/enemies/dreadnought/ENEMY.md); pinned by `test_dreadnought.gd`,
+(engines: `twin_engines` → `listing` → `crippled`), each entry forwarded to `DreadnoughtBrain.on_boss_phase(track, phase_id)`. Built in tasks: t6 the shell and `tests/helpers/dreadnought_fixture.gd`; t7 the movement (`DreadnoughtBrain` keeps its own heading and turns it at per-side rates: the Open Space hunt round a 700 px loiter orbit with jets and a leash, engine loss as a path property, the Assault stadium loop); t8 the weapons (rippling six-shell broadsides, the `MISSILE_FAN` rack, the `TORPEDO_TUBE`, the per-part gate with own-ordnance turn-taking); t9 the `EngineWake` hazard behind each live engine; t10 the critical ram (`RamLane`); t11 two Gatling Interceptors bursting from each wrecked weapon (`ON_OWN_DESTROYED` bays); t12 the measured Assault density; t13 hand-drawn modular art with wreck stumps and visual `DreadnoughtChunk`s; t14 hub draw 22 (far south-west). Spawn with `b.dreadnought()`; **not placed in a level**, and nothing was play-tested. Behaviour, numbers and gates: [`dreadnought/ENEMY.md`](../../../assault/scenes/enemies/dreadnought/ENEMY.md); pinned by `test_dreadnought.gd`,
 `test_dreadnought_movement.gd`, `_weapons`, `_wake`, `_ram`, `_reinforcements`, `_density`, `_sprites` and `test_dreadnought_incoming_damage_paths.gd`.
 
 **`LevelSection.enemies_cleared_timeout`** is the safety net for `ENEMIES_CLEARED`: seconds to

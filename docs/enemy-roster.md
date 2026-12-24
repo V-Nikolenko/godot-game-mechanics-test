@@ -93,7 +93,7 @@ b.fighter().route(b.straight_route(75)).delay(0.5)
 
 | Method | What it does |
 |--------|-------------|
-| `.at(x, y)` | Spawn offset from camera centre (design units). Positive Y = below camera. |
+| `.at(x, y)` | Spawn offset from camera centre (design units). Positive Y = below camera. Ignored by a `.route(...)` entry: put the start into `straight_route()`'s `at_x`, `at_y`. |
 | `.delay(seconds)` | Seconds after the wave trigger before this enemy spawns. |
 | `.formation(f)` | Expand one entry into multiple ships using a formation resource. |
 | `.prop(key, value)` | Set any exported property on the enemy node before `_ready()`. |
@@ -152,7 +152,7 @@ b.fighter().at(-120, -400).squad(&"w9f")
 b.fighter().at(120, -400).squad(&"w9f")
 
 # On a route: the brain is suspended and the fighter stays quiet until a `.cue(...)` tells it to fire
-b.fighter().at(-60, -360).route(b.straight_route(90))
+b.fighter().route(b.straight_route(90, 0.0, -60, -360))
 ```
 
 ---
@@ -230,7 +230,7 @@ b.ram().at( 255, -400).delay(0.5)
 b.ram().at(0, 400)
 
 # On a route: the brain is suspended, the ARMOR contact stays armed, nothing else happens without a cue
-b.ram().at(0, -400).route(b.straight_route(140))
+b.ram().route(b.straight_route(140, 0.0, 0, -400))
 ```
 
 ---
@@ -281,7 +281,7 @@ b.gatling_interceptor().at(200, -420).squad(&"w0g")
 b.gatling_interceptor().at(0, -420)
 
 # On a route: the brain is suspended and it fires only on a cue
-b.gatling_interceptor().at(-500, 0).route(b.straight_route(100, PI / 2))
+b.gatling_interceptor().route(b.straight_route(100, PI / 2, -500, 0))
 ```
 
 ---
@@ -505,7 +505,7 @@ b.mine_layer().at(-400, -160)
 **Builder:** `b.defense_turret()`  
 **Scene:** `defense_turret.tscn`  
 **Movement:** None: no `EnemyMover`, and the root never rotates. Its weapon mount turns its head (2.0 rad/s), scans a 90° arc when idle, notices the player (Open Space: within 900 px, lost beyond 1100; Assault: once its centre is inside the view) and tracks them. In Assault an `AssaultDrift` child scrolls it down at 60 px/s like wreckage and frees it below the world; it never counts as an escape.  
-**Shoots:** The weapon is its mount (`TurretMount`), picked with `.prop("variant", TurretMount.Variant.X)`. Built so far: BURST_CANNON (variant 0), a 0.4 s charge then 4 Pulse rounds (8 dmg, 300 px/s) 0.12 s apart with a 0.6 partial lead, then 2.2 s cooldown. It holds fire without line of sight (a wreck or asteroid between) and never fires from off-screen. SWEEP_BEAM (a 0.9 s line at the start bearing on the side the player is moving from, then a 2.0 s sweep of 100 degrees; range 400), LANCE (1.0 s warning, aim locked for the last 0.5 s, one 24-damage hit; range 1100) and BEAM_CANNON (0.9 s warning on a bearing frozen when it appears, 1.2 s lit; range 700) fire `EnemyBeam`s that hurt everything on their line except the turret and its group. ROCKET_BATTERY (variant 2: a 0.5 s tube glow, then a salvo of 2 rockets 0.35 s apart, each Pursuit one time in three and otherwise Dumb; range 900; **fires without line of sight**; 5.5 s cooldown; the rockets outlive the turret) and PULSE_RING (variant 3: idle until the player is within 300 px, then a 0.8 s warning and an expanding energy ring with two gaps out to 280 px, 3.5 s cooldown; it hurts everything it crosses except the turret and its group) complete the set.  
+**Shoots:** The weapon is its mount (`TurretMount`), picked with `.prop("variant", TurretMount.Variant.X)`. Built so far: BURST_CANNON (variant 0), a 0.4 s charge then 4 Pulse rounds (8 dmg, 300 px/s) 0.12 s apart with a 0.6 partial lead, then 2.2 s cooldown. It holds fire without line of sight (a wreck or asteroid between) and never fires from off-screen. SWEEP_BEAM (a 0.9 s line at the start bearing on the side the player is moving from, then a 2.0 s sweep of 100 degrees; range 400), LANCE (1.0 s warning, aim locked for the last 0.5 s, one 24-damage hit; range 1100) and BEAM_CANNON (0.9 s warning on a bearing frozen when it appears, 1.2 s lit; range 700) fire `EnemyBeam`s that hurt everything on their line except the turret and its group. ROCKET_BATTERY (variant 2: a 0.5 s tube glow, then a salvo of 2 rockets 0.35 s apart, each Pursuit one time in three and otherwise Dumb; range 900; **fires without line of sight**; 5.5 s cooldown; the rockets outlive the turret) and PULSE_RING (variant 3: idle until the player is within 300 px, then a 0.8 s warning and an expanding energy ring with two gaps out to 280 px, 3.5 s cooldown; it hurts everything it crosses except the turret and its group) are the other turret weapons; HEAVY_CANNON, SPREAD_CANNON, RAPID_PULSE, MISSILE_FAN and TORPEDO_TUBE are the large ships' and bosses' mounts.  
 **HP:** 90 (an r 28 circle); contact damage 0 (`ContactProfile` NONE, no `ContactHitBox`)  
 **Score:** 60 (`counts_as_escape` false)
 
@@ -566,7 +566,7 @@ b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(64, -220)
 **Drone:** HP 30 (r 13), contact 8 (COLLISION), score 30 each, `max_speed` 300; the beam between them is `twin_beam.tscn` (12 per hit, re-hit 0.55 s, 0.8 s warning line)  
 **Attack A:** the drones fly to opposite sides of the player 260 px off, show the line for 0.8 s (lenses yellow), then fly the whole line through where the player was and 200 px past at 240 px/s, keeping its length. Open Space: again every 4–6 s. Assault: one attack inside the corridor (a horizontal line from above, or a vertical one from the side when the player is near the top), then they leave.  
 **Counterplay:** reach an end (the wall is slower than the player); kill either drone and the line drops at once; a gravity well or a wreck that pulls or stops one drone strains the line and collapses it; the line hurts other enemies too.  
-**Keep it out of `ENEMIES_CLEARED` sections.** Placed: level 1 sends one pair in Deep Space's 29.0 s wave (`b.twin_laser_pair().at(-250, -220)`); the hub patrols one (draw 17). A Laser Tender (`b.laser_tender()`, below) launches its own pair. See [ENEMY.md](../assault/scenes/enemies/twin_laser_drone/ENEMY.md).
+**Keep it out of `ENEMIES_CLEARED` sections.** Placed: level 1's Deep Space 29.0 s wave flies one as two named drone spawns of the layout, the first with `beam_on` / `beam_off` cues; the hub patrols one (draw 17). A Laser Tender (`b.laser_tender()`, below) launches its own pair. See [ENEMY.md](../assault/scenes/enemies/twin_laser_drone/ENEMY.md).
 
 ```gdscript
 b.twin_laser_pair().at(0, -120)
@@ -579,7 +579,7 @@ b.twin_laser_pair().at(0, -120)
 **Scene:** `assault/scenes/enemies/laser_tender/laser_tender.tscn` (`LaserTender`): HP 160 (r 40), contact 15 (COLLISION), score 120, `max_speed` 200, no gun, two Twin-Laser Drones docked in visible cradles  
 **Attack B:** its cradles glow yellow for 0.6 s, then it launches both drones in a V toward two points either side of where the player is going; they land as a 420 px wall across that route, warn for 0.8 s and advance through it. Open Space: one live pair at a time, a 7 s rearm after both drones are gone, a lone survivor flies home and docks. Assault: it holds in the upper band of the screen and launches **once** (a vertical wall 180 px ahead of a strafing player, a horizontal one 260 px above a still one), then leaves; a pair is launched no later than spawn + 10.0 + 0.6 s.  
 **Counterplay:** change direction when the cradles glow; go round an end; kill a drone to drop the wall; kill the tender to stop the walls.  
-**Keep it out of `ENEMIES_CLEARED` sections.** Placed: level 1 sends one in Planet Approach's 2.0 s wave (`b.laser_tender().at(-300, -200)`); the hub patrols one (draw 16). See [ENEMY.md](../assault/scenes/enemies/laser_tender/ENEMY.md).
+**Keep it out of `ENEMIES_CLEARED` sections.** Placed: level 1's Planet Approach 2.0 s wave (a route spawn of the layout with a `launch_pair` cue); the hub patrols one (draw 16). See [ENEMY.md](../assault/scenes/enemies/laser_tender/ENEMY.md).
 
 ```gdscript
 b.laser_tender().at(0, -230)  # 100 px above the view
@@ -620,15 +620,13 @@ b.hacker_frigate().at(-200, -230)  # 100 px above the view
 **Score:** Very high (medal enemy — does not count toward wave-clear bonuses).
 
 **Notes:**
-- Typically spawns from `level_director.gd` via `_spawn_bonus_drone()`, not from wave lists.
+- Level 1's four are `BONUS_DRONE` events of `level_1_layout.tscn`, not wave entries; `level_1_director.gd` spawns each through `_spawn_bonus_drone()`.
 - Fast horizontal pass — a two-point route (`b.straight_route(speed, PI / 2)` or `-PI / 2`) that ends after 4.0 s.
 - Standard spawn offsets (design units): `Vector2(-680, 60)` for left-to-right, `Vector2(680, 60)` for right-to-left.
 
-**Example (from level_1_director.gd pattern):**
+**Example (as a wave entry built in code):**
 ```gdscript
-# This is normally done via the section schedule, not as a wave entry.
-# But if you do use it as a wave entry:
-b.bonus_drone().at(-680, 60).route(b.straight_route(560, PI / 2))
+b.bonus_drone().route(b.straight_route(560, PI / 2, -680, 60))
 ```
 
 ---
@@ -654,7 +652,7 @@ b.bonus_drone().at(-680, 60).route(b.straight_route(560, PI / 2))
 **Behaviour:** Friendly — kills enemies, ignored by player weapons.
 
 ```gdscript
-b.ally().at(-180, 400).route(b.straight_route(165, PI - 0.2))
+b.ally().route(b.straight_route(165, PI - 0.2, -180, 400))
 ```
 
 ### `big_asteroid` / `small_asteroid` — Hazards
@@ -663,8 +661,8 @@ b.ally().at(-180, 400).route(b.straight_route(165, PI - 0.2))
 **Movement:** Always give them `.route(b.straight_route(...))` — they have no AI.
 
 ```gdscript
-b.big_asteroid().at(-195, -400).route(b.straight_route(210))
-b.small_asteroid().at(-65, -400).route(b.straight_route(330)).delay(0.3)
+b.big_asteroid().route(b.straight_route(210, 0.0, -195, -400))
+b.small_asteroid().route(b.straight_route(330, 0.0, -65, -400)).delay(0.3)
 ```
 
 ---
@@ -705,10 +703,10 @@ Assault ships fly drawn `EnemyRoute`s (`b.straight_route(speed_units, angle, at_
 |-------|-----------|
 | `0` | Down |
 | `PI` | Up |
-| `PI / 2` | Left |
-| `-PI / 2` | Right |
-| `PI / 4` | Down-left diagonal |
-| `-PI / 4` | Down-right diagonal |
+| `PI / 2` | Right |
+| `-PI / 2` | Left |
+| `PI / 4` | Down-right diagonal |
+| `-PI / 4` | Down-left diagonal |
 
 ---
 
@@ -737,7 +735,7 @@ ever shoot.
 b.fighter().formation(b.v_formation(5)).at(0, -400)
 
 # Diagonal formation of route ships from the right (a route keeps the shape; they act only on cues)
-b.ram().formation(b.diagonal_formation(5, 30, 35)).at(370, -400).route(b.straight_route(220, -PI / 3.6))
+b.ram().formation(b.diagonal_formation(5, 30, 35)).route(b.straight_route(220, -PI / 3.6, 370, -400))
 
 # Random cluster of drones
 b.drone().formation(b.cluster_formation(3, 30)).at(0, -400)
@@ -762,7 +760,7 @@ that scene — there is no per-bullet script and no per-round retuning.
 | Ring | `EnemyRounds.RING` | 250 | 10 | 18 s / 2400 px | stubby red-pink bead, 4 px wide | Space Fortress core ring (fired at 210, Ph17) |
 
 - **One pool per round per shooter**, a direct child of the enemy root. Size it with
-  `EnemyRounds.pool_size_for(max_burst, round_lifetime, min_burst_period)`; a self-timed rail pattern is a burst of 1
+  `EnemyRounds.pool_size_for(max_burst, round_lifetime, min_burst_period)`; a single self-timed shot is a burst of 1
   at its own interval. The shooter's pattern may still override `speed` / `damage` on the acquired bullet;
   `EnemyBullet.reset()` restores the scene's own authored values on reuse.
 - `enemy_bullet.tscn` itself stays the legacy orange bolt. Since Ph17 no enemy fires it, only the race mode's
@@ -820,7 +818,7 @@ scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up
 | **Routes suspend self-AI enemies** | `drone`, `razor_drone`, `heavy_gunship`, `carrier`, `fighter`, `gatling_interceptor`, `ram`, `sniper`, `bomber` — a `RouteFollower` suspends their AI (`suspend_ai()`); they act only on cues. The ram keeps its ARMOR contact armed. |
 | **Routes end by their own rule** | A route frees its ship at its end (off the view or flying out along its last heading). |
 | **`sniper` on a route** | The brain is suspended; it shoots only on a cue from a stop. Spawned without a route it runs its AI relocation loop. |
-| **Heavy Gunship spawns above the screen** | Use `y` between `-400` and `-600` in design units so it enters from off-screen top (level 1: `.at(0, -500)` / `.at(160, -500)`, never `-160`, which is inside the level-start laser wall). A Carrier uses `y` about `-260` (world-anchored x) and never goes in an `ENEMIES_CLEARED` section. |
+| **Heavy Gunship spawns above the screen** | Use `y` between `-400` and `-600` in design units so it enters from off-screen top (level 1's are layout routes that start above the view). A Carrier uses `y` about `-260` (world-anchored x) and never goes in an `ENEMIES_CLEARED` section. |
 | **Offsets are design-unit (640×360 space)** | Do NOT multiply by 2. `WaveManager` handles the `WORLD_SCALE` conversion. |
 | **Rockets hurt enemies by impact only** | An `EnemyRocket`'s impact hits enemies, ordnance, Ram plates and asteroids; its blast hurts only the player and allies. Never put a rocket launcher where its own rockets can overlap its hull (`rocket_clear_radius()`). |
 | **Supports never repair supports** | A `SupportShip` is never a ward and `can_be_repaired()` is false; it deals 0 contact damage. |
