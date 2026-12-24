@@ -1,6 +1,8 @@
-VERDICT: CHANGES_REQUESTED
+VERDICT: APPROVED
 
 # Review: Carrier and Heavy Gunship on the shared boss machinery (Phase 18)
+
+VERDICT: CHANGES_REQUESTED (round 1)
 
 ## Summary
 
@@ -299,3 +301,87 @@ With rule 1 of 2.6 (a battery waits while its beam is due and aimed), the batter
 - The full list of seven rows broken by the wall: I checked the two that touch finding 1, not the rest.
 - Lint with the new cue times and the final beam scene; t15 measures that.
 - In Open Space a nearly dead Gunship flees a player who stands still and fired 0 or 1 bursts in 60 s; chased, it fires normally. That is today's Phase 10 behaviour, so not a finding, but the "two walls" will only be seen by a player who follows it.
+
+# Round 3
+
+VERDICT: APPROVED
+
+## Summary
+
+All three findings of round 2 are resolved, in the plan, the test rows, `tasks.json` and DECISIONS. I built the wall gun again from the text of 2.13 and it does what the plan says, with the same numbers.
+I also put a two-at-a-time attack gate on today's Carrier: every Carrier suite I ran stayed green.
+
+I found nothing that blocks. There are four small notes below. They are worth reading before t6, t13 and t15, but none needs another round.
+
+## The 3 findings of round 2
+
+| # | Resolved? | Evidence |
+|---|---|---|
+| 1 wall gun silent in level 1 | Yes | Built in a scratch copy (`Slot1` at 160 degrees, own generator, armed slot in the brain and the route cue) and flown on the four compiled level 1 spawns, player at x 100, 370, 640, 910, 1180 and view y 330 and 600. **At every spot where the healthy hull fires, the damaged one fires too; where it does not, neither does.** See the table below |
+| 2 a ram that never comes | Yes | 2.10: due only in Open Space, with a live engine, clock at 0. 2.6 rule 1 holds a battery only for a beam that could start on that tick. Rows in 4.5 and 4.8 can fail. I looked for a deadlock and found none (below) |
+| 3 "busy" and queued launches | Yes | 2.1 and 2.2 match today's code: `CarrierHangars.cue_launch()` refuses on `door != CLOSED`, `BossReinforcements._open()` drops a launch without room and counts it, and `_hold()` opens nothing while inactive. Rows in 4.1 and 4.2 |
+
+**Wall gun, rounds fired by both cues together** (hull at 100 % / 60 % / 30 %):
+
+| Spawn | Spots that fire at y 600 | Rounds |
+|---|---|---|
+| 3.5 s | 2 of 5 | 8 / 10 / 15 |
+| 50.0 s | 5 of 5 | 8 / 10 / 15 to starboard, 20 to port |
+| 62.0 s, first | 3 of 5 | the same |
+| 62.0 s, second | 3 of 5 | the same |
+
+- The 15 instead of 20 is the lost last wall of the starboard cue that 2.15 states and accepts. "At least two spots per spawn" (4.13) holds.
+- **Cue time 4.70 s:** 2 x (0.6 + 0.35 + 0.1) + 2.6. `test_layout_lint.gd` is green with it, 66 of 66, and so is `test_difficulty_layouts.gd`, 12 of 12. A battery cue does not have to end inside the hold.
+- **The list of tests that change (4.11) is right.** Only rows it names failed (`test_venting_starts_no_burst_and_fires_again_after`, also named, still passed in my version): three in `test_heavy_gunship.gd`, two in `test_route_actions_heavy.gd`, the head count in `test_ph8_sprites.gd`. Both 60 s chases stayed green.
+  26 other test files that touch mounts or the Gunship stayed green. The fourth-burst note (three walls have left at 10.1 s) is right as well: I got 15 of 20 rounds.
+
+**The attack gate (2.6) cannot lock up**
+
+- The beam steps before the mounts, and its battery needs at least 1.54 s of cooldown after a burst, so the beam takes the first free tick.
+- With the player at a side's beam angle, only that battery and the missile bank can aim at him: the bow covers 35 degrees either side of the nose, the stern gun 30 either side of the stern. So the beam has at most two rivals. Even with Easy's cap of 1
+  it gets its turn while the battery cools down.
+- A due ram stops new beams and waits at most 3.7 s for a lit one. A refused ram waits 2 s, and beams may start again then.
+- With a plain cap of two on today's mounts, these stayed green: `test_carrier.gd`, `test_carrier_hangars.gd`, `test_emergent_strike_group.gd`, `test_idle_escort.gd`, `test_route_actions_carrier.gd`, `test_enemy_dual_mode.gd`,
+  `test_mode_compatibility.gd`, `test_difficulty_heavies.gd`.
+
+## Notes for the implementers (all minor)
+
+1. **t12, t13, t15: on a route, set the hull's health with `health.set_health()`, not by writing `current_health`.** `PhaseDriver` hears `Health.amount_changed`, and a direct write emits nothing (`health_component.gd`). Off a route the brain's
+   `evaluate()` covers that (2.12); on a route nobody calls it. `test_no_heat_and_no_vent_on_a_route` writes the field today (`test_route_actions_heavy.gd:288`), so with the driver it would stay in `controlled` and still count 16 old rounds.
+   Change that line together with the count, or let the route actions call `evaluate()` when a cue starts.
+2. **t6: the beam must respect the cap too.** The list "starts when all hold" does not say it, but rule 3 counts the beam and the row "never more than `max_concurrent_attacks`" needs it: the beam starts only with fewer than the cap committed.
+3. **t13: the wall's fairness sum is about the held range of 420 px.** In level 1 a player at view y 330 right under the hull is only 130 px away. There the wall arrives in about 0.35 s after the last aim, less than the 0.48 s needed to leave it. It costs
+   one Pulse hit, and the charge light warns for 0.6 s before, so I accept it. Put it on the owner's play-check list.
+4. **t15: "view y 570 or lower is always beyond 450 px" is exactly 450 at y 570** straight below, and the rule is "farther than". Test at y 600, as 4.6 does.
+
+## Per task
+
+| Task | Buildable from its sections? | Complexity | Dependencies |
+|---|---|---|---|
+| t1 | Yes | right (large) | right |
+| t2 | Yes | right (large) | right |
+| t3 | Yes | right (small) | right |
+| t4 | Yes | right (medium) | right |
+| t5 | Yes | right (large) | right |
+| t6 | Yes; note 2 | right (large) | right |
+| t7 | Yes | right (medium) | right |
+| t8 | Yes | right (large) | right |
+| t9 | Yes | right (small) | right |
+| t10 | Yes | right (large) | right |
+| t11 | Yes | right (medium) | right |
+| t12 | Yes; note 1 | right (medium) | right |
+| t13 | Yes; notes 1, 3. I built its core from 2.13 alone | right (medium) | right |
+| t14 | Yes | right (small) | right |
+| t15 | Yes; notes 1, 4 | right (medium) | right |
+| t16 | Yes | right (medium) | right |
+
+Every section named in `tasks.json` exists as a heading. Several tasks touch the same ship scripts (t2, t5, t6, t7, t10 and t11 on `carrier.gd`; t3 and t6 on the Carrier's route actions). The dependencies order most of them; run the
+rest one after another, as this project does, not in parallel.
+
+## Not verified
+
+- The beam itself, the ram, the shields, the ladder and the new launcher options were read, not built. My attack gate test had no beam in it.
+- That the ram and exhaust extractions are bit-identical, and that the shared launcher does not leak at exit when the Carrier uses it.
+- The 24-seed self-hit run, the Carrier's bullet density and the gate time.
+- Lint with the new Carrier cues and the final beam scene; t15 measures that.
+- How any of it plays. Nobody has.
