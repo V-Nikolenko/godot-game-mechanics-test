@@ -245,3 +245,62 @@ func test_the_core_has_three_plating_states() -> void:
 	assert_ne(c.core_open_texture, core.wreck_texture)
 	c._open_core_plating()
 	assert_eq((core.get_node("Sprite") as Sprite2D).texture, c.core_open_texture, "the plating opens on exposure")
+
+
+## Phase 18 art (docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.4): the damage overlays of both heavies and the Carrier's side-beam lens. Scenes use them in later tasks.
+## An overlay is sparse marks on a transparent field, so it does not fit the "something at its centre, > 15% opaque" rule of the part art above.
+
+const OVERLAYS := {
+	"carrier/critical_overlay.png": ["carrier/hull.png", Vector2i(192, 288)],
+	"heavy_gunship/heat_overlay.png": ["heavy_gunship/hull.png", Vector2i(112, 144)],
+	"heavy_gunship/critical_overlay.png": ["heavy_gunship/hull.png", Vector2i(112, 144)],
+}
+
+## Fewer drawn pixels than this share of the hull and the state does not read at game size.
+const MIN_OVERLAY_COVER := 0.02
+
+
+func _corners(img: Image) -> Array:
+	var w := img.get_width() - 1
+	var h := img.get_height() - 1
+	return [Vector2i(0, 0), Vector2i(w, 0), Vector2i(0, h), Vector2i(w, h)]
+
+
+func test_every_overlay_fits_its_hull(rel: String = use_parameters(OVERLAYS.keys())) -> void:
+	var img := _image(rel)
+	assert_not_null(img, "%s must exist and import" % rel)
+	if img == null:
+		return
+	var size: Vector2i = OVERLAYS[rel][1]
+	assert_eq(img.get_size(), size, "%s: the size plan §2.4 gives" % rel)
+	var hull := _image(OVERLAYS[rel][0])
+	assert_eq(img.get_size(), hull.get_size(), "%s: laid over the hull pixel for pixel" % rel)
+	if img.get_size() != hull.get_size():
+		return
+	for corner: Vector2i in _corners(img):
+		assert_eq(img.get_pixelv(corner).a, 0.0, "%s: transparent corner %s" % [rel, corner])
+	var drawn := 0
+	var off_hull := 0
+	for y in size.y:
+		for x in size.x:
+			if img.get_pixel(x, y).a == 0.0:
+				continue
+			drawn += 1
+			if hull.get_pixel(x, y).a == 0.0:
+				off_hull += 1
+	assert_eq(off_hull, 0, "%s: every mark lies on the hull" % rel)
+	assert_gt(float(drawn) / float(size.x * size.y), MIN_OVERLAY_COVER, "%s: enough marks to read" % rel)
+	assert_lt(_opaque_fraction(img), MAX_OPAQUE, "%s: at most 90%% fully opaque" % rel)
+
+
+func test_the_beam_emitter_is_a_card_free_lens_of_its_size() -> void:
+	var rel := "carrier/beam_emitter.png"
+	var img := _image(rel)
+	assert_not_null(img, "%s must exist and import" % rel)
+	if img == null:
+		return
+	assert_eq(img.get_size(), Vector2i(24, 40), "%s: the size plan §2.4 gives" % rel)
+	for corner: Vector2i in _corners(img):
+		assert_eq(img.get_pixelv(corner).a, 0.0, "%s: transparent corner %s (no painted-in card)" % [rel, corner])
+	assert_lt(_opaque_fraction(img), MAX_OPAQUE, "%s: at most 90%% fully opaque" % rel)
+	assert_gt(_opaque_fraction(img), 0.4, "%s: a solid housing, not loose marks" % rel)
