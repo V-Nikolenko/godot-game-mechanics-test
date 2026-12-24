@@ -84,3 +84,31 @@ shield_generator/
 ├── shield_generator_brain.gd
 └── shield_generator_config.gd / .tres
 ```
+
+---
+
+## Design checklist (IDEAS §43)
+
+**Combat verb:** Do you kill the shield before you fight the guns?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A 68 × 68 dish with a bright cyan lens (`shield_generator.png`, class 32–96 px, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | N/A: it never moves or fires (no mount, no mover: `shield_generator.tscn`). |
+| 3 | Movement signature? | None: no mover. In Assault it drifts at `assault_drift_speed` 60. |
+| 4 | How does it attack? | It does not attack: it shields the other members of its group (`test_a_generator_sustains_a_bubble_on_every_powered_member_but_itself`). |
+| 5 | Player approaches from behind? | No rear: the bubbles are 360° (`arc_deg` 360). |
+| 6 | Player boosts away? | Nothing: it only serves its group (`sustain()` ignores the player's speed). |
+| 7 | Fights off-screen? | No attack; while powered it sustains bubbles wherever the camera is (`sustain()`). |
+| 8 | Retreat or reposition? | None (no `EnemyMover`). |
+| 9 | Distinct telegraph? | Cyan tethers to each shielded member and a cyan (SHIELDED) `StateLight` while it holds a bubble (`test_a_generator_is_cyan_while_it_holds_a_bubble_and_dark_once_powered_down`). |
+| 10 | Does killing it change the encounter? | Yes: every bubble lapses (`test_killing_the_generator_lapses_every_bubble_within_heartbeat_plus_fade`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: group membership, no camera (`test_turret_group.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: it drifts with its group under `AssaultDrift`; no mover, so no route actions (`test_mode_compatibility.gd`). |
+| 13 | Does its sprite communicate its state? | The light goes off when it shields nothing, is unpowered or is EMP'd; unpowered, a dark cap covers the lens (`test_an_emp_darkens_a_generator_and_the_first_tick_after_it_relights`). |
+| 14 | Armour, shields, weak points? | None on itself (`max_health` 120). Its bubbles hold `shield_capacity` 50; beams pass through them (`test_a_beam_ignores_the_bubble`). |
+| 15 | Works alone? | No: alone it shields nothing (`test_a_lone_generator_and_a_fence_post_get_no_bubble`). |
+| 16 | Better combined with? | Turrets and a `PowerSource` in one group (`hub_defense_site.tscn`). |
+| 17 | Deterministic tests? | `test_turret_group.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** no attack, no answer to a fleeing player and nothing alone (accepted: a support structure); the baked lens stays cyan while it shields nothing but still has power (accepted: the light and the tethers say it); no damage state (Phase 19); placed only at the hub defence site (accepted).

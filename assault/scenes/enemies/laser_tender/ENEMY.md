@@ -10,7 +10,7 @@ tender itself is a priority target because killing it ends the supply of walls.
 > LAUNCH / WAIT / REARM / DISENGAGE played), the `launch_pair(points)` seam, the Attack B points (Open Space prediction, Assault vertical / horizontal
 > walls), the rig's LAUNCHED phase and fixed launched frame, one live pair, rearm, docking of a lone returning drone, the Assault variant (one launch per
 > life, the cradle-telegraph deferral), `WaveBuilder.laser_tender()`. **Hub idle and measured exit (t14):** IDLE / NOTICING / RETURNING, the recall of
-> a launched pair, the one rearm clock, and the Assault exit measured over `corridor_starts()` (below). **Art:** done in t16 (`laser_tender.png`, `laser_tender_cradle_drone.png`). **Hub placement (t18):** draw 16 of `SectorHub._spawn_patrol()`, anchor 112.5 deg on the 2600 ring. **Level 1 (t19):** `b.laser_tender().at(-300, -200)` in Planet Approach's 2.0 s wave. Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.13; task plan `docs/plans/cmvqw0vnz018nqs2xv56q6a0a/3-plan.md`. The drones and the rig
+> a launched pair, the one rearm clock, and the Assault exit measured over `corridor_starts()` (below). **Art:** done in t16 (`laser_tender.png`, `laser_tender_cradle_drone.png`). **Hub placement (t18):** draw 16 of `SectorHub._spawn_patrol()`, anchor 112.5 deg on the 2600 ring. **Level 1 (t19):** one in Planet Approach's 2.0 s wave, now a route spawn. Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.13; task plan `docs/plans/cmvqw0vnz018nqs2xv56q6a0a/3-plan.md`. The drones and the rig
 > are `../twin_laser_drone/` ([ENEMY.md](../twin_laser_drone/ENEMY.md)).
 
 ---
@@ -124,7 +124,7 @@ the tender out of view or EMP'd, or empty cradles (one launch: nothing rearms on
 ## Spawning
 
 - `b.laser_tender().at(x, y)` (`WaveBuilder.LASER_TENDER`), camera-relative like every ship spawn. See [`docs/enemy-roster.md`](../../../../docs/enemy-roster.md).
-- **Never in an `ENEMIES_CLEARED` section** (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). In the hub it is patrol draw 16 (`laser_tender_ring_radius` 2600, `laser_tender_anchor_bearing_deg` 112.5, anchor about (-995, 2402); `test_sector_hub_patrol.gd`). **Level 1 (t19):** one line, `b.laser_tender().at(-300, -200)` in Planet Approach's 2.0 s wave (a DURATION section, beside the opening drone screen; no rail). It launches its pair once and leaves; the replay `test_level1_ph8_attacks.gd` shows LAUNCH with 7.0 s of its budget left and the launched pair reaching ADVANCE with 7.6 s of the drones' budget left. Its life (`engage_seconds` + `launch_telegraph` + slack + the measured 3.82 s exit = 14.45 s) and its two drones' (up to 27.2 s after the tender spawns) count in the frozen 2.5x density gate of `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)* (`EXPECTED_PH8`): Planet Approach still peaks at 7 (limit 7.5), first at 28.4 s.
+- **Never in an `ENEMIES_CLEARED` section.** In the hub it is patrol draw 16 (`laser_tender_ring_radius` 2600, `laser_tender_anchor_bearing_deg` 112.5, anchor about (-995, 2402); `test_sector_hub_patrol.gd`). **Level 1:** one in Planet Approach's 2.0 s wave of `level_1_layout.tscn`, flying a drawn route with one `launch_pair` cue (`test_layout_lint.gd`).
 
 ---
 
@@ -137,25 +137,29 @@ the tender out of view or EMP'd, or empty cradles (one launch: nothing rearms on
 
 ## Design checklist (IDEAS §43)
 
-| Question | Answer |
-|---|---|
-| Unique silhouette | A broad shield-shaped hull with two drones visibly docked in round bays |
-| Preferred distance | `preferred_range` 650 (Open Space); the upper band of the screen (Assault) |
-| Movement signature | Slow, broad arc at range; never closes in |
-| How it attacks | It launches its drones as a wall across the player's escape route |
-| Player behind it | Points come from the player's position and velocity, not the tender's facing; it faces the player while holding |
-| Player boosts away | The prediction leads by up to 1.5 s; a player who outruns that is chased by the wall from behind |
-| Off-screen | Open Space needs no camera; world-space points |
-| Retreat / reposition | WAIT / REARM on its arc (Open Space); DISENGAGE after its one launch (Assault) |
-| Telegraph | The cradle light CHARGING for 0.6 s, then the visible V; the wall itself warns 0.8 s on its exact line |
-| Destroying it changes the encounter | No more pairs; a surviving pair keeps attacking with Attack A |
-| Open Space without camera coordinates | Yes (both harnesses) |
-| Assault, constrained | Yes: a hold band, corridor-clamped walls, one launch per life |
-| Sprite communicates state | Docked drones visible / hidden per cradle; the cradle light |
-| Armour / shields / weak points | None; 160 HP |
-| Works alone | It needs its drones; with none docked it only waits / rearms |
-| Better combined | Yes: the wall herds the player into other enemies' fire |
-| Deterministic tests | Yes: hand-ticked rows in both harnesses; one real-physics row at 8× |
+**Combat verb:** Can you stop the launch, or slip through the wall?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A 76 × 92 shield hull with two drones docked in round bays (`laser_tender.png`, class 80–120 px, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | `preferred_range` 650 (Open Space); `assault_hold_depth` 140 below the top of the view (Assault). |
+| 3 | Movement signature? | A slow, broad arc at range (`arc_rate` 0.12, `max_speed` 200); it never closes in. |
+| 4 | How does it attack? | It launches both drones as a wall across the player's path (`test_the_wall_advances_at_a_standing_player_and_hits_it`); 15 contact damage, no gun. |
+| 5 | Player approaches from behind? | No difference: launch points come from the player's position and velocity, and it faces the player while holding (`attack_b_points()`). |
+| 6 | Player boosts away? | The prediction leads by at most `lead_time_max` 1.5 s; a player who keeps going is chased from behind. It gives up past `lose_radius` 1600. |
+| 7 | Fights off-screen? | Open Space: yes, the points are world-space. Assault: it launches only from inside the view (`test_assault_tender_from_above_reaches_its_band_and_launches_against_a_strafing_player`). |
+| 8 | Retreat or reposition? | WAIT and REARM (`rearm_seconds` 7) on its arc; in Assault it leaves after one launch (`test_assault_one_launch_per_life_then_disengage`). |
+| 9 | Distinct telegraph? | A yellow cradle light for `launch_telegraph` 0.6 s, then the visible V, then the wall's 0.8 s line (`test_the_cradle_telegraph_shows_for_launch_telegraph_before_the_drones_leave_on_a_v_that_never_crosses`). |
+| 10 | Does killing it change the encounter? | Yes: no more walls. A pair already out keeps attacking (`launch_pair()`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: `test_open_space_points_lie_on_the_predicted_path_across_the_heading`. |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: a hold band and clamped walls (`test_assault_vertical_wall_for_a_strafing_player_horizontal_for_a_still_one`); on a route a `launch_pair` cue (`test_route_actions_twin.gd`). |
+| 13 | Does its sprite communicate its state? | Each docked drone is shown or hidden per cradle and the light warns; the hull itself never changes (`DockedDrone`, `StateLight`). |
+| 14 | Armour, shields, weak points? | None: `max_health` 160. |
+| 15 | Works alone? | Only while it has drones: empty, it waits and rearms (`test_no_launch_while_a_pair_lives_and_rearm_after_both_drones_die`). |
+| 16 | Better combined with? | Ships that punish a player forced to change direction; its own pair never hurts it (`test_the_tender_is_never_hit_by_its_pairs_beam`). |
+| 17 | Deterministic tests? | `test_laser_tender.gd`, `test_route_actions_twin.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** it has no threat of its own once its cradles are empty (accepted: the rearm window is the reward); a player holding a constant velocity outruns the wall (accepted: turning back or slowing is what it punishes); no damage state on the hull (Phase 19).
 
 ## Gates
 
@@ -167,7 +171,7 @@ it is); one live pair and rearm timing; a lone survivor docks (at once, and afte
 the band approach from above against a 360 px/s strafer, one launch per life then DISENGAGE, the cradle-telegraph deferral and its before-LAUNCH boundary;
 the launch on real physics at 8× (collision exceptions, straight legs); the `WaveBuilder` row. Also: the rosters of `test_enemy_hurtbox_geometry.gd`,
 `test_contact_hitbox_geometry.gd`, `test_enemy_contact_damage.gd`, `test_wreck.gd`; `test_base_enemy.gd` (roster 20, authored COLLISION, the tow table: LAUNCH);
-`test_enemy_dual_mode.gd` (`test_laser_tender_launches_a_pair_in_both_modes`, the hazard-profile row); `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*; the no-motion source sweep
+`test_enemy_dual_mode.gd` (`test_laser_tender_launches_a_pair_in_both_modes`, the hazard-profile row); the no-motion source sweep
 in `test_twin_laser_drones.gd` covers `laser_tender.gd` and `laser_tender_brain.gd`.
 t14 (same file): the Idle config and the radius inequality (with a failing boundary), idle vs Assault vs `start_engaged` with the docked pair, a 30 s orbit
 within `idle_radius + 8` without a launch, notice at 699 / not at 701, home beyond 1600 (not at 1599), a launched pair recalled and docked, the rearm clock

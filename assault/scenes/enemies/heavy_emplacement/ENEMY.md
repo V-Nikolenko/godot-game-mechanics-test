@@ -6,7 +6,7 @@ own, so a player who dodges the beam's frozen line is still being tracked by the
 head is slow to swing, so the answer is to break the angle, not to outrun the gun.
 
 > **Build state (Phase 8, t11).** Built on the t6–t8 turret shell; art built in t15. Only the hub site (t18) places it; level 1
-> does not. Mounting on large ships is Phase 10. Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.9.
+> does not. Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.9.
 
 ---
 
@@ -54,3 +54,31 @@ A turret group slot can use `heavy_emplacement.tscn` as a `member_scene`. **Neve
 independent aim, both weapons firing in one engagement, the beam never hitting its own hull or owner group, `power_down` reaching both, the `WaveBuilder`
 entry. Plus its dual-mode case in `test_enemy_dual_mode.gd` and the roster gates (hurtbox geometry, contact geometry, contact damage, `test_wreck.gd`,
 `test_base_enemy.gd`).
+
+---
+
+## Design checklist (IDEAS §43)
+
+**Combat verb:** Can you break two firing angles at once?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A 128 × 128 octagonal deck (`heavy_emplacement_base.png`, class 128–192 px, `test_sprite_readability.gd`) carrying a beam head and a burst head. |
+| 2 | Preferred combat distance? | The player picks it: it never moves. Both mounts fire inside `fire_range` 700. |
+| 3 | Movement signature? | None. The two heads turn separately at `turn_rate_override` 1.2 rad/s (`test_each_heavy_mount_reads_a_turn_rate_of_1_2_and_the_standard_turret_keeps_its_own`). |
+| 4 | How does it attack? | A `BEAM_CANNON` and a `BURST_CANNON` at once (`test_both_heavy_weapons_fire_in_one_engagement`). |
+| 5 | Player approaches from behind? | No rear: both heads turn all round, slowly, so circling is the counterplay (`turn_rate_override`). |
+| 6 | Player boosts away? | Open Space: it drops the player beyond `lose_radius` 1100. Assault: it stops once outside the view. |
+| 7 | Fights off-screen? | No: the turret brain's view and distance gates (`perceive_radius` 900). |
+| 8 | Retreat or reposition? | None: it is fixed. In Assault `AssaultDrift` scrolls it off at 60. |
+| 9 | Distinct telegraph? | The beam draws its line for 0.9 s with its bearing frozen; the burst shows a yellow `StateLight` for `charge_seconds` 0.4. One light covers both mounts. |
+| 10 | Does killing it change the encounter? | Yes: two fire lanes close at once, and it pays `score_value` 150. |
+| 11 | Works in Open Space without camera coordinates? | Yes: the turret brain perceives by distance (`test_defense_turret.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the same brain under `AssaultDrift`; no mover, so no route actions (`test_mode_compatibility.gd`). No level places it. |
+| 13 | Does its sprite communicate its state? | The `StateLight` and both heads' aim; unpowered, both darken and droop (`test_power_down_reaches_both_heavy_mounts`). |
+| 14 | Armour, shields, weak points? | None of its own: `max_health` 260. A `ShieldGenerator` in its group gives it a bubble. |
+| 15 | Works alone? | Yes: two weapons on independent aim (`test_the_two_heavy_mounts_aim_independently`). |
+| 16 | Better combined with? | The hub defence site's turrets, `PowerSource` and `ShieldGenerator` (`hub_defense_site.tscn`). |
+| 17 | Deterministic tests? | `test_defense_turret.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** no rear answer and no retreat (accepted: a fixed structure); one light cannot say which of the two mounts is winding up (accepted: the heads and the beam line do); placed only at the hub defence site (accepted: placement is level design); no damage state on the hull (Phase 19).

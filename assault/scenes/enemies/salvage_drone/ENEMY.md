@@ -3,7 +3,7 @@
 `assault/scenes/enemies/salvage_drone/` — a **world-event reward object**, not a combatant (plan
 `docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` §2.13, task t10). It drifts, flees when the player closes in,
 warps out unless the player keeps hitting it, and drops pickups when destroyed. It never fights back and is never
-counted as combat. The Assault `bonus_drone/` is a different, untouched entity (a rail-driven score medal).
+counted as combat. The Assault `bonus_drone/` is a different, untouched entity (a route-driven score medal).
 
 Never in an `ENEMIES_CLEARED` section; the encounter director places it only in Open Space (`EncounterCatalog.salvage_event()`, `EncounterDirector.try_spawn_event()`: an EVENT encounter 1250 px ahead of the player every 120-200 s, never while anything is engaged, cleaned after 90 s + 10 s; `Encounter.engaged()` is always false for it). The Assault harness row in
 `test_salvage_drone.gd` exists only to prove the brain is mode-neutral.
@@ -51,20 +51,28 @@ Tests: `tests/integration/test_salvage_drone.gd` plus the roster rows in `test_e
 
 ---
 
-## Design checklist (ideas §43)
+## Design checklist (IDEAS §43)
 
-| Question | Answer |
-|---|---|
-| Silhouette | A teal-blue chevron with an orange cargo pod and a cyan beacon: not the red Assault score drone |
-| Preferred distance | Outside 700 px: it wants the player away |
-| Movement signature | Slow ring drift, then a straight run that bursts when it is hit |
-| Attack | None, ever |
-| Player behind it | It runs on; the player's 420 cruise closes on its 370 |
-| Player boosts away | It stops being noticed past 700 px and drifts again |
-| Off-screen | Open Space has no camera culling; it warps out quietly after 60 s unnoticed and beyond 1200 px |
-| Retreat / reposition | Flees; steers back toward its spawn past 1500 px; warps out after 18 s of fleeing |
-| Telegraph | `StateLight` CHARGING for the 2 s before the warp; a hit cancels it |
-| Destroying it changes the encounter | It pays 1-2 pickups; nothing else changes (not combat) |
-| Armour / shields | None; 120 HP so one shot never ends the chase |
-| Alone / combined | Alone by design; never in a combat encounter |
-| Deterministic tests | Yes (seeded rng, hand-ticked in both harnesses) |
+**Combat verb:** Can you catch it before it warps out?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A teal chevron with an orange cargo pod and a cyan beacon, drawn 44 × 39 (class 32–96 px, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | It wants to be outside `perceive_radius` 700. |
+| 3 | Movement signature? | A slow ring (`idle_speed` 60), then flight at `flee_speed` 370, bursting to `burst_speed` 520 when a warp is interrupted. |
+| 4 | How does it attack? | Never: no `ContactHitBox` (`test_one_r22_circle_is_shared_by_body_and_hurtbox_and_nothing_hurts_on_touch`). |
+| 5 | Player approaches from behind? | It flees away from whichever side the player is on (`Steering.break_contact`). |
+| 6 | Player boosts away? | Once fleeing it does not calm down: it runs until it warps. The player's 420 cruise closes on its 370 (`escape_after`). |
+| 7 | Fights off-screen? | It runs in world space; unnoticed for `idle_life` 60 s and beyond 1200 px it warps out quietly. |
+| 8 | Retreat or reposition? | It flees, turns back toward home past `roam_radius` 1500, and warps after `escape_after` 18 s. |
+| 9 | Distinct telegraph? | A yellow `StateLight` for `escape_telegraph` 2 s before the warp; a hit cancels it (`test_a_hit_during_the_telegraph_cancels_it_with_a_burst_and_the_next_comes_6_s_later`). |
+| 10 | Does killing it change the encounter? | Only the reward: 1–2 pickups (`test_a_kill_pays_one_or_two_seeded_pickups_into_reward_parent_the_next_frame`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: distances only (`test_salvage_drone.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | The brain runs unchanged under Assault (`test_assault_the_brain_runs_never_hurts_and_warps_out_on_its_timers`); no level spawns it and it has no route actions. |
+| 13 | Does its sprite communicate its state? | The light shows the warp charge; the hull never changes (`StateLight`). |
+| 14 | Armour, shields, weak points? | None: `max_health` 120, so one shot never ends the chase. |
+| 15 | Works alone? | Yes, by design; it is never part of a combat encounter (`threat_cost` 0). |
+| 16 | Better combined with? | Nothing: the director spawns it only while no encounter is engaged (`try_spawn_event()`). |
+| 17 | Deterministic tests? | `test_salvage_drone.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** it never fights and combines with nothing (accepted: a reward object); no off-screen indicator, so a fled drone is easy to lose (accepted: a HUD idea outside this phase); no damage state (Phase 19).

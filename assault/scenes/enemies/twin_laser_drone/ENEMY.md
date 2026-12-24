@@ -9,7 +9,7 @@ warning line, then fly the whole line through where the player was and past it (
 > TELEGRAPH / ADVANCE / BREAK / WAIT / SOLO / DISENGAGE played), Attack A in Open Space, the Assault rig (corridor-planned frames, one attack per life with the
 > deferral bound), the `TwinLaserPairSpawn` spawner and `WaveBuilder.twin_laser_pair()`. **Attack B (t13):** the rig's `LAUNCHED` phase (appended) and the fixed launched
 > frame, played when a Laser Tender launches a pair (`../laser_tender/ENEMY.md`); a SOLO drone with a live tender flies home and docks. **Hub idle and measured exit (t14):** the rig's `IDLE` phase (appended),
-> the brains' IDLE / NOTICING / RETURNING, a recalled launched pair docking, and the Assault exit measured over `corridor_starts()` (below). **Art:** done in t16 (`twin_laser_drone.png`). **Hub placement (t18):** a standalone `TwinLaserPairSpawn` is draw 17 of `SectorHub._spawn_patrol()` (anchor -157.5 deg on the 2600 ring; drone A draw 17, B draw 17 + 1; `spawn_pair()` called at once so both drones exist on frame 0). **Level 1 (t19):** `b.twin_laser_pair().at(-250, -220)` in Deep Space's 29.0 s wave. Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.12;
+> the brains' IDLE / NOTICING / RETURNING, a recalled launched pair docking, and the Assault exit measured over `corridor_starts()` (below). **Art:** done in t16 (`twin_laser_drone.png`). **Hub placement (t18):** a standalone `TwinLaserPairSpawn` is draw 17 of `SectorHub._spawn_patrol()` (anchor -157.5 deg on the 2600 ring; drone A draw 17, B draw 17 + 1; `spawn_pair()` called at once so both drones exist on frame 0). **Level 1 (t19):** a pair in Deep Space's 29.0 s wave, now two route spawns. Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.12;
 > task plan `docs/plans/cmvqw0vnw018jqs2x5k4l6ahb/3-plan.md`. The beam itself is `twin_beam.tscn` (`assault/scenes/projectiles/enemy_beams/BEAMS.md`).
 
 ---
@@ -68,7 +68,7 @@ and ticks it, so a cancelled beam always fades out.
 - **Kill one drone** — its `died` (or `tree_exiting`) breaks the pair for good **in the same call**: the beam is cancelled at once (A's death frees it with A; B's
   death leaves A to fade it), `collapsed(false)`. The survivor is **SOLO**: it can never relight the beam. Open Space: it `arrive`s at the controller if one is live,
   else it circles `patrol_anchor` alone on its `idle_radius` ring (t14). A tender takes it back (`LaserTender.dock()`) once it is within `dock_radius`. Assault: DISENGAGE.
-- **Rails** — `on_suspended()` releases the drone from the rig (the pair breaks; a suspended drone A frees the beam, since nobody would tick its fade).
+- **Routes** — `on_suspended()` releases the drone from the rig (the pair breaks; a suspended drone A frees the beam, since nobody would tick its fade).
 - **EMP (Phase 9 t5)** — `on_emp_started()` releases the drone from the rig the same way (an EMP-disrupted drone A frees the beam too: its skipped tick is the only clock the beam has). After the window it carries on alone (Assault DISENGAGE, Open Space SOLO).
 
 ## Attack B: launched by a Laser Tender (t13)
@@ -136,12 +136,9 @@ Gate `tests/integration/test_route_actions_twin.gd`.
 `TwinLaserPairSpawn` (`twin_laser_pair_spawn.tscn`; not an enemy, never scored: `counts_toward_wave_clear` / `counts_as_escape` false, `score_value` 0) defers
 `spawn_pair()` (public and idempotent): two drones as siblings in its parent (A first, so A leads on real physics) at ∓`rig_length / 2` along its local X, brains
 seeded `rng_seed` / `rng_seed + 1` when non-zero, bound with `TwinLaserPair.bind()`, announced with `EventBus.enemy_spawned_orphan`, then it frees itself.
-Spawn with `b.twin_laser_pair().at(x, y)` (the pair's midpoint, camera-relative). **Never in an `ENEMIES_CLEARED` section** (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
+Spawn with `b.twin_laser_pair().at(x, y)` (the pair's midpoint, camera-relative). **Never in an `ENEMIES_CLEARED` section.**
 
-**Level 1 (t19):** one pair, `b.twin_laser_pair().at(-250, -220)` in Deep Space's 29.0 s wave (beside the sniper pair and the fighter; no rail). Each drone's
-life, `engage_seconds` 8 + the twin beam's `telegraph_seconds` 0.8 + `max_advance` 1.92 + slack + `drone_exit_bound()` 5.83 = 16.58 s, counts in the frozen 2.5x
-density gate (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*, `EXPECTED_PH8`): Deep Space peaks at 12 at 29.0 s (limit 12.5). `test_level1_ph8_attacks.gd` replays the slice at
-16x: each drone enters ADVANCE exactly once (TELEGRAPH with 6.1 s of budget left), then both DISENGAGE; with a 1.0 s budget they never advance.
+**Level 1:** one pair in Deep Space's 29.0 s wave of `level_1_layout.tscn`: `TwinLaserDroneA` and `TwinLaserDroneB` fly drawn routes, and A's `beam_on` / `beam_off` cues drive the beam.
 
 ## Counterplay (IDEAS §6.10)
 
@@ -154,35 +151,39 @@ density gate (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*, `
 
 ## Design checklist (IDEAS §43)
 
-| Question | Answer |
-|---|---|
-| Unique silhouette | Two small identical discs always 420 px apart with a line between them; never seen alone while attacking |
-| Preferred distance | The line forms `standoff` 260 px from the player |
-| Movement signature | Paired, mirrored: both slide into slots on either side of the player, then advance in lock-step |
-| How it attacks | A held twin beam swept through the player's latched position |
-| Player behind it | The frame is built from the player's bearing every FORM tick, so there is no "behind": the line re-forms round the player |
-| Player boosts away | FORM follows (feed-forward of the player's velocity) until `form_timeout` 3 s, then BREAK and retry; a latched line never re-aims |
-| Off-screen | Open Space needs no camera; the frame is world-space |
-| Retreat / reposition | BREAK + WAIT between attacks (Open Space); DISENGAGE after its one attack (Assault) |
-| Telegraph | 0.8 s yellow line on the exact path, both lenses CHARGING; red when lethal |
-| Destroying it changes the encounter | Killing either drone deletes the whole wall; the survivor is harmless (SOLO) |
-| Open Space without camera coordinates | Yes (both harnesses) |
-| Assault, constrained | Yes: corridor-planned frames, horizontal from above or vertical from the side |
-| Sprite communicates state | The lens light (CHARGING / ARMED / OFF); the baked lens is dark, the `StateLight` is the light |
-| Armour / shields / weak points | None: fragility is the counterplay |
-| Works alone | No, by design: a lone drone is SOLO and cannot attack |
-| Better combined | Yes: the line herds the player into other enemies' fire, and its friendly fire punishes enemies caught on it; t13's tender launches pairs |
-| Deterministic tests | Yes: hand-ticked rows in both harnesses; the wreck row on real physics at 8× |
+**Combat verb:** Which end of the beam can you reach?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | Two identical 22 × 22 magenta drones (`twin_laser_drone.png`, class 22–36 px, `test_sprite_readability.gd`) joined by the beam. |
+| 2 | Preferred combat distance? | The line forms `standoff` 260 px from the player. |
+| 3 | Movement signature? | Paired and mirrored: both slide into slots `rig_length` 420 apart, then advance together at `advance_speed` 240 (`test_attack_a_keeps_its_length_on_every_telegraph_and_advance_tick`). |
+| 4 | How does it attack? | A held twin beam swept through the player's latched position (`test_a_stub_moving_during_telegraph_does_not_move_the_line_and_the_advance_crosses_the_latched_point`). |
+| 5 | Player approaches from behind? | No rear: FORM rebuilds the line from the player's bearing (`test_twin_laser_drones.gd`). |
+| 6 | Player boosts away? | FORM follows until `form_timeout` 3 s, then BREAK and retry; a latched line never re-aims. Open Space drops the player past `lose_radius` 1500. |
+| 7 | Fights off-screen? | Open Space: yes, the frame is world-space. Assault: frames are planned inside the corridor (`test_assault_rig_stays_inside_inner_rect_with_the_player_by_a_side_edge`). |
+| 8 | Retreat or reposition? | BREAK and a `attack_period_min`–`max` 4–6 s wait (Open Space); one attack, then DISENGAGE (Assault, `test_one_advance_per_assault_life_then_disengage_but_open_space_repeats`). |
+| 9 | Distinct telegraph? | The beam's 0.8 s warning line on the exact path with both lenses yellow, red when lethal (`telegraph_seconds`). |
+| 10 | Does killing it change the encounter? | Yes: killing either drone ends the beam (`test_killing_drone_a_mid_advance_ends_the_beam_at_once_and_frees_it_with_a`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: `test_the_idle_rig_orbits_its_anchor_within_idle_radius_for_30_s_with_the_beam_off`. |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the corridor-planned brain (`test_twin_laser_drones.gd`); on a route `beam_on` / `beam_off` cues (`TwinLaserDroneRouteActions`, `test_route_actions_twin.gd`). |
+| 13 | Does its sprite communicate its state? | The `StateLight` on the dark lens: yellow, red, off. The hull never changes. |
+| 14 | Armour, shields, weak points? | None: `max_health` 30; fragility is the counterplay. |
+| 15 | Works alone? | No, by design: a lone drone is SOLO and cannot attack (`test_a_lone_drone_in_open_space_circles_its_anchor`). |
+| 16 | Better combined with? | The Laser Tender launches pairs (`test_laser_tender.gd`); the beam also hurts other enemies on its line (`test_the_beam_hurts_an_enemy_on_its_line_but_never_its_drones_or_controller`). |
+| 17 | Deterministic tests? | `test_twin_laser_drones.gd`, `test_route_actions_twin.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** all magenta, with no red faction accent (accepted: it matches its beam); a lone survivor is harmless and lone drones never re-pair (accepted); the hull never looks damaged (Phase 19).
 
 ## Gates
 
 `tests/integration/test_twin_laser_drones.gd` (INTENT, both harnesses): structure, config, the enum pins, the spawner, a source sweep proving the rig and spawner write no motion (the single-writer gate's matchers through any receiver); Attack A keeps its length on every TELEGRAPH /
 ADVANCE tick against a standing and a 200 px/s stub (R8.24), the latch, killing A / killing B, the well strain with its no-well control (and the survivors' motion the tick after a kill or a collapse: out of the boost), friendly fire, the
-leader clock, the death hook (`_gone`), a rail taking over either drone; the Assault frame planner, the inner-rect and vertical-rig rows, one attack per life (Open Space repeats), the budget deferral and its FORM-expiry boundary, `form_timeout` -> BREAK with no beam, a strain collapse in TELEGRAPH that BREAKs and re-FORMs without spending the attack;
+leader clock, the death hook (`_gone`), a route taking over either drone; the Assault frame planner, the inner-rect and vertical-rig rows, one attack per life (Open Space repeats), the budget deferral and its FORM-expiry boundary, `form_timeout` -> BREAK with no beam, a strain collapse in TELEGRAPH that BREAKs and re-FORMs without spending the attack;
 the wreck row on real physics at 8× (read at the collapse) and its no-wreck control; the `WaveBuilder` row through a real `WaveManager`. Also: the twin / moving-wall fairness row in `test_enemy_beams.gd`; the
 drone is in the rosters of `test_enemy_hurtbox_geometry.gd`, `test_contact_hitbox_geometry.gd`, `test_enemy_contact_damage.gd` and `test_wreck.gd`
 (`_SHIP_SCENES`); `test_base_enemy.gd` (roster 19, authored COLLISION, the tow table: TELEGRAPH / ADVANCE / LAUNCHED); `test_enemy_dual_mode.gd`
-(`test_twin_laser_drones_form_and_telegraph_in_both_modes`, the hazard-profile row); `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (no `ENEMIES_CLEARED` section holds a pair).
+(`test_twin_laser_drones_form_and_telegraph_in_both_modes`, the hazard-profile row).
 Hub idle (t14, `test_twin_laser_drones.gd`): the Idle config and the radius inequality (with a failing boundary), idle vs Assault vs `start_engaged`, a 30 s
 orbit within `idle_radius + 8` with the beam OFF, notice at 649 / not at 651, RETURNING beyond 1500 (not at 1499), an attack in ADVANCE finishing before the
 stand-down, a lone drone circling its anchor. The measured exit is `test_laser_tender.gd`'s (printed and < 10 s, memoised once, the stub trick, the reversal term).

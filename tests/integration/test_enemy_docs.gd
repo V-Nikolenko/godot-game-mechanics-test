@@ -24,12 +24,9 @@ const VARIANTS: Dictionary = {
 	"pulsed_jammer": "jamming_structure",
 }
 
-## Directories an open task still has to write (t15: emplacements and drones; t16: the big ships). It only shrinks: an entry that
+## Directories an open task still has to write (t16: the big ships). It only shrinks: an entry that
 ## passes, or names no enemy directory, fails.
 const PENDING: Array[String] = [
-	# t15
-	"bonus_drone", "defense_turret", "heavy_emplacement", "jamming_structure", "laser_emitter", "laser_tender", "power_source",
-	"pulsed_jammer", "salvage_drone", "sector_jammer", "shield_generator", "twin_laser_drone",
 	# t16
 	"carrier", "dreadnought", "heavy_gunship", "space_fortress",
 ]

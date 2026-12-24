@@ -9,7 +9,7 @@ EMP Blast, which switches the field off for 5 s (from inside the press is refuse
 
 > **Build state (Phase 9, t7).** Three variants share these scripts: `jamming_structure/` (local), `sector_jammer/` and `pulsed_jammer/` (each a
 > scene and a config only, the `heavy_emplacement/` precedent). **Art (t12):** `Hull` is a `Sprite2D` per variant (`jamming_structure.png` a triangular 3-emitter tower, `pulsed_jammer.png` a disc with a crown of vanes, `sector_jammer.png` a 4-boom star; 64 / 64 / 96 px), the amber lens is baked in and the `StateLight` sits on it; the field ring stays code-drawn. Gate `tests/integration/test_ph9_sprites.gd`.
-> Placed in the hub (t13): a `SectorJammer` beside `HubDefenseSite` and a `PulsedJammer`, both under `EnemyContainer` and covered by sweep C of `test_sector_hub_patrol.gd`. **Level 1 (t14):** one local jammer in planet_approach's 62.0 s wave, `.at(-80, -220)` (world x 480, clear of every column lit while it drifts, alive 62.00–89.23 s, never alongside the Hacker); pinned as `EXPECTED_PH9` in `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*, replayed in `test_level1_ph9_attacks.gd`. Plan: `docs/plans/cmug23onr001pm52w9swwophy/3-plan.md` §2.8 / §2.9; task plan
+> Placed in the hub (t13): a `SectorJammer` beside `HubDefenseSite` and a `PulsedJammer`, both under `EnemyContainer` and covered by sweep C of `test_sector_hub_patrol.gd`. **Level 1 (t14):** one local jammer in planet_approach's 62.0 s wave, carried into `level_1_layout.tscn`. Plan: `docs/plans/cmug23onr001pm52w9swwophy/3-plan.md` §2.8 / §2.9; task plan
 > `docs/plans/cmw5k4yk100aeqs2xwrdu7hwz/3-plan.md`.
 
 ---
@@ -19,8 +19,11 @@ EMP Blast, which switches the field off for 5 s (from inside the press is refuse
 | Variant | Scene | HP | Field radius | Cycle T / A / Q | Stabilisation | Score | Body r | Modes |
 |---|---|---|---|---|---|---|---|---|
 | local | `jamming_structure/jamming_structure.tscn` | 140 | 240 | always on | 0.75 s | 60 | 28 | both |
-| sector | `sector_jammer/sector_jammer.tscn` | 260 | 640 | always on | 1.25 s | 120 | 42 | Open Space only (never in an Assault wave: guard row in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*) |
+| sector | `sector_jammer/sector_jammer.tscn` | 260 | 640 | always on | 1.25 s | 120 | 42 | Open Space only (never in an Assault layout: lint `no_emp_in_assault`, `test_layout_lint.gd`) |
 | pulsed | `pulsed_jammer/pulsed_jammer.tscn` | 160 | 300 | 0.8 / 3.0 / 2.5 s | 0.75 s | 80 | 28 | both |
+
+`sector_jammer` and `pulsed_jammer` share these scripts and this file's checklist; each is a scene and a config only. `sector_jammer` is larger and
+Open Space only; `pulsed_jammer` cycles its field.
 
 All three: `collision_damage` 0, `counts_as_escape` false, `wreck_chance` 0, `assault_drift_speed` 60.
 
@@ -87,8 +90,8 @@ All three: `collision_damage` 0, `counts_as_escape` false, `wreck_chance` 0, `as
 
 - `WaveBuilder.jammer()` (local), `jammer(&"pulsed")`, `jammer(&"sector")` (Open Space only); `WaveBuilder.JAMMER` / `PULSED_JAMMER` /
   `SECTOR_JAMMER`.
-- **Never in an `ENEMIES_CLEARED` section** (it never leaves on its own in Open Space and drifts slowly in Assault): guard row in
-  `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*.
+- **Never in an `ENEMIES_CLEARED` section** (it never leaves on its own in Open Space and drifts slowly in Assault): lint `clears_in_time`
+  (`test_layout_lint.gd`) rejects it there.
 
 ---
 
@@ -106,3 +109,31 @@ pulsed_jammer/  pulsed_jammer.tscn + pulsed_jammer_config.tres
 
 Tests: `tests/integration/test_jamming_structure.gd`, the jammer rows of `test_emp_blast_module.gd`, `test_missile_corvette.gd` (the downgrade)
 and `tests/unit/test_hazard_field.gd` (`suppress`).
+
+---
+
+## Design checklist (IDEAS §43)
+
+**Combat verb:** Do you fight on without abilities, or stop to kill the tower?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A triangular three-emitter tower, drawn 54 × 48; the sector jammer is a four-boom star (71 × 74), the pulsed one a vaned disc (56 × 56) (class 32–96 px, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | N/A: it never moves or fires. It matters inside `field_radius` 240 (sector 640, pulsed 300). |
+| 3 | Movement signature? | None: no mover. In Assault it drifts at `assault_drift_speed` 60. |
+| 4 | How does it attack? | It does not damage: its `Field` refuses H abilities and K rockets (`test_a_real_ship_inside_is_locked_and_unlocks_0_75_s_after_the_jammer_is_shot_dead`). |
+| 5 | Player approaches from behind? | No rear: the field is a circle (`field_radius`). |
+| 6 | Player boosts away? | Leaving the field ends the lock `stabilise_seconds` 0.75 later (sector 1.25). |
+| 7 | Fights off-screen? | No attack to carry off-screen; the field is a world-space circle that stays on while the tower lives (`Field`). |
+| 8 | Retreat or reposition? | None (no `EnemyMover`). |
+| 9 | Distinct telegraph? | The dashed field ring is always visible. The pulsed tower flickers it and blinks yellow for `cycle_telegraph` 0.8 s; the two always-on towers give no "about to" warning. |
+| 10 | Does killing it change the encounter? | Yes: your abilities return, and Missile Corvettes and seeking rockets in the field steer again (`test_jamming_structure.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: a world-space radius (`test_open_space_neither_drifts_nor_shifts_x`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: it drifts, world-anchored in x (`test_assault_drift_is_60_px_s_and_frees_below_the_world_rect_and_x_is_world_anchored`). No brain or route. The sector jammer is Open Space only (`no_emp_in_assault`, `test_layout_lint.gd`). |
+| 13 | Does its sprite communicate its state? | The `StateLight` is red while lit, yellow in the pulsed warning, off when quiet or EMP'd; the ring follows it (`test_the_ring_alpha_per_look`). The hull never changes. |
+| 14 | Armour, shields, weak points? | None: `max_health` 140 (sector 260, pulsed 160). EMP suppresses the field but leaves it shootable (`test_an_emp_suppresses_the_field_for_its_window_and_the_tower_stays_tangible`). |
+| 15 | Works alone? | It is no threat alone. It only has the `Field`. |
+| 16 | Better combined with? | Any ships that punish a player without dodging tools; enemy paths ignore the field (`test_a_fighters_path_through_a_jammer_field_is_unchanged`). |
+| 17 | Deterministic tests? | `test_jamming_structure.gd`, `test_mode_compatibility.gd`, `test_ph9_sprites.gd`. |
+
+**Known gaps:** it has no attack, movement or retreat and is no threat alone (accepted: it is a support field); the always-on towers have no "about to" cue (accepted: the field is already drawn); no damage state on the hull (Phase 19); a sniper may pick a firing point on the tower's body (Phase 19); tying turret groups to jammers is Phase 20.

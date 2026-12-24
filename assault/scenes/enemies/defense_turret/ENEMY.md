@@ -6,8 +6,8 @@ consumer of the Phase 8 weapon mounts.
 and you can out-strafe its partial lead.
 
 > **Build state (Phase 8, t8).** Shell, `TurretMount` cycle, all six mounts (BURST_CANNON, SWEEP_BEAM, ROCKET_BATTERY, PULSE_RING, LANCE, BEAM_CANNON) and `AssaultDrift` are
-> built, and so are turret groups and the power source (t9, `assault/scenes/structures/turret_group/`). The shield generator (t9s) and the heavy emplacement (t11, [`heavy_emplacement/`](../heavy_emplacement/ENEMY.md)) are built too. The art is built too (t15). Placed (t18, t19): level 1's `assault_pair` group in Deep Space's 3.0 s wave and the hub's `HubDefenseSite`. Mounting on large ships is
-> Phase 10. Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.7; the task plan is `docs/plans/cmvqw0vnb017rqs2xsyursu5d/3-plan.md`.
+> built, and so are turret groups and the power source (t9, `assault/scenes/structures/turret_group/`). The shield generator (t9s) and the heavy emplacement (t11, [`heavy_emplacement/`](../heavy_emplacement/ENEMY.md)) are built too. The art is built too (t15). Placed (t18, t19): level 1's `assault_pair` group in Deep Space's 3.0 s wave and the hub's `HubDefenseSite`. The same mounts arm the large ships
+> (`ModularHull.build_mounts()`). Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.7; the task plan is `docs/plans/cmvqw0vnb017rqs2xsyursu5d/3-plan.md`.
 
 ---
 
@@ -179,23 +179,28 @@ Tests: `tests/integration/test_defense_turret.gd` (both harnesses), the turret c
 
 ---
 
-## Design checklist (ideas §43)
+## Design checklist (IDEAS §43)
 
-| Question | Answer |
-|---|---|
-| Silhouette | Round base with a turning head and barrel; its own top-down sprites (t15): a base plate and one distinct head per weapon |
-| Preferred distance | Fires inside `fire_range` 700 px; it does not move, so the player picks the distance |
-| Movement signature | None: the head turns at 2.0 rad/s and scans 90° when idle |
-| Attack | Charged 4-round burst with partial lead (0.6) |
-| Player behind it | There is no "behind": the head turns, but a half turn takes about 1.6 s, so circling it is the counterplay |
-| Player boosts away | It loses the player beyond 1100 px (Open Space) or when it leaves the view (Assault) |
-| Off-screen | Never: Assault gates on the view rect, Open Space on perception, and it holds fire without line of sight |
-| Retreat / reposition | None (static). In Assault it scrolls past |
-| Telegraph | Head turning onto you, CHARGING light for 0.4 s before each burst; NOTICING blink |
-| Destroying it changes the encounter | Opens its fire lane; groups and power sources (t8) make that a choice of order |
-| Open Space without camera coordinates | Yes: perception is distance-based |
-| Assault with movement constrained | Yes: it drifts with the corridor and fires only on-screen |
-| Sprite shows attack / defence state | `StateLight` and the head's aim; unpowered heads droop and dim |
-| Armour / shields / weak points | None alone; the shield generator (t9s) can protect a group |
-| Alone / combined | Alone: a lane to avoid. In a group with overlapping lanes and a power source (t8), it becomes a puzzle |
-| Deterministic tests | Yes: hand-ticked in both harnesses, seeded rng, one real-physics row at 8× |
+**Combat verb:** Can you break the structure before it makes this space unsafe?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A 60 × 60 round base (`defense_turret_base.png`, class 48–96 px, `test_sprite_readability.gd`) with one head shape per mount variant. |
+| 2 | Preferred combat distance? | The player picks it: it never moves. The burst cannon fires inside `fire_range` 700; the sweep 400, rocket battery 900, lance 1100. |
+| 3 | Movement signature? | None. Only the head turns (`turn_rate` 2.0 rad/s) and sweeps `scan_arc_deg` 90° when idle (`test_the_root_stays_still_and_only_the_mount_turns_at_its_turn_rate`). |
+| 4 | How does it attack? | Its mount: by default a 4-round burst (`burst_count` 4) with `lead_blend` 0.6; `variant` swaps in beam, sweep, lance, rocket or pulse-ring mounts (`test_defense_turret.gd`). |
+| 5 | Player approaches from behind? | No rear: the head turns all round. A half turn takes about 1.6 s at 2.0 rad/s, so circling it is the counterplay (`turn_rate`). |
+| 6 | Player boosts away? | Open Space: it drops the player beyond `lose_radius` 1100. Assault: it stops once it is outside the view. |
+| 7 | Fights off-screen? | No. Assault gates on `EnemyWorld.view_rect()` (`test_assault_no_round_while_the_turret_is_above_the_view`), Open Space on `perceive_radius` 900; no line of sight holds every mount but the rocket battery. |
+| 8 | Retreat or reposition? | None: it is fixed. In Assault `AssaultDrift` scrolls it off at `assault_drift_speed` 60. |
+| 9 | Distinct telegraph? | A NOTICING blink, then the head turns onto you and the `StateLight` goes yellow (`charge_seconds` 0.4 on the burst). The lance turns white for its frozen last 0.5 s; the beam and sweep stay yellow, their drawn line being the lock cue. |
+| 10 | Does killing it change the encounter? | Yes: its fire lane opens. In a group the choice is turret or `PowerSource` first (`test_killing_the_power_source_shuts_every_member_down_in_the_same_call`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: perception is by distance (`test_open_space_perception_notices_at_899_px_ignores_901_and_keeps_to_1100`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the same brain, drifting with the corridor. It has no mover, so it has no route actions (`test_mode_compatibility.gd`). |
+| 13 | Does its sprite communicate its state? | The `StateLight` and the head's aim; unpowered heads darken and droop to `rest_bearing_deg` (`test_power_down_stops_the_burst_and_droops_the_mount`). The base never changes. |
+| 14 | Armour, shields, weak points? | None of its own: `max_health` 90. A `ShieldGenerator` in its group gives it a bubble. |
+| 15 | Works alone? | Yes: a lone turret is a lane to avoid (`MountSlots` holds its own gun). |
+| 16 | Better combined with? | A turret group: overlapping lanes, a `PowerSource` and a `ShieldGenerator` (`test_turret_group.gd`). |
+| 17 | Deterministic tests? | `test_defense_turret.gd`, `test_turret_mount_variants.gd`, `test_turret_mount_traverse.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** it has no rear answer and no retreat (accepted: a fixed structure); the base shows no damage or destroyed state (Phase 19); beam and sweep turrets never turn white (accepted: the line is the cue).
