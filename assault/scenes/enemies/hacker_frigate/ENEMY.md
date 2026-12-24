@@ -193,12 +193,12 @@ plus the automatic sweeps.
 | 8 | Retreat or reposition? | BREAK_OFF when rushed; DISENGAGE at `engage_seconds` 9. |
 | 9 | Distinct telegraph? | Yellow, an unfolding dish and a charge ring for `pulse_telegraph` 0.9; any damage cancels it. White for the whole `pulse_seconds` 1.6 means the pulse is out: a recorded exception to white meaning a frozen aim. |
 | 10 | Does killing it change the encounter? | Yes: its darts vanish and its claimed rockets fizzle (`test_hijack_pulse.gd`). |
-| 11 | Works in Open Space without camera coordinates? | Yes: cones and ranges from `TargetInfo`. |
+| 11 | Works in Open Space without camera coordinates? | Yes: cones and ranges from `TargetInfo` (`test_hub_idle_then_notice_at_760_px` in `test_hacker_frigate.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain with one pulse a life (`assault_pulses_per_life`); on a route a `hijack_pulse` cue (`test_route_actions_heavy.gd`). |
 | 13 | Does its sprite communicate its state? | Yes: the `Dish` unfolds and the light sits on it. |
-| 14 | Armour, shields, weak points? | None. 120 HP, one circle of r 40. |
-| 15 | Works alone? | Weak: alone it only threatens a player who fires homing rockets. |
-| 16 | Better combined with? | Anything that makes the player fire rockets, or an enemy a claimed rocket can be lured into. No dynamic encounter lists it. |
+| 14 | Armour, shields, weak points? | None: `max_health` 120, one circle of r 40 (`test_the_scene_shares_one_40_px_circle_and_collides_for_15`). |
+| 15 | Works alone? | Weak: alone it only threatens a player who fires homing rockets (`test_a_warhead_salvo_is_never_darted_and_a_homing_salvo_is`, `test_primary_fire_is_identical_while_a_hacker_hijacks` in `test_hijack_pulse.gd`). |
+| 16 | Better combined with? | Anything that makes the player fire homing rockets, or an enemy a claimed rocket (`max_claims_per_pulse` 3) can be lured into. No dynamic encounter lists it; the hub has one ambient ship (`test_sector_hub_patrol.gd`). |
 | 17 | Deterministic tests? | `test_hacker_frigate.gd`, `test_hijack_pulse.gd`, `test_route_actions_heavy.gd`, `test_mode_compatibility.gd`. |
 
 **Known gaps:** a still player who fires at it loses the salvo but is not hit (accepted here; the hijack tuning is the owner's); line of sight ignores enemy bodies (Phase 19); in the hub it is only an ambient ship, in no dynamic encounter (accepted); the Disruptor variant is placed nowhere (owner's decision); a plain hull never looks damaged (Phase 19).

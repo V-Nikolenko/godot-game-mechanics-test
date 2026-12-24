@@ -1,9 +1,8 @@
 # Swarm Drone — small explosive rammer
 
 **Role:** Cheap contact drone. Corkscrews in, spirals close, winds up visibly, rams where the player
-is *going*, and on a miss curves round for exactly one more pass. Replaces the old Kamikaze Drone
-(now deleted), and the old Open Space PatrolDrone
-(now deleted) in the hub's ambient patrol — see "Spawn notes" below.
+is *going*, and on a miss curves round for exactly one more pass. Replaces the old Kamikaze Drone, and the old Open Space
+PatrolDrone in the hub's ambient patrol — see "Spawn notes" below.
 **Fantasy / threat:** A hornet that circles, tenses (yellow light), then lunges (a white flash, then red) — dodge
 the lunge and it swings back once for a second try. Harmless to touch unless its red light is on.
 
@@ -191,13 +190,13 @@ swarm_drone/
 | 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: the corridor constraint keeps it on screen until it disengages at `engage_seconds` 5.5. |
 | 8 | Retreat or reposition? | After a miss it curves round (`overshoot_turn_rate` 2.4) for one more pass (`second_passes` 1); in Assault it then leaves. |
 | 9 | Distinct telegraph? | `StateLight` yellow for `windup_seconds` 0.4, white as the burst's direction freezes, red 0.12 s later (`test_swarm_drone.gd`). |
-| 10 | Does killing it change the encounter? | Yes: a fallen LEAD hands the lead to the next drone (`SquadController`), and a kill while armed detonates it. |
-| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo` and a world-space `patrol_anchor`. |
+| 10 | Does killing it change the encounter? | Yes: a fallen LEAD hands the lead to the next drone, and a kill while armed detonates it (`test_the_lead_freed_mid_burst_hands_over_and_the_flank_is_refilled`, `test_an_armed_drone_shot_within_blast_radius_hurts_the_player_by_blast_damage` in `test_swarm_drone.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo` and a world-space `patrol_anchor` (`test_patrol_anchor_defaults_to_the_spawn_position` in `test_swarm_drone.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain under the corridor (`test_mode_compatibility.gd`); on a route a `dash` cue (`SwarmDroneRouteActions`, `test_route_actions_dash.gd`). |
 | 13 | Does its sprite communicate its state? | Only the `StateLight` (yellow, white, red); the sprite itself does not change. |
-| 14 | Armour, shields, weak points? | None. 30 HP. |
-| 15 | Works alone? | Yes: a lone drone is its own LEAD. |
-| 16 | Better combined with? | Its own squad (two FLANKs pincer behind the LEAD), and six dynamic encounters, e.g. `swarm_sniper` and `gunship_swarm` (`EncounterCatalog.hub_dynamic()`). |
+| 14 | Armour, shields, weak points? | None: `max_health` 30, one `HurtBox`. |
+| 15 | Works alone? | Yes: a lone drone is its own LEAD (`test_a_sole_squad_member_claims_releases_and_keeps_its_lead` in `test_swarm_drone.gd`). |
+| 16 | Better combined with? | Its own squad: two FLANKs follow the LEAD (`flank_angle_deg` 70, `test_flanks_wind_up_only_after_the_leads_burst` in `test_swarm_drone.gd`), and the dynamic encounters `swarm_sniper` and `gunship_swarm` (`test_encounter_dynamic.gd`). |
 | 17 | Deterministic tests? | `test_swarm_drone.gd`, `test_route_actions_dash.gd`, `test_mode_compatibility.gd`. |
 
 **Known gaps:** state shows on the light only, never the hull (accepted: a 26 px drone); the hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).

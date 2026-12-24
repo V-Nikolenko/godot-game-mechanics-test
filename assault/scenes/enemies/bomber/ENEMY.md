@@ -120,21 +120,21 @@ bomber/
 
 | # | Question | Answer |
 |---|---|---|
-| 1 | Unique silhouette? | A wide 104 × 56 canvas hull, drawn 102 × 42 (class 88–120), with two bay doors over its hatches (`BayOpen`). |
+| 1 | Unique silhouette? | A wide hull, drawn 102 × 42 (class 88–120, `test_sprite_readability.gd`), with two bay doors over its hatches (the `BayOpen` node). |
 | 2 | Preferred combat distance? | It flies its line over the player: a GRAVITY run is chosen inside `gravity_range` 420, the pursuit bomb launches from 300 px abeam (`pursuit_launch_range`). |
 | 3 | Movement signature? | Slow lead-in, a straight bombing run at `run_speed` 170, then an escape turn (`escape_time` 1.6). |
 | 4 | How does it attack? | 3–5 mines across the retreat route, a gravity bomb or a pursuit bomb, all persistent and shootable (`test_enemy_ordnance.gd`). |
-| 5 | Player approaches from behind? | Weak: no rear defence; it only turns and drops along its run (accepted). |
+| 5 | Player approaches from behind? | Weak: no rear defence; it only turns (`max_turn_rate` 1.6) and drops along its run. |
 | 6 | Player boosts away? | A speed of 150–440 px/s forces a mine wall ahead of the player (`mine_speed_min` / `max`, `test_bomber.gd`); in the hub a boost re-chooses MINE (`test_ordnance_reactions.gd`). |
 | 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: runs are clipped into `inner_rect()` shrunk by `drop_margin` 64. |
 | 8 | Retreat or reposition? | ESCAPE after every run; REPOSITION in the hub, DISENGAGE after one run in Assault (`engage_seconds` 8). |
 | 9 | Distinct telegraph? | Bay doors open and yellow up to `bay_open_seconds` 0.5 before the run, red during it (`test_bomber.gd`). |
 | 10 | Does killing it change the encounter? | It stops new drops; what it already dropped stays (`persist_after_owner_death`). |
-| 11 | Works in Open Space without camera coordinates? | Yes: prediction from `TargetInfo`, world-space patrol anchor. |
+| 11 | Works in Open Space without camera coordinates? | Yes: prediction from `TargetInfo`, world-space patrol anchor (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_bomber.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain's Assault lines are clipped to the corridor; on a route `bay`, `mines`, `gravity_bomb` and `pursuit_bomb` cues (`test_route_actions_ordnance.gd`). |
 | 13 | Does its sprite communicate its state? | Yes: the `BayOpen` sprite shows armed, with the light; no other hull state. |
-| 14 | Armour, shields, weak points? | None. 150 HP; the 96 × 44 body makes the wings shootable. |
-| 15 | Works alone? | Yes: the run and the persistent ordnance need no ally. |
+| 14 | Armour, shields, weak points? | None: `max_health` 150; the one rectangle `CollisionShape2D` covers the wings (`test_the_body_is_one_rectangle_shared_by_the_hurtbox_and_the_contact_hitbox` in `test_bomber.gd`). |
+| 15 | Works alone? | Yes: the run and the persistent ordnance need no ally (`test_a_hub_bomber_stays_in_combat_through_a_full_cycle` in `test_bomber.gd`). |
 | 16 | Better combined with? | Fighters (`bomber_fighters`, `strike_group`): they take the far side of its run (`test_fighter_reactions.gd`). |
 | 17 | Deterministic tests? | `test_bomber.gd`, `test_route_actions_ordnance.gd`, `test_enemy_ordnance.gd`, `test_mode_compatibility.gd`. |
 

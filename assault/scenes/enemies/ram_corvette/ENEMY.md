@@ -21,7 +21,7 @@
 | Contact | 50 armoured (`collision_damage`), any phase, with a 260 px/s shove (`armor_shove_speed`); 60 exposed (`exposed_collision_damage`), during CHARGE only, no shove |
 | Speed | `cruise_speed` 280 (exposed 340), `acceleration` 500, `charge_speed` 620 (exposed 700), `exit_speed` 560 (Assault DISENGAGE; 500 until t22, raised as a pre-approved lever for Cloud Descent's deadline) |
 | Body | `CircleShape2D` r 34, shared by the body, the root `HurtBox` (default `DefenseProfile`, mask 1121) and `ContactHitBox`; the plates reach 42 px (an 84 px ship) |
-| Sprite | `ram_corvette.png` (84 x 84, nose-down, no plates painted on; `Sprite2D`, no rotation or scale). Each plate's `Sprite` shows `ram_plate_front.png` (front) or `ram_plate_side.png` (right; the left plate sets `flip_h`), tinted by `ArmorPlate.set_glow()`. The old Ram Ship PNGs are deleted; steel-blue edge light on the outline (`scripts/rim-sprite.sh`, Phase 17) so it reads against space |
+| Sprite | `ram_corvette.png` (84 x 84, nose-down, no plates painted on; `Sprite2D`, no rotation or scale). Each plate's `Sprite` shows `ram_plate_front.png` (front) or `ram_plate_side.png` (right; the left plate sets `flip_h`), tinted by `ArmorPlate.set_glow()`. Steel-blue edge light on the outline (`scripts/rim-sprite.sh`, Phase 17) so it reads against space |
 | Scene / config | `ram_corvette.tscn` / `ram_corvette_config.tres` (flat `RamCorvetteConfig`) |
 
 ---
@@ -111,8 +111,7 @@ Signals: `armor_deflected(damage: int)`, `plate_broken(plate_name: StringName)`,
 - **Routes:** `suspend_ai()` keeps the ARMOR contact armed for life; the brain switches its `StateLight` off and latches
   `suspended`, so a plate break or exposure on a route changes no phase and never disarms it. A route Ram charges only on a
   `charge` cue (below).
-- **Group:** `enemies` (homing locks, beam, boost, EMP checks). The legacy `ram_ships` group is gone, and with it
-  `bullet.gd`'s rule that stopped the Sniper Shot on a ram.
+- **Group:** `enemies` (homing locks, beam, boost, EMP checks).
 - **Death / scoring:** `BaseEnemy` emits `died`, awards `score_value` 35.
 
 ---
@@ -195,13 +194,13 @@ ram_corvette/
 | 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: an approach beside the player (`assault_side_offset` 240), one charge per `engage_seconds` 4. |
 | 8 | Retreat or reposition? | WIDE_TURN after a charge, then lines up again; DISENGAGE at `exit_speed` 560 in Assault. |
 | 9 | Distinct telegraph? | Plates glow and yellow for `wind_up_seconds` 0.65, white from the tick the aim freezes (`windup_track_fraction` 0.6) through the charge (`test_ram_corvette.gd`). |
-| 10 | Does killing it change the encounter? | Plates throw debris as they break (Phase 6); killing it removes the shove, the thing that drives the player into wells. |
-| 11 | Works in Open Space without camera coordinates? | Yes: a player-relative intercept, no camera. |
+| 10 | Does killing it change the encounter? | Its `Plates` throw debris as they break (`test_a_broken_plate_spawns_one_fragment_moving_away_from_the_hull`), and killing it removes the shove (`armor_shove_speed` 260) that pushes the player into wells (`test_the_armor_shove_pushes_the_player_toward_the_well`, both in `test_ram_corvette.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: a player-relative intercept, no camera (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_ram_corvette.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain's diagonal approach; on a route a `charge` cue with the same lead rule (`test_route_actions_dash.gd`). |
-| 13 | Does its sprite communicate its state? | Yes: each plate's sprite glows and disappears when broken; the light shows the charge. |
-| 14 | Armour, shields, weak points? | Three 50 HP plates (`plate_health`); bullets deflect, rockets or two Sniper Shots break them; 120 HP hull. |
-| 15 | Works alone? | Yes: the plate fight and the charge need no ally. |
-| 16 | Better combined with? | The Support Ship (`support_ram` encounter and the ambient pair): it shields and repairs the exposed hull. |
+| 13 | Does its sprite communicate its state? | Yes: each plate's `Sprite` under `Plates` glows and disappears when broken; the `StateLight` shows the charge. |
+| 14 | Armour, shields, weak points? | Three plates of `plate_health` 50 under `Plates`: bullets deflect, rockets or two Sniper Shots break them (`test_bullets_glance_off_hull_and_plates`, `test_a_sniper_shot_chips_a_plate_and_passes_the_armoured_hull` in `test_ram_corvette.gd`); hull `max_health` 120. |
+| 15 | Works alone? | Yes: the plate fight and the charge need no ally (`test_plates_fall_one_by_one_and_only_then_the_hull_is_hurt` in `test_ram_corvette.gd`). |
+| 16 | Better combined with? | The Support Ship (`support_ram` encounter and the ambient pair, `test_encounter_dynamic.gd`): it shields and repairs the exposed hull. |
 | 17 | Deterministic tests? | `test_ram_corvette.gd`, `test_route_actions_dash.gd`, `test_mode_compatibility.gd`. |
 
 **Known gaps:** a route Ram always charges at `charge_speed`, never the faster exposed speed (accepted: the cue owns the timing); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).

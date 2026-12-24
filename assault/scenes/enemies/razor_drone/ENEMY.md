@@ -195,18 +195,18 @@ razor_drone/
 | 2 | Preferred combat distance? | A 130 px orbit (`orbit_radius`). |
 | 3 | Movement signature? | Orbits, reverses (`reverse_chance` 0.35), feints past (`fake_chance` 0.35), dashes, curves back. |
 | 4 | How does it attack? | A contact dash (30, RAMMING profile, `dash_speed` 480) and, after a miss, one Pulse Round (`pulse_damage` 10, `pulse_speed` 250). |
-| 5 | Player approaches from behind? | It keeps orbiting: the ring follows the player's position, not its facing. |
+| 5 | Player approaches from behind? | It keeps orbiting: the ring (`orbit_radius` 130) follows the player's position, not its facing (`test_orbit_holds_the_radius` in `test_razor_drone.gd`). |
 | 6 | Player boosts away? | Weak: its orbit correction tops out at 260 (`orbit_correct_speed`), so a boost leaves it behind; in the hub a player who turns back within 4 s is struck from the rear (`_waits_for_rear_sector()`). |
-| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: corridor-constrained, with the orbit centre clamped inside `inner_rect()`. |
-| 8 | Retreat or reposition? | RETURN flies back onto the ring after every dash; DISENGAGE at `engage_seconds` 9. |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: corridor-constrained, with the orbit centre clamped inside `inner_rect()` (`test_the_orbit_centre_stays_inside_the_shrunk_inner_rect` in `test_razor_drone.gd`). |
+| 8 | Retreat or reposition? | RETURN flies back onto the ring after every dash (`overshoot_speed` 200); DISENGAGE at `engage_seconds` 9 (`test_the_assault_budget_exit` in `test_razor_drone.gd`). |
 | 9 | Distinct telegraph? | Yellow for both wind-ups; white only for the last `commit_flash_seconds` 0.12 of a real dash, never in a feint (`test_razor_drone.gd`). |
-| 10 | Does killing it change the encounter? | Weak: it removes one harasser and its pulse; no squad role or ally changes. |
-| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo` and a world-space `patrol_anchor`. |
+| 10 | Does killing it change the encounter? | Weak: it removes one harasser and its pulse (`pulse_damage` 10, `score_value` 40); no squad role or ally changes (`RazorDroneBrain` owns only its `BulletPool`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo` and a world-space `patrol_anchor` (`test_patrol_anchor_defaults_to_the_spawn_position` in `test_razor_drone.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain keeps to 30–75° side lanes in Assault (`side_lane_min_deg` / `max`); on a route `dash` and `pulse` cues (`test_route_actions_dash.gd`), where the lock also shows white. |
 | 13 | Does its sprite communicate its state? | Only the `StateLight`; the sprite does not change. |
-| 14 | Armour, shields, weak points? | None. 25 HP; the wider hurtbox is the only geometry exception. |
-| 15 | Works alone? | Yes: it is self-managed. |
-| 16 | Better combined with? | Swarm Drones (`scout`, `strike_group` in `EncounterCatalog.hub_dynamic()`). |
+| 14 | Armour, shields, weak points? | None: `max_health` 25; its own `HurtBox` circle is wider than the body (the only geometry exception). |
+| 15 | Works alone? | Yes: it needs no ally; the orbit, dash and pulse rows of `test_razor_drone.gd` each run one drone. |
+| 16 | Better combined with? | Swarm Drones: the `scout` and `strike_group` encounters (`EncounterCatalog.hub_dynamic()`, `test_encounter_dynamic.gd`). |
 | 17 | Deterministic tests? | `test_razor_drone.gd`, `test_route_actions_dash.gd`, `test_mode_compatibility.gd`. |
 
 **Known gaps:** no sprite state beyond the light (accepted); killing it changes little (accepted: a lone harasser by design); flown into a still wreck it takes 10 damage once (accepted, DECISIONS Phase 17); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).

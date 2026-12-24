@@ -131,20 +131,20 @@ facing and the Assault view clamp, dual-mode) plus the roster rows in `test_enem
 |---|---|---|
 | 1 | Unique silhouette? | A slim hull with a ring-emitter mount and a dish, drawn 48 × 75 (class 72–104, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | 150 px behind its ward (`follow_distance`). |
-| 3 | Movement signature? | Shadows, jinks (`jink_strength` 60), interposes. |
+| 3 | Movement signature? | Shadows its ward, jinks (`jink_strength` 60), interposes (`interpose_distance` 90, `test_support_ship.gd`). |
 | 4 | How does it attack? | It does not: it repairs 6 % (`repair_fraction`), projects a shield (`shield_capacity` 40) and tows a badly hurt ally. |
 | 5 | Player approaches from behind? | It evades inside `evade_radius` 300 at `evade_speed` 240 (`test_support_ship.gd`). |
 | 6 | Player boosts away? | It stays with its ward, not the player; a ward beyond `ward_keep_radius` 1100 is dropped. |
-| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: clamped into the view, with no effect outside it. |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: clamped into the view (`view_margin` 48), with no effect outside it. |
 | 8 | Retreat or reposition? | Evades; escorts a ward under 35 % HP (`escort_hp_ratio`); DISENGAGE with no ward after `no_ward_grace` 1.5 s. |
-| 9 | Distinct telegraph? | The `Projector` unfolding (`projector_unfold_seconds` 0.4) and the cyan `Tether`. |
+| 9 | Distinct telegraph? | The `Projector` node unfolding (`projector_unfold_seconds` 0.4) and the cyan `Tether` line (`test_the_projector_starts_folded_and_the_tether_is_a_hidden_world_space_line` in `test_support_ship.gd`). |
 | 10 | Does killing it change the encounter? | Yes: its shields lapse and repair stops; a kill also breaks the formation, which regroups (`Encounter`, `test_encounter_lifecycle_brains.gd`). |
-| 11 | Works in Open Space without camera coordinates? | Yes: it works from ally and player positions. |
+| 11 | Works in Open Space without camera coordinates? | Yes: it works from ally and player positions (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_support_ship.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain clamped to the view; on a route a `ward` cue (`test_route_actions_heavy.gd`), with no repair and no escort there. |
-| 13 | Does its sprite communicate its state? | Yes: the folded or open dish and the tether are its state; it has no `StateLight`. |
-| 14 | Armour, shields, weak points? | None of its own; 55 HP, and it projects an `EnemyShield` onto its ward. |
-| 15 | Works alone? | Weak: alone it is an inert evader (accepted: it is a support). |
-| 16 | Better combined with? | A Ram Corvette, a Bomber or a Carrier (`support_ram`, `strike_group`, `convoy`). |
+| 13 | Does its sprite communicate its state? | Yes: the folded or open `Projector` and the `Tether` are its state; it has no `StateLight`. |
+| 14 | Armour, shields, weak points? | No armour of its own: `max_health` 55; it projects an `EnemyShield` onto its ward (`shield_capacity` 40). |
+| 15 | Works alone? | Weak: alone it only drifts and evades (`test_with_no_ally_it_drifts_in_place` in `test_support_ship.gd`). |
+| 16 | Better combined with? | A Ram Corvette, a Bomber or a Carrier: the `support_ram`, `strike_group` and `convoy` encounters (`test_encounter_dynamic.gd`). |
 | 17 | Deterministic tests? | `test_support_ship.gd`, `test_route_actions_heavy.gd`, `test_mode_compatibility.gd`. |
 
 **Known gaps:** inert alone (accepted); no repair or escort on a route (accepted: a cue only wards); a plain hull never looks damaged (Phase 19).

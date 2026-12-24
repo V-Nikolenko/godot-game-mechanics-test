@@ -162,17 +162,17 @@ sniper/
 | 2 | Preferred combat distance? | 900 px in Open Space (`preferred_range`), 680 in Assault (`assault_preferred_range`). |
 | 3 | Movement signature? | Relocates to a firing point, stops dead, shoots, breaks contact (`break_speed` 320). |
 | 4 | How does it attack? | One rail round (`rail_damage` 28, `rail_speed` 2200) along a line frozen for `lock_seconds` 0.5. |
-| 5 | Player approaches from behind? | Weak: no rear defence, and no reaction to a player closing in before AIM; it retreats only after a shot or a refusal (accepted, see below). |
+| 5 | Player approaches from behind? | Weak: no rear defence, and no reaction to a player closing in before AIM; it retreats (`break_speed` 320) only after a shot or a refusal (`test_after_the_shot_the_sniper_opens_the_range` in `test_sniper.gd`). |
 | 6 | Player boosts away? | AIM tracks the full intercept at up to `aim_track_rate` 2 rad/s; it relocates to stay at range and gives up beyond `lose_radius` 1300. |
 | 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: firing points stay `fire_margin` 96 inside the view. Its aim line (at least 900 px) reaches into the view. |
 | 8 | Retreat or reposition? | Yes: BREAK_CONTACT then RELOCATE to a new bearing (`min_bearing_change` 45); DISENGAGE at `engage_seconds` 9. |
 | 9 | Distinct telegraph? | Dim red aim line and yellow for `aim_seconds` 1.3, then a bright line and white for the lock (`test_sniper.gd`). |
-| 10 | Does killing it change the encounter? | It removes the longest-range threat and its line; nothing else changes. |
-| 11 | Works in Open Space without camera coordinates? | Yes: the player frame and `TargetInfo`, no camera. |
+| 10 | Does killing it change the encounter? | It removes the longest-range threat (`rail_damage` 28 from `preferred_range` 900) and its `Telegraph` line; nothing else changes. |
+| 11 | Works in Open Space without camera coordinates? | Yes: the player frame and `TargetInfo`, no camera (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_sniper.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain inside the corridor; on a route a `rail_shot` cue from a stop (`test_route_actions_sniper.gd`). |
 | 13 | Does its sprite communicate its state? | The `Barrel` unfolds before it aims, plus the light and the `Telegraph` line. |
-| 14 | Armour, shields, weak points? | None. 60 HP. |
-| 15 | Works alone? | Yes: its whole cycle needs no ally. |
+| 14 | Armour, shields, weak points? | None: `max_health` 60, one `HurtBox`. |
+| 15 | Works alone? | Yes: its whole cycle needs no ally (`test_a_hub_sniper_stays_in_combat_through_a_full_cycle` in `test_sniper.gd`). |
 | 16 | Better combined with? | Swarm Drones and flanking fighters (`swarm_sniper`, `sniper_ambush`, `carrier_sniper`); it shoots as a swarm commits (`SniperBrain._read_comms()`). |
 | 17 | Deterministic tests? | `test_sniper.gd`, `test_route_actions_sniper.gd`, `test_mode_compatibility.gd`. |
 

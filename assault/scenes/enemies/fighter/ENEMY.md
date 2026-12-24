@@ -1,7 +1,7 @@
 # Fighter — gun-armed Tier 1 fighter (formerly the Light Assault Ship)
 
 **Role:** The baseline shooter. Built as an AI enemy (`FighterBrain` decides, `EnemyMover` moves). A route ship
-(Phase 15: a `RouteFollower` owns its motion and suspends the brain) fires only on a cue, through `FighterRouteActions` (§Route fire); the legacy rail weapon is gone.
+(Phase 15: a `RouteFollower` owns its motion and suspends the brain) fires only on a cue, through `FighterRouteActions` (§Route fire).
 **Fantasy / threat:** Bread-and-butter opposition. Manageable alone; dangerous in numbers.
 
 > **Status:** the brain flies attack runs — a lead-in to the pass's start, a run past the player at a set lane with an
@@ -165,8 +165,7 @@ and disables the attack controllers: **no fire starts there**. A route fighter f
 Both: `StateLight` CHARGING for the telegraph, ARMED while the rounds leave, OFF at the end; the direction is **fixed at the first
 round** and shared by the whole burst; a round is released only while the hull centre is inside the shake-free view (one due while it
 is out is skipped); no random numbers; one burst at a time (a second cue is refused); damage `config.bullet_damage` (8, `Route` group).
-The counts and gaps are *(judgement)*. `describe()`: duration = telegraph + (count − 1) × gap, `fires` true. The `rail_*` fields,
-`fire_interval`, `aim_mode` and `Fighter.aim_mode` are deleted. Gate `tests/integration/test_route_actions_guns.gd`.
+The counts and gaps are *(judgement)*. `describe()`: duration = telegraph + (count − 1) × gap, `fires` true. Gate `tests/integration/test_route_actions_guns.gd`.
 
 ## Cover (Phase 6 t14)
 
@@ -223,7 +222,7 @@ slips behind it, waits there out of the player's sight, then swoops out of cover
 
 ## Config
 
-Read the real fields from `fighter_config.gd` (groups: Movement, Geometry, Attack, Tactics, Cover, Rail). Ph6 t14 added
+Read the real fields from `fighter_config.gd` (groups: Movement, Geometry, Prediction, Attack, Tactics, Idle, Cover, Route). Ph6 t14 added
 the Cover group: `cover_search_radius` 500, `cover_gap` 40, `cover_hold` 1.2, `cover_break_range` 300, `cover_max` 5.0,
 `cover_min_budget` 5.0, `cover_pass_reserve` 3.0. t8b added
 `run_in_max` (4.0) and `regroup_seconds` (1.5) and moved `forward_range` 300 → 325 (the epic's K5 lever: the TURN
@@ -241,7 +240,8 @@ snapshot comes nose-on inside it, so it can be FORWARD). The pin
 
 Level 1's fighters are route spawns of `level_1_layout.tscn`: each flies a drawn route with its brain suspended and fires
 only on `aimed_burst` / `forward_burst` cues (§Route fire). The attack runs, the squad rules and §Cover therefore never apply
-there; they run in the Open Space hub and for an unrouted Assault spawn (a Space Fortress hangar escort with no route).
+there. They run in the Open Space hub and would run for an unrouted Assault spawn; no shipped Assault spawn has one (a Space
+Fortress fighter escort flies its bay's `AssaultRoute`).
 Gates: `tests/integration/test_layout_lint.gd` (density), `test_level1_layout_play.gd`, `test_level1_patterns.gd`.
 
 ## Design checklist (IDEAS §43)
@@ -252,23 +252,23 @@ Gates: `tests/integration/test_layout_lint.gd` (density), `test_level1_layout_pl
 |---|---|---|
 | 1 | Unique silhouette? | Dark hull, red centre stripe, twin engines, drawn 42 × 56 (class 56–72, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | Passes 160 px beside the player (`pass_offset`, plus `flank_lane_gap` 100 for the outer flank), from 480 px (`standoff_radius`). |
-| 3 | Movement signature? | Acceleration-limited attack runs: curved lead-in, straight pass, wide turn (`turn_rate` 1.8), second pass. |
+| 3 | Movement signature? | Acceleration-limited attack runs (`acceleration` 700, `turn_rate` 1.8): curved lead-in, straight pass, wide turn, second pass (`test_a_pass_cycle_runs_the_whole_phase_sequence` in `test_fighter.gd`). |
 | 4 | How does it attack? | 3–5 Pulse Rounds aimed ahead (`aimed_min` / `max`) from far, 5–7 Scatter Rounds out of the nose below `forward_range` 325. |
 | 5 | Player approaches from behind? | It does not turn on the spot: the pass is built on the player's heading, so it flies a lead-in round to the front (`test_fighter.gd`). |
 | 6 | Player boosts away? | It degrades to a breach-shaped pass about every 15 s against a 200 px/s cruise; `run_in_max` 4 s ends a stuck run; it goes home beyond `lose_radius` 900. |
 | 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: confined to the corridor until it leaves (`engage_seconds` 6, `passes` 2). |
-| 8 | Retreat or reposition? | Yes: TURN and REPOSITION to the next start point, clear of `reposition_min_radius` 288; DISENGAGE in Assault. |
-| 9 | Distinct telegraph? | Yellow for `burst_telegraph` 0.3 s, then red while firing. Never white: the burst re-aims or fans while firing, so there is no frozen aim to mark. |
+| 8 | Retreat or reposition? | Yes: TURN and REPOSITION to the next start point, clear of `reposition_min_radius` 288; DISENGAGE in Assault (`test_assault_disengages_when_the_second_pass_extends_out` in `test_fighter.gd`). |
+| 9 | Distinct telegraph? | Yellow for `burst_telegraph` 0.3 s, then red while firing. Never white: an AIMED burst locks its aim point once, on the tick the light turns red (`test_a_far_snapshot_fires_an_aimed_pulse_burst_at_the_locked_point` in `test_fighter.gd`), so there is no lock window before the first round; a FORWARD burst fires along the nose, which keeps tracking the player. |
 | 10 | Does killing it change the encounter? | Yes: a fallen LEAD is replaced and a REAR promoted (`test_fighter_squad.gd`). |
-| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo`, the squad board, a world-space patrol anchor. |
+| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo`, the squad board, a world-space patrol anchor (`test_open_space_cold_start_begins_idle_on_the_spawn_point` in `test_fighter.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain inside `inner_rect()`; on a route `aimed_burst` / `forward_burst` cues (`test_route_actions_guns.gd`). The Assault brain never reaches a TURN snapshot, so it never fires FORWARD there. |
 | 13 | Does its sprite communicate its state? | Only the `StateLight` and the hit flash; the sprite does not change. |
-| 14 | Armour, shields, weak points? | None. 60 HP, one hurtbox. |
-| 15 | Works alone? | Yes: a solo alternates left and right flank passes. |
+| 14 | Armour, shields, weak points? | None: `max_health` 60, one `HurtBox`. |
+| 15 | Works alone? | Yes: a solo alternates left and right flank passes (`test_a_solo_fighter_alternates_flanks_at_the_lane` in `test_fighter.gd`). |
 | 16 | Better combined with? | Its own V3 pincer, and the Bomber or Missile Corvette (`bomber_fighters`, `corvette_fighters`); it reacts to their attacks (`test_fighter_reactions.gd`). |
 | 17 | Deterministic tests? | `test_fighter.gd`, `test_fighter_squad.gd`, `test_route_actions_guns.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** state on the light only (accepted); two fighters can come together after a squad member dies, and a late flank can leave an Assault pass without firing (accepted, §Squad); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
+**Known gaps:** never white: an AIMED burst locks its aim as the light turns red, with no lock window (accepted: fixing it would change the attack timing; a route burst does the same at its first round); state on the light only (accepted); two fighters can come together after a squad member dies, and a late flank can leave an Assault pass without firing (accepted, §Squad); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
 
 ## Tests
 

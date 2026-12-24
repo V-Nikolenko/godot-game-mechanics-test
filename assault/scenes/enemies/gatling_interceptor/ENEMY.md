@@ -125,8 +125,8 @@ the brain, then the mover. The brain only requests motion (the single-writer gat
 ## Level 1
 
 Level 1's Gatlings are route spawns of `level_1_layout.tscn`: brain suspended, one stream per `stream` cue. The flank
-points, swings and convergence above run in the Open Space hub and for an unrouted Assault spawn (a Space Fortress hangar
-escort with no route). Gates: `tests/integration/test_layout_lint.gd` (density), `test_level1_layout_play.gd`.
+points, swings and convergence above run in the Open Space hub and for an unrouted Assault spawn: the Dreadnought's Gatling
+escorts, whose bays have no route (the Space Fortress's Gatling escorts fly theirs). Gates: `tests/integration/test_layout_lint.gd` (density), `test_level1_layout_play.gd`.
 
 ## Design checklist (IDEAS §43)
 
@@ -136,23 +136,23 @@ escort with no route). Gates: `tests/integration/test_layout_lint.gd` (density),
 |---|---|---|
 | 1 | Unique silhouette? | Wide wing pods and a three-barrel cannon at the nose, drawn 49 × 59 (class 56–72, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | Side-on at `preferred_range` 380 px. |
-| 3 | Movement signature? | Holds a flank, strafes at `stream_strafe_speed` 140 while firing, swings round to the other flank. |
+| 3 | Movement signature? | Holds a flank (`preferred_range` 380), strafes at `stream_strafe_speed` 140 while firing, swings round to the other flank (`test_open_space_windows_alternate_sides` in `test_gatling_interceptor.gd`). |
 | 4 | How does it attack? | A stream of 8–12 Gatling Stream rounds (`stream_interval` 0.09, `round_damage` 4) aimed at the predicted point (`accuracy` 0.8). |
 | 5 | Player approaches from behind? | The flank point follows the player's heading, and the swing routes round a ring, never across the player (`test_gatling_interceptor.gd`). |
-| 6 | Player boosts away? | The flank point and lead follow; phases cap at `reposition_cap` 5 s; in the hub it goes home beyond `lose_radius` 900. |
+| 6 | Player boosts away? | The flank point and lead follow (`aim_lead_max` 0.8); phases cap at `reposition_cap` 5 s; in the hub it goes home beyond `lose_radius` 900. |
 | 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: corridor-constrained until its budget `engage_seconds` 7 ends. |
-| 8 | Retreat or reposition? | Yes: REPOSITION flips flank after every window; DISENGAGE in Assault. |
-| 9 | Distinct telegraph? | Yellow through SWING_IN and the `spin_up_seconds` 0.25, red while streaming; a yellow is always followed by its stream. Never white: each round re-aims. |
+| 8 | Retreat or reposition? | Yes: REPOSITION (`reposition_min` 1.0 – `reposition_max` 1.5 s) flips flank after every window; DISENGAGE in Assault (`test_assault_later_windows_alternate_sides` in `test_gatling_interceptor.gd`). |
+| 9 | Distinct telegraph? | Yellow through SWING_IN and the `spin_up_seconds` 0.25, red while streaming (`test_the_light_tells_the_window` in `test_gatling_interceptor.gd`). Never white: in the brain's stream the aim keeps updating while it fires. A route stream fixes its direction at the first round (`GatlingRouteActions`, a fixed ±3° jitter) and shows red from then, with no white. |
 | 10 | Does killing it change the encounter? | A pair loses its convergence partner (`test_gatling_convergence.gd`); a lone one removes the side pressure. |
-| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo`, a world-space patrol anchor. |
+| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo`, a world-space patrol anchor (`test_open_space_cold_start_begins_idle_on_the_spawn_point` in `test_gatling_interceptor.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the same brain with the corridor; on a route a `stream` cue (`test_route_actions_guns.gd`). |
-| 13 | Does its sprite communicate its state? | Only the `StateLight`; the barrels do not spin. |
-| 14 | Armour, shields, weak points? | None. 70 HP. |
-| 15 | Works alone? | Yes: the solo window rhythm is the baseline. |
-| 16 | Better combined with? | A second Gatling (they cross streams from one side). No dynamic encounter lists it; the hub has an ambient pair. |
+| 13 | Does its sprite communicate its state? | Only the `StateLight`; the barrels do not spin (the hull is one still `Sprite2D`). |
+| 14 | Armour, shields, weak points? | None: `max_health` 70, one `HurtBox`. |
+| 15 | Works alone? | Yes: the solo window rhythm is the baseline (`test_a_window_runs_the_whole_phase_sequence` in `test_gatling_interceptor.gd`). |
+| 16 | Better combined with? | A second Gatling: they cross streams from one side (`convergence_bearing_offset_deg` 40, `test_gatling_convergence.gd`). No dynamic encounter lists it; the hub has an ambient pair (`test_sector_hub_patrol.gd`). |
 | 17 | Deterministic tests? | `test_gatling_interceptor.gd`, `test_gatling_convergence.gd`, `test_route_actions_guns.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** the barrels do not spin (accepted: the light carries the state); no dynamic encounter combines it with another family (accepted: the fire it adds is what `strike_group` already has from fighters); a third in one squad gets no hold rule (accepted, nothing places three); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
+**Known gaps:** a route stream has a fixed direction but shows red, never white (accepted: a white wind-up would change the attack timing); the barrels do not spin (accepted: the light carries the state); no dynamic encounter combines it with another family (accepted: the fire it adds is what `strike_group` already has from fighters); a third in one squad gets no hold rule (accepted, nothing places three); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
 
 ---
 

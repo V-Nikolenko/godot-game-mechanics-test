@@ -132,19 +132,19 @@ rows are the layout gates above.
 | 1 | Unique silhouette? | A wide shield-shaped hull with a full-width rear rack, drawn 63 × 88 (class 80–112, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | Lays ahead of the player (`ahead_distance` 260), orbits at `standoff_range` 600 between lines. |
 | 3 | Movement signature? | Flies sideways across the player's path in a zigzag or arc (`lay_speed` 170). |
-| 4 | How does it attack? | Six mines a line (`mines_per_pass`); 25 contact; each mine's blast is its scene's. |
+| 4 | How does it attack? | `mines_per_pass` 6 a line; `collision_damage` 25 on contact; each mine's blast comes from its own scene (`test_enemy_mines.gd`). |
 | 5 | Player approaches from behind? | A rear 60° cone within `tail_range` 280 drops a tail mine (`tail_drop_cooldown` 2.5, `test_mine_layer.gd`). |
 | 6 | Player boosts away? | In the hub a boost re-plans a lead line (`test_ordnance_reactions.gd`); mines it laid stay. |
 | 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: one pass, every mine clamped inside `view_rect()` (`view_margin` 64). |
-| 8 | Retreat or reposition? | BREAK_OFF after each line, then REPOSITION; DISENGAGE after one pass in Assault. |
-| 9 | Distinct telegraph? | Yellow 0.3 s before each drop and red while laying; the hatch opens (`hatch_seconds` 0.25). |
+| 8 | Retreat or reposition? | BREAK_OFF after each line (`break_seconds` 1.2), then REPOSITION; DISENGAGE after one pass in Assault (`test_assault_lays_one_pass_then_leaves_sideways` in `test_mine_layer.gd`). |
+| 9 | Distinct telegraph? | Yellow before each drop, red while laying; the `Hatch` node opens over `hatch_seconds` 0.25 (`test_the_hatch_eases_over_a_quarter_second` in `test_mine_layer.gd`). |
 | 10 | Does killing it change the encounter? | No more mines; the ones laid persist until triggered (Open Space) or 9 s (`assault_mine_life`). |
-| 11 | Works in Open Space without camera coordinates? | Yes: a player frame from `TargetInfo`. |
+| 11 | Works in Open Space without camera coordinates? | Yes: a player frame from `TargetInfo` (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_mine_layer.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain's corridor line; on a route a `lay` cue (`test_route_actions_ordnance.gd`). |
 | 13 | Does its sprite communicate its state? | Yes: the `Hatch` sprite and the `MineWake` trail show laying. |
-| 14 | Armour, shields, weak points? | None. 140 HP, one circle of r 40. |
-| 15 | Works alone? | Yes: the minefield is the threat. |
-| 16 | Better combined with? | A Sniper that shoots into the space it closes (`sniper_ambush`). |
+| 14 | Armour, shields, weak points? | None: `max_health` 140, one circle of r 40 (`test_the_body_hurtbox_and_contact_box_are_one_circle_of_radius_40` in `test_mine_layer.gd`). |
+| 15 | Works alone? | Yes: the minefield is the threat and needs no ally (`test_a_standing_player_gets_a_fence_plan_frozen_from_a_latched_frame` in `test_mine_layer.gd`). |
+| 16 | Better combined with? | A Sniper that shoots into the space it closes: the `sniper_ambush` encounter (`test_encounter_dynamic.gd`). |
 | 17 | Deterministic tests? | `test_mine_layer.gd`, `test_route_actions_ordnance.gd`, `test_enemy_mines.gd`, `test_mode_compatibility.gd`. |
 
 **Known gaps:** its mines outlive it by design (accepted); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).

@@ -113,15 +113,15 @@ Tests: `tests/integration/test_missile_corvette.gd`, `test_enemy_rockets.gd`, `t
 | 4 | How does it attack? | Telegraphed salvos of 2–3 Dumb, Pursuit, Cluster or Delayed Warhead rockets (`salvo_count` 3, `salvo_gap` 0.22). |
 | 5 | Player approaches from behind? | It cannot launch outside `launch_cone_deg` 45 and turns at `max_turn_rate` 1.2: stay behind it (`test_missile_corvette.gd`). |
 | 6 | Player boosts away? | A player fleeing at 300 px/s gets Pursuit rockets (`pursuit_flee_speed`); in the hub a boost brings a Dumb salvo after `boost_salvo_cooldown` 1.0. |
-| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: held inside the corridor; rockets need no line of sight. |
-| 8 | Retreat or reposition? | Break-off inside 380 px; DISENGAGE at `engage_seconds` 7. |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: held inside the corridor; rockets need no line of sight (`test_a_wreck_between_the_corvette_and_the_player_does_not_stop_the_salvo` in `test_missile_corvette.gd`). |
+| 8 | Retreat or reposition? | Break-off inside `min_range` 380; DISENGAGE at `engage_seconds` 7 (`test_a_faster_rusher_gets_inside_and_is_sidestepped` in `test_missile_corvette.gd`). |
 | 9 | Distinct telegraph? | Yellow and glowing tube lamps for `salvo_telegraph` 0.7, red while firing. Never white: aim points are spread along the path and rockets steer, so there is no frozen aim. |
-| 10 | Does killing it change the encounter? | No more salvos; rockets already in flight persist. |
-| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo`, a world-space patrol anchor. |
+| 10 | Does killing it change the encounter? | No more salvos; rockets already in flight persist (`test_a_rocket_in_flight_survives_its_corvette_dying` in `test_missile_corvette.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo`, a world-space patrol anchor (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_missile_corvette.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain at 460 px; on a route a `salvo` cue that locks the aim at the telegraph's end (`test_route_actions_ordnance.gd`). |
-| 13 | Does its sprite communicate its state? | The tube lamps and the light; the hull itself does not change. |
-| 14 | Armour, shields, weak points? | None. 160 HP. |
-| 15 | Works alone? | Yes: area denial by itself. |
+| 13 | Does its sprite communicate its state? | The `TubeLightL` / `TubeLightR` lamps and the `StateLight` (`test_the_tubes_glow_up_through_the_telegraph_and_flash_per_launch` in `test_missile_corvette.gd`); the hull sprite does not change. |
+| 14 | Armour, shields, weak points? | None: `max_health` 160, one circle of r 40. |
+| 15 | Works alone? | Yes: area denial by itself, with no ally (`test_a_player_in_front_draws_a_telegraph_in_time` in `test_missile_corvette.gd`). |
 | 16 | Better combined with? | Fighters (`corvette_fighters`, `heavy_patrol`): they hold their run for its salvo (`test_fighter_reactions.gd`). |
 | 17 | Deterministic tests? | `test_missile_corvette.gd`, `test_route_actions_ordnance.gd`, `test_mode_compatibility.gd`. |
 
