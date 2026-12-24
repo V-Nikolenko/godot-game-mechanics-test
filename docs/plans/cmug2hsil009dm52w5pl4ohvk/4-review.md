@@ -185,3 +185,117 @@ Every section number listed in `tasks.json` exists.
 - That naming `BossReinforcements` from `carrier_hangars.gd` does not leak at exit. The plan has a fallback.
 - The 24-seed self-hit figures of Phase 16, the gate time, and the Carrier's bullet density.
 - The other four web sources, and how any of this plays.
+
+# Round 2
+
+VERDICT: CHANGES_REQUESTED
+
+## Summary
+
+All 11 earlier findings are resolved, and the new self-hit fix works: I built it again and flew rockets through both ships.
+
+One new problem blocks. **In level 1 the new broadside wall makes a hot Heavy Gunship go quiet instead of dangerous.** There the ship hangs nose-down near the top and cannot turn. The wall only
+fires 30 degrees either side of straight sideways, and the player is nearly always below that. The planned tests put the player at the ship's side, so they would pass.
+
+It is one number and one test row (t13, checked again in t15). The two other findings are minor and fit in the same edit. Nothing else needs to move.
+
+## The 11 earlier findings
+
+| # | Resolved? | Evidence |
+|---|---|---|
+| 1 self-hits | Yes | Built 2.11 in a scratch copy, real physics. Own rocket through the Gunship: hull 700 of 700, all parts full, no detonation. Through the Carrier's two guns: 160 / 160 each. Same rocket with no launcher: hull 684, battery 144, detonated. Nothing else listens: the parts' own `area_entered` only pings for a refused damage type, and no part here refuses one; the rocket returns before the armour query, so nothing is cached; the blast is on layer 256, which no enemy hurt box reads |
+| 2 t12's route row | Yes | 2.12, 4.10, 4.11 and both tasks agree |
+| 3 random stream | Yes | `setup()` draws only from `mount.rng`; `build()` can read `slot.rng` before that. The root runs after its brain's `_ready()`, so the seed is known |
+| 4 head sprite, tests, running burst | Yes | `test_ph8_sprites.gd:194` is the only row that counts heads. But see new finding 1 on two of the listed rows |
+| 5 Carrier tests named | Yes | 4.4, 4.8 |
+| 6 paragraph three times | Yes | One copy |
+| 7 ladder section for t7, t10 | Yes | `tasks.json`; every listed heading exists |
+| 8 ram under a lit beam | Yes | At most 3.7 s of waiting, no deadlock while an engine lives. See new finding 2 for the case without |
+| 9 two launches | Yes | `pending()` exists and counts queued launches, not the one whose doors are opening, which the "already OPENING" rule covers. Safe whichever of the two runs first in the tick |
+| 10 crossing window | Yes | gun y = centre + 40, 90 × 3.7 = 333, 720 - 240 = 480, so centre 0-107, 1.2 s |
+| 11 level 1 cue times | Yes | Starboard beam 1.9-5.75 (lit 3.1-5.6, clear of 2.51-3.03 and 5.86); battery 5.9-9.82; port beam 8.7-12.55. No overlap, all inside 13 s. Hangar drones are in the owner group, so the beams spare them |
+
+## New findings
+
+### 1. [blocking] t13, t15: with a 60 degree arc, a hot Gunship on a level route hardly ever fires
+
+**Where.** Plan 2.13: "`Slot1` ... traverse 60° (side-on, as the hull flies)", "On a route a `battery` cue fires the slot that is armed", and 2.15: "The four Gunship spawns need no edit".
+
+**Evidence**
+
+- "Side-on, as the hull flies" is true only for the brain. On a route the hull faces along its path (`EnemyRoute.face` TRAVEL, `route_follower.gd::_face`). All four level 1 spawns come straight down and hold at view y 200, nose down.
+- `TurretMount.tick()` refuses a target outside the traverse. From that hold a player must be further sideways than 1.7 times his distance below, and also within 700 px.
+- I ran the real ship on a route with a `battery` cue, nose down, at the four level 1 hold points, with the player at 5 positions across (x 100 to 1180) for each height. Only the arc was changed:
+
+| Player height (view y) | Spots where the battery fires today (160°) | With 60° |
+|---|---|---|
+| 330 | 15 of 20 | 11 of 20 |
+| 450 | 14 of 20 | 5 of 20 |
+| 560 | 14 of 20 | 1 of 20 |
+| 650 | 13 of 20 | **0 of 20** |
+
+- `battery` is the only weapon those four ships are cued to use. So shooting one down to 60 % switches it off for the rest of its visit.
+- The brain is not affected: in both harnesses the burst counts are the same or within one of today's.
+- The plan's own test list shows it. 4.11 wants `test_no_heat_and_no_vent_on_a_route` to count 4 × 5 rounds, but its player stands at `PORT_SPOT`, 67 degrees off the side (`test_route_actions_heavy.gd:39`). It would count 0.
+
+**Why it matters.** The phase makes the ship weaker in the one level that exists, the opposite of 2.13 and of "the level ships show it too". No planned row stands the player where a player flies.
+
+**Fix**
+
+- Give `Slot1` the same 160° traverse as `Slot0`. 2.13 already places the rounds "on the line across the aim", so nothing else in the mount changes, and the fairness sum is measured across the aim too. Say in one sentence that
+  at a steep angle the wall faces the player instead of lying along the flank. (A cue that turns the hull would break the rule that a phase never moves a level ship.)
+- 4.11: add a route row at a level 1 hold (nose down, (560, 200)) with the player at y 560 and 650. A hull at or below 60 % fires every wall its cue asks for, wherever the full-health hull fires its burst.
+- 4.13: one row over the four compiled Gunship spawns with the player at y 600: a hot hull fires at least one wall.
+- 4.11's list: `test_emergency_closes_an_open_vent_for_good` no longer needs its player moved.
+
+### 2. [minor] t10: "while a ram is due no new beam starts" must not count a ram that cannot happen
+
+If "due" is only "the clock is at 0", it stays true forever with both engines dead, and in the Assault crossing. The side beam would then never fire again in `overload`, though 2.10 says the ship "stays put and shoots".
+With rule 1 of 2.6 (a battery waits while its beam is due and aimed), the batteries would go quiet as well. No row in 4.8 would notice.
+
+**Fix.** In 2.10: a ram is due only in Open Space with a live engine. In 2.6: a beam barred by the ram does not hold its battery back. In 4.8: with both engines dead in `overload`, a side beam still starts.
+
+### 3. [minor] t1: say what "busy" means and what a queued launch does at the cap
+
+- On a route a lost gun queues a launch that never opens (nothing opens while inactive). If `cue_launch()` counts a queued launch as "busy", the level's own launch cue is refused once that side's gun is dead. Today's code refuses only while doors move
+  (`carrier_hangars.gd::cue_launch`).
+- 2.1 does not say whether a loss launch or a surge on a `wait_for_room` bay with no room is dropped (today's launcher) or waits.
+
+**Fix.** In 2.1: "busy" = doors not closed, a queue does not count; a queued launch that finds no room is skipped, as today. Add to 4.2: gun lost on a route, then that side's `launch` cue still works.
+
+## Per task
+
+| Task | Buildable from its sections? | Complexity | Dependencies |
+|---|---|---|---|
+| t1 | Yes; see 3 | right (large) | right |
+| t2 | Yes | right (large) | right |
+| t3 | Yes | right (small) | right |
+| t4 | Yes | right (medium) | right |
+| t5 | Yes | right (large) | right |
+| t6 | Yes; see 2 | right (large) | right |
+| t7 | Yes | right (medium) | right |
+| t8 | Yes | right (large) | right |
+| t9 | Yes | right (small) | right |
+| t10 | Yes; see 2 | right (large) | right |
+| t11 | Yes | right (medium) | right |
+| t12 | Yes | right (medium) | right |
+| t13 | Yes, but as written it ships finding 1 | right (medium) | right |
+| t14 | Yes | right (small) | right |
+| t15 | Yes; add the row from finding 1 | right (medium) | right |
+| t16 | Yes | right (medium) | right |
+
+## Checked and correct
+
+- **Exemption life cycle.** Set on every `launch()` (null for a cluster's children), cleared in `reset()`, which the pool calls on reuse; a freed launcher spares nobody. The mount passes the ship itself as launcher. Drones live beside the ship, not under it, so they are still hit.
+- **Delivered contacts in the chase rows.** Both handlers can be called by hand. On those seeds there may be no overlap, so the real-physics rows are the proof, as the plan says.
+- **Wall mount.** Overriding `_shoot()` and multiplying the pool size fits `BurstCannonMount`; both slots count heat through `_gun_mounts()`; described time 4.70 s and today's 3.92 s are right.
+- **The cue's remembered mount.** A cue can indeed be erased inside a mount's `tick()`, so the warning in 2.13 is needed.
+- **Adoption, `is_dying()`, shield sector without a generator.** They fit the code as described.
+- **Scope, reuse, order.** Unchanged since round 1. DECISIONS matches the revision.
+
+## Not verified
+
+- The 24-seed runs, gate time, the Carrier's bullet density, and that the ram and exhaust extractions are bit-identical (as in round 1).
+- The full list of seven rows broken by the wall: I checked the two that touch finding 1, not the rest.
+- Lint with the new cue times and the final beam scene; t15 measures that.
+- In Open Space a nearly dead Gunship flees a player who stands still and fired 0 or 1 bursts in 60 s; chased, it fires normally. That is today's Phase 10 behaviour, so not a finding, but the "two walls" will only be seen by a player who follows it.
