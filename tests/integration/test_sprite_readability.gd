@@ -65,10 +65,7 @@ const SIZE_CLASSES: Dictionary = {
 }
 
 ## "share:<sprite under SPRITES>" or "size:<enemy directory>" -> the task of the epic plan that fixes it.
-const PENDING: Dictionary = {
-	"share:enemies/missile_corvette.png": "t12",
-	"size:missile_corvette": "t12",
-}
+const PENDING: Dictionary = {}
 
 ## Sweep floors: below these the walk broke and the checks above it would be vacuous (28 / 5 / 6 today).
 const MIN_ENEMY_SCENES := 25

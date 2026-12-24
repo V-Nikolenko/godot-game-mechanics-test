@@ -19,7 +19,7 @@
 | Damage | 30 contact (`ContactHitBox`, COLLISION); rockets deal their own impact / blast damage |
 | Speed | `max_speed` 210, `acceleration` 240, `max_turn_rate` 1.2 |
 | Body | one `CircleShape2D` r 40 shared by the body, `HurtBox` and `ContactHitBox` |
-| Sprite | `missile_corvette.png` (96 x 96, PixelLab hull + hand-drawn launch tubes at the `Tubes/TubeL` / `TubeR` markers; the `TubeLight*` lamps are separate code-glow sprites); nose-down (`sprite_forward_angle = PI / 2`) |
+| Sprite | `missile_corvette.png` (96 x 96 canvas, drawn 82 x 81 so it fills the r 40 circle, at most 4 px outside it; PixelLab, with the two launch tube mouths at the `Tubes/TubeL` / `TubeR` markers and a rimmed outline; the `TubeLight*` lamps are separate code-glow sprites); nose-down (`sprite_forward_angle = PI / 2`) |
 | Scene / config | `missile_corvette.tscn` / `missile_corvette_config.tres` (flat `MissileCorvetteConfig`) |
 
 ---

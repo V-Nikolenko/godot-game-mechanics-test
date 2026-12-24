@@ -121,6 +121,34 @@ func test_the_hull_art_has_a_launch_tube_at_each_tube_marker() -> void:
 	assert_lt(image.get_used_rect().size.x, image.get_width())
 
 
+## Phase 17 t12: the hull is the size of its class (80-112 px) and fills the circle that hurts the player. At most 4 px of it
+## lie outside that r 40 circle, and the state light has hull under it.
+func test_the_hull_art_fills_the_body_circle_and_stays_within_4_px_of_it() -> void:
+	var harness = HARNESS.open_space()
+	add_child_autofree(harness.root)
+	var corvette := _spawn(harness, Vector2.ZERO)
+	var sprite := corvette.get_node("Sprite2D") as Sprite2D
+	var image := sprite.texture.get_image()
+	var centre := Vector2(image.get_size()) * 0.5
+	assert_eq(image.get_size(), Vector2i(96, 96), "the canvas did not change")
+
+	var drawn := image.get_used_rect().size
+	assert_between(drawn.x, 80, 88, "drawn width")
+	assert_between(drawn.y, 74, 84, "drawn length")
+
+	var reach := 0.0
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x, y).a > 0.0:
+				reach = maxf(reach, (Vector2(x + 0.5, y + 0.5) - centre).length())
+	assert_lte(reach, corvette.rocket_clear_radius() + 4.0, "no drawn pixel beyond 44 px from the centre")
+
+	for path: String in ["Tubes/TubeL", "Tubes/TubeR", "StateLight"]:
+		var node := corvette.get_node(path) as Node2D
+		var px := Vector2i(centre + node.position)
+		assert_gt(image.get_pixelv(px).a, 0.9, "%s lies on opaque hull at %s" % [path, px])
+
+
 func test_the_config_is_applied_to_the_nodes_that_use_it() -> void:
 	var harness = HARNESS.open_space()
 	add_child_autofree(harness.root)
