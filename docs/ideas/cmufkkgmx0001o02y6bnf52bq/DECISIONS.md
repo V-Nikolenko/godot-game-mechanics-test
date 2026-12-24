@@ -5981,7 +5981,7 @@ table row; Phase 20 audits them.
 
 ## Phase 18 - Enemy rework, phase 18: Carrier and Heavy Gunship on the shared boss machinery (module-tied launches, geometry weapons, phase rules) (2026-12-24)
 
-Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Proposed, revised once after the AI review; the owner has not approved it yet. Every number is a first guess.
+Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Proposed, revised twice after the AI reviews; the owner has not approved it yet. Every number is a first guess.
 
 **Reverses earlier decisions, on purpose.**
 - **Carrier hangar children are boss escorts now** (Phase 10 t8 made them siblings that outlive the hull; Phase 11 left them "as they are until Ph18"). They live in `<carrier>Escorts`, are announced only on
@@ -6002,10 +6002,14 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - The Carrier's shield is `ShieldSector` without a generator (`standalone`, `collapse()`); it locks nothing.
 - `carrier_side_beam.tscn` on each gun part: a dead battery still leaves its side safe. One side at a time, turn capped at 0.25 rad/s while lit (tip 311 px/s <= 360). `CarrierBrain.attack_gate_for(part_id)` is the Carrier's first concurrency gate (cap 2; the pulse ring does not count).
 - `global/boss/ram_cycle.gd` (`RamCycle`), `ram_lane.gd` (moved there) and `wake_trail.gd` (`WakeTrail`) are extracted from the Dreadnought with no behaviour change. The Carrier's charge ends on its leash circle, so the hub clearance promise holds.
-- `TurretMount.Variant.BROADSIDE_WALL` (appended): parallel rounds along the flank. `global/components/wreck_sparks.gd` on weapon wrecks of the two ships.
+- `TurretMount.Variant.BROADSIDE_WALL` (appended): parallel rounds across the aim, along the flank when side-on. Its slot has the 160° arc of the battery gun it replaces: a route hull hangs nose-down and cannot
+  turn, so a narrower arc leaves a damaged level 1 Gunship silent. **Test a route weapon with the player where players fly (view y 450-650), not at the ship's side.**
+- `global/components/wreck_sparks.gd` on weapon wrecks of the two ships.
 - Difficulty tags: `side_beam_period`, `ram_cooldown`, `ram_wind_up_seconds`, `max_concurrent_attacks`, as on the two bosses. Nothing else new is tagged.
 
 - **A gun mount added to an existing ship gets its own seeded generator** (`TurretMountSlot.rng`, null = the host's; or the builder's `rng` argument): `TurretMount.setup()` draws twice, and sharing the brain's stream moves every later draw.
+- A launch bay is "busy" for `cue_launch()` only while its doors are not closed; a queued launch does not count, and one that finds no room is skipped.
+- The Carrier's ram is due only in Open Space with a live engine. A battery waits for its side's beam only when that beam would start on the same tick, so a blocked beam never silences a gun.
 - A hangar with a launch already queued is skipped by `emergency_deploy()`. No ram lines up while a side beam warns or is lit. A route `battery` cue keeps the weapon it started with when the phase changes under it.
 
 **Deferred or declined.**

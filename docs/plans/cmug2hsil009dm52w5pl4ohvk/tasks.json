@@ -4,7 +4,7 @@
       "key": "t1",
       "title": "A boss's launch bay can wait for room, launch on a cue and answer a lost part",
       "description": "Extend ReinforcementBay and BossReinforcements with the opt-in fields and methods the Carrier's hangars need (per-bay cap, wait for room, finish the door cycle, launch direction from the part, a launch on a lost part, tempo, pull-forward, cue launches, queries) and give EscortContainer an optional linger. Files: global/boss/reinforcement_bay.gd, boss_reinforcements.gd, escort_container.gd, tests/integration/test_boss_reinforcements.gd. No ship uses the new options yet.",
-      "acceptanceCriteria": "Every row of 4.1 passes. The Space Fortress and Dreadnought test files are green and unedited, and a one-off before/after run of their escorts (tick, position, seed) shows no difference; the result is quoted in the final message.",
+      "acceptanceCriteria": "Every row of 4.1 passes, including: a queued launch never makes a bay \"busy\" for a cue, and a queued launch without room is skipped. The Space Fortress and Dreadnought test files are green and unedited, and a one-off before/after run of their escorts (tick, position, seed) shows no difference; the result is quoted in the final message.",
       "type": "refactor",
       "complexity": "large",
       "dependsOn": [],
@@ -17,7 +17,7 @@
       "key": "t2",
       "title": "The Carrier's drones come from its own hangars through the boss launcher, and go down with it",
       "description": "Turn CarrierHangars into a front over BossReinforcements: Bay nodes in carrier.tscn, config written to the bays, escorts in the Carrier's escort container, is_dying() with a scuttle and a lingering container, the encounter director's adoption with the idle host, and the route launch cue. Rewrite the tests that assert the old sibling / outlive rule and remove carrier_hangars.gd from the determinism test's SEEDED list.",
-      "acceptanceCriteria": "Rows of 4.2 pass in both harnesses. carrier_hangars.gd instantiates nothing. A destroyed hangar launches nothing in any door state; a gun lost as the third part gives the hangar beside it one launch, not two; a killed Carrier's live drones die with it and pay no score; a hub Carrier's drones join its encounter and still dock. test_emergent_strike_group.gd is green unedited. The leak check is clean.",
+      "acceptanceCriteria": "Rows of 4.2 pass in both harnesses. carrier_hangars.gd instantiates nothing. A destroyed hangar launches nothing in any door state; a gun lost as the third part gives the hangar beside it one launch, not two; on a route a lost gun never blocks that side's launch cue; a killed Carrier's live drones die with it and pay no score; a hub Carrier's drones join its encounter and still dock. test_emergent_strike_group.gd is green unedited. The leak check is clean.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -76,7 +76,7 @@
       "key": "t6",
       "title": "The Carrier burns a long beam out of its side, and losing that gun stops it",
       "description": "Add carrier_side_beam.tscn on both gun parts, its clock and turn cap in CarrierBrain, the per-part attack gate for all Carrier weapons, the side_beam route cue, the emitter sprite, the difficulty tags and their inequality. New test_carrier_side_beam.gd.",
-      "acceptanceCriteria": "Rows of 4.5 pass in both harnesses. The fairness check reads the scene and config and fails for a synthetic turn cap of 0.35. A dead gun's side is safe from beam and battery. No beam stays lit or drawn after an EMP, a suspension or death. The crossing row destroys two parts above the view and sees one beam in the short start window.",
+      "acceptanceCriteria": "Rows of 4.5 pass in both harnesses. The fairness check reads the scene and config and fails for a synthetic turn cap of 0.35. A dead gun's side is safe from beam and battery. A beam that may not start never silences its battery. No beam stays lit or drawn after an EMP, a suspension or death. The crossing row destroys two parts above the view and sees one beam in the short start window.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -138,7 +138,7 @@
       "key": "t10",
       "title": "A dying Carrier overloads its engines and tries to ram the player",
       "description": "Add the overload rung, the Open Space ram through RamCycle held inside the leash circle, the engine exhaust, the critical overlay and the orange core light. New test_carrier_ram.gd; ladder rows in test_carrier_phases.gd; difficulty tags for the ram. The brain's phase-name list in test_carrier.gd gains the four RAM_* names.",
-      "acceptanceCriteria": "Rows of 4.8 pass. The hull centre never leaves the leash circle. The lane leaves both player ships time to step out at all four difficulties. No ram with both engines dead, in the crossing or on a route. No ram lines up while a side beam warns or is lit.",
+      "acceptanceCriteria": "Rows of 4.8 pass. The hull centre never leaves the leash circle. The lane leaves both player ships time to step out at all four difficulties. No ram with both engines dead, in the crossing or on a route. No ram lines up while a side beam warns or is lit. With both engines dead the side beams and batteries keep firing.",
       "type": "feature",
       "complexity": "large",
       "dependsOn": [
@@ -188,8 +188,8 @@
     {
       "key": "t13",
       "title": "A hot Heavy Gunship fires a wall of shots along its whole side",
-      "description": "Add the BROADSIDE_WALL turret mount variant, a second slot with its own random generator (TurretMountSlot.rng) on both battery parts, and switch the batteries to it from overheat (two walls in emergency), in the brain and in the battery route cue. Add the weapon and walls-per-burst entries to phase_snapshot(). Seven existing test rows change on purpose; 4.11 names them, including the head-sprite rule of test_ph8_sprites.gd.",
-      "acceptanceCriteria": "Rows of 4.11 pass in both harnesses and on a route, where overheat and emergency each change at least two aspects. The wall can be left in time by the slower player, read from the scene, and a synthetic wider wall fails. A dead battery fires neither weapon; a burst already firing at the switch finishes. The two 60 s chase rows stay green.",
+      "description": "Add the BROADSIDE_WALL turret mount variant, a second slot with its own random generator (TurretMountSlot.rng) and the same 160 degree arc as the first on both battery parts, and switch the batteries to it from overheat (two walls in emergency), in the brain and in the battery route cue. Add the weapon and walls-per-burst entries to phase_snapshot(). Seven existing test rows change on purpose; 4.11 names them, including the head-sprite rule of test_ph8_sprites.gd.",
+      "acceptanceCriteria": "Rows of 4.11 pass in both harnesses and on a route, where overheat and emergency each change at least two aspects. The wall can be left in time by the slower player, read from the scene, and a synthetic wider wall fails. A dead battery fires neither weapon; a burst already firing at the switch finishes. On a route, nose down at a level 1 hold with the player at view y 560 and 650, a damaged hull fires its walls from every spot where a healthy one fires its bursts. The two 60 s chase rows stay green.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
@@ -221,8 +221,8 @@
     {
       "key": "t15",
       "title": "Level 1's Carrier uses its side beam, and its missiles once you open the core",
-      "description": "Add side_beam and missiles cues to the Carrier spawn in level_1_layout.tscn, in windows where no other level ship crosses the beam, and move its starboard battery cue if that is needed to fit a beam on each side. Update test_level1_patterns.gd and the level 1 notes in assault.md.",
-      "acceptanceCriteria": "Rows of 4.13 pass and no cue is refused. Zero lint errors at all four difficulties with the budget unchanged. The final message lists the chosen cue times, any battery cue that moved and, if one side got no beam, why.",
+      "description": "Add side_beam and missiles cues to the Carrier spawn in level_1_layout.tscn, in windows where no other level ship crosses the beam, and move its starboard battery cue if that is needed to fit a beam on each side. Add the row that checks the four Heavy Gunship spawns still fire once damaged. Update test_level1_patterns.gd and the level 1 notes in assault.md.",
+      "acceptanceCriteria": "Rows of 4.13 pass and no cue is refused. Each of the four Gunship spawns, at 60 % health with the player at view y 600, fires a wall wherever the healthy ship fires. Zero lint errors at all four difficulties with the budget unchanged. The final message lists the chosen cue times, any battery cue that moved and, if one side got no beam, why.",
       "type": "feature",
       "complexity": "medium",
       "dependsOn": [
