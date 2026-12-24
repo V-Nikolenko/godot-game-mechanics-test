@@ -151,8 +151,7 @@ Static-only helper (`RefCounted`, never instantiated) that swaps the OS mouse ar
 > for the `EnemyBullet` migration), `TargetInfo` → `test_target_info.gd`,
 > `SquadController` → `test_squad_controller.gd` (+ `tests/integration/test_wave_squads.gd` for how
 > Assault spawns get one), `AnchorIdle` → `test_anchor_idle.gd` (+ `test_encounter_tether.gd` for `EncounterTether` and `EnemyBrain.new_anchor_idle()` / `return_home()`), `EngagementBudget` →
-> `test_engagement_budget.gd` (+ `tests/integration/test_engagement_deadline.gd` *(retired in Phase 15 t20b)*, the level-timing
-> proof), `BurstClock` → `test_burst_clock.gd`, `DubinsPath` → `test_dubins_path.gd`, `StateLight` → `test_state_light.gd`, `Steering` → `test_steering.gd` (+ `test_context_avoidance.gd` for `context_avoid`),
+> `test_engagement_budget.gd` (a level's timing is checked by layout lint L8 `clears_in_time`), `BurstClock` → `test_burst_clock.gd`, `DubinsPath` → `test_dubins_path.gd`, `StateLight` → `test_state_light.gd`, `Steering` → `test_steering.gd` (+ `test_context_avoidance.gd` for `context_avoid`),
 > `Overheat` → `test_overheat_component.gd`, the state machine → `test_state_machine.gd`, and the
 > whole `PlayerBase` damage chain → `tests/integration/test_player_damage_chain.gd`. The autoloads
 > in §3–4 are covered by `tests/unit/test_<autoload>.gd`. See [`tests/README.md`](../../../tests/README.md).
@@ -867,12 +866,8 @@ actor once outside that rect (strict compare, as `RouteDash` does). Scoring
 is unchanged — the actor leaves with `was_killed == false`, counted as an escape.
 `remaining()` returns the seconds left (`INF` when inactive); the Swarm Drone reads it to never start
 an attack it cannot finish before expiry, so its exit always begins exactly at `seconds`.
-`tests/integration/test_engagement_deadline.gd` *(retired in Phase 15 t20b)* pins the arithmetic that keeps this from stalling a
-level: for every drone/razor spawn in every `ENEMIES_CLEARED` section, the worst-case time from
-`waves_complete` to that enemy leaving the level must clear the section's own
-`enemies_cleared_timeout`. Each kind is judged by its own config: the Razor Drone, which defers its
-expiry through a dash, has a longer formula, and a boundary case asserts a Razor placed in
-cloud_descent would miss the timeout (Razors spawn only in DURATION sections).
+A level ship flies a route and ends by the route's own rule, so no budget arithmetic is pinned per enemy: layout lint L8
+`clears_in_time` checks that an `ENEMIES_CLEARED` section empties within its `enemies_cleared_timeout`.
 
 **`BurstClock` (`burst_clock.gd`, `RefCounted`) counts down a fixed-size, evenly-spaced burst of
 shots — no node, no `Timer`.** A brain calls `start(count, gap)` once, then `advance(delta) -> int`

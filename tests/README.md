@@ -952,6 +952,12 @@ and waits until every spawn of a triggered wave has arrived before freeing the w
 and `SpecialistExitProbe`'s optional `prepare` callable. A rocket's `expired` goes out two physics ticks after a detonation, so a
 test that counts `expired` or recycles a pool must wait them.
 
+**Phase 17 (roster readability, checklists and cleanup) — close (2026-12-24, `scripts/gate-time.sh`).** GUT `Time` 203.65 s at the
+Phase 16 close → **206.6 s**, 4329 tests in 245 scripts, all passing, wall 218.1 s, total 225.0 s, output 487089 bytes. Under the
+phase's 215 s line, so Phases 18-20 have about 33 s to the 240 s ceiling. Slowest: `test_fighter_squad.gd` 35.9 s,
+`test_no_rails.gd` 15.2 s, `test_bomber.gd` 5.3 s. New files and their cost when built: `test_mode_compatibility.gd` ≈ 2.6 s,
+`test_enemy_docs.gd` ≈ 2 s on its own, the readability and light-size gates smaller.
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising
@@ -1052,8 +1058,11 @@ at runtime from a `tileset_texture` export, so no node property holds it.
 Art: readability and size (`integration/test_sprite_readability.gd`, rules in `scripts/lib/sprite_edge.gd`, unit rows in
 `unit/test_sprite_edge.gd`): every enemy hull, rocket and mine has ≥ 60 % of its outline readable on the hub's background and
 on the clouds, and every hull is the size of its class (`SIZE_CLASSES`; a new enemy directory owes an entry). A sprite it rejects
-is fixed with `scripts/rim-sprite.sh`. `PENDING` names what an open task still has to fix; the task that fixes one deletes its
-line, and an entry that passes fails the gate.
+is fixed with `scripts/rim-sprite.sh`; there is no list of exceptions.
+Docs: the design checklists and the roster page (`integration/test_enemy_docs.gd`): every `BaseEnemy` directory has an `ENEMY.md`
+with a unique combat verb, the 17-row checklist and a *Known gaps* line, names no deleted thing or missing test, and has a row with
+the same verb in `docs/enemy-roster.md` → *Roster at a glance*. It cannot tell whether an answer is true.
+Art and light (Phase 17): every host `StateLight` is scaled to its hull (`integration/test_state_light_sizes.gd`).
 Entities: the Space Fortress (`integration/test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`,
 `test_fortress_sprites.gd`) — its own ENEMY.md lists every row.
 Entities, the layers: every way damage reaches the boss (`integration/test_fortress_incoming_damage_paths.gd`, above).

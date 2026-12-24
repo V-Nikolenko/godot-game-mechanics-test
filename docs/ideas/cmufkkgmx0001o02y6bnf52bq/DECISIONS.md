@@ -5948,3 +5948,32 @@ Recorded as open gaps, not fixed (Phase 17 changes no attack timing); Phase 20 a
 - Burst-cannon mounts draw no telegraph; on a Defense Turret the host light carries it, but the Space Fortress and Dreadnought hosts light nothing for it. So the fortress's spread, pulse and artillery batteries and the
   Dreadnought's broadsides warn only by the turning head. The fortress core bullet ring has no warning, and both bosses' root `StateLight` is never driven.
 - The Dreadnought's ram line freezes at `ram_track_fraction` of the wind-up, but its engine lights turn COMMIT (white) only when the charge starts, unlike the state-language rule above.
+
+## Phase 17 - as built (2026-12-24)
+
+Dossier: `docs/epics-done/cmug256vl006dm52w4lr1k3yt/` (REPORT.md, with the declined hand-overs and the owner's play-check list). The
+*Phase 17* section above, with its "built in" and "found by" notes, is the detail. **Nothing was play-tested.**
+
+**Built.** Orphan art, unused members, dead and mirror config fields gone. `BossPhaseDriver.own_phase()`. The state language (white =
+aim frozen, orange = critical core), light sizes, the Bomber's bay warning and `bay` route action. `scripts/lib/sprite_edge.gd`,
+`scripts/rim-sprite.sh`, rimmed hulls, rockets and mines, a new Bonus Drone, bigger Razor Drone and Missile Corvette.
+`tests/helpers/mode_specs.gd`, a verb and 17-row checklist per enemy, the roster page (`docs/enemy-roster.md` → *Roster at a glance*),
+a rewritten `docs/game-structure.md`. Gates: `test_sprite_readability.gd`, `test_state_light_sizes.gd`, `test_mode_compatibility.gd`,
+`test_enemy_docs.gd`; neither of the last-added sweeps keeps a `PENDING` list.
+
+**Deviations from the plan.** Two minor review findings were not built: the Bomber's bay warning stays latched until the phase changes
+or the line is re-chosen (it can show with no drop), and the Dreadnought's ram lights turn white at the charge, not at the line freeze.
+The roster gate reads a variant's own question from its *Variants* paragraph, else its base's verb.
+
+**What later phases owe.** A new enemy: a readable outline, a size class, a light scale or a reason, a `mode_specs.gd` entry, a
+difficulty map or `EXEMPT` reason, an `ENEMY.md` with a unique verb and the checklist, and a roster-table row whose verb matches. A
+changed verb changes both files. A Phase 18 / 19 change to a ship's cue, distance, movement or state updates its checklist rows and its
+table row; Phase 20 audits them.
+
+**Gaps left.**
+- Phase 18: Heavy Gunship self-hits, overlapping boss arcs, defense-site encounters, squad beams, re-pairing lone Twin-Laser Drones.
+- Phase 19: damaged looks for plain hulls, capital wrecks, hull line of sight.
+- Phase 20: the missing telegraphs listed above, the two unbuilt review findings, a `BaseEnemy` guard against dying twice (two lethal
+  hits in one frame would emit `died` twice; from reading the code).
+- No phase owns, found by t17 and older than this epic: `intro_cutscene.tscn` and the Voeter K05M assault mission point at
+  `res://assault/scenes/levels/level_1.tscn`, which does not exist; the Fortuna race mission's `scene_path` is an absolute Windows path.

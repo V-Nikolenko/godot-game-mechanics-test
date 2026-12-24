@@ -9,9 +9,8 @@
 ##    an 8 px rocket passes the 2 px rule through its core.
 ## 3. **Size.** The hull's longest drawn side, times its scale in the scene file, lies in the class of its scene directory.
 ##
-## The rules and numbers are `scripts/lib/sprite_edge.gd`; fix a dark sprite with `scripts/rim-sprite.sh`.
-## `PENDING` names what an open task still has to fix. The task that fixes one deletes its line: an entry that already passes,
-## or names nothing measured, fails the gate, so the list can only shrink.
+## The rules and numbers are `scripts/lib/sprite_edge.gd`; fix a dark sprite with `scripts/rim-sprite.sh`. There is no list of
+## exceptions.
 ##
 ## Scenes are instantiated and never enter the tree, so nothing a `_ready()` writes is counted (so a scale or tint set there would slip past it).
 extends GutTest
@@ -63,9 +62,6 @@ const SIZE_CLASSES: Dictionary = {
 	"shield_generator": [32, 96],
 	"salvage_drone": [32, 96],
 }
-
-## "share:<sprite under SPRITES>" or "size:<enemy directory>" -> the task of the epic plan that fixes it.
-const PENDING: Dictionary = {}
 
 ## Sweep floors: below these the walk broke and the checks above it would be vacuous (28 / 5 / 6 today).
 const MIN_ENEMY_SCENES := 25
@@ -174,20 +170,11 @@ func _size_messages(dir: String, side: float) -> Array[String]:
 	return []
 
 
-## The failures of [param results] ("key" -> messages) that `pending` does not cover, and every entry of `pending` under
-## [param prefix] that passes already or names nothing in the results.
-func _judge(results: Dictionary, pending: Dictionary, prefix: String) -> Array[String]:
+## Every message of [param results] ("sprite or directory" -> messages).
+func _flatten(results: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	for key: String in results:
-		if not pending.has(key):
-			out.append_array(results[key])
-	for key: String in pending:
-		if not key.begins_with(prefix):
-			continue
-		if not results.has(key):
-			out.append("PENDING '%s' names nothing that is measured" % key)
-		elif results[key].is_empty():
-			out.append("PENDING '%s' passes now: delete its line" % key)
+		out.append_array(results[key])
 	return out
 
 
@@ -216,19 +203,19 @@ func test_every_enemy_hull_rocket_and_mine_can_be_seen() -> void:
 
 	var results: Dictionary = {}
 	for name: String in sprites:
-		results["share:" + name] = _share_messages(name, (sprites[name][0] as Texture2D).get_image(), sprites[name][1])
+		results[name] = _share_messages(name, (sprites[name][0] as Texture2D).get_image(), sprites[name][1])
 
 	assert_eq(broken, [] as Array[String], "every enemy, rocket and mine draws a sprite")
-	assert_eq(_judge(results, PENDING, "share:"), [] as Array[String],
+	assert_eq(_flatten(results), [] as Array[String],
 		"a sprite lost against the background: run scripts/rim-sprite.sh on it (--ordnance for a rocket)")
 
 
 func test_every_enemy_is_the_size_of_its_class() -> void:
 	var results: Dictionary = {}
 	for dir: String in _roster["enemies"]:
-		results["size:" + dir] = _size_messages(dir, _roster["enemies"][dir]["side"])
+		results[dir] = _size_messages(dir, _roster["enemies"][dir]["side"])
 
-	assert_eq(_judge(results, PENDING, "size:"), [] as Array[String], "enemies outside their size class")
+	assert_eq(_flatten(results), [] as Array[String], "enemies outside their size class")
 	var gone: Array = SIZE_CLASSES.keys().filter(func(dir: String) -> bool: return not _roster["enemies"].has(dir))
 	assert_eq(gone, [], "SIZE_CLASSES names a directory with no enemy scene")
 
@@ -237,8 +224,6 @@ func test_the_sweeps_found_the_roster() -> void:
 	assert_gte(_roster["enemies"].size(), MIN_ENEMY_SCENES, "the enemy walk collapsed")
 	assert_gte(_roster["rockets"].size(), MIN_ROCKET_SCENES, "the rocket walk collapsed")
 	assert_gte(_roster["mines"].size(), MIN_MINE_SCENES, "the mine walk collapsed")
-	for key: String in PENDING:
-		assert_true(key.begins_with("share:") or key.begins_with("size:"), "PENDING '%s' has no rule prefix, so nothing checks it" % key)
 
 
 # --- the rules can fail ----------------------------------------------------------------------------------------------------------
@@ -282,12 +267,3 @@ func test_the_size_counts_the_scale_in_the_scene() -> void:
 	assert_almost_eq(float(_entry("synthetic", root)["side"]), 24.0, 0.001, "12 drawn px times the larger scale")
 	root.free()
 
-
-func test_the_pending_list_can_only_shrink() -> void:
-	var results := {"share:dark.png": ["dark.png: unreadable"] as Array[String], "share:fixed.png": [] as Array[String]}
-	assert_eq(_judge(results, {"share:dark.png": "t0"}, "share:"), [] as Array[String], "a listed failure is waited for")
-	assert_eq(_judge(results, {}, "share:"), ["dark.png: unreadable"] as Array[String], "an unlisted failure fails")
-	assert_eq(_judge(results, {"share:dark.png": "t0", "share:fixed.png": "t0"}, "share:").size(), 1, "a passing entry fails")
-	assert_eq(_judge(results, {"share:dark.png": "t0", "share:gone.png": "t0"}, "share:").size(), 1, "a stale name fails")
-	assert_eq(_judge(results, {"share:dark.png": "t0", "size:razor_drone": "t0"}, "share:"), [] as Array[String],
-		"the other rule's entries are not this one's to judge")

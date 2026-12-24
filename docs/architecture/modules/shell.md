@@ -100,7 +100,7 @@ for designer re-timing.
 **`level_exit/level_exit_cutscene.gd` — `LevelExitCutscene`.** Plays after Assault
 Level 1 waves complete: a brief thruster warm-up, then ship boosts upward while the
 screen fades to black, then `_on_finish()`. Routing is decided at runtime via a
-`static var go_to_hub` flag set by the caller (`level_1_waves.gd`) *before* the
+`static var go_to_hub` flag set by the caller (`Level1Director`) *before* the
 transition: first clear → infiltration scene, replay → hub. The flag resets to `false`
 after it is read.
 

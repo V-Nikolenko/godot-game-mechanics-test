@@ -226,8 +226,11 @@ below know *why* — read the doc section the graph points you to, not the whole
   route actions ([tests/README.md](tests/README.md) → *Both modes*).
 - **A new enemy also owes a design checklist (Phase 17).** `tests/integration/test_enemy_docs.gd` requires, per `BaseEnemy` directory,
   an `ENEMY.md` with a combat verb, the 17-row `## Design checklist (IDEAS §43)` and a *Known gaps* line (a variant: a `## Variants`
-  paragraph in its base's file), and fails an `ENEMY.md` that names a deleted thing or a missing test. Its `PENDING` list only shrinks.
-  It cannot tell whether an answer is true.
+  paragraph in its base's file), fails an `ENEMY.md` that names a deleted thing or a missing test, and a directory with no row (same
+  verb) in [`docs/enemy-roster.md`](docs/enemy-roster.md) → *Roster at a glance*. It cannot tell whether an answer is true. It also
+  owes a readable outline and a size class (`test_sprite_readability.gd`), a `StateLight` scale or a stated reason for none
+  (`test_state_light_sizes.gd`), and the both-modes and difficulty entries above. Light colours follow the state language written in
+  `global/components/state_light.gd` (white = the aim is frozen).
 - **Tests are GUT, in `tests/`** — run them headless with
   `godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`
   (this is step 3 of `/agent/verify.sh`). The suite is almost entirely **characterization**: it
@@ -329,7 +332,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   scene's hull sprite (the first `Sprite2D` / `AnimatedSprite2D` child of the root), three extra silhouette sprites, every enemy
   rocket and every mine needs ≥ 60 % of its outline readable (contrast ≥ 3 within 2 px; rockets also pixel by pixel) on the hub's
   background and on the clouds, and every hull's drawn size lies in its class (`SIZE_CLASSES`, no tolerance; a new enemy directory
-  owes an entry). Its `PENDING` list can only shrink: an entry that passes, or names nothing, fails. Fix a dark sprite with
+  owes an entry). Fix a dark sprite with
   `./scripts/rim-sprite.sh <png> [--ordnance] [--keep x,y,w,h]` (then `--import`): it recolours only dark outline pixels and never
   touches alpha. Rim hulls, bases and ordnance, never wrecks, parts or overlays. Numbers and rules: `scripts/lib/sprite_edge.gd`
   (`tests/unit/test_sprite_edge.gd`).

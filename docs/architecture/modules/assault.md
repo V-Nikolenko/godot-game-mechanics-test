@@ -188,8 +188,7 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   A fourth polices **readability and size** (Phase 17): `tests/integration/test_sprite_readability.gd`.
   Enemy hulls, rockets and mines must keep ≥ 60 % of their outline readable against the hub's background
   and against the clouds, and each hull's longest drawn side must lie in its class (player 64 px; swarm
-  24–36 up to boss 320–512). Sprites an open task still has to fix sit in its `PENDING` list, which can
-  only shrink. A too-dark sprite is fixed in place with `./scripts/rim-sprite.sh` (recolours dark outline
+  24–36 up to boss 320–512). There is no list of exceptions. A too-dark sprite is fixed in place with `./scripts/rim-sprite.sh` (recolours dark outline
   pixels only, alpha untouched; `--ordnance` for rockets), with the numbers in `scripts/lib/sprite_edge.gd`.
 
 ### The level clock (Phase 15 t5)
@@ -689,8 +688,7 @@ specialist's life is one attack** (sniper `engage_seconds` 9.0, ram 4.0, bomber 
 row* proving it reaches its attack state from every level-1 spawn class before its budget expires. **All 50 of level 1's
 sniper / ram / bomber spawns are off rails** (26 / 22 / 2) with their trigger, offset and delay unchanged
 (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*); a route suspends the brain and each acts only on its cues (the rail fallbacks were deleted in Phase 15 t11–t14). **A Bomber must never spawn in
-an `ENEMIES_CLEARED` section** — its persisted ordnance would hold the section open (a boundary row in
-`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). Cloud Descent's 73.2 s ram is the tightest deadline row (9.60 s of 10 s).
+an `ENEMIES_CLEARED` section** — its persisted ordnance would hold the section open (layout lint L8 `clears_in_time`).
 
 **Level 1 placement of the Phase 5 enemies (t17).** Three Missile Corvettes (deep_space 12.0 s, planet_approach 40.0 s and
 85.0 s) and two Support Ships (with deep_space's 26.0 s ram pair and planet_approach's 28.0 s ram triple), all AI-driven, all
@@ -698,7 +696,7 @@ in DURATION sections, each added inside an existing wave so no other wave's effe
 specialists in the frozen 2.5x gate (planet_approach peaks at 7 of 7.5, at 98.0 s) with corridor-measured exits, and are
 pinned in `EXPECTED_PH5` (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*, which also checks that nothing from deep_space or
 planet_approach, a corvette's last rocket included, outlives the next `ENEMIES_CLEARED` section's last trigger). **Neither may
-spawn in an `ENEMIES_CLEARED` section**: a corvette's persistent rockets would hold it open (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
+spawn in an `ENEMIES_CLEARED` section**: a corvette's persistent rockets would hold it open (layout lint L8 `clears_in_time`).
 The attack-in-budget rows replayed only `rel - 1 s .. rel + engage + 2 s` of a section through a real `WaveManager`
 (`tests/helpers/level1_slice_replay.gd`; the replay, its lit-laser mode and these rows were retired in Phase 15 t1 / t20b, the helper keeps
 only `section()` / `placed()`). Since Phase 10 t11 that helper could also light the section's real lasers (opt-in
@@ -855,7 +853,7 @@ Conventions: [PROJECT.md](../PROJECT.md) → *Mines, minefields and the Mine Lay
     mines add `assault_mine_life` 9 s to the spill-over row. Never in an `ENEMIES_CLEARED` section.
 - **Tests.** `test_enemy_mines.gd` (every variant: trigger, warning rule, art, chain ripple, pulse / EMP application, real-physics rows, both harnesses),
   `test_minefield.gd`, `test_mine_layer.gd` (passes, trail placement, hub idle, persistence, art, level-1 slice replays), `test_emp_pulse.gd`,
-  `test_player_boost_disruption.gd`, `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)* (`EXPECTED_PH7`), `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*, `test_sector_hub_patrol.gd`.
+  `test_player_boost_disruption.gd`, `test_sector_hub_patrol.gd`.
 
 #### Enemy energy weapons (Phase 8)
 
@@ -980,7 +978,7 @@ on that very tick). The old `_build_section_*()` bodies are deleted. The five se
 2. `asteroid_belt` — 30 s timed asteroid gauntlet (no enemies).
 3. `station_assault` — the **Space Fortress boss** (Phase 11 t10; the legacy station was retired in t11), `ENEMIES_CLEARED` (see below).
 4. `planet_approach` — 110 s cinematic with light harassment; since Phase 10 t12 a Carrier crosses it at 65.0 s (world x 750, between
-   two laser-column volleys; `test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)*).
+   two laser-column volleys).
 5. `cloud_descent` — the **boss-phase / climax** section.
 
 **Level 1 as a layout (Phase 15 t20a; played since t20b).** `assault/scenes/levels/edelia/1/level_1_layout.tscn` (`AssaultLayout` `Level1Layout`,
@@ -1115,8 +1113,7 @@ medium, Bomber 0.6 large). On death `BaseEnemy._maybe_leave_wreck()` (beside the
 with no container or chance 0 nothing is drawn. The wreck inherits 25 % of the ship's velocity and is attached with the deferred `spawn_into()`
 (a real kill runs inside a bullet's `area_entered` flush). Alive cap: Assault 4, Open Space 8, enforced in `Wreck._ready()` as each runtime wreck enters
 its container (`Wreck._enforce_cap()`; oldest by a static sequence number is `retire()`d), so two deaths in one frame cannot slip past it. Wrecks never
-enter the enemy container, so `ENEMIES_CLEARED` is unaffected. Tests `tests/integration/test_wreck_spawning.gd`; the live-level guard is
-`test_level1_fighter_exit.gd::test_cloud_descent_clears_in_time_with_wrecks_left_behind`.
+enter the enemy container, so `ENEMIES_CLEARED` is unaffected. Tests `tests/integration/test_wreck_spawning.gd`.
 **Explosive wrecks (Phase 6 t12).** `ShipConfig.explosive_wreck_chance` (Bomber, Missile Corvette 0.5; others 0) is a second draw from the same seeded rng, only after a successful wreck roll and only when above 0; `WreckScenes.scene_for(size, true)` then returns `wreck_explosive.tscn` (a `Wreck` with `explosive`, HP 20). It goes off at HP 0 or 1.0 s after a ship's hurtbox overlaps its armed contact box: `Hazards.pulse_damage(110, 25)` by centre distance (both sides; a plated Ram deflects it), then a `ReactorField` (`reactor_field/`, r 90, 4 per 0.5 s for 2.0 s, no pull) through the deferred `spawn_into`. See [`HAZARD.md`](../../../assault/scenes/hazards/wreck/HAZARD.md) and [`reactor_field/HAZARD.md`](../../../assault/scenes/hazards/reactor_field/HAZARD.md); tests `test_wreck.gd`, `test_wreck_spawning.gd`.
 
 
