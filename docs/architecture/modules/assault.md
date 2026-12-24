@@ -331,7 +331,7 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   a hangar wrecked mid-cycle releases nothing more, and `seal_cue_bays()` (the action's `cancel()`) shuts a cue cycle at once. The drones are the carrier's escorts: they vanish when it leaves, and a gun lost on the route
   never launches by itself nor blocks a cue. `battery(side,
   bursts)` / `bow_cannon(bursts)` follow the gunship's rule; `pulse_ring(gap_deg)` takes its gap from the cue and ends with the route.
-  `cue_tail(launch)` = 0.8 + (count − 1) × spacing + the launch route's total. Carrier spawns use `WORLD_X_VIEW_Y`. No rail fallback existed.
+  `cue_tail(launch)` = 0.8 + (count − 1) × spacing + the launch route's total. Lint L15 fails a layout whose Carrier's route ends before that tail does (its drones would vanish with it). Carrier spawns use `WORLD_X_VIEW_Y`. No rail fallback existed.
   Gate `tests/integration/test_route_actions_carrier.gd`.
 - Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
   `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).
@@ -511,8 +511,9 @@ rule's box), classes are `root_classes(scene)` (root script `get_global_name()` 
 | L12 `section_time` | WARNING | a DURATION section's last trigger and every copy's route end fit its duration |
 | L13 `no_emp_in_assault` | ERROR | no EMP zone, sector jammer, EMP mine, EMP-laying minefield (`w_emp` > 0 or an EMP child mine) or `lay` cue with `variant` EMP |
 | L14 `difficulty_mask` | ERROR | every `LayoutSpawn`, `RouteCueMarker` (launch paths' too) and `LayoutEvent` has a `difficulty_mask` naming at least one of the four difficulties and no bit above them; the same at every difficulty |
+| L15 `launch_outlives_ship` | ERROR | for a cue whose action answers `RouteActions.children_die_with_ship()` true (only the Carrier's `launch`: its drones are removed with it), every copy: cue time + `cue_tail()` <= the copy's route total. The Laser Tender's drones outlive it and are not checked |
 
-**Per difficulty (Phase 16 t10b).** L1-L13 judge what the compiler emits at `difficulty`: a masked-off spawn, cue or event does not
+**Per difficulty (Phase 16 t10b).** L1-L13 and L15 judge what the compiler emits at `difficulty`: a masked-off spawn, cue or event does not
 exist there (L11 fails a `partner` / `target` param whose spawn is masked out at that level; L13 skips a masked-off wall). L10 reads the
 **same** `LayoutBudget` at every difficulty, so a Very Hard addition must fit under the level's ceilings. Waves are never dropped, so
 L8's and L12's last trigger is unchanged.

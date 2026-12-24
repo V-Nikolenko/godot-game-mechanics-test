@@ -9,6 +9,7 @@ const COUNTING_ENEMY := "res://tests/helpers/fixture_counting_enemy.tscn"
 const COUNTING_SCRIPT: GDScript = preload("res://tests/helpers/fixture_counting_enemy.gd")
 const CLEAN_FIXTURE := "res://tests/helpers/fixture_lint_clean_layout.tscn"
 const CARRIER := "res://assault/scenes/enemies/carrier/carrier.tscn"
+const TENDER := "res://assault/scenes/enemies/laser_tender/laser_tender.tscn"
 const FORTRESS := "res://assault/scenes/enemies/space_fortress/space_fortress.tscn"
 const TURRET_GROUP := "res://assault/scenes/structures/turret_group/presets/assault_pair.tscn"
 const LASER_FENCE := "res://assault/scenes/structures/laser_fence/laser_fence.tscn"
@@ -858,6 +859,77 @@ func test_a_masked_off_emp_wall_is_skipped() -> void:
 	assert_eq(_rules(LayoutLint.check(l, EnemyDifficulty.Level.HARD)), ["no_emp_in_assault"])
 	var normal := LayoutLint.check(l)
 	assert_eq(normal.size(), 0, "the event does not exist at Normal:\n%s" % _show(normal))
+
+
+# ── L15 launch_outlives_ship (Phase 18 t3) ──────────────────────────────────────────────────────────────────────────
+
+## A `RouteLaunchPath` child of `spawn`, a straight drop of `length` px at `speed` px/s from the launch point.
+func _launch_path(spawn: LayoutSpawn, pname: String, length: float, speed: float) -> void:
+	var path := RouteLaunchPath.new()
+	path.name = pname
+	var c := Curve2D.new()
+	c.add_point(Vector2.ZERO)
+	c.add_point(Vector2(0.0, length))
+	path.curve = c
+	path.speed = speed
+	spawn.add_child(path)
+
+
+## A carrier on an 8 s straight pass whose port launch at `at` s outlives the cue by 6.3 s (doors 0.8 + spacing 0.5 + a 5 s
+## launch route), so a cue at 1.7 s is the last one whose drones are done with when the carrier's route ends.
+func _carrier_launching(at: float) -> LayoutSpawn:
+	var sp := _one([Vector2(640.0, -200.0), Vector2(640.0, 1000.0)], CARRIER)
+	sp.speed = 150.0
+	_launch_path(sp, "Drones", 1500.0, 300.0)
+	_cue(sp, &"launch", at, -1, {"route": "Drones"})
+	return sp
+
+
+func test_l15_a_carrier_leaving_half_a_second_too_early_is_an_error() -> void:
+	var issues := _assert_error(_carrier_launching(2.2), "launch_outlives_ship")
+	assert_eq(LayoutLint.RULE_IDS.get(&"launch_outlives_ship", ""), "L15")
+	for i in issues:
+		if i.rule == &"launch_outlives_ship":
+			assert_string_contains(i.message, "0.50 s", "the message says how much too early")
+
+
+func test_l15_a_carrier_leaving_in_time_is_clean() -> void:
+	_assert_clean(_carrier_launching(1.69), "the drones' tail ends inside the carrier's route")
+
+
+func test_l15_checks_every_copy() -> void:
+	var sp := _carrier_launching(2.2)
+	sp.train_count = 2
+	sp.train_spacing = 1.0
+	var names: Array[String] = []
+	for i in _lint_of(sp):
+		if i.rule == &"launch_outlives_ship":
+			names.append(i.message.get_slice(" ", 0))
+	assert_eq(names.size(), 2, "one error per copy: %s" % [names])
+
+
+func test_l15_the_laser_tenders_drones_outlive_it_and_are_not_checked() -> void:
+	var sp := _one(DOWN, TENDER)
+	_launch_path(sp, "A", 3000.0, 300.0)
+	_launch_path(sp, "B", 3000.0, 300.0)
+	_cue(sp, &"launch_pair", 1.0, -1, {"route_a": "A", "route_b": "B"})
+	var issues := _lint_of(sp)
+	assert_does_not_have(_rules(issues), "launch_outlives_ship", _show(issues))
+	# The control: its tail does run past its route, so only the action's answer keeps the rule off.
+	var scene: PackedScene = load(TENDER)
+	var actions: RouteActions = RouteActions.script_for_scene(scene).new()
+	var entry := LayoutCompiler.compile(_layout_root(sp), [])[0].waves[0].entries[0]
+	assert_gt(actions.cue_tail(&"launch_pair", entry.route.cues[0].params, entry.launch_routes),
+			RouteTimeline.new(entry.route).total_time(), "a 10 s launch route on a 3.5 s tender")
+
+
+func test_l15_only_the_carriers_launch_says_its_children_die_with_the_ship() -> void:
+	var carrier: RouteActions = RouteActions.script_for_scene(load(CARRIER)).new()
+	var tender: RouteActions = RouteActions.script_for_scene(load(TENDER)).new()
+	assert_true(carrier.children_die_with_ship(&"launch"))
+	assert_false(carrier.children_die_with_ship(&"pulse_ring"), "the carrier's other actions launch nothing")
+	assert_false(tender.children_die_with_ship(&"launch_pair"))
+	assert_false(RouteActions.new().children_die_with_ship(&"launch"), "false by default")
 
 
 # ── The clean fixture and the sweep ──────────────────────────────────────────────────────────────────────────────────

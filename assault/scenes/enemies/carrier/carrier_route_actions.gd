@@ -16,7 +16,7 @@ extends RouteActions
 ##   still advances). **Refused** for an unknown hangar, `count` <= 0, `spacing` < 0, a missing route name, a wrecked hangar, a hangar
 ##   whose door cycle still runs (the described duration excludes the 2.0 s door hold: a second launch on the same hangar inside it is
 ##   refused, so space them by hand) or a hull out of view. A launch a lost gun queued never opens on a route and does not make the hangar busy.
-##   The drones are the carrier's escorts: they die with it and vanish when it leaves, so their route must end before the carrier's does. `spacing` 0.5 s is *(judgement)*, an untested starting value.
+##   The drones are the carrier's escorts: they die with it and vanish when it leaves, so their route must end before the carrier's does (lint L15, `children_die_with_ship()`). `spacing` 0.5 s is *(judgement)*, an untested starting value.
 ## - `battery(side = &"port", bursts = 2)`: the gun_port / gun_starboard BURST_CANNON; `bow_cannon(bursts = 1)`: the bow HEAVY_CANNON
 ##   (`HullMounts/Bow`). The Heavy Gunship's rule (t15): a cue ends once its mount finished `bursts` bursts (counted on its entering
 ##   COOLDOWN) or its window ran out (`bursts x (charge + (n - 1) x gap + WINDOW_SLACK) + (bursts - 1) x cooldown`, from the mount scene's
@@ -116,6 +116,11 @@ func cue_tail(action: StringName, params: Dictionary, launch_routes: Dictionary)
 	var spacing := float(params.get("spacing", LAUNCH_SPACING))
 	var door := cfg.door_open_seconds if cfg != null else 0.8
 	return door + float(maxi(count - 1, 0)) * maxf(spacing, 0.0) + _route_total(route)
+
+
+## The drones are the carrier's escorts (Phase 18): lint L15.
+func children_die_with_ship(action: StringName) -> bool:
+	return action == LAUNCH
 
 
 ## The variant `carrier.tscn` authors on the slot of [param part_id] (BURST_CANNON when unset).

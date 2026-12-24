@@ -89,7 +89,7 @@ Detail and APIs: [global.md](modules/global.md).
   instantiated enemy is a placeholder. Level layouts (`assault/layout/`, all `@tool`) read enemy scenes through `PackedScene.get_state()`
   and actions through `RouteActions.describe_scene()`; a resource the editor calls a method on is `@tool` (formations, route data). A
   level's waves are an `AssaultLayout` scene compiled by `LayoutCompiler`. [assault.md](modules/assault.md) → *Level layouts*.
-- **Every level is checked by rules, not pinned (Phase 15 t8).** `LayoutLint.check(layout, difficulty)` (L1-L14: route shape, no pop-in / pop-out
+- **Every level is checked by rules, not pinned (Phase 15 t8).** `LayoutLint.check(layout, difficulty)` (L1-L15: route shape, no pop-in / pop-out
   over the camera pan box, valid cues, fire inside the frame, OWN only for allowlisted bosses and structures, ENEMIES_CLEARED
   sections that clear in time, density under the owner-editable `LayoutBudget`, names, section time, no EMP in Assault; L9
   `laser_crossing` and L12 are WARNINGs; well-formed difficulty masks) returns `LintIssue`s; the gate fails on an ERROR at any of the
