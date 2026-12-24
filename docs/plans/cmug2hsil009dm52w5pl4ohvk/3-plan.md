@@ -52,6 +52,8 @@ difficulty tiers beyond the tags named here are Phase 20.
   (`cancel()`, then `tick(fade_seconds)`), as `CarrierBrain._kill_ring()` does. The same for a suspension and for death.
 - **A dead gun battery leaves its side safe** (`test_carrier.gd`). Any weapon that covers one side belongs to that side's gun part.
 - White light = the aim is frozen; yellow = charging or doors opening; red = armed; orange = venting or a critical core; cyan = shielded.
+- **A gun mount added in this phase never draws from the ship's shared generator** (`TurretMount.setup()` draws twice from what it is given, which would shift every later
+  draw). It gets its own `RandomNumberGenerator`, seeded `brain.rng_seed ^ <salt constant>`, or randomised when `rng_seed` is 0 (`Dreadnought._chunk_rng` is the model).
 - Configs stay flat. HP, damage, speeds, radii and live caps are never difficulty-tuned. A tagged period stays above the busy time + 1/60 s of
   the weapon it restarts, and its inequality is registered in `tests/helpers/difficulty_inequalities.gd`. Normal is identity.
 - `carrier.gd` and `carrier_hangars.gd` name neither `RouteFollower` nor `WaveManager` (a script cycle leaks at exit).
@@ -142,8 +144,10 @@ bays **before** building the launcher (`due` is read once): `door_open_seconds`,
 queries. `launcher() -> BossReinforcements` is new.
 
 **`emergency_deploy()` changes:** each live hangar whose doors are closed or in their hold gets one `surge(launch_count)`, so the drones come out
-after the 0.8 s door warning instead of on the same tick. A hangar already OPENING is left to finish. In Assault only a hangar that has not
-launched yet. A no-op while the brain is suspended.
+after the 0.8 s door warning instead of on the same tick. A hangar already OPENING is left to finish. **A hangar that already has a launch queued
+(`pending(bay_id) > 0`) is skipped**: when the third lost part is a gun, the loss launch of the hangar beside it is that hangar's emergency launch, so
+it launches once. The order is safe: the loss is queued inside the part's `destroyed`, the deployment comes on the brain's next tick. In Assault
+only a hangar that has not launched yet. A no-op while the brain is suspended.
 
 **What changes in play**
 
@@ -219,17 +223,12 @@ the model. The task adds the PNGs, their imports and a size / opacity row in `te
 **The shield.** `ShieldSector` gains a mode without a generator: `ShieldSector.new(null, parts, params, true)` (new last argument `standalone`,
 default false = today) and `collapse()`, which does what a generator's death does: every bubble detached, then freed, for good. Config:
 `shield_capacity` 90, `shield_regen_delay` 3.0, `shield_regen_seconds` 2.0, `shield_reboot_seconds` 5.0, `shield_pad` 8.0. It locks nothing: a bubble breaks and
-the part can be killed first. A closed hangar is armoured, so its bubble only matters while the doors are open. The player's beam and nova bypass
+the part can be killed first. `Carrier.part_shield() -> ShieldSector` returns it (tests). A closed hangar is armoured, so its bubble only matters while the doors are open. The player's beam and nova bypass
 bubbles, the shipped rule.
 
 `Carrier._build_hangars()` passes the driver to `CarrierHangars.new(host, hull, driver, config, rng, owner_group)`, where it was null, and binds it after every consumer is
-built. `emergency_deploy()` queues one launch per live hangar behind the 0.8 s door warning and does nothing while the brain is suspended.
-
-`Carrier._build_hangars()` passes the driver to `CarrierHangars.new(host, hull, driver, config, rng, owner_group)`, where it was null, and binds it after every consumer is
-built. `emergency_deploy()` queues one launch per live hangar behind the 0.8 s door warning and does nothing while the brain is suspended.
-
-`Carrier._build_hangars()` passes the driver to `CarrierHangars.new(host, hull, driver, config, rng, owner_group)`, where it was null, and binds it after every consumer is
-built. `emergency_deploy()` queues one launch per live hangar behind the 0.8 s door warning and does nothing while the brain is suspended.
+built. `emergency_deploy()` queues one launch per live hangar behind the 0.8 s door warning, skips a hangar that already has one queued (a lost gun queues one for the hangar
+beside it), and does nothing while the brain is suspended.
 
 **On a route:** the bubbles, the core, the plating, the battery factor and the "armed" flags all apply. No emergency launch and no movement change.
 Each phase still changes at least two aspects.
@@ -255,7 +254,9 @@ player when all hold:
 
 - Open Space: the player within `side_beam_arc_deg` 20° of that side's normal and `side_beam_range` 1000 px of the hull centre.
 - Assault crossing: the hull centre in view, and the gun will be no lower than `assault_side_beam_floor` 240 px above the view's bottom edge when the
-  beam goes out (`gun y + 90 × (telegraph + active)`), so the falling bar never pins the player.
+  beam goes out (`gun y + 90 × (telegraph + active)`), so the falling bar never pins the player. **This window is short:** the hull centre must be between view
+  y 0 and 107 when the beam starts, about 1.2 s at 90 px/s, so at most one beam per crossing. `side_beam_first_delay` runs from entering `underway`, also
+  above the view; it eats most of the window if the second part dies inside it. Accepted: no shipped Carrier uses the crossing (level 1's flies a route).
 - **Never both sides at once**, in any mode.
 
 **While lit** the mover's turn rate is capped at `side_beam_turn_cap` 0.25 rad/s. Fairness: 0.25 × 964 px (tip to hull centre) + 70 px/s of hull motion =
@@ -282,7 +283,9 @@ refused while its side's beam runs. The route clears the mounts' gates on `setup
 
 - **Stern gun.** `HullMounts/Stern`, a `TurretMountSlot` at (0, -132) after `Bow` and `Dorsal` (so pool names keep their numbers), variant `RAPID_PULSE`, rest
   bearing 270°, traverse 60°. It answers a player parked behind the ship. Held until `core_exposed` (`can_fire` false; the head may scan).
-  The 60° keeps a player beside a dead battery safe.
+  The 60° keeps a player beside a dead battery safe. `Carrier._build_weapons()` hands this one slot its own generator (`TurretMountBuilder.build()` takes one),
+  seeded `rng_seed ^ STERN_SEED_SALT`; Bow and Dorsal keep the brain's. With the shared one every hangar drone's seed moves and
+  `test_idle_escort.gd` fails ("no dock leg went near the wrecked port hangar").
 - **Route cues** in `carrier_route_actions.gd`: `missiles(bursts = 1)`, the dorsal bank with `kind_override` PURSUIT (no draw), and `stern_gun(bursts = 1)`.
   **Both are refused until the core is open** (`CarrierBrain.weapon_armed(id)`, set by the phase even while the brain is suspended): the author
   places the cue, the player's damage decides whether it happens. Their `describe()` rows carry the window from the mount exports, and for
@@ -359,6 +362,9 @@ counted; a dead engine stops at once; puffs never hurt or steer their own ship (
   outward from outside. Shorter than 240 px: no ram, retry later. This keeps the promise that the hub's planets and pickups are clear of it. The
   same rule holds for a summoned Carrier.
 - Weapons: no mount may start charging in wind-up and charge, the bank not in line-up either; no beam starts from line-up on.
+- **No line-up starts while a side beam warns or is lit.** The ram's clock waits at 0 until the beam is in its fade or off, at most 3.7 s. Otherwise line-up's 1.05 rad/s would sweep the
+  beam's tip at about 1010 px/s against the 360 px/s limit, or the beam's 0.25 rad/s cap would hold the line-up until its 5 s limit. An overload that begins
+  under a lit beam lets that beam finish. While a ram is due no new beam starts, so a ram waits for one beam at most.
 - White hull light from the frozen line to the charge's end. An EMP, a suspension, death or losing the last engine cancels the cycle; losing
   one engine only slows the turn. With no engine it stays put and shoots.
 
@@ -374,15 +380,28 @@ is ARENA + VISUALS there, so declare MOVEMENT too but let the Assault and route 
 
 ### 2.11 The Heavy Gunship no longer hits itself
 
-`EnemyRocket` already knows its launcher. New duck-typed question, read once in `launch()`: `rockets_pass_through() -> bool`. When the launcher answers true,
-`_on_hit_box_area_entered()` ignores an area whose parent is the launcher or a node under it, for the rocket's whole life. A launcher without
-the method keeps today's behaviour, so no other ship changes.
+**Two handlers see a rocket meet a hull, and both must know the exemption.** The rocket's own `_on_hit_box_area_entered()` only decides whether it detonates. The
+damage is dealt by the target: `HurtBox._on_area_entered()` (`global/components/hurtbox_component.gd`) emits `received_damage` for any `HitBox` that enters it.
+Changing the rocket alone makes it fly through **and still hurt**: the Gunship's hull went 700 → 684, and one Carrier rocket took 16 from both guns.
 
+- **`HitBox`** (`global/components/hitbox_component.gd`) gains `var exempt_host: Node = null` (not exported) and
+  `spares(node: Node) -> bool`: true when `exempt_host` is valid and `node` is it or lies under it. Null, the default, spares nobody, so nothing else in the game changes.
+- **`HurtBox._on_area_entered()`** returns right after the cast when `hb.spares(get_parent())`: before the type filter, the absorber and any signal. So no damage, no hit
+  flash, no armour ping, and the cannon's local shield loses nothing.
+- **`EnemyRocket.launch()`** sets `_hit_box.exempt_host` to the launcher when it answers the new duck-typed `rockets_pass_through() -> bool` with true, else to null.
+  **`reset()`** clears it: rockets are pooled, and the next launcher may not opt in. `_on_hit_box_area_entered()` returns when `_hit_box.spares(area.get_parent())`, before
+  the armour query. It holds for the rocket's whole life; a launcher that is gone spares nobody.
 - `HeavyGunship.rockets_pass_through()` and `Carrier.rockets_pass_through()` return true (the Carrier's hull deflects its rockets already, its
-  parts do not).
+  parts do not). A launcher without the method keeps today's behaviour. Neither ship launches Cluster rockets, whose children have no launcher.
 - The rocket still hits every other enemy, and its blast still hurts the player.
 - `HeavyGunship.rocket_difficulty_cap()` **stays**: raising rocket guidance on Hard is a balance change for Phase 20.
-- The two "never hits itself" rows of `test_heavy_gunship.gd` assert no damage and no detonation on its own hull, instead of "never overlapped".
+
+Tried in a scratch copy of the project on real physics: a Gunship rocket flown through its hull and two of its parts, and a Carrier rocket through both guns, cost nothing and did
+not detonate; the same rocket launched by nobody cost 16. `test_hitbox_hurtbox.gd`, `test_enemy_rockets.gd`, `test_heavy_gunship.gd`, `test_missile_corvette.gd` and `test_carrier.gd` stayed green.
+
+**The two 60 s chase rows of `test_heavy_gunship.gd` cannot see damage today**: they are hand-ticked, so no `area_entered` ever fires, and only their overlap count can fail. Overlapping is now
+allowed, so that assertion goes, and in its place the row **delivers the contact itself**: on the first tick of each overlap of an armed rocket with the hull or a live part it calls that
+`HurtBox._on_area_entered(rocket hit box)` and the rocket's `_on_hit_box_area_entered(that hurt box)`. Then "hull and parts took nothing" and "no detonation" can fail.
 
 ### 2.12 The Heavy Gunship's phases on the driver
 
@@ -397,14 +416,16 @@ A `PhaseDriver` in `heavy_gunship.tscn`, thresholds from `overheat_ratio` 0.6 an
 
 | Phase | Changes |
 |---|---|
-| `overheat` | ATTACKS (each burst builds heat, the fourth vents; the wall broadside once that task lands), VISUALS (`HeatOverlay`) |
+| `overheat` | ATTACKS (each burst builds heat, the fourth vents; the wall broadside joins in the next task), VISUALS (`HeatOverlay`) |
 | `emergency` | MOVEMENT (boosts every 5 s, holds 800 px), ATTACKS (rear missiles, no heat), VISUALS (`CriticalOverlay`) |
 
 `HeatOverlay` / `CriticalOverlay` are `Sprite2D`s over the hull with `heat_overlay.png` / `critical_overlay.png`; the first stays on in `emergency`. An open vent keeps
 its own bright orange light, so "hot" and "vulnerable now" look different.
 
-**Snapshot:** `movement` [held range, boosts]; `attacks` [weapon, walls per burst, heat counts, rear pod armed]; `vulnerable`, `arena`, `reinforcements` constant;
-`visuals` [heat shown, critical shown]. On a route `movement` and the heat entry are constant.
+**Snapshot:** `movement` [held range, boosts]; `attacks` [heat counts, rear pod armed]; `vulnerable`, `arena`, `reinforcements` constant;
+`visuals` [heat shown, critical shown]. The broadside-wall task (2.13) appends `weapon` and `walls per burst` to `attacks`; do not report them before the wall exists.
+On a route `movement` and both `attacks` entries above are constant, so **until the wall lands a route phase changes VISUALS only**. "At least two aspects on a route" is the
+wall task's row, not this one's.
 
 ### 2.13 The Heavy Gunship's broadside wall
 
@@ -413,14 +434,23 @@ From `overheat` a side battery stops firing its aimed four-round burst and fires
 - **New mount variant** `TurretMount.Variant.BROADSIDE_WALL` (appended), `mounts/broadside_wall_mount.gd` (`class_name BroadsideWallMount extends BurstCannonMount`), scene
   `broadside_wall_mount.tscn`, registered in `TurretMountScenes`. It overrides `_shoot()` only: `wall_count` 5 rounds, `wall_spacing` 28 px apart on the line across
   the aim, all flying the same way. `pool_specs()` multiplies by `wall_count`. Numbers: `charge_seconds` 0.6, `burst_count` 2, `burst_gap` 0.35, `round_speed` 300 (the
-  Pulse round), `cooldown_seconds` 2.6, `fire_range` 700, `turn_rate` 2.0, `fire_cone_deg` 8. No `Head` sprite: the existing battery head is the visible gun.
+  Pulse round), `cooldown_seconds` 2.6, `fire_range` 700, `turn_rate` 2.0, `fire_cone_deg` 8. No `Head` sprite: the battery part's own art is the visible gun, and a second head would be drawn over the first.
+  `test_ph8_sprites.gd` demands one head per variant, so give it a named `HEADLESS` list (variant → reason) that the count and the head rows read; it holds this variant only.
 - **Slots:** `MountSlots/Slot1` on both battery parts, rest 0° / 180°, traverse 60° (side-on, as the hull flies). They belong to the part, so a dead battery
   stops both weapons.
+- **Its own random generator.** `ModularHull.build_mounts()` hands one generator to every slot, so `TurretMountSlot` gains `var rng: RandomNumberGenerator = null` (not
+  exported) and `TurretMountBuilder.build()` uses `slot.rng` when it is set, else its argument (null everywhere else: bit-identical). `HeavyGunship._ready()` sets it on both `Slot1`s before
+  `build_mounts()`, seeded `rng_seed ^ <a salt per side>`. With the shared generator the 60 s chase changed; with its own it does not.
 - **Which fires:** `controlled` = `Slot0`; from `overheat` on = `Slot1` only. The scene authors `burst_count` 2 so the pool is big enough; the root sets it to 1 after
   building and back to 2 in `emergency`: one wall, then two.
-- Every place that walks a battery's mounts must ask which slot is armed: `HeavyGunshipBrain._tick_weapons()` and `heavy_gunship_route_actions.gd`. On a route a `battery`
-  cue fires the armed one, with its window taken from that mount at the cue's start. No new cue. The described duration stays `Slot0`'s if it is the
-  longer; otherwise take the longer of the two.
+- **The switch follows the VENT rule:** the slot that is not armed gets `can_fire` only while its phase is FIRE. So a `Slot0` burst already firing when `overheat` starts finishes its rounds, a charge
+  still warning is cancelled, and none starts.
+- Every place that walks a battery's mounts must ask which slot is armed: `HeavyGunshipBrain._tick_weapons()` and `attack_window()` (the armed mounts only), and
+  `heavy_gunship_route_actions.gd`. Both slots count heat.
+- **On a route** a `battery` cue fires the slot that is armed when it starts, with its window from that mount, and **keeps that slot to its end** even if the phase changes under it; the
+  next cue uses the wall. No new cue. The cue remembers its mount in `_active`; read it into a local before the loop over the part's mounts, because a cue can finish (and be erased) inside a
+  mount's `tick()`. The described duration becomes the wall's, the longer one: 2 × (0.6 + 0.35 + 0.1) + 2.6 = 4.70 s instead of 3.92 s. Level 1 stays lint-clean with it.
+- Snapshot: `attacks` gains [weapon, walls per burst], so on a route each phase now changes ATTACKS and VISUALS.
 - **Fair:** the wall is 112 px + rounds wide with 28 px gaps, so you go round it, not through. Leaving it takes about 0.25 + (56 + 6 + 20.1) / 360 = 0.48 s; it warns
   for 0.6 s and flies 1.4 s at the closest held range (420 px). Two walls 0.35 s apart are left by the same step.
 - Damage per round stays the Pulse round's. The player's invulnerability window makes one wall one hit.
@@ -439,10 +469,13 @@ runs in all three contexts. Nothing else gets it in this phase.
 `assault/scenes/levels/edelia/1/level_1_layout.tscn`, spawn `PlanetApproach/W20_65_0s/Carrier`: enters at 90 px/s, holds 13 s with its centre at view (750, 120), leaves at 130 px/s.
 Cues today, seconds into the hold: battery port 0.5, launch port 1.5, battery starboard 4.7, launch starboard 6.5, bow 9.0, ring 10.5.
 
-- Add `side_beam` cues, one per side if a clean window exists. The beams lie at view y 160, from x 838 to the right edge and from x 662 to the left edge: they close the
-  space **beside** the hull. The player flies at y 330 or lower, so they are a warning not to climb past it. A port beam fits after 8.7 s.
-- **No other level ship may be cut by a beam.** Example to avoid: the 68.0 s wave's swarm drones cross y 160 at x 200 and 420 about 2.6 s into the hold. Compute the
-  windows from the compiled routes at all four difficulties; if one side has none, leave that side out and say so.
+- Add `side_beam` cues, one per side if a clean window exists, **and move the starboard `battery` cue if that is what it takes**; no other existing cue moves. The beams lie at view y 160, from x 838 to the right edge and from x 662 to the left edge: they close the
+  space **beside** the hull. The player flies at y 330 or lower, so they are a warning not to climb past it.
+- Clean start times measured at all four difficulties (seconds into the hold; a cue runs 3.85 s and must end by 13): **port from 7.0; starboard 1.73-2.16 or from 8.5**. Two beams never
+  overlap, so both after 8.5 does not fit, and an early starboard beam runs to about 5.8, into the starboard battery cue at 4.7 (refused while its side's beam runs). Start from: starboard beam
+  1.9, starboard battery moved to 5.9 (it takes 3.92 s), port beam 8.7. If that fails lint, keep the port beam only.
+- **No other level ship may be cut by a beam.** Example to avoid: the 68.0 s wave's swarm drones cross y 160 at x 200 and 420 about 2.6 s into the hold. Recompute the
+  windows from the compiled routes at all four difficulties with the final beam scene; if one side has none, leave that side out and say so.
 - Add one `missiles` cue late in the hold. It does nothing until the player has opened the core.
 - The four Gunship spawns need no edit: their `battery` cues follow the phase.
 - Lint stays at zero errors at all four difficulties, the budget file unchanged; the Carrier is still gone before the 98.0 s laser columns.
@@ -493,7 +526,8 @@ Cues today, seconds into the hold: battery port 0.5, launch port 1.5, battery st
 - A destroyed hangar never launches again, in both harnesses, through `launcher()`: closed, mid-opening, queued, and as the last live hangar.
 - Drones are children of the escort container, in the owner group, announced once on `boss_escort_spawned` and never on `enemy_spawned_orphan`.
 - A lost gun makes that side's hangar launch once; with that hangar wrecked, nothing.
-- PANIC: each live hangar's drones come out `door_open_seconds` after entry, once.
+- PANIC: each live hangar's drones come out `door_open_seconds` after entry, once. **With a gun as the third lost part, in Open Space:** the hangar beside it makes one launch (the loss launch), the other
+  one its emergency launch; neither opens a second time before its next period.
 - Score (Assault, a real `ScoreTracker`): a drone shot down pays `score_value` × combo; the Carrier's death with three drones alive adds the Carrier's score and nothing for
   them; a drone that leaves costs nothing.
 - Adoption (Open Space, real director): the drone joins the encounter, `idle_host` is the Carrier, `idle_tier` false, and it docks. Control: a fortress escort gets no `idle_host`.
@@ -516,6 +550,9 @@ New `tests/integration/test_carrier_phases.gd`, plus `test_carrier.gd` where a r
 - Speed: 35 px/s inside the band in `screen`, 70 beyond it and from `underway`; the crossing's 90 px/s unchanged in every phase.
 - The bank is silent until `core_exposed`; the battery cooldown is 2.2 → 1.87 → 1.54 s.
 - `test_shield_sector.gd`: standalone bubbles, `collapse()`, a repeated `collapse()`, and the generator mode unedited.
+- **Existing rows that change on purpose:** the missile-bank row of `test_carrier.gd` (the bank is held until the core opens); in `test_carrier_hangars.gd`,
+  `test_a_hangar_takes_a_bullet_only_while_its_doors_are_open` (the bubble takes the shots: `part_shield().collapse()` first, plus one shot that the bubble takes) and
+  `test_a_destroyed_hangar_never_launches_again_in_open_space` (it uses the bank's rockets as proof that the ship is fighting: use the bow cannon or a battery).
 
 ### 4.5 Side beam rows
 
@@ -525,7 +562,8 @@ New `tests/integration/test_carrier_side_beam.gd`, both harnesses:
 - Killing its gun ends it while due, warning, lit and fading; an EMP, a suspension and death leave no lit or drawn beam.
 - Only from `underway`; only one side at a time; never with its own battery committed; the battery does not starve it over 60 s.
 - Turn rate at most 0.25 rad/s while lit. Fairness: `turn cap × (88 + 900 - 24) + 70 <= 360`; a synthetic cap of 0.35 fails.
-- Assault: no start below the floor line; the gun is above it on the last lit tick.
+- Assault crossing: wreck two outer parts **at spawn, above the view**, so the first delay is over before the 1.2 s window opens (hull centre at view y 0-107); one beam starts, and the gun is above
+  the floor line on the last lit tick. Wrecked with the hull centre below y 107: no beam at all.
 - Gate: never more than `max_concurrent_attacks` committed over 60 s in each phase.
 - Route: the cue fires in `screen`, each refusal, same result twice; the inequality at all four difficulties.
 
@@ -534,6 +572,7 @@ New `tests/integration/test_carrier_side_beam.gd`, both harnesses:
 - Both weapons silent before `core_exposed` and firing after it, both harnesses; the stern gun fires only inside ±30° of the stern; `test_a_dead_port_battery_leaves_the_port_side_safe` green
   unedited, in `core_exposed` too.
 - Route: both cues refused before the core opens, accepted after; the bank's rockets are PURSUIT without a draw.
+- `test_idle_escort.gd` and `test_emergent_strike_group.gd` green unedited: the stern mount drew nothing from the brain's generator.
 - New `tests/integration/test_carrier_density.gd`: mean and 2 s peak per phase within 13.3 and 30.
 
 ### 4.7 Ram and exhaust extraction rows
@@ -554,27 +593,49 @@ New `tests/integration/test_carrier_side_beam.gd`, both harnesses:
 - Lane inequality for both players at all four difficulties, with a failing synthetic.
 - Assault crossing and route: no ram, speed unchanged, exhaust and overlay present.
 - No own rocket or beam starts in wind-up or charge.
+- A side beam lit when the ram falls due: no line-up until it has stopped burning, the turn stays at or below 0.25 rad/s meanwhile, and the line-up starts after it.
+- **Existing row that changes:** the brain's `Phase.keys()` list in `test_carrier.gd` gains the four `RAM_*` names at its end.
 
 ### 4.9 Self-hit rows
 
-- `test_enemy_rockets.gd`: an armed rocket through its launcher's hull and through one of its parts does not detonate when the launcher answers true; it does when the method is missing; it
-  still detonates on another enemy, also after the launcher is freed.
-- The two 60 s chases in `test_heavy_gunship.gd`. One-off, reported: 24 seeds at Normal and Hard with zero self-hits (Phase 16 measured 10 and 3).
+- `tests/unit/test_hitbox_hurtbox.gd`: a hit box whose `exempt_host` is the hurt box's parent, or an ancestor of it, reports nothing and asks no absorber; a sibling host, a null host and a freed host
+  report as before.
+- **`test_enemy_rockets.gd`, real physics** (the file's 8× clock), an armed rocket flown through:
+  - a Heavy Gunship that launched it, once through the hull alone and once through a battery: hull, part and cannon-shield values unchanged, no `received_damage`, no detonation, the rocket flies out the other side;
+  - a Carrier that launched it, through a gun part: the same;
+  - the same ships, hit by a rocket whose launcher has **no** `rockets_pass_through()`: they lose `impact_damage` and it detonates (the control that proves the row can fail);
+  - another enemy, also after the launcher is freed: damaged once;
+  - **a pooled rocket used again**: launched by the Gunship, recycled, then launched at that same Gunship by a launcher that does not opt in: it hurts it.
+- The two 60 s chases in `test_heavy_gunship.gd`, with the contacts delivered by the row as section 2.11 describes. The overlap count is printed, not asserted.
+- One-off, reported and not committed: 24 seeds of the emergency chase at Normal and at Hard. **A self-hit is any HP lost by the hull or a part, or a rocket detonating on them** (the scripted player never
+  fires); zero wanted. Also report the number of overlaps: it must be above zero over the 48 runs, or the run proved nothing (Phase 16 measured 10 and 3 seeds with overlaps).
 
 ### 4.10 Gunship ladder rows
 
 New `tests/integration/test_heavy_gunship_phases.gd`, plus the edge rows in `test_heavy_gunship.gd`:
 
 - Edges 421 / 420 and 211 / 210; one hit across both edges emits `hull_phase_changed` once; a repair changes nothing.
-- Snapshot per rung in both harnesses (declared aspects) and on a route (at least two).
-- The overlays appear on the hit that enters the phase, on a route too; vents still open only in VENT and never on a route.
+- Snapshot per rung in both harnesses, brain running: every declared aspect changes.
+- **On a route: the overlays change on the hit that enters the phase, and the vents never open.** (Two changed aspects on a route is asked in 4.11, once the wall exists.)
+- Off a route the vents still open only in VENT.
 
 ### 4.11 Broadside wall rows
 
 - `test_turret_mount_variants.gd`: five rounds in one tick, parallel, 28 px apart, centred on the aim; two walls 0.35 s apart; the pool never refuses over 60 s.
 - Both harnesses: `controlled` fires only `Slot0`, `overheat` one wall, `emergency` two; a dead battery fires neither; heat still counts one per burst.
 - Fairness from the scene exports: leaving time <= charge + flight at 420 px; synthetic spacing 80 fails.
-- Route: a `battery` cue at full health fires the burst, below 60 % the wall; exactly its burst count; identical twice.
+- Route: a `battery` cue at full health fires the burst, at or below 60 % the wall; exactly its burst count; identical twice. A hull shot into `overheat` in the middle of a cue: that cue ends with
+  `Slot0`, the next one fires the wall.
+- **Snapshot on a route: `overheat` and `emergency` each change at least two aspects** (ATTACKS and VISUALS). Add the rows to `test_heavy_gunship_phases.gd`.
+- A `Slot0` burst firing when `overheat` starts fires all four rounds; one still charging fires none.
+- The brain's generator: its state after `_ready()` is the same with and without `Slot1`.
+- **Existing rows that change on purpose** (found by building a prototype):
+  - `test_heavy_gunship.gd`: `test_the_hull_is_six_parts_four_mounts_and_a_700_hp_phase_bar` (two mounts per battery, six in all);
+    `test_the_port_battery_fires_at_a_player_off_its_beam_and_the_rear_missiles_stay_closed` (its counter keeps only a part's last mount);
+    `test_a_gun_parts_light_is_yellow_exactly_while_its_mount_charges` and the `_snapshot()` / `test_venting_starts_no_burst_and_fires_again_after` indices (one phase per part's **armed or firing** mount);
+    `test_emergency_closes_an_open_vent_for_good` (its player stands at 67.5°, outside the wall's ±30°: put them on the beam).
+  - `test_route_actions_heavy.gd`: the battery duration pin (3.92 → 4.70) and `test_no_heat_and_no_vent_on_a_route` (an OVERHEAT hull now fires walls: 4 × 5 rounds, read from `Slot1`).
+  - `test_ph8_sprites.gd`: `test_no_two_heads_share_a_texture` reads the `HEADLESS` list. Add the variant to `GUNS` in `test_difficulty_weapons.gd`.
 
 ### 4.12 Spark rows
 
@@ -582,7 +643,7 @@ New `tests/integration/test_heavy_gunship_phases.gd`, plus the edge rows in `tes
 
 ### 4.13 Level 1 rows
 
-`test_level1_patterns.gd`: the beam cues fire during the hold; at all four difficulties no compiled route of another ship meets a lit beam (with its hull half-width); every drone is gone
+`test_level1_patterns.gd`: the beam cues fire during the hold, none refused, and both batteries still fire their full cue; at all four difficulties no compiled route of another ship meets a lit beam (with its hull half-width); every drone is gone
 before the Carrier; the Carrier has left before 98.0 s. `test_layout_lint.gd` and `test_difficulty_layouts.gd` unedited and green.
 
 ### 4.14 Closing rows
@@ -599,8 +660,9 @@ before the Carrier; the Carrier has left before 98.0 s. `test_layout_lint.gd` an
    out why before touching it.
 4. **Too much fire at once.** The attack gate comes with the beam, the density row with the last weapon.
 5. **The last phase is short** (about 5 s of focused fire). The first ram starts after 0.5 s; `overload_ratio` is the number to raise.
-6. **Gate time** is shared with Phases 19 and 20. Ceiling 219 s.
-7. **Nothing is play-tested.** Beam, shield, ram and wall numbers go on the owner's play-check list in the dossier.
+6. **The self-hit fix touches a component every entity uses** (`HurtBox`). One early return behind a field that is null by default; the unit tests pin the null case.
+7. **Gate time** is shared with Phases 19 and 20. Ceiling 219 s.
+8. **Nothing is play-tested.** Beam, shield, ram and wall numbers go on the owner's play-check list in the dossier.
 
 ## 6. Out of scope
 
@@ -635,3 +697,21 @@ before the Carrier; the Carrier has left before 98.0 s. `test_layout_lint.gd` an
 | §21-23 art for the new states only; hangar doors, sparks, wreckage | t4, t10, t12, t14; doors and wreckage are built and kept |
 | §26 destroying a part changes the fight | t2, t5, t6 |
 | §40 stops launching from a destroyed hangar; beam activation; each phase changes two axes; both harnesses, same specification | t1, t2, t6, t16 |
+
+## 8. Answers to the plan review
+
+Round 1 asked for changes. Nothing about the ships' design or the owner's choices moved.
+
+| # | Point | Answer | Where |
+|---|---|---|---|
+| 1 | The self-hit fix left the damage in place | The exemption sits on `HitBox` and is read by the target's `HurtBox` and by the rocket; real-physics rows with a control; built and tried in a scratch copy; t11 is medium | 2.11, 4.9 |
+| 2 | t12 was asked for two changes on a route | t12 proves the overlays and shut vents; "at least two" moved to t13 | 2.12, 2.13, 4.10, 4.11 |
+| 3 | New mounts shift the shared random stream | Own generator for the stern gun and both wall slots; a rule for every task | For every task, 2.7, 2.13 |
+| 4 | Wall gun without a head, tests not named, running burst | Named `HEADLESS` list; the seven rows a prototype broke are listed; a firing burst finishes | 2.13, 4.11 |
+| 5 | Carrier tests that change | Named | 4.4, 4.8 |
+| 6 | Paragraph printed three times | One copy | 2.5 |
+| 7 | t7 and t10 lacked the ladder's section | 2.5 added to both, 4.4 to t10 | `tasks.json` |
+| 8 | A lit beam while a ram lines up | The ram waits for the beam | 2.10, 4.8 |
+| 9 | A hangar launching twice | `emergency_deploy()` skips a hangar with a launch queued | 2.2, 2.5, 4.2 |
+| 10 | The short beam window in the crossing | Stated; the row wrecks two parts above the view | 2.6, 4.5 |
+| 11 | Two beams in level 1 need a battery cue moved | Allowed, with measured windows and starting times | 2.15, 4.13 |

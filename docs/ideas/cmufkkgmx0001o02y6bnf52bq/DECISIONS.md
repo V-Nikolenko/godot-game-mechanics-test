@@ -5981,7 +5981,7 @@ table row; Phase 20 audits them.
 
 ## Phase 18 - Enemy rework, phase 18: Carrier and Heavy Gunship on the shared boss machinery (module-tied launches, geometry weapons, phase rules) (2026-12-24)
 
-Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Proposed; the owner has not approved it yet. Every number is a first guess.
+Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Proposed, revised once after the AI review; the owner has not approved it yet. Every number is a first guess.
 
 **Reverses earlier decisions, on purpose.**
 - **Carrier hangar children are boss escorts now** (Phase 10 t8 made them siblings that outlive the hull; Phase 11 left them "as they are until Ph18"). They live in `<carrier>Escorts`, are announced only on
@@ -5989,7 +5989,8 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - **The emergency launch is telegraphed** (0.8 s of doors), no longer on the same tick.
 - **The missile bank is held until the core opens** (it fired from the start).
 - **A Heavy Gunship band is entered at or below its threshold** (420 / 700 is OVERHEAT, 210 is EMERGENCY; it was strictly below).
-- **Its own rockets pass through it** (`rockets_pass_through()`, duck-typed, also the Carrier; every other launcher unchanged). `rocket_difficulty_cap()` stays: raising it is Phase 20's.
+- **Its own rockets pass through it** (`rockets_pass_through()`, duck-typed, also the Carrier; every other launcher unchanged). The exemption is `HitBox.exempt_host` / `spares(node)` (null by default), read by the target's `HurtBox` as well as by the
+  rocket: a target's `HurtBox` deals the damage, so a rule in the projectile's handler alone only stops the detonation. `rocket_difficulty_cap()` stays: raising it is Phase 20's.
 
 **Architecture and names later phases build on.**
 - `CarrierHangars` is a front over `BossReinforcements` and holds no launch logic. New opt-in bay fields: `live_cap`, `wait_for_room`, `finish_cycle`, `outward_from_part`, `loss_count` (a lost part among `watch_ids` queues a launch
@@ -6003,6 +6004,9 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - `global/boss/ram_cycle.gd` (`RamCycle`), `ram_lane.gd` (moved there) and `wake_trail.gd` (`WakeTrail`) are extracted from the Dreadnought with no behaviour change. The Carrier's charge ends on its leash circle, so the hub clearance promise holds.
 - `TurretMount.Variant.BROADSIDE_WALL` (appended): parallel rounds along the flank. `global/components/wreck_sparks.gd` on weapon wrecks of the two ships.
 - Difficulty tags: `side_beam_period`, `ram_cooldown`, `ram_wind_up_seconds`, `max_concurrent_attacks`, as on the two bosses. Nothing else new is tagged.
+
+- **A gun mount added to an existing ship gets its own seeded generator** (`TurretMountSlot.rng`, null = the host's; or the builder's `rng` argument): `TurretMount.setup()` draws twice, and sharing the brain's stream moves every later draw.
+- A hangar with a launch already queued is skipped by `emergency_deploy()`. No ram lines up while a side beam warns or is lit. A route `battery` cue keeps the weapon it started with when the phase changes under it.
 
 **Deferred or declined.**
 - Phase 19: enemy beams and rings hurting enemy parts, hull line of sight, capital wrecks, damaged looks for plain hulls.
