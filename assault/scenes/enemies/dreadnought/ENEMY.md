@@ -227,7 +227,7 @@ target; only Easy's 1 before `critical` / `crippled` changes what the player mee
 ## Engine wake (t9, plan §2.9)
 
 Each live engine's `WakePoint` lays one `EngineWake` puff (`assault/scenes/hazards/engine_wake/`, [HAZARD.md](../../hazards/engine_wake/HAZARD.md)) every
-`wake_spacing` 48 px it travels, from `DreadnoughtBrain._tick_wake()`, in the engaged phases HUNT / LINE_UP / WIND_UP / CHARGE / RECOVER only (never IDLE, NOTICING,
+`wake_spacing` 48 px it travels, in the engaged phases HUNT / LINE_UP / WIND_UP / CHARGE / RECOVER only (never IDLE, NOTICING,
 RETURNING, ENTER or HOLD; leaving them drops the spacing, so the next hunt starts afresh). A destroyed engine stops its own wake at once; `crippled` turns it
 off; `listing` overburns the survivor (`listing_wake_radius_factor` / `listing_wake_life_factor` 1.3: radius, damage radius and life). A puff takes the
 Dreadnought's owner group (`set_owner_group`: it burns the player and other enemies, never its own ships) and goes deferred into `Hazards.container()`; with
@@ -235,6 +235,10 @@ no container, or `wake_max_live` 40 of its own puffs alive, the slot is skipped 
 puffs live in world space (Assault: they stay put while the camera pans) and spawn behind the stern, outside the hull rectangle. `arena_snapshot()` =
 `[wake_enabled, wake_radius_factor, wake_life_factor]`, written in `on_boss_phase()` only (`listing` and `crippled` declare ARENA). The engine `Plume` sprite
 is t13's (see *Art*). Risk lever if the hazard count costs gate time: `wake_spacing` 48 → 64.
+
+- **Where it lives (Phase 18 t9):** the spacing, the puffs, the cap and the counters are the shared `WakeTrail` (`global/boss/wake_trail.gd`,
+  [global.md](../../../../docs/architecture/modules/global.md) → *Capital-ship exhaust trail*; unit gate `tests/unit/test_wake_trail.gd`).
+  `DreadnoughtBrain._tick_wake()` keeps the phases it burns in and the `listing` factors.
 
 ## The critical ram (t10, plan §2.10)
 

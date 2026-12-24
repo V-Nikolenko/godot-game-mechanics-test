@@ -6030,6 +6030,9 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - The frozen flag and the last line stay readable after a cycle, so a light that means "line frozen or charging" must also ask `step()`.
 - The boundary is measured from where the line froze, so the Carrier's leash promise holds through the wind-up's crawl (with a charge longer than that crawl, which `min_length` 240 guarantees).
 
+**As built, t9 (the exhaust trail, shared).**
+- `WakeTrail` in `global/boss/` with the signature the plan gives; no departure. `spacing` and `max_live` are read once, in `new()`: write a ship's config before its brain is bound.
+
 **As built, t5 (the Carrier's phase ladder).**
 - As planned: `PhaseDriver` in `carrier.tscn`, `Carrier.phase_driver()` / `part_shield()` / `phase_snapshot()`, `CarrierBrain.on_boss_phase(id)` with the rung names `SCREEN_RUNG` / `UNDERWAY` / `CORE_EXPOSED`, `ShieldSector.new(null, parts, params, true)` and `collapse()`.
 - `core_exposed` also declares MOVEMENT (the plan's table left it out): its snapshot holds the brain mode, and the ship does start to run away there. In the hub declared and changed aspects are equal, and the test asks for that.

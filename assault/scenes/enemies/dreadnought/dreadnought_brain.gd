@@ -27,6 +27,7 @@
 ## binds each to the per-part gate (`attack_gate_for`, five rules) and to the ripple and own-ordnance records. `_tick_weapons()` runs after the movement:
 ## engaged only, never under EMP, sight on physics frames (the rack and the tube fire past cover), in Assault only from a mount whose OWN pivot is in view,
 ## and broadsides held under jets or a commanded turn above `broadside_fire_turn_cap`. `crippled` / `critical` cut every live cooldown once each.
+## THE WAKE (t9; Phase 18 t9) is `WakeTrail` (`global/boss/wake_trail.gd`): it lays the puffs. This brain owns when it burns and its factors (`_tick_wake()`).
 ## THE RAM (t10; Phase 18 t8) is `RamCycle` (`global/boss/ram_cycle.gd`): it owns the aim, the freeze, the lane, the boost and the contact damage. This brain owns
 ## when it starts and its cooldowns, the turning, the speed in each step, the Assault dive cone and edge limit, the engine lights, and `phase` (`_on_ram_step()`).
 ##
@@ -41,7 +42,6 @@ enum Phase { IDLE, NOTICING, RETURNING, ENTER, HUNT, LINE_UP, WIND_UP, CHARGE, R
 ## that way; STRAIGHT: hold the world heading captured on the request's first tick. HOLD reads it as the thruster target the same way.
 enum TurnRequest { NONE, PORT, STARBOARD, STRAIGHT }
 
-const WAKE_SCENE: PackedScene = preload("res://assault/scenes/hazards/engine_wake/engine_wake.tscn")
 const WAKE_POINT := ^"WakePoint"
 const ENGINES: Array[StringName] = [&"engine_port", &"engine_starboard"]
 const TRACK_HULL := &"hull"
@@ -138,13 +138,8 @@ var _ram: RamCycle = RamCycle.new(RamCycle.Params.new(), null, null, null, Vecto
 var _wake_enabled: bool = true
 var _wake_radius_factor: float = 1.0
 var _wake_life_factor: float = 1.0
-## Engine part id -> its `WakePoint`'s world position at the last wake tick, and the distance it has travelled since its last puff (px).
-var _wake_last: Dictionary = {}
-var _wake_travelled: Dictionary = {}
-## This ship's own puffs (spawned, not yet freed): `wake_max_live` counts these only.
-var _own_wakes: Array = []  # untyped: a freed puff must stay readable
-var _wakes_spawned: int = 0
-var _wakes_skipped: int = 0
+## The trail itself. Null until `bind()`: a bare brain lays nothing.
+var _wake: WakeTrail
 
 
 ## Hands the brain its host, its parts and its bays (called by the root in `_ready()`).
@@ -154,6 +149,8 @@ func bind(host: Node2D, hull: ModularHull, reinforcements: BossReinforcements) -
 	_reinforcements = reinforcements
 	if host != null and _ram.lane() == null:
 		_build_ram(host)
+	if host != null and _wake == null:
+		_build_wake(host)
 
 
 func tick(delta: float) -> void:
@@ -301,11 +298,11 @@ func arena_snapshot() -> Array:
 
 ## Puffs laid so far, and the spacing slots skipped (no hazard container, or `wake_max_live` of its own puffs alive).
 func wakes_spawned() -> int:
-	return _wakes_spawned
+	return _wake.spawned() if _wake != null else 0
 
 
 func wakes_skipped() -> int:
-	return _wakes_skipped
+	return _wake.skipped() if _wake != null else 0
 
 
 func reinforcements() -> BossReinforcements:
@@ -485,53 +482,31 @@ func _recompute_arena() -> void:
 	_wake_life_factor = config.listing_wake_life_factor if listing else 1.0
 
 
-## Engaged phases HUNT ... RECOVER only (never IDLE, NOTICING, RETURNING, ENTER or HOLD), each LIVE engine's `WakePoint` accumulates the distance it travels and lays
-## one `EngineWake` every `wake_spacing` px. A destroyed engine stops at once; leaving the wake phases drops the tracking, so a later HUNT starts a fresh spacing.
-func _tick_wake() -> void:
-	if _hull == null or not _wake_enabled or phase < Phase.HUNT or phase == Phase.HOLD:
-		_wake_last.clear()
-		_wake_travelled.clear()
-		return
+func _build_wake(host: Node2D) -> void:
+	var points := {}
 	for id in ENGINES:
-		var part := _hull.module(id)
-		var point: Node2D = part.get_node_or_null(WAKE_POINT) as Node2D if part != null else null
-		if point == null or part.is_destroyed():
-			_wake_last.erase(id)
-			_wake_travelled.erase(id)
-			continue
-		var at := point.global_position
-		var travelled: float = float(_wake_travelled.get(id, 0.0))
-		if _wake_last.has(id):
-			travelled += at.distance_to(_wake_last[id])
-		_wake_last[id] = at
-		while travelled >= config.wake_spacing:
-			travelled -= config.wake_spacing
-			_lay_wake(at)
-		_wake_travelled[id] = travelled
+		points[id] = _wake_point.bind(id)
+	_wake = WakeTrail.new(host, points, config.wake_spacing, config.wake_max_live, _owner_group())
 
 
-## One puff at [param at], deferred into the hazard container (`spawn_into`); skipped, and counted, with no container or `wake_max_live` of its own alive.
-func _lay_wake(at: Vector2) -> void:
-	var container := Hazards.container(get_tree())
-	if container == null or _live_wakes() >= config.wake_max_live:
-		_wakes_skipped += 1
+## [param id]'s `WakePoint`, or null once that engine is a wreck: a destroyed engine stops at once.
+func _wake_point(id: StringName) -> Node2D:
+	var part := _hull.module(id) if _hull != null else null
+	if part == null or part.is_destroyed():
+		return null
+	return part.get_node_or_null(WAKE_POINT) as Node2D
+
+
+## The wake burns in the engaged phases HUNT ... RECOVER only (never IDLE, NOTICING, RETURNING, ENTER or HOLD); leaving them drops the tracking, so a later
+## HUNT starts a fresh spacing.
+func _tick_wake() -> void:
+	if _wake == null:
 		return
-	var puff := WAKE_SCENE.instantiate() as EngineWake
-	puff.set_owner_group(_owner_group())
-	puff.set_scale_factors(_wake_radius_factor, _wake_life_factor)
-	puff.spawn_into(container, at)
-	_own_wakes.append(puff)
-	_wakes_spawned += 1
-
-
-## Own puffs not yet freed (one waiting for its deferred attach counts).
-func _live_wakes() -> int:
-	var live: Array = []
-	for w: Variant in _own_wakes:
-		if is_instance_valid(w) and not w.is_queued_for_deletion():
-			live.append(w)
-	_own_wakes = live
-	return live.size()
+	if not _wake_enabled or phase < Phase.HUNT or phase == Phase.HOLD:
+		_wake.reset()
+		return
+	_wake.set_factors(_wake_radius_factor, _wake_life_factor)
+	_wake.tick()
 
 
 func _owner_group() -> StringName:

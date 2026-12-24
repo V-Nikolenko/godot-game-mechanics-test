@@ -613,7 +613,7 @@ placed in a level (Phase 15); it hunts on long arcs (engine loss changes the pat
 Its shared machinery lives in `global/boss/` so later bosses reuse it: `BossPhase` / `BossPhaseDriver` (the phase ladder and its "every
 phase changes two things" rule), `ShieldSector`, `ReinforcementBay` / `BossReinforcements` / `EscortContainer` (escorts launch from
 specific parts into one `<boss>Escorts` container, a sibling of the boss freed with it, announced on
-`EventBus.boss_escort_spawned(escort, boss)`; `ScoreTracker` pays their kills and nothing else), `RamCycle` / `RamLane` (a capital ship's ram and its lane) and `BossDeathSequence` (the death
+`EventBus.boss_escort_spawned(escort, boss)`; `ScoreTracker` pays their kills and nothing else), `RamCycle` / `RamLane` (a capital ship's ram and its lane), `WakeTrail` (its exhaust trail) and `BossDeathSequence` (the death
 spectacle; the boss itself owns the timer that frees the wreck) — [global.md](modules/global.md) → *Boss reinforcements*. The
 handoff into `planet_approach` needs **no** `LevelDirector` change: `_wait_enemies_cleared()` polls the enemy container's child
 count, so a wreck that stays parented (and its escort container) holds its section open for free.

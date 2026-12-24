@@ -424,6 +424,21 @@ One fair ram for every capital ship. The Dreadnought flies it in `critical`; it 
 
 Gated by `tests/unit/test_ram_cycle.gd` (a bare rig) and `tests/integration/test_dreadnought_ram.gd`.
 
+### Capital-ship exhaust trail — `boss/wake_trail.gd` (enemy rework phase 12 t9, shared since phase 18 t9)
+
+The burning puffs behind a capital ship's engines. The Dreadnought lays it; it was cut out of `DreadnoughtBrain` with no behaviour change.
+
+- **`WakeTrail`** (RefCounted, built by the brain): `new(tree_host, points, spacing, max_live, owner_group)`; `tick()` once per owner tick while the engines burn
+  (its only clock), `reset()` on every tick they do not (the next `tick()` starts a fresh spacing). `set_factors(radius_factor, life_factor)` applies to later puffs.
+- `points` is id -> `Callable` returning that engine's live exhaust `Node2D`, or null once it is a wreck (a dead engine stops at once and is forgotten). Make them from
+  methods, not lambdas.
+- Every `spacing` px a point travels, one `engine_wake.tscn` puff ([HAZARD.md](../../../assault/scenes/hazards/engine_wake/HAZARD.md)) goes deferred into
+  `Hazards.container()`; with no container, or `max_live` of this trail's own puffs alive, the slot is skipped. `spawned()` / `skipped()` / `live()`. Puffs never hurt or
+  steer `owner_group`.
+- **The owner** decides when the engines burn, the factors, and which parts are engines.
+
+Gated by `tests/unit/test_wake_trail.gd` (a bare rig) and `tests/integration/test_dreadnought_wake.gd`.
+
 ### CollisionLayers — `global/physics/collision_layers.gd`
 
 `CollisionLayers` (`class_name CollisionLayers extends RefCounted`, constants only) names every
