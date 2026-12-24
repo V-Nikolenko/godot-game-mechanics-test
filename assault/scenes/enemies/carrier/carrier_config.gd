@@ -49,9 +49,25 @@ const DIFFICULTY_FLOORS := {
 ## It never strays further than this from `patrol_anchor` (px), in SCREEN and in PANIC alike.
 @export var leash_radius: float = 900.0
 
-@export_group("Core")
-## The core opens (becomes vulnerable, PANIC) once this many outer parts (engines, guns, hangars) are wrecks. Owner choice 1.
+## In the `screen` phase, with the player inside `screen_range_max`, the Open Space speed is multiplied by this; from beyond the band it closes at full speed.
+@export var screen_speed_factor: float = 0.5
+
+@export_group("Phases")
+## The phase ladder's thresholds (Phase 18 §2.5), written onto the driver's own copies: `underway` once this many outer parts (engines, guns, hangars) are wrecks ...
+@export var underway_count: int = 2
+## ... and `core_exposed` (the core becomes vulnerable, PANIC) at this many. Owner choice 1.
 @export var core_exposure_count: int = 3
+## In `underway` each side battery's own `cooldown_seconds` is multiplied by this (in `core_exposed` by `panic_battery_factor` instead, not on top).
+@export var underway_battery_factor: float = 0.85
+
+@export_group("Part Shields")
+## The bubble on each engine and hangar until `underway` (`ShieldSector` without a generator): points, seconds without a hit before it refills, seconds from empty to
+## full, seconds it stays down after a break, and how far it is drawn outside the part (px).
+@export var shield_capacity: int = 90
+@export var shield_regen_delay: float = 3.0
+@export var shield_regen_seconds: float = 2.0
+@export var shield_reboot_seconds: float = 5.0
+@export var shield_pad: float = 8.0
 
 @export_group("Assault")
 ## The constant crossing speed, straight down (px/s): engines, panic, hazards and EMP never change it.
@@ -80,7 +96,7 @@ const DIFFICULTY_FLOORS := {
 @export var pulse_trigger_range: float = 340.0
 ## ... and no sooner than this after the previous ring's start (s).
 @export var pulse_cooldown: float = 5.0
-## The dorsal missile bank fires only at a player farther than this from the hull centre (px): rockets punish standing off, the pulse punishes hugging.
+## The dorsal missile bank is held until the core opens; then it fires only at a player farther than this from the hull centre (px): rockets punish standing off, the pulse punishes hugging.
 @export var missile_min_range: float = 450.0
 ## Written onto the bank's mount when it is built (s; the rocket battery scene's own is 5.5) ...
 @export var missile_cooldown: float = 7.0
@@ -88,9 +104,9 @@ const DIFFICULTY_FLOORS := {
 @export var missile_pursuit_chance: float = 1.0
 
 @export_group("Panic")
-## In PANIC the pulse cooldown is multiplied by this ...
+## From `core_exposed` on the pulse cooldown is multiplied by this ...
 @export var panic_pulse_factor: float = 0.5
-## ... and each side battery's `cooldown_seconds` by this (the bow and the bank keep theirs).
+## ... and each side battery's own `cooldown_seconds` by this (the bow and the bank keep theirs).
 @export var panic_battery_factor: float = 0.7
 
 @export_group("Hangars")

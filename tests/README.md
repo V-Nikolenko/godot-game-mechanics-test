@@ -964,6 +964,11 @@ phase's 215 s line, so Phases 18-20 have about 33 s to the 240 s ceiling. Slowes
 rig): connect a method instead. `test_hijack_pulse.gd` failed 1 of 6 parallel suite runs on a freed Hacker: read what a
 ship knows **before** an `await`, because a physics step inside it can kill and free the ship (12 of 12 green since).
 
+**Phase 18 t5 (the Carrier's phase ladder, 2026-12-24).** New `tests/integration/test_carrier_phases.gd` (12 functions, 1.5 s alone; hand-ticked, one bullet row on real physics at 16x) and two standalone rows in
+`test_shield_sector.gd`. Changed on purpose: the bank row of `test_carrier.gd` (held until the core opens), and in `test_carrier_hangars.gd` the bullet row (the bubble takes the first shot) and the wrecked-hangar row
+(a battery, not the bank, proves the ship fights; its hulls stand 740 px off because the gun reaches 700). GUT `Time` 211.51 → 212.00 s (`scripts/gate-time.sh`, one run each, 4383 → 4397 tests), under the 219 s line.
+`watch_signals()` on a Carrier that is freed inside the same test hung the suite: count the signal with a lambda instead.
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising

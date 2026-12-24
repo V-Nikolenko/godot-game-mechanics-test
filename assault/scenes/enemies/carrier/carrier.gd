@@ -10,10 +10,17 @@ extends BaseEnemy
 ## two engines aft, two gun batteries amidships, two hangars (locked: open, and hittable, only while their doors are, t8) and the core (locked). Every part's hurtbox lies within
 ## 100 px of the centre in x (level 1's lane maths, §2.13; pinned by test_carrier.gd).
 ##
-## THE CORE opens when `core_exposure_count` (3) outer parts (engines, guns, hangars) are wrecks: `set_vulnerable(true)` deferred (the third kill lands in a
-## physics flush, so the next physics frame sees an open core), its plating art opens and the brain panics on its next tick. Until then a hit on the
-## core pings and does nothing, against bullets, rockets, the beam and the nova alike (the part's own lock). THE CORE'S DEATH IS THE CARRIER'S: it sets
-## the hull `Health` to 0, the normal `BaseEnemy` death, and every wreck goes with the hull.
+## THE PHASE LADDER (Phase 18 t5, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.5): `PhaseDriver` counts outer parts lost (engines, guns, hangars) and this root
+## applies what a rung means in `_on_phase_entered()`, inside the damage callback, so only flags, plain numbers and deferred calls. It runs the same in the hub, in
+## the crossing and on a route (the driver hears damage in all three; only the movement and the emergency launch are the brain's).
+##   `screen`        a breakable bubble on each engine and hangar (`part_shield()`), half speed inside the band, the missile bank held.
+##   `underway`      2 lost: the bubbles collapse for good, full speed, batteries × 0.85.
+##   `core_exposed`  3 lost: the core opens, batteries × 0.7, the bank armed, the pulse twice as often, PANIC and the emergency launch.
+## `phase_snapshot()` is what each rung set (IDEAS §25: every rung changes at least two of six aspects). The brain's movement `Phase` is another thing.
+##
+## THE CORE opens in `core_exposed`: `set_vulnerable(true)` deferred (the third kill lands in a physics flush, so the next physics frame sees an open core), its
+## plating art opens and the brain panics on its next tick. Until then a hit on the core pings and does nothing, against bullets, rockets, the beam and the nova
+## alike (the part's own lock). THE CORE'S DEATH IS THE CARRIER'S: it sets the hull `Health` to 0, the normal `BaseEnemy` death, and every wreck goes with the hull.
 ##
 ## ASSAULT. A crossing, not a budget: the brain holds a constant 90 px/s straight down that an EMP does not stop (`apply_emp` re-commits it when a window
 ## grows); this root frees the hull once its top edge is below the projectile world rect. That check lives here, not in the brain, because the brain is
@@ -21,7 +28,7 @@ extends BaseEnemy
 ##
 ## WEAPONS (t7, §2.7; task plan docs/plans/cmwafsrb900ajqs2yb5jcl5ij/3-plan.md). Each gun part carries a BURST_CANNON with a 150 degree traverse
 ## centred on its own side, so a dead battery leaves that side safe; `HullMounts/Bow` is a HEAVY_CANNON (70 degrees, forward) and `HullMounts/Dorsal`
-## a PURSUIT-only rocket bank (`missile_cooldown`), hull systems that fall silent only with the carrier. `AntiApproachRing` (`carrier_pulse_ring.tscn`,
+## a PURSUIT-only rocket bank (`missile_cooldown`, held until the core opens), hull systems that fall silent only with the carrier. `AntiApproachRing` (`carrier_pulse_ring.tscn`,
 ## r 420) is the pulse against hull-huggers; it exempts this hull and its owner group (launched children, t8) and, like every enemy energy weapon,
 ## never reaches a part. The brain ticks all of them; `died` ends the ring at once.
 ##
@@ -36,11 +43,11 @@ extends BaseEnemy
 ## Root body layer 0 / mask 0 (the station's rule, t6 D1): it ploughs through, and the player can fly onto the hull; the ARMOR contact (15 and a 220 px/s
 ## shove) lands on entry.
 ##
-## Spawn with `b.carrier().at(x, y)`. Gated by `tests/integration/test_carrier.gd`.
+## Spawn with `b.carrier().at(x, y)`. Gated by `tests/integration/test_carrier.gd`, the ladder by `test_carrier_phases.gd`.
 
 ## Every hit the armoured hull refused, with its damage.
 signal armor_deflected(damage: int)
-## Once, when the third outer part dies and the core opens.
+## Once, when the ladder enters `core_exposed` (the third outer part died) and the core opens.
 signal core_exposed
 
 @export var config: CarrierConfig = load("res://assault/scenes/enemies/carrier/carrier_config.tres")
@@ -59,10 +66,15 @@ const BOW_SLOT := &"Bow"
 const DORSAL_SLOT := &"Dorsal"
 ## The outer parts whose wrecks count toward the core's exposure.
 const OUTER_ROLES: Array = [EnemyModule.Role.ENGINE, EnemyModule.Role.WEAPON, EnemyModule.Role.HANGAR]
+## The parts that carry a bubble until `underway`; the guns and the core never do.
+const SHIELDED_ROLES: Array = [EnemyModule.Role.ENGINE, EnemyModule.Role.HANGAR]
 
 var _owner_group: StringName = &""
 var _core_exposed: bool = false
 var _dying: bool = false
+## True in Assault (an arena exists when the carrier readied): the snapshot's context, known before the brain's first tick.
+var _assault: bool = false
+var _part_shield: ShieldSector
 ## The idle child holding the dock claim (instance id, 0 = none) and the hangar it claimed (Phase 14 t13, `dock_claim()`).
 var _dock_member_id: int = 0
 var _dock_bay: StringName = &""
@@ -71,6 +83,7 @@ var _dock_bay: StringName = &""
 @onready var _carrier_mover: EnemyMover = $EnemyMover
 @onready var _hull: ModularHull = $ModularHull
 @onready var _ring: EnergyRing = $AntiApproachRing
+@onready var _driver: BossPhaseDriver = $PhaseDriver
 
 
 func _ready() -> void:
@@ -81,15 +94,17 @@ func _ready() -> void:
 	if config:
 		_apply_config(config)
 	var tree := get_tree()
+	_assault = EnemyWorld.arena(tree) != null
 	if world_anchored_x and EnemyWorld.has_view_rect(tree) and EnemyWorld.has_projectile_world_rect(tree):
 		global_position.x -= EnemyWorld.view_rect(tree).get_center().x - EnemyWorld.projectile_world_rect(tree).get_center().x
-	_hull.module_destroyed.connect(_on_module_destroyed)
 	var core := core_module()
 	if core != null:
 		core.destroyed.connect(_on_core_destroyed)
 	_carrier_brain.bind_hull(_hull)
 	_build_weapons()
+	_part_shield = ShieldSector.new(null, _shielded_parts(), _shield_params(), true)
 	_build_hangars()
+	_bind_ladder()
 
 
 ## `BaseEnemy`'s tick, then the Assault free-below check (here, so an EMP window cannot skip it).
@@ -133,7 +148,35 @@ func _build_weapons() -> void:
 ## The hangars: one `CarrierHangars` over the two HANGAR parts, launching into this hull's escort container with its owner group, ticked by the brain.
 func _build_hangars() -> void:
 	var cfg := config if config != null else CarrierConfig.new()
-	_carrier_brain.bind_hangars(CarrierHangars.new(self, _hull, null, cfg, _carrier_brain.rng, _owner_group))
+	_carrier_brain.bind_hangars(CarrierHangars.new(self, _hull, _driver, cfg, _carrier_brain.rng, _owner_group))
+
+
+## Last in `_ready()`, once everything a rung touches (mounts, bubbles, hangars) is built: `bind()` enters `screen` at once.
+func _bind_ladder() -> void:
+	var cfg := config if config != null else CarrierConfig.new()
+	_driver.own_phase(CarrierBrain.UNDERWAY).count = cfg.underway_count
+	_driver.own_phase(CarrierBrain.CORE_EXPOSED).count = cfg.core_exposure_count
+	_driver.phase_entered.connect(_on_phase_entered)
+	_driver.bind(_hull, health)
+
+
+func _shielded_parts() -> Array[EnemyModule]:
+	var out: Array[EnemyModule] = []
+	for part in _hull.modules():
+		if SHIELDED_ROLES.has(part.role):
+			out.append(part)
+	return out
+
+
+func _shield_params() -> Dictionary:
+	var cfg := config if config != null else CarrierConfig.new()
+	return {
+		"capacity": cfg.shield_capacity,
+		"regen_delay": cfg.shield_regen_delay,
+		"regen_seconds": cfg.shield_regen_seconds,
+		"reboot_seconds": cfg.shield_reboot_seconds,
+		"radius_pad": cfg.shield_pad,
+	}
 
 
 func _apply_config(cfg: CarrierConfig) -> void:
@@ -168,6 +211,37 @@ func modular_hull() -> ModularHull:
 ## The CORE part.
 func core_module() -> EnemyModule:
 	return modular_hull().module(CORE)
+
+
+## The phase ladder (`screen` -> `underway` -> `core_exposed`).
+func phase_driver() -> BossPhaseDriver:
+	return _driver if _driver != null else get_node("PhaseDriver") as BossPhaseDriver
+
+
+## The bubbles on the engines and hangars, collapsed for good on `underway`.
+func part_shield() -> ShieldSector:
+	return _part_shield
+
+
+## IDEAS §25 as a gate: what the current rung set, never which parts are alive nor a cycle inside a phase (doors, strobes, telegraphs). In the crossing no rung
+## changes the movement; on a route (`is_ai_suspended()`) also nothing launches uncued, no cooldown brings the pulse back and nothing drives the core light.
+func phase_snapshot() -> Dictionary:
+	var routed := is_ai_suspended()
+	return {
+		&"movement": _carrier_brain.movement_snapshot(not (_assault or routed)),
+		&"attacks": _carrier_brain.attacks_snapshot(),
+		&"vulnerable": [not _part_shield.is_exposed(), _core_exposed],
+		&"arena": [1.0 if routed else _carrier_brain.pulse_factor()],
+		&"reinforcements": [not routed and _carrier_brain.is_deploy_ordered()],
+		&"visuals": [_plating_path(), &"strobe" if _core_exposed and not routed else &"off"],
+	}
+
+
+func _plating_path() -> String:
+	if _core_exposed and core_open_texture != null:
+		return core_open_texture.resource_path
+	var core := core_module()
+	return core.intact_texture.resource_path if core != null and core.intact_texture != null else ""
 
 
 ## True from the moment the third outer part died (the core's lock lifts one physics frame later).
@@ -326,11 +400,19 @@ func _on_received_damage(damage: int) -> void:
 	hit_flash_player.play("hit")
 
 
-func _on_module_destroyed(_part: EnemyModule) -> void:
-	if _core_exposed or config == null:
+## A rung of the ladder, called from inside the hit that caused it. A wreck takes no new consequence.
+func _on_phase_entered(_index: int, phase_id: StringName) -> void:
+	if _dying:
 		return
-	if _hull.destroyed_count(OUTER_ROLES) < config.core_exposure_count:
-		return
+	_carrier_brain.on_boss_phase(phase_id)
+	match phase_id:
+		CarrierBrain.UNDERWAY:
+			_part_shield.collapse()
+		CarrierBrain.CORE_EXPOSED:
+			_expose_core()
+
+
+func _expose_core() -> void:
 	_core_exposed = true
 	var core := core_module()
 	if core != null:

@@ -3,15 +3,19 @@
 ## (the schedule runs in Assault from the hull centre's first tick in the view, in Open Space while fighting) and PANIC entry deploys every live one, doors first.
 ##
 ## WEAPONS (t7, §2.7; task plan docs/plans/cmwafsrb900ajqs2yb5jcl5ij/3-plan.md). Every tick, after the movement: the side batteries and the bow cannon
-## (each limited by its own traverse: a dead battery leaves its side safe), the missile bank (only beyond `missile_min_range`) and the anti-approach
+## (each limited by its own traverse: a dead battery leaves its side safe), the missile bank (held until the core opens, only beyond `missile_min_range`) and the anti-approach
 ## ring this brain owns and ticks (`pulse_trigger_range`, `pulse_cooldown` from each start). In Assault nothing fires with the hull centre outside the
-## view. PANIC entry multiplies the battery cooldowns by `panic_battery_factor`, the pulse cooldown by `panic_pulse_factor`, and deploys
-## the hangars once more (doors first); the hull light strobes and the core light flashes red. An EMP or a suspension (a route, Phase 15 t17) silences every weapon at once (the ring ends).
+## view. PANIC entry deploys the hangars once more (doors first); the hull light strobes and the core light flashes red. An EMP or a suspension (a route, Phase 15 t17) silences every weapon at once (the ring ends).
+##
+## THE BOSS LADDER (Phase 18 t5, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.5; `Carrier`'s `PhaseDriver`: `screen` / `underway` / `core_exposed`) is not the
+## movement `Phase` below. The root calls `on_boss_phase(id)` inside the hit that enters a rung; it only writes numbers and flags (battery factor, pulse factor, the
+## bank armed, the slow screen, the deployment ordered), so it also works on a suspended brain (a route) and inside an EMP window.
 ##
 ## Phases (append-only):
 ##   CRUISE     Open Space hub idle: a slow orbit round `patrol_anchor` (`AnchorIdle`), until the player comes within `perceive_radius`.
 ##   SCREEN     Open Space, engaged: hold the player in the `screen_range_min .. screen_range_max` band (close only from beyond it, open only from inside
-##              it), never more than `leash_radius` from the anchor; a live battery side turned to the player.
+##              it), never more than `leash_radius` from the anchor; a live battery side turned to the player. In the ladder's `screen` rung at
+##              `screen_speed_factor` of its speed while the player is inside `screen_range_max`; from beyond the band it closes at full speed.
 ##   PANIC      the core is exposed. Open Space: back away to the far side of the anchor from the player, on the leash circle (the leash wins). Assault:
 ##              the crossing, unchanged. Entered on the tick after exposure, from any phase, for good.
 ##   CROSS      Assault: a constant `assault_cross_speed` straight down, nose-down and never rotated, swaying at most `assault_sway_leash` px either side
@@ -37,6 +41,10 @@ enum Phase { CRUISE, SCREEN, PANIC, CROSS, IDLE, NOTICING, RETURNING }
 ## Emitted on every transition, with the phase entered.
 signal phase_changed(new_phase: int)
 
+## The ladder's rungs (`BossPhase.phase_id` in carrier.tscn), as `on_boss_phase()` gets them.
+const SCREEN_RUNG := &"screen"
+const UNDERWAY := &"underway"
+const CORE_EXPOSED := &"core_exposed"
 const GUN_PORT := &"gun_port"
 const GUN_STARBOARD := &"gun_starboard"
 const ENGINE_PORT := &"engine_port"
@@ -91,6 +99,14 @@ var _ring: EnergyRing
 ## Seconds until the pulse may start again; counts down every tick from the last `start()`.
 var _pulse_left: float = 0.0
 var _panic_applied: bool = false
+## What the ladder set (`on_boss_phase()`).
+var _screen_slow: bool = false
+var _battery_factor: float = 1.0
+var _pulse_factor: float = 1.0
+var _bank_armed: bool = false
+var _deploy_ordered: bool = false
+## Side battery mount -> its own `cooldown_seconds` (difficulty included), which the ladder's factors multiply.
+var _battery_cooldowns: Dictionary = {}
 var _light: StateLight
 var _core_light: StateLight
 ## The hangars (t8), handed over by the root in `bind_hangars()`.
@@ -121,6 +137,7 @@ func tick(delta: float) -> void:
 	else:
 		if anchor_idle != null and phase != Phase.PANIC:
 			_tick_anchor_idle(delta, target)
+		_set_cruise_speed(false)
 		match phase:
 			Phase.CRUISE: _tick_cruise()
 			Phase.NOTICING: _tick_noticing(target)
@@ -130,6 +147,49 @@ func tick(delta: float) -> void:
 	_tick_weapons(delta, target)
 	_read_comms()
 	_tick_hangars(delta, target)
+
+
+## A rung of the ladder was entered (the root, inside the damage callback): numbers and flags only, so it is safe while suspended or EMP'd. The movement side
+## of `core_exposed` (PANIC) and the ordered deployment follow on the next tick.
+func on_boss_phase(phase_id: StringName) -> void:
+	match phase_id:
+		SCREEN_RUNG:
+			_screen_slow = true
+		UNDERWAY:
+			_screen_slow = false
+			_set_battery_factor(config.underway_battery_factor)
+		CORE_EXPOSED:
+			_set_battery_factor(config.panic_battery_factor)
+			_pulse_factor = config.panic_pulse_factor
+			_bank_armed = true
+			_deploy_ordered = true
+
+
+## `phase_snapshot()`'s parts. [param moves]: false where no rung changes the movement (the crossing, a route).
+func movement_snapshot(moves: bool) -> Array:
+	if not moves:
+		return [1.0, Phase.CROSS]
+	return [config.screen_speed_factor if _screen_slow else 1.0, Phase.PANIC if _deploy_ordered else Phase.SCREEN]
+
+
+func attacks_snapshot() -> Array:
+	return [_battery_factor, _bank_armed]
+
+
+func pulse_factor() -> float:
+	return _pulse_factor
+
+
+## True once `core_exposed` ordered the emergency launch (PANIC's first tick carries it out; a suspended brain never does).
+func is_deploy_ordered() -> bool:
+	return _deploy_ordered
+
+
+## Of the mounts' own cooldowns, never of the previous rung's.
+func _set_battery_factor(factor: float) -> void:
+	_battery_factor = factor
+	for mount: TurretMount in _battery_cooldowns:
+		mount.cooldown_seconds = _battery_cooldowns[mount] * factor
 
 
 func comms_kind() -> StringName:
@@ -241,7 +301,12 @@ func _apply_limits() -> void:
 		mover.braking = 0.0
 		mover.hazard_avoidance = 0.0
 	else:
-		mover.max_speed = config.max_speed * speed_factor()
+		_set_cruise_speed(false)
+
+
+## The Open Space cap, engines counted; [param slow]: the ladder's `screen` rung with the player inside the band.
+func _set_cruise_speed(slow: bool) -> void:
+	mover.max_speed = config.max_speed * speed_factor() * (config.screen_speed_factor if slow else 1.0)
 
 
 func _on_module_destroyed(part: EnemyModule) -> void:
@@ -335,6 +400,7 @@ func _tick_screen(delta: float, target: TargetInfo) -> void:
 	var away := pos - target.position
 	var d := away.length()
 	var outside_leash := pos.distance_to(patrol_anchor) > config.leash_radius
+	_set_cruise_speed(_screen_slow and d <= config.screen_range_max)
 	if d < config.screen_range_min or d > config.screen_range_max or outside_leash:
 		if d < 1.0:
 			away = Vector2.UP
@@ -438,6 +504,8 @@ func bind_weapons(bow: TurretMount, bank: TurretMount, ring: EnergyRing) -> void
 	_bow = bow
 	_bank = bank
 	_ring = ring
+	for mount in battery_mounts():
+		_battery_cooldowns[mount] = mount.cooldown_seconds
 	if actor != null:
 		_light = actor.get_node_or_null(^"StateLight") as StateLight
 	var core := _hull.module(&"core") if _hull != null else null
@@ -478,7 +546,7 @@ func _mounts() -> Array[TurretMount]:
 
 ## Every mount is ticked with `can_fire = in view and (line of sight or fires past cover)` (the turret rule: never fire from outside the Assault view;
 ## line of sight only on the physics step, so a hand-ticked row counts it clear). The traverse refuses an off-arc target by itself, so a dead battery's
-## side stays safe. The bank also needs the player beyond `missile_min_range`. Outside a fight every mount scans. The ring is ticked first, so a ring
+## side stays safe. The bank also needs the open core (`_bank_armed`) and the player beyond `missile_min_range`. Outside a fight every mount scans. The ring is ticked first, so a ring
 ## that ended this tick may start again in the same tick and its telegraph lasts its full length.
 func _tick_weapons(delta: float, target: TargetInfo) -> void:
 	_pulse_left -= delta
@@ -500,14 +568,14 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 		if _bow != null:
 			_bow.tick(delta, target, in_view and (sees or _bow.fires_past_cover()))
 		if _bank != null:
-			_bank.tick(delta, target, in_view and dist > config.missile_min_range and (sees or _bank.fires_past_cover()))
+			_bank.tick(delta, target, _bank_armed and in_view and dist > config.missile_min_range and (sees or _bank.fires_past_cover()))
 		if in_view:
 			_try_pulse(dist)
 	_update_lights()
 
 
 ## The anti-approach pulse: with the player strictly inside `pulse_trigger_range` of the hull centre, the cooldown run and no ring in TELEGRAPH or
-## EXPANDING, one ring from the hull centre, its gaps from the brain's rng. The cooldown counts from this start (halved in PANIC).
+## EXPANDING, one ring from the hull centre, its gaps from the brain's rng. The cooldown counts from this start (halved from `core_exposed` on).
 func _try_pulse(dist: float) -> void:
 	if _ring == null or _pulse_left > CLOCK_EPS or dist >= config.pulse_trigger_range:
 		return
@@ -515,17 +583,15 @@ func _try_pulse(dist: float) -> void:
 	if p == EnergyRing.Phase.TELEGRAPH or p == EnergyRing.Phase.EXPANDING:
 		return
 	_ring.start(rng.randf_range(0.0, 360.0))
-	_pulse_left = config.pulse_cooldown * (config.panic_pulse_factor if phase == Phase.PANIC else 1.0)
+	_pulse_left = config.pulse_cooldown * _pulse_factor
 
 
-## PANIC entry, once: the batteries cool down faster, the pulse recharges twice as fast, the hangars deploy (t8).
+## PANIC entry, once: a pulse already recharging takes the new period, the hangars deploy (t8). The rung itself set the batteries (`on_boss_phase()`).
 func _on_panic_entered() -> void:
 	if _panic_applied:
 		return
 	_panic_applied = true
-	for mount in battery_mounts():
-		mount.cooldown_seconds *= config.panic_battery_factor
-	_pulse_left = minf(_pulse_left, config.pulse_cooldown * config.panic_pulse_factor)
+	_pulse_left = minf(_pulse_left, config.pulse_cooldown * _pulse_factor)
 	_emergency_deploy()
 
 

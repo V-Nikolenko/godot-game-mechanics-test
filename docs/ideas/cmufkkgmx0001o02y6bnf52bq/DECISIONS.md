@@ -6029,3 +6029,11 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - `RamCycle.Params` has no defaults (all 0) and is read once: the Carrier must fill every field. A `min_length` abort goes WIND_UP -> IDLE, so a ship that lights its engines in WIND_UP must switch them off on IDLE.
 - The frozen flag and the last line stay readable after a cycle, so a light that means "line frozen or charging" must also ask `step()`.
 - The boundary is measured from where the line froze, so the Carrier's leash promise holds through the wind-up's crawl (with a charge longer than that crawl, which `min_length` 240 guarantees).
+
+**As built, t5 (the Carrier's phase ladder).**
+- As planned: `PhaseDriver` in `carrier.tscn`, `Carrier.phase_driver()` / `part_shield()` / `phase_snapshot()`, `CarrierBrain.on_boss_phase(id)` with the rung names `SCREEN_RUNG` / `UNDERWAY` / `CORE_EXPOSED`, `ShieldSector.new(null, parts, params, true)` and `collapse()`.
+- `core_exposed` also declares MOVEMENT (the plan's table left it out): its snapshot holds the brain mode, and the ship does start to run away there. In the hub declared and changed aspects are equal, and the test asks for that.
+- On a route `arena` is constant too, besides `movement` and `reinforcements`, and the core light mode stays `off`: a route pulse is a cue with no cooldown and nothing drives that light. Entries later tasks append must say the
+  same truth per context (`phase_snapshot()` takes the route from `is_ai_suspended()` and the crossing from `Carrier._assault`).
+- The battery factor is written when the rung is entered, not at PANIC, because a route never ticks the brain. It multiplies the cooldown each mount had when `bind_weapons()` ran.
+- The slow `screen` is seen only while the ship backs off or returns to its leash: inside the band it stands still, as before.

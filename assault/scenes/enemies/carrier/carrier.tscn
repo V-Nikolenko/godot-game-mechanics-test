@@ -27,6 +27,8 @@
 [ext_resource type="PackedScene" path="res://assault/scenes/enemies/carrier/carrier_pulse_ring.tscn" id="24_cv"]
 [ext_resource type="Script" path="res://assault/scenes/enemies/carrier/carrier_hangar_doors.gd" id="25_cv"]
 [ext_resource type="Script" path="res://global/boss/reinforcement_bay.gd" id="26_cv"]
+[ext_resource type="Script" path="res://global/boss/boss_phase_driver.gd" id="27_cv"]
+[ext_resource type="Script" path="res://global/boss/boss_phase.gd" id="28_cv"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_cv"]
 resource_local_to_scene = true
@@ -82,6 +84,27 @@ _data = {
 &"RESET": SubResource("Animation_reset_cv"),
 &"hit": SubResource("Animation_hit_cv")
 }
+
+[sub_resource type="Resource" id="BossPhase_screen"]
+script = ExtResource("28_cv")
+phase_id = &"screen"
+trigger = 0
+
+[sub_resource type="Resource" id="BossPhase_underway"]
+script = ExtResource("28_cv")
+phase_id = &"underway"
+trigger = 1
+roles = Array[int]([0, 1, 2])
+count = 2
+changes = 7
+
+[sub_resource type="Resource" id="BossPhase_core_exposed"]
+script = ExtResource("28_cv")
+phase_id = &"core_exposed"
+trigger = 1
+roles = Array[int]([0, 1, 2])
+count = 3
+changes = 63
 
 [node name="Carrier" type="CharacterBody2D"]
 collision_layer = 0
@@ -379,3 +402,7 @@ script = ExtResource("11_cv")
 
 [node name="ModularHull" type="Node" parent="."]
 script = ExtResource("9_cv")
+
+[node name="PhaseDriver" type="Node" parent="."]
+script = ExtResource("27_cv")
+phases = Array[ExtResource("28_cv")]([SubResource("BossPhase_screen"), SubResource("BossPhase_underway"), SubResource("BossPhase_core_exposed")])

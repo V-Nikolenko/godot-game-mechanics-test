@@ -340,9 +340,11 @@ A boss's phases are data, and the driver that walks them applies nothing (IDEAS 
   `HurtBox`, `sustain_mode` false, radius = hurtbox circle radius or rectangle half-diagonal + `radius_pad`) per live protected `EnemyModule`; a part whose
   absorber slot is taken is skipped, never displaced. The generator's `destroyed` detaches and frees every bubble in the same call (`is_exposed()` true for
   good); a protected part's death frees its own only. The generator's `Light` shows `StateLight.State.SHIELDED` (cyan, appended) while it lives.
+  **Without a generator (Phase 18 t5):** `ShieldSector.new(null, parts, params, true)` (`standalone`) builds the same bubbles and touches no light; the host ends them with `collapse()`, which is what a generator's death
+  calls. The Carrier's engines and hangars use it (`Carrier.part_shield()`).
   `shield_of(id)`, `shields()`, `generator()`, `protected_ids()`. A locked part's bubble absorbs nothing (`EnemyShield` reads `is_armored()`). Gate
   `tests/integration/test_shield_sector.gd`.
-- **`BossPhaseDriver.own_phase(id)`** returns a private, writable copy of one phase (the scene's sub-resource is shared by every instance and never written), so a host applies its config **before** `bind()` (null for an unknown id or after `bind()`): the Space Fortress (`shields_exposed_battery_losses`, `critical_core_ratio`) and the Dreadnought (`critical_core_ratio`).
+- **`BossPhaseDriver.own_phase(id)`** returns a private, writable copy of one phase (the scene's sub-resource is shared by every instance and never written), so a host applies its config **before** `bind()` (null for an unknown id or after `bind()`): the Space Fortress (`shields_exposed_battery_losses`, `critical_core_ratio`), the Dreadnought (`critical_core_ratio`) and the Carrier (`underway_count`, `core_exposure_count`).
 - **`BossPhaseDriver`** (Node `PhaseDriver`, a host root child): `bind(hull, host_health)` enters phase 0 and listens to the hull's
   `module_destroyed` / `module_damaged` and to `Health.amount_changed` of the host and of every part a HEALTH rule names. `evaluate()` enters
   each **next** phase whose condition holds, in order, one `phase_entered(index, phase_id)` each (one hit satisfying two rules enters both

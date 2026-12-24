@@ -994,13 +994,18 @@ func test_the_bow_cannon_fires_only_inside_its_70_degree_arc(mode: String = use_
 			assert_lte(off, half_arc + bow.fire_cone_deg * 0.5 + 0.01, "%s: a shell leaves inside the arc (%.1f degrees)" % [mode, off])
 
 
-## W3. The missile bank fires only at a player beyond `missile_min_range` (10 px either side), PURSUIT rockets only, at the configured cooldown.
+## W3. The missile bank fires only with the core open (Phase 18 t5; held before, `test_carrier_phases.gd`) at a player beyond `missile_min_range` (10 px either side),
+## PURSUIT rockets only, at the configured cooldown.
 func test_the_missile_bank_fires_only_beyond_its_min_range(mode: String = use_parameters(MODES)) -> void:
 	assert_gt(SHIPPED.missile_min_range - 10.0, SHIPPED.pulse_trigger_range, "precondition: the inside case does not trigger the pulse")
-	for dist in [SHIPPED.missile_min_range - 10.0, SHIPPED.missile_min_range + 10.0]:
+	for row in [[SHIPPED.missile_min_range - 10.0, true], [SHIPPED.missile_min_range + 10.0, true], [SHIPPED.missile_min_range + 10.0, false]]:
+		var dist: float = row[0]
+		var core_open: bool = row[1]
 		var h = _world(mode)
 		var at := _pin_at(h)
 		var c := _armed(h, at)
+		if core_open:
+			_expose_core(c)
 		var bank := c.missile_mount()
 		assert_eq(bank.cooldown_seconds, SHIPPED.missile_cooldown, "%s: the bank's cooldown is the config's" % mode)
 		assert_eq(bank.get(&"pursuit_chance"), SHIPPED.missile_pursuit_chance, "%s: and so is its pursuit chance" % mode)
@@ -1010,7 +1015,9 @@ func test_the_missile_bank_fires_only_beyond_its_min_range(mode: String = use_pa
 			_tick_pinned(c, at, 0.0)
 			if not log.is_empty():
 				break
-		if dist < SHIPPED.missile_min_range:
+		if not core_open:
+			assert_eq(log.size(), 0, "%s: held: no rocket while the core is plated" % mode)
+		elif dist < SHIPPED.missile_min_range:
 			assert_eq(log.size(), 0, "%s: no rocket at a player %.0f px off" % [mode, dist])
 		else:
 			assert_gt(log.size(), 0, "%s: rockets at a player %.0f px off" % [mode, dist])

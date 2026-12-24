@@ -42,7 +42,7 @@ frozen, red live, orange venting or critical, cyan shielding).
 | `hacker_frigate` Hacker Frigate | Can you stop it from turning your weapons against you? | 80–120 · 36 × 90 | 720 (520) | lopsided arc that slides out of your nose | dish unfolds, yellow 0.9 s (any hit cancels) | dish | hub `hacker`; L1 |
 | `hacker_disruptor` Hacker Disruptor | Can you interrupt it before your abilities lock? | 80–120 · 36 × 90 | 720 (520) | as the Hacker Frigate | as the Hacker; a finished pulse also locks abilities | dish (fin marks the variant) | built, placed nowhere |
 | `heavy_gunship` Heavy Gunship | Which side do you strip first? | 112–160 · 112 × 144 | 560 (420) | slow side-on arcs, reversals, one break-away boost | hull and part lights yellow | part wrecks, orange open vents | hub `heavy_gunship`; enc. heavy_patrol, gunship_swarm; L1 |
-| `carrier` Carrier | Which part do you take apart first? | 192–320 · 185 × 288 | 600–950 | slow gun platform that lists; crosses in Assault | yellow light, ring telegraph, hangar doors 0.8 s | doors, core plating, plumes, wrecks | hub `carrier`; enc. convoy, carrier_sniper, carrier_escort, strike_group reinforcement; L1 |
+| `carrier` Carrier | Which part do you take apart first? | 192–320 · 185 × 288 | 600–950 | slow gun platform, faster once two parts are lost, that lists; crosses in Assault | yellow light, ring telegraph, hangar doors 0.8 s | cyan bubbles, doors, core plating, plumes, wrecks | hub `carrier`; enc. convoy, carrier_sniper, carrier_escort, strike_group reinforcement; L1 |
 | `space_fortress` Space Fortress | Which sector do you open? | 320–512 · 360 × 357 | holds a 600 zone; batteries reach 400–900 | turns its stronger sector to you; spins when critical | beam and ring warning lines, tube glow, hangar doors (some batteries show none) | wrecks, doors, shutters, cracks, orange core | hub `space_fortress`; L1 boss |
 | `dreadnought` Dreadnought | What do you dismantle while it hunts you? | 320–480 · 208 × 448 | 700 circle, one broadside abeam | long hunting arcs, lists, rams when critical | torpedo lamp, rack glow, ram lane (broadsides show none) | wreck stumps, smoke, strobe, cracks | hub `dreadnought`; in no level |
 | `defense_turret` Defense Turret | Can you break the structure before it makes this space unsafe? | 48–96 · 60 × 60 | fixed; burst inside 700, lance 1100 | none, only the head turns | notice blink, head turns, yellow (lance: white lock; beams: their line) | light and head, droops unpowered | hub defence site; L1 turret group |
@@ -358,9 +358,11 @@ b.heavy_gunship().at(0, -500)
 turned to them, never more than 900 px from its anchor; loses turn rate and speed (and lists) as its engines die. Assault: crosses the corridor top to
 bottom at a constant 90 px/s that engines, PANIC, slow fields and an EMP never change, swaying at most ±30 px round its spawn x.  
 **Shoots:** two side BURST_CANNON batteries, each covering only its own side (150°: a dead battery leaves that side safe); a bow HEAVY_CANNON
-(Heavy Shells, 70° forward); a dorsal PURSUIT-only missile bank at a player beyond 450 px (cooldown 7 s; its rockets persist); and an anti-approach
-pulse ring (r 420, two 50° gaps, 14 damage) when the player comes within 340 px, every 5 s. PANIC: battery cooldown × 0.7, pulse every 2.5 s. In
-Assault nothing fires from outside the view.  
+(Heavy Shells, 70° forward); a dorsal PURSUIT-only missile bank, only once the core is open, at a player beyond 450 px (cooldown 7 s; its rockets persist); and an anti-approach
+pulse ring (r 420, two 50° gaps, 14 damage) when the player comes within 340 px, every 5 s. In Assault nothing fires from outside the view.  
+**Phases (Phase 18):** `screen` (bubbles of 90 on engines and hangars, half speed inside its band, the missile bank held) → `underway` at 2 outer parts lost (bubbles gone, full speed,
+battery cooldown × 0.85) → `core_exposed` at 3 (core open, bank armed, battery cooldown × 0.7, pulse every 2.5 s, PANIC). On a route a phase changes the cues' cooldowns, what is
+vulnerable and what is drawn, never the flight.  
 **Launches:** two hangars whose doors open (yellow light, the hangar hittable) 0.8 s before each launch. Open Space: port swarm drones and
 starboard fighters, 2 per launch, first at 3.0 / 7.0 s after engaging and then every 9 s, never more than 3 live per hangar or 6 per carrier.
 Assault: 2 swarm drones from each hangar, once, 3.0 / 7.0 s after the carrier enters the view (4 in all). A destroyed hangar never launches again;

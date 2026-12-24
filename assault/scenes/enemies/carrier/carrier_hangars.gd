@@ -56,7 +56,7 @@ var _launcher: BossReinforcements
 var _hangars: Dictionary = {}  # module_id (= bay_id) -> Hangar
 
 
-## [param driver]: the boss phase ladder, or null.
+## [param driver]: the carrier's phase ladder (no hangar rule reads it: `emergency_deploy()` is the brain's), bound by the root after this is built.
 func _init(host: Node2D, hull: ModularHull, driver: BossPhaseDriver, config: CarrierConfig, rng: RandomNumberGenerator, owner_group: StringName) -> void:
 	_host = host
 	_config = config

@@ -11,6 +11,9 @@
 ## absorbed; the `queue_free` alone would free the slot only at the end of the frame), then freed, in the same call that `destroyed` fires.
 ## A protected part's own death frees its own bubble only. While the generator lives its `Light` shows `StateLight.State.SHIELDED`.
 ##
+## STANDALONE (`standalone` true, generator null; the Carrier, Phase 18 t5): the bubbles need no generator, no light is touched, and the host ends the sector with
+## `collapse()`, which does exactly what a generator's death does. Without the flag a null generator leaves the sector exposed from the start.
+##
 ## Params (all optional, defaults are `EnemyShield`'s): `capacity`, `regen_delay`, `regen_seconds`, `reboot_seconds`, `radius_pad`.
 ##
 ## Tests: tests/integration/test_shield_sector.gd (fixture tests/helpers/fixture_modular_host.tscn).
@@ -27,25 +30,34 @@ var _protected_ids: Array = []
 var _exposed: bool = false
 
 
-func _init(generator: EnemyModule, protected: Array[EnemyModule], params: Dictionary = {}) -> void:
+func _init(generator: EnemyModule, protected: Array[EnemyModule], params: Dictionary = {}, standalone: bool = false) -> void:
 	_generator = generator
 	for part in protected:
 		if part != null:
 			_protected_ids.append(part.module_id)
-	if generator == null or generator.is_destroyed():
+	if not standalone and (generator == null or generator.is_destroyed()):
 		_exposed = true
 		return
 	for part in protected:
 		_shield_part(part, params)
+	if generator == null:
+		return
 	generator.destroyed.connect(_on_generator_destroyed)
 	var light := generator.get_node_or_null(^"Light") as StateLight
 	if light != null:
 		light.set_state(StateLight.State.SHIELDED)
 
 
-## True once the generator is destroyed: the sector's parts are bare for good.
+## True once the generator is destroyed or the sector collapsed: its parts are bare for good.
 func is_exposed() -> bool:
 	return _exposed
+
+
+## Every bubble is detached and freed in this call, for good (a second call finds none left). Plain writes and a `queue_free`: safe inside a physics callback.
+func collapse() -> void:
+	_exposed = true
+	for id in _shields.keys():
+		_release(id)
 
 
 ## The live bubble on [param module_id], or null (never built, the part died, or the sector is exposed).
@@ -115,9 +127,7 @@ func _hurt_radius(hurt_box: HurtBox) -> float:
 
 
 func _on_generator_destroyed(_module: EnemyModule) -> void:
-	_exposed = true
-	for id in _shields.keys():
-		_release(id)
+	collapse()
 
 
 func _on_part_destroyed(module: EnemyModule) -> void:

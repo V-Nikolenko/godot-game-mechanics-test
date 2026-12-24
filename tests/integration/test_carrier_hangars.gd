@@ -312,10 +312,13 @@ func _shot_at_port(c: Carrier) -> Dictionary:
 	return rec
 
 
+## Since Phase 18 t5 the hangar has a bubble until `underway`: closed, it absorbs nothing (the hangar is armoured); open, it takes the shot first.
 func test_a_hangar_takes_a_bullet_only_while_its_doors_are_open() -> void:
 	_scale_clock()
 	var h = _world("open_space")
-	var c := _spawn(h, 0.0, {"missile_min_range": 1.0e6, "launch_count": 0, "first_launch_delay": 1.0}, true)
+	# The private door time leaves room for two shots inside OPENING.
+	var c := _spawn(h, 0.0, {"launch_count": 0, "first_launch_delay": 1.0, "door_open_seconds": 2.0}, true)
+	var bubble := c.part_shield().shield_of(PORT)
 	var port := _part(c, "HangarPort")
 	var hg := c.hangars()
 	var hp := port.max_health
@@ -323,7 +326,12 @@ func test_a_hangar_takes_a_bullet_only_while_its_doors_are_open() -> void:
 	var before: Dictionary = await _shot_at_port(c)
 	assert_true(before["done"] and not before["consumed"], "CLOSED: the bullet flies on")
 	assert_eq(port.health.current_health, hp, "CLOSED: no damage")
+	assert_eq(bubble.points(), SHIPPED.shield_capacity, "CLOSED: nor does its bubble take any")
 	assert_true(await _await_until(func() -> bool: return hg.door(PORT) == Door.OPENING, 600), "precondition: the doors open")
+	var shielded: Dictionary = await _shot_at_port(c)
+	assert_true(shielded["done"] and shielded["consumed"], "OPENING, shielded: the bullet is consumed")
+	assert_eq([port.health.current_health, bubble.points()], [hp, SHIPPED.shield_capacity - BULLET_DAMAGE], "OPENING, shielded: the bubble takes it")
+	c.part_shield().collapse()
 	var opening: Dictionary = await _shot_at_port(c)
 	assert_eq(hg.door(PORT), Door.OPENING, "precondition: the shot landed inside OPENING")
 	assert_true(opening["done"] and opening["consumed"], "OPENING: the bullet is consumed")
@@ -415,6 +423,7 @@ func test_a_door_cycle_under_way_runs_to_its_end_when_the_schedule_stops() -> vo
 
 # ══ H4. Open Space: a destroyed hangar stops launching ══════════════════════════════════════════
 
+## The hulls stand 740 px off instead of 775, so the port battery (range 700 px) reaches the player: its rounds prove the ship still fights.
 func test_a_destroyed_hangar_never_launches_again_in_open_space() -> void:
 	var h = _world("open_space")
 	var a := _spawn(h, 0.0)    # HangarPort destroyed at 1.0 s, CLOSED
@@ -423,9 +432,11 @@ func test_a_destroyed_hangar_never_launches_again_in_open_space() -> void:
 	var cars: Array[Carrier] = [a, b, c]
 	var clock: Array[int] = [0]
 	var logs: Array = cars.map(func(k: Carrier) -> Log: return _log(k, clock))
-	var rockets: Array = cars.map(func(k: Carrier) -> Array[int]:
+	for k in cars:
+		k.global_position = k.global_position.normalized() * 740.0
+	var rounds: Array = cars.map(func(k: Carrier) -> Array[int]:
 		var n: Array[int] = [0]
-		k.missile_mount().round_fired.connect(func(_p: Node2D) -> void: n[0] += 1)
+		k.battery_mounts()[0].round_fired.connect(func(_p: Node2D) -> void: n[0] += 1)
 		return n)
 	var early := _ticks(1.0) - 1
 	var mid := _ticks(3.4) - 1
@@ -454,7 +465,7 @@ func test_a_destroyed_hangar_never_launches_again_in_open_space() -> void:
 	for k in 2:
 		var car: Carrier = cars[k]
 		assert_eq((car.get_node("Brain") as CarrierBrain).phase, CarrierBrain.Phase.SCREEN, "%s: still screening" % ["A", "B"][k])
-		assert_gt(rockets[k][0], 0, "%s: and fighting (the missile bank fired)" % ["A", "B"][k])
+		assert_gt(rounds[k][0], 0, "%s: and fighting (the port battery fired)" % ["A", "B"][k])
 	# (c) destroyed mid-OPENING.
 	assert_eq(_launches(logs[2], PORT).size(), 0, "C: killed mid-OPENING, the port never launches")
 	assert_eq(c.hangars().door(PORT), Door.OPENING, "C: its cycle stopped where it was")
