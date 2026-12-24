@@ -51,6 +51,10 @@ const _SHIP_SCENES := [
 	"res://assault/scenes/enemies/twin_laser_drone/twin_laser_drone.tscn",
 	"res://assault/scenes/enemies/laser_tender/laser_tender.tscn",
 ]
+## The one ship whose hurtbox is wider than its body (Phase 17 t11; docs/plans/cmug256vl006dm52w4lr1k3yt/3-plan.md §2.11): the
+## Razor Drone's own radius-18 circle lets shots at its wings count, 5.5 px past its 12.5 px body. Scene -> hurtbox radius.
+const _RAZOR := "res://assault/scenes/enemies/razor_drone/razor_drone.tscn"
+const _WIDER_HURTBOX := {_RAZOR: 18.0}
 const D := 1.0 / 60.0
 const P := Vector2(640.0, 360.0)
 const _SPEEDUP: int = 8
@@ -366,7 +370,7 @@ func test_a_still_wreck_does_not_hurt_a_sniper_parked_against_it() -> void:
 	assert_eq(hits, [] as Array[int], "the sniper (t13 parks it against cover) takes nothing from a still wreck")
 
 
-## The invariant "a still wreck is harmless" rests on: no ship's hurtbox reaches past its body.
+## The invariant "a still wreck is harmless" rests on: no ship's hurtbox reaches past its body, `_WIDER_HURTBOX` apart.
 func test_no_ship_hurtbox_is_larger_than_its_body() -> void:
 	var c := _container()
 	for path in _SHIP_SCENES:
@@ -380,8 +384,24 @@ func test_no_ship_hurtbox_is_larger_than_its_body() -> void:
 				hurt = child
 		var body_half := body.shape.get_rect().size * body.global_scale.abs() * 0.5
 		var hurt_half := hurt.shape.get_rect().size * hurt.global_scale.abs() * 0.5
+		if _WIDER_HURTBOX.has(path):
+			assert_almost_eq(hurt_half.x, _WIDER_HURTBOX[path] as float, 0.001, "%s: its listed hurtbox radius" % path)
+			continue
 		assert_lte(hurt_half.x, body_half.x + 0.001, "%s: hurtbox wider than the body" % path)
 		assert_lte(hurt_half.y, body_half.y + 0.001, "%s: hurtbox taller than the body" % path)
+
+
+## What the exception costs: a Razor Drone flown into a still wreck stops on its body and takes the contact damage once.
+func test_a_still_wreck_reaches_the_razor_drones_wings() -> void:
+	_scale_clock()
+	var h = _world("open_space")
+	var e := (load(_RAZOR) as PackedScene).instantiate() as BaseEnemy
+	h.root.add_child(e)
+	e.set_physics_process(false)
+	var hits: Array[int] = []
+	e.hurt_box.received_damage.connect(func(n: int) -> void: hits.append(n))
+	var w: Wreck = await _ram_still_wreck(h, e)
+	assert_eq(hits, [w.contact_damage] as Array[int], "one hit, though it stays pressed against the wreck")
 
 
 func test_a_wreck_spawned_on_the_player_does_not_hurt_before_it_arms() -> void:

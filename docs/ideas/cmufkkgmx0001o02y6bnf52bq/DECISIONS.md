@@ -5937,3 +5937,7 @@ Plan: `docs/plans/cmug256vl006dm52w4lr1k3yt/3-plan.md` (17 tasks, t1-t17). Propo
 - Not taken: muzzle flash, spin-up particles, spinning barrels, `spawn_offset` turning with the nose, the drifting mine's nozzle, the `Hazards` pre-filter, a shader outline (possible high-contrast option later).
 - Declined hand-overs of Phases 4, 7 and 14 (new behaviour or encounters, which this phase does not change): defense-site encounters, squad beams and re-pairing lone Twin-Laser Drones stay with Phase 18, which Phase 14 also named; an
   idle ring around an actual structure and player knockback from anything but armour contact are the owner's call. Play-testing the mine, minefield and EMP starting values goes on the owner's play-check list.
+
+### Phase 17, built in t11
+
+- **The Phase 6 rule "no ship hurtbox is larger than its body" now has one exception, the Razor Drone** (hurtbox r 18, body 12.5). The plan's §2.11 did not mention the rule. Consequence: a Razor flown into a **still** wreck takes the wreck's contact damage (10 of its 25 HP) once; before, a still wreck hurt no ship. Its hazard avoidance is unchanged, and a dash skips avoidance as before. Pinned in `test_wreck.gd` (`_WIDER_HURTBOX` + `test_a_still_wreck_reaches_the_razor_drones_wings`). Another ship may only join that list by an explicit decision (Phase 19 touches wrecks).

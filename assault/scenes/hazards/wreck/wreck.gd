@@ -7,8 +7,8 @@
 ## - A `HurtBox` the size of the body takes player bullets, player rockets and enemy rockets into `Health`. Enemy rounds
 ##   stop on the `ContactHitBox` (1024) because this answers `stops_enemy_rounds()`; an asteroid does not.
 ## - The `ContactHitBox` shares the body's shape, so only a wreck that MOVES into a ship hurts it: a ship flying into a
-##   still wreck comes to rest touching the body, and no ship's hurtbox is larger than its body (gated in test_wreck.gd),
-##   so it never reaches the box. The box arms `contact_arm_delay` after entering the tree, so a wreck born on top of the
+##   still wreck comes to rest touching the body, and no ship's hurtbox is larger than its body (gated in test_wreck.gd;
+##   the Razor Drone's wings are the one exception), so it never reaches the box. The box arms `contact_arm_delay` after entering the tree, so a wreck born on top of the
 ##   player does not hurt it at once.
 ## - It is a hazard (`kind = &"wreck"`, no forces) the AI avoids and claims as cover; never in `enemies`, never scored.
 ##

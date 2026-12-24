@@ -41,7 +41,8 @@ wreck scenes, and returns `wreck_explosive.tscn` for any size when `explosive` i
   destroy one.
 - **Contact: only a moving wreck hurts.** The `ContactHitBox` (layer 1024, damage 10, `CONTACT`) shares the body's
   shape and transform. No ship's hurtbox is larger than its body (gated in `test_wreck.gd`), so a ship that flies into
-  a still wreck comes to rest touching it and never reaches the box. A drifting wreck that runs into a ship overlaps it
+  a still wreck comes to rest touching it and never reaches the box. The one exception is the Razor Drone, whose
+  radius-18 hurtbox reaches 5.5 px past its body: flown into a still wreck it takes the contact damage once. A drifting wreck that runs into a ship overlaps it
   for one physics step, and that step hurts the ship.
 - **Arming:** the contact box is born unmonitorable, with its shape disabled. It arms `contact_arm_delay` (0.6 s) after
   entering the tree, so a wreck born where a ship died against the player does not hurt the player at once. Arming

@@ -18,11 +18,6 @@ const NO_LIGHT: Dictionary = {
 	"support_ship": "its projector and tether are the cue",
 }
 
-## Scene name -> the drawn length it is measured against instead of today's art. The Razor Drone's redraw (t11) deletes its entry.
-const DRAWN_OVERRIDE: Dictionary = {
-	"razor_drone": 46.0,
-}
-
 
 func _class_scale(length: float) -> float:
 	for entry: Array in CLASSES:
@@ -89,7 +84,7 @@ func _check(scene_name: String, root: Node2D) -> Array[String]:
 	if lights.is_empty():
 		out.append("%s: no host StateLight and no NO_LIGHT reason" % scene_name)
 		return out
-	var length: float = DRAWN_OVERRIDE.get(scene_name, _drawn_length(root))
+	var length: float = _drawn_length(root)
 	if length <= 0.0:
 		out.append("%s: no drawn hull to size the light by" % scene_name)
 		return out
@@ -114,7 +109,7 @@ func test_every_host_light_has_its_class_scale() -> void:
 			swept.append(dir)
 			messages.append_array(_check(dir, root))
 		root.free()
-	for scene_name: String in NO_LIGHT.keys() + DRAWN_OVERRIDE.keys():
+	for scene_name: String in NO_LIGHT.keys():
 		assert_has(swept, scene_name, "a listed scene is not an enemy scene")
 	assert_gt(swept.size(), NO_LIGHT.size(), "the sweep found enemies")
 	assert_eq(messages, [] as Array[String], "\n".join(messages))

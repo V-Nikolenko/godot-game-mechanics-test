@@ -18,7 +18,9 @@ Plan: `docs/plans/cmufs7ek60001nm2x6d0bt2et/3-plan.md` §2.8.2–§2.8.3. Task p
 | Damage | 30 contact while dashing (RAMMING); pulse shot 10 |
 | Speed | 200 approach/return · orbit anchor 1.8 rad/s at 130 px · 360 feint lunge · 480 dash · 200 overshoot · 320 exit |
 | Mover | acceleration 900, braking 700, `max_turn_rate` 6 rad/s, `turn_lerp` 7, `constraint_mode = AUTO` |
-| Sprite | `assault/assets/sprites/enemies/razor_drone.png`, 48×48, dedicated top-down art (blade/crescent silhouette, dark gunmetal hull, cyan edge highlight, red faction accent; nose-up, `sprite_forward_angle = -PI/2`) |
+| Sprite | `assault/assets/sprites/enemies/razor_drone.png`, 48×48 canvas, drawn 40×46 (size class 40–56): two crescent blades with a pale-cyan edge round a slim dark gunmetal body with two red dots, steel rim; strict top-down, nose-up, `sprite_forward_angle = -PI/2` |
+| Hurtbox | circle, radius **18 px** (its own shape), so a shot at a wing counts: a player bullet's centre hits within 20.36 px of the drone's (Phase 17 t11; it was 12.5 / 14.86). It is the one ship whose hurtbox is wider than its body, so flown into a **still** wreck it takes the wreck's contact damage (10) once |
+| Body and contact | circle, radius **12.5 px** (shared shape, 10 × 1.25): what it takes to be rammed, dodged or blocked is unchanged |
 | Scene | `razor_drone.tscn` |
 | Config | `razor_drone_config.tres` |
 

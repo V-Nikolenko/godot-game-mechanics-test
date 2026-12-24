@@ -137,7 +137,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   `test_context_avoidance.gd` and `test_enemy_mover.gd`. Phase 6 gates: `tests/unit/test_hazards.gd`, `test_hazard_field.gd`,
   `tests/unit/test_context_avoidance.gd` (pass-through bit-identical with no hazard, avoidance per profile),
   `test_player_hazards.gd` (pull and slow on both players), `test_wreck.gd` (body, yield, LOS, "no hurtbox larger than its
-  body"), `test_wreck_spawning.gd` (death rolls, caps, no container -> no rng, real-physics deferred spawn),
+  body" but the Razor Drone's), `test_wreck_spawning.gd` (death rolls, caps, no container -> no rng, real-physics deferred spawn),
   `test_hazard_projectiles.gd` (rockets / bombs / missiles bend, bullets fly true), `test_hazard_art.gd`, the Sniper / Fighter /
   Ram cover and well rows (the old level-1 exit guard is replaced by lint L8 `clears_in_time`).
   **Mines are one family, `EnemyMine extends EnemyOrdnance` (Phase 7)** — `enemy_ordnance/mines/enemy_mine.gd`, `Variant { PROXIMITY, DRIFTING, HOMING, CHAIN, PULSE, EMP }`
