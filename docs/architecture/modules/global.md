@@ -382,7 +382,7 @@ Defenders launch from specific parts, so destroying a part changes what the play
   (`Brain.rng_seed`, non-zero), `start_engaged`, one `SquadController` per payload scene for the object's life, spread at the mouth, collision
   exceptions both ways, added to the escort container, owner group, `mover.boost` outward, `EventBus.boss_escort_spawned(escort, boss)`.
   **Never writes `counts_toward_wave_clear` / `counts_as_escape`** and never emits `enemy_spawned_orphan`.
-- **Hangar options (Phase 18 t1), all opt-in; no ship uses them yet (the Carrier's hangars will).** On the bay: `live_cap` −1 (its own cap beside
+- **Hangar options (Phase 18 t1), all opt-in; only the Carrier's hangars use them (t2, `CarrierHangars`, [ENEMY.md](../../../assault/scenes/enemies/carrier/ENEMY.md) → *Hangars*).** On the bay: `live_cap` −1 (its own cap beside
   the total one), `wait_for_room` (PERIODIC: the clock never queues; the bay opens once `due` is reached **and** there is room, so a full bay keeps
   its doors shut; every launch opening sets `due = clock + period`), `finish_cycle` (going inactive lets a door cycle under way run out),
   `outward_from_part` (`launch_direction()` = part centre → mouth), `loss_count` (each lost part among `watch_ids` queues one launch of that many, on
@@ -742,7 +742,7 @@ says IDLE. `enum Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }` a
   squadless ship fly `kind`, every other member FORMATION on the LEAD, slot = join order among the non-LEADs; rebuilt from `rng_seed` only when the needed kind changes);
   `idle_host` (set by `EncounterDirector._adopt()` on a child whose launcher answers `dock_point(member)`, i.e. a Carrier's hangar child; `has_idle_host` stays true after
   the host dies), `follow_idle_host(idle) -> Vector2` (the swarm, fighter and Gatling brains call it at the top of their tick: while the host lives `patrol_anchor` and
-  `anchor_idle.anchor` follow it, so RETURNING goes to the carrier; after its death they keep its last position), `tick_idle_escort(...)` (ESCORT round the host at the
+  `anchor_idle.anchor` follow it, so RETURNING goes to the carrier; a Carrier's children die or leave with it since Phase 18 t2, a child that did outlive its host would keep its last position), `tick_idle_escort(...)` (ESCORT round the host at the
   family's `escort_radius`, slot = the payload squad's `member_index()`, `member` = the ship, so dock legs run) and `release_idle_dock()` (every non-IDLE `enter_phase`).
   The Fighter / Gatling configs carry `idle_profile` (shipped LOOP) and `escort_radius` 220; the Swarm Drone config `escort_radius` 220 (copied to the brain); the
   Support Ship config `idle_profile` (shipped ESCORT), `idle_escort_radius` 220 and `idle_host_period` 5.0 s: it circles `best_candidate()` (chosen on IDLE entry and

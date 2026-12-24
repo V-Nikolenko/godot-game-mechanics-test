@@ -160,12 +160,11 @@ func test_a_fortress_style_escort_resolves_its_boss_escorts_node() -> void:
 		assert_eq(pool.resolved_container(), escorts, "nearest ancestor wins: the boss's escort node, not the level container")
 
 
-func test_a_carrier_hangar_orphan_resolves_the_container_it_shares_with_the_carrier() -> void:
+func test_an_orphan_resolves_the_container_it_shares_with_its_launcher() -> void:
 	var container := Node2D.new()
 	container.add_to_group(BulletPool.CONTAINER_GROUP)
 	add_child_autofree(container)
-	var carrier := Node2D.new()
-	container.add_child(carrier)
+	container.add_child(Node2D.new())  # the launcher (a Laser Tender)
 	var orphan := FIGHTER.instantiate()
 	container.add_child(orphan)
 	for pool in _pools_of(orphan):

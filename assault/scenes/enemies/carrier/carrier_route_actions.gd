@@ -15,7 +15,8 @@ extends RouteActions
 ##   (carrier seed = its `Brain.rng_seed`; 0 writes none). A drone whose release tick finds the hull out of view is skipped (the count
 ##   still advances). **Refused** for an unknown hangar, `count` <= 0, `spacing` < 0, a missing route name, a wrecked hangar, a hangar
 ##   whose door cycle still runs (the described duration excludes the 2.0 s door hold: a second launch on the same hangar inside it is
-##   refused, so space them by hand) or a hull out of view. `spacing` 0.5 s is *(judgement)*, an untested starting value.
+##   refused, so space them by hand) or a hull out of view. A launch a lost gun queued never opens on a route and does not make the hangar busy.
+##   The drones are the carrier's escorts: they die with it and vanish when it leaves, so their route must end before the carrier's does. `spacing` 0.5 s is *(judgement)*, an untested starting value.
 ## - `battery(side = &"port", bursts = 2)`: the gun_port / gun_starboard BURST_CANNON; `bow_cannon(bursts = 1)`: the bow HEAVY_CANNON
 ##   (`HullMounts/Bow`). The Heavy Gunship's rule (t15): a cue ends once its mount finished `bursts` bursts (counted on its entering
 ##   COOLDOWN) or its window ran out (`bursts x (charge + (n - 1) x gap + WINDOW_SLACK) + (bursts - 1) x cooldown`, from the mount scene's
@@ -325,7 +326,7 @@ func _launch(params: Dictionary) -> bool:
 
 
 ## One drone at [param mouth] (world): the hangar scene with a `RouteFollower` on [param route] from there, seeded; null (skipped) out of
-## view. Called by `CarrierHangars` on the release tick; the hangar adds it to the tree.
+## view. Called by the launcher on the release tick; it adds the drone to the carrier's escort container.
 func _make_drone(mouth: Vector2, scene: PackedScene, route: EnemyRoute, id: StringName) -> Node2D:
 	if actor == null or not is_instance_valid(actor) or not in_view():
 		return null

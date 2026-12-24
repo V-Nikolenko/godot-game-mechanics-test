@@ -5,8 +5,8 @@
 ## §2.13 rows, on one shared 75 s run of a director-adopted carrier's four children (two swarm drones, two fighters) round the idle,
 ## moving carrier, its port hangar wrecked first: every child circles within `escort_radius` +- 40 of the carrier; at most one is
 ## docked (and at most one holds the claim) at a time; a dock leg starts after 3-5 laps, reaches within 24 px of the live starboard
-## mouth and backs out; the dead port mouth is never used; launches and live counts are unchanged; then the carrier is freed and the
-## children circle its last position.
+## mouth and backs out; the dead port mouth is never used; launches and live counts are unchanged; then the carrier is freed and its
+## children go with it (Phase 18 t2: they are its escorts).
 ## §2.12 rows: the FORMATION wingman of a fighter pair and of a Gatling pair stays within slot spacing + 40 px of its slot while the
 ## LEAD loops; the support circles its best candidate within `idle_escort_radius` +- 40 and flies its ring with none.
 ## Handover rows 1-3 (as t12: the profile is never ticked after NOTICING entry and the run from the moment equals the RING control's;
@@ -24,7 +24,6 @@ const BOMBER: PackedScene = preload("res://assault/scenes/enemies/bomber/bomber.
 const DT := 1.0 / 60.0
 const LONG_DT := 1.0 / 15.0
 const ESCORT_SECONDS := 75.0
-const DEAD_SECONDS := 16.0
 const SETTLE_SECONDS := 5.0
 const REACH_SECONDS := 30.0
 const RING_TOLERANCE := 40.0
@@ -156,6 +155,12 @@ func _carrier_world_on(h) -> Dictionary:
 	var carrier: Node2D = enc.live_members()[0]
 	_quiet([carrier])
 	carrier.hangars().emergency_deploy()
+	# Only the hangars are ticked through the door warning: the carrier stays where it was spawned.
+	while carrier.hangars().live_count() == 0:
+		carrier.hangars().tick(DT, true)
+		if carrier.hangars().clock() > 2.0:
+			fail_test("the hangars deployed within 2 s")
+			break
 	var kids: Array[Node2D] = []
 	kids.append_array(carrier.hangars().children_of(PORT))
 	kids.append_array(carrier.hangars().children_of(STARBOARD))
@@ -164,7 +169,7 @@ func _carrier_world_on(h) -> Dictionary:
 
 
 func _mouth(carrier: Node2D, id: StringName) -> Vector2:
-	return (carrier.modular_hull().module(id).get_node("Mouth") as Node2D).global_position
+	return (carrier.modular_hull().module(id).get_node("Bay/Mouth") as Node2D).global_position
 
 
 # ── The shared escort run (§2.13) ───────────────────────────────────────────────────────────────────
@@ -179,11 +184,13 @@ func _escort_run() -> Dictionary:
 		"kids": kids.size(), "hosts_ok": true, "worst_ring": 0.0, "ring_samples": 0, "max_docked": 0, "max_claims": 0,
 		"legs": [], "port_used": false, "laps_ok": true, "carrier_moved": 0.0, "launches_before": [], "launches_after": [],
 		"live_before": 0, "live_after": 0, "all_members": true, "all_idle_at_end": true, "kinds_ok": true,
-		"dead_worst": 0.0, "dead_samples": 0, "dead_anchor_ok": true, "dead_idle": true,
+		"gone_with_it": true, "tiered": false,
 	}
 	for k in kids:
 		if k.get_node("Brain").idle_host != carrier:
 			out.hosts_ok = false
+		if (w.enc as Encounter).tether_of(k).idle_tier:
+			out.tiered = true
 	# The port hangar dies first: its mouth must never be used.
 	(carrier.modular_hull().module(PORT) as EnemyModule).destroy()
 	var hangars: CarrierHangars = carrier.hangars()
@@ -243,21 +250,12 @@ func _escort_run() -> Dictionary:
 	for k in kids:
 		if not is_instance_valid(k) or not (w.enc as Encounter).has_member(k):
 			out.all_members = false
-	# The carrier dies: its children keep its last position and circle it.
-	var last: Vector2 = carrier.global_position
+	# The carrier leaves: its children go with it.
 	carrier.get_parent().remove_child(carrier)
 	carrier.free()
-	for i in int(DEAD_SECONDS / LONG_DT):
-		for k in kids:
-			_tick(k, LONG_DT)
-			var brain = k.get_node("Brain")
-			if brain.phase != brain.Phase.IDLE:
-				out.dead_idle = false
-			if brain.patrol_anchor != last:
-				out.dead_anchor_ok = false
-			if float(i) * LONG_DT >= SETTLE_SECONDS:
-				out.dead_worst = maxf(out.dead_worst, absf(k.global_position.distance_to(last) - brain.idle_profile.escort_radius))
-				out.dead_samples += 1
+	for k in kids:
+		if is_instance_valid(k) and not k.is_queued_for_deletion() and not k.get_parent().is_queued_for_deletion():
+			out.gone_with_it = false
 	_free_world(w.h)
 	_escort = out
 	return out
@@ -268,6 +266,7 @@ func test_adopted_hangar_children_get_their_carrier_as_idle_host() -> void:
 	assert_eq(r.kids, 4, "precondition: both hangars launched two")
 	assert_true(r.hosts_ok, "EncounterDirector._adopt() set idle_host to the launching carrier")
 	assert_true(r.kinds_ok, "every idle child flies ESCORT")
+	assert_false(r.tiered, "a child that docks on a moving host thinks on every tick")
 
 
 func test_children_circle_the_moving_carrier_within_escort_radius() -> void:
@@ -306,12 +305,8 @@ func test_docking_changes_no_launch_count_or_cap() -> void:
 	assert_true(r.all_members, "every child is alive and still a member")
 
 
-func test_children_of_a_dead_carrier_circle_its_last_position() -> void:
-	var r := _escort_run()
-	assert_true(r.dead_idle, "they stay idle")
-	assert_true(r.dead_anchor_ok, "patrol_anchor stays at the carrier's last position")
-	assert_gt(r.dead_samples, 100)
-	assert_lte(r.dead_worst, RING_TOLERANCE, "worst %.1f px off the ring round it" % r.dead_worst)
+func test_the_children_go_with_a_carrier_that_leaves() -> void:
+	assert_true(_escort_run().gone_with_it, "their container is on its way out with the carrier")
 
 
 func test_a_launcher_without_dock_point_sets_no_idle_host() -> void:

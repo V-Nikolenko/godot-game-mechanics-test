@@ -1,12 +1,12 @@
 ## The Carrier's brain (docs/plans/cmug23oo90029m52wae4clve0/3-plan.md §2.6.3; Phase 10 t6, task plan docs/plans/cmwafsrb700afqs2yd3qqvvrb/3-plan.md).
 ## "A carrier does not chase the player; it controls space" (IDEAS §6.11). HANGARS (t8, §2.8): the brain ticks its `CarrierHangars` after the weapons
-## (the schedule runs in Assault from the hull centre's first tick in the view, in Open Space while fighting) and PANIC entry deploys every live one.
+## (the schedule runs in Assault from the hull centre's first tick in the view, in Open Space while fighting) and PANIC entry deploys every live one, doors first.
 ##
 ## WEAPONS (t7, §2.7; task plan docs/plans/cmwafsrb900ajqs2yb5jcl5ij/3-plan.md). Every tick, after the movement: the side batteries and the bow cannon
 ## (each limited by its own traverse: a dead battery leaves its side safe), the missile bank (only beyond `missile_min_range`) and the anti-approach
 ## ring this brain owns and ticks (`pulse_trigger_range`, `pulse_cooldown` from each start). In Assault nothing fires with the hull centre outside the
-## view. PANIC entry multiplies the battery cooldowns by `panic_battery_factor`, the pulse cooldown by `panic_pulse_factor`, and calls the t8
-## emergency-deployment hook; the hull light strobes and the core light flashes red. An EMP or a suspension (a route, Phase 15 t17) silences every weapon at once (the ring ends).
+## view. PANIC entry multiplies the battery cooldowns by `panic_battery_factor`, the pulse cooldown by `panic_pulse_factor`, and deploys
+## the hangars once more (doors first); the hull light strobes and the core light flashes red. An EMP or a suspension (a route, Phase 15 t17) silences every weapon at once (the ring ends).
 ##
 ## Phases (append-only):
 ##   CRUISE     Open Space hub idle: a slow orbit round `patrol_anchor` (`AnchorIdle`), until the player comes within `perceive_radius`.
@@ -529,7 +529,8 @@ func _on_panic_entered() -> void:
 	_emergency_deploy()
 
 
-## Emergency deployment (§2.8): every live hangar that may still launch goes straight to LAUNCH, once (`CarrierHangars.emergency_deploy()`).
+## Emergency deployment (Phase 18 §2.2): every live hangar launches once more after its door warning (`CarrierHangars.emergency_deploy()`). The hangars tick
+## last, so on this same tick the doors start to open, and a launch queued by the part whose loss exposed the core is already waiting there.
 func _emergency_deploy() -> void:
 	if _hangars != null:
 		_hangars.emergency_deploy()

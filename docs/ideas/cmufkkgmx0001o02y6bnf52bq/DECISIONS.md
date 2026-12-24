@@ -6016,3 +6016,9 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - Phase 19: enemy beams and rings hurting enemy parts, hull line of sight, capital wrecks, damaged looks for plain hulls.
 - Phase 20: difficulty of every other new number, the Gunship's rocket guidance on Hard, burst-cannon warnings, the dying-twice guard.
 - Declined, each needs its own idea or an owner request: defence-site encounters, squad beams, re-pairing lone Twin-Laser Drones, the anti-approach pulse as an EMP, EMP dropping boss shields, overlapping arcs of the Fortress and Dreadnought.
+
+**As built, t2 (the Carrier's hangars on the shared launcher).**
+- As planned: `CarrierHangars.new(host, hull, driver, config, rng, owner_group)` (driver null until t4), `launcher()`, `Carrier.is_dying()`, `EncounterDirector._adopt(enemy, enc, boss)`; `Mouth` is now `Modules/Hangar*/Bay/Mouth`.
+- `loss_count` is not authored in the scene as 2: the front writes the mode's own launch count onto the bay (2 as shipped in both modes), so a config with launch count 0 stays silent when a gun is lost.
+- In Assault both live caps now apply too (they did not before); 2 per hangar and 4 in all stay under 3 / 6.
+- `boss_reinforcements.gd` still names `RouteFollower` statically: no leak, so the runtime `load()` fallback was not needed.

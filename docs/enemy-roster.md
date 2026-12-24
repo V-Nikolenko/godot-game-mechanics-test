@@ -364,14 +364,15 @@ Assault nothing fires from outside the view.
 **Launches:** two hangars whose doors open (yellow light, the hangar hittable) 0.8 s before each launch. Open Space: port swarm drones and
 starboard fighters, 2 per launch, first at 3.0 / 7.0 s after engaging and then every 9 s, never more than 3 live per hangar or 6 per carrier.
 Assault: 2 swarm drones from each hangar, once, 3.0 / 7.0 s after the carrier enters the view (4 in all). A destroyed hangar never launches again;
-PANIC empties every live hangar at once. Children are announced siblings in its owner group and outlive it.  
+losing a gun makes the hangar beside it launch once more, and PANIC makes every live hangar launch once more, doors first. The drones are its escorts
+(`boss_escort_spawned`, in `<carrier>Escorts`): they pay kill score, die unpaid with the Carrier and vanish when it leaves.  
 **HP:** an armoured hull nothing hurts + seven parts: two engines 180, two gun batteries 160, two hangars 220 (hittable only while open), core 600 (locked until three
 outer parts are wrecks). **The core's death is the carrier's.**  
 **Score:** 600
 
 **Assault:** no budget and no DISENGAGE: its life is the crossing (≈ 20.6 s from design y −260), then it frees itself below the projectile rect.
 A wave spawn is **world-anchored in x**: `.at(x, y)` lands at world x `640 + 2·x` whatever the camera's pan. **Never in an `ENEMIES_CLEARED`
-section** (its launches and rockets outlive it). A Support Ship never wards it (`accepts_ward()` false). Level 1 flies it on the
+section** (its rockets outlive it). A Support Ship never wards it (`accepts_ward()` false). Level 1 flies it on the
 `carrier_hold` route at Planet Approach 65.0 s.
 
 **Example:**

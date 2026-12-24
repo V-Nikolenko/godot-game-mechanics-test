@@ -26,6 +26,7 @@
 [ext_resource type="Script" path="res://assault/scenes/enemies/defense_turret/turret_mount_slot.gd" id="23_cv"]
 [ext_resource type="PackedScene" path="res://assault/scenes/enemies/carrier/carrier_pulse_ring.tscn" id="24_cv"]
 [ext_resource type="Script" path="res://assault/scenes/enemies/carrier/carrier_hangar_doors.gd" id="25_cv"]
+[ext_resource type="Script" path="res://global/boss/reinforcement_bay.gd" id="26_cv"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_cv"]
 resource_local_to_scene = true
@@ -293,7 +294,17 @@ position = Vector2(0, -24)
 scale = Vector2(2, 2)
 script = ExtResource("11_cv")
 
-[node name="Mouth" type="Marker2D" parent="Modules/HangarPort"]
+[node name="Bay" type="Node2D" parent="Modules/HangarPort"]
+script = ExtResource("26_cv")
+bay_id = &"hangar_port"
+watch_ids = Array[StringName]([&"gun_port"])
+opens_part = true
+assault_launch_limit = 1
+wait_for_room = true
+finish_cycle = true
+outward_from_part = true
+
+[node name="Mouth" type="Marker2D" parent="Modules/HangarPort/Bay"]
 position = Vector2(48, 0)
 
 [node name="HangarStarboard" type="Node2D" parent="Modules"]
@@ -328,7 +339,17 @@ position = Vector2(0, -24)
 scale = Vector2(2, 2)
 script = ExtResource("11_cv")
 
-[node name="Mouth" type="Marker2D" parent="Modules/HangarStarboard"]
+[node name="Bay" type="Node2D" parent="Modules/HangarStarboard"]
+script = ExtResource("26_cv")
+bay_id = &"hangar_starboard"
+watch_ids = Array[StringName]([&"gun_starboard"])
+opens_part = true
+assault_launch_limit = 1
+wait_for_room = true
+finish_cycle = true
+outward_from_part = true
+
+[node name="Mouth" type="Marker2D" parent="Modules/HangarStarboard/Bay"]
 position = Vector2(-48, 0)
 
 [node name="Core" type="Node2D" parent="Modules"]

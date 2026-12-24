@@ -8,7 +8,7 @@ ship visibly comes apart.
 
 Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` §2.6 (Phase 10 t6) and §2.7 (t7, weapons); task plans `docs/plans/cmwafsrb700afqs2yd3qqvvrb/`
 (t6), `docs/plans/cmwafsrb900ajqs2yb5jcl5ij/` (t7) and `docs/plans/cmwafsrbc00anqs2y9y0ovll4/` (t8, hangars, §2.8). The multi-part art is in
-(t9, see Art below); hub placement in t10 (draw 20, 3400 ring at -112.5 degrees, anchor about (-1301, -3141), footprint = `idle_radius` + `leash_radius`; unengaged it launches nothing, engaged its escorts land in `EnemyContainer`); level 1 in t12.
+(t9, see Art below); hub placement in t10 (draw 20, 3400 ring at -112.5 degrees, anchor about (-1301, -3141), footprint = `idle_radius` + `leash_radius`; unengaged it launches nothing, engaged its drones land in its escort container and join its encounter); level 1 in t12.
 
 ---
 
@@ -97,7 +97,7 @@ Pools are root children built by `ModularHull.build_mounts()` (module slots: `Pu
 
 **PANIC** (core exposed), on entry, once: each side battery's `cooldown_seconds` × `panic_battery_factor` 0.7 (2.2 → 1.54 s; the bow and the bank
 keep theirs), the pulse cooldown × `panic_pulse_factor` 0.5 (2.5 s; a ring lasts 2.32 s), and the emergency deployment
-(every live hangar that may still launch empties at once, below). Assault: the crossing is unchanged.
+(every live hangar launches once more after its door warning, below). Assault: the crossing is unchanged.
 
 **Lights (§2.9):** the hull `StateLight` is CHARGING (yellow) while any mount or the ring telegraphs, ARMED (red) while a mount tracks, fires or
 cools down or the band expands, else OFF; in PANIC it strobes (0.25 s, ARMED / OFF) but never hides a telegraph. `Modules/Core/Light` (a
@@ -135,11 +135,15 @@ So a hangar has three door states (closed / open / wreck) and the core three pla
 ≤ 90 % fully opaque and has transparent corners: `tests/integration/test_ph10_sprites.gd`, and `test_entity_sprite_transparency.gd` (widened in t9 to every
 `Texture2D`-valued node property, so module, door and core exports are measured too). No shape, part position or `HomingPoint` changed.
 
-## Hangars (t8, §2.8)
+## Hangars (Phase 10 t8, §2.8; on the shared boss launcher since Phase 18 t2)
 
-`CarrierHangars` (`carrier_hangars.gd`, a `RefCounted` built by the root, held and ticked by the brain after the weapons) drives the two HANGAR
-parts. Each hangar module carries `Doors` (`CarrierHangarDoors`: its `open_texture` is the open-bay art over the closed hangar sprite; code-drawn leaves when it is null), `Light` (a `StateLight`) and
-`Mouth` (a `Marker2D` 48 px outboard: hull x ±108).
+`CarrierHangars` (`carrier_hangars.gd`, a `RefCounted` built by the root, held and ticked by the brain after the weapons) is a **front with no launch
+logic**: it writes the config onto the two hangars' `Bay`s, builds one `BossReinforcements` over them (`hangars().launcher()`), turns its door states into the
+four below and draws the doors. Timing, room, seeds and spawning are the launcher's
+([global.md](../../../../docs/architecture/modules/global.md) → *Boss reinforcements*). Each hangar module carries `Doors` (`CarrierHangarDoors`: its
+`open_texture` is the open-bay art over the closed hangar sprite; code-drawn leaves when it is null), `Light` (a `StateLight`) and `Bay` (a `ReinforcementBay`
+whose id is the part's `module_id`) with its `Mouth` (a `Marker2D` 48 px outboard: hull x ±108). The scene authors only what is not tuning: `opens_part`,
+`wait_for_room`, `finish_cycle`, `outward_from_part`, `assault_launch_limit` 1 and `watch_ids` (the gun on the same side).
 
 **The door cycle** (`CarrierHangars.Door { CLOSED, OPENING, LAUNCH, OPEN }`, append-only): CLOSED → OPENING (`door_open_seconds` 0.8: the doors slide
 apart, the light turns CHARGING yellow and **the hangar becomes hittable**, owner choice 4) → LAUNCH (the children come out, inside one tick) →
@@ -152,18 +156,22 @@ OPEN (`door_hold_seconds` 2.0, still hittable) → CLOSED (sealed, light OFF). A
 | Then | each hangar every `launch_period` 9.0 s from its previous OPENING, **only with room**: fewer than `hangar_live_cap` 3 live children of its own and `carrier_live_cap` 6 of the carrier. A hangar at its cap keeps its doors shut until a child is gone | **one launch per hangar per life** |
 | Payload | `launch_count` 2 (clamped to the room): port `hangar_port_scene` swarm drones, starboard `hangar_starboard_scene` fighters | `assault_launch_count` 2 swarm drones (`assault_hangar_scene`) from each: 4 in all |
 
-**Children** are spawned synchronously from the brain's tick (the `LaserTender.launch_pair()` rule) at the hangar's `Mouth`, 28 px apart along the
-hull axis: brain `rng_seed` from the carrier brain's rng, `start_engaged` true, one `SquadController` per payload scene (held by the hangars), a
-collision exception both ways, added as a **sibling** of the carrier, put in its owner group (the pulse ring passes them), pushed outward by
-`mover.boost(outward, launch_boost_speed 300, launch_boost_seconds 0.4)` and announced once with `EventBus.enemy_spawned_orphan`. They keep their
-own config (score, escape flag, Assault budget), never dock, and **outlive the carrier**. "Live" = valid and not queued for deletion.
+**A lost gun** makes the hangar on its own side launch once more (`loss_count` = one normal launch), after the door warning. With no room under the caps, that
+hangar wrecked, or (Assault) its one launch spent, nothing comes. On a route the launch waits for ever and never blocks that hangar's `launch` cue.
 
-**A destroyed hangar never launches again:** its cycle stops where it was, its doors hang open and broken, its light stays OFF. Killed
+**Children** are the carrier's **escorts**. They come out at the hangar's `Mouth`, 28 px apart along the hull axis: brain `rng_seed` from the carrier
+brain's rng, `start_engaged` true, one `SquadController` per payload scene, a collision exception both ways, in the owner group (the pulse ring passes
+them), pushed outward by `mover.boost(outward, launch_boost_speed 300, launch_boost_seconds 0.4)`. They live in `<carrier>Escorts` (a sibling of the
+hull) and are announced once on `EventBus.boss_escort_spawned`, never on `enemy_spawned_orphan`. They pay kill score and combo only: no wave tally and no
+penalty when one gets away. **They die with the carrier, unpaid** (`Carrier.is_dying()` is true before the scuttle; the container lingers 1.0 s so their
+explosions are seen), and a carrier that leaves takes them with it. "Live" = valid and not queued for deletion.
+
+**A destroyed hangar never launches again**, whatever its doors were doing or it had queued: its doors hang open and broken, its light stays OFF. Killed
 mid-OPENING, nothing comes out.
 
-**Emergency deployment** (PANIC entry, once): every live hangar that may still launch (Open Space: room under the caps; Assault: not launched yet)
-launches at once from whatever door state it is in, without the telegraph, then holds OPEN (hittable). A wrecked hangar, or an Assault hangar
-that already launched, deploys nothing; one caught mid-OPENING launches now and not again.
+**Emergency deployment** (PANIC entry, once): every live hangar launches once more, **after the same 0.8 s door warning**, with room under the caps; one in
+its hold shuts first. Left alone: a wreck, a hangar already OPENING, a hangar with a launch queued (when the third lost part is a gun, the launch of the
+hangar beside it *is* its emergency launch), and an Assault hangar that already launched.
 
 An EMP freezes the hangars with the brain (an open door stays open and hittable through the window).
 
@@ -190,7 +198,8 @@ bank has no action and never fires). Actions:
   none). The doors never close while drones are still to come and close `door_hold_seconds` (2.0 s) after the last. **Refused**: an unknown
   hangar, `count` ≤ 0, `spacing` < 0, a missing route name, a **wrecked hangar**, a hangar whose door cycle still runs (the described duration
   excludes the 2.0 s hold: space launches on one hangar by hand) or a hull out of view; a drone whose release tick finds the hull out of view is
-  skipped. A hangar wrecked mid-cycle releases nothing more. A cue cycle never calls the schedule's `_launch()` (no payload draw, no boost).
+  skipped. A hangar wrecked mid-cycle releases nothing more. A cue launch draws nothing, boosts nothing and ignores the caps. The drones are escorts like
+  any other: they die with the carrier and **vanish when it leaves**, so draw their route to end before the carrier's does.
 - **Guns** follow the Heavy Gunship's rule (t15): a cue ends after its bursts (counted on the mount entering COOLDOWN) or its window
   `bursts × (burst + 0.1) + (bursts − 1) × cooldown`; the mount's traverse, range and cone still apply; one cue per part; a wreck refuses.
 - **`pulse_ring`**: one ring from the hull centre, its first gap at the cue's `gap_deg` (never a draw); refused out of view or while a ring runs.
@@ -225,9 +234,9 @@ bank has no action and never fires). Actions:
 | 5 | Player approaches from behind? | The bank covers 360° beyond 450 px and the ring covers close range; no gun reaches behind (batteries turn 150° on their own side), so the stern is the soft side. |
 | 6 | Player boosts away? | It does not chase: it closes only from beyond the band and goes home past `lose_radius` 1800 (`carrier_config.tres`). |
 | 7 | Fights off-screen? | Open Space: the guns need sight, not a camera. Assault: nothing fires while the hull centre is outside the view; its schedule launches start once it has been in view. |
-| 8 | Retreat or reposition? | PANIC (core exposed) backs to the far side of its anchor, fires faster and empties its hangars; in Assault it only crosses, with no budget or exit. |
+| 8 | Retreat or reposition? | PANIC (core exposed) backs to the far side of its anchor, fires faster and deploys its hangars once more; in Assault it only crosses, with no budget or exit. |
 | 9 | Distinct telegraph? | Yellow hull light for a gun or ring charge, the ring's own telegraph, hangar doors sliding for `door_open_seconds` 0.8 with a yellow light (yellow there means doors opening or open), and a red strobe in PANIC. |
-| 10 | Does killing it change the encounter? | Per part: a dead battery leaves its side safe, a dead hangar never launches, a dead engine slows and lists it; the core is the kill (`test_carrier.gd`, `test_carrier_hangars.gd`). |
+| 10 | Does killing it change the encounter? | Per part: a dead battery leaves its side safe and makes the hangar beside it launch once, a dead hangar never launches, a dead engine slows and lists it; the core is the kill and takes every live drone with it (`test_carrier.gd`, `test_carrier_hangars.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 20 on `AnchorIdle` (`test_carrier.gd`, `test_mode_compatibility.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain crosses the corridor; on a route the `launch`, `battery`, `bow_cannon` and `pulse_ring` cues drive the same parts (`test_route_actions_carrier.gd`). |
 | 13 | Does its sprite communicate its state? | Yes for parts: three hangar door states, three core plating states, engine plumes that go out, wrecks (`test_ph10_sprites.gd`). The bare hull never looks damaged. |
@@ -248,7 +257,7 @@ carrier/
 ├── carrier_route_actions.gd    (its route actions: launch, battery, bow_cannon, pulse_ring; Phase 15 t17)
 ├── carrier_engine_plume.gd     (CarrierEnginePlume: the code-drawn engine flame, each engine's Light)
 ├── carrier_pulse_ring.tscn     (the anti-approach ring: an inherited energy_ring.tscn, exports only)
-├── carrier_hangars.gd          (CarrierHangars: doors, launches, caps, emergency deployment)
+├── carrier_hangars.gd          (CarrierHangars: the hangars' front over BossReinforcements, door states and art)
 ├── carrier_hangar_doors.gd     (CarrierHangarDoors: the doors, the open-bay art crossfaded over the closed sprite)
 └── carrier_config.gd / .tres   (CarrierConfig)
 ```
@@ -259,7 +268,7 @@ Gates: `tests/integration/test_carrier.gd`, `tests/integration/test_carrier_hang
 
 Open Space only; with `comms == null` (Assault, a scene-placed carrier) the hangars are exactly the ones above. `CarrierBrain._read_comms()` runs once per tick before the hangars tick.
 
-- **A living support** (`comms.support_alive`, channel state refreshed by `Encounter` every tick): the brain calls `CarrierHangars.set_support(alive)` each tick; while true, each `_open()` sets the
+- **A living support** (`comms.support_alive`, channel state refreshed by `Encounter` every tick): the brain calls `CarrierHangars.set_support(alive)` each tick; while true, each opening sets the
   next due time `launch_period x supported_launch_scale` (config, 0.6: 9 s -> 5.4 s) after it, and both live caps rise by `supported_cap_bonus` (config, 1: 3 -> 4 per hangar, 6 -> 7).
   A period already set is not recomputed. Never called (no channel), the hangars are today's.
 - **FORMATION_BROKEN:** read in SCREEN or PANIC, `CarrierHangars.pull_forward()` gives the earliest-due live, closed hangar that may launch `due = min(due, clock)` once; its 0.8 s door telegraph still runs and the caps

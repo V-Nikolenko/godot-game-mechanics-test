@@ -325,10 +325,11 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   rail fallback to delete. Gate `tests/integration/test_route_actions_twin.gd`.
 - **The Carrier on cue (t17).** `carrier_route_actions.gd` ticks the hangars (schedule off: `CarrierHangars.tick(delta, false)`), the ring
   and every mount itself. `launch(hangar, count, route, spacing)` opens the hangar's doors on the cue tick and, exactly 0.8 s later, releases
-  `count` swarm drones `spacing` s apart through the new seam **`CarrierHangars.cue_launch(id, count, spacing, make_child)`** (the action's
+  `count` swarm drones `spacing` s apart through **`CarrierHangars.cue_launch(id, count, spacing, make_child)`** (the shared `BossReinforcements.cue_launch()` since Phase 18 t2; the action's
   Callable builds each drone with a `RouteFollower` whose `origin_override` is the hangar `Mouth` at its own release tick; the starboard hangar
   flies the named `RouteLaunchPath` `mirrored(0.0)`; seeds `member_seed(carrier seed, k)` per released drone); a wrecked or busy hangar refuses,
-  a hangar wrecked mid-cycle releases nothing more, and `seal_cue_bays()` (the action's `cancel()`) shuts a cue cycle at once. `battery(side,
+  a hangar wrecked mid-cycle releases nothing more, and `seal_cue_bays()` (the action's `cancel()`) shuts a cue cycle at once. The drones are the carrier's escorts: they vanish when it leaves, and a gun lost on the route
+  never launches by itself nor blocks a cue. `battery(side,
   bursts)` / `bow_cannon(bursts)` follow the gunship's rule; `pulse_ring(gap_deg)` takes its gap from the cue and ends with the route.
   `cue_tail(launch)` = 0.8 + (count − 1) × spacing + the launch route's total. Carrier spawns use `WORLD_X_VIEW_Y`. No rail fallback existed.
   Gate `tests/integration/test_route_actions_carrier.gd`.

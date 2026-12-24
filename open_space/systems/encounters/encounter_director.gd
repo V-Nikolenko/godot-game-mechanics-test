@@ -6,7 +6,7 @@
 ## (1) **capture**: an orphan announced on `EventBus.enemy_spawned_orphan` while the director is inside its own spawn call
 ## (`_with_capture()`) belongs to that encounter: the twin pair's two drones; every later spawn path (dynamic, respawn, the
 ## Salvage event) goes through `_with_capture()` too; (2) `EventBus.boss_escort_spawned(escort, boss)` -> the boss's encounter;
-## (3) an orphan with meta `LAUNCHED_BY_META` -> its launcher's encounter (carrier hangar payloads, a tender's twin pair);
+## (3) an orphan with meta `LAUNCHED_BY_META` -> its launcher's encounter (a tender's twin pair);
 ## (4) anything else (asteroid shards, turret-group members, fence posts) is ignored.
 ##
 ## **Dynamic encounters** (§2.11): `try_spawn(def)` checks the spawn budget (owned / dynamic member caps, concurrency, type caps) and the
@@ -731,12 +731,13 @@ func _on_escort(escort: Node, boss: Node) -> void:
 		return
 	var enc := encounter_of(boss)
 	if enc != null:
-		_adopt(escort, enc)
+		_adopt(escort, enc, boss)
 
 
 ## An adopted child joins before its first tick: the encounter anchor, its own `tether_for()` tether (one slot, never
-## inbound: a `start_engaged` child enters COMBAT through `force_combat()`).
-func _adopt(enemy: Node, enc: Encounter) -> void:
+## inbound: a `start_engaged` child enters COMBAT through `force_combat()`). [param boss]: the ship an escort was announced for; an orphan's launcher
+## is read from its `LAUNCHED_BY_META`.
+func _adopt(enemy: Node, enc: Encounter, boss: Node = null) -> void:
 	var node := enemy as Node2D
 	if node == null or enc.has_member(node):
 		return
@@ -748,12 +749,14 @@ func _adopt(enemy: Node, enc: Encounter) -> void:
 		brain.set(&"tether", tether)
 		brain.set(&"comms", enc.comms)
 		# Phase 14 t13 (plan §2.13): a child of a launcher that answers duck-typed `dock_point(member)` (the Carrier) idles round it.
-		var launcher: Variant = node.get_meta(LAUNCHED_BY_META) if node.has_meta(LAUNCHED_BY_META) else null
+		var launcher: Variant = boss
+		if boss == null and node.has_meta(LAUNCHED_BY_META):
+			launcher = node.get_meta(LAUNCHED_BY_META)
 		if typeof(launcher) == TYPE_OBJECT and is_instance_valid(launcher) and launcher is Node2D \
 				and (launcher as Node).has_method(&"dock_point"):
 			brain.set(&"idle_host", launcher)
 			# Phase 14 t14: no idle cost tier for a child that idles round a moving host. A request held for up to 5 ticks drifts off
-			# the moving escort ring and a dock leg's mouth, and the host's last position at its death is read on the child's own tick.
+			# the moving escort ring and a dock leg's mouth.
 			tether.idle_tier = false
 	enc.add_member(node, tether, true)
 

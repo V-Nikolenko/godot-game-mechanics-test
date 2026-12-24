@@ -25,10 +25,12 @@ extends BaseEnemy
 ## r 420) is the pulse against hull-huggers; it exempts this hull and its owner group (launched children, t8) and, like every enemy energy weapon,
 ## never reaches a part. The brain ticks all of them; `died` ends the ring at once.
 ##
-## HANGARS (t8, §2.8; task plan docs/plans/cmwafsrbc00anqs2y9y0ovll4/3-plan.md). `CarrierHangars` drives the two HANGAR parts: doors open (yellow light,
-## the part hittable) `door_open_seconds` before each launch; children come out of each `Mouth` as siblings of this hull, in its owner group, and
-## outlive it. Open Space: every `launch_period` under the caps; Assault: once per hangar, 3.0 / 7.0 s after the centre enters the view. A destroyed
-## hangar never launches again; PANIC empties every live one at once.
+## HANGARS (Phase 10 §2.8; on the shared boss launcher since Phase 18 t2, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.2). `CarrierHangars` fronts one
+## `BossReinforcements` over the `Bay` of each HANGAR part: doors open (yellow light, the part hittable) `door_open_seconds` before each launch. Open Space:
+## every `launch_period` under the caps; Assault: once per hangar, 3.0 / 7.0 s after the centre enters the view. A destroyed hangar never launches again; a
+## lost gun makes the hangar on its side launch once; PANIC deploys every live one, doors first.
+## THE CHILDREN ARE ESCORTS: in `<carrier>Escorts`, in the owner group, announced on `EventBus.boss_escort_spawned`. They die with the carrier, unpaid
+## (`is_dying()`), and leave with it when it leaves.
 ##
 ## Nose-down art (`sprite_forward_angle` PI/2): the nose is local +y, port (the hull's left) is local +x, the stern local -y.
 ## Root body layer 0 / mask 0 (the station's rule, t6 D1): it ploughs through, and the player can fly onto the hull; the ARMOR contact (15 and a 220 px/s
@@ -50,6 +52,8 @@ signal core_exposed
 
 ## A rocket arms this far beyond the hull's half-diagonal (px), so it never hits its own hull.
 const ROCKET_CLEARANCE := 4.0
+## The escort container outlives a killed carrier by this (s), so its children's explosions are seen.
+const ESCORT_LINGER := 1.0
 const CORE := &"core"
 const BOW_SLOT := &"Bow"
 const DORSAL_SLOT := &"Dorsal"
@@ -58,6 +62,7 @@ const OUTER_ROLES: Array = [EnemyModule.Role.ENGINE, EnemyModule.Role.WEAPON, En
 
 var _owner_group: StringName = &""
 var _core_exposed: bool = false
+var _dying: bool = false
 ## The idle child holding the dock claim (instance id, 0 = none) and the hangar it claimed (Phase 14 t13, `dock_claim()`).
 var _dock_member_id: int = 0
 var _dock_bay: StringName = &""
@@ -125,9 +130,10 @@ func _build_weapons() -> void:
 	_carrier_brain.bind_weapons(bow, bank, _ring)
 
 
-## The hangars (t8, §2.8): one `CarrierHangars` over the two HANGAR parts, launching into this hull's parent with its owner group, ticked by the brain.
+## The hangars: one `CarrierHangars` over the two HANGAR parts, launching into this hull's escort container with its owner group, ticked by the brain.
 func _build_hangars() -> void:
-	_carrier_brain.bind_hangars(CarrierHangars.new(self, _hull, config if config != null else CarrierConfig.new(), _carrier_brain.rng, _owner_group))
+	var cfg := config if config != null else CarrierConfig.new()
+	_carrier_brain.bind_hangars(CarrierHangars.new(self, _hull, null, cfg, _carrier_brain.rng, _owner_group))
 
 
 func _apply_config(cfg: CarrierConfig) -> void:
@@ -169,6 +175,11 @@ func is_core_exposed() -> bool:
 	return _core_exposed
 
 
+## True from the instant the hull's `Health` reaches 0. `ScoreTracker` asks it: a child that dies with its carrier pays nothing.
+func is_dying() -> bool:
+	return _dying
+
+
 ## The two side batteries' mounts, port first (a wreck's mount stays listed, UNPOWERED).
 func battery_mounts() -> Array[TurretMount]:
 	var out: Array[TurretMount] = []
@@ -187,7 +198,7 @@ func missile_mount() -> TurretMount:
 	return _carrier_brain.missile_mount()
 
 
-## The hangars: doors, launches, caps and emergency deployment (t8).
+## The hangars: doors, launches and dock points; `hangars().launcher()` is the shared launcher behind them.
 func hangars() -> CarrierHangars:
 	return _carrier_brain.hangars()
 
@@ -197,7 +208,7 @@ func pulse_ring() -> EnergyRing:
 	return _ring
 
 
-## The group every carrier weapon exempts (this hull and, from t8, its launched children).
+## The group every carrier weapon exempts (this hull and its launched children).
 func owner_group() -> StringName:
 	return _owner_group
 
@@ -333,6 +344,15 @@ func _open_core_plating() -> void:
 	if core == null or core.is_destroyed() or core.sprite == null or core_open_texture == null:
 		return
 	core.sprite.texture = core_open_texture
+
+
+## `BaseEnemy`'s death, after the children's: they die with their carrier, in every context (hub, corridor, route).
+func _on_health_changed(current: int) -> void:
+	if current == 0 and not _dying:
+		_dying = true  # before the scuttle: the children's `died` asks for it
+		hangars().launcher().scuttle_all()
+		EscortContainer.linger(self, ESCORT_LINGER)
+	super._on_health_changed(current)
 
 
 func _on_core_destroyed(_part: EnemyModule) -> void:

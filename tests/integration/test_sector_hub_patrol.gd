@@ -1970,7 +1970,7 @@ func test_an_unengaged_hub_carrier_launches_nothing_in_30_seconds() -> void:
 
 
 ## The control: the player inside the 1100 px perceive radius. It notices, then launches within `notice_time` + `door_open_seconds` + one `launch_period`.
-func test_a_hub_carrier_with_the_player_inside_its_perceive_radius_launches_into_the_enemy_container() -> void:
+func test_a_hub_carrier_with_the_player_inside_its_perceive_radius_launches_escorts_into_its_encounter() -> void:
 	var run := _hub_carrier_run(Vector2(CARRIER_CONFIG.perceive_radius * 0.7, 0.0), 30.0)
 	var limit := CARRIER_CONFIG.notice_time + CARRIER_CONFIG.door_open_seconds + CARRIER_CONFIG.launch_period
 	assert_gte(run.first_at, 0.0, "a launch happened")
@@ -1978,11 +1978,16 @@ func test_a_hub_carrier_with_the_player_inside_its_perceive_radius_launches_into
 	var container: Node2D = run.built.container
 	var carrier: Carrier = run.carrier
 	assert_eq(carrier.get_parent(), container)
-	var escorts := 0
-	for c: Node in container.get_children():
-		if c != carrier and c.is_in_group(carrier.owner_group()):
-			escorts += 1
-	assert_gt(escorts, 0, "the escorts are children of the EnemyContainer, in the carrier's owner group")
+	var box := EscortContainer.of(carrier)
+	assert_not_null(box, "the escorts have their own container")
+	assert_eq(box.get_parent(), container, "inside the EnemyContainer")
+	var escorts := carrier.hangars().launcher().escorts()
+	assert_eq(escorts.size(), CARRIER_CONFIG.launch_count, "one launch of escorts")
+	var director := run.built.hub.find_children("*", "EncounterDirector", true, false)[0] as EncounterDirector
+	for e: Node2D in escorts:
+		assert_true(e.is_in_group(carrier.owner_group()), "in the carrier's owner group")
+		assert_eq(director.encounter_of(e), director.encounter_of(carrier), "a member of the carrier's encounter")
+		assert_eq(e.get_node("Brain").get("idle_host"), carrier, "that docks on it")
 
 
 # ── Phase 11 (plan §2.13, t13): the Space Fortress patrols the hub in its own combat zone ──────────────────────────────────

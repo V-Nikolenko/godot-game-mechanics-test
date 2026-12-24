@@ -413,7 +413,6 @@ const SEEDED := {
 	"res://assault/scenes/structures/turret_group/turret_group.gd": {"task": "t5: member_seed per slot", "ordered": true},
 	"res://assault/scenes/hazards/big_asteroid/big_asteroid.gd": {"task": "t10: a seeded split generator", "ordered": false},
 	"res://global/boss/boss_reinforcements.gd": {"task": "t18: escort seeds from the boss seed (the bays' launcher)", "ordered": true},
-	"res://assault/scenes/enemies/carrier/carrier_hangars.gd": {"task": "t17: hangar children", "ordered": true},
 	"res://assault/scenes/enemies/laser_tender/laser_tender.gd": {"task": "t16: the launched pair (`_make_drone()` instantiates, both launch functions seed before their add_child)", "ordered": false},
 	"res://assault/scenes/enemies/twin_laser_drone/twin_laser_pair_spawn.gd": {"task": "Phase 8 t14: the hub pair (rng_seed, +1)", "ordered": true},
 	"res://assault/scenes/systems/wave_manager/wave_manager.gd": {"task": "t5: the stamper itself", "ordered": true},

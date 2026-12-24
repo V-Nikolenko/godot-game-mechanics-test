@@ -37,6 +37,7 @@ var _fresh: Array = []
 var _tick := 0
 var _door_log: Array = []  # [tick, id, door]
 var _orphans := 0
+var _escorts: Array = []  # [escort, boss]
 
 
 func before_each() -> void:
@@ -45,17 +46,25 @@ func before_each() -> void:
 	_door_log.clear()
 	_tick = 0
 	_orphans = 0
+	_escorts.clear()
 	EventBus.enemy_spawned_orphan.connect(_on_orphan)
+	EventBus.boss_escort_spawned.connect(_on_escort)
 
 
 func after_each() -> void:
 	if EventBus.enemy_spawned_orphan.is_connected(_on_orphan):
 		EventBus.enemy_spawned_orphan.disconnect(_on_orphan)
+	if EventBus.boss_escort_spawned.is_connected(_on_escort):
+		EventBus.boss_escort_spawned.disconnect(_on_escort)
 	_roots.clear()
 
 
 func _on_orphan(_n: Node) -> void:
 	_orphans += 1
+
+
+func _on_escort(escort: Node, boss: Node) -> void:
+	_escorts.append([escort, boss])
 
 
 # --- fixtures ------------------------------------------------------------------------------------------------------------
@@ -255,7 +264,8 @@ func test_a_port_launch_opens_the_doors_then_releases_its_drones_onto_the_route_
 	var port := _drones_of(PORT)
 	assert_eq(port.size(), 3, "exactly three drones")
 	assert_eq(_drones_of(STARBOARD).size(), 0)
-	assert_eq(_orphans, 3, "each announced once")
+	assert_eq(_orphans, 0, "no orphan signal")
+	assert_eq(_escorts, port.map(func(d: Dictionary) -> Array: return [d["drone"], c]), "each announced once, as the carrier's escort")
 	if port.size() == 3:
 		assert_eq(int(port[0]["tick"]) - int(opened[0]), 52, "the first drone 0.8 s (52 ticks) after the doors start opening")
 		assert_eq(int(port[1]["tick"]) - int(port[0]["tick"]), 32, "0.5 s apart")
@@ -266,7 +276,7 @@ func test_a_port_launch_opens_the_doors_then_releases_its_drones_onto_the_route_
 			var drone: Node2D = d["drone"]
 			assert_true(is_instance_valid(drone))
 			assert_eq(_follower(drone).origin(), d["origin"] as Vector2, "the route's origin is the mouth")
-			assert_eq(drone.get_parent(), c.get_parent(), "a sibling of the carrier")
+			assert_eq(drone.get_parent(), EscortContainer.of(c), "in the carrier's escort container")
 			assert_true(drone.is_in_group(c.owner_group()), "in the carrier's owner group")
 			assert_true((drone as BaseEnemy).is_route_driven(), "route-driven")
 			assert_true((drone as BaseEnemy).is_ai_suspended(), "its brain suspended")
@@ -329,6 +339,36 @@ func test_a_wrecked_hangar_launches_nothing() -> void:
 			killed[0] = true)
 	assert_true(killed[0])
 	assert_eq(_drones.size(), 1, "nothing more after the wreck")
+
+
+func test_a_gun_lost_on_a_route_never_blocks_that_sides_launch_cue_nor_launches_by_itself() -> void:
+	var cue := _cue(1.0, &"launch", {"hangar": "port", "count": 2, "route": ROUTE_NAME, "spacing": 0.5})
+	for cued: bool in [true, false]:
+		var h := _world()
+		var c := _carrier([cue] if cued else [])
+		_run(c, 20)
+		_part(c, CarrierBrain.GUN_PORT).destroy()
+		assert_eq(c.hangars().launcher().pending(PORT), 1, "precondition: the lost gun queued a launch")
+		_run(c, _ticks(6.0))
+		if cued:
+			assert_eq(_door_ticks(PORT, CarrierHangars.Door.OPENING), [64], "the cue opens the doors on its own tick, once")
+			assert_eq(_drones.size(), 2, "its drones come out, and only they")
+			assert_eq(_drones.map(func(d: Dictionary) -> int: return d["tick"]), [64 + 52, 64 + 52 + 32], "on the cue's own times")
+		else:
+			assert_eq(_door_log.size(), 0, "without a cue no door moves")
+			assert_eq(_drones.size(), 0, "and nothing comes out")
+		assert_eq(c.hangars().launcher().pending(PORT), 1, "the queued launch never opens on a route")
+
+
+func test_a_carrier_killed_on_a_route_takes_its_cued_drones_with_it() -> void:
+	var h := _world()
+	var c := _carrier([_cue(0.1, &"launch", {"hangar": "port", "count": 2, "route": ROUTE_NAME, "spacing": 0.2})])
+	_run(c, _ticks(0.1 + 0.8 + 0.2) + 4)
+	assert_eq(_drones.size(), 2, "precondition: both are out")
+	_part(c, &"core").destroy()
+	assert_true(c.is_dying())
+	for d: Dictionary in _drones:
+		assert_true((d["drone"] as BaseEnemy).was_killed, "a cued drone dies with its carrier")
 
 
 func test_a_launch_is_refused_without_a_route_for_an_unknown_or_busy_hangar_or_out_of_view() -> void:
