@@ -5978,3 +5978,33 @@ table row; Phase 20 audits them.
 - No phase owns, found by t17 and older than this epic: `intro_cutscene.tscn` and the Voeter K05M assault mission point at
   `res://assault/scenes/levels/level_1.tscn`, which does not exist; the Fortuna race mission's `scene_path` is an absolute Windows path.
   A route big asteroid never applies its 9999 one-shot (`velocity` is never written on a route), so it deals 40.
+
+## Phase 18 - Enemy rework, phase 18: Carrier and Heavy Gunship on the shared boss machinery (module-tied launches, geometry weapons, phase rules) (2026-12-24)
+
+Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Proposed; the owner has not approved it yet. Every number is a first guess.
+
+**Reverses earlier decisions, on purpose.**
+- **Carrier hangar children are boss escorts now** (Phase 10 t8 made them siblings that outlive the hull; Phase 11 left them "as they are until Ph18"). They live in `<carrier>Escorts`, are announced only on
+  `EventBus.boss_escort_spawned`, pay kill score and combo only, and die unpaid with the Carrier (`Carrier.is_dying()`). A Carrier that leaves takes them with it, so lint **L15 `launch_outlives_ship`** (ERROR) guards levels.
+- **The emergency launch is telegraphed** (0.8 s of doors), no longer on the same tick.
+- **The missile bank is held until the core opens** (it fired from the start).
+- **A Heavy Gunship band is entered at or below its threshold** (420 / 700 is OVERHEAT, 210 is EMERGENCY; it was strictly below).
+- **Its own rockets pass through it** (`rockets_pass_through()`, duck-typed, also the Carrier; every other launcher unchanged). `rocket_difficulty_cap()` stays: raising it is Phase 20's.
+
+**Architecture and names later phases build on.**
+- `CarrierHangars` is a front over `BossReinforcements` and holds no launch logic. New opt-in bay fields: `live_cap`, `wait_for_room`, `finish_cycle`, `outward_from_part`, `loss_count` (a lost part among `watch_ids` queues a launch
+  on a bay of any trigger). New launcher methods: `set_tempo`, `pull_forward`, `cue_launch`, `seal_cue_bays`, `hold_open`, `children_of`, `door_progress`. `EscortContainer.linger(host, seconds)`. Defaults are bit-identical.
+- A destroyed hangar never launches again; losing a gun makes the hangar on that side launch once. One `Bay` per part stays the rule.
+- Ladders: Carrier `screen` / `underway` (2 outer parts) / `core_exposed` (3) / `overload` (core <= 40 %); Heavy Gunship `controlled` / `overheat` / `emergency`. Both answer `phase_snapshot()` with the six fortress keys, from phase state only. `CarrierBrain.Phase`
+  and `HeavyGunshipBrain.HullPhase` stay beside them, append-only.
+- **On an Assault route a phase changes what a cue does, what is vulnerable and what is drawn. It never adds an uncued action and never moves the ship.** So no ram, no emergency launch and no vent on a route; each phase still changes at least two aspects there.
+- The Carrier's shield is `ShieldSector` without a generator (`standalone`, `collapse()`); it locks nothing.
+- `carrier_side_beam.tscn` on each gun part: a dead battery still leaves its side safe. One side at a time, turn capped at 0.25 rad/s while lit (tip 311 px/s <= 360). `CarrierBrain.attack_gate_for(part_id)` is the Carrier's first concurrency gate (cap 2; the pulse ring does not count).
+- `global/boss/ram_cycle.gd` (`RamCycle`), `ram_lane.gd` (moved there) and `wake_trail.gd` (`WakeTrail`) are extracted from the Dreadnought with no behaviour change. The Carrier's charge ends on its leash circle, so the hub clearance promise holds.
+- `TurretMount.Variant.BROADSIDE_WALL` (appended): parallel rounds along the flank. `global/components/wreck_sparks.gd` on weapon wrecks of the two ships.
+- Difficulty tags: `side_beam_period`, `ram_cooldown`, `ram_wind_up_seconds`, `max_concurrent_attacks`, as on the two bosses. Nothing else new is tagged.
+
+**Deferred or declined.**
+- Phase 19: enemy beams and rings hurting enemy parts, hull line of sight, capital wrecks, damaged looks for plain hulls.
+- Phase 20: difficulty of every other new number, the Gunship's rocket guidance on Hard, burst-cannon warnings, the dying-twice guard.
+- Declined, each needs its own idea or an owner request: defence-site encounters, squad beams, re-pairing lone Twin-Laser Drones, the anti-approach pulse as an EMP, EMP dropping boss shields, overlapping arcs of the Fortress and Dreadnought.

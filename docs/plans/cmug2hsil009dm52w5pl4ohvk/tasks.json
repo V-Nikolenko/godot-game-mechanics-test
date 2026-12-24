@@ -1,0 +1,256 @@
+{
+  "tasks": [
+    {
+      "key": "t1",
+      "title": "A boss's launch bay can wait for room, launch on a cue and answer a lost part",
+      "description": "Extend ReinforcementBay and BossReinforcements with the opt-in fields and methods the Carrier's hangars need (per-bay cap, wait for room, finish the door cycle, launch direction from the part, a launch on a lost part, tempo, pull-forward, cue launches, queries) and give EscortContainer an optional linger. Files: global/boss/reinforcement_bay.gd, boss_reinforcements.gd, escort_container.gd, tests/integration/test_boss_reinforcements.gd. No ship uses the new options yet.",
+      "acceptanceCriteria": "Every row of 4.1 passes. The Space Fortress and Dreadnought test files are green and unedited, and a one-off before/after run of their escorts (tick, position, seed) shows no difference; the result is quoted in the final message.",
+      "type": "refactor",
+      "complexity": "large",
+      "dependsOn": [],
+      "planSections": [
+        "2.1",
+        "4.1"
+      ]
+    },
+    {
+      "key": "t2",
+      "title": "The Carrier's drones come from its own hangars through the boss launcher, and go down with it",
+      "description": "Turn CarrierHangars into a front over BossReinforcements: Bay nodes in carrier.tscn, config written to the bays, escorts in the Carrier's escort container, is_dying() with a scuttle and a lingering container, the encounter director's adoption with the idle host, and the route launch cue. Rewrite the tests that assert the old sibling / outlive rule and remove carrier_hangars.gd from the determinism test's SEEDED list.",
+      "acceptanceCriteria": "Rows of 4.2 pass in both harnesses. carrier_hangars.gd instantiates nothing. A destroyed hangar launches nothing in any door state; a killed Carrier's live drones die with it and pay no score; a hub Carrier's drones join its encounter and still dock. test_emergent_strike_group.gd is green unedited. The leak check is clean.",
+      "type": "feature",
+      "complexity": "large",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.1",
+        "2.2",
+        "4.2"
+      ]
+    },
+    {
+      "key": "t3",
+      "title": "A level cannot be drawn so that the Carrier's drones vanish in front of the player",
+      "description": "Add lint rule L15 launch_outlives_ship and RouteActions.children_die_with_ship(). Files: assault/layout/layout_lint.gd, route_actions.gd, carrier_route_actions.gd, test_layout_lint.gd, and the lint section of docs/architecture/modules/assault.md.",
+      "acceptanceCriteria": "A synthetic Carrier leaving 0.5 s too early is an error, one leaving in time is not, the Laser Tender is not checked, and every shipped layout has zero errors at all four difficulties.",
+      "type": "feature",
+      "complexity": "small",
+      "dependsOn": [
+        "t2"
+      ],
+      "planSections": [
+        "2.3",
+        "4.3"
+      ],
+      "effort": "medium"
+    },
+    {
+      "key": "t4",
+      "title": "Art for the overheating Gunship, the dying Carrier and the side-beam lens",
+      "description": "Draw four PNGs with PixelLab under assault/assets/sprites/enemies/: carrier/critical_overlay.png, carrier/beam_emitter.png, heavy_gunship/heat_overlay.png, heavy_gunship/critical_overlay.png. Follow the pixel-art-generation skill; add their size and opacity rows to test_ph10_sprites.gd. No scene change.",
+      "acceptanceCriteria": "All four files have the stated sizes, are strictly top-down, line up with the shipped hull textures when laid over them, are at most 90 % opaque and were each opened and looked at. No existing texture changed.",
+      "type": "art",
+      "complexity": "medium",
+      "dependsOn": [],
+      "planSections": [
+        "2.4"
+      ]
+    },
+    {
+      "key": "t5",
+      "title": "Taking the Carrier apart moves it through phases: shields up, then underway, then open core",
+      "description": "Add the PhaseDriver with three rungs to carrier.tscn, phase_snapshot(), the collapsing shield over engines and hangars (a generator-free mode of ShieldSector), the slow first phase, the per-phase battery cooldown and the missile bank held until the core opens. Works in Open Space, in the Assault crossing and on a route. New test_carrier_phases.gd.",
+      "acceptanceCriteria": "Rows of 4.4 pass. test_boss_phase_rules.gd finds carrier.tscn and validates it. Each rung changes every declared aspect in Open Space and at least two in the crossing and on a route. The crossing speed stays 90 px/s. test_shield_sector.gd's existing rows are unedited.",
+      "type": "feature",
+      "complexity": "large",
+      "dependsOn": [
+        "t2"
+      ],
+      "planSections": [
+        "2.5",
+        "4.4"
+      ]
+    },
+    {
+      "key": "t6",
+      "title": "The Carrier burns a long beam out of its side, and losing that gun stops it",
+      "description": "Add carrier_side_beam.tscn on both gun parts, its clock and turn cap in CarrierBrain, the per-part attack gate for all Carrier weapons, the side_beam route cue, the emitter sprite, the difficulty tags and their inequality. New test_carrier_side_beam.gd.",
+      "acceptanceCriteria": "Rows of 4.5 pass in both harnesses. The fairness check reads the scene and config and fails for a synthetic turn cap of 0.35. A dead gun's side is safe from beam and battery. No beam stays lit or drawn after an EMP, a suspension or death.",
+      "type": "feature",
+      "complexity": "large",
+      "dependsOn": [
+        "t4",
+        "t5"
+      ],
+      "planSections": [
+        "2.6",
+        "4.5"
+      ]
+    },
+    {
+      "key": "t7",
+      "title": "With its core open the Carrier fires missiles and guards its stern",
+      "description": "Add the stern gun slot, arm it and the missile bank from core_exposed, add the missiles and stern_gun route cues (refused until the core is open), and measure the Carrier's bullet density. New test_carrier_density.gd.",
+      "acceptanceCriteria": "Rows of 4.6 pass. Both weapons are silent before the core opens in every context. Density stays inside 13.3 rounds/s mean and 30 in any 2 s, with the bounds unchanged.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t6"
+      ],
+      "planSections": [
+        "2.6",
+        "2.7",
+        "4.6"
+      ]
+    },
+    {
+      "key": "t8",
+      "title": "The Dreadnought's ram works exactly as before, from code another ship can use",
+      "description": "Extract the ram cycle from dreadnought_brain.gd into global/boss/ram_cycle.gd and move ram_lane.gd to global/boss/. No behaviour change. New tests/unit/test_ram_cycle.gd; update the docs that name the old path.",
+      "acceptanceCriteria": "Every Dreadnought test file is green and unedited. The differential run (one seed per harness, 60 s of critical) shows zero differences and is quoted in the final message. The ram_cycle rows of 4.7 pass.",
+      "type": "refactor",
+      "complexity": "large",
+      "dependsOn": [],
+      "planSections": [
+        "2.8",
+        "4.7"
+      ]
+    },
+    {
+      "key": "t9",
+      "title": "The Dreadnought's exhaust trail works exactly as before, from code another ship can use",
+      "description": "Extract the wake laying from dreadnought_brain.gd into global/boss/wake_trail.gd. No behaviour change. New tests/unit/test_wake_trail.gd.",
+      "acceptanceCriteria": "test_dreadnought_wake.gd and test_engine_wake.gd are green and unedited; the wake_trail rows of 4.7 pass.",
+      "type": "refactor",
+      "complexity": "small",
+      "dependsOn": [
+        "t8"
+      ],
+      "planSections": [
+        "2.9",
+        "4.7"
+      ]
+    },
+    {
+      "key": "t10",
+      "title": "A dying Carrier overloads its engines and tries to ram the player",
+      "description": "Add the overload rung, the Open Space ram through RamCycle held inside the leash circle, the engine exhaust, the critical overlay and the orange core light. New test_carrier_ram.gd; ladder rows in test_carrier_phases.gd; difficulty tags for the ram.",
+      "acceptanceCriteria": "Rows of 4.8 pass. The hull centre never leaves the leash circle. The lane leaves both player ships time to step out at all four difficulties. No ram with both engines dead, in the crossing or on a route.",
+      "type": "feature",
+      "complexity": "large",
+      "dependsOn": [
+        "t4",
+        "t7",
+        "t9"
+      ],
+      "planSections": [
+        "2.6",
+        "2.8",
+        "2.9",
+        "2.10",
+        "4.8"
+      ]
+    },
+    {
+      "key": "t11",
+      "title": "The Heavy Gunship no longer kills itself with its own rockets",
+      "description": "Let a launcher that answers rockets_pass_through() be ignored by its own rockets for their whole life. The Heavy Gunship and the Carrier answer true; every other launcher behaves as today. Files: enemy_rocket.gd, heavy_gunship.gd, carrier.gd, test_enemy_rockets.gd, test_heavy_gunship.gd.",
+      "acceptanceCriteria": "Rows of 4.9 pass. A one-off run of 24 seeds at Normal and at Hard shows zero self-hits and is quoted in the final message. rocket_difficulty_cap() is unchanged.",
+      "type": "bug",
+      "complexity": "small",
+      "dependsOn": [],
+      "planSections": [
+        "2.11",
+        "4.9"
+      ]
+    },
+    {
+      "key": "t12",
+      "title": "You can see when the Heavy Gunship overheats and when it is nearly dead",
+      "description": "Put the Heavy Gunship's three health bands on a PhaseDriver, add phase_snapshot() and the heat and critical overlays, and make the phases show on a level route. New test_heavy_gunship_phases.gd; the band-edge rows in test_heavy_gunship.gd move by one hit point.",
+      "acceptanceCriteria": "Rows of 4.10 pass. test_boss_phase_rules.gd validates heavy_gunship.tscn. Heat, venting and emergency boosts behave as before; vents never open on a route.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t4",
+        "t11"
+      ],
+      "planSections": [
+        "2.12",
+        "4.10"
+      ]
+    },
+    {
+      "key": "t13",
+      "title": "A hot Heavy Gunship fires a wall of shots along its whole side",
+      "description": "Add the BROADSIDE_WALL turret mount variant, a second slot on both battery parts, and switch the batteries to it from overheat (two walls in emergency), in the brain and in the battery route cue.",
+      "acceptanceCriteria": "Rows of 4.11 pass in both harnesses and on a route. The wall can be left in time by the slower player, read from the scene, and a synthetic wider wall fails. A dead battery fires neither weapon.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t12"
+      ],
+      "planSections": [
+        "2.12",
+        "2.13",
+        "4.11"
+      ]
+    },
+    {
+      "key": "t14",
+      "title": "Wrecked gun banks on both heavy ships throw sparks",
+      "description": "Add global/components/wreck_sparks.gd and attach it to the weapon parts of the Carrier and the Heavy Gunship, started when the part is destroyed.",
+      "acceptanceCriteria": "Rows of 4.12 pass; the determinism test is unedited and green.",
+      "type": "feature",
+      "complexity": "small",
+      "dependsOn": [
+        "t5",
+        "t12"
+      ],
+      "planSections": [
+        "2.14",
+        "4.12"
+      ],
+      "effort": "medium"
+    },
+    {
+      "key": "t15",
+      "title": "Level 1's Carrier uses its side beam, and its missiles once you open the core",
+      "description": "Add side_beam and missiles cues to the Carrier spawn in level_1_layout.tscn, in windows where no other level ship crosses the beam. Update test_level1_patterns.gd and the level 1 notes in assault.md.",
+      "acceptanceCriteria": "Rows of 4.13 pass. Zero lint errors at all four difficulties with the budget unchanged. The final message lists the chosen cue times and, if one side got no beam, why.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t3",
+        "t7",
+        "t13"
+      ],
+      "planSections": [
+        "2.6",
+        "2.7",
+        "2.15",
+        "4.13"
+      ]
+    },
+    {
+      "key": "t16",
+      "title": "Both ships prove their phases in both modes, and the game's documentation describes them",
+      "description": "Add the shared phases spec to mode_specs.gd for both ships, re-read both ENEMY.md checklists, the roster table, global.md, assault.md, PROJECT.md and CLAUDE.md against the code, run the gate, leak and timing scripts, and write the epic dossier in docs/epics-done/cmug2hsil009dm52w5pl4ohvk/ plus the 'Phase 18 - as built' section of DECISIONS.md with the owner's play-check list.",
+      "acceptanceCriteria": "Rows of 4.14 pass. GUT time is at or under 219 s, or the overrun is explained. The dossier names every number that was never played, and what Phases 19 and 20 inherit.",
+      "type": "chore",
+      "complexity": "medium",
+      "dependsOn": [
+        "t10",
+        "t14",
+        "t15"
+      ],
+      "planSections": [
+        "4.14",
+        "5",
+        "6",
+        "7"
+      ]
+    }
+  ]
+}
