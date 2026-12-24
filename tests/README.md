@@ -1068,6 +1068,22 @@ the race hazards and Level 1's laser columns cannot be silently narrowed, and pi
 "collide with nothing". Plus the shared ring pattern (`integration/test_radial_attack_pattern.gd`) — ring vs fan spacing, aiming,
 `spawn_radius`, that it ignores `ship.rotation`, and that `bullet_count <= 0` fires nothing.
 
+### Both modes (Phase 17): a new enemy owes an entry
+
+`integration/test_mode_compatibility.gd` fails any scene under `assault/scenes/enemies/` with a `BaseEnemy` root that has no
+entry in `helpers/mode_specs.gd::SPECS` (and any entry whose scene is gone). Each entry runs twice, in
+`EnemyAIHarness.open_space()` and `assault()`, **with the same params and no branch on the mode**:
+
+- the shared spec: spawn at (640, 200), player at (640, 560), 60 hand ticks, group `enemies`, finite, not self-freed, then one
+  lethal hit and `died` exactly once;
+- its family spec `{spec, params, kill}`: `engages` (a brain phase within `seconds`, which must be under `engage_seconds`),
+  `pair`, `wards`, `aims`, `structure` (`params.job`) or `target`. `kill` is `hull` (default), `core` (bosses, the Carrier) or
+  `plates` (the Ram).
+
+It also requires every `WaveBuilder` scene with an `EnemyMover` to have its own `<family>_route_actions.gd` (the routed half
+of Assault; `ROUTE_EXEMPT` takes a reason). The "assault" harness is the *constrained brain*, not a route ship. Hand ticks
+only; behaviour detail stays in the family's own suite.
+
 ### Difficulty in tests (Phase 16)
 
 - **The suite runs at Normal.** `res://.gutconfig.json`'s pre-run hook calls `EnemyDifficulty.set_override(NORMAL)`. A row that

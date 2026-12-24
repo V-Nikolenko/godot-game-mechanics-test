@@ -1,0 +1,107 @@
+## The both-modes gate (Phase 17 t13; epic plan docs/plans/cmug256vl006dm52w4lr1k3yt/3-plan.md §2.13): **every enemy is proven to
+## live, fight and die in both Open Space and Assault**, and a new enemy without that proof fails here.
+##
+## The table and the specs are `tests/helpers/mode_specs.gd`. Each enemy runs the shared spec (spawn, live, die once) and its
+## family spec, with the same parameters in an `open_space()` and an `assault()` harness; no spec branches on the mode.
+## Routed families must also have route actions of their own, which is how they fight in a level.
+##
+## Every check returns messages, so each has a synthetic case that proves it can fail.
+extends GutTest
+
+const MODE_SPECS: GDScript = preload("res://tests/helpers/mode_specs.gd")
+const PLAIN_ENEMY: PackedScene = preload("res://tests/helpers/fixture_plain_enemy.tscn")
+const FIXTURE_PATH := "res://tests/helpers/fixture_plain_enemy.tscn"
+const FIGHTER_PATH := "res://assault/scenes/enemies/fighter/fighter.tscn"
+
+
+## Frees itself on its first tick.
+class SelfFreeing extends BaseEnemy:
+	func _physics_process(_delta: float) -> void:
+		queue_free()
+
+
+## Emits `died` twice.
+class TwiceDying extends BaseEnemy:
+	func _ready() -> void:
+		super._ready()
+		add_to_group("enemies")
+
+	func _on_health_changed(current: int) -> void:
+		super._on_health_changed(current)
+		if current == 0:
+			died.emit()
+
+
+## The plain fixture enemy with its root script swapped for [param script].
+func _synthetic(script: GDScript) -> PackedScene:
+	var node := PLAIN_ENEMY.instantiate()
+	node.set_script(script)
+	var scene := PackedScene.new()
+	assert_eq(scene.pack(node), OK)
+	node.free()
+	return scene
+
+
+func _shared(scene: PackedScene) -> PackedStringArray:
+	return await MODE_SPECS.run_in_both(self, func(h): return await MODE_SPECS.shared(h, scene, &"hull"))
+
+
+# ── The gate ─────────────────────────────────────────────────────────────────────────────────────
+
+func test_every_enemy_scene_has_an_entry_and_no_entry_is_stale() -> void:
+	var scenes: PackedStringArray = MODE_SPECS.enemy_scenes()
+	assert_gte(scenes.size(), 28, "the sweep must find the whole roster")
+	assert_eq("\n".join(MODE_SPECS.table_problems(scenes, MODE_SPECS.SPECS)), "")
+
+
+func test_every_enemy_lives_fights_and_dies_in_both_worlds(path: String = use_parameters(MODE_SPECS.SPECS.keys())) -> void:
+	var problems: PackedStringArray = await MODE_SPECS.run_entry(self, load(path) as PackedScene, MODE_SPECS.SPECS[path])
+	assert_eq("\n".join(problems), "", path.get_file())
+
+
+func test_every_mover_driven_wave_builder_enemy_has_route_actions() -> void:
+	var paths: PackedStringArray = MODE_SPECS.wave_builder_scenes()
+	assert_true(paths.has(FIGHTER_PATH), "sanity: the WaveBuilder constants were read")
+	assert_eq("\n".join(MODE_SPECS.route_problems(paths, MODE_SPECS.ROUTE_EXEMPT)), "")
+
+
+# ── The gate can fail ────────────────────────────────────────────────────────────────────────────
+
+func test_an_enemy_scene_with_no_entry_fails() -> void:
+	var scenes: PackedStringArray = MODE_SPECS.enemy_scenes("res://tests/helpers")
+	assert_true(scenes.has(FIXTURE_PATH), "sanity: the sweep finds a BaseEnemy scene")
+	assert_string_contains("\n".join(MODE_SPECS.table_problems(scenes, MODE_SPECS.SPECS)), FIXTURE_PATH + ": no entry")
+
+
+func test_a_stale_entry_fails() -> void:
+	var problems: PackedStringArray = MODE_SPECS.table_problems(PackedStringArray(), {"res://gone.tscn": {}})
+	assert_string_contains("\n".join(problems), "res://gone.tscn: stale")
+
+
+func test_an_unreachable_phase_fails_in_both_worlds() -> void:
+	var params: Dictionary = (MODE_SPECS.SPECS[FIGHTER_PATH]["params"] as Dictionary).duplicate()
+	params["phases"] = [999]
+	params["seconds"] = 0.5
+	var scene := load(FIGHTER_PATH) as PackedScene
+	var problems: PackedStringArray = await MODE_SPECS.run_in_both(self,
+			func(h): return MODE_SPECS.engages(h, scene, params))
+	assert_eq(problems.size(), 2, "\n".join(problems))
+	assert_string_contains("\n".join(problems), "never entered phase")
+
+
+func test_an_enemy_that_frees_itself_fails_in_both_worlds() -> void:
+	var problems := await _shared(_synthetic(SelfFreeing))
+	assert_string_contains("\n".join(problems), "[open_space] freed itself")
+	assert_string_contains("\n".join(problems), "[assault] freed itself")
+
+
+func test_an_enemy_that_dies_twice_fails_in_both_worlds() -> void:
+	var problems := await _shared(_synthetic(TwiceDying))
+	assert_string_contains("\n".join(problems), "[open_space] `died` emitted 2 times")
+	assert_string_contains("\n".join(problems), "[assault] `died` emitted 2 times")
+
+
+func test_a_mover_driven_enemy_without_route_actions_fails() -> void:
+	var problems: PackedStringArray = MODE_SPECS.route_problems(PackedStringArray([FIXTURE_PATH]), {})
+	assert_string_contains("\n".join(problems), "no route actions")
+	assert_string_contains("\n".join(MODE_SPECS.route_problems(PackedStringArray(), {FIXTURE_PATH: "x"})), "stale ROUTE_EXEMPT")
