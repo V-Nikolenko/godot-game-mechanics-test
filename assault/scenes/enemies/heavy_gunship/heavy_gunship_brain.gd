@@ -2,10 +2,11 @@
 ## docs/plans/cmwafsrb100a7qs2yvre9y1o2/3-plan.md and docs/plans/cmwafsrb400abqs2yt38khcyu/3-plan.md). A mobile gun platform: it keeps its distance,
 ## turns a battery side-on to the player, strafes a wide arc and boosts away when rushed. It never parks and never leaves the fight on low health.
 ##
-## HULL PHASES (t5) are read off the root `Health` once a tick, one way only (a `repair()` never steps back; `hull_phase_changed`):
-##   CONTROLLED  >= `overheat_ratio`   the defensive fight below (BROADSIDE / BREAK_AWAY).
-##   OVERHEAT    >= `emergency_ratio`  each gun burst adds 1 heat when it ends (its mount enters COOLDOWN); at `heat_limit` the hull VENTs.
-##   EMERGENCY   below                 every fight phase becomes EMERGENCY: boosts away every `emergency_period`, rear missiles after each boost.
+## HULL PHASES (t5) are the root's `PhaseDriver` ladder (Phase 18 t12), which this brain `evaluate()`s and reads once a tick (a health write that
+## emits nothing is seen then), one way only (a `repair()` never steps back; `hull_phase_changed`):
+##   CONTROLLED  above `overheat_ratio`        the defensive fight below (BROADSIDE / BREAK_AWAY).
+##   OVERHEAT    at or below `overheat_ratio`  each gun burst adds 1 heat when it ends (its mount enters COOLDOWN); at `heat_limit` the hull VENTs.
+##   EMERGENCY   at or below `emergency_ratio` every fight phase becomes EMERGENCY: boosts away every `emergency_period`, rear missiles after each boost.
 ##
 ## Phases (IDEAS §4 vocabulary in brackets):
 ##   APPROACH    [APPROACH]   `arrive` at the point `held_range()` from the player on the line to it, the nose (the heavy cannon) on the
@@ -52,7 +53,7 @@ extends EnemyBrain
 
 ## Append-only.
 enum Phase { APPROACH, BROADSIDE, BREAK_AWAY, VENT, EMERGENCY, DISENGAGE, IDLE, NOTICING, RETURNING }
-## Append-only. Read off the root `Health`; entering a band is one-way.
+## Append-only, in the `PhaseDriver` ladder's order (its index is the value). Entering a band is one-way.
 enum HullPhase { CONTROLLED, OVERHEAT, EMERGENCY }
 
 ## Emitted on every transition, with the phase entered.
@@ -60,6 +61,9 @@ signal phase_changed(new_phase: int)
 ## Emitted once per band entered (a jump straight to EMERGENCY emits once), with the band.
 signal hull_phase_changed(hull_phase: int)
 
+## The ladder's `phase_id`s past `controlled` (`heavy_gunship.tscn`'s `PhaseDriver`).
+const OVERHEAT_RUNG := &"overheat"
+const EMERGENCY_RUNG := &"emergency"
 ## The module ids of the gun parts (battery and cannon mounts), the rear missile part and the vents.
 const BATTERY_PORT := &"battery_port"
 const BATTERY_STARBOARD := &"battery_starboard"
@@ -89,7 +93,7 @@ const MAX_IDLE_PHASE_OFFSET := 0.35
 ## The arc's angle never leads the hull's own bearing from the player by more than this (rad), so a moving player cannot drag the orbit
 ## anchor away from the hull (at 140 px/s it would chase it and lose the range).
 const ORBIT_MAX_LEAD := 0.35
-## Floating-point slack for the brain's own clocks and the band edges (132 ticks of 1/60 s must reach 2.2 s; 420 / 700 is exactly 0.6).
+## Floating-point slack for the brain's own clocks (132 ticks of 1/60 s must reach 2.2 s).
 const CLOCK_EPS := 1e-6
 
 ## Set by `heavy_gunship.gd` before the first tick. A fresh default keeps a bare brain steppable.
@@ -146,6 +150,7 @@ var _reversal_left: float = 0.0
 ## EMERGENCY: seconds since the last emergency boost started (primed to `emergency_period` on entry, so the first is due at once).
 var _emergency_clock: float = 0.0
 var _light: StateLight
+var _driver: BossPhaseDriver
 ## `[EnemyModule, StateLight or null, Array[TurretMount]]` per part, in tree order (`bind_mounts()`).
 var _parts: Array = []
 var _missile_mounts: Array[TurretMount] = []
@@ -156,6 +161,7 @@ func _ready() -> void:
 	super._ready()
 	if actor != null:
 		_light = actor.get_node_or_null(^"StateLight") as StateLight
+		_driver = actor.get_node_or_null(^"PhaseDriver") as BossPhaseDriver
 
 
 ## Hands the brain its parts (called by the root once `build_mounts()` has run): caches each part's light and mounts, hears every gun mount's burst
@@ -271,9 +277,19 @@ func accepts_tow() -> bool:
 
 ## The range the gunship holds: the corridor is narrower than the open sky, and EMERGENCY holds further out.
 func held_range() -> float:
-	if phase == Phase.EMERGENCY:
-		return config.assault_preferred_range + config.emergency_assault_extra if _assault() else config.emergency_range
-	return config.assault_preferred_range if _assault() else config.preferred_range
+	return _range_for(phase == Phase.EMERGENCY, _assault())
+
+
+## `[held range, boosts]` as the emergency rung sets it, or not (`HeavyGunship.phase_snapshot()`). The arena is asked of the tree, so the answer
+## is the same before the first tick has built the budget.
+func movement_snapshot(emergency: bool) -> Array:
+	return [_range_for(emergency, EnemyWorld.arena(actor.get_tree()) != null), emergency]
+
+
+func _range_for(emergency: bool, assault: bool) -> float:
+	if emergency:
+		return config.assault_preferred_range + config.emergency_assault_extra if assault else config.emergency_range
+	return config.assault_preferred_range if assault else config.preferred_range
 
 
 ## The longest a started gun burst runs (s): `charge_seconds + (burst_count - 1) * burst_gap` over the live battery and cannon mounts (read
@@ -412,18 +428,13 @@ func _is_committed() -> bool:
 
 # ── Hull phases ─────────────────────────────────────────────────────────────────────────────────
 
-## The band the root `Health` is in, entered one way only. Runs on the brain's tick, never in a physics callback (a hit only changes `Health`),
-## so the `set_vulnerable()` calls it leads to are direct.
+## The ladder's band, entered one way only. Read on the brain's tick, never in the hit's physics callback, so the `set_vulnerable()` calls it
+## leads to are direct; a jump across both edges is one change here.
 func _update_hull_phase() -> void:
-	var health := actor.get(&"health") as Health if actor != null else null
-	if health == null or health.max_health <= 0:
+	if _driver == null:
 		return
-	var fraction := float(health.current_health) / float(health.max_health)
-	var band := HullPhase.CONTROLLED
-	if fraction < config.emergency_ratio - CLOCK_EPS:
-		band = HullPhase.EMERGENCY
-	elif fraction < config.overheat_ratio - CLOCK_EPS:
-		band = HullPhase.OVERHEAT
+	_driver.evaluate()
+	var band := _driver.current_index() as HullPhase
 	if band > hull_phase:
 		hull_phase = band
 		hull_phase_changed.emit(band)

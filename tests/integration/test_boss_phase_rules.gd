@@ -3,7 +3,7 @@
 ##
 ## It sweeps every `.tscn` under `assault/` and `open_space/` whose `SceneState` has a node scripted with `BossPhaseDriver`, instantiates each
 ## in a scratch tree (the driver's `validate(hull)` reads the live `ModularHull`) and asserts `validate()` returns nothing. The shipped boss
-## scenes are `space_fortress.tscn` (Ph11 t5), `dreadnought.tscn` (Ph12 t6, two tracks: two drivers on one host) and `carrier.tscn` (Ph18 t5): the sweep must find each (a broken sweep that finds nothing fails), and the synthetic boundary below proves
+## scenes are `space_fortress.tscn` (Ph11 t5), `dreadnought.tscn` (Ph12 t6, two tracks: two drivers on one host), `carrier.tscn` (Ph18 t5) and `heavy_gunship.tscn` (Ph18 t12): the sweep must find each (a broken sweep that finds nothing fails), and the synthetic boundary below proves
 ## the check can reject.
 extends GutTest
 
@@ -12,6 +12,7 @@ const ROOTS := ["res://assault", "res://open_space"]
 const FORTRESS_SCENE := "res://assault/scenes/enemies/space_fortress/space_fortress.tscn"
 const DREADNOUGHT_SCENE := "res://assault/scenes/enemies/dreadnought/dreadnought.tscn"
 const CARRIER_SCENE := "res://assault/scenes/enemies/carrier/carrier.tscn"
+const GUNSHIP_SCENE := "res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn"
 const HOST_SCENE: PackedScene = preload("res://tests/helpers/fixture_modular_host.tscn")
 
 
@@ -72,6 +73,7 @@ func test_every_shipped_boss_ladder_changes_at_least_two_aspects_per_phase() -> 
 	gut.p("boss scenes holding a BossPhaseDriver: %d" % scenes.size())
 	assert_has(scenes, FORTRESS_SCENE, "the sweep finds the Space Fortress (Phase 11 t5)")
 	assert_has(scenes, CARRIER_SCENE, "and the Carrier (Phase 18 t5), validated below with every other")
+	assert_has(scenes, GUNSHIP_SCENE, "and the Heavy Gunship (Phase 18 t12)")
 	for path in scenes:
 		var inst := (load(path) as PackedScene).instantiate()
 		add_child_autofree(inst)

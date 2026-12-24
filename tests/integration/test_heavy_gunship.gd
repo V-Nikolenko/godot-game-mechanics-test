@@ -1397,7 +1397,8 @@ func test_hull_bands_are_read_off_the_bar_and_never_step_back(mode: String = use
 	var C := HeavyGunshipBrain.HullPhase.CONTROLLED
 	var O := HeavyGunshipBrain.HullPhase.OVERHEAT
 	var E := HeavyGunshipBrain.HullPhase.EMERGENCY
-	for row in [[427, C], [420, C], [419, O], [413, O], [210, O], [209, E], [203, E]]:
+	# A band starts AT its ratio (Phase 18 t12, `BossPhaseDriver`'s rule): 420 is OVERHEAT and 210 is EMERGENCY.
+	for row in [[427, C], [421, C], [420, O], [413, O], [211, O], [210, E], [203, E]]:
 		g.health.set_health(row[0])
 		_tick(g)
 		assert_eq(brain.hull_phase, row[1], "%s: %d / 700 reads band %d" % [mode, row[0], row[1]])

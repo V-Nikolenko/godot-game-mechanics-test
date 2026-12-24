@@ -7,7 +7,8 @@ ship turns its other side to you. The parts sit on the hull's edges, so you aim 
 and vent through two glowing weak points. Hurt it more and it panics, boosting away and firing rear missiles at whoever chases it.
 
 Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` §2.4 (Phase 10 t4) and §2.5 / §2.9 (t5); task plans `docs/plans/cmwafsrb100a7qs2yvre9y1o2/3-plan.md`
-(t4) and `docs/plans/cmwafsrb400abqs2yt38khcyu/3-plan.md` (t5); level 1's placement `docs/plans/cmwafsrbi00azqs2yuwzayuk3/3-plan.md` (t11). The multi-part art is in (t9, below).
+(t4) and `docs/plans/cmwafsrb400abqs2yt38khcyu/3-plan.md` (t5); the phase ladder and overlays `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` §2.12
+(Phase 18); level 1's placement `docs/plans/cmwafsrbi00azqs2yuwzayuk3/3-plan.md` (t11). The multi-part art is in (t9, below).
 
 ---
 
@@ -61,13 +62,25 @@ APPROACH ──in range──▶ BROADSIDE ⇄ BREAK_AWAY (player inside min_ran
                           │  ▲
             OVERHEAT: 4 bursts ▼  │ 2.2 s
                          VENT
-hull < 30 % ──▶ EMERGENCY (from any fight phase; never back)
+hull ≤ 30 % ──▶ EMERGENCY (from any fight phase; never back)
        Assault budget ────▶ DISENGAGE (curved exit, freed outside the projectile rect)
 Open Space hub: IDLE ──perceive──▶ NOTICING ──▶ APPROACH …   beyond lose_radius ──▶ RETURNING ──▶ IDLE
 ```
 
-**Hull phases** (`enum HullPhase`, append-only; `hull_phase_changed(hull_phase)`) are read off the root `Health` once a tick and never step back (a
-Support Ship's repair cannot undo one): **CONTROLLED** at 60 % and above, **OVERHEAT** at 30 % and above, **EMERGENCY** below.
+**Hull phases** are a boss ladder (Phase 18): the `PhaseDriver` (`BossPhaseDriver`) reads the root `Health` and never steps back (a Support Ship's
+repair cannot undo a phase). Each starts **at** its ratio (`overheat_ratio` / `emergency_ratio`, written onto the driver's private copies):
+
+| Phase | Hull | What changes (`BossPhase.changes`) | Drawn |
+|---|---|---|---|
+| `controlled` | above 420 of 700 | — | the plain hull |
+| `overheat` | ≤ 420 (60 %) | ATTACKS (bursts build heat, the fourth vents), VISUALS | `HeatOverlay`: orange glow round the vents and flanks |
+| `emergency` | ≤ 210 (30 %) | MOVEMENT (boosts every 5 s, holds further out), ATTACKS (rear missiles, no heat), VISUALS | `CriticalOverlay`: cracks and scorch marks; the heat glow stays |
+
+The overlays are `Sprite2D`s over the hull and under the parts, switched by the root in the damage callback, so they change on the hit itself, in every
+context, a route included. An open vent keeps its own bright orange `Light`, so "hot" and "vulnerable now" look different. VENT is a cycle inside
+`overheat`, not a phase. The brain mirrors the ladder into `enum HullPhase` (append-only, the ladder's order) on its tick (`evaluate()`, then
+`current_index()`; `hull_phase_changed`, once even for a jump across both edges). `phase_snapshot()` is what the rung set (IDEAS §25), gated by
+`test_heavy_gunship_phases.gd` and `test_boss_phase_rules.gd`.
 
 - **APPROACH:** arrives at `held_range()` (Open Space 560, Assault 420) on the line to the player, with the nose (the cannon) on the player.
 - **BROADSIDE:** orbits the player at the held range ± 90 px (a 7–10 s drift), at 0.16 rad/s (Assault 0.26), and reverses every 5–8 s. In Assault
@@ -97,7 +110,7 @@ Support Ship's repair cannot undo one): **CONTROLLED** at 60 % and above, **OVER
   measured once per GUT run through `tests/helpers/ph10_exit_keys.gd`.
 - **EMP:** every mount `scan(0.0)`s (a charge never lands), the hull and weapon-part lights go OFF and the brain is frozen for the window, so a VENT
   in progress stays open (and orange) through it and resumes its clock after. **A route** suspends the brain (see *On an Assault route*): the
-  mounts fire only on cues, and a VENT that is open closes at once.
+  mounts fire only on cues, and a VENT that is open closes at once. The phase ladder still hears damage there.
 - **Never towed** (`accepts_tow()` false). It answers EMP (AI-driven). **Its own rockets pass through it** (Phase 18,
   `HeavyGunship.rockets_pass_through()` → `HitBox.exempt_host`): the hull still flies into a rocket that has stopped steering, and
   neither the hull nor a part takes damage, the cannon's shield loses nothing and the rocket does not detonate. It still hurts every
@@ -141,6 +154,7 @@ Every part texture is exactly its hurtbox's size and its outer side is the expos
 | Hull `StateLight` | yellow while a gun (in EMERGENCY also the pod) charges, red while one tracks, fires or cools, else off |
 | A weapon part's `Light` | yellow while its mount charges |
 | A vent's `Light` | orange while it is open (VENT) |
+| `HeatOverlay` / `CriticalOverlay` | the hull at or below 60 % / 30 % (`heat_overlay.png`, `critical_overlay.png`, 112 × 144) |
 | A wreck's `Light` | off for good |
 | Cannon shield | cyan arc (the shield's own drawing) |
 
@@ -163,7 +177,8 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
   COOLDOWN and loses a burst; space them by hand.
 - The pod keeps the brain's **rear-arc rule** (only with the player inside the rear `missile_rear_arc_deg`) and draws **no rng**: the
   action sets `RocketBatteryMount.kind_override` for its cue (-1 after, the mount's own draw).
-- **No heat, no VENT, no EMERGENCY boost on a route** (the brain's defensive fight); the brain's `HullPhase` is not advanced there. Lights:
+- **No heat, no VENT, no EMERGENCY boost on a route** (the brain's defensive fight); the brain's `HullPhase` is not advanced there. The
+  phase ladder is: the hit that enters `overheat` / `emergency` switches the hull overlay on, which is all a route phase changes so far. Lights:
   the hull `StateLight` CHARGING while a mount telegraphs, ARMED while a cued mount tracks / fires / cools; a weapon part's `Light`
   CHARGING while its mount telegraphs. The cannon shield is faced along the nose each tick.
 - A destroyed part's mount is UNPOWERED and stays silent; `cancel()` (route end, EMP) `scan(0.0)`s every mount.
@@ -197,13 +212,13 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 10 | Does killing it change the encounter? | Per part: a destroyed battery, cannon or pod is silent for good and the ship turns its other side round (`test_heavy_gunship.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space and the player's position only; the hub patrol idles on `AnchorIdle` (`test_heavy_gunship.gd`, `test_mode_compatibility.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | The brain keeps its arc above the player inside the corridor (`assault_arc_half_deg` 70); on a route the `battery`, `cannon` and `rear_missiles` cues fire the same mounts (`test_route_actions_heavy.gd`). |
-| 13 | Does its sprite communicate its state? | Yes for parts: wreck textures, dark part lights, orange open vents (`test_ph10_sprites.gd`). The bare hull never looks damaged. |
+| 13 | Does its sprite communicate its state? | Yes: wreck textures, dark part lights, orange open vents (`test_ph10_sprites.gd`), and a heat glow then cracks on the hull at 60 % and 30 % (`test_heavy_gunship_phases.gd`). |
 | 14 | Armour, shields, weak points? | No armour; a 700 HP hull, six parts on its edges, two vents that double a hit while open, and a 60-point frontal shield on the cannon (`shield_capacity`, `shield_arc_deg` 120). |
 | 15 | Works alone? | Yes: hull phases, vents and parts need no ally. |
 | 16 | Better combined with? | The Missile Corvette and Fighters (`heavy_patrol`) or a swarm (`gunship_swarm`) in `open_space/systems/encounters/encounter_catalog.gd`. |
-| 17 | Deterministic tests? | Yes: `test_heavy_gunship.gd`, `test_route_actions_heavy.gd`, `test_difficulty_heavies.gd`, `test_mode_compatibility.gd`. Nothing was play-tested. |
+| 17 | Deterministic tests? | Yes: `test_heavy_gunship.gd`, `test_heavy_gunship_phases.gd`, `test_route_actions_heavy.gd`, `test_difficulty_heavies.gd`, `test_mode_compatibility.gd`. Nothing was play-tested. |
 
-**Known gaps:** the rear is open until the last phase (accepted: it is the way in); a plain hull never looks damaged (Phase 19); no heat, VENT or boost on a route (Phase 18, which reworks its behaviour); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the rear is open until the last phase (accepted: it is the way in); the hull shows nothing above 60 %; no heat, VENT or boost on a route, so a route phase changes only the overlays until the broadside wall (Phase 18); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 
@@ -217,7 +232,7 @@ heavy_gunship/
 
 Hub (t10): the sector hub places one on draw 19, the 2600 ring at 157.5 degrees (anchor about (-2402, 995); -67.5 is the pre-approved fallback, 22.5 is about 120 px from the site and the sector jammer), idling on `AnchorIdle`.
 
-Gates: `tests/integration/test_heavy_gunship.gd`, `tests/integration/test_route_actions_heavy.gd`.
+Gates: `tests/integration/test_heavy_gunship.gd`, `tests/integration/test_heavy_gunship_phases.gd`, `tests/integration/test_route_actions_heavy.gd`.
 
 ## Encounter lifecycle (Phase 13)
 

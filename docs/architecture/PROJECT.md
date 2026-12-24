@@ -209,7 +209,8 @@ Detail and APIs: [global.md](modules/global.md).
   flush-edge rule:** its rectangle hurtbox's outer side lies exactly on the host's rectangle hurtbox, so a shot through that edge
   overlaps part and hull in the same physics step and both take it; a part buried inside the outline could never be hit
   ([ENEMY.md](../../assault/scenes/enemies/heavy_gunship/ENEMY.md), gate `test_heavy_gunship.gd`). Its root `Health` is a one-way
-  phase bar (t5: CONTROLLED / OVERHEAT / EMERGENCY); its weak points are indestructible `hull_share` 1.0 vents a brain opens
+  phase bar (t5: CONTROLLED / OVERHEAT / EMERGENCY; since Phase 18 a `PhaseDriver` ladder `controlled` / `overheat` ≤ 60 % / `emergency`
+  ≤ 30 %, whose root shows a heat then a crack overlay in every context, a route included, gate `test_heavy_gunship_phases.gd`); its weak points are indestructible `hull_share` 1.0 vents a brain opens
   with `set_vulnerable()`, so an open vent doubles a hit and a closed one deflects; a local `EnemyShield` on a part's own hurtbox
   covers that part only. **In Assault a pod of persistent rockets fires only while the `EngagementBudget` runs** (its gate and
   `can_fire` ask the budget, DISENGAGE `scan(0.0)`s it): the bounded exception to "persistent ordnance stays out of

@@ -21,7 +21,7 @@ extends RouteActions
 ## burst, so space them by hand.
 ##
 ## No heat, no VENT and no EMERGENCY boost on a route (the brain's defensive fight): the vents stay closed and the brain's `HullPhase`
-## is not advanced. Lights follow the brain's mapping: the hull `StateLight` CHARGING while a mount telegraphs, ARMED while a cued mount
+## is not advanced. The root's phase ladder still hears the damage and shows the hull overlays (`heavy_gunship.gd`). Lights follow the brain's mapping: the hull `StateLight` CHARGING while a mount telegraphs, ARMED while a cued mount
 ## tracks, fires or cools, else OFF; a weapon part's `Light` CHARGING while its mount telegraphs. The cannon's frontal `EnemyShield` is
 ## faced along the nose every tick. Draws no random numbers; never writes motion. `describe()` is static: durations of the default
 ## params read from the slot variants of `heavy_gunship.tscn` and those mount scenes, never instantiated.

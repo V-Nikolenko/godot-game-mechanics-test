@@ -20,6 +20,10 @@
 [ext_resource type="Script" path="res://global/components/state_light.gd" id="11_gs"]
 [ext_resource type="Script" path="res://assault/scenes/enemies/defense_turret/turret_mount_slot.gd" id="12_gs"]
 [ext_resource type="Script" path="res://global/components/enemy_shield.gd" id="13_gs"]
+[ext_resource type="Script" path="res://global/boss/boss_phase_driver.gd" id="14_gs"]
+[ext_resource type="Script" path="res://global/boss/boss_phase.gd" id="15_gs"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/heavy_gunship/heat_overlay.png" id="27_gs"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/heavy_gunship/critical_overlay.png" id="28_gs"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_gs"]
 resource_local_to_scene = true
@@ -79,6 +83,25 @@ _data = {
 &"hit": SubResource("Animation_hit_gs")
 }
 
+[sub_resource type="Resource" id="BossPhase_controlled"]
+script = ExtResource("15_gs")
+phase_id = &"controlled"
+trigger = 0
+
+[sub_resource type="Resource" id="BossPhase_overheat"]
+script = ExtResource("15_gs")
+phase_id = &"overheat"
+trigger = 2
+health_ratio = 0.6
+changes = 34
+
+[sub_resource type="Resource" id="BossPhase_emergency"]
+script = ExtResource("15_gs")
+phase_id = &"emergency"
+trigger = 2
+health_ratio = 0.3
+changes = 35
+
 [node name="HeavyGunship" type="CharacterBody2D"]
 collision_mask = 0
 script = ExtResource("2_gs")
@@ -86,6 +109,14 @@ script = ExtResource("2_gs")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_gs")
 texture = ExtResource("3_gs")
+
+[node name="HeatOverlay" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("27_gs")
+
+[node name="CriticalOverlay" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("28_gs")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_hull")
@@ -315,3 +346,7 @@ script = ExtResource("11_gs")
 
 [node name="ModularHull" type="Node" parent="."]
 script = ExtResource("9_gs")
+
+[node name="PhaseDriver" type="Node" parent="."]
+script = ExtResource("14_gs")
+phases = Array[ExtResource("15_gs")]([SubResource("BossPhase_controlled"), SubResource("BossPhase_overheat"), SubResource("BossPhase_emergency")])
