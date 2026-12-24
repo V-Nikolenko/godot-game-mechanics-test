@@ -5941,3 +5941,10 @@ Plan: `docs/plans/cmug256vl006dm52w4lr1k3yt/3-plan.md` (17 tasks, t1-t17). Propo
 ### Phase 17, built in t11
 
 - **The Phase 6 rule "no ship hurtbox is larger than its body" now has one exception, the Razor Drone** (hurtbox r 18, body 12.5). The plan's §2.11 did not mention the rule. Consequence: a Razor flown into a **still** wreck takes the wreck's contact damage (10 of its 25 HP) once; before, a still wreck hurt no ship. Its hazard avoidance is unchanged, and a dash skips avoidance as before. Pinned in `test_wreck.gd` (`_WIDER_HURTBOX` + `test_a_still_wreck_reaches_the_razor_drones_wings`). Another ship may only join that list by an explicit decision (Phase 19 touches wrecks).
+
+### Phase 17, found by the heavy / boss checklists (t16)
+
+Recorded as open gaps, not fixed (Phase 17 changes no attack timing); Phase 20 audits them.
+- Burst-cannon mounts draw no telegraph; on a Defense Turret the host light carries it, but the Space Fortress and Dreadnought hosts light nothing for it. So the fortress's spread, pulse and artillery batteries and the
+  Dreadnought's broadsides warn only by the turning head. The fortress core bullet ring has no warning, and both bosses' root `StateLight` is never driven.
+- The Dreadnought's ram line freezes at `ram_track_fraction` of the wind-up, but its engine lights turn COMMIT (white) only when the charge starts, unlike the state-language rule above.

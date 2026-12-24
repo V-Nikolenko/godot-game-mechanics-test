@@ -24,13 +24,6 @@ const VARIANTS: Dictionary = {
 	"pulsed_jammer": "jamming_structure",
 }
 
-## Directories an open task still has to write (t16: the big ships). It only shrinks: an entry that
-## passes, or names no enemy directory, fails.
-const PENDING: Array[String] = [
-	# t16
-	"carrier", "dreadnought", "heavy_gunship", "space_fortress",
-]
-
 ## Names of things that no longer exist. Matched case-insensitively.
 const DELETED: Array[String] = [
 	"EnemyPathMover", "MovementResource", ".move(", ".free_after(", "shoot_forward", "shoot_at_player", "rail fallback",
@@ -199,20 +192,10 @@ func test_every_enemy_states_its_question_and_answers_the_checklist() -> void:
 	var messages: Array[String] = []
 	var verbs: Dictionary = {}
 	for name in dirs:
-		if PENDING.has(name):
-			continue
 		messages.append_array(_messages(name, test_names))
 		verbs[name] = _verb_of(_read(_doc_path(name)))
 	messages.append_array(_duplicate_verb_messages(verbs))
 	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
-
-
-func test_pending_only_shrinks() -> void:
-	var test_names := _test_names(TESTS_ROOT)
-	var dirs := _enemy_dirs()
-	for name in PENDING:
-		assert_true(dirs.has(name), "PENDING names no enemy directory: %s" % name)
-		assert_gt(_messages(name, test_names).size(), 0, "%s passes now: delete it from PENDING" % name)
 
 
 # --- the gate can fail -----------------------------------------------------------------------------------------------------------

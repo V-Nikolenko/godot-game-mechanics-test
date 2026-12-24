@@ -200,18 +200,43 @@ bank has no action and never fires). Actions:
   `_ready()`, so `world_anchored_x` is overwritten and harmless.
 - **A mirrored carrier copy** (`mirror` on its spawn) gets mirrored launch routes but unchanged cue params on an unflipped hull, so its drones
   would cross the hull: author a second carrier spawn instead.
-- The carrier never had a rail fallback; nothing was deleted. Draws no random numbers; writes no motion.
+- Draws no random numbers; writes no motion.
 - Gate `tests/integration/test_route_actions_carrier.gd`.
 
 ## Spawn notes
 
-- `b.carrier().at(x, y)`. In Assault a wave spawn is **world-anchored in x** (`world_anchored_x`, the turret-group rule), so `.at(x, y)` lands at
-  world x `640 + 2·x` whatever the camera's pan. Never give it a `.move()`.
-- **Never in an `ENEMIES_CLEARED` section** (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
-- **Level 1 (Phase 10 t12):** one Carrier in Planet Approach's 65.0 s wave at `.at(55, -260)` (world x 750). Worst life 20.61 s (from the highest
-  view at 90 px/s), parts sweeping x 620–880; the only column set lit while it lives is the 78.0 s one (x 150 / 550 / 950), 70 px outside the sweep.
-  Its two hangars launch 2 swarm drones each (counted in level 1's drone gate). Pinned, lane-checked and replayed lit by
-  `tests/integration/test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)*; its numbers live in `tests/helpers/level1_carrier_timeline.gd` *(retired in Phase 15 t20b)*.
+- `b.carrier().at(x, y)` in code. In Assault a wave spawn is **world-anchored in x** (`world_anchored_x`, the turret-group rule), so `.at(x, y)`
+  lands at world x `640 + 2·x` whatever the camera's pan. In a level it is a route spawn of an `AssaultLayout`.
+- **Level 1** (`assault/scenes/levels/edelia/1/level_1_layout.tscn`): one Carrier in Planet Approach's 65.0 s wave on a drawn `WORLD_X_VIEW_Y`
+  route (90 px/s, a 13 s hold, then 130 px/s). Cues on the hold: the port battery, the starboard battery, `bow_cannon`, `pulse_ring`, and one
+  `launch` of 2 drones from each hangar onto its `Drones` launch path. It is gone before the 98.0 s laser columns. Gate
+  `tests/integration/test_level1_patterns.gd`.
+
+## Design checklist (IDEAS §43)
+
+**Combat verb:** Which part do you take apart first?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A 192 × 288 capital hull with sockets for two engines, two guns, two hangars and a core; drawn 185 × 288 (class 192–320, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | Long: holds the player in `screen_range_min` 600 – `screen_range_max` 950, never further than `leash_radius` 900 from its anchor. |
+| 3 | Movement signature? | A slow gun platform (`max_speed` 70, `max_turn_rate` 0.35) that lists when an engine dies; in Assault a constant `assault_cross_speed` 90 crossing. |
+| 4 | How does it attack? | Two side batteries, a bow Heavy Cannon, a dorsal rocket bank beyond `missile_min_range` 450, an anti-approach pulse ring inside `pulse_trigger_range` 340, and launched drones and fighters. |
+| 5 | Player approaches from behind? | The bank covers 360° beyond 450 px and the ring covers close range; no gun reaches behind (batteries turn 150° on their own side), so the stern is the soft side. |
+| 6 | Player boosts away? | It does not chase: it closes only from beyond the band and goes home past `lose_radius` 1800 (`carrier_config.tres`). |
+| 7 | Fights off-screen? | Open Space: the guns need sight, not a camera. Assault: nothing fires while the hull centre is outside the view; its schedule launches start once it has been in view. |
+| 8 | Retreat or reposition? | PANIC (core exposed) backs to the far side of its anchor, fires faster and empties its hangars; in Assault it only crosses, with no budget or exit. |
+| 9 | Distinct telegraph? | Yellow hull light for a gun or ring charge, the ring's own telegraph, hangar doors sliding for `door_open_seconds` 0.8 with a yellow light (yellow there means doors opening or open), and a red strobe in PANIC. |
+| 10 | Does killing it change the encounter? | Per part: a dead battery leaves its side safe, a dead hangar never launches, a dead engine slows and lists it; the core is the kill (`test_carrier.gd`, `test_carrier_hangars.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 20 on `AnchorIdle` (`test_carrier.gd`, `test_mode_compatibility.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain crosses the corridor; on a route the `launch`, `battery`, `bow_cannon` and `pulse_ring` cues drive the same parts (`test_route_actions_carrier.gd`). |
+| 13 | Does its sprite communicate its state? | Yes for parts: three hangar door states, three core plating states, engine plumes that go out, wrecks (`test_ph10_sprites.gd`). The bare hull never looks damaged. |
+| 14 | Armour, shields, weak points? | An armoured hull refuses all damage; the hangars are hittable only while open; the core is locked until `core_exposure_count` 3 outer parts are wrecks. |
+| 15 | Works alone? | Yes: its own guns, ring and hangars need no ally. |
+| 16 | Better combined with? | Fighters and a Support Ship (`convoy`), a Sniper (`carrier_sniper`), a Support Ship and swarm (`carrier_escort`); it is also the `strike_group` reinforcement. |
+| 17 | Deterministic tests? | Yes: `test_carrier.gd`, `test_carrier_hangars.gd`, `test_route_actions_carrier.gd`, `test_difficulty_heavies.gd`. Nothing was play-tested. |
+
+**Known gaps:** no gun reaches the stern and no new reaction to a player there was asked of Phase 17 (Phase 18); the dorsal bank has no route action, so it never fires on a route (Phase 18); a plain hull never looks damaged (Phase 19); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 
@@ -228,7 +253,7 @@ carrier/
 └── carrier_config.gd / .tres   (CarrierConfig)
 ```
 
-Gates: `tests/integration/test_carrier.gd`, `tests/integration/test_carrier_hangars.gd` (the hangars), `tests/integration/test_route_actions_carrier.gd` (on a route), `tests/integration/test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)* (level 1).
+Gates: `tests/integration/test_carrier.gd`, `tests/integration/test_carrier_hangars.gd` (the hangars), `tests/integration/test_route_actions_carrier.gd` (on a route), `tests/integration/test_level1_patterns.gd` (level 1).
 
 ## Squad reactions (Phase 14 t8, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.8)
 

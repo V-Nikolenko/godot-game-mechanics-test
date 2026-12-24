@@ -1,7 +1,7 @@
 # Space Fortress — the 360 degree boss you take apart sector by sector
 
 **Role:** Phase 11's boss (Space Fortress 2.0), built to be fought by circling it rather than from below. It replaced level 1's legacy space station (retired with its tests in t11)
-(t10 placed it in `station_assault`: `b.space_fortress().at(0, -230)`, no `.delay()`, no `.move()`, `enemies_cleared_timeout` 240 s; t13 adds it to the Open Space hub as draw 21: 4200 ring at -45 degrees, `AnchorIdle`, not `start_engaged`). **Never call it a "station"** in code, nodes or docs: Open Space already has
+(level 1's `station_assault` section holds it, `enemies_cleared_timeout` 240 s, see *Level 1 placement*; t13 adds it to the Open Space hub as draw 21: 4200 ring at -45 degrees, `AnchorIdle`, not `start_engaged`). **Never call it a "station"** in code, nodes or docs: Open Space already has
 "Fortuna Space Station" (a `MissionTrigger`).
 **Fantasy / threat:** a ring fortress whose hull is armour. Five gun batteries sit on the ring, each with its own attack and its own angle; two shield
 generators keep a bubble on the batteries and the hangar of their half; the core stays plated until both generators are gone. Destroying a battery
@@ -124,7 +124,7 @@ Five battery mounts, one per battery part, built by `ModularHull.build_mounts(se
 - **EMP**: `on_emp_started()` scans every mount (`scan(0.0)`); nothing fires until the window ends. **Death**: every mount `power_down()`s.
 - **Persistent ordnance — the second bounded exception.** The `ROCKET_BATTERY` pools are `persist_after_owner_death`, so a rocket in flight outlives the fortress by at
   most its `max_time`. Like the Ph10 Heavy Gunship, the fortress is therefore an exception to the rule that persistent-ordnance enemies stay out of `ENEMIES_CLEARED`;
-  its tail after death is `death_duration` + the rocket `max_time` (t10 adds the `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* row that names it).
+  its tail after death is `death_duration` + the rocket `max_time` (gate `tests/integration/test_layout_boss_tails.gd`).
 - `phase_snapshot()[&"attacks"]` = `[cooldown_factor, max_concurrent_attacks, spoke_count, spoke_period, core_ring_armed, core_ring_period]`: the batteries own the first two
   (`[1.0, 2, ...]` until `critical`, `[0.6, 3, ...]` in it); the geometry weapons the rest.
 
@@ -252,7 +252,34 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 
 ## Spawning
 
-`b.space_fortress()` (`WaveBuilder.SPACE_FORTRESS`); no `.delay()`, no `.move()`. `world_anchored_x` (a wave spawn's x is world-anchored, the Carrier's rule).
+`b.space_fortress()` (`WaveBuilder.SPACE_FORTRESS`) in code; in a level an `AssaultLayout` spawn with its own motion (`OWN`), with no delay.
+`world_anchored_x` (a wave spawn's x is world-anchored, the Carrier's rule).
+
+## Design checklist (IDEAS §43)
+
+**Combat verb:** Which sector do you open?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A 384 × 384 ring hull with five battery mounts, a hangar, two generators and a central core; drawn 360 × 357 (class 320–512, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | It sets none for the player: it holds a combat zone of `zone_radius` 600 while its batteries reach from 420 px (spread) to 900 px (artillery). |
+| 3 | Movement signature? | It turns its stronger sector to the player at `turn_rate` 0.22 (`assault_turn_rate` 0.30); repositions from `core_exposed`; spins in `critical` at `critical_spin_rate` 0.6. |
+| 4 | How does it attack? | Five batteries (spread, pulse, artillery, rockets, sweep beam), then hull spoke beams, a ring pulse, a core bullet ring and escorts. |
+| 5 | Player approaches from behind? | There is no rear: batteries cover four diagonals and east. Circling out-turns it and reaches the weaker sector. |
+| 6 | Player boosts away? | It does not chase: past `lose_radius` 2600 it returns to its anchor and keeps its phase and damage. |
+| 7 | Fights off-screen? | Open Space: guns need sight or fire past cover, no camera. Assault: weapons fire only with the hull centre inside the view. |
+| 8 | Retreat or reposition? | It never retreats; `reposition_period` 8 s (`critical` 5 s) moves it inside its zone, and Assault bobs it ± `assault_bob_amplitude` 100. |
+| 9 | Distinct telegraph? | The warning lines of the sweep beam (0.9 s) and spokes (1.2 s), the ring's 1.0 s telegraph, the rocket tube glow and the hangar doors. The spread, pulse and artillery batteries and the core bullet ring show none. |
+| 10 | Does killing it change the encounter? | Per part: a battery's lane goes quiet, a generator bares its sector and ends its defenders, the hangar stops the drones, the core ends it (`test_space_fortress.gd`, `test_fortress_weapons.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 21 on `AnchorIdle` (`test_space_fortress.gd`, `test_mode_compatibility.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): entry, hold at `assault_hold_y` 180, a vertical bob with x fixed; its defender escorts fly routes (`test_boss_escort_routes.gd`). |
+| 13 | Does its sprite communicate its state? | Yes: wreck art, door, shutter and plating states, thrusters, cracks in `critical`, an orange blinking core light (`test_fortress_sprites.gd`). |
+| 14 | Armour, shields, weak points? | An armoured hull refuses all damage; `sector_shield_capacity` 120 bubbles by sector; the hangar opens only to launch; the core is locked until both generators die. |
+| 15 | Works alone? | Yes: a boss with its own escorts. |
+| 16 | Better combined with? | Its own fighters, Gatling Interceptors and swarm drones (`ReinforcementBay`s); no encounter adds allies to it. |
+| 17 | Deterministic tests? | Yes: `test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`, `test_boss_phase_rules.gd`. Nothing was play-tested. |
+
+**Known gaps:** the spread, pulse and artillery batteries have no visual telegraph, only the turning head, and the core bullet ring has no warning (Phase 20); the hull's root `StateLight` is never driven (Phase 20); the battery arcs let at most two see one point, so the raised Hard caps do nothing (Phase 18, the "one more gun" question); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull partly out of view, which silences it (Phase 20); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Tests
 
@@ -283,13 +310,13 @@ space_fortress/
 
 Art: `assault/assets/sprites/enemies/space_fortress/` (22 PNGs, §Art).
 
-## Level 1 placement (Phase 11 t10)
+## Level 1 placement
 
-`level_1_director.gd::_build_station_assault()` (the section keeps its internal name) spawns one `b.space_fortress().at(0, -230)` (world (640, -100); it descends
-to its Assault hold) in a zero-delay wave, **no `.delay()` and no `.move()`** (a delay lets `waves_complete` fire before the boss exists; an `EnemyPathMover` would
-free it off-screen), `ENEMIES_CLEARED`, `enemies_cleared_timeout` **240 s**. No laser column is scheduled there and none may be added. The section waits on the fortress
-and its one `<boss>Escorts` container; after the core's death it advances once the final blast's particles (the `ExplosionEffect` `lifetime`, 0.5 s) have left the
-container and the director has settled 0.2 s, so about `death_duration` + 0.9 s. The fortress is the second bounded exception to "persistent ordnance stays out of
-`ENEMIES_CLEARED`" (its `ROCKET_BATTERY` pools persist; tail `death_duration` + rocket `max_time` = 8.4 s of 240 s). Gates: `test_station_assault_section.gd` (entry, 240 s),
-`test_level_1_sequence.gd` (the real fortress killed through `destroy()` on two batteries, both generators and the core), `test_level1_fortress_section.gd` (wall-clock
-section replay; the never-killed row overrides the timeout to 2.0 s on its own built copy), `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (the allowlist rows, which read the pools the mounts BUILD).
+The `StationAssault` section of `assault/scenes/levels/edelia/1/level_1_layout.tscn` (section name `station_assault`) holds one Space Fortress in
+its only wave: `OWN` motion, entry point view (640, −100), no delay, so it exists when `waves_complete` fires. The section ends on
+`ENEMIES_CLEARED` with `enemies_cleared_timeout` **240 s**, and no laser column is scheduled there. It waits on the fortress and its one
+`<boss>Escorts` container; after the core's death it advances about `death_duration` + 0.9 s later. The fortress is a bounded exception to
+"persistent ordnance stays out of `ENEMIES_CLEARED`" (its `ROCKET_BATTERY` pools persist; tail 8.4 s of 240 s). Gates:
+`tests/integration/test_station_assault_section.gd` (entry, 240 s), `tests/integration/test_level_1_sequence.gd` (the real fortress killed
+through `destroy()` on two batteries, both generators and the core), `tests/integration/test_level1_fortress_section.gd` (section replay) and
+`tests/integration/test_layout_boss_tails.gd` (the tail against the timeout).

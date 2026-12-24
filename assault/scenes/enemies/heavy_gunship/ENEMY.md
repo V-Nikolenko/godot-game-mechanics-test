@@ -96,8 +96,8 @@ Support Ship's repair cannot undo one): **CONTROLLED** at 60 % and above, **OVER
   300 / `exit_acceleration` 240 onto the mover. The hull then curves toward the nearest projectile-rect edge and is freed. The worst exit is
   measured once per GUT run through `tests/helpers/ph10_exit_keys.gd`.
 - **EMP:** every mount `scan(0.0)`s (a charge never lands), the hull and weapon-part lights go OFF and the brain is frozen for the window, so a VENT
-  in progress stays open (and orange) through it and resumes its clock after. **A rail** (`.move()`) suspends the brain: it rides and does not
-  fire, and an open VENT closes at once.
+  in progress stays open (and orange) through it and resumes its clock after. **A route** suspends the brain (see *On an Assault route*): the
+  mounts fire only on cues, and a VENT that is open closes at once.
 - **Never towed** (`accepts_tow()` false). It answers EMP (AI-driven). **Its own rockets can hit it** (no launcher guard): the hull flies
   into a rocket that has stopped steering. The 60 s EMERGENCY gate is clean on its one seed, but over 24 seeds Normal has a self-hit on 10
   (measured, Phase 16 t8).
@@ -170,15 +170,39 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 
 ## Spawn notes
 
-- `b.heavy_gunship().at(x, y)`; spawn above the screen in Assault, never with `.move()` (a rail suspends the brain: it rides and never fires). On a
-  route it fires only on cues (above).
-- **Level 1 (t11):** Deep Space 3.5 s at `.at(160, -500)` (at (0, -500) it spawned 32 px inside the level-start `LaserWallWave` strip and died when
-  it lit), Cloud Descent 50.0 s at `(0, -400)` and the 62.0 s pair at `(∓100, -400)` (the second `.delay(0.8)`), all AI. The Cloud Descent three must be
-  gone, last rocket included, inside the 10 s ENEMIES_CLEARED net (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*: worst 6.38 s); only the Deep Space one meets
-  lasers, replayed lit in `test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)* (no part or hull lost; 37.7–56.9 px from every lit strip over ten runs).
-- **Why the body mask is 0 (t11):** a `CharacterBody2D` in GROUNDED mode takes a ship it lands on as a platform and, sliding off, adds that ship's
-  velocity: in Deep Space a Sniper or Fighter threw the heavy sideways into the wall's lit strip in 8 of 12 runs. It still steers round hazards
-  (`EnemyMover`), and its hurtbox and contact box are areas, unchanged.
+- `b.heavy_gunship().at(x, y)` in code; in a level it is a route spawn of an `AssaultLayout`, where it fires only on cues (above).
+- **Level 1** (`assault/scenes/levels/edelia/1/level_1_layout.tscn`): Deep Space 3.5 s, Cloud Descent 50.0 s and a pair at 62.0 s (the second
+  0.8 s later). Each flies a drawn route at 140 px/s, holds 8.6 s with a `battery` cue for the port side and then the starboard side, and leaves at
+  200 px/s. No level 1 cue uses the cannon or the rear missiles, and below Normal the second ship of the pair has no port cue
+  (`difficulty_mask` 14). Gate `tests/integration/test_layout_lint.gd`.
+- **Why the body mask is 0:** a `CharacterBody2D` in GROUNDED mode takes a ship it lands on as a platform and, sliding off, adds that ship's
+  velocity, which threw the heavy sideways. It still steers round hazards (`EnemyMover`), and its hurtbox and contact box are areas, unchanged.
+
+## Design checklist (IDEAS §43)
+
+**Combat verb:** Which side do you strip first?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A chamfered 112 × 144 slab with a battery block on each flank, a nose cannon and an aft pod; drawn 112 × 144 (class 112–160, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | Mid to long: `preferred_range` 560 (`assault_preferred_range` 420), drifting ± `range_drift` 90; `min_range` 260 triggers a break-away. |
+| 3 | Movement signature? | Slow side-on arcs (`orbit_angular_speed` 0.16, Assault 0.26) with a reversal every 5–8 s (`reversal_min` / `reversal_max`); `max_speed` 140. |
+| 4 | How does it attack? | Pulse bursts from the battery it shows, Heavy Shells from the nose cannon, and rockets from the aft pod in EMERGENCY only (`Modules/*/MountSlots`). |
+| 5 | Player approaches from behind? | Below `emergency_ratio` 0.3 the rear pod fires at a player inside `missile_rear_arc_deg` 200 for `missile_window` 2.0 s after a boost. Before that the rear is open, unless a battery is turned that way. |
+| 6 | Player boosts away? | In EMERGENCY it boosts and the pod reaches a chaser; otherwise it cannot catch a boost and goes home beyond `lose_radius` 1500 (`test_heavy_gunship.gd`). |
+| 7 | Fights off-screen? | Open Space: yes, by distance and sight, no camera. Assault: no mount fires while the hull is outside the view. |
+| 8 | Retreat or reposition? | BREAK_AWAY (`break_speed` 360 for 0.7 s, once per `break_rearm` 3 s); EMERGENCY boosts every `emergency_period` 5 s; DISENGAGE after `engage_seconds` 9 in Assault. It never leaves because it is hurt. |
+| 9 | Distinct telegraph? | The hull `StateLight` and the firing part's `Light` turn yellow for the mount's charge; orange vents mean it is venting. It never shows white. |
+| 10 | Does killing it change the encounter? | Per part: a destroyed battery, cannon or pod is silent for good and the ship turns its other side round (`test_heavy_gunship.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: world space and the player's position only; the hub patrol idles on `AnchorIdle` (`test_heavy_gunship.gd`, `test_mode_compatibility.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | The brain keeps its arc above the player inside the corridor (`assault_arc_half_deg` 70); on a route the `battery`, `cannon` and `rear_missiles` cues fire the same mounts (`test_route_actions_heavy.gd`). |
+| 13 | Does its sprite communicate its state? | Yes for parts: wreck textures, dark part lights, orange open vents (`test_ph10_sprites.gd`). The bare hull never looks damaged. |
+| 14 | Armour, shields, weak points? | No armour; a 700 HP hull, six parts on its edges, two vents that double a hit while open, and a 60-point frontal shield on the cannon (`shield_capacity`, `shield_arc_deg` 120). |
+| 15 | Works alone? | Yes: hull phases, vents and parts need no ally. |
+| 16 | Better combined with? | The Missile Corvette and Fighters (`heavy_patrol`) or a swarm (`gunship_swarm`) in `open_space/systems/encounters/encounter_catalog.gd`. |
+| 17 | Deterministic tests? | Yes: `test_heavy_gunship.gd`, `test_route_actions_heavy.gd`, `test_difficulty_heavies.gd`, `test_mode_compatibility.gd`. Nothing was play-tested. |
+
+**Known gaps:** its own rockets can hit its hull (over 24 seeds: Easy 0, Normal 10, Hard 3, Very Hard 8) (Phase 18); the rear is open until the last phase (accepted: it is the way in); a plain hull never looks damaged (Phase 19); no heat, VENT or boost on a route (Phase 18, which reworks its behaviour); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 
@@ -192,7 +216,7 @@ heavy_gunship/
 
 Hub (t10): the sector hub places one on draw 19, the 2600 ring at 157.5 degrees (anchor about (-2402, 995); -67.5 is the pre-approved fallback, 22.5 is about 120 px from the site and the sector jammer), idling on `AnchorIdle`.
 
-Gates: `tests/integration/test_heavy_gunship.gd`; level 1 `tests/integration/test_level1_heavy_spawns.gd` *(retired in Phase 15 t20b)* and the heavy rows of `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*.
+Gates: `tests/integration/test_heavy_gunship.gd`, `tests/integration/test_route_actions_heavy.gd`.
 
 ## Encounter lifecycle (Phase 13)
 

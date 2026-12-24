@@ -1,8 +1,7 @@
 # Dreadnought — the hunting boss you dismantle in any order you like
 
 **Role:** Phase 12's boss, the Space Fortress's opposite: a large warship that hunts the player on long arcs instead of holding a point. **Never call it a
-"station"** in code, nodes or docs: Open Space already has "Fortuna Space Station" (a `MissionTrigger`). Placed in the Open Space hub (t14, see *Hub placement*); level
-placement is Phase 15.
+"station"** in code, nodes or docs: Open Space already has "Fortuna Space Station" (a `MissionTrigger`). Placed in the Open Space hub (t14, see *Hub placement*) and in no level.
 **Fantasy / threat:** an armoured 208 × 448 hull carrying eight breakable modules. The player chooses what to break first (weapons, engines, the shield
 generator or the core) with no menu and no weak-point prompt: every part is vulnerable from the start, and the core and engines are only bubbled while the
 generator lives.
@@ -15,7 +14,7 @@ roster gate); t7 the movement (the Open Space hunt, jets, leash and return, engi
 t8 the weapons (broadsides, missile fan, torpedo tube, the per-part gate, the extreme-weapons cuts; task plan `docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md`);
 t9 the engine wake (see *Engine wake*); t10 the critical ram; t11 the breach bays (see *Interceptors from a wrecked weapon*).
 t14 the hub placement (see *Hub placement*).
-t13 the art (see *Art*); t15 the docs and the checklist (see *Design checklist*).
+t13 the art (see *Art*); t15 the docs (the checklist is in *Design checklist*).
 
 ---
 
@@ -146,14 +145,14 @@ alternating. No budget, no exit. With one engine the loop direction is kept and 
 engine lost puts it ≈ 40 px **outside** the stadium (upper leg ≈ y 122), the port engine lost ≈ 40 px **inside** (legs ≈ y 199 / 361); with the crab zeroed,
 the slow live-side end turns would overshoot the legs by ≈ 50 px.
 
-**Known Assault limits (owned by Ph15, which places the Dreadnought in a level):**
+**Known Assault limits (it is in no level; whoever places it must deal with these):**
 - **The camera's vertical pan.** "Inside the view" holds only while the camera rests. `ArenaCamera` follows the player (±30 px dead zone, up to 380 px), so a
   low-flying player drags the view down: with the player at y 650 the view top is ≈ y 260, at level 1's player start (y 542) ≈ y 152. The upper leg's hull is
   at y 56–264 (≈ 18–226 when listing outward), so for much of the loop it is partly or wholly above the view and, by the in-view rule, its mounts are silent:
   roughly half the loop is then a quiet climb. The fortress (hold y 180) shares this. The stadium is world-anchored; fitting it to the moving view (or to the
-  player's x) is corridor-constrained AI, Ph15's. The hand-ticked rows never move the camera (the worst case for density).
+  player's x) is not built. The hand-ticked rows never move the camera (the worst case for density).
 - **The spawn x.** The stadium is centred on the spawn x; the hull stays inside `EnemyWorld.projectile_world_rect()` at the leg ends only for a centre x of
-  ≈ 440–840 (`.at(x, y)` x ≈ −100…100). Not clamped: Ph15 places it.
+  ≈ 440–840 (`.at(x, y)` x ≈ −100…100). Not clamped.
 
 ## Weapons (t8, plan §2.8)
 
@@ -337,27 +336,31 @@ hurtbox and the hull's sockets are exact.
   `chunk_generator.png`, `chunk_engine.png`.
 - Gate `tests/integration/test_dreadnought_sprites.gd`; the transparency sweep covers the scene's textures too.
 
-## Design checklist (IDEAS §43, t15)
+## Design checklist (IDEAS §43)
 
-| Question | Answer |
-|---|---|
-| Silhouette | a 208 × 448 tapered armoured slab with a bow tube, a rack, two long broadside flanks, a stern engine pair with plumes; each wrecked part leaves a smaller charred stump, so the outline shrinks as it is dismantled |
-| Preferred distance | a 700 px loiter circle (band 700 ± 150), one broadside abeam; weapons reach 900 (1100 for the torpedo) |
-| Movement signature | long arcs: it closes on a curve and orbits, never tracks head-on; 120 px/s at 0.35 rad/s (a 420 px/s player out-circles it); one engine lists it (lopsided radii ≈ 200 / 640 px), none stops it |
-| How it attacks | six-shell rippling broadsides, a 5-rocket missile fan, a slow torpedo, a burning wake, and a ram when critical |
-| Player behind it | the jets (turn rates × 2.5 for 1.5 s) swing the stern round; the stern is otherwise the engines' wake |
-| Player boosts away | it cannot catch a boost; beyond `lose_radius` 1800 for 4 s, or past the 1400 px leash, it returns home and goes cold |
-| Fights off-screen | in Open Space yes (no camera maths); in Assault every mount is silent while its own pivot is outside the view |
-| Retreat / reposition | the leash return in Open Space; the jets and the side switch (at most one per 6 s) reposition it; no retreat in Assault |
-| Distinct telegraphs | the mount charge glows, the torpedo's 1.0 s lock light, the ram's `RamLane` plus the engines' CHARGING light, the core blink in `critical`, the strobe in `crippled` |
-| Destroying it changes the encounter | yes, per part: a weapon silences its attack and launches interceptors, an engine changes the path, the generator drops the bubble, the core ends it |
-| Open Space without camera | yes: world space only, the hub's draw 22 |
-| Assault with movement constrained | a stadium loop in the resting view, no budget, no exit, a ram with an `edge_limit`; not placed in a level (Ph15), with the known limits above |
-| Sprite shows state | CHARGING / COMMIT part lights, list smoke on the dead side, emergency strobe, critical cracks, wreck stumps and chunks |
-| Armour / shields / weak points | an armoured hull (refuses all damage), a generator bubble on the core and engines, no locks and no weak-point prompt |
-| Works alone | yes (a boss) |
-| Better combined | the escorts it launches; in the hub a chase can drag it into a neighbour's fight (Ph13 / Ph14 own encounters) |
-| Deterministic tests | yes: seeded fixture, hand-ticked rows in both harnesses; **no play-testing was done**, every number marked *judgement* in the plan is a starting value |
+**Combat verb:** What do you dismantle while it hunts you?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A 208 × 448 tapered slab with a bow tube, a rack, two long broadsides and a stern engine pair; wreck stumps shrink the outline. Drawn 208 × 448 (class 320–480, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | A `loiter_radius` 700 circle (closing from beyond 700 + `close_band` 300), one broadside abeam; broadsides and fan reach 900, the torpedo 1100. |
+| 3 | Movement signature? | Long arcs: it closes on a curve and orbits at `cruise_speed` 120 and `turn_rate` 0.35; one engine lists it, none stops it. |
+| 4 | How does it attack? | Six-shell rippling broadsides, a 5-rocket fan, a slow torpedo, a burning engine wake, and a ram in `critical` (`ram_speed` 560, `ram_damage` 35). |
+| 5 | Player approaches from behind? | `jets_turn_factor` 2.5 for `jets_seconds` 1.5 swings the stern round after `jets_trigger` 1.5 s behind it; the engines lay a wake there. |
+| 6 | Player boosts away? | It cannot catch a boost: beyond `lose_radius` 1800 for `lose_seconds` 4, or past `hunt_leash_radius` 1400, it goes home cold. |
+| 7 | Fights off-screen? | Open Space: yes, no camera. Assault: each mount is silent while its own pivot is outside the view. |
+| 8 | Retreat or reposition? | The leash return, the jets and a side switch at most once per `side_switch_min` 6 s; no retreat in Assault. |
+| 9 | Distinct telegraph? | The torpedo's 1.0 s lock lamp, the rack's glow, the ram's `RamLane` with engine lights yellow then white in the charge, and the core blinking orange in `critical`. The broadsides show none. |
+| 10 | Does killing it change the encounter? | Per part: a weapon silences its attack and releases two Gatling Interceptors, an engine changes its path, the generator drops the bubble, the core ends it (`test_dreadnought.gd`, `test_dreadnought_reinforcements.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: world space only, the hub's draw 22 (`test_dreadnought_movement.gd`, `test_mode_compatibility.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): a stadium loop in the resting view and a ram stopped by an edge limit (`test_dreadnought_movement.gd`, `test_dreadnought_ram.gd`). |
+| 13 | Does its sprite communicate its state? | Yes: wreck stumps and chunks, list smoke on the dead side, an emergency strobe, critical cracks and the orange core light (`test_dreadnought_sprites.gd`). |
+| 14 | Armour, shields, weak points? | An armoured hull refuses all damage; a generator bubble of `shield_capacity` 120 covers the core and engines; no locks and no weak-point prompt. |
+| 15 | Works alone? | Yes: a boss. |
+| 16 | Better combined with? | The interceptors its wrecked weapons release; no encounter adds allies to it. |
+| 17 | Deterministic tests? | Yes: `test_dreadnought.gd`, `test_dreadnought_weapons.gd`, `test_dreadnought_ram.gd`, `test_dreadnought_wake.gd`, `test_dreadnought_density.gd`. Nothing was play-tested. |
+
+**Known gaps:** the broadsides have no visual telegraph, only the turning head (Phase 20); the ram's line freezes 0.48 s into the 1.2 s wind-up but the engine lights turn white only when the charge starts, so the frozen aim is shown by the lane, not by white (Phase 20); the root `StateLight` is never driven (Phase 20); the raised Hard caps do nothing against one player (Phase 18, the "one more gun" question); no capital wreck (Phase 19); in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Tests
 
