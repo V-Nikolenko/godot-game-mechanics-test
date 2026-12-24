@@ -3,10 +3,10 @@
 **Role:** Holds a long firing line on the player and fires a single fast rail shot after a telegraph.
 **Fantasy / threat:** A patient sniper. The shot is broadcast by a red line that turns bright when it locks; reading that tell and stepping aside is the whole fight.
 
-> **Build state (Phase 4, complete).** The scene, config, rail round and trail, aim line, rail fallback, Assault exit, the AI
-> relocation cycle (firing-point choice, line-of-sight refusal), the decoy (t14, behind `decoy_telegraph`, on only at Very Hard),
-> the art (t15: a narrow 48x64 top-down hull `sniper.png` and an 8x42 `sniper_barrel.png` whose length the brain scales),
-> the hub idle (t19), the hub patrol (t20) and level 1 off rails in every section (t21, t22) are built.
+> **Build state:** the scene, config, rail round and trail, aim line, Assault exit, the AI relocation cycle (firing-point
+> choice, line-of-sight refusal), the decoy (behind `decoy_telegraph`, on only at Very Hard), the art (a 48x64 canvas hull
+> `sniper.png` and an 8x42 `sniper_barrel.png` whose length the brain scales), the hub idle and hub patrol are built. Level
+> 1's snipers fly routes and shoot on cues.
 > Plans: `docs/plans/cmufs7ele0015nm2xvag3vrwc/3-plan.md` §2.5, §2.8; `docs/plans/cmuyk2qq0008loa2xqwco8raj/3-plan.md` (the cycle).
 > Known gaps: see `docs/epics-done/cmufs7ele0015nm2xvag3vrwc/REPORT.md`.
 
@@ -31,7 +31,7 @@
 - **Rail round:** `RailPool` (a root child, size 2, not persistent) hands out `projectiles/enemy_bullet/rounds/rail_round.tscn` (`EnemyRounds.RAIL`): speed 2200, damage 28, capsule r 1.5 × h 24, `ProjectileLifetime` 4 s / 2400 px, no `WorldEnvironment`.
 - **Rail trail:** every AI shot spawns a `RailTrail` (`rounds/rail_trail.gd`, a code-built `Line2D`) in the round's container. It follows the round until the round's `expired` (connected one-shot — a pooled round is recycled, not freed, so it never follows a parked round), or until the round is freed without `expired` (owner death, `cancel_active()`), then fades over `trail_fade` 0.4 s on its own clock and frees itself.
 - **Aim line:** `Telegraph` (`SniperTelegraph`, the sniper's own `Node2D`) draws from the `Muzzle` marker toward an aim point, at least 900 px long: dim red, width 1 while tracking; near-white, width 3 once locked. The player weapon's `SniperAimVisualizer` is separate and untouched.
-- **On a route (Phase 15 t13):** a route sniper (`RouteFollower`) is suspended and acts only on a `rail_shot` cue (`sniper_route_actions.gd`, `SniperRouteActions`). `rail_shot(aim = 0, lock = 0, lead = 0.0)` is `needs_stop`: refused unless the route clock is inside a stop's hold (or while a shot runs). The `Telegraph` line tracks `aim_point(lead)` for `aim` (0 = `aim_seconds` 1.3), freezes for `lock` (0 = `lock_seconds` 0.5; white COMMIT light), then one `RailPool` round (`rail_speed` / `rail_damage` plus a `RailTrail`) leaves the `Muzzle` along the frozen line. The barrel unfolds and folds through `SniperBrain.step_barrel()`. Line and round only while the hull is inside the shake-free view. `describe()` duration = the shipped `aim_seconds + lock_seconds`. The old rail fallback cycle (`start_rail_cycle()` and the six `rail_*` config fields) is deleted. Gate `tests/integration/test_route_actions_sniper.gd`.
+- **On a route (Phase 15 t13):** a route sniper (`RouteFollower`) is suspended and acts only on a `rail_shot` cue (`sniper_route_actions.gd`, `SniperRouteActions`). `rail_shot(aim = 0, lock = 0, lead = 0.0)` is `needs_stop`: refused unless the route clock is inside a stop's hold (or while a shot runs). The `Telegraph` line tracks `aim_point(lead)` for `aim` (0 = `aim_seconds` 1.3), freezes for `lock` (0 = `lock_seconds` 0.5; white COMMIT light), then one `RailPool` round (`rail_speed` / `rail_damage` plus a `RailTrail`) leaves the `Muzzle` along the frozen line. The barrel unfolds and folds through `SniperBrain.step_barrel()`. Line and round only while the hull is inside the shake-free view. `describe()` duration = the shipped `aim_seconds + lock_seconds`. Gate `tests/integration/test_route_actions_sniper.gd`.
 - **Death / scoring:** `BaseEnemy` emits `died`, awards `score_value` 50.
 
 ---
@@ -132,11 +132,11 @@ Open Space only (`budget.active == false` and not `start_engaged`); Assault star
 
 ## Spawn notes
 
-- WaveBuilder method: `b.sniper()` — see `docs/enemy-roster.md`. Level 1 spawns it with no rail in every section (t21; Cloud Descent t22); the `shot_count` prop is gone (a route sniper fires one `rail_shot` per cue).
+- WaveBuilder method: `b.sniper()` — see `docs/enemy-roster.md`. Level 1's snipers are route spawns of `level_1_layout.tscn`; each fires one `rail_shot` per cue, from a stop.
 
 ## Tests
 
-`tests/integration/test_sniper.gd` (cover rows at the end, dual-mode plus one live-physics row; the cycle specs run in both harnesses, plus the level-1 attack-in-budget row through a real `WaveManager`); the `Sniper` cases in `test_enemy_dual_mode.gd`; the rail round in `test_enemy_bullet_lifetime.gd`.
+`tests/integration/test_sniper.gd` (cover rows at the end, dual-mode plus one live-physics row; the cycle specs run in both harnesses); route shots in `test_route_actions_sniper.gd`; the `Sniper` cases in `test_enemy_dual_mode.gd`; the rail round in `test_enemy_bullet_lifetime.gd`.
 
 ---
 
@@ -151,6 +151,32 @@ sniper/
 ├── sniper_telegraph.gd
 └── sniper_config.gd / .tres
 ```
+
+## Design checklist (IDEAS §43)
+
+**Combat verb:** Can you break the line before it locks?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A narrow hull with a long unfolding barrel, drawn 34 × 56 (class 48–64, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | 900 px in Open Space (`preferred_range`), 680 in Assault (`assault_preferred_range`). |
+| 3 | Movement signature? | Relocates to a firing point, stops dead, shoots, breaks contact (`break_speed` 320). |
+| 4 | How does it attack? | One rail round (`rail_damage` 28, `rail_speed` 2200) along a line frozen for `lock_seconds` 0.5. |
+| 5 | Player approaches from behind? | Weak: no rear defence, and no reaction to a player closing in before AIM; it retreats only after a shot or a refusal (accepted, see below). |
+| 6 | Player boosts away? | AIM tracks the full intercept at up to `aim_track_rate` 2 rad/s; it relocates to stay at range and gives up beyond `lose_radius` 1300. |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: firing points stay `fire_margin` 96 inside the view. Its aim line (at least 900 px) reaches into the view. |
+| 8 | Retreat or reposition? | Yes: BREAK_CONTACT then RELOCATE to a new bearing (`min_bearing_change` 45); DISENGAGE at `engage_seconds` 9. |
+| 9 | Distinct telegraph? | Dim red aim line and yellow for `aim_seconds` 1.3, then a bright line and white for the lock (`test_sniper.gd`). |
+| 10 | Does killing it change the encounter? | It removes the longest-range threat and its line; nothing else changes. |
+| 11 | Works in Open Space without camera coordinates? | Yes: the player frame and `TargetInfo`, no camera. |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain inside the corridor; on a route a `rail_shot` cue from a stop (`test_route_actions_sniper.gd`). |
+| 13 | Does its sprite communicate its state? | The `Barrel` unfolds before it aims, plus the light and the `Telegraph` line. |
+| 14 | Armour, shields, weak points? | None. 60 HP. |
+| 15 | Works alone? | Yes: its whole cycle needs no ally. |
+| 16 | Better combined with? | Swarm Drones and flanking fighters (`swarm_sniper`, `sniper_ambush`, `carrier_sniper`); it shoots as a swarm commits (`SniperBrain._read_comms()`). |
+| 17 | Deterministic tests? | `test_sniper.gd`, `test_route_actions_sniper.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** no reaction to a player closing in before AIM (accepted: that is the counterplay window); a plain hull never looks damaged (Phase 19).
 
 ## Encounter lifecycle (Phase 13)
 

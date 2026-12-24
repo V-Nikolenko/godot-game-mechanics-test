@@ -3,7 +3,7 @@
 **Role:** Flies sideways across an encounter laying mines from its stern, so the player has to remember where the unsafe regions are.
 **Fantasy / threat:** A slow, easy-to-hit hull whose threat is what it leaves behind. Enemies steer round its mines too (Phase 6 hazard perception).
 
-> **Build state (Phase 7, complete).** Built: the scene, config, per-variant persistent pools, `drop_mine()`, the rail fallback, the `WaveBuilder` entry, the pass AI
+> **Build state (Phase 7, complete).** Built: the scene, config, per-variant persistent pools, `drop_mine()`, the `WaveBuilder` entry, the pass AI
 > (APPROACH / LAY / BREAK_OFF / REPOSITION / DISENGAGE, the live-mine cap and the tail drop), the Open Space hub idle (IDLE / NOTICING / RETURNING) with its
 > persistence rules, the hull art, the dispenser hatch and the `MineWake` trail (see **Art, hatch and wake** below), the hub patrol and the level-1 placement
 > (see **Placement** below). Plan: `docs/plans/cmug23omu000lm52wu7rak0q5/3-plan.md` §2.11–§2.16; t11's own plan `docs/plans/cmvkb0hdc00uiqs2xhvb2awai/3-plan.md`.
@@ -87,7 +87,7 @@
   with a `ProjectileLifetime` backstop of `open_space_mine_backstop` 240 s. Trigger, warning and blast numbers are the variant scene's (a pulse mine keeps its blast of 8).
   The eject is launched at `2d / (eject_time − one tick)` so the mine comes to rest on the point (within 4 px).
 - `MineLayer._ready()` joins group `enemies` (`BaseEnemy` does not; placed `ALL` mines look for that group).
-- **On a route (Phase 15 t14):** a route layer (`RouteFollower`) is suspended and lays only on a `lay` cue (`mine_layer_route_actions.gd`) through `MineLayer.drop_mine()`: `lay(variant PROXIMITY | CHAIN | PULSE | HOMING, count 0 = mines_per_pass 6, interval 0 = mine_step / lay_speed)`, mine k at cue + k × interval, resting on the dispenser where it was dropped (a HOMING mine then creeps as its scene says), with the Assault life. EMP / DRIFTING are refused. **Pool fallback:** `drop_mine()` takes a PROXIMITY mine when the variant's pool is dry (Pulse / Homing 5, Chain 6), so a default 6-mine `lay(PULSE)` gives 5 PULSE then 1 PROXIMITY, the same every run. The hatch eases open over `hatch_seconds` while it lays and closed after (snapped shut on cancel); light ARMED while it lays. The brain's live-mine cap is not applied. Nothing leaves with the hull outside the shake-free view. `ordnance_tail` 9.45 s (`EnemyMineScenes.tail_of()`, the worst variant: Assault life 9 + warning 0.25 + the longest chain delay 0.2). The old rail fallback (`_process` clock, `rail_mine_interval`) is deleted. Gate `tests/integration/test_route_actions_ordnance.gd`.
+- **On a route (Phase 15 t14):** a route layer (`RouteFollower`) is suspended and lays only on a `lay` cue (`mine_layer_route_actions.gd`) through `MineLayer.drop_mine()`: `lay(variant PROXIMITY | CHAIN | PULSE | HOMING, count 0 = mines_per_pass 6, interval 0 = mine_step / lay_speed)`, mine k at cue + k × interval, resting on the dispenser where it was dropped (a HOMING mine then creeps as its scene says), with the Assault life. EMP / DRIFTING are refused. **Pool fallback:** `drop_mine()` takes a PROXIMITY mine when the variant's pool is dry (Pulse / Homing 5, Chain 6), so a default 6-mine `lay(PULSE)` gives 5 PULSE then 1 PROXIMITY, the same every run. The hatch eases open over `hatch_seconds` while it lays and closed after (snapped shut on cancel); light ARMED while it lays. The brain's live-mine cap is not applied. Nothing leaves with the hull outside the shake-free view. `ordnance_tail` 9.45 s (`EnemyMineScenes.tail_of()`, the worst variant: Assault life 9 + warning 0.25 + the longest chain delay 0.2). Gate `tests/integration/test_route_actions_ordnance.gd`.
 
 ## Art, hatch and wake
 
@@ -97,7 +97,7 @@
   read as a fighter or came back nose-up.
 - **Hatch:** `Hatch` (`Sprite2D`, `mine_layer_hatch.png`) at local (0, −34) over the rack, scaled (0.92, 0.55). `MineLayer.set_hatch_open(0..1)` sets its `scale.y` to
   `closed × max(1 − open, 0.001)` (a zero scale is not a valid transform, so tests compare with a tolerance); `hatch_open()` reads the value back. The brain eases it
-  toward 1 during LAY and toward 0 otherwise over `hatch_seconds` 0.25 (`_ease_hatch()`, at the end of every `tick()`). A railed layer never opens it.
+  toward 1 during LAY and toward 0 otherwise over `hatch_seconds` 0.25 (`_ease_hatch()`, at the end of every `tick()`). A route layer opens it while a `lay` cue runs.
 - **Wake:** `MineWake` (`mine_wake.gd`, a code-built `Line2D`, no texture) is added to the layer's parent container when LAY starts (`brain.wake`). It appends the
   Dispenser's global position every 12 px (several points when one tick covers more, so a 24 px stretch always has two), width 3, dark red to transparent, alpha 0.45.
   Leaving LAY calls `finish()`; it then fades `modulate.a` over `wake_fade` 2.5 s on its own clock and frees itself (`RailTrail`'s precedent: no `Timer`, no
@@ -105,13 +105,8 @@
 
 ## Placement
 
-- **Level 1:** `b.mine_layer().at(-400, -160)` inside deep_space's existing 16.0 s wave (enters from the left) and `b.mine_layer().at(400, -160)` inside planet_approach's
-  existing 47.0 s wave (from the right). AI spawns (no `.move()` / `.free_after()`), no new wave, so no other wave's effective trigger moved. Neither section is
-  `ENEMIES_CLEARED`. Pinned in `EXPECTED_PH7` (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*): the layer counts as a specialist in the frozen 2.5× gate (deep_space peaks at **8** of
-  12.5, planet_approach at **7** of 7.5), its life is `engage_seconds` + the ZIGZAG stall guard 5.67 s + a tick slack + the **measured** corridor exit **7.53 s** (the
-  exit probe, 2166 starts, 0 capped, with the probe player stub out of group `player` and `tail_range` 0), and its mines add `assault_mine_life` 9 s to the spill-over row
-  (nothing outlives the next `ENEMIES_CLEARED` section's last trigger: deep_space's last is gone 47.2 s into its section, planet_approach's 116.4 s). From both spawns
-  the layer reaches LAY with 6.3 s of budget left, lays 6 mines, all inside `view_rect()` (`test_mine_layer.gd` slice replays, 16× clock); a 2.0 s budget reaches no LAY.
+- **Level 1:** two route spawns of `level_1_layout.tscn`: brain suspended, mines laid on `lay` cues. Neither sits in an
+  `ENEMIES_CLEARED` section. Gates: `tests/integration/test_layout_lint.gd` and `test_level1_layout_play.gd`.
 - **Hub:** one Mine Layer patrols `SectorHub` on a 2600 px ring at bearing −22.5° (anchor ≈ (2402, −995)), seed draw 15 (earlier seeds unchanged), idle 160 / perceive
   650 / lose 1500; its mines land in `EnemyContainer`. A placed RING `Minefield` (9 mines, radius 200, seed 7, hostility ALL) sits beside the battleground at (3300, 560),
   so the player can lure enemies into it. Clearances (printed by `test_sector_hub_patrol.gd`): field to Mine Layer group 585.6 px, to the Gatling group 775.1 px.
@@ -125,8 +120,34 @@ older lines), the live cap, Assault's one pass and its budget deferral, the tail
 `test_config_instance_isolation.gd` finds it by its directory sweep; `test_enemy_dual_mode.gd` has the APPROACH case (it closes on its run-in point).
 
 Spawn with `b.mine_layer().at(x, y)`. No Mine Layer (or anything else dropping persistent mines) goes in an `ENEMIES_CLEARED` section.
-Level 1 and the hub: `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)* (`EXPECTED_PH7`), `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (no `ENEMIES_CLEARED` section holds a Mine Layer, with a boundary row),
-`test_sector_hub_patrol.gd` (patrol group, seed draw 15, clearance sweep including the field).
+The hub row is in `test_sector_hub_patrol.gd` (patrol group, seed draw 15, clearance sweep including the field); the level-1
+rows are the layout gates above.
+
+## Design checklist (IDEAS §43)
+
+**Combat verb:** Can you remember where it is unsafe?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A wide shield-shaped hull with a full-width rear rack, drawn 63 × 88 (class 80–112, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | Lays ahead of the player (`ahead_distance` 260), orbits at `standoff_range` 600 between lines. |
+| 3 | Movement signature? | Flies sideways across the player's path in a zigzag or arc (`lay_speed` 170). |
+| 4 | How does it attack? | Six mines a line (`mines_per_pass`); 25 contact; each mine's blast is its scene's. |
+| 5 | Player approaches from behind? | A rear 60° cone within `tail_range` 280 drops a tail mine (`tail_drop_cooldown` 2.5, `test_mine_layer.gd`). |
+| 6 | Player boosts away? | In the hub a boost re-plans a lead line (`test_ordnance_reactions.gd`); mines it laid stay. |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: one pass, every mine clamped inside `view_rect()` (`view_margin` 64). |
+| 8 | Retreat or reposition? | BREAK_OFF after each line, then REPOSITION; DISENGAGE after one pass in Assault. |
+| 9 | Distinct telegraph? | Yellow 0.3 s before each drop and red while laying; the hatch opens (`hatch_seconds` 0.25). |
+| 10 | Does killing it change the encounter? | No more mines; the ones laid persist until triggered (Open Space) or 9 s (`assault_mine_life`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: a player frame from `TargetInfo`. |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain's corridor line; on a route a `lay` cue (`test_route_actions_ordnance.gd`). |
+| 13 | Does its sprite communicate its state? | Yes: the `Hatch` sprite and the `MineWake` trail show laying. |
+| 14 | Armour, shields, weak points? | None. 140 HP, one circle of r 40. |
+| 15 | Works alone? | Yes: the minefield is the threat. |
+| 16 | Better combined with? | A Sniper that shoots into the space it closes (`sniper_ambush`). |
+| 17 | Deterministic tests? | `test_mine_layer.gd`, `test_route_actions_ordnance.gd`, `test_enemy_mines.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** its mines outlive it by design (accepted); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 

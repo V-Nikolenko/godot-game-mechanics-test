@@ -31,13 +31,13 @@
 - **Brain:** `SupportShipBrain` (`Phase { SEEK_WARD, FOLLOW, ESCORT, DISENGAGE, IDLE, NOTICING, RETURNING }`, append-only; `enter_phase()` seam).
   It plays SEEK_WARD, FOLLOW, ESCORT and DISENGAGE, plus the hub idle (t15, Open Space only): IDLE = a slow `idle_radius` ring orbit round `patrol_anchor` (default: the spawn point) with no ward and the dish folded; NOTICING = stop and face the player for `notice_time`, then SEEK_WARD; RETURNING = `arrive` at the anchor, then IDLE. `AnchorIdle` runs ahead of the phase dispatch on the support-player distance (`perceive_radius` 600, `lose_radius` 1300 > `escort_safe_distance + follow_distance + interpose_distance` = 940). It has no protected phase, so RETURNING interrupts anything, an ESCORT included (the bubble is undone, the ward dropped). `start_engaged` skips the idle (tests; Assault ignores it).
 - **Ward choice (t11):** a candidate is a `BaseEnemy` in group `enemies`, not a `SupportShip`, `is_ai_driven()` (brain + mover,
-  not on a rail — so never the Gunship, Bonus Drone or Space Fortress), alive and not queued, `counts_toward_wave_clear`, `score_value`
+  not on a route — so never the Gunship, Bonus Drone or Space Fortress), alive and not queued, `counts_toward_wave_clear`, `score_value`
   >= `ward_min_score` 20 (so never a Swarm Drone), within `ward_search_radius` 900, in Assault inside
   `view_rect().grow(ward_view_band 120)`, and not claimed by another live support (meta `support_claim` = the claimer's instance
   id). Threat = `score_value × 1 / (1 + d_player / 600) × (1 + (1 − hp_fraction))`. The ward is kept `min_ward_seconds` 2.0, then
   replaced only by a candidate scoring >= 1.3 × its own. `_set_ward()` is the only writer of `ward`, the claim and the
   `tree_exiting` link, and emits `ward_changed(new_ward: Node)` (null when lost).
-- **Retarget (t11):** the ward is dropped when it leaves the tree, is killed (queued), is railed, is beyond `ward_keep_radius`
+- **Retarget (t11):** the ward is dropped when it leaves the tree, is killed (queued), is taken onto a route, is beyond `ward_keep_radius`
   1100 or (Assault) leaves `view.grow(120)`; a new one is picked on the next tick. No candidate → SEEK_WARD.
 - **SEEK_WARD:** `arrive()` at `follow_distance` from `nearest_ally()` (any live non-support `BaseEnemy`), stopping inside 12 px;
   with no ally Open Space stands still. In Assault the hold point (or, with no ally, its own position) is clamped into
@@ -73,7 +73,7 @@
   interposes). It sits on the interpose point 90 px from the ward toward the player (view-clamped in Assault), without jink or evasion,
   and the ward's `ProjectedShield` becomes a 360° bubble; the tether is drawn 2.5× thick. Ends at 50 % HP, a lost ward, 700 px from the
   player or 4 s, back to FOLLOW with the shield arc restored; the budget is never deferred by an escort.
-- **Rails:** `on_suspended()` drops the ward, folds the projector and hides the tether. There is no weapon, so no rail fallback.
+- **Suspended:** `on_suspended()` drops the ward, folds the projector and hides the tether. There is no weapon.
 - **On an Assault route (Phase 15 t15):** the brain is suspended and its ward filters refuse every route ship (`is_ai_driven()` false), so
   `support_ship_route_actions.gd` wards a **named** partner directly: `ward(target, seconds)` (`target` = the partner's full spawn name, the
   `WaveManager.live_spawn()` key, found through `RouteActions.live_spawn()`; `seconds` 0 = `route_ward_seconds` 5.0, judgement). Refused for
@@ -99,12 +99,8 @@ Assault group; t11 reads Follow, Ward and the view fields; Repair, Shield and Es
 ## Spawn notes
 
 - WaveBuilder method: `b.support_ship()` — see `docs/enemy-roster.md`.
-- **Level 1 (t17):** two AI spawns, each in the same wave as a Ram Corvette and 60 design units (120 px) behind it —
-  deep_space 26.0 s at (-255, -460) and planet_approach 28.0 s at (0, -460). That spawn point is 116 px outside the
-  projectile world rect, which is harmless: only DISENGAGE frees an AI enemy, and it reaches its ram in about 3 s. In
-  every placed slice it wards that ram and has a `ProjectedShield` up with 5.5–6.0 s of budget left
-  (`test_support_ship.gd`). Its count-gate life is `engage 9.0 + 4.58 s` measured over the corridor. Kept out of
-  `ENEMIES_CLEARED` sections (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
+- **Level 1:** route spawns of `level_1_layout.tscn`: brain suspended, each warding a named Ram through a `ward` cue
+  (*On an Assault route* above). Gates: `test_layout_lint.gd`, `test_level1_layout_play.gd`.
 
 ---
 
@@ -121,29 +117,37 @@ support_ship/
 
 Tests: `tests/integration/test_support_ship.gd` (structure, config, contact 0 in both harnesses, SEEK_WARD, DISENGAGE, suspend;
 t12: pulse, budget, range, unrepairable ward, blocked line, projection, lapse (freed, EMP, switch), a real bullet, Ram pairing;
-t11: ward choice and its filters, switch hysteresis, retarget on free / kill / rail / range / view, the grace, follow, jink, evasion,
+t11: ward choice and its filters, switch hysteresis, retarget on free / kill / suspension / range / view, the grace, follow, jink, evasion,
 facing and the Assault view clamp, dual-mode) plus the roster rows in `test_enemy_contact_damage.gd`, `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd`,
 `test_base_enemy.gd` and a case in `test_enemy_dual_mode.gd`.
 
 ---
 
-## Design checklist (ideas §43)
+## Design checklist (IDEAS §43)
 
-| Question | Answer |
-|---|---|
-| Silhouette | Slim hull, dish projector |
-| Preferred distance | 150 px behind its ward |
-| Movement signature | Shadowing, jinking, interposing |
-| Attack | None: repair, shield, escort |
-| Player behind it | It evades (break contact) |
-| Player boosts away | It follows its ward, not the player |
-| Off-screen | Assault: clamped into view, no effect outside it |
-| Retreat / reposition | Evade radius 300; DISENGAGE with no ward |
-| Telegraph | Projector unfold plus the cyan tether |
-| Destroying it changes the encounter | Shields lapse, repair stops |
-| Armour / shields | None of its own; it projects one |
-| Alone / combined | Alone: an inert evader; with a Ram (§37) it is the ward's shield and healer |
-| Deterministic tests | Yes (seeded rng, hand-ticked in both harnesses) |
+**Combat verb:** Can you kill it before the formation becomes overwhelming?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A slim hull with a ring-emitter mount and a dish, drawn 48 × 75 (class 72–104, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | 150 px behind its ward (`follow_distance`). |
+| 3 | Movement signature? | Shadows, jinks (`jink_strength` 60), interposes. |
+| 4 | How does it attack? | It does not: it repairs 6 % (`repair_fraction`), projects a shield (`shield_capacity` 40) and tows a badly hurt ally. |
+| 5 | Player approaches from behind? | It evades inside `evade_radius` 300 at `evade_speed` 240 (`test_support_ship.gd`). |
+| 6 | Player boosts away? | It stays with its ward, not the player; a ward beyond `ward_keep_radius` 1100 is dropped. |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: clamped into the view, with no effect outside it. |
+| 8 | Retreat or reposition? | Evades; escorts a ward under 35 % HP (`escort_hp_ratio`); DISENGAGE with no ward after `no_ward_grace` 1.5 s. |
+| 9 | Distinct telegraph? | The `Projector` unfolding (`projector_unfold_seconds` 0.4) and the cyan `Tether`. |
+| 10 | Does killing it change the encounter? | Yes: its shields lapse and repair stops; a kill also breaks the formation, which regroups (`Encounter`, `test_encounter_lifecycle_brains.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: it works from ally and player positions. |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain clamped to the view; on a route a `ward` cue (`test_route_actions_heavy.gd`), with no repair and no escort there. |
+| 13 | Does its sprite communicate its state? | Yes: the folded or open dish and the tether are its state; it has no `StateLight`. |
+| 14 | Armour, shields, weak points? | None of its own; 55 HP, and it projects an `EnemyShield` onto its ward. |
+| 15 | Works alone? | Weak: alone it is an inert evader (accepted: it is a support). |
+| 16 | Better combined with? | A Ram Corvette, a Bomber or a Carrier (`support_ram`, `strike_group`, `convoy`). |
+| 17 | Deterministic tests? | `test_support_ship.gd`, `test_route_actions_heavy.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** inert alone (accepted); no repair or escort on a route (accepted: a cue only wards); a plain hull never looks damaged (Phase 19).
 
 ## Encounter lifecycle (Phase 13)
 

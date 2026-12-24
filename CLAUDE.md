@@ -224,6 +224,10 @@ below know *why* — read the doc section the graph points you to, not the whole
   under `assault/scenes/enemies/` through a shared spec and its family spec (`tests/helpers/mode_specs.gd::SPECS`) in the Open Space
   and Assault harnesses, with the same params; a missing or stale entry fails, and so does a mover-driven `WaveBuilder` enemy with no
   route actions ([tests/README.md](tests/README.md) → *Both modes*).
+- **A new enemy also owes a design checklist (Phase 17).** `tests/integration/test_enemy_docs.gd` requires, per `BaseEnemy` directory,
+  an `ENEMY.md` with a combat verb, the 17-row `## Design checklist (IDEAS §43)` and a *Known gaps* line (a variant: a `## Variants`
+  paragraph in its base's file), and fails an `ENEMY.md` that names a deleted thing or a missing test. Its `PENDING` list only shrinks.
+  It cannot tell whether an answer is true.
 - **Tests are GUT, in `tests/`** — run them headless with
   `godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`
   (this is step 3 of `/agent/verify.sh`). The suite is almost entirely **characterization**: it

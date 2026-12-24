@@ -32,7 +32,7 @@ Plan: `docs/plans/cmufs7ek60001nm2x6d0bt2et/3-plan.md` §2.8.2–§2.8.3. Task p
   `EnemyMover` moves the drone through `BaseEnemy`'s shared tick; `razor_drone.gd` has no `_physics_process`.
   - The corridor is **on** (`constraint_mode = AUTO`). In Assault it keeps to the corridor and its orbit centre is
     clamped into `inner_rect()` shrunk by `orbit_radius`.
-  - Do NOT attach `.move()`: a rail suspends the brain (`BaseEnemy.suspend_ai()`, which arms the RAMMING profile and
+  - On a route a `RouteFollower` suspends the brain (`BaseEnemy.suspend_ai()`, which arms the RAMMING profile and
     shows the light red).
 - **Contact:** a scene-authored `ContactProfile` in **RAMMING** mode. The `ContactHitBox` (damage =
   `collision_damage`) is live **only during DASH**, and touching it at any other time deals 0. A registered touch
@@ -155,7 +155,7 @@ the brain's matching exports.
 | `overshoot_px` / `max_dash_seconds` | 120 px / 0.9 s | Dash length past the locked point, capped |
 | `overshoot_speed` / `overshoot_turn_rate` / `overshoot_max_seconds` | 200 / 3.0 / 1.2 s | The curve; pinned `rate × speed ≤ acceleration` and ≥ 60° after shedding the dash speed |
 | `pulse_damage` / `pulse_speed` | 10 / 250 | The post-miss pulse |
-| `engage_seconds` / `exit_speed` | 9.0 s / 320 px/s | Assault exit. Razors spawn only in DURATION sections; `test_engagement_deadline.gd` *(retired in Phase 15 t20b)* fails if one is added to an ENEMIES_CLEARED one |
+| `engage_seconds` / `exit_speed` | 9.0 s / 320 px/s | Assault exit. The brain's budget; a route Razor leaves by its route's end rule |
 | `side_lane_min_deg` / `side_lane_max_deg` | 30 / 75 | Assault side lane |
 | `idle_radius` / `idle_radius_jitter` | 160 / 40 px | Open Space patrol ring radius, redrawn ± jitter every leg |
 | `idle_speed` / `idle_speed_jitter` | 0.5 / 0.2 rad/s | Open Space patrol ring angular speed, redrawn ± jitter every leg |
@@ -166,8 +166,8 @@ the brain's matching exports.
 
 ## Spawn notes
 
-- WaveBuilder method: `b.razor_drone()`; see `docs/enemy-roster.md`. Level 1 spawns one pair in `deep_space`.
-- Spawn with `.at(x, y)` only, never `.move()`. An above-screen spawn enters through the corridor's entry rule.
+- WaveBuilder method: `b.razor_drone()`; see `docs/enemy-roster.md`. Level 1's Razors are route spawns of `level_1_layout.tscn`: brain suspended, acting on
+  `dash` / `pulse` cues. An unrouted above-screen spawn enters through the corridor's entry rule.
 - Tests: `tests/integration/test_razor_drone.gd` (the behaviour spec, most cases in both harnesses) and the Razor
   cases in `tests/integration/test_enemy_dual_mode.gd`.
 
@@ -184,6 +184,32 @@ razor_drone/
 ├── razor_drone_brain.gd    ← the phase machine (EnemyBrain)
 └── razor_drone_config.gd / .tres
 ```
+
+## Design checklist (IDEAS §43)
+
+**Combat verb:** Is this dash a bluff or real?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | Two crescent blades with a pale-cyan edge round a slim body, drawn 40 × 46 (class 40–56), hurtbox r 18 against a body of r 12.5 (`test_razor_drone.gd`). |
+| 2 | Preferred combat distance? | A 130 px orbit (`orbit_radius`). |
+| 3 | Movement signature? | Orbits, reverses (`reverse_chance` 0.35), feints past (`fake_chance` 0.35), dashes, curves back. |
+| 4 | How does it attack? | A contact dash (30, RAMMING profile, `dash_speed` 480) and, after a miss, one Pulse Round (`pulse_damage` 10, `pulse_speed` 250). |
+| 5 | Player approaches from behind? | It keeps orbiting: the ring follows the player's position, not its facing. |
+| 6 | Player boosts away? | Weak: its orbit correction tops out at 260 (`orbit_correct_speed`), so a boost leaves it behind; in the hub a player who turns back within 4 s is struck from the rear (`_waits_for_rear_sector()`). |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: corridor-constrained, with the orbit centre clamped inside `inner_rect()`. |
+| 8 | Retreat or reposition? | RETURN flies back onto the ring after every dash; DISENGAGE at `engage_seconds` 9. |
+| 9 | Distinct telegraph? | Yellow for both wind-ups; white only for the last `commit_flash_seconds` 0.12 of a real dash, never in a feint (`test_razor_drone.gd`). |
+| 10 | Does killing it change the encounter? | Weak: it removes one harasser and its pulse; no squad role or ally changes. |
+| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo` and a world-space `patrol_anchor`. |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain keeps to 30–75° side lanes in Assault (`side_lane_min_deg` / `max`); on a route `dash` and `pulse` cues (`test_route_actions_dash.gd`), where the lock also shows white. |
+| 13 | Does its sprite communicate its state? | Only the `StateLight`; the sprite does not change. |
+| 14 | Armour, shields, weak points? | None. 25 HP; the wider hurtbox is the only geometry exception. |
+| 15 | Works alone? | Yes: it is self-managed. |
+| 16 | Better combined with? | Swarm Drones (`scout`, `strike_group` in `EncounterCatalog.hub_dynamic()`). |
+| 17 | Deterministic tests? | `test_razor_drone.gd`, `test_route_actions_dash.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** no sprite state beyond the light (accepted); killing it changes little (accepted: a lone harasser by design); flown into a still wreck it takes 10 damage once (accepted, DECISIONS Phase 17); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 
