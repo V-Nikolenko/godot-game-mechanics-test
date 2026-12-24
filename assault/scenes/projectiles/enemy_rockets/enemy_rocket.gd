@@ -11,7 +11,9 @@
 ##     or a shoot-down emits it two physics ticks later (the rocket hidden meanwhile) - see `_end_after_overlaps()`.
 ##   - `reset()` restores the authored exports and a fresh, unlaunched state (`BulletPool.acquire()` calls it).
 ##   - `launch(dir, aim_point, launcher)` starts a life. The launcher passes nothing else; it may answer duck-typed
-##     `launch_velocity() -> Vector2` (its component along `dir` is inherited) and `rocket_clear_radius() -> float`.
+##     `launch_velocity() -> Vector2` (its component along `dir` is inherited), `rocket_clear_radius() -> float` and
+##     `rockets_pass_through() -> bool`: true and this life neither hurts nor detonates on the launcher or anything under it
+##     (`HitBox.exempt_host`; a heavy ship, whose own rockets would otherwise fly back into it).
 ##
 ## Collision (no layer renamed):
 ##   - `HitBox` layer 32 (alone), mask 128 | 512, `ROCKET`. Closed until the rocket is clear of its launcher's CURRENT
@@ -172,6 +174,7 @@ func reset() -> void:
 	_done = false
 	_expire_in = 0
 	_launcher = null
+	_hit_box.exempt_host = null
 	_had_launcher = false
 	_clear_radius = 0.0
 	_triggered = false
@@ -207,6 +210,9 @@ func launch(dir: Vector2, aim_point: Vector2, launcher: Node) -> void:
 			_clear_radius = float(_launcher.rocket_clear_radius())
 	_speed = launch_speed + inherited
 	_aim = aim_point
+	_hit_box.exempt_host = null
+	if _launcher != null and _launcher.has_method(&"rockets_pass_through") and _launcher.rockets_pass_through():
+		_hit_box.exempt_host = _launcher
 	_launch_point = global_position
 	_clock = 0.0
 	_launched = true
@@ -416,7 +422,7 @@ func _apply_exports() -> void:
 func _on_hit_box_area_entered(area: Area2D) -> void:
 	if _done or not _armed:
 		return
-	if area.get_parent() is EnemyRocket:
+	if area.get_parent() is EnemyRocket or _hit_box.spares(area.get_parent()):
 		return
 	if ArmorQuery.deflects(area, _hit_box):
 		return

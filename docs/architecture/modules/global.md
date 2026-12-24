@@ -175,6 +175,15 @@ if overflow > 0:
 
 `HitBox` (`extends Area2D`) is the *attacker* side: exports `damage: int = 1` and `damage_type: DamageType` (`enum DamageType { LASER, ROCKET, CONTACT }`). Put it on bullets, rockets, and ramming bodies.
 
+**Sparing a host (Phase 18).** `HitBox.exempt_host: Node` (not exported; null spares nobody) and `spares(node) -> bool`: true while
+`exempt_host` is alive and `node` is it or lies under it. **The exemption lives on the hit box because the damage is dealt by the
+target**: a projectile that only ignores the contact in its own handler flies through *and still hurts*. So both handlers read it:
+`HurtBox._on_area_entered()` first, and the projectile's own. One user: `EnemyRocket.launch()` sets it to the launcher when that
+answers the duck-typed `rockets_pass_through() -> bool` with true (the Heavy Gunship and the Carrier), and `reset()` clears it
+(rockets are pooled). The rocket still hits every other enemy, and its blast still hurts the player. Gates
+`tests/unit/test_hitbox_hurtbox.gd`, the "own rockets" rows of `tests/integration/test_enemy_rockets.gd` and the 60 s chases of
+`test_heavy_gunship.gd`.
+
 **Contact hitboxes are scene-authored, not code-built.** An entity that damages the player on
 ramming contact — every assault enemy, `ally_fighter`, the asteroid family — authors a
 `ContactHitBox` node directly in its `.tscn`: an `Area2D` running `hitbox_component.gd`
@@ -198,7 +207,7 @@ get_node_or_null("ContactHitBox") as HitBox` (nullable — `bonus_drone` authors
 "contact-harmless" behaviour). `AllyFighter` (not a `BaseEnemy`) does the same under its own
 `_contact_hit_box`.
 
-`HurtBox` (`extends Area2D`) is the *target* side. In `_ready()` it connects `area_entered`; when an overlapping area is a `HitBox` (and passes the optional `accepted_damage_types` filter), it re-emits `received_damage(damage)` — unless its absorber took the hit (see *Enemy shields* below). Filtering by type is via the exported `accepted_damage_types: Array[HitBox.DamageType]` (empty = accept all).
+`HurtBox` (`extends Area2D`) is the *target* side. In `_ready()` it connects `area_entered`; when an overlapping area is a `HitBox` that passes the optional `accepted_damage_types` filter, it re-emits `received_damage(damage)` — unless its absorber took the hit (see *Enemy shields* below). Before either, a hit box that `spares()` this hurtbox's parent is ignored altogether (no filter, no absorber, no signal). Filtering by type is via the exported `accepted_damage_types: Array[HitBox.DamageType]` (empty = accept all).
 
 Collision wiring: set the `HitBox`'s `collision_layer` to a "damage" layer and leave its mask empty; set the `HurtBox`'s `collision_mask` to scan that same layer. Only `Area2D`↔`Area2D` overlap is detected — `HurtBox` ignores non-`HitBox` areas. The damage path is **HitBox overlaps HurtBox → `HurtBox.received_damage` → your handler (or `DamageReaction`) → Shield/Health**.
 

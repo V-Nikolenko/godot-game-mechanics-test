@@ -98,17 +98,18 @@ Support Ship's repair cannot undo one): **CONTROLLED** at 60 % and above, **OVER
 - **EMP:** every mount `scan(0.0)`s (a charge never lands), the hull and weapon-part lights go OFF and the brain is frozen for the window, so a VENT
   in progress stays open (and orange) through it and resumes its clock after. **A route** suspends the brain (see *On an Assault route*): the
   mounts fire only on cues, and a VENT that is open closes at once.
-- **Never towed** (`accepts_tow()` false). It answers EMP (AI-driven). **Its own rockets can hit it** (no launcher guard): the hull flies
-  into a rocket that has stopped steering. The 60 s EMERGENCY gate is clean on its one seed, but over 24 seeds Normal has a self-hit on 10
-  (measured, Phase 16 t8).
+- **Never towed** (`accepts_tow()` false). It answers EMP (AI-driven). **Its own rockets pass through it** (Phase 18,
+  `HeavyGunship.rockets_pass_through()` → `HitBox.exempt_host`): the hull still flies into a rocket that has stopped steering, and
+  neither the hull nor a part takes damage, the cannon's shield loses nothing and the rocket does not detonate. It still hurts every
+  other enemy, and its blast still hurts the player (`test_enemy_rockets.gd`, and the 60 s chases of `test_heavy_gunship.gd`).
 
 **Difficulty (Phase 16 t7).** All four mounts and the rear pod's rockets follow the difficulty
 ([defense turret](../defense_turret/ENEMY.md) → *Difficulty: the gun mounts*; [missile corvette](../missile_corvette/ENEMY.md) →
 *The rockets*). The brain reads the tuned mounts' timings for its gates. **The pod's rockets never steer harder than Normal's**
 (t8, `HeavyGunship.rocket_difficulty_cap()`, read by `RocketBatteryMount`): Easy 1.2 rad/s and 0.48 s of lead, else 1.6 and 0.8. With
-Hard / Very Hard guidance and t8's shorter boost period the hull was hit by its own rockets on 11 of 12 seeds; with the cap, over 24
-seeds: Easy 0, Normal 10, Hard 3, Very Hard 8 (`test_heavy_gunship.gd::test_at_very_hard_its_own_rockets_still_never_hit_it` runs
-one clean seed).
+Hard / Very Hard guidance and t8's shorter boost period the hull was hit by its own rockets on 11 of 12 seeds, hence the cap. Since
+Phase 18 a rocket passes through the hull whatever its guidance; the cap stays, because raising it on Hard is a balance change
+(Phase 20). `test_heavy_gunship.gd::test_at_very_hard_its_own_rockets_still_never_hit_it` checks both on one seed.
 
 **Difficulty (Phase 16 t8)**, the hull's own timings (Easy / Normal / Hard / Very Hard): `emergency_period` 6.5 / 5 / 4 / 3.75 s,
 `break_rearm` 3.9 / 3 / 2.4 / 2.25 s, `vent_seconds` 2.86 / 2.2 / 1.87 / 1.76 s (a longer vent on Easy is a longer opening).
@@ -202,7 +203,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 16 | Better combined with? | The Missile Corvette and Fighters (`heavy_patrol`) or a swarm (`gunship_swarm`) in `open_space/systems/encounters/encounter_catalog.gd`. |
 | 17 | Deterministic tests? | Yes: `test_heavy_gunship.gd`, `test_route_actions_heavy.gd`, `test_difficulty_heavies.gd`, `test_mode_compatibility.gd`. Nothing was play-tested. |
 
-**Known gaps:** its own rockets can hit its hull (over 24 seeds: Easy 0, Normal 10, Hard 3, Very Hard 8) (Phase 18); the rear is open until the last phase (accepted: it is the way in); a plain hull never looks damaged (Phase 19); no heat, VENT or boost on a route (Phase 18, which reworks its behaviour); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the rear is open until the last phase (accepted: it is the way in); a plain hull never looks damaged (Phase 19); no heat, VENT or boost on a route (Phase 18, which reworks its behaviour); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 

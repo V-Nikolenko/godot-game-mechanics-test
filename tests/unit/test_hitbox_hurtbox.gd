@@ -207,3 +207,70 @@ func test_the_damage_type_filter_runs_before_the_absorber() -> void:
 	autofree(laser)
 	hurt._on_area_entered(laser)
 	assert_eq(absorber.asked, 0, "a filtered-out hit never reaches the absorber")
+
+
+# ---------------------------------------------------------------------------------------------
+# A hit box that spares its own host (Phase 18, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.11, §4.9).
+# INTENT rows. `HitBox.exempt_host`: the hurt box of that node, or of anything under it, ignores the hit.
+# ---------------------------------------------------------------------------------------------
+
+## host -> part -> hurt box, with a sibling of the host beside it: the shapes a ship and its modules have.
+func _host_rig() -> Dictionary:
+	var root := Node2D.new()
+	add_child_autofree(root)
+	var host := Node2D.new()
+	var sibling := Node2D.new()
+	var part := Node2D.new()
+	root.add_child(host)
+	root.add_child(sibling)
+	host.add_child(part)
+	var hurt := _make_hurtbox([] as Array[HitBox.DamageType])
+	part.add_child(hurt)
+	var rig := {"host": host, "sibling": sibling, "part": part, "hurt": hurt, "damage": [] as Array[int],
+			"absorbed": [] as Array[HitBox], "absorber": FakeAbsorber.new()}
+	hurt.set_absorber(rig.absorber)
+	rig.absorber.answer = false
+	hurt.received_damage.connect(func(d: int) -> void: rig.damage.append(d))
+	hurt.hit_absorbed.connect(func(hb: HitBox) -> void: rig.absorbed.append(hb))
+	return rig
+
+
+func _exempting(host: Node) -> HitBox:
+	var hit := _make_hitbox(7, HitBox.DamageType.ROCKET)
+	autofree(hit)
+	hit.exempt_host = host
+	return hit
+
+
+func test_a_hit_box_spares_the_hurt_box_of_its_exempt_host_and_of_anything_under_it() -> void:
+	var rig := _host_rig()
+	rig.absorber.answer = true
+	for spared: Node in [rig.part, rig.host]:  # the hurt box's parent, then an ancestor of it
+		var hit := _exempting(spared)
+		assert_true(hit.spares(rig.part), "spares the part itself or a node under the host")
+		rig.hurt._on_area_entered(hit)
+	assert_eq(rig.damage, [] as Array[int], "no damage")
+	assert_eq(rig.absorbed.size(), 0, "nothing absorbed")
+	assert_eq(rig.absorber.asked, 0, "the absorber is never asked")
+
+
+func test_a_sibling_a_null_and_a_freed_exempt_host_report_as_before() -> void:
+	var rig := _host_rig()
+	var freed := Node.new()
+	var freed_hit := _exempting(freed)
+	freed.free()
+	var hits: Array[HitBox] = [_exempting(rig.sibling), _exempting(null), freed_hit]
+	for hit in hits:
+		assert_false(hit.spares(rig.part))
+		rig.hurt._on_area_entered(hit)
+	assert_eq(rig.damage, [7, 7, 7] as Array[int])
+	assert_eq(rig.absorber.asked, 3, "the absorber is asked as before")
+
+
+func test_a_hit_box_spares_nobody_by_default() -> void:
+	var rig := _host_rig()
+	var hit := _make_hitbox(7, HitBox.DamageType.ROCKET)
+	autofree(hit)
+	assert_null(hit.exempt_host)
+	assert_false(hit.spares(rig.host))
+	assert_false(hit.spares(null))

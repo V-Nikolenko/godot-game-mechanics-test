@@ -19,6 +19,8 @@ const LAUNCHER: GDScript = preload("res://tests/helpers/rocket_launcher_fixture.
 const FIXTURE_ENEMY: PackedScene = preload("res://tests/helpers/fixture_enemy.tscn")
 const BULLET_SCENE: PackedScene = preload("res://assault/scenes/projectiles/bullets/bullet.tscn")
 const HOMING_SCENE: PackedScene = preload("res://assault/scenes/projectiles/missiles/homing/homing_missile.tscn")
+const GUNSHIP_SCENE: PackedScene = preload("res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn")
+const CARRIER_SCENE: PackedScene = preload("res://assault/scenes/enemies/carrier/carrier.tscn")
 const RAM_SCENE: PackedScene = preload("res://assault/scenes/enemies/ram_corvette/ram_corvette.tscn")
 const ASTEROID_SCENE: PackedScene = preload("res://assault/scenes/hazards/big_asteroid/big_asteroid.tscn")
 const SHIP_SCENE: PackedScene = preload("res://open_space/scenes/entities/player/player_ship.tscn")
@@ -711,6 +713,166 @@ func test_rockets_wear_down_ram_plates_through_the_armoured_hull_and_hurt_astero
 	assert_eq(ram.health.current_health, hull_hp, "the armoured hull takes nothing")
 	assert_eq(logs.size(), 3, "every rocket was consumed")
 	assert_eq(_hp(asteroid), asteroid_hp - impact, "the asteroid takes impact_damage")
+
+
+# ---------------------------------------------------------------------------------------------
+# A heavy ship's own rockets pass through it (Phase 18, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.11, §4.9). Real physics.
+# A ship that answers `rockets_pass_through()` is spared by its rockets' HitBox (`HitBox.exempt_host`): no damage, no detonation.
+# ---------------------------------------------------------------------------------------------
+
+const _SHIP_AT := Vector2(600, 600)
+## How far from the ship's centre a pass starts and ends: well past the Carrier's arming distance (about 184 px).
+const _PASS := 320.0
+
+
+## A heavy ship held still (no brain, no mover), in `parent`.
+func _held_ship(parent: Node, scene: PackedScene) -> BaseEnemy:
+	var ship: BaseEnemy = scene.instantiate()
+	parent.add_child(ship)
+	ship.global_position = _SHIP_AT
+	ship.set_physics_process(false)
+	return ship
+
+
+## A launcher that does not opt in (it has no `rockets_pass_through()`), far from every row's ship.
+func _plain_launcher(parent: Node) -> CharacterBody2D:
+	var launcher: CharacterBody2D = LAUNCHER.build(Vector2(4000, 4000))
+	parent.add_child(launcher)
+	return launcher
+
+
+## Every hurt box of the ship reports into `reports`; the values a hit could move are read by `_values()`.
+func _watch_ship(ship: BaseEnemy, reports: Array) -> void:
+	for node in ship.find_children("*", "Area2D", true, false):
+		if node is HurtBox:
+			(node as HurtBox).received_damage.connect(func(d: int) -> void: reports.append([node.get_parent().name, d]))
+			(node as HurtBox).hit_absorbed.connect(func(hb: HitBox) -> void: reports.append([node.get_parent().name, hb.damage]))
+
+
+## Hull HP, every part's HP, then the cannon shield's points (a Heavy Gunship only).
+func _values(ship: BaseEnemy) -> Dictionary:
+	var out := {&"hull": ship.health.current_health}
+	for part: EnemyModule in ship.call(&"modular_hull").modules():
+		if part.health != null:
+			out[part.module_id] = part.health.current_health
+	var shield := ship.get_node_or_null("Modules/Cannon/Shield") as EnemyShield
+	if shield != null:
+		out[&"shield"] = shield.points()
+	return out
+
+
+## An armed DUMB rocket from `_PASS` px before the ship along [param dir], through the point `_SHIP_AT + offset`.
+func _through(parent: Node, offset: Vector2, dir: Vector2, launcher: Node, ends: Array) -> EnemyRocket:
+	var at := _SHIP_AT + offset - dir * _PASS
+	var r: EnemyRocket = _scene(EnemyRocket.Kind.DUMB).instantiate()
+	parent.add_child(r)
+	r.global_position = at
+	r.reset()
+	r.expired.connect(func() -> void: ends.append(r))
+	r.launch(dir, at + dir * 2000.0, launcher)
+	return r
+
+
+func _assert_flew_through(r: EnemyRocket, dir: Vector2, case: String) -> void:
+	assert_true(r.is_armed(), "%s: the rocket was armed" % case)
+	assert_gt((r.global_position - _SHIP_AT).dot(dir), 180.0, "%s: it came out the other side" % case)
+	assert_true(r.visible, "%s: still alive" % case)
+	assert_eq(_blasts.size(), 0, "%s: no detonation" % case)
+
+
+## name -> [ship scene, rocket line offset from the ship's centre, rocket heading].
+const _OWN_PASSES := {
+	"Gunship, hull alone": [GUNSHIP_SCENE, Vector2(0, 40), Vector2.RIGHT],
+	"Gunship, both batteries": [GUNSHIP_SCENE, Vector2(0, 10), Vector2.RIGHT],
+	"Gunship, cannon shield and missile pod": [GUNSHIP_SCENE, Vector2(0, 0), Vector2.UP],
+	"Carrier, both guns": [CARRIER_SCENE, Vector2(0, 40), Vector2.RIGHT],
+}
+
+
+func test_a_heavy_ships_own_rocket_flies_through_its_hull_and_parts(case: String = use_parameters(_OWN_PASSES.keys())) -> void:
+	var row: Array = _OWN_PASSES[case]
+	var c := _real_container()
+	var ship := _held_ship(c, row[0])
+	var reports: Array = []
+	_watch_ship(ship, reports)
+	await _seconds(0.1)
+	var before := _values(ship)
+	var r := _through(c, row[1], row[2], ship, [])
+	await _seconds(2.0)
+	assert_eq(reports, [], "%s: no hurt box reported anything" % case)
+	assert_eq(_values(ship), before, "%s: hull, parts and cannon shield unchanged" % case)
+	_assert_flew_through(r, row[2], case)
+
+
+## The control of the row above: the same line with a launcher that does not opt in hurts the ship and detonates.
+func test_a_strangers_rocket_on_the_same_line_hurts_the_ship_and_detonates(case: String = use_parameters(_OWN_PASSES.keys())) -> void:
+	var row: Array = _OWN_PASSES[case]
+	var c := _real_container()
+	var ship := _held_ship(c, row[0])
+	var reports: Array = []
+	_watch_ship(ship, reports)
+	await _seconds(0.1)
+	var before := _values(ship)
+	var ends: Array = []
+	var r := _through(c, row[1], row[2], _plain_launcher(c), ends)
+	var impact := r.impact_damage
+	await _seconds(2.0)
+	var after := _values(ship)
+	var lost := 0
+	for key in before:
+		lost = maxi(lost, int(before[key]) - int(after[key]))
+	assert_eq(lost, impact, "%s: something lost impact_damage (%s -> %s)" % [case, before, after])
+	assert_false(reports.is_empty(), "%s: a hurt box reported it" % case)
+	assert_eq(ends.size(), 1, "%s: the rocket ended" % case)
+	assert_eq(_blasts.size(), 1, "%s: by detonating" % case)
+
+
+func test_a_heavy_ships_rocket_still_hurts_another_enemy_even_after_the_ship_is_gone() -> void:
+	var c := _real_container()
+	var gunship := _held_ship(c, GUNSHIP_SCENE)
+	var near := _fixture_enemy(_SHIP_AT + Vector2(250, 40))
+	var far := _fixture_enemy(_SHIP_AT + Vector2(250, 300))
+	await _seconds(0.1)
+	var ends: Array = []
+	var a := _through(c, Vector2(0, 40), Vector2.RIGHT, gunship, ends)
+	var impact := a.impact_damage
+	await _seconds(1.5)
+	assert_eq(_hp(near), FIXTURE_HP - impact, "the other enemy is damaged once")
+	_through(c, Vector2(0, 300), Vector2.RIGHT, gunship, ends)
+	gunship.queue_free()
+	await _seconds(1.5)
+	assert_false(is_instance_valid(gunship), "the launcher is gone")
+	assert_eq(_hp(far), FIXTURE_HP - impact, "a freed launcher's rocket damages it once too")
+	assert_eq(ends.size(), 2)
+
+
+func test_a_pooled_rocket_forgets_the_ship_it_spared() -> void:
+	var c := _real_container()
+	var gunship := _held_ship(c, GUNSHIP_SCENE)
+	var target := _fixture_enemy(_SHIP_AT + Vector2(250, 40))
+	var owner := Node2D.new()
+	c.add_child(owner)
+	var pool := BulletPool.new()
+	pool.bullet_scene = _scene(EnemyRocket.Kind.DUMB)
+	pool.pool_size = 1
+	pool.container = c
+	owner.add_child(pool)
+	await _seconds(0.1)
+	var before := _values(gunship)
+
+	var first := pool.acquire(_SHIP_AT + Vector2(-_PASS, 40)) as EnemyRocket
+	first.launch(Vector2.RIGHT, target.global_position, gunship)
+	await _seconds(1.5)
+	assert_eq(_hp(target), FIXTURE_HP - first.impact_damage, "it passed the gunship and hit the enemy beyond")
+	assert_eq(_values(gunship), before, "the gunship is untouched")
+
+	_blasts.clear()
+	var again := pool.acquire(_SHIP_AT + Vector2(-_PASS, 40)) as EnemyRocket
+	assert_same(again, first, "the same rocket, recycled")
+	again.launch(Vector2.RIGHT, _SHIP_AT, _plain_launcher(c))
+	await _seconds(1.5)
+	assert_eq(gunship.health.current_health, before[&"hull"] - again.impact_damage, "now it hurts the gunship")
+	assert_eq(_blasts.size(), 1, "and detonates on it")
 
 
 # ---------------------------------------------------------------------------------------------

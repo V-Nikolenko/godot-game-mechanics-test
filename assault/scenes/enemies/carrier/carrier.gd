@@ -379,6 +379,11 @@ func rocket_clear_radius() -> float:
 	return body_size().length() * 0.5 + ROCKET_CLEARANCE
 
 
+## Duck-typed launcher question: its rockets pass through it. The armoured hull deflects them already; its parts would not.
+func rockets_pass_through() -> bool:
+	return true
+
+
 ## Where a player homing rocket coming from [param from] steers: the nearest live vulnerable part's `homing_point()` (its centre), else the hull centre.
 func homing_point(from: Vector2) -> Vector2:
 	var best := global_position
