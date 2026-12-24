@@ -403,6 +403,25 @@ Defenders launch from specific parts, so destroying a part changes what the play
 Gated by `tests/integration/test_boss_reinforcements.gd` (fixture `tests/helpers/fixture_boss_host.tscn`: a `Hangar` PERIODIC bay with
 `opens_part`, a `Sector` ON_SECTOR_LOSS bay watching `WatchA` / `WatchB`, and `Other`).
 
+### Capital-ship ram — `boss/ram_cycle.gd`, `boss/ram_lane.gd` (enemy rework phase 12 t10, shared since phase 18 t8)
+
+One fair ram for every capital ship. The Dreadnought flies it in `critical`; it was cut out of `DreadnoughtBrain` with no behaviour change.
+
+- **`RamCycle`** (RefCounted, built by the brain): `Step { IDLE, LINE_UP, WIND_UP, CHARGE, RECOVER }` (append-only), `step_changed(step)`.
+  `new(params, mover, lane, contact_box, hull_size)`; `begin(pos, heading)`; `tick(delta, pos, heading, target, turn, length_limit, clamp_dir)` once per owner tick
+  (its only clock) returns the heading to fly; `cancel()` when the brain stops being ticked (EMP, death, a lost engine).
+  LINE_UP turns the nose onto the led aim (not aimed at `line_up_cap`: an abort). WIND_UP shows the lane, tracks for `track_fraction`, then **freezes** the line for good.
+  CHARGE is one `mover.boost` of a whole number of ticks to a fixed end point, contact damage `damage` meanwhile. RECOVER is only a clock.
+- **The cycle owns** the aim, the clocks, the freeze, the lane, the boost and the contact damage. **The brain owns** when to begin and the cooldowns, its turning (`turn`), its speed in
+  every step but CHARGE, its lights, and its own movement `Phase`, set from `step_changed`.
+- **`RamCycle.Params`** has no defaults: fill every field from the ship's config before `new()` (it is read once). `min_length` above 0 calls off a shorter charge at the freeze.
+- `length_limit(pos, dir)` is the ship's boundary, measured from where the line froze: a crawl afterwards never lengthens the charge. `clamp_dir(v)` returns a unit direction (the
+  Dreadnought's Assault dive cone). An invalid `Callable()` means no boundary / any direction.
+- `line_frozen()`, `aim_point()`, `charge_dir()` / `charge_point()` / `charge_length()` / `charge_limit()` keep their last values after the cycle ends; ask `step()` too.
+- **`RamLane`** (Node2D, a child of the hull): the drawn warning, the hull's beam wide from the bow, as long as the charge. No collision; the hull's contact box hurts.
+
+Gated by `tests/unit/test_ram_cycle.gd` (a bare rig) and `tests/integration/test_dreadnought_ram.gd`.
+
 ### CollisionLayers — `global/physics/collision_layers.gd`
 
 `CollisionLayers` (`class_name CollisionLayers extends RefCounted`, constants only) names every

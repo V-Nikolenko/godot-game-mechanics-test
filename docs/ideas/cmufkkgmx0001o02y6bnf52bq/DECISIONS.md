@@ -6022,3 +6022,10 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - `loss_count` is not authored in the scene as 2: the front writes the mode's own launch count onto the bay (2 as shipped in both modes), so a config with launch count 0 stays silent when a gun is lost.
 - In Assault both live caps now apply too (they did not before); 2 per hangar and 4 in all stay under 3 / 6.
 - `boss_reinforcements.gd` still names `RouteFollower` statically: no leak, so the runtime `load()` fallback was not needed.
+
+**As built, t8 (the ram, shared).**
+- `RamCycle` and `RamLane` in `global/boss/` as planned, with these signature details: `length_limit` and `clamp_dir` may be an invalid `Callable()` (no boundary / no cone). An identity `clamp_dir` would have changed
+  the aim's last float bits. `clamp_dir(v)` returns a **unit** direction. `charge_limit()` and `lane()` are added; `is_active()` is any step but IDLE, RECOVER included.
+- `RamCycle.Params` has no defaults (all 0) and is read once: the Carrier must fill every field. A `min_length` abort goes WIND_UP -> IDLE, so a ship that lights its engines in WIND_UP must switch them off on IDLE.
+- The frozen flag and the last line stay readable after a cycle, so a light that means "line frozen or charging" must also ask `step()`.
+- The boundary is measured from where the line froze, so the Carrier's leash promise holds through the wind-up's crawl (with a charge longer than that crawl, which `min_length` 240 guarantees).

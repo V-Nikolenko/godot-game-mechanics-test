@@ -27,6 +27,8 @@
 ## binds each to the per-part gate (`attack_gate_for`, five rules) and to the ripple and own-ordnance records. `_tick_weapons()` runs after the movement:
 ## engaged only, never under EMP, sight on physics frames (the rack and the tube fire past cover), in Assault only from a mount whose OWN pivot is in view,
 ## and broadsides held under jets or a commanded turn above `broadside_fire_turn_cap`. `crippled` / `critical` cut every live cooldown once each.
+## THE RAM (t10; Phase 18 t8) is `RamCycle` (`global/boss/ram_cycle.gd`): it owns the aim, the freeze, the lane, the boost and the contact damage. This brain owns
+## when it starts and its cooldowns, the turning, the speed in each step, the Assault dive cone and edge limit, the engine lights, and `phase` (`_on_ram_step()`).
 ##
 ## Requests only (single-writer gate): this brain never writes the body's velocity or rotation.
 class_name DreadnoughtBrain
@@ -129,20 +131,8 @@ var _critical_cut: bool = false
 
 ## THE RAM (t10, plan §2.10). Seconds until the next LINE_UP may start (INF before `critical`; every start condition but the timer is `_ram_may_start()`).
 var _ram_ready_in: float = INF
-## Seconds in the current LINE_UP / WIND_UP / CHARGE / RECOVER.
-var _ram_phase_time: float = 0.0
-## The aim point (the player's predicted position, Assault-clamped to the dive cone) and the line the wind-up froze.
-var _ram_aim_point: Vector2 = Vector2.ZERO
-var _ram_line_frozen: bool = false
-var _charge_dir: Vector2 = Vector2.ZERO
-var _charge_point: Vector2 = Vector2.ZERO
-## The charge's length (px) and where it ends (the world point `freeze position + charge_dir x length`, so a wind-up crawl never lengthens it).
-var _charge_length: float = 0.0
-var _charge_end: Vector2 = Vector2.ZERO
-var _edge_limit: float = INF
-var _ram_aborts: int = 0
-var _ram_charges: int = 0
-var _lane: RamLane
+## The cycle itself. An empty one until `bind()`, so every query below also answers on a bare brain.
+var _ram: RamCycle = RamCycle.new(RamCycle.Params.new(), null, null, null, Vector2.ZERO)
 
 ## THE WAKE (t9, plan §2.9). `arena_snapshot()` fields, written in `on_boss_phase()` only: `crippled` turns the wake off, `listing` overburns the live engine.
 var _wake_enabled: bool = true
@@ -162,10 +152,8 @@ func bind(host: Node2D, hull: ModularHull, reinforcements: BossReinforcements) -
 	_host = host
 	_hull = hull
 	_reinforcements = reinforcements
-	if host != null and _lane == null:
-		_lane = RamLane.new()
-		_lane.name = "RamLane"
-		host.add_child(_lane)
+	if host != null and _ram.lane() == null:
+		_build_ram(host)
 
 
 func tick(delta: float) -> void:
@@ -643,7 +631,7 @@ func _tick_movement(delta: float) -> void:
 	if turn_request != _last_request:
 		_last_request = turn_request
 		_straight_heading = _heading
-	if phase == Phase.LINE_UP or phase == Phase.WIND_UP or phase == Phase.CHARGE:
+	if _ram_active():
 		_tick_ram(delta, target, pos)
 		return
 	if phase == Phase.HOLD:
@@ -718,10 +706,7 @@ func _update_phase(delta: float, target: TargetInfo, pos: Vector2) -> void:
 	if not _translation and phase != Phase.ENTER and phase != Phase.HOLD:
 		_enter_hold(target, pos)
 	if phase == Phase.RECOVER:
-		_ram_phase_time += delta
-		if _ram_phase_time >= config.ram_recover_seconds - CLOCK_EPS:
-			phase = Phase.HUNT
-			_ram_ready_in = config.ram_cooldown
+		_step_ram(delta, target, pos)  # only its clock: the tick that ends the recovery already flies as HUNT
 	elif phase == Phase.HUNT and _ram_may_start(target):
 		_begin_line_up(pos)
 	if phase == Phase.HOLD or assault:
@@ -843,47 +828,68 @@ func _hold_desired(target: TargetInfo, pos: Vector2) -> Vector2:
 
 
 # ── The critical ram (t10, plan §2.10) ───────────────────────────────────────────────────────────
-# HUNT -> LINE_UP (the nose comes on at the side rates x `jets_turn_factor`) -> WIND_UP (a lane from the bow, the line freezes) -> CHARGE (a `mover.boost` along
-# the frozen nose) -> RECOVER (the punish window) -> HUNT. The charge always runs along the NOSE: it never follows an aim the nose is not on.
+# HUNT -> LINE_UP (the nose comes on at the side rates x `jets_turn_factor`) -> WIND_UP (a lane from the bow, the line freezes) -> CHARGE (a boost along the frozen
+# nose) -> RECOVER (the punish window) -> HUNT. The cycle is `RamCycle`'s (its header); this section is what the Dreadnought adds to it.
+
+func _build_ram(host: Node2D) -> void:
+	var lane := RamLane.new()
+	lane.name = "RamLane"
+	host.add_child(lane)
+	var p := RamCycle.Params.new()
+	p.line_up_cap = config.ram_line_up_cap
+	p.aim_tolerance_deg = config.ram_aim_tolerance_deg
+	p.lead_min = config.ram_lead_min
+	p.lead_max = config.ram_lead_max
+	p.wind_up_seconds = config.ram_wind_up_seconds
+	p.track_fraction = config.ram_track_fraction
+	p.speed = config.ram_speed
+	p.overshoot = config.assault_ram_overshoot if assault else config.ram_overshoot
+	p.max_time = config.ram_max_time
+	p.damage = config.ram_damage
+	p.rest_damage = config.collision_damage
+	p.recover_seconds = config.ram_recover_seconds
+	_ram = RamCycle.new(p, mover, lane, actor.get(&"contact_hit_box") as HitBox if actor != null else null, _hull_size())
+	_ram.step_changed.connect(_on_ram_step)
+
 
 ## LINE_UPs that ran out of `ram_line_up_cap` not aimed and went back to HUNT.
 func ram_aborts() -> int:
-	return _ram_aborts
+	return _ram.aborts()
 
 
 ## Charges begun (a boost started).
 func ram_charges() -> int:
-	return _ram_charges
+	return _ram.charges()
 
 
 ## The frozen charge line (zero before the first freeze): direction, the aim's projection onto it, its length (px) and the Assault edge limit (INF in Open Space).
 func charge_dir() -> Vector2:
-	return _charge_dir
+	return _ram.charge_dir()
 
 
 func charge_point() -> Vector2:
-	return _charge_point
+	return _ram.charge_point()
 
 
 func charge_length() -> float:
-	return _charge_length
+	return _ram.charge_length()
 
 
 func edge_limit() -> float:
-	return _edge_limit
+	return _ram.charge_limit()
 
 
 ## The aim (the player's predicted position, Assault-clamped to the dive cone) as of the last LINE_UP / WIND_UP tracking tick.
 func ram_aim_point() -> Vector2:
-	return _ram_aim_point
+	return _ram.aim_point()
 
 
 func ram_line_frozen() -> bool:
-	return _ram_line_frozen
+	return _ram.line_frozen()
 
 
 func ram_lane() -> RamLane:
-	return _lane
+	return _ram.lane()
 
 
 func _ram_active() -> bool:
@@ -898,12 +904,28 @@ func _ram_may_start(target: TargetInfo) -> bool:
 
 
 func _begin_line_up(pos: Vector2) -> void:
-	phase = Phase.LINE_UP
-	_ram_phase_time = 0.0
-	_ram_line_frozen = false
 	_jets_left = 0.0
 	_jets_trigger_time = 0.0
-	_ram_aim_point = pos + _heading * 1000.0
+	_ram.begin(pos, _heading)
+
+
+## The cycle entered [param step]: `phase` follows it, with the engine lights and, when it is over, the timer to the next (`_cancel_ram_cycle()` writes its own after).
+func _on_ram_step(step: int) -> void:
+	match step:
+		RamCycle.Step.LINE_UP:
+			phase = Phase.LINE_UP
+		RamCycle.Step.WIND_UP:
+			phase = Phase.WIND_UP
+			_set_engine_lights(StateLight.State.CHARGING)
+		RamCycle.Step.CHARGE:
+			phase = Phase.CHARGE
+			_set_engine_lights(StateLight.State.COMMIT)
+		RamCycle.Step.RECOVER:
+			phase = Phase.RECOVER
+			_set_engine_lights(StateLight.State.OFF)
+		RamCycle.Step.IDLE:
+			_ram_ready_in = config.ram_cooldown if phase == Phase.RECOVER else config.ram_retry_delay
+			phase = Phase.HUNT
 
 
 ## The LINE_UP / WIND_UP turn rates, rad/s: the current side rates x `jets_turn_factor`, the listing yaw bias folded into them (no separate bias turn, so the
@@ -915,116 +937,31 @@ func _ram_turn_rates() -> Vector2:
 	return Vector2(port, starboard) * config.jets_turn_factor
 
 
-func _tick_ram(delta: float, target: TargetInfo, pos: Vector2) -> void:
-	_ram_phase_time += delta
-	match phase:
-		Phase.LINE_UP:
-			_tick_line_up(delta, target, pos)
-		Phase.WIND_UP:
-			_tick_wind_up(delta, target, pos)
-		Phase.CHARGE:
-			_tick_charge(pos)
-
-
-func _tick_line_up(delta: float, target: TargetInfo, pos: Vector2) -> void:
-	if target.has_target:
-		_update_ram_aim(target, pos)
+func _ram_turn(from: Vector2, to: Vector2, delta: float) -> Vector2:
 	var rates := _ram_turn_rates()
-	_heading = turn_asym(_heading, _ram_aim_point - pos, rates.x, rates.y, delta)
-	_request_motion(pos, _hunt_speed() * config.ram_line_up_speed_factor)
-	var to_aim := _ram_aim_point - pos
-	if to_aim.length_squared() > 1.0 and absf(_heading.angle_to(to_aim)) <= deg_to_rad(config.ram_aim_tolerance_deg):
-		_begin_wind_up(pos)
-	elif _ram_phase_time >= config.ram_line_up_cap - CLOCK_EPS:
-		phase = Phase.HUNT
-		_ram_aborts += 1
-		_ram_ready_in = config.ram_retry_delay
+	return turn_asym(from, to, rates.x, rates.y, delta)
 
 
-func _begin_wind_up(pos: Vector2) -> void:
-	phase = Phase.WIND_UP
-	_ram_phase_time = 0.0
-	_ram_line_frozen = false
-	_set_engine_lights(StateLight.State.CHARGING)
-	_plan_charge(pos, _heading)
+## LINE_UP, WIND_UP or CHARGE: the cycle's heading, at the speed of the step the tick BEGAN in (a boost needs no request).
+func _tick_ram(delta: float, target: TargetInfo, pos: Vector2) -> void:
+	var began := phase
+	_heading = _step_ram(delta, target, pos)
+	if began == Phase.LINE_UP:
+		_request_motion(pos, _hunt_speed() * config.ram_line_up_speed_factor)
+	elif began == Phase.WIND_UP:
+		_request_motion(pos, _hunt_speed() * config.ram_wind_up_speed_factor)
 
 
-func _tick_wind_up(delta: float, target: TargetInfo, pos: Vector2) -> void:
-	if not _ram_line_frozen:
-		if target.has_target:
-			_update_ram_aim(target, pos)
-		var rates := _ram_turn_rates()
-		_heading = turn_asym(_heading, _ram_aim_point - pos, rates.x, rates.y, delta)
-		if _ram_phase_time >= config.ram_wind_up_seconds * config.ram_track_fraction - CLOCK_EPS:
-			_freeze_line(pos)
-		else:
-			_plan_charge(pos, _heading)
-	_request_motion(pos, _hunt_speed() * config.ram_wind_up_speed_factor)
-	if _ram_phase_time >= config.ram_wind_up_seconds - CLOCK_EPS:
-		_begin_charge(pos, delta)
-
-
-## The line freezes: `charge_dir` is the heading at this tick (Assault: clamped into the dive cone, which moves it by at most `ram_aim_tolerance_deg`; the
-## heading snaps onto it, so the nose and the line agree through the rest of the wind-up).
-func _freeze_line(pos: Vector2) -> void:
-	var dir := _heading
+func _step_ram(delta: float, target: TargetInfo, pos: Vector2) -> Vector2:
 	if assault:
-		var limit := deg_to_rad(config.assault_ram_max_from_vertical)
-		dir = Vector2.DOWN.rotated(clampf(Vector2.DOWN.angle_to(dir), -limit, limit))
-		_heading = dir
-	_ram_line_frozen = true
-	_plan_charge(pos, dir)
+		return _ram.tick(delta, pos, _heading, target, _ram_turn, _edge_limit_for, _clamp_to_dive)
+	return _ram.tick(delta, pos, _heading, target, _ram_turn)
 
 
-## Fills the charge fields for a charge from [param pos] along [param dir] and shows the lane: `charge_point` = the aim's projection onto the line,
-## length = min(distance + overshoot, `ram_speed` x `ram_max_time`, the Assault edge limit).
-func _plan_charge(pos: Vector2, dir: Vector2) -> void:
-	_charge_dir = dir
-	var along := maxf((_ram_aim_point - pos).dot(dir), 0.0)
-	_charge_point = pos + dir * along
-	_edge_limit = _edge_limit_for(pos, dir) if assault else INF
-	var overshoot := config.assault_ram_overshoot if assault else config.ram_overshoot
-	_charge_length = minf(minf(along + overshoot, config.ram_speed * config.ram_max_time), _edge_limit)
-	_charge_end = pos + dir * _charge_length
-	if _lane != null:
-		var size := _hull_size()
-		_lane.show_lane(size.x, _charge_length, size.y * 0.5)
-
-
-func _begin_charge(pos: Vector2, delta: float) -> void:
-	phase = Phase.CHARGE
-	_ram_phase_time = 0.0
-	_ram_charges += 1
-	var remaining := maxf((_charge_end - pos).dot(_charge_dir), 0.0)
-	# Whole ticks only: the mover runs a boost while its clock is still positive, so a plain remaining / speed would carry the bow up to one tick (9 px) past the
-	# edge limit. n ticks = floor(remaining / (speed x delta)), held for (n - 0.5) ticks.
-	var ticks := floorf(remaining / (config.ram_speed * delta)) if delta > 0.0 else 0.0
-	mover.boost(_charge_dir, config.ram_speed, maxf(ticks - 0.5, 0.0) * delta)
-	_set_engine_lights(StateLight.State.COMMIT)
-	_set_contact_damage(config.ram_damage)
-
-
-func _tick_charge(pos: Vector2) -> void:
-	_heading = _charge_dir
-	mover.face_toward(pos + _charge_dir * FACE_REACH)
-	if mover.is_boosting():
-		return
-	phase = Phase.RECOVER
-	_ram_phase_time = 0.0
-	_set_contact_damage(config.collision_damage)
-	_set_engine_lights(StateLight.State.OFF)
-	if _lane != null:
-		_lane.hide_lane()
-
-
-func _update_ram_aim(target: TargetInfo, pos: Vector2) -> void:
-	var lead := Steering.clamped_lead_time(pos.distance_to(target.position), config.ram_speed, config.ram_lead_min, config.ram_lead_max)
-	var aim := target.predicted_position(lead)
-	if assault:
-		var to := aim - pos
-		var limit := deg_to_rad(config.assault_ram_max_from_vertical)
-		aim = pos + Vector2.DOWN.rotated(clampf(Vector2.DOWN.angle_to(to), -limit, limit)) * to.length()
-	_ram_aim_point = aim
+## Assault: the unit direction of [param v] clamped within `assault_ram_max_from_vertical` of straight down.
+func _clamp_to_dive(v: Vector2) -> Vector2:
+	var limit := deg_to_rad(config.assault_ram_max_from_vertical)
+	return Vector2.DOWN.rotated(clampf(Vector2.DOWN.angle_to(v), -limit, limit))
 
 
 ## How far along [param dir] the hull centre can go from [param pos] before the hull would pass the `projectile_world_rect()` shrunk by `assault_ram_edge_margin`.
@@ -1055,24 +992,15 @@ func _hull_size() -> Vector2:
 	return Vector2(208.0, 448.0)
 
 
-## Ends whatever the cycle left running: the boost, the lane, the engine lights and the 35-damage contact box. An EMP, the death, the loss of both engines
-## (HOLD) and a hand-off back to HUNT all come through here; [param cooldown] is the timer a cycle cancelled mid-way waits out.
+## Ends whatever the cycle left running (`RamCycle.cancel()`) and the engine lights. An EMP, the death and the loss of both engines (HOLD) come through here;
+## [param cooldown] is the timer a cycle cancelled mid-way waits out.
 func _cancel_ram_cycle(cooldown: float) -> void:
-	if phase == Phase.CHARGE and mover != null and mover.is_boosting():
-		mover.boost(Vector2.DOWN, 0.0, 0.0)
-	_set_contact_damage(config.collision_damage)
-	if _lane != null:
-		_lane.hide_lane()
-	if _ram_active() or phase == Phase.RECOVER:
+	var was := _ram_active() or phase == Phase.RECOVER
+	_ram.cancel()
+	if was:
 		_set_engine_lights(StateLight.State.OFF)
 		phase = Phase.HUNT
 		_ram_ready_in = cooldown
-
-
-func _set_contact_damage(value: int) -> void:
-	var box := actor.get(&"contact_hit_box") as HitBox if actor != null else null
-	if box != null:
-		box.damage = value
 
 
 func _set_engine_lights(state: int) -> void:

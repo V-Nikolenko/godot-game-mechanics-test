@@ -1,6 +1,6 @@
-## The Dreadnought's ram lane (docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md §2.10; Phase 12 t10): the telegraph of the critical ram. A code-drawn rectangle the
-## hull's beam wide that runs from the bow along the nose, as long as the coming charge, shown through WIND_UP (and CHARGE, until the hull is past it). The
-## brain writes it (`show_lane`, `hide_lane`); it is a child of the hull, so it turns with the nose, and it owns no collision: the lane is a warning, the
+## A capital ship's ram lane (Phase 12 t10, docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md §2.10; shared since Phase 18 t8): the telegraph of a ram. A code-drawn
+## rectangle the hull's beam wide that runs from the bow along the nose, as long as the coming charge, shown through WIND_UP (and CHARGE, until the hull is past it).
+## `RamCycle` writes it (`show_lane`, `hide_lane`); it is a child of the hull, so it turns with the nose, and it owns no collision: the lane is a warning, the
 ## hurt is the hull's contact box. Read back through `lane_width()` / `lane_length()` / `is_shown()` (the rows pin them).
 class_name RamLane
 extends Node2D

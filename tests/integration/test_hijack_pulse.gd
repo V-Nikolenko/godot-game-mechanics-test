@@ -724,8 +724,9 @@ func _in_flight(mode: String, with_hacker: bool) -> Dictionary:
 				s["closest"] = minf(float(s["closest"]), rk.global_position.distance_to(player.global_position))
 		if not (_alive(rockets[0]) or _alive(rockets[1]) or _alive(rockets[2])):
 			break
+	var darts := _brain(hacker).darts_fired if hacker != null else 0  # before the await: a physics step inside it can kill and free the Hacker
 	await get_tree().process_frame
-	return {"stats": stats, "pulse_tick": 84, "blasts": _blasts.size() - blasts0, "darts": _brain(hacker).darts_fired if hacker != null else 0}
+	return {"stats": stats, "pulse_tick": 84, "blasts": _blasts.size() - blasts0, "darts": darts}
 
 
 func test_rockets_in_flight_are_claimed_and_turn_on_the_player(mode: String = use_parameters(MODES)) -> void:
@@ -785,8 +786,9 @@ func _newly(mode: String, variant: String) -> Dictionary:
 				closest[k] = minf(closest[k], (rockets[k] as Node2D).global_position.distance_to(p.global_position))
 		if i > 85 and pulse_end > 0 and i > pulse_end + 20 and rockets.all(func(r: Variant) -> bool: return not _alive(r)):
 			break
+	var darts := brain.darts_fired  # before the await, as in `_in_flight()`
 	await get_tree().process_frame
-	return {"darts": brain.darts_fired, "claims": claims[0], "blasts": _blasts.size() - blasts0, "closest": closest, "pulse_end": pulse_end,
+	return {"darts": darts, "claims": claims[0], "blasts": _blasts.size() - blasts0, "closest": closest, "pulse_end": pulse_end,
 		"darts_at_late": darts_at_late, "late": late.size(), "early_lock": early_lock}
 
 

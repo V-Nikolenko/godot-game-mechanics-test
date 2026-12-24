@@ -959,6 +959,11 @@ phase's 215 s line, so Phases 18-20 have about 33 s to the 240 s ceiling. Slowes
 `test_no_rails.gd` 15.2 s, `test_bomber.gd` 5.3 s. New files and their cost when built: `test_mode_compatibility.gd` ≈ 2.6 s,
 `test_enemy_docs.gd` ≈ 2 s on its own, the readability and light-size gates smaller.
 
+**Phase 18 t8 (the shared ram cycle, 2026-12-24).** New `tests/unit/test_ram_cycle.gd` (12 tests, 0.4 s alone; a bare rig ticked by hand, no await); no existing row edited. GUT `Time`
+210.56 → 210.96 s (`scripts/gate-time.sh`, one run each, 4366 → 4378 tests), under the epic's 219 s line. A rig whose signal lambda captures the rig itself leaks (rig → cycle → lambda →
+rig): connect a method instead. `test_hijack_pulse.gd` failed 1 of 6 parallel suite runs on a freed Hacker: read what a
+ship knows **before** an `await`, because a physics step inside it can kill and free the ship (12 of 12 green since).
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising

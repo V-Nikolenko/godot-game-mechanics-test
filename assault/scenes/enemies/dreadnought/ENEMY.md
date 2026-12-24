@@ -241,6 +241,9 @@ is t13's (see *Art*). Risk lever if the hazard count costs gate time: `wake_spac
 In `critical` with at least one engine (`ram_enabled`, `movement_snapshot()[6]`, written on `critical` entry and cleared on `crippled`) the brain runs the Ram
 Corvette's cycle: HUNT → LINE_UP → WIND_UP → CHARGE → RECOVER → HUNT. Never in `crippled` (both engines gone: HOLD, the cycle is cancelled at once).
 
+- **Where it lives (Phase 18 t8):** the steps, the aim, the freeze, the lane, the boost and the contact damage are the shared `RamCycle` (`global/boss/ram_cycle.gd`,
+  [global.md](../../../../docs/architecture/modules/global.md) → *Capital-ship ram*; unit gate `tests/unit/test_ram_cycle.gd`). `DreadnoughtBrain` keeps the start conditions,
+  the timers, the turning, the speed of each step, the Assault dive cone and edge limit, the engine lights, and `phase` (`_on_ram_step()`). It hands the config's ram numbers over once, in `bind()`.
 - **Start:** `ram_first_delay` 2.0 s after `critical` entry, `ram_cooldown` 8.0 s after a completed cycle, `ram_retry_delay` 2.0 s after an abort, **and** no own fan
   rocket live and the rack not mid-charge (a rocket must never fly into the charging hull's path; gate rule 1 refuses the rack from LINE_UP to the end of CHARGE).
 - **LINE_UP:** the heading turns toward the aim (the player at `Steering.clamped_lead_time`, Assault clamped within `assault_ram_max_from_vertical` 50° of down) at the
@@ -249,7 +252,7 @@ Corvette's cycle: HUNT → LINE_UP → WIND_UP → CHARGE → RECOVER → HUNT. 
   the nose is within `ram_aim_tolerance_deg` 8° of the aim. **`ram_line_up_cap` 6.5 s:** still not aimed → back to HUNT, `ram_aborts()` +1, no lane, no boost, damage
   unchanged, retry after `ram_retry_delay` (the cooldown is not charged). The cap is 6.5, not the plan's 5.5: the hull crawls at half speed while it turns, so the
   player abeam on a listing hull's *live* side needs 5.68 s measured (the plan sized it from the turn alone, 5.03 s); that long turn is still the way to deny the ram.
-- **WIND_UP** 1.2 s, speed × 0.3: a `RamLane` (`ram_lane.gd`, a child of the hull: a code-drawn rectangle the hull's 208 px beam wide, from the bow along the nose,
+- **WIND_UP** 1.2 s, speed × 0.3: a `RamLane` (`global/boss/ram_lane.gd`, a child of the hull: a code-drawn rectangle the hull's 208 px beam wide, from the bow along the nose,
   `charge_length` long) and the engines' lights CHARGING. For the first `ram_track_fraction` 0.4 the heading keeps turning onto the aim; then the line **freezes**:
   `charge_dir` = the heading at that tick (Assault: clamped into the dive cone, the heading snaps onto it, ≤ 8°), `charge_point` = the aim's projection onto the line.
   Moving the player afterwards changes nothing. The charge always runs along the nose; it never follows an aim the nose is not on.
