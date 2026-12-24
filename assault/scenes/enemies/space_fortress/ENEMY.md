@@ -262,7 +262,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 | # | Question | Answer |
 |---|---|---|
 | 1 | Unique silhouette? | A 384 × 384 ring hull with five battery mounts, a hangar, two generators and a central core; drawn 360 × 357 (class 320–512, `test_sprite_readability.gd`). |
-| 2 | Preferred combat distance? | It sets none for the player: it holds a combat zone of `zone_radius` 600 while its batteries reach from 420 px (spread) to 900 px (artillery). |
+| 2 | Preferred combat distance? | It sets none for the player: it holds a combat zone of `zone_radius` 600 while its batteries reach from 400 px (sweep beam) to 900 px (artillery and rockets); the spread cannon reaches 420 px and the rapid pulse 760 px (each mount scene's `fire_range`). |
 | 3 | Movement signature? | It turns its stronger sector to the player at `turn_rate` 0.22 (`assault_turn_rate` 0.30); repositions from `core_exposed`; spins in `critical` at `critical_spin_rate` 0.6. |
 | 4 | How does it attack? | Five batteries (spread, pulse, artillery, rockets, sweep beam), then hull spoke beams, a ring pulse, a core bullet ring and escorts. |
 | 5 | Player approaches from behind? | There is no rear: batteries cover four diagonals and east. Circling out-turns it and reaches the weaker sector. |
@@ -279,7 +279,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 | 16 | Better combined with? | Its own fighters, Gatling Interceptors and swarm drones (`ReinforcementBay`s); no encounter adds allies to it. |
 | 17 | Deterministic tests? | Yes: `test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`, `test_boss_phase_rules.gd`. Nothing was play-tested. |
 
-**Known gaps:** the spread, pulse and artillery batteries have no visual telegraph, only the turning head, and the core bullet ring has no warning (Phase 20); the hull's root `StateLight` is never driven (Phase 20); the battery arcs let at most two see one point, so the raised Hard caps do nothing (Phase 18, the "one more gun" question); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull partly out of view, which silences it (Phase 20); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the spread, pulse and artillery batteries have no visual telegraph, only the turning head, and the core bullet ring has no warning (Phase 20); the hull's root `StateLight` is never driven (Phase 20); the battery arcs let at most two see one point, so the raised Hard caps do nothing (Phase 18, the "one more gun" question); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull's centre out of view, which silences its weapons (Phase 20); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Tests
 

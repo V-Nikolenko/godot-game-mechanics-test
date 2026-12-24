@@ -28,7 +28,7 @@ Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` §2.6 (Phase 10 t6) and �
 ## Parts (`Modules/*`, `EnemyModule`s; `ModularHull` beside them)
 
 Nose-down art: the nose is local +y, so **port (the hull's left) is local +x**, the stern local −y. Every part hurtbox stays within x ±100 px of the
-centre (level 1's lane maths relies on it; pinned by `test_carrier.gd`). No two part hurtboxes overlap.
+centre (pinned by `test_carrier.gd`). No two part hurtboxes overlap.
 
 | Part | id | Role | HP | Centre, hurtbox | Starts |
 |---|---|---|---|---|---|
