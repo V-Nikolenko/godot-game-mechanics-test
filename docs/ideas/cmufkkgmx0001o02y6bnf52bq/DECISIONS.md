@@ -6118,3 +6118,41 @@ it does not list.
 12. Drones dying with the Carrier, and a lost gun making the hangar beside it launch: does it read?
 13. Level 1: the Carrier's beams at view y 160 and missiles at 11.0 s; move the camera up and down and watch whether a beam cuts another ship.
 14. Level 1, damaged Gunships: the walls in place of bursts; in `emergency` the starboard side loses its last wall as it leaves.
+
+## Phase 19 - Enemy rework, phase 19: hazards, line of sight and wrecks for the heavy ships and bosses (2026-12-26)
+
+Plan: `docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md` (19 tasks, t1-t19). Proposed; the owner has not approved it yet. Every number is a first guess. "The four" = Heavy Gunship, Carrier, Space Fortress,
+Dreadnought; "the three armoured" = the last three.
+
+**Scope re-read against the epic text.**
+- The guns' sight rule already existed (from the hull centre); this phase moves it to each gun. The Sniper needs nothing.
+- "Carriers position escorts between themselves and turrets": no turret is hostile to a Carrier, so its drones screen it from the **player** (owner question 1).
+- Taken from earlier phases' hand-overs: enemy beams and rings against parts (t17) and a damaged look for plain hulls (t18). Both are marked as the first to cut.
+
+**Changes earlier decisions, on purpose.**
+- **Hazard resistance:** Carrier 1.0 -> 0.8, Space Fortress 1.0 -> 0.95 (Phases 10 and 11 made both immune). The Carrier stays at 1.0 in its Assault crossing (90 +/- 1 px/s) and while its ram is armed with a live engine (Phase 18's leash promise). Before the
+  overload a well may carry it past its circle; it comes back by itself.
+- **Avoidance:** 0.7 for the three armoured, margins 140 / 190 / 120. In Assault it is off for all three.
+- **Enemy weapons may reach `enemy_parts`** (Phase 10 left that open): hazard pulses (t6) and beams / rings (t17), only through the ship's own answer, one part per pulse. `enemy_parts` is never added to a victim group.
+- **"Ordnance that steers fires past cover" now also arrives:** guided rockets and the energy torpedo curve round one blocker. Hugging the cover (90 px) still works; Dumb rockets and submunitions still hit it.
+- **A pursuit bomb and the torpedo fly straight inside a lit jammer**, like every other seeker.
+- `wreck_chance` of the four is no longer 0.
+
+**Architecture and names later phases build on.**
+- `TurretMount.line_clear(target)`: asked by the host brain, **never inside `tick()`**, so a route cue always fires.
+- `CoverDetour` (`global/enemy_ai/cover_detour.gd`), `LineOfSight.blocker_radius()`, `EnemyOrdnance.steers_round_cover`.
+- `HullReach` (`global/hazards/hull_reach.gd`); duck types `hull_gap(at)`, `hazard_hurt_box(at, radius)`, `beam_hurt_boxes()`. A blast that touches the hull hurts the nearest live, vulnerable part, wherever that part is; the Heavy Gunship answers its hull.
+- `EnemyMover.avoid_by_heading` / `steer_clear(desired, lookahead)` for a ship that flies along its nose.
+- `Hazards.dangers_around()`: pull or damage only, never wrecks or jammers.
+- `ShipConfig.capital_wreck`; `WreckScenes.capital_pieces()` / `spawn_capital()`; `Wreck.solid_once_clear` (a ghost while any ship is on it), `Wreck.piece_group` (the alive cap counts a ship's pieces as one), `Wreck.crush()`. Each piece stays an ordinary one-circle wreck. Pieces
+  are not explosive. The bosses leave theirs at the end of the 2.4 s sequence.
+- `HullCrusher` on the four: any wreck a ship left is crushed on touch, a placed structure only by a ram or boost (`is_ramming()`).
+- `SwarmDroneBrain.Phase.GUARD` and `guard(host, seconds)`: set by the launcher on its child, not a `SquadComms` order.
+- **None of this is a boss phase:** `phase_snapshot()` gets no new entry.
+- **Route ships** feel no pull, avoidance or sight rule and crush nothing; damage, EMP, wrecks and projectile rules reach them.
+- The hub gets `HeavyGround` (a gravity well and a derelict) beside `TacticalSpace`, with its own clearance sweep and one named exception, the Heavy Gunship.
+
+**Deferred or declined.**
+- Phase 20: difficulty of every number here (nothing is tagged), and the checklist audit of the changed rows.
+- Declined: enemy hulls blocking sight, squad-shared cover, wreckage of turrets and jammers, route ships feeling hazards, torque or multi-point sampling, solid hulls, the Razor Drone inspecting debris while idle (§18.5, passed on by Phase 14; unbuilt unless the owner asks).
+- Test time: t1 brings GUT from 216.5 s to 207 s or less; the phase's ceiling is 225 s.

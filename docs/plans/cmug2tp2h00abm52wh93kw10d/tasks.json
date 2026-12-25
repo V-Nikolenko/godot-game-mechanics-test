@@ -1,0 +1,294 @@
+{
+ "tasks": [
+  {
+   "key": "t1",
+   "title": "The test run gets at least 9 seconds faster, so this phase's tests fit under the time limit",
+   "description": "Bring GUT from 216.5 s to 207 s or less with the legal means of tests/README.md (16x clock for tick-paced files, shared replays, a proven bit-identical speed-up if needed). Touches test files, tests/README.md and, only for the last means, the fighter's tick.",
+   "acceptanceCriteria": "GUT <= 207 s in scripts/gate-time.sh, or the reached number and why. No assertion, tick count, sample count or bound changed. Before / after per file in tests/README.md.",
+   "type": "test",
+   "complexity": "medium",
+   "dependsOn": [],
+   "planSections": [
+    "2.1"
+   ]
+  },
+  {
+   "key": "t2",
+   "title": "Each gun on a big ship or turret holds fire when a wreck is in its own way",
+   "description": "TurretMount.line_clear() casts from the muzzle, only when a shot could start or go on. The brains of the Carrier, Heavy Gunship, Space Fortress, Dreadnought and Defense Turret ask it per mount instead of once from the hull centre. Route cues keep firing.",
+   "acceptanceCriteria": "The rows of test_gun_line_of_sight.gd pass in both harnesses, with the old centre ray as failing control. No ray is cast in a world without blockers. test_defense_turret.gd row 15 unedited. Report GUT time before and after (scripts/gate-time.sh).",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1"
+   ],
+   "planSections": [
+    "2.2"
+   ]
+  },
+  {
+   "key": "t3",
+   "title": "A Support Ship can only shield an ally it can see",
+   "description": "support_ship_brain.gd stops feeding the projected shield after 0.5 s of a blocked line and projects a new one when the line clears. The route cue is unchanged.",
+   "acceptanceCriteria": "The four rows in test_support_ship.gd pass in both harnesses.",
+   "type": "feature",
+   "complexity": "small",
+   "dependsOn": [
+    "t1"
+   ],
+   "planSections": [
+    "2.3"
+   ]
+  },
+  {
+   "key": "t4",
+   "title": "Big ships stop wasting guided rockets on a player inside a jammer field",
+   "description": "RocketBatteryMount.pick_kind() turns PURSUIT into DUMB at a jammed player after today's draw; an ordered kind stays ordered. The energy torpedo and the pursuit bomb fly straight inside a lit field.",
+   "acceptanceCriteria": "Rows in test_defense_turret.gd, test_carrier.gd and test_enemy_ordnance.gd pass; the random sequence is proven unchanged.",
+   "type": "feature",
+   "complexity": "small",
+   "dependsOn": [
+    "t1"
+   ],
+   "planSections": [
+    "2.4"
+   ]
+  },
+  {
+   "key": "t5",
+   "title": "Guided enemy missiles curve around a wreck, unless you hug it",
+   "description": "New CoverDetour helper used by EnemyRocket and, by an export, the energy torpedo. Launchers with a blocked line pick a guided rocket instead of a plain one (rocket mounts, Missile Corvette).",
+   "acceptanceCriteria": "Per guided kind at least 9 of 10 rockets get past wrecks of r 25 / 40 / 80; plain rockets hit 10 of 10; a player 60 px behind the wreck is safe. Existing dodge rows unedited. Report GUT time before and after (scripts/gate-time.sh).",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t2",
+    "t4"
+   ],
+   "planSections": [
+    "2.5"
+   ]
+  },
+  {
+   "key": "t6",
+   "title": "Mines, gravity wells, exploding wrecks and EMPs work on the Carrier and the bosses",
+   "description": "Hazards.pulse_damage() and EmpPulse ask a big ship whether the blast touches its hull; the nearest open part pays, once per pulse (the Heavy Gunship's hull bar for the Gunship). New HullReach helper, hull_gap() and hazard_hurt_box() on the four roots.",
+   "acceptanceCriteria": "The rows of test_heavy_hazards.gd for damage and EMP pass in both harnesses. test_hazards.gd and test_emp_pulse.gd unedited and green.",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1"
+   ],
+   "planSections": [
+    "2.6"
+   ]
+  },
+  {
+   "key": "t7",
+   "title": "Gravity wells drag the Carrier and nudge the Space Fortress, and both steer around danger",
+   "description": "New resistance, avoidance and margin values; the Carrier pushes against a pull while it holds position; resistance 1.0 only during its Assault crossing and while its ram is armed with a live engine.",
+   "acceptanceCriteria": "Drift per ship matches the formula within 5 %. The crossing stays 90 +/- 1 px/s and an armed Carrier never leaves its leash circle. Pinned config rows updated on purpose.",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t6"
+   ],
+   "planSections": [
+    "2.7"
+   ]
+  },
+  {
+   "key": "t8",
+   "title": "The Dreadnought turns away from wells and wrecks instead of sliding or flying through them",
+   "description": "EnemyMover gains steer_clear() and avoid_by_heading; DreadnoughtBrain bends its wanted heading with a long lookahead, in Open Space only. Its ram ignores hazards.",
+   "acceptanceCriteria": "The rows in test_dreadnought_movement.gd pass, including velocity along the nose within 1 degree and a bit-identical path without hazards.",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t7"
+   ],
+   "planSections": [
+    "2.8"
+   ]
+  },
+  {
+   "key": "t9",
+   "title": "Nine broken-hull pieces, drawn to match the ship that died",
+   "description": "Art for the capital wrecks: one Heavy Gunship, two Carrier, three Dreadnought and three Fortress pieces, each filling its collision circle. Use the pixel-art-generation skill; try cutting them from the existing hull textures first.",
+   "acceptanceCriteria": "Nine PNGs in assault/assets/sprites/wrecks/capital/ pass test_capital_wreck_sprites.gd, and each was opened and looked at next to its ship.",
+   "type": "art",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1"
+   ],
+   "planSections": [
+    "2.9"
+   ]
+  },
+  {
+   "key": "t10",
+   "title": "A large wreck piece stays ghostly until you are clear of it, then becomes solid cover",
+   "description": "Wreck.solid_once_clear, piece_group and the alive cap by group; WreckScenes.capital_pieces() / spawn_capital(); nine scenes under assault/scenes/hazards/wreck/capital/. No ship leaves them yet.",
+   "acceptanceCriteria": "Rows in test_wreck.gd and test_wreck_spawning.gd pass in both harnesses; every gap between pieces is at least 64 px; today's wrecks behave exactly as before. Report GUT time before and after (scripts/gate-time.sh).",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t9"
+   ],
+   "planSections": [
+    "2.10"
+   ]
+  },
+  {
+   "key": "t11",
+   "title": "A destroyed capital ship leaves its broken hull behind as cover",
+   "description": "ShipConfig.capital_wreck and wreck_chance on the four (Gunship 50 %, Carrier 75 %, bosses always); BaseEnemy._maybe_leave_wreck() spawns the pieces; the two bosses call it at the end of their death sequence.",
+   "acceptanceCriteria": "Rows in test_wreck_spawning.gd pass in both harnesses; a player at the hull's centre is neither moved nor hurt; no wreck holds a level section open; test_layout_boss_tails.gd unedited.",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t10"
+   ],
+   "planSections": [
+    "2.10",
+    "2.11"
+   ]
+  },
+  {
+   "key": "t12",
+   "title": "A capital ship crushes small wrecks it runs into, and a ram smashes any wreck",
+   "description": "New HullCrusher component on the four scenes, is_ramming() on the roots, Wreck.crush().",
+   "acceptanceCriteria": "The crusher rows in test_heavy_hazards.gd pass in both harnesses; placed structures survive a cruising hull and die to a charge.",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t6",
+    "t10"
+   ],
+   "planSections": [
+    "2.12"
+   ]
+  },
+  {
+   "key": "t13",
+   "title": "The Space Fortress keeps danger zones between itself and you, and the Dreadnought drives you towards them",
+   "description": "One more score term in FortressBrain.pick_station_point() and one more tie-break in DreadnoughtBrain._update_side(), both from Hazards.dangers_around().",
+   "acceptanceCriteria": "Hand-ticked rows for both ships pass; without hazards both make exactly today's choices.",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t8"
+   ],
+   "planSections": [
+    "2.13"
+   ]
+  },
+  {
+   "key": "t14",
+   "title": "A nearly dead Heavy Gunship boosts behind a wreck and lets its missiles come around it",
+   "description": "HeavyGunshipBrain picks a cover point for its emergency boost, claims the wreck, holds behind it for the missile window, then goes on as today.",
+   "acceptanceCriteria": "Rows in test_heavy_gunship_phases.gd pass in both harnesses; with no usable wreck the boost is bit-identical.",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t5",
+    "t12"
+   ],
+   "planSections": [
+    "2.14"
+   ]
+  },
+  {
+   "key": "t15",
+   "title": "The Carrier's drones shield it from your fire before they attack",
+   "description": "SwarmDroneBrain.Phase.GUARD, handed out by CarrierHangars on launch: up to 4 s on the line between the Carrier and the player.",
+   "acceptanceCriteria": "Rows in test_carrier_hangars.gd pass in both harnesses, including a real bullet stopped by a drone; drones without a carrier behave as before.",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1"
+   ],
+   "planSections": [
+    "2.15"
+   ]
+  },
+  {
+   "key": "t16",
+   "title": "The hub has a gravity well and a derelict on the Heavy Gunship's ground, so you can meet all this",
+   "description": "New HeavyGround node in sector_hub.tscn with its own clearance sweep; only the Heavy Gunship may be near it.",
+   "acceptanceCriteria": "The new sweep in test_sector_hub_patrol.gd passes and can reject; patrol seeds, composition and the TacticalSpace tests unchanged.",
+   "type": "feature",
+   "complexity": "small",
+   "dependsOn": [
+    "t7",
+    "t14"
+   ],
+   "planSections": [
+    "2.16"
+   ]
+  },
+  {
+   "key": "t17",
+   "title": "Enemy laser walls and rings damage the parts of a Carrier or boss they cross",
+   "description": "EnergyHitScan.deliver() sends the hit to the nearest open part under the beam or ring, through beam_hurt_boxes() on the three armoured ships. First candidate to cut.",
+   "acceptanceCriteria": "Rows in test_enemy_beams.gd and test_energy_ring.gd pass; own weapons never hurt own parts; every existing row unedited.",
+   "type": "feature",
+   "complexity": "medium",
+   "dependsOn": [
+    "t6"
+   ],
+   "planSections": [
+    "2.6",
+    "2.17"
+   ]
+  },
+  {
+   "key": "t18",
+   "title": "Ordinary enemy ships smoke when they are nearly dead",
+   "description": "BaseEnemy starts a LowHealthSmoke at 35 % health, created only when needed. No new art. Second candidate to cut.",
+   "acceptanceCriteria": "Rows in test_base_enemy.gd pass; swarm drones, structures and ships built from parts are left out.",
+   "type": "feature",
+   "complexity": "small",
+   "dependsOn": [
+    "t1"
+   ],
+   "planSections": [
+    "2.18"
+   ]
+  },
+  {
+   "key": "t19",
+   "title": "The phase is documented and closed",
+   "description": "Check every requirement against what was built, update the project docs, the four ENEMY.md files, the roster page and CLAUDE.md, write the dossier and the as-built section of the decision log, with the owner's play-check list.",
+   "acceptanceCriteria": "Dossier in docs/epics-done/cmug2tp2h00abm52wh93kw10d/; Phase 19 as-built section in DECISIONS.md; test_enemy_docs.gd green; final GUT time reported, 225 s or less.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t2",
+    "t3",
+    "t4",
+    "t5",
+    "t6",
+    "t7",
+    "t8",
+    "t9",
+    "t10",
+    "t11",
+    "t12",
+    "t13",
+    "t14",
+    "t15",
+    "t16",
+    "t17",
+    "t18"
+   ],
+   "planSections": [
+    "1.2",
+    "1.3",
+    "2.19",
+    "5",
+    "6"
+   ]
+  }
+ ]
+}
