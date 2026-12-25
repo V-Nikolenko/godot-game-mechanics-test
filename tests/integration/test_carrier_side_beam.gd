@@ -119,7 +119,7 @@ func _get_underway(c: Carrier) -> void:
 	_wreck(c, ["HangarPort", "HangarStarboard"])
 
 
-## No battery, bow or bank ever commits: the row is about the beam alone.
+## No battery or hull mount ever commits: the row is about the beam alone.
 func _quiet_mounts(c: Carrier) -> void:
 	for mount in _mounts(c):
 		mount.telegraph_gate = func() -> bool: return false
@@ -130,6 +130,7 @@ func _mounts(c: Carrier) -> Array[TurretMount]:
 	out.append_array(c.battery_mounts())
 	out.append(c.bow_mount())
 	out.append(c.missile_mount())
+	out.append(c.stern_mount())
 	return out
 
 
@@ -780,9 +781,9 @@ func test_the_hull_light_warns_for_the_beam_and_the_snapshot_arms_it(mode: Strin
 	var c := _spawn(h, at, {"side_beam_first_delay": 0.0})
 	_quiet_mounts(c)
 	h.player.global_position = at + Vector2.RIGHT * 600.0
-	assert_eq(c.phase_snapshot()[&"attacks"], [1.0, false, false], "%s: `screen`" % mode)
+	assert_eq(c.phase_snapshot()[&"attacks"], [1.0, false, false, false], "%s: `screen`" % mode)
 	_get_underway(c)
-	assert_eq(c.phase_snapshot()[&"attacks"], [0.85, false, true], "%s: `underway` arms the beam" % mode)
+	assert_eq(c.phase_snapshot()[&"attacks"], [0.85, false, true, false], "%s: `underway` arms the beam" % mode)
 	var light := c.get_node("StateLight") as StateLight
 	assert_true(_until(c, PORT, BeamPhase.TELEGRAPH, at), "precondition")
 	assert_eq(light.get_state(), StateLight.State.CHARGING, "%s: yellow while it warns" % mode)

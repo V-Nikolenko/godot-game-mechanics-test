@@ -4,7 +4,7 @@
 turned to them and never strays far from its anchor. In Assault it crosses the corridor top to bottom at a constant speed: a moving arena.
 **Fantasy / threat:** The hull is armour that nothing hurts. You destroy it part by part: engines, gun batteries, hangars, and finally the core,
 which opens only after three outer parts are wrecks. The fight has three phases: slow behind shield bubbles, then under way with the bubbles gone and a long
-beam burning out of its side, then an open core with the missiles awake. Losing engines makes it turn slowly and list. Wrecked parts stay on the hull, dark, so the
+beam burning out of its side, then an open core with the missiles and a stern gun awake. Losing engines makes it turn slowly and list. Wrecked parts stay on the hull, dark, so the
 ship visibly comes apart.
 
 Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` §2.6 (Phase 10 t6) and §2.7 (t7, weapons); task plans `docs/plans/cmwafsrb700afqs2yd3qqvvrb/`
@@ -58,9 +58,9 @@ the hub, in the crossing and on a route alike. It is **not** the brain's movemen
 
 | Rung | Enters at | Shields | Core | Side battery cooldown | Missile bank | Movement and the rest |
 |---|---|---|---|---|---|---|
-| `screen` | start | a bubble on each engine and hangar | locked | 2.2 s | **held** | Open Space: half speed (`screen_speed_factor` 0.5) while the player is within `screen_range_max` |
+| `screen` | start | a bubble on each engine and hangar | locked | 2.2 s | **held**, and the stern gun | Open Space: half speed (`screen_speed_factor` 0.5) while the player is within `screen_range_max` |
 | `underway` | `underway_count` 2 outer parts lost | **all gone, for good** | locked | × `underway_battery_factor` 0.85 = 1.87 s | held | full speed; **the side beam is armed** |
-| `core_exposed` | `core_exposure_count` 3 | gone | **open** | × `panic_battery_factor` 0.7 = 1.54 s (of the original) | **armed** | PANIC, pulse cooldown × 0.5, the emergency launch, the core light strobes |
+| `core_exposed` | `core_exposure_count` 3 | gone | **open** | × `panic_battery_factor` 0.7 = 1.54 s (of the original) | **armed**, and the stern gun | PANIC, pulse cooldown × 0.5, the emergency launch, the core light strobes |
 
 - **The bubbles** (`part_shield()`, a `ShieldSector` without a generator; `shield_capacity` 90, refill after 3.0 s in 2.0 s, 5.0 s down after a break, drawn
   `shield_pad` 8 px outside the part). They eat bullets and rockets; the player's beam and nova bypass them (the shipped rule). They lock nothing: an engine can be shot
@@ -113,13 +113,14 @@ bank fires past cover.
 | Side batteries | `Modules/GunPort` / `GunStarboard` `MountSlots/Slot0` | BURST_CANNON (`burst_cannon_mount.tscn`: 4 Pulse rounds, cooldown 2.2 s, range 700) | traverse **150°** centred on its own side: **a dead battery leaves its side safe** (the other can never aim across) |
 | Bow heavy cannon | `HullMounts/Bow` (0, 116) | HEAVY_CANNON (2 Heavy Shells, 220 px/s, charge 0.7 s, cooldown 3.2 s, range 900) | traverse **70°** forward; a hull system, silent only when the carrier dies |
 | Missile bank | `HullMounts/Dorsal` (0, 64) | ROCKET_BATTERY, written by the root: `cooldown_seconds` = `missile_cooldown` 7.0, `pursuit_chance` = `missile_pursuit_chance` 1.0 (PURSUIT only) | **held until the core opens** (`core_exposed`); 360°; only at a player beyond `missile_min_range` **450** px of the hull centre. Its rockets persist after the carrier and pass through its own hull and parts (`rockets_pass_through()`, Phase 18; `test_enemy_rockets.gd`) |
+| Stern gun | `HullMounts/Stern` (0, −132) | RAPID_PULSE (`rapid_pulse_mount.tscn`: 10 Pulse rounds 0.07 s apart at 340 px/s, charge 0.3 s, cooldown 2.6 s, range 760) | **held until the core opens** (its head already turns); rest 270°, traverse **60°**, so only a player within 30° of dead astern; a hull system. It draws from **its own generator** (`Brain.rng_seed ^ Carrier.STERN_SEED_SALT`), so it moves no drone's seed (Phase 18) |
 | Side beams | `Modules/GunPort` / `GunStarboard` `BeamSlot/SideBeam` | `carrier_side_beam.tscn` (inherited `beam.tscn`), owned and ticked by `CarrierBrain` | *Side beam*, below. **A dead gun leaves its side safe from this too** |
 | Anti-approach pulse | `AntiApproachRing` (`carrier_pulse_ring.tscn`, inherited `energy_ring.tscn`) at the hull centre | owned and ticked by `CarrierBrain` | starts when the player is strictly inside `pulse_trigger_range` **340** px, at most every `pulse_cooldown` **5.0** s counted from each start. Ring: telegraph 1.0 s, 360 px/s to `max_radius` 420, band 24, two 50° gaps turning 30°/s, 14 damage |
 
 Pools are root children built by `ModularHull.build_mounts()` (module slots: `PulsePool_0` / `_1`) and then `TurretMountBuilder.build()` over
-`HullMounts` with the running index (`PulsePool_2`, `DumbPool_3` / `PursuitPool_3`).
+`HullMounts` with the running index (`PulsePool_2`, `DumbPool_3` / `PursuitPool_3`, `PulsePool_4`).
 
-**The attack gate (Phase 18 t6).** `CarrierBrain.attack_gate_for(part_id)` is every mount's `telegraph_gate`, bound per part (`gun_port`, `gun_starboard`, `bow`, `dorsal`). At most
+**The attack gate (Phase 18 t6).** `CarrierBrain.attack_gate_for(part_id)` is every mount's `telegraph_gate`, bound per part (`gun_port`, `gun_starboard`, `bow`, `dorsal`, `stern`). At most
 `max_concurrent_attacks` **2** of the mounts and the side beam warn or fire at once; the pulse ring does not count. A battery also waits while its own side's beam warns or is lit, and
 for one that is due and held back only by that battery or by the cap (`_beam_waiting`), so the battery cannot starve the beam. A beam that is held back by
 anything else (out of its arc, too low in the crossing) never silences a gun. What has started always finishes.
@@ -129,7 +130,7 @@ anything else (out of its arc, too low in the crossing) never silences a gun. Wh
 `enemy_parts`), so it cannot hurt its own hull or parts; it **does** hurt another enemy it sweeps (Ph8 friendly fire, owner choice 8).
 
 **`core_exposed`** sets, in the hit itself: each side battery's `cooldown_seconds` × `panic_battery_factor` 0.7 (2.2 → 1.54 s; the bow and the bank keep
-theirs), the pulse cooldown × `panic_pulse_factor` 0.5 (2.5 s; a ring lasts 2.32 s) and the bank armed. The brain's next tick enters **PANIC** and orders the emergency
+theirs), the pulse cooldown × `panic_pulse_factor` 0.5 (2.5 s; a ring lasts 2.32 s) and the bank and the stern gun armed (`CarrierBrain.weapon_armed(id)`). The brain's next tick enters **PANIC** and orders the emergency
 deployment (every live hangar launches once more after its door warning, below). Assault: the crossing is unchanged.
 
 **Lights (§2.9):** the hull `StateLight` is CHARGING (yellow) while any mount, a side beam or the ring telegraphs, ARMED (red) while a mount tracks, fires or
@@ -158,7 +159,11 @@ and is a `&"laser_wall"` hazard to the AI while it warns or is lit.
 - **Counterplay:** shoot that gun away. The beam goes out in the same call, whatever it was doing, its lens disappears, and that side stays safe. An EMP puts it out too (that turn is lost).
 - Gate `tests/integration/test_carrier_side_beam.gd` (both harnesses, the route cue, fairness read from the scene and the config). Every number is a first guess, not play-tested.
 
-**Difficulty (Phase 16 t7).** The batteries and the bow cannon follow the mount table
+**Bullet density (Phase 18 t7).** `tests/integration/test_carrier_density.gd` pins the hull in the Assault view with its hangars live and counts every round,
+rocket and beam in each rung at four player spots, against the bosses' frozen bounds (mean ≤ 13.3 /s, any 2 s ≤ 30). Measured worst mean / 2 s peak: `screen`
+2.2 / 6, `underway` 2.0 / 7, `core_exposed` 2.6 / 10.
+
+**Difficulty (Phase 16 t7).** The batteries, the bow cannon and the stern gun follow the mount table
 ([defense turret](../defense_turret/ENEMY.md) → *Difficulty: the gun mounts*). The bank's cooldown is the config's, written over the
 builder's, so `missile_cooldown` carries the difficulty itself (9.1 / 7.0 / 5.6 / 5.25 s); its telegraph and lead are the mount's.
 
@@ -233,8 +238,7 @@ An EMP freezes the hangars with the brain (an open door stays open and hittable 
 A route suspends the brain for the carrier's life, and the brain is what ticks the mounts, the ring and the hangars, so
 `carrier_route_actions.gd` **ticks all of them (the side beams too) itself** on the follower's tick, every tick: the hangars with the schedule off
 (`CarrierHangars.tick(delta, false)`: on a route a hangar opens only on a cue), the ring (its only clock there), and every mount with the
-player as target, `can_fire` only for a part with a running cue and only while the hull is inside the shake-free view (the dorsal missile
-bank has no action and never fires). Actions:
+player as target, `can_fire` only for a gun with a running cue and only while the hull is inside the shake-free view. Actions:
 
 | Action | Default | Described duration |
 |---|---|---|
@@ -243,6 +247,12 @@ bank has no action and never fires). Actions:
 | `bow_cannon(bursts)` | 1 burst (HEAVY_CANNON, `HullMounts/Bow`) | 1.05 + 0.1 = 1.15 s |
 | `pulse_ring(gap_deg)` | gap 0° | 1.0 + 420 / 360 + 0.15 ≈ 2.32 s |
 | `side_beam(side)` | `port` | 1.2 + 2.5 + 0.15 = 3.85 s |
+| `missiles(bursts)` | 1 salvo (ROCKET_BATTERY, `HullMounts/Dorsal`) | 0.85 + 0.1 = 0.95 s; ordnance tail = the PURSUIT rocket's `max_time` |
+| `stern_gun(bursts)` | 1 burst (RAPID_PULSE, `HullMounts/Stern`) | 0.93 + 0.1 = 1.03 s |
+
+- **`missiles` / `stern_gun`** (Phase 18 t7) are **refused until the core is open**: the author places the cue, the player's damage decides whether it happens.
+  Every rocket is PURSUIT (`RocketBatteryMount.kind_override`, no draw). The bank keeps the brain's minimum range: while the player is within
+  `missile_min_range` 450 px of the hull centre a cue launches nothing. A route hull hangs nose-down, so its stern points up the screen.
 
 - **`launch`**: the hangar's doors open (hittable, yellow light) on the cue tick and exactly `door_open_seconds` (0.8 s, 52 ticks at 64 Hz)
   later the first of `count` swarm drones (`assault_hangar_scene`) comes out of its `Mouth`, the others `spacing` s apart, through
@@ -286,22 +296,22 @@ bank has no action and never fires). Actions:
 | 1 | Unique silhouette? | A 192 × 288 capital hull with sockets for two engines, two guns, two hangars and a core; drawn 185 × 288 (class 192–320, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | Long: holds the player in `screen_range_min` 600 – `screen_range_max` 950, never further than `leash_radius` 900 from its anchor. |
 | 3 | Movement signature? | A slow gun platform (`max_speed` 70, `max_turn_rate` 0.35) that lists when an engine dies; in Assault a constant `assault_cross_speed` 90 crossing. |
-| 4 | How does it attack? | Two side batteries (faster in each phase), from `underway` a 900 px beam out of the side facing you (`side_beam_period` 9), at most `max_concurrent_attacks` 2 attacks at once, a bow Heavy Cannon, once the core is open a dorsal rocket bank beyond `missile_min_range` 450, an anti-approach pulse ring inside `pulse_trigger_range` 340, and launched drones and fighters. |
-| 5 | Player approaches from behind? | Once the core is open the bank covers 360° beyond 450 px; the ring covers close range; no gun reaches behind (batteries turn 150° on their own side), so the stern is the soft side. |
+| 4 | How does it attack? | Two side batteries (faster in each phase), from `underway` a 900 px beam out of the side facing you (`side_beam_period` 9), at most `max_concurrent_attacks` 2 attacks at once, a bow Heavy Cannon, once the core is open a dorsal rocket bank beyond `missile_min_range` 450 and a stern gun, an anti-approach pulse ring inside `pulse_trigger_range` 340, and launched drones and fighters. |
+| 5 | Player approaches from behind? | The stern is the soft side until the core opens. Then a stern gun answers a player within 30° of dead astern, the bank covers 360° beyond 450 px and the ring covers close range; the batteries never reach behind (150° on their own side) (`test_carrier_phases.gd`). |
 | 6 | Player boosts away? | It does not chase: it closes only from beyond the band and goes home past `lose_radius` 1800 (`carrier_config.tres`). |
 | 7 | Fights off-screen? | Open Space: the guns need sight, not a camera. Assault: nothing fires while the hull centre is outside the view; its schedule launches start once it has been in view. |
 | 8 | Retreat or reposition? | In the `screen` phase it backs off at half speed; two lost parts free it (`underway_count`). PANIC (core exposed) backs to the far side of its anchor, fires faster and deploys its hangars once more; in Assault it only crosses, with no budget or exit. |
 | 9 | Distinct telegraph? | Yellow hull light for a gun, beam or ring charge, a 1.2 s warning line on the side beam's exact path, the ring's own telegraph, hangar doors sliding for `door_open_seconds` 0.8 with a yellow light (yellow there means doors opening or open), and a red strobe in PANIC. |
 | 10 | Does killing it change the encounter? | Per part: a dead battery leaves its side safe, from its beam too, and makes the hangar beside it launch once, a dead hangar never launches, a dead engine slows and lists it; the core is the kill and takes every live drone with it (`test_carrier.gd`, `test_carrier_hangars.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 20 on `AnchorIdle` (`test_carrier.gd`, `test_mode_compatibility.gd`). |
-| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain crosses the corridor; on a route the `launch`, `battery`, `bow_cannon`, `pulse_ring` and `side_beam` cues drive the same parts (`test_route_actions_carrier.gd`, `test_carrier_side_beam.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain crosses the corridor; on a route the `launch`, `battery`, `bow_cannon`, `pulse_ring`, `side_beam`, `missiles` and `stern_gun` cues drive the same parts (`test_route_actions_carrier.gd`, `test_carrier_side_beam.gd`). |
 | 13 | Does its sprite communicate its state? | Yes for parts: three hangar door states, three core plating states, engine plumes that go out, wrecks (`test_ph10_sprites.gd`), sparking gun wrecks (`test_wreck_sparks.gd`), and cyan bubbles on engines and hangars that vanish when it gets underway (`test_carrier_phases.gd`). The bare hull never looks damaged. |
 | 14 | Armour, shields, weak points? | An armoured hull refuses all damage; engines and hangars carry a `shield_capacity` 90 bubble until two outer parts are lost; the hangars are hittable only while open; the core is locked until `core_exposure_count` 3 outer parts are wrecks. |
 | 15 | Works alone? | Yes: its own guns, ring and hangars need no ally. |
 | 16 | Better combined with? | Fighters and a Support Ship (`convoy`), a Sniper (`carrier_sniper`), a Support Ship and swarm (`carrier_escort`); it is also the `strike_group` reinforcement. |
-| 17 | Deterministic tests? | Yes: `test_carrier.gd`, `test_carrier_phases.gd`, `test_carrier_side_beam.gd`, `test_carrier_hangars.gd`, `test_route_actions_carrier.gd`, `test_difficulty_heavies.gd`. Nothing was play-tested. |
+| 17 | Deterministic tests? | Yes: `test_carrier.gd`, `test_carrier_phases.gd`, `test_carrier_side_beam.gd`, `test_carrier_hangars.gd`, `test_route_actions_carrier.gd`, `test_carrier_density.gd`, `test_difficulty_heavies.gd`. Nothing was play-tested. |
 
-**Known gaps:** no gun reaches the stern and no new reaction to a player there was asked of Phase 17 (Phase 18); the dorsal bank has no route action, so it never fires on a route (Phase 18); a plain hull never looks damaged (Phase 19); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** level 1's Carrier cues neither `missiles` nor `stern_gun` yet (Phase 18, later task); a plain hull never looks damaged (Phase 19); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 
@@ -310,7 +320,7 @@ carrier/
 ├── ENEMY.md                    ← this file
 ├── carrier.tscn / .gd          (Carrier extends BaseEnemy)
 ├── carrier_brain.gd            (CarrierBrain)
-├── carrier_route_actions.gd    (its route actions: launch, battery, bow_cannon, pulse_ring, side_beam; Phase 15 t17)
+├── carrier_route_actions.gd    (its route actions: launch, battery, bow_cannon, pulse_ring, side_beam, missiles, stern_gun; Phase 15 t17, Phase 18)
 ├── carrier_engine_plume.gd     (CarrierEnginePlume: the code-drawn engine flame, each engine's Light)
 ├── carrier_pulse_ring.tscn     (the anti-approach ring: an inherited energy_ring.tscn, exports only)
 ├── carrier_side_beam.tscn      (the side beam: an inherited beam.tscn, exports only; one on each gun part)
@@ -319,7 +329,7 @@ carrier/
 └── carrier_config.gd / .tres   (CarrierConfig)
 ```
 
-Gates: `tests/integration/test_carrier.gd`, `tests/integration/test_carrier_phases.gd` (the phase ladder), `tests/integration/test_carrier_side_beam.gd` (the side beam and the attack gate), `tests/integration/test_carrier_hangars.gd` (the hangars), `tests/integration/test_route_actions_carrier.gd` (on a route), `tests/integration/test_level1_patterns.gd` (level 1).
+Gates: `tests/integration/test_carrier.gd`, `tests/integration/test_carrier_phases.gd` (the phase ladder), `tests/integration/test_carrier_side_beam.gd` (the side beam and the attack gate), `tests/integration/test_carrier_density.gd` (bullet density), `tests/integration/test_carrier_hangars.gd` (the hangars), `tests/integration/test_route_actions_carrier.gd` (on a route), `tests/integration/test_level1_patterns.gd` (level 1).
 
 ## Squad reactions (Phase 14 t8, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.8)
 

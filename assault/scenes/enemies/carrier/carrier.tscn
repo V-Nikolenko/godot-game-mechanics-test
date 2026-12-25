@@ -179,6 +179,13 @@ script = ExtResource("23_cv")
 variant = 2
 rest_bearing_deg = 90.0
 
+[node name="Stern" type="Marker2D" parent="HullMounts"]
+position = Vector2(0, -132)
+script = ExtResource("23_cv")
+variant = 8
+rest_bearing_deg = 270.0
+traverse_deg_override = 60.0
+
 [node name="AntiApproachRing" parent="." instance=ExtResource("24_cv")]
 
 [node name="Modules" type="Node2D" parent="."]

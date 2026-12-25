@@ -6055,3 +6055,12 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - The seam every walk of a battery's mounts goes through is `HeavyGunship.armed_mount(part)`; `HeavyGunshipBrain.bind_mounts(hull, armed)` takes it as a second argument.
 - The fairness gate is stricter than §4.11's words: the leaving time must fit the warning alone (0.6 s), not warning plus flight, which no 80 px spacing could fail. At Very Hard the tuned warning is 0.48 s, about the leaving time: Phase 20 should check it before cutting it further.
 - A route cue on the wall takes its window from the two-wall burst even in `overheat`, so an `emergency` entered in the middle of a cue cuts no wall short.
+
+**As built, t7 (the Carrier's missiles and stern gun).**
+- As planned: `HullMounts/Stern` (0, -132), RAPID_PULSE, 60 deg aft, its own generator (`rng_seed ^ Carrier.STERN_SEED_SALT`); `CarrierBrain.weapon_armed(id)` (`dorsal`, `stern`); route cues `missiles(bursts)` and
+  `stern_gun(bursts)`, refused until the core is open. New: `Carrier.stern_mount()`, gate id `stern`. `CarrierBrain.bind_weapons()` takes `(bow, bank, stern, ring)`.
+- The Carrier's `attacks` snapshot is [battery factor, bank armed, beam armed, stern armed]: append, never reorder.
+- On a route the bank's `kind_override` is set to PURSUIT once, at the actions' `setup()` (not per cue): the brain never takes a route ship back.
+- A held or out-of-arc stern gun in TRACK lights the hull ARMED, as the held bank and the batteries already do.
+- Density (worst mean / 2 s peak): 2.2 / 6, 2.0 / 7, 2.6 / 10 against 13.3 / 30. No cooldown was lengthened.
+- Gate time: `test_no_rails.gd`'s `blank()` copies code in runs (same output; 7.4 -> 0.7 s).

@@ -21,6 +21,10 @@ extends RouteActions
 ##   (`HullMounts/Bow`). The Heavy Gunship's rule (t15): a cue ends once its mount finished `bursts` bursts (counted on its entering
 ##   COOLDOWN) or its window ran out (`bursts x (charge + (n - 1) x gap + WINDOW_SLACK) + (bursts - 1) x cooldown`, from the mount scene's
 ##   exports); the mount's own traverse, range and cone still apply. One cue per part at a time; a wreck refuses.
+## - `missiles(bursts = 1)` (Phase 18 t7): one salvo per burst from the dorsal bank, every rocket PURSUIT (`RocketBatteryMount.kind_override`,
+##   no draw). The brain's minimum range stays: nothing leaves while the player is within `missile_min_range` of the hull centre.
+## - `stern_gun(bursts = 1)`: the RAPID_PULSE gun on the stern (`HullMounts/Stern`, 60 degrees aft). It and `missiles` are **refused until the
+##   core is open** (`CarrierBrain.weapon_armed()`): the author places the cue, the player's damage decides whether it happens.
 ## - `pulse_ring(gap_deg = 0.0)`: one ring from the hull centre (`Carrier.pulse_ring()`), its first gap at `gap_deg` (a cue param, never a
 ##   random draw). Refused out of view or while a ring is in TELEGRAPH / EXPANDING.
 ##
@@ -35,7 +39,7 @@ extends RouteActions
 ## OFF, an expanding band is cancelled and its fade finished on the spot: the brain's `_kill_ring`) and seals every cue-opened hangar
 ## (`CarrierHangars.seal_cue_bays()`): no drone comes out after it and no hangar stays open through the exit.
 ##
-## The dorsal missile bank has no route action (§2.18 names none): it is ticked with `can_fire` false. Only the hull `StateLight` is driven
+## Only the hull `StateLight` is driven
 ## (CHARGING while a mount, a beam or the ring telegraphs, ARMED while a cued mount tracks, fires or cools, a beam is lit or the ring expands, else OFF); the
 ## hangar lights are `CarrierHangars`'. **A mirrored carrier copy** (`mirror` on its spawn) gets mirrored launch routes but unchanged cue
 ## params on an unflipped hull, so its drones would cross the hull: author a second spawn instead (DECISIONS, Phase 15 t17).
@@ -46,6 +50,8 @@ const LAUNCH := &"launch"
 const BATTERY := &"battery"
 const BOW_CANNON := &"bow_cannon"
 const PULSE_RING := &"pulse_ring"
+const MISSILES := &"missiles"
+const STERN_GUN := &"stern_gun"
 const SIDE_BEAM := &"side_beam"
 const SCENE_PATH := "res://assault/scenes/enemies/carrier/carrier.tscn"
 const CONFIG_PATH := "res://assault/scenes/enemies/carrier/carrier_config.tres"
@@ -54,24 +60,26 @@ const SIDE_BEAM_PATH := "res://assault/scenes/enemies/carrier/carrier_side_beam.
 const LAUNCH_SPACING := 0.5
 const BATTERY_DEFAULTS := {"side": &"port", "bursts": 2}
 const BOW_DEFAULTS := {"bursts": 1}
+const MISSILE_DEFAULTS := {"bursts": 1}
+const STERN_DEFAULTS := {"bursts": 1}
 const RING_DEFAULTS := {"gap_deg": 0.0}
 const BEAM_DEFAULTS := {"side": &"port"}
 ## Clock tolerance of a cue's window per burst (s), not tuning: the Heavy Gunship's (t15).
 const WINDOW_SLACK := 0.1
-## The cued gun parts: id -> the slot under `carrier.tscn`'s root.
+## The cued guns: id -> the slot under `carrier.tscn`'s root.
 const BOW := &"bow"
 const SLOT_PATHS := {
 	&"gun_port": "Modules/GunPort/MountSlots/Slot0",
 	&"gun_starboard": "Modules/GunStarboard/MountSlots/Slot0",
 	&"bow": "HullMounts/Bow",
+	&"dorsal": "HullMounts/Dorsal",
+	&"stern": "HullMounts/Stern",
 }
 
-## Part id (`gun_port` / `gun_starboard` / `bow`) -> `{ "end": route time the window closes, "bursts_left": int }` per running cue.
+## Gun id (`gun_port` / `gun_starboard` / `bow` / `dorsal` / `stern`) -> `{ "end": route time the window closes, "bursts_left": int }` per running cue.
 var _active: Dictionary = {}
-## `[part id, EnemyModule or null (the bow is a hull system), TurretMount]` per cueable gun.
+## `[gun id, EnemyModule or null (a hull system), TurretMount]` per gun: every mount the carrier has.
 var _guns: Array = []
-## Every mount ticked, the dorsal bank included.
-var _mounts: Array[TurretMount] = []
 var _ring: EnergyRing
 ## Gun part id -> its side beam.
 var _beams: Dictionary = {}
@@ -98,10 +106,12 @@ func setup(a: Node2D, f: RouteFollower) -> void:
 			_add_gun(id, part, mounts[0])
 	if carrier.bow_mount() != null:
 		_add_gun(BOW, null, carrier.bow_mount())
-	if carrier.missile_mount() != null:
-		_mounts.append(carrier.missile_mount())
-	for mount in _mounts:
-		mount.telegraph_gate = Callable()
+	var bank := carrier.missile_mount() as RocketBatteryMount
+	if bank != null:
+		bank.kind_override = EnemyRocket.Kind.PURSUIT  # for good: the brain never takes a route ship back
+		_add_gun(CarrierBrain.DORSAL, null, bank)
+	if carrier.stern_mount() != null:
+		_add_gun(CarrierBrain.STERN, null, carrier.stern_mount())
 	for id: StringName in [CarrierBrain.GUN_PORT, CarrierBrain.GUN_STARBOARD]:
 		_beams[id] = carrier.side_beam(id)
 
@@ -115,6 +125,9 @@ func describe() -> Dictionary:
 			{"hangar": &"port", "count": count, "route": &"", "spacing": LAUNCH_SPACING})
 	d[BATTERY] = entry(cue_duration(CarrierBrain.GUN_PORT, 2), false, true, false, 0.0, BATTERY_DEFAULTS.duplicate())
 	d[BOW_CANNON] = entry(cue_duration(BOW, 1), false, true, false, 0.0, BOW_DEFAULTS.duplicate())
+	d[MISSILES] = entry(cue_duration(CarrierBrain.DORSAL, 1), false, true, false,
+			EnemyRocketScenes.max_time_of(EnemyRocket.Kind.PURSUIT), MISSILE_DEFAULTS.duplicate())
+	d[STERN_GUN] = entry(cue_duration(CarrierBrain.STERN, 1), false, true, false, 0.0, STERN_DEFAULTS.duplicate())
 	d[PULSE_RING] = entry(ring_duration(), false, true, false, 0.0, RING_DEFAULTS.duplicate())
 	d[SIDE_BEAM] = entry(beam_duration(), false, true, false, 0.0, BEAM_DEFAULTS.duplicate())
 	return d
@@ -157,12 +170,19 @@ static func slot_variant(part_id: StringName) -> int:
 	return TurretMount.Variant.BURST_CANNON
 
 
-## A cue's window on [param part_id]'s mount with [param bursts] bursts, from the shipped mount scene's exports (static).
+## A cue's window on [param part_id]'s mount with [param bursts] bursts, from the shipped mount scene's exports (static); the bank's cooldown is
+## the config's, as the root writes it.
 static func cue_duration(part_id: StringName, bursts: int) -> float:
 	var v := slot_variant(part_id)
-	var burst := float(TurretMountScenes.export_of(v, &"charge_seconds", 0.0)) \
-			+ float(int(TurretMountScenes.export_of(v, &"burst_count", 1)) - 1) * float(TurretMountScenes.export_of(v, &"burst_gap", 0.0))
-	return window_of(burst, float(TurretMountScenes.export_of(v, &"cooldown_seconds", 0.0)), bursts)
+	var rockets := v == TurretMount.Variant.ROCKET_BATTERY
+	var count := int(TurretMountScenes.export_of(v, &"salvo_count" if rockets else &"burst_count", 1))
+	var gap := float(TurretMountScenes.export_of(v, &"salvo_gap" if rockets else &"burst_gap", 0.0))
+	var burst := float(TurretMountScenes.export_of(v, &"charge_seconds", 0.0)) + float(count - 1) * gap
+	var cooldown := float(TurretMountScenes.export_of(v, &"cooldown_seconds", 0.0))
+	if part_id == CarrierBrain.DORSAL:
+		var cfg := load(CONFIG_PATH) as CarrierConfig
+		cooldown = cfg.missile_cooldown if cfg != null else cooldown
+	return window_of(burst, cooldown, bursts)
 
 
 ## `bursts x (burst + WINDOW_SLACK) + (bursts - 1) x cooldown`.
@@ -204,6 +224,10 @@ func start(action: StringName, params: Dictionary) -> bool:
 			return _side_beam(_gun_on_side(params, BEAM_DEFAULTS["side"]))
 		BOW_CANNON:
 			return _start_gun(BOW, int(params.get("bursts", BOW_DEFAULTS["bursts"])))
+		MISSILES:
+			return _start_core_gun(CarrierBrain.DORSAL, int(params.get("bursts", MISSILE_DEFAULTS["bursts"])))
+		STERN_GUN:
+			return _start_core_gun(CarrierBrain.STERN, int(params.get("bursts", STERN_DEFAULTS["bursts"])))
 		PULSE_RING:
 			return _pulse(float(params.get("gap_deg", RING_DEFAULTS["gap_deg"])))
 	return super.start(action, params)
@@ -226,19 +250,19 @@ func tick(delta: float) -> void:
 	var target := TargetInfo.player(actor.get_tree())
 	var view_ok := in_view()
 	for e: Array in _guns:
-		(e[2] as TurretMount).tick(delta, target, view_ok and _active.has(e[0]))
-	for mount in _mounts:
-		if _gun_entry_of(mount).is_empty():
-			mount.tick(delta, target, false)
+		var can_fire: bool = view_ok and _active.has(e[0])
+		if can_fire and e[0] == CarrierBrain.DORSAL:
+			can_fire = _beyond_missile_range(target)
+		(e[2] as TurretMount).tick(delta, target, can_fire)
 	_update_light()
 
 
 func cancel() -> void:
 	super.cancel()
 	_active.clear()
-	for mount in _mounts:
-		if is_instance_valid(mount):
-			mount.scan(0.0)
+	for e: Array in _guns:
+		if is_instance_valid(e[2]):
+			(e[2] as TurretMount).scan(0.0)
 	_kill_ring()
 	if is_instance_valid(actor) and actor is Carrier:
 		(actor as Carrier).cancel_side_beams()
@@ -251,7 +275,7 @@ func busy() -> bool:
 	return super.busy() or not _active.is_empty()
 
 
-## True while a cue runs on gun part [param id] (`gun_port`, `gun_starboard` or `bow`).
+## True while a cue runs on gun [param id] (`gun_port`, `gun_starboard`, `bow`, `dorsal` or `stern`).
 func is_active(id: StringName) -> bool:
 	return _active.has(id)
 
@@ -260,7 +284,7 @@ func is_active(id: StringName) -> bool:
 
 func _add_gun(id: StringName, part: EnemyModule, mount: TurretMount) -> void:
 	_guns.append([id, part, mount])
-	_mounts.append(mount)
+	mount.telegraph_gate = Callable()
 	mount.phase_changed.connect(_on_mount_phase.bind(id))
 	mount.round_fired.connect(_on_round_fired.bind(id))
 
@@ -272,14 +296,7 @@ func _gun_entry(id: StringName) -> Array:
 	return []
 
 
-func _gun_entry_of(mount: TurretMount) -> Array:
-	for e: Array in _guns:
-		if e[2] == mount:
-			return e
-	return []
-
-
-## The gun's part lives (the bow is a hull system: it lives with the carrier).
+## The gun's part lives (a hull system has none: it lives with the carrier).
 func _gun_live(id: StringName) -> bool:
 	var e := _gun_entry(id)
 	if e.is_empty():
@@ -296,8 +313,26 @@ func _start_gun(id: StringName, bursts: int) -> bool:
 	var burst := float(mount.get(&"charge_seconds")) if &"charge_seconds" in mount else 0.0
 	if &"burst_count" in mount:
 		burst += float(int(mount.get(&"burst_count")) - 1) * float(mount.get(&"burst_gap"))
+	elif &"salvo_count" in mount:
+		burst += float(int(mount.get(&"salvo_count")) - 1) * float(mount.get(&"salvo_gap"))
 	_active[id] = {"end": follower.route_time() + window_of(burst, mount.cooldown_seconds, bursts), "bursts_left": bursts}
 	return true
+
+
+## A weapon of the open core: refused while its rung has not armed it.
+func _start_core_gun(id: StringName, bursts: int) -> bool:
+	var brain := actor.get_node_or_null(^"Brain") as CarrierBrain
+	if brain == null or not brain.weapon_armed(id):
+		return _refuse(id, "the core is plated")
+	return _start_gun(id, bursts)
+
+
+## The brain's minimum range for the bank, which holds on a route too.
+func _beyond_missile_range(target: TargetInfo) -> bool:
+	var carrier := actor as Carrier
+	if carrier == null or carrier.config == null or target == null or not target.has_target:
+		return false
+	return actor.global_position.distance_to(target.position) > carrier.config.missile_min_range
 
 
 ## A burst ends when its mount enters COOLDOWN; the cue ends after its last one.

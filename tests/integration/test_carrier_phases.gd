@@ -504,3 +504,116 @@ func test_a_wrecked_gun_sparks_and_an_intact_gun_or_wrecked_engine_does_not(mode
 	assert_true((hull.module(&"gun_port").get_node("WreckSparks") as WreckSparks).is_running(), "the wrecked gun")
 	assert_false((hull.module(&"gun_starboard").get_node("WreckSparks") as WreckSparks).is_running(), "the intact gun")
 	assert_null(hull.module(&"engine_port").get_node_or_null("WreckSparks"), "an engine never sparks")
+
+
+# ══ 9. Weapons that wake with the open core (Phase 18 t7, §2.7, §4.6) ═══════════════════════════════
+
+const CORE_LOSSES := ["EnginePort", "HangarPort", "HangarStarboard"]
+
+
+## Every round or rocket [param mount] releases from now on, as its global direction.
+func _shots(mount: TurretMount) -> Array:
+	var out: Array = []
+	mount.round_fired.connect(func(_p: Node2D) -> void: out.append(Vector2.RIGHT.rotated(mount.global_rotation)))
+	return out
+
+
+func _tick_at(c: Carrier, at: Vector2) -> void:
+	_tick(c)
+	c.global_position = at
+	c.rotation = 0.0
+
+
+## The player 540 px astern of the pinned hull: inside the stern gun's arc and beyond the bank's minimum range, out of reach of everything else.
+func test_the_missiles_and_the_stern_gun_wake_with_the_open_core(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var at := Vector2(640.0, 640.0) if h.is_assault else Vector2.ZERO
+	var c := _spawn(h, at)
+	var stern := c.stern_mount()
+	assert_eq(stern.get_parent().position, Vector2(0.0, -132.0), "%s: the stern slot" % mode)
+	assert_eq(stern.traverse_deg, 60.0, "%s: its arc" % mode)
+	var rounds := _shots(stern)
+	var rockets := _shots(c.missile_mount())
+	for step in [[[], false], [["HangarPort", "HangarStarboard"], false], [["EnginePort"], true]]:
+		_wreck(c, step[0])
+		var id := c.phase_driver().current_id()
+		assert_eq(c.phase_snapshot()[&"attacks"][3], step[1], "%s %s: the snapshot's stern entry" % [mode, id])
+		assert_eq([_brain(c).weapon_armed(&"dorsal"), _brain(c).weapon_armed(&"stern")], [step[1], step[1]], "%s %s" % [mode, id])
+		for i in 240:
+			h.player.global_position = at + Vector2.UP * 540.0
+			_tick_at(c, at)
+			if step[1] and not rounds.is_empty() and not rockets.is_empty():
+				break
+		if step[1]:
+			assert_gt(rounds.size(), 0, "%s %s: the stern gun fires" % [mode, id])
+			assert_gt(rockets.size(), 0, "%s %s: the bank fires" % [mode, id])
+		else:
+			assert_eq([rounds.size(), rockets.size()], [0, 0], "%s %s: both silent" % [mode, id])
+
+
+func test_the_stern_gun_fires_only_inside_30_degrees_of_the_stern(mode: String = use_parameters(MODES)) -> void:
+	for bearing in [0.0, 25.0, -25.0, 35.0, -35.0]:
+		var h = _world(mode)
+		var at := Vector2(640.0, 640.0) if h.is_assault else Vector2.ZERO
+		var c := _spawn(h, at)
+		_wreck(c, CORE_LOSSES)
+		var stern := c.stern_mount()
+		var rounds := _shots(stern)
+		var inside := absf(bearing) < 30.0
+		for i in 180:
+			h.player.global_position = stern.global_position + Vector2.UP.rotated(deg_to_rad(bearing)) * 400.0
+			_tick_at(c, at)
+			if inside and not rounds.is_empty():
+				break
+		assert_eq(not rounds.is_empty(), inside, "%s: a player %.0f degrees off the stern" % [mode, bearing])
+		for dir: Vector2 in rounds:
+			assert_lte(rad_to_deg(absf(Vector2.UP.angle_to(dir))), 30.0 + stern.fire_cone_deg * 0.5 + 0.01, "%s: it leaves astern" % mode)
+
+
+## It is one of the attacks the gate counts, and an EMP silences it with the rest.
+func test_the_stern_gun_shares_the_attack_gate() -> void:
+	var h = _world("open_space")
+	var c := _spawn(h, Vector2.ZERO, {"max_concurrent_attacks": 0})
+	_wreck(c, CORE_LOSSES)
+	var rounds := _shots(c.stern_mount())
+	h.player.global_position = Vector2.UP * 400.0
+	for i in 90:
+		_tick_at(c, Vector2.ZERO)
+	assert_eq(rounds.size(), 0, "refused by the cap")
+	c.config.max_concurrent_attacks = 1
+	for i in 90:
+		_tick_at(c, Vector2.ZERO)
+		if c.stern_mount().phase() == TurretMount.Phase.TELEGRAPH:
+			break
+	assert_eq(c.stern_mount().phase(), TurretMount.Phase.TELEGRAPH, "precondition")
+	assert_eq(_brain(c).committed_attacks(), 1, "it counts")
+	c.apply_emp(1.0, null)
+	assert_eq(c.stern_mount().phase(), TurretMount.Phase.SCAN, "an EMP drops its telegraph")
+
+
+func test_a_dead_port_battery_still_leaves_the_port_side_safe_with_the_core_open(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var at := Vector2(500.0, 360.0) if h.is_assault else Vector2.ZERO
+	var c := _spawn(h, at)
+	_wreck(c, ["GunPort", "HangarPort", "HangarStarboard"])
+	assert_true(c.is_core_exposed(), "precondition")
+	var logs: Array = []
+	for mount: TurretMount in c.battery_mounts() + [c.bow_mount(), c.missile_mount(), c.stern_mount()]:
+		logs.append(_shots(mount))
+	for i in 420:
+		h.player.global_position = at + Vector2.RIGHT * 400.0
+		_tick_at(c, at)
+		assert_eq(c.side_beam(&"gun_port").phase(), EnemyBeam.Phase.OFF, "%s: no beam out of the dead side" % mode)
+	assert_eq(logs.map(func(l: Array) -> int: return l.size()), [0, 0, 0, 0, 0], "%s: nothing reaches the port side" % mode)
+
+
+## A mount added after Phase 10 never draws from the ship's shared generator: every later draw (a drone's seed) would move.
+func test_the_stern_gun_has_its_own_seeded_generator() -> void:
+	var h = _world("open_space")
+	var c := SCENE.instantiate() as Carrier
+	_brain(c).rng_seed = 99
+	h.root.add_child(c)
+	c.set_physics_process(false)
+	assert_eq(c.bow_mount().rng, _brain(c).rng, "control: the older hull mounts share the brain's")
+	assert_ne(c.stern_mount().rng, _brain(c).rng)
+	assert_eq(c.stern_mount().rng.seed, 99 ^ Carrier.STERN_SEED_SALT)

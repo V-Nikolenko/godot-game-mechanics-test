@@ -336,6 +336,8 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   A phase of its ladder (Phase 18 t5) shortens the battery cooldown a cue runs on, drops the part bubbles and opens the core; it moves nothing and launches nothing.
   `side_beam(side)` (Phase 18 t6) burns that gun's `carrier_side_beam.tscn` in any phase, 3.85 s, never both sides, never together with that side's `battery` cue; `setup()` clears the
   mounts' attack gate and `cancel()` puts the beams out at once.
+  `missiles(bursts)` (the dorsal bank, PURSUIT by `kind_override`, the brain's 450 px minimum range kept) and `stern_gun(bursts)` (`HullMounts/Stern`) are
+  refused until `CarrierBrain.weapon_armed()` says the core is open (Phase 18 t7).
   Gate `tests/integration/test_route_actions_carrier.gd`, the ladder `test_carrier_phases.gd`, the beam `test_carrier_side_beam.gd`.
 - Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
   `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).

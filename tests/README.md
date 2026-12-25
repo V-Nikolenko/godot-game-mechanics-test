@@ -977,6 +977,11 @@ pools at once, so no pool warnings); new values in the Carrier row of `test_diff
 tests), then **217.27 s** after `test_no_rails.gd` got a memo for the text it blanks (rule 2: three sweeps parsed the same files; 16.1 → 7.7 s, no assertion changed). About 1.7 s are left under the 219 s line. A Carrier
 row that stands at the ship's side from `underway` on meets a beam: write `side_beam_first_delay = 1e6` to keep it out.
 
+**Phase 18 t7 (the Carrier's stern gun and missiles, 2026-12-25).** New `tests/integration/test_carrier_density.gd` (1.0 s); new rows in
+`test_carrier_phases.gd` (0.5 s) and `test_route_actions_carrier.gd`; `test_carrier_side_beam.gd`'s snapshot rows and mount helper gained the stern gun.
+GUT `Time` 216.85 → 220.06 s with them (4460 → 4469 tests), so `test_no_rails.gd`'s `blank()` was made to copy code in runs instead of one character at a
+time (rule 4; the same text for all 826 `.gd` files and the edge cases, by a differential run): that file 7.4 → 0.7 s. After: GUT `Time` 213.45 s, about 5.5 s under the 219 s line.
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising

@@ -15,7 +15,7 @@ extends BaseEnemy
 ## the crossing and on a route (the driver hears damage in all three; only the movement and the emergency launch are the brain's).
 ##   `screen`        a breakable bubble on each engine and hangar (`part_shield()`), half speed inside the band, the missile bank held.
 ##   `underway`      2 lost: the bubbles collapse for good, full speed, batteries × 0.85, the side beam armed.
-##   `core_exposed`  3 lost: the core opens, batteries × 0.7, the bank armed, the pulse twice as often, PANIC and the emergency launch.
+##   `core_exposed`  3 lost: the core opens, batteries × 0.7, the bank and the stern gun armed, the pulse twice as often, PANIC and the emergency launch.
 ## `phase_snapshot()` is what each rung set (IDEAS §25: every rung changes at least two of six aspects). The brain's movement `Phase` is another thing.
 ##
 ## THE CORE opens in `core_exposed`: `set_vulnerable(true)` deferred (the third kill lands in a physics flush, so the next physics frame sees an open core), its
@@ -28,7 +28,8 @@ extends BaseEnemy
 ##
 ## WEAPONS (t7, §2.7; task plan docs/plans/cmwafsrb900ajqs2yb5jcl5ij/3-plan.md). Each gun part carries a BURST_CANNON with a 150 degree traverse
 ## centred on its own side, so a dead battery leaves that side safe; `HullMounts/Bow` is a HEAVY_CANNON (70 degrees, forward) and `HullMounts/Dorsal`
-## a PURSUIT-only rocket bank (`missile_cooldown`, held until the core opens), hull systems that fall silent only with the carrier. `AntiApproachRing` (`carrier_pulse_ring.tscn`,
+## a PURSUIT-only rocket bank (`missile_cooldown`, held until the core opens) and `HullMounts/Stern` a RAPID_PULSE gun (60 degrees, aft; held until
+## the core opens, Phase 18 t7; its own generator, `_stern_rng()`), hull systems that fall silent only with the carrier. `AntiApproachRing` (`carrier_pulse_ring.tscn`,
 ## r 420) is the pulse against hull-huggers; it exempts this hull and its owner group (launched children, t8) and, like every enemy energy weapon,
 ## never reaches a part. The brain ticks all of them; `died` ends the ring at once.
 ##
@@ -68,6 +69,9 @@ const CORE := &"core"
 const BEAM_PATH := ^"BeamSlot/SideBeam"
 const BOW_SLOT := &"Bow"
 const DORSAL_SLOT := &"Dorsal"
+const STERN_SLOT := &"Stern"
+## The stern gun's generator is seeded `Brain.rng_seed ^` this.
+const STERN_SEED_SALT := 0x57E12
 ## The outer parts whose wrecks count toward the core's exposure.
 const OUTER_ROLES: Array = [EnemyModule.Role.ENGINE, EnemyModule.Role.WEAPON, EnemyModule.Role.HANGAR]
 ## The parts that carry a bubble until `underway`; the guns and the core never do.
@@ -128,27 +132,43 @@ func _physics_process(delta: float) -> void:
 
 
 ## The weapons (t7): the side batteries' module slots through `ModularHull.build_mounts()`, then each `HullMounts` slot through the same builder
-## with the running pool index; the missile bank takes this host's cooldown and PURSUIT share; the ring is bound to the owner group and ends with the hull.
+## with the running pool index; the missile bank takes this host's cooldown and PURSUIT share; the stern gun draws from its own generator; the ring is
+## bound to the owner group and ends with the hull.
 func _build_weapons() -> void:
 	var rng := _carrier_brain.rng
 	var index := _hull.build_mounts(self, rng, _owner_group)
 	var bow: TurretMount = null
 	var bank: TurretMount = null
+	var stern: TurretMount = null
 	for slot in get_node("HullMounts").get_children():
 		if not slot is TurretMountSlot:
 			continue
-		var mount := TurretMountBuilder.build(self, slot as TurretMountSlot, index, rng, _owner_group)
+		var own: RandomNumberGenerator = _stern_rng() if slot.name == STERN_SLOT else rng
+		var mount := TurretMountBuilder.build(self, slot as TurretMountSlot, index, own, _owner_group)
 		index += 1
 		if slot.name == BOW_SLOT:
 			bow = mount
 		elif slot.name == DORSAL_SLOT:
 			bank = mount
+		elif slot.name == STERN_SLOT:
+			stern = mount
 	if bank != null and config != null:
 		bank.cooldown_seconds = config.missile_cooldown
 		bank.set(&"pursuit_chance", config.missile_pursuit_chance)
 	_ring.setup(self, _owner_group)
 	died.connect(_carrier_brain.cancel_pulse)
-	_carrier_brain.bind_weapons(bow, bank, _ring)
+	_carrier_brain.bind_weapons(bow, bank, stern, _ring)
+
+
+## A generator of the stern gun's own: a mount draws twice from what it is set up with, and from the brain's shared one that would move every
+## later draw (a drone's seed). Randomised on an unseeded carrier.
+func _stern_rng() -> RandomNumberGenerator:
+	var own := RandomNumberGenerator.new()
+	if _carrier_brain.rng_seed != 0:
+		own.seed = _carrier_brain.rng_seed ^ STERN_SEED_SALT
+	else:
+		own.randomize()
+	return own
 
 
 ## The two side beams (Phase 18 t6), one per gun part, handed to the brain that ticks them. They end with the hull; a wrecked gun hides its lens.
@@ -304,6 +324,11 @@ func side_beam(part_id: StringName) -> EnemyBeam:
 ## Puts both side beams out at once, warning or lit, the fade included.
 func cancel_side_beams() -> void:
 	_carrier_brain.cancel_side_beams()
+
+
+## The stern gun (a hull system, held until the core opens).
+func stern_mount() -> TurretMount:
+	return _carrier_brain.stern_mount()
 
 
 ## The anti-approach pulse ring, owned and ticked by the brain.

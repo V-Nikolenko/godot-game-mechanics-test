@@ -240,6 +240,16 @@ func test_the_carrier_resolves_to_its_actions_file_and_describes_its_actions() -
 			0.8 + 2.0 * 0.5 + total, 1e-6)
 	assert_eq(float(acts.cue_tail(&"launch", {"route": &"Missing"}, {ROUTE_NAME: lr})), 0.0, "no route, no tail")
 	assert_eq(float(acts.cue_tail(&"battery", {}, {})), 0.0)
+	# The core weapons (Phase 18 t7): one salvo of the bank with its rockets as the tail, one stern burst.
+	var rb := TurretMount.Variant.ROCKET_BATTERY
+	var rp := TurretMount.Variant.RAPID_PULSE
+	for row in [[&"missiles", rb, &"salvo_count", &"salvo_gap", EnemyRocketScenes.max_time_of(EnemyRocket.Kind.PURSUIT)],
+			[&"stern_gun", rp, &"burst_count", &"burst_gap", 0.0]]:
+		assert_true(d.has(row[0]) and bool(d[row[0]]["fires"]), "describes %s" % row[0])
+		var window := float(TurretMountScenes.export_of(row[1], &"charge_seconds", 0.0)) + 0.1 \
+				+ float(int(TurretMountScenes.export_of(row[1], row[2], 1)) - 1) * float(TurretMountScenes.export_of(row[1], row[3], 0.0))
+		assert_almost_eq(float(d[row[0]]["duration"]), window, 1e-6, "%s window" % row[0])
+		assert_almost_eq(float(d[row[0]]["ordnance_tail"]), float(row[4]), 1e-6, "%s tail" % row[0])
 
 
 # --- launch ---------------------------------------------------------------------------------------------------------------
@@ -560,6 +570,61 @@ func test_the_ring_ends_on_the_routes_end() -> void:
 	assert_gt(at_finish[1], 0, "the route finished")
 	assert_eq(before[0], EnergyRing.Phase.EXPANDING, "precondition: expanding on the tick before")
 	assert_eq(at_finish[0], EnergyRing.Phase.OFF, "the ring is over on the finishing tick")
+
+
+# --- the weapons of the open core (Phase 18 t7) ---------------------------------------------------------------------------
+
+func _open_core(c: Carrier) -> void:
+	for id: StringName in [&"engine_port", &"hangar_port", &"hangar_starboard"]:
+		_part(c, id).destroy()
+
+
+func test_missiles_and_stern_gun_are_refused_until_the_core_is_open() -> void:
+	var h := _world(Vector2(750.0, 600.0))
+	var c := _carrier([], Vector2(750.0, 120.0))
+	_run(c, 4)
+	var acts := _actions(c)
+	assert_false(acts.start(&"missiles", {}), "plated: no missiles")
+	assert_false(acts.start(&"stern_gun", {}), "plated: no stern gun")
+	_run(c, _ticks(1.0))
+	assert_eq((acts.get(&"fired") as Array).size(), 0, "and nothing fires")
+	_open_core(c)
+	var brain := c.get_node("Brain") as CarrierBrain
+	var state := brain.rng.state
+	assert_true(acts.start(&"missiles", {}), "accepted with the core open")
+	assert_false(acts.start(&"missiles", {}), "one cue per gun at a time")
+	assert_true(acts.start(&"stern_gun", {}))
+	_run(c, _ticks(1.5))
+	var rockets := (acts.get(&"fired") as Array).filter(func(f: Array) -> bool: return f[1] == &"dorsal")
+	assert_eq(rockets.size(), 2, "one salvo of two")
+	for f: Array in rockets:
+		assert_eq((f[2] as EnemyRocket).kind, EnemyRocket.Kind.PURSUIT)
+	assert_eq(brain.rng.state, state, "with no draw")
+	assert_eq(_count(acts.get(&"fired"), &"stern"), 0, "the player is ahead of the bow: nothing from the stern")
+	assert_false(acts.call(&"is_active", &"dorsal"), "the cue ended with its salvo")
+
+
+func test_the_missiles_cue_keeps_the_banks_minimum_range() -> void:
+	for row in [[Vector2(750.0, 600.0), 2], [Vector2(750.0, 330.0), 0]]:
+		var h := _world(row[0])
+		var c := _carrier([], Vector2(750.0, 120.0))
+		_open_core(c)
+		_run(c, 30)  # the bank turns onto the player
+		assert_true(_actions(c).start(&"missiles", {}))
+		_run(c, _ticks(1.5))
+		assert_eq(_count(_actions(c).get(&"fired"), &"dorsal"), row[1], "player at %s" % row[0])
+
+
+func test_a_stern_gun_cue_fires_one_burst_astern() -> void:
+	var h := _world(Vector2(640.0, 60.0))
+	var c := _carrier([], Vector2(640.0, 500.0))
+	_open_core(c)
+	_run(c, 30)
+	assert_true(_actions(c).start(&"stern_gun", {}))
+	_run(c, _ticks(2.5))
+	var fired: Array = _actions(c).get(&"fired")
+	var burst := int(c.stern_mount().get(&"burst_count"))
+	assert_eq([_count(fired, &"stern"), fired.size()], [burst, burst], "one burst, from the stern only")
 
 
 # --- anchor ---------------------------------------------------------------------------------------------------------------

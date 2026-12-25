@@ -3,7 +3,8 @@
 ## (the schedule runs in Assault from the hull centre's first tick in the view, in Open Space while fighting) and PANIC entry deploys every live one, doors first.
 ##
 ## WEAPONS (t7, §2.7; task plan docs/plans/cmwafsrb900ajqs2yb5jcl5ij/3-plan.md). Every tick, after the movement: the side batteries and the bow cannon
-## (each limited by its own traverse: a dead battery leaves its side safe), the missile bank (held until the core opens, only beyond `missile_min_range`) and the anti-approach
+## (each limited by its own traverse: a dead battery leaves its side safe), the missile bank (held until the core opens, only beyond `missile_min_range`), the stern
+## gun (held until the core opens, Phase 18 t7: it answers a player parked behind) and the anti-approach
 ## ring this brain owns and ticks (`pulse_trigger_range`, `pulse_cooldown` from each start). In Assault nothing fires with the hull centre outside the
 ## view. PANIC entry deploys the hangars once more (doors first); the hull light strobes and the core light flashes red. An EMP or a suspension (a route, Phase 15 t17) silences every weapon at once (the ring ends).
 ##
@@ -16,7 +17,7 @@
 ##
 ## THE BOSS LADDER (Phase 18 t5, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.5; `Carrier`'s `PhaseDriver`: `screen` / `underway` / `core_exposed`) is not the
 ## movement `Phase` below. The root calls `on_boss_phase(id)` inside the hit that enters a rung; it only writes numbers and flags (battery factor, pulse factor, the
-## bank armed, the slow screen, the deployment ordered), so it also works on a suspended brain (a route) and inside an EMP window.
+## bank and the stern gun armed (`weapon_armed()`), the slow screen, the deployment ordered), so it also works on a suspended brain (a route) and inside an EMP window.
 ##
 ## Phases (append-only):
 ##   CRUISE     Open Space hub idle: a slow orbit round `patrol_anchor` (`AnchorIdle`), until the player comes within `perceive_radius`.
@@ -54,9 +55,10 @@ const UNDERWAY := &"underway"
 const CORE_EXPOSED := &"core_exposed"
 const GUN_PORT := &"gun_port"
 const GUN_STARBOARD := &"gun_starboard"
-## The gate's ids of the two hull systems.
+## The gate's ids of the hull systems.
 const BOW := &"bow"
 const DORSAL := &"dorsal"
+const STERN := &"stern"
 const ENGINE_PORT := &"engine_port"
 const ENGINE_STARBOARD := &"engine_starboard"
 ## How far ahead of the hull the facing point is placed (px): only its direction matters.
@@ -105,6 +107,7 @@ var _engine_starboard_dead: bool = false
 ## Weapons (t7), handed over by the root in `bind_weapons()`.
 var _bow: TurretMount
 var _bank: TurretMount
+var _stern: TurretMount
 var _ring: EnergyRing
 ## Seconds until the pulse may start again; counts down every tick from the last `start()`.
 var _pulse_left: float = 0.0
@@ -114,6 +117,7 @@ var _screen_slow: bool = false
 var _battery_factor: float = 1.0
 var _pulse_factor: float = 1.0
 var _bank_armed: bool = false
+var _stern_armed: bool = false
 var _deploy_ordered: bool = false
 ## Side battery mount -> its own `cooldown_seconds` (difficulty included), which the ladder's factors multiply.
 var _battery_cooldowns: Dictionary = {}
@@ -181,6 +185,7 @@ func on_boss_phase(phase_id: StringName) -> void:
 			_set_battery_factor(config.panic_battery_factor)
 			_pulse_factor = config.panic_pulse_factor
 			_bank_armed = true
+			_stern_armed = true
 			_deploy_ordered = true
 
 
@@ -193,7 +198,18 @@ func movement_snapshot(moves: bool) -> Array:
 
 ## [param autonomous]: false on a route, where only a cue lights a beam.
 func attacks_snapshot(autonomous: bool) -> Array:
-	return [_battery_factor, _bank_armed, _beam_armed and autonomous]
+	return [_battery_factor, _bank_armed, _beam_armed and autonomous, _stern_armed]
+
+
+## False for the bank (`dorsal`) and the stern gun until `core_exposed`, true for every other weapon. Set by the rung even while the brain is
+## suspended: a route's `missiles` / `stern_gun` cues ask it.
+func weapon_armed(id: StringName) -> bool:
+	match id:
+		DORSAL:
+			return _bank_armed
+		STERN:
+			return _stern_armed
+	return true
 
 
 func pulse_factor() -> float:
@@ -546,11 +562,12 @@ func _sway_target_x(pos: Vector2, target: TargetInfo) -> float:
 
 # ── Weapons (t7) ────────────────────────────────────────────────────────────────────────────────
 
-## Hands the brain its hull systems (the root, once every mount is built): the bow cannon, the missile bank and the anti-approach ring. The side
+## Hands the brain its hull systems (the root, once every mount is built): the bow cannon, the missile bank, the stern gun and the anti-approach ring. The side
 ## batteries are read from the hull (`mounts_of`), so a wreck's UNPOWERED mount stays in the list and keeps drooping.
-func bind_weapons(bow: TurretMount, bank: TurretMount, ring: EnergyRing) -> void:
+func bind_weapons(bow: TurretMount, bank: TurretMount, stern: TurretMount, ring: EnergyRing) -> void:
 	_bow = bow
 	_bank = bank
+	_stern = stern
 	_ring = ring
 	for mount in battery_mounts():
 		_battery_cooldowns[mount] = mount.cooldown_seconds
@@ -562,6 +579,8 @@ func bind_weapons(bow: TurretMount, bank: TurretMount, ring: EnergyRing) -> void
 		_bow.telegraph_gate = attack_gate_for.bind(BOW)
 	if _bank != null:
 		_bank.telegraph_gate = attack_gate_for.bind(DORSAL)
+	if _stern != null:
+		_stern.telegraph_gate = attack_gate_for.bind(STERN)
 	if actor != null:
 		_light = actor.get_node_or_null(^"StateLight") as StateLight
 	var core := _hull.module(&"core") if _hull != null else null
@@ -575,6 +594,10 @@ func bow_mount() -> TurretMount:
 
 func missile_mount() -> TurretMount:
 	return _bank
+
+
+func stern_mount() -> TurretMount:
+	return _stern
 
 
 ## `died` (the root): the ring ends in the same call.
@@ -597,12 +620,14 @@ func _mounts() -> Array[TurretMount]:
 		out.append(_bow)
 	if _bank != null:
 		out.append(_bank)
+	if _stern != null:
+		out.append(_stern)
 	return out
 
 
 ## Every mount is ticked with `can_fire = in view and (line of sight or fires past cover)` (the turret rule: never fire from outside the Assault view;
 ## line of sight only on the physics step, so a hand-ticked row counts it clear). The traverse refuses an off-arc target by itself, so a dead battery's
-## side stays safe. The bank also needs the open core (`_bank_armed`) and the player beyond `missile_min_range`. Outside a fight every mount scans. The ring is ticked first, so a ring
+## side stays safe. The bank and the stern gun also need the open core, the bank the player beyond `missile_min_range`. Outside a fight every mount scans. The ring is ticked first, so a ring
 ## that ended this tick may start again in the same tick and its telegraph lasts its full length.
 func _tick_weapons(delta: float, target: TargetInfo) -> void:
 	_pulse_left -= delta
@@ -631,6 +656,8 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 			_bow.tick(delta, target, in_view and (sees or _bow.fires_past_cover()))
 		if _bank != null:
 			_bank.tick(delta, target, _bank_armed and in_view and dist > config.missile_min_range and (sees or _bank.fires_past_cover()))
+		if _stern != null:
+			_stern.tick(delta, target, _stern_armed and in_view and (sees or _stern.fires_past_cover()))
 		if in_view:
 			_try_pulse(dist)
 	_update_lights()
@@ -748,7 +775,8 @@ func cancel_side_beams() -> void:
 	_apply_turn_rate()
 
 
-## A mount's `telegraph_gate` (asked only when that mount is on target and ready). [param part_id]: `gun_port`, `gun_starboard`, `bow` or `dorsal`.
+## A mount's `telegraph_gate` (asked only when that mount is on target and ready). [param part_id]: `gun_port`, `gun_starboard`, `bow`, `dorsal` or
+## `stern`.
 func attack_gate_for(part_id: StringName) -> bool:
 	if _beams.has(part_id) and _beam_committed(_beams[part_id]):
 		return false
