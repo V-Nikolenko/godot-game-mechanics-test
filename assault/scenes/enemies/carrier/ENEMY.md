@@ -308,9 +308,13 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 - `b.carrier().at(x, y)` in code. In Assault a wave spawn is **world-anchored in x** (`world_anchored_x`, the turret-group rule), so `.at(x, y)`
   lands at world x `640 + 2·x` whatever the camera's pan. In a level it is a route spawn of an `AssaultLayout`.
 - **Level 1** (`assault/scenes/levels/edelia/1/level_1_layout.tscn`): one Carrier in Planet Approach's 65.0 s wave on a drawn `WORLD_X_VIEW_Y`
-  route (90 px/s, a 13 s hold, then 130 px/s). Cues on the hold: the port battery, the starboard battery, `bow_cannon`, `pulse_ring`, and one
-  `launch` of 2 drones from each hangar onto its `Drones` launch path. It is gone before the 98.0 s laser columns. Gate
-  `tests/integration/test_level1_patterns.gd`.
+  route (90 px/s, a 13 s hold, then 130 px/s). Cues, in seconds into the hold: port `battery` 0.5, port `launch` 1.5, starboard `side_beam`
+  1.9, starboard `battery` 5.9, starboard `launch` 6.5, port `side_beam` 8.7, `bow_cannon` 9.0, `pulse_ring` 10.5, `missiles` 11.0 (each
+  `launch` is 2 drones onto its `Drones` launch path). It is gone before the 98.0 s laser columns. The beams lie at view y 160, beside the hull:
+  a warning not to climb past it. Their times are clean windows measured against the other ships' routes at all four difficulties (starboard
+  starts 1.84–2.14 or from 8.62, port 2.14–2.44 or from 7.10): **retime a neighbouring wave and `test_level1_patterns.gd` fails**. `missiles` is refused
+  until the player has opened the core, and spares one who has climbed within 450 px of the hull centre. No `stern_gun` cue: the hull hangs
+  nose-down, so its stern points off the top of the view. Gate `tests/integration/test_level1_patterns.gd`.
 
 ## Design checklist (IDEAS §43)
 
@@ -336,7 +340,8 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 | 16 | Better combined with? | Fighters and a Support Ship (`convoy`), a Sniper (`carrier_sniper`), a Support Ship and swarm (`carrier_escort`); it is also the `strike_group` reinforcement. |
 | 17 | Deterministic tests? | Yes: `test_carrier.gd`, `test_carrier_phases.gd`, `test_carrier_side_beam.gd`, `test_carrier_hangars.gd`, `test_route_actions_carrier.gd`, `test_carrier_density.gd`, `test_carrier_ram.gd`, `test_difficulty_heavies.gd`. Nothing was play-tested. |
 
-**Known gaps:** level 1's Carrier cues neither `missiles` nor `stern_gun` yet (Phase 18, later task); before the overload the hull never looks damaged (Phase 19); the exhaust reaches its 24-puff cap partway through a long charge, so the far end of the trail thins out; nobody has seen how the dead stop at the end of a charge looks; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** level 1's beam times were measured with the camera still vertically (its ±380 px follow moves ships spawned at different
+moments relative to each other, so a fast-moving player can still see a beam cut a level ship); before the overload the hull never looks damaged (Phase 19); the exhaust reaches its 24-puff cap partway through a long charge, so the far end of the trail thins out; nobody has seen how the dead stop at the end of a charge looks; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 

@@ -3,7 +3,7 @@
 ## sight lines and to shots of both sides — a drifting wreck hurts what it runs into while a still one is harmless, and
 ## every wreck and debris fragment leaves on its own.
 ##
-## Collision rows (a shot, a sight line, a body touching a wreck) use real physics on the 8× clock (step kept at 1/60
+## Collision rows (a shot, a sight line, a body touching a wreck) use real physics on the 16× clock (step kept at 1/60
 ## game-second, `test_level1_drone_exit.gd`'s `_scale_clock()`), restored in `after_each`. Lifetime and fragment rows
 ## hand-tick `_physics_process(D)` with the node's own tick switched off. Every node is added with
 ## `add_child_autofree`, so the static `Hazards` registry is empty after each test.
@@ -57,7 +57,7 @@ const _RAZOR := "res://assault/scenes/enemies/razor_drone/razor_drone.tscn"
 const _WIDER_HURTBOX := {_RAZOR: 18.0}
 const D := 1.0 / 60.0
 const P := Vector2(640.0, 360.0)
-const _SPEEDUP: int = 8
+const _SPEEDUP: int = 16
 
 var _clock_scaled: bool = false
 var _saved_time_scale: float = 1.0

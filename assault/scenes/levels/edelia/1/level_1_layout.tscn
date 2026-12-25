@@ -5173,7 +5173,7 @@ params = {
 [node name="Cue1" type="Node" parent="PlanetApproach/W20_65_0s/Carrier" unique_id=71348060]
 script = ExtResource("9_uxkvq")
 stop = 0
-offset = 4.7
+offset = 5.9
 action = &"battery"
 params = {
 "side": &"starboard"
@@ -5228,6 +5228,30 @@ params = {
 "route": &"Drones",
 "spacing": 0.5
 }
+
+[node name="Cue6" type="Node" parent="PlanetApproach/W20_65_0s/Carrier"]
+script = ExtResource("9_uxkvq")
+stop = 0
+offset = 1.9
+action = &"side_beam"
+params = {
+"side": &"starboard"
+}
+
+[node name="Cue7" type="Node" parent="PlanetApproach/W20_65_0s/Carrier"]
+script = ExtResource("9_uxkvq")
+stop = 0
+offset = 8.7
+action = &"side_beam"
+params = {
+"side": &"port"
+}
+
+[node name="Cue8" type="Node" parent="PlanetApproach/W20_65_0s/Carrier"]
+script = ExtResource("9_uxkvq")
+stop = 0
+offset = 11.0
+action = &"missiles"
 
 [node name="W21_68_0s" type="Node2D" parent="PlanetApproach" unique_id=25886514]
 script = ExtResource("5_d4aij")

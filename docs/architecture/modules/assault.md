@@ -1011,7 +1011,11 @@ stops, out of the view between them: first stop 1.9-4.1 s after spawn, second 12
 stop at view y 560 / 580 with an `aimed_burst` and fire at y >= 480 while the sniper is away. planet_approach 65.0 s: the carrier holds at view
 (750, 120) for 13 s (hull 176 x 280, bottom edge 260: a player at y 330 clears it by 56.5 px), launches two swarm drones from each hangar
 (`launch` cues at 1.5 s and 6.5 s onto the `Drones` `RouteLaunchPath`, mirrored for the starboard hangar), fires its batteries, bow cannon and pulse
-ring, and has left by about 85 s (before the 98.0 s column set). The 7.5 s and 15.5 s rams are `ram_line_charge_top` (x 640 and x 400, both from the
+ring, and has left by about 85 s (before the 98.0 s column set). **Its beams and missiles (Phase 18 t15):** a starboard `side_beam` at 1.9 s into the
+hold (the starboard `battery` moved 4.7 → 5.9 s to make room), a port one at 8.7 s, both lying at view y 160 beside the hull, and a
+`missiles` cue at 11.0 s that does nothing until the player has opened the core; no `stern_gun` cue (the stern points off the top). No other
+level ship's compiled route meets a lit beam at any difficulty (with the camera's ±100 px horizontal pan; vertical pan is not covered), so
+retiming a neighbouring wave can fail `test_level1_patterns.gd`. The 7.5 s and 15.5 s rams are `ram_line_charge_top` (x 640 and x 400, both from the
 top; the 15.5 s one used to enter from the bottom) with the action's own lead rule. `carrier_hold_top.tres` was lowered to the same hold (y 120).
 Gate `tests/integration/test_level1_patterns.gd`.
 
@@ -1034,7 +1038,8 @@ Instead of a single boss node, the phase is an **`ENEMIES_CLEARED` section**: it
 a 5-ship ally escort arrowhead, then escalates through fighter sweeps, sniper crossfire,
 ram surprises, and two **Heavy Gunship waves** (50.0 s, and a pair at 62.0 s; the heaviest ships of the section) interleaved
 with drone screens. The gunships fly authored routes with their brains suspended and fire only on cues (level 1 cues only
-`battery`, port then starboard; `cannon` and `rear_missiles` exist but no level-1 gunship uses them). Because the section
+`battery`, port then starboard; `cannon` and `rear_missiles` exist but no level-1 gunship uses them). The cues follow the hull's phase, so a
+gunship at 60 % hull fires broadside walls wherever a healthy one fires bursts (`test_level1_patterns.gd`). Because the section
 ends on `ENEMIES_CLEARED` (not a timer), the level will not complete until the enemy container is empty — the director's
 `_wait_enemies_cleared()` polls it before advancing, and lint L8 `clears_in_time` checks that every route copy has left
 by the section's last trigger plus its timeout.

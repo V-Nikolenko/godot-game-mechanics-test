@@ -986,6 +986,10 @@ time (rule 4; the same text for all 826 `.gd` files and the edge cases, by a dif
 `test_carrier_phases.gd` (0.4 s); `Phase.keys()` in `test_carrier.gd` and the Carrier table of `test_difficulty_heavies.gd` extended. GUT `Time` 214.24 → 218.15 s (`scripts/gate-time.sh`, one run each,
 4469 → 4492 tests): under the 219 s line with about 0.9 s left: the next task that adds rows must buy its room first. A row that lowers a Carrier's core to 240 HP in Open Space meets a ram.
 
+**Phase 18 t15 (level 1's Carrier beams and missiles, 2026-12-25).** Four rows in `test_level1_patterns.gd` (≈ 1.7 s: the gunship row flies 4 spawns × 5 player spots, full and damaged, entry in one tick),
+bought first with rule 1: `test_wreck.gd` and `test_hijack_pulse.gd` 8× → 16× (tick-paced: 5.3 → 3.3 s and 3.7 → 2.4 s alone; green on repeat and with twelve busy loops; no row or bound changed). GUT `Time` 218.16 → 215.78 s
+(`scripts/gate-time.sh`, one run each, 4492 → 4496 tests).
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising

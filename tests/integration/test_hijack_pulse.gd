@@ -9,7 +9,7 @@
 ##     Every pooled dart's and rocket's own physics is off. No hand row yields before its last tick (the pool's recycle is deferred, so each
 ##     fires at most 4 darts), except the source-death row, which awaits only after everything it ticks is off. Off the physics step no ray
 ##     is cast: the line of sight counts as clear (the `LaserTenderBrain` precedent).
-##   - REAL PHYSICS on the 8x clock, only for the line of sight, a real bullet's cancel and real blast damage. The Hacker is parked
+##   - REAL PHYSICS on the 16x clock, only for the line of sight, a real bullet's cancel and real blast damage. The Hacker is parked
 ##     (`max_speed` 0.001: `EnemyMover.step` caps every request to it, the nose still turns). Each run ends on its own condition.
 ## Line of sight is the Ph6 rule: only asteroids and wrecks block it, never an enemy body. The rows use a real `wreck_medium.tscn` (deviation
 ## D3: `fixture_wreck.gd` has no body, so a ray can never meet it).
@@ -40,7 +40,7 @@ const TELEGRAPH_TICKS := 54
 ## PULSE at the shipped 1.6 s is 96 ticks.
 const PULSE_TICKS := 96
 
-const _SPEEDUP := 8
+const _SPEEDUP := 16
 var _saved_time_scale: float = 1.0
 var _saved_ticks: int = 60
 var _saved_max_steps: int = 8
@@ -114,7 +114,7 @@ func _restore_clock() -> void:
 	Engine.max_physics_steps_per_frame = _saved_max_steps
 
 
-## Waits [param n] physics ticks (each 1/60 s of game time, on the 8x clock too).
+## Waits [param n] physics ticks (each 1/60 s of game time, on the 16x clock too).
 func _frames(n: int) -> void:
 	await wait_physics_frames(n)
 
@@ -1345,7 +1345,7 @@ func test_no_break_off_until_the_pulse_ends_then_on_the_next_tick(mode: String =
 	assert_eq(control["break_at"], 60, "%s control: from HOLD_ARC it breaks off on its first tick" % mode)
 
 
-# ── 14. Line of sight (real physics, 8x; deviation D3: a real wreck) ─────────────────────────────
+# ── 14. Line of sight (real physics, 16x; deviation D3: a real wreck) ─────────────────────────────
 
 ## Waits physics ticks until [param cond] holds (checked before each), at most [param cap]; whether it held.
 func _wait_until(cond: Callable, cap: int) -> bool:
