@@ -354,7 +354,7 @@ A boss's phases are data, and the driver that walks them applies nothing (IDEAS 
   calls. The Carrier's engines and hangars use it (`Carrier.part_shield()`).
   `shield_of(id)`, `shields()`, `generator()`, `protected_ids()`. A locked part's bubble absorbs nothing (`EnemyShield` reads `is_armored()`). Gate
   `tests/integration/test_shield_sector.gd`.
-- **`BossPhaseDriver.own_phase(id)`** returns a private, writable copy of one phase (the scene's sub-resource is shared by every instance and never written), so a host applies its config **before** `bind()` (null for an unknown id or after `bind()`): the Space Fortress (`shields_exposed_battery_losses`, `critical_core_ratio`), the Dreadnought (`critical_core_ratio`), the Carrier (`underway_count`, `core_exposure_count`) and the Heavy Gunship (`overheat_ratio`, `emergency_ratio`).
+- **`BossPhaseDriver.own_phase(id)`** returns a private, writable copy of one phase (the scene's sub-resource is shared by every instance and never written), so a host applies its config **before** `bind()` (null for an unknown id or after `bind()`): the Space Fortress (`shields_exposed_battery_losses`, `critical_core_ratio`), the Dreadnought (`critical_core_ratio`), the Carrier (`underway_count`, `core_exposure_count`, `overload_ratio`) and the Heavy Gunship (`overheat_ratio`, `emergency_ratio`).
 - **`BossPhaseDriver`** (Node `PhaseDriver`, a host root child): `bind(hull, host_health)` enters phase 0 and listens to the hull's
   `module_destroyed` / `module_damaged` and to `Health.amount_changed` of the host and of every part a HEALTH rule names. `evaluate()` enters
   each **next** phase whose condition holds, in order, one `phase_entered(index, phase_id)` each (one hit satisfying two rules enters both
@@ -367,7 +367,7 @@ A boss's phases are data, and the driver that walks them applies nothing (IDEAS 
 Gated by `tests/unit/test_boss_phase_driver.gd` and the intent gate `tests/integration/test_boss_phase_rules.gd`, which validates every scene
 under `assault/` / `open_space/` holding a `BossPhaseDriver`: the Space Fortress, the Carrier and the Heavy Gunship (one driver each) and the Dreadnought (two). The Carrier's and the Gunship's rungs are also reached by damage in both modes (the `phases` spec of `test_mode_compatibility.gd`, `tests/helpers/mode_specs.gd`).
 
-**A heavy can use it too (Phase 18).** The Heavy Gunship is no boss: its three HULL-health rungs sit on the driver so that one ladder serves Open Space, Assault and a route (where its brain, suspended, cannot read the bar). Its brain calls `evaluate()` on its tick as well, for a health write that emits nothing.
+**A heavy can use it too (Phase 18).** The Heavy Gunship is no boss: its three rungs (`controlled`, then two on hull health) sit on the driver so that one ladder serves Open Space, Assault and a route (where its brain, suspended, cannot read the bar). Its brain calls `evaluate()` on its tick as well, for a health write that emits nothing.
 
 **A boss may run several tracks (Phase 12).** When the destruction order is free one ordered ladder cannot express it, so a host carries **two or more ordinary `BossPhaseDriver` nodes** (no driver change): the Dreadnought's `PhaseDriver` (`hunting` → `critical`) and `EngineDriver` (`twin_engines` → `listing` → `crippled`). The host connects each `phase_entered` with its track bound and forwards `(track, phase_id)` to its brain; `test_boss_phase_rules.gd` sweeps every driver in a scene and `BossReinforcements` binds exactly one (the hull track). `ReinforcementBay.Trigger.ON_OWN_DESTROYED` (see *Boss reinforcements*) and the **per-part mount gate** are the other Phase 12 additions to the shared boss machinery, both opt-in (every earlier boss is bit-identical): after `ModularHull.build_mounts()` the host rebinds `mount.telegraph_gate = brain.attack_gate_for.bind(part_id)` on each WEAPON part's mounts, so the gate knows which part asks and a side counts once. New mount variants `MISSILE_FAN` (9, `RocketBatteryMount.fan_count` / `fan_spread_deg`) and `TORPEDO_TUBE` (10, `TorpedoTubeMount`, an `EnemyOrdnance` energy torpedo) are in [assault.md](assault.md); `HazardField.damage_exempt_group` / `Hazards.pulse_damage(..., exempt_group)` let a hazard burn everything but its owner set (the Dreadnought's `EngineWake`, `assault/scenes/hazards/engine_wake/`).
 
@@ -693,8 +693,8 @@ Ship have no host light (glow / never attacks / projector and tether). A new ene
 | OFF | invisible | destroyed, unpowered or harmless |
 
 A hull is never tinted by state. A feint may only ever show CHARGING. A route dash (`RouteDash`) is COMMIT from its lock: a Ram for
-the whole charge, a Swarm or Razor Drone for 0.15 s and then ARMED; the Ram brain turns white when its wind-up aim freezes, and a
-Swarm lunge starts white (0.12 s). A beam's own drawn line is its lock cue (its light stays yellow); the Fighter, Gatling and
+the whole charge, a Swarm or Razor Drone for 0.15 s and then ARMED; the Ram brain turns white when its wind-up aim freezes, the
+Carrier's final ram is white from that freeze to the end of the charge, and a Swarm lunge starts white (0.12 s). A beam's own drawn line is its lock cue (its light stays yellow); the Fighter, Gatling and
 Missile Corvette re-aim or fan while firing, so they go yellow → red and never white; baked cyan pixels on a sprite are cockpit
 glass (a shield is always a ring, arc or bubble).
 

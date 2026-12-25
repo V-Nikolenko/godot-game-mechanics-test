@@ -853,7 +853,7 @@ In Assault levels every non-boss ship flies a drawn route with its brain suspend
 | Hacker Frigate | `hijack_pulse` |
 | Support Ship | `ward`, `unward` |
 | Twin-Laser Drone / Laser Tender | `beam_on`, `beam_off` / `launch_pair` |
-| Carrier | `launch`, `battery`, `bow_cannon`, `pulse_ring`, `side_beam` |
+| Carrier | `launch`, `battery`, `bow_cannon`, `pulse_ring`, `side_beam`, `missiles`, `stern_gun` (the last two are refused until the core is open) |
 
 Generic to all: `face_player`, `light`, `wait`. Default routes: `assault/layout/templates/`. Bosses and structures keep their own Assault logic (`LayoutMotion.OWN`).
 
