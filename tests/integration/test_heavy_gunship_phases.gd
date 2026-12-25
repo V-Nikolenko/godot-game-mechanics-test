@@ -425,3 +425,18 @@ func test_on_a_route_each_rung_changes_two_aspects_and_the_vents_never_open() ->
 		follower._physics_process(ROUTE_DT)
 		assert_eq(_vents_open(g), [false, false])
 	assert_eq([_brain(g).emergency_boosts, _brain(g).vents_opened], [0, 0], "no boost and no VENT: the phase never flies the ship")
+
+
+# ── Wreck sparks (§4.12) ─────────────────────────────────────────────────────────────────────────
+
+func test_a_wrecked_gun_sparks_and_an_intact_gun_or_wrecked_vent_does_not(mode: String = use_parameters(MODES)) -> void:
+	var g := _spawn(_world(mode))
+	var hull := g.modular_hull()
+	for id in [&"battery_port", &"battery_starboard", &"cannon", &"missiles"]:
+		var sparks := hull.module(id).get_node("WreckSparks") as WreckSparks
+		assert_false(sparks.is_running(), "%s intact" % id)
+	hull.module(&"battery_port").destroy()
+	hull.module(&"vent_port").destroy()  # the gunship has no engine part; a vent is its non-weapon one
+	assert_true((hull.module(&"battery_port").get_node("WreckSparks") as WreckSparks).is_running(), "the wrecked battery")
+	assert_false((hull.module(&"cannon").get_node("WreckSparks") as WreckSparks).is_running(), "an intact gun")
+	assert_null(hull.module(&"vent_port").get_node_or_null("WreckSparks"), "a vent never sparks")

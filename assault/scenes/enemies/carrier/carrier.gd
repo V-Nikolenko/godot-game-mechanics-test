@@ -105,6 +105,7 @@ func _ready() -> void:
 	_part_shield = ShieldSector.new(null, _shielded_parts(), _shield_params(), true)
 	_build_hangars()
 	_bind_ladder()
+	WreckSparks.attach(_hull.modules())
 
 
 ## `BaseEnemy`'s tick, then the Assault free-below check (here, so an EMP window cannot skip it).

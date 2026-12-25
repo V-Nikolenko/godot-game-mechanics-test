@@ -73,6 +73,7 @@ func _ready() -> void:
 	_setup_cannon_shield()
 	_gunship_brain.bind_mounts(_hull, armed_mount)
 	_bind_ladder()
+	WreckSparks.attach(_hull.modules())
 
 
 ## Gives each battery's wall slot a generator of its own before the mounts are built.

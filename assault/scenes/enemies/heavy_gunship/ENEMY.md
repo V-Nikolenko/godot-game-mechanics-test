@@ -179,6 +179,7 @@ Every part texture is exactly its hurtbox's size and its outer side is the expos
 | A vent's `Light` | orange while it is open (VENT) |
 | `HeatOverlay` / `CriticalOverlay` | the hull at or below 60 % / 30 % (`heat_overlay.png`, `critical_overlay.png`, 112 × 144) |
 | A wreck's `Light` | off for good |
+| A wrecked gun part (batteries, cannon, pod) | `WreckSparks`: short orange-white bursts every 0.6–1.4 s; vents never spark |
 | Cannon shield | cyan arc (the shield's own drawing) |
 
 ## On an Assault route (Phase 15 t15)
@@ -238,7 +239,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 10 | Does killing it change the encounter? | Per part: a destroyed battery, cannon or pod is silent for good and the ship turns its other side round (`test_heavy_gunship.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space and the player's position only; the hub patrol idles on `AnchorIdle` (`test_heavy_gunship.gd`, `test_mode_compatibility.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | The brain keeps its arc above the player inside the corridor (`assault_arc_half_deg` 70); on a route the `battery`, `cannon` and `rear_missiles` cues fire the same mounts (`test_route_actions_heavy.gd`). |
-| 13 | Does its sprite communicate its state? | Yes: wreck textures, dark part lights, orange open vents (`test_ph10_sprites.gd`), and a heat glow then cracks on the hull at 60 % and 30 % (`test_heavy_gunship_phases.gd`). |
+| 13 | Does its sprite communicate its state? | Yes: wreck textures, sparking gun wrecks (`test_wreck_sparks.gd`), dark part lights, orange open vents (`test_ph10_sprites.gd`), and a heat glow then cracks on the hull at 60 % and 30 % (`test_heavy_gunship_phases.gd`). |
 | 14 | Armour, shields, weak points? | No armour; a 700 HP hull, six parts on its edges, two vents that double a hit while open, and a 60-point frontal shield on the cannon (`shield_capacity`, `shield_arc_deg` 120). |
 | 15 | Works alone? | Yes: hull phases, vents and parts need no ally. |
 | 16 | Better combined with? | The Missile Corvette and Fighters (`heavy_patrol`) or a swarm (`gunship_swarm`) in `open_space/systems/encounters/encounter_catalog.gd`. |

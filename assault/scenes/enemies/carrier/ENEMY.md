@@ -38,6 +38,9 @@ centre (pinned by `test_carrier.gd`). No two part hurtboxes overlap.
 | `HangarPort` / `HangarStarboard` | `hangar_port` / `hangar_starboard` | HANGAR | 220 | (±60, −56), 64 × 56 | locked: hittable only while its doors are open (t8, below) |
 | `Core` | `core` | CORE | 600 | (0, 0), 56 × 56 | locked until exposure |
 
+**Wreck sparks.** A destroyed gun part throws short orange-white bursts (`WreckSparks`) for as long as the hull lives; engines and hangars do not
+(`test_carrier_phases.gd`, `test_wreck_sparks.gd`).
+
 **The armoured hull.** `deflects_hit()` and `is_armored()` always answer true, so every player projectile crossing the hull overlaps it without
 being consumed and reaches whichever part it meets. `_on_received_damage` refuses every hit (white flash, `armor_deflected(damage)`), so bullets,
 rockets, the beam, the nova and a level laser never lower the hull bar. `homing_point(from)` is the nearest live *vulnerable* part's centre, else
@@ -262,7 +265,7 @@ bank has no action and never fires). Actions:
 | 10 | Does killing it change the encounter? | Per part: a dead battery leaves its side safe and makes the hangar beside it launch once, a dead hangar never launches, a dead engine slows and lists it; the core is the kill and takes every live drone with it (`test_carrier.gd`, `test_carrier_hangars.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 20 on `AnchorIdle` (`test_carrier.gd`, `test_mode_compatibility.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain crosses the corridor; on a route the `launch`, `battery`, `bow_cannon` and `pulse_ring` cues drive the same parts (`test_route_actions_carrier.gd`). |
-| 13 | Does its sprite communicate its state? | Yes for parts: three hangar door states, three core plating states, engine plumes that go out, wrecks (`test_ph10_sprites.gd`), and cyan bubbles on engines and hangars that vanish when it gets underway (`test_carrier_phases.gd`). The bare hull never looks damaged. |
+| 13 | Does its sprite communicate its state? | Yes for parts: three hangar door states, three core plating states, engine plumes that go out, wrecks (`test_ph10_sprites.gd`), sparking gun wrecks (`test_wreck_sparks.gd`), and cyan bubbles on engines and hangars that vanish when it gets underway (`test_carrier_phases.gd`). The bare hull never looks damaged. |
 | 14 | Armour, shields, weak points? | An armoured hull refuses all damage; engines and hangars carry a `shield_capacity` 90 bubble until two outer parts are lost; the hangars are hittable only while open; the core is locked until `core_exposure_count` 3 outer parts are wrecks. |
 | 15 | Works alone? | Yes: its own guns, ring and hangars need no ally. |
 | 16 | Better combined with? | Fighters and a Support Ship (`convoy`), a Sniper (`carrier_sniper`), a Support Ship and swarm (`carrier_escort`); it is also the `strike_group` reinforcement. |

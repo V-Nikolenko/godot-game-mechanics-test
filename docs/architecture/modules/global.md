@@ -51,7 +51,8 @@ global/
 │   ├── thruster_effect.gd         # ThrusterEffect — engine flame
 │   ├── rocket_trail.gd            # RocketTrail — missile trail (set_colors() / birth_color())
 │   ├── seeking_ordnance.gd        # SeekingOrdnance (RefCounted) — the retarget contract's group + eligible(); ENEMY_GROUP for enemy seekers (Phase 9)
-│   └── low_health_smoke.gd        # LowHealthSmoke — smoke below an HP threshold
+│   ├── low_health_smoke.gd        # LowHealthSmoke — smoke below an HP threshold
+│   └── wreck_sparks.gd            # WreckSparks — bursts from a wrecked weapon part
 ├── enemy_ai/                  # mode-neutral enemy AI stack (enemy rework phase 1, squads/idle phase 2)
 │   ├── enemy_brain.gd         # EnemyBrain (Node) — decides: tick(delta), on_suspended(), on_emp_started(), seeded rng
 │   ├── enemy_mover.gd         # EnemyMover (Node) — the single writer of an AI enemy's velocity/rotation
@@ -1176,14 +1177,15 @@ func remove(player: Node) -> void:
     player.set("damage_multiplier", player.get("damage_multiplier") - 0.2)
 ```
 
-### Effects — `hit_effect.gd`, `explosion_effect.gd`, `thruster_effect.gd`, `low_health_smoke.gd`, `rocket_trail.gd`
+### Effects — `hit_effect.gd`, `explosion_effect.gd`, `thruster_effect.gd`, `low_health_smoke.gd`, `rocket_trail.gd`, `wreck_sparks.gd`
 
-All are `Node2D` wrappers around `CPUParticles2D`. Set their `@export`s *before* `add_child()` so `_ready()` reads them.
+All are `Node2D` wrappers around `CPUParticles2D` (`WreckSparks` extends it). Set their `@export`s *before* `add_child()` so `_ready()` reads them.
 
 - **`HitEffect`** — one-shot burst on damage. Call `burst()` from the hit handler. Exports include `amount: int = 10`, `lifetime: float = 0.25`, `color`, velocity/scale ranges.
 - **`ExplosionEffect`** — bigger one-shot burst on death; call `explode()` just before `queue_free()`. Resolves its **actor** by walking up from its own parent to the nearest `Node2D` ancestor — so it may sit under a non-`Node2D` behaviour node (`DamageReaction`) without losing its position — and spawns particles at that actor's world position, into that actor's parent by default. `explode(at, container)`: `at` (optional `Vector2`) overrides *where* the blast lands, for entities whose death is a chain of blasts across a large hull rather than one central burst (`BossDeathSequence`); `container` (optional `Node`) overrides *what it lands in*, for an actor whose default parent is not a safe home (an `EnemyModule` part, whose particles would otherwise die with the hull or inherit its spin). Both default to the historic behaviour when omitted. A `container` that is null, freed, or outside the tree falls back to the actor's parent. If no `Node2D` ancestor exists at all, it `push_warning()`s and does nothing, rather than failing silently. `always_process: bool = false` lets the player death burst render while paused.
 - **`ThrusterEffect`** — continuous engine flame. Call `set_state(state)` each physics frame with `State.{IDLE,THRUST,BOOST,POWER,BOOST_PANEL}`; transitions are instant and de-duplicated.
 - **`LowHealthSmoke`** — call `setup(health)` after `add_child()`; it connects `health.amount_changed` and emits smoke automatically when HP ≤ `threshold` (default `0.3`) and `current > 0`. `deactivate()` stops it.
+- **`WreckSparks`** — a wrecked weapon part's bursts (6 particles every 0.6–1.4 s), configured in code, off by default, `start()` / `stop()` / `is_running()`. `WreckSparks.attach(parts)` adds one under each WEAPON part and starts it on `destroyed` (the Carrier and the Heavy Gunship only). Own generator and `use_fixed_seed`, so its bursts draw nothing from the global random stream.
 - **`RocketTrail`** — continuous world-space trail; add under a rocket scene. `offset_behind: float = 8.0` places it behind the nose.
   `set_colors(birth, death)` recolours its ramp at any time (a hijacked homing rocket turns it amber); `birth_color()` reads the live ramp.
 

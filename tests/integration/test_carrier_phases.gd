@@ -490,3 +490,17 @@ func test_a_core_opened_inside_an_emp_window_panics_after_it() -> void:
 		_tick(c)
 	assert_eq(_brain(c).phase, Phase.PANIC, "PANIC once it is over")
 	assert_eq(opened, [&"hangar_port"], "and the live hangar deploys once")
+
+
+# ── Wreck sparks (§4.12) ─────────────────────────────────────────────────────────────────────────
+
+func test_a_wrecked_gun_sparks_and_an_intact_gun_or_wrecked_engine_does_not(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var c := _spawn(h, Vector2(560.0, 200.0) if h.is_assault else Vector2(0.0, -560.0))
+	var hull := c.modular_hull()
+	assert_false((hull.module(&"gun_port").get_node("WreckSparks") as WreckSparks).is_running(), "intact")
+	hull.module(&"gun_port").destroy()
+	hull.module(&"engine_port").destroy()
+	assert_true((hull.module(&"gun_port").get_node("WreckSparks") as WreckSparks).is_running(), "the wrecked gun")
+	assert_false((hull.module(&"gun_starboard").get_node("WreckSparks") as WreckSparks).is_running(), "the intact gun")
+	assert_null(hull.module(&"engine_port").get_node_or_null("WreckSparks"), "an engine never sparks")
