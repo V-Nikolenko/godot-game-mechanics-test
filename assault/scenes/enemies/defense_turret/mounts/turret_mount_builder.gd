@@ -3,7 +3,8 @@
 ## exactly as a turret does.
 ##
 ## `build()` instantiates the slot's variant scene (or [param variant_override] when >= 0), copies the slot's `rest_bearing_deg` (or
-## [param bearing_override] when not NAN), a non-negative `turn_rate_override` and `traverse_deg_override`, hands the mount [param rng] and
+## [param bearing_override] when not NAN), a non-negative `turn_rate_override` and `traverse_deg_override`, hands the mount the slot's own
+## `rng` when it has one, else [param rng], and
 ## [param telegraph_gate], adds it under the slot, builds each `pool_specs()` pool as a **root child of [param host]** named
 ## `"<spec name>_<index>"` (so rounds land in the host's container and the names are unique over one running index) and calls `setup()`.
 ## The host's difficulty (`EnemyDifficulty.host_level()`) tunes a gun mount's `DIFFICULTY_LEVERS` in between (Phase 16 t7).
@@ -26,7 +27,7 @@ static func build(host: Node2D, slot: TurretMountSlot, index: int, rng: RandomNu
 	if slot.traverse_deg_override >= 0.0:
 		mount.traverse_deg = slot.traverse_deg_override
 	mount.pool_period_factor = slot.pool_period_factor
-	mount.rng = rng
+	mount.rng = slot.rng if slot.rng != null else rng
 	mount.telegraph_gate = telegraph_gate
 	slot.add_child(mount)
 	# The host's difficulty (Phase 16 t7), before `pool_specs()` sizes the pools and before any host writes its own config value onto

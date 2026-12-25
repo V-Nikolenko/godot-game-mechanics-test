@@ -41,7 +41,7 @@ frozen, red live, orange venting or critical, cyan shielding).
 | `twin_laser_drone` Twin-Laser Drones | Which end of the beam can you reach? | 22–36 · 22 × 22 each | line forms 260 from you | mirrored pair, slide to their slots, advance together | 0.8 s warning line, lenses yellow | lenses | hub `twin_pair`; L1; launched by Laser Tender |
 | `hacker_frigate` Hacker Frigate | Can you stop it from turning your weapons against you? | 80–120 · 36 × 90 | 720 (520) | lopsided arc that slides out of your nose | dish unfolds, yellow 0.9 s (any hit cancels) | dish | hub `hacker`; L1 |
 | `hacker_disruptor` Hacker Disruptor | Can you interrupt it before your abilities lock? | 80–120 · 36 × 90 | 720 (520) | as the Hacker Frigate | as the Hacker; a finished pulse also locks abilities | dish (fin marks the variant) | built, placed nowhere |
-| `heavy_gunship` Heavy Gunship | Which side do you strip first? | 112–160 · 112 × 144 | 560 (420) | slow side-on arcs, reversals, one break-away boost | hull and part lights yellow | part wrecks, orange open vents, heat glow then hull cracks | hub `heavy_gunship`; enc. heavy_patrol, gunship_swarm; L1 |
+| `heavy_gunship` Heavy Gunship | Which side do you strip first? | 112–160 · 112 × 144 | 560 (420) | slow side-on arcs, reversals, one break-away boost | hull and part lights yellow; broadside walls once overheated | part wrecks, orange open vents, heat glow then hull cracks | hub `heavy_gunship`; enc. heavy_patrol, gunship_swarm; L1 |
 | `carrier` Carrier | Which part do you take apart first? | 192–320 · 185 × 288 | 600–950 | slow gun platform, faster once two parts are lost, that lists; crosses in Assault | yellow light, ring telegraph, hangar doors 0.8 s | cyan bubbles, doors, core plating, plumes, wrecks | hub `carrier`; enc. convoy, carrier_sniper, carrier_escort, strike_group reinforcement; L1 |
 | `space_fortress` Space Fortress | Which sector do you open? | 320–512 · 360 × 357 | holds a 600 zone; batteries reach 400–900 | turns its stronger sector to you; spins when critical | beam and ring warning lines, tube glow, hangar doors (some batteries show none) | wrecks, doors, shutters, cracks, orange core | hub `space_fortress`; L1 boss |
 | `dreadnought` Dreadnought | What do you dismantle while it hunts you? | 320–480 · 208 × 448 | 700 circle, one broadside abeam | long hunting arcs, lists, rams when critical | torpedo lamp, rack glow, ram lane (broadsides show none) | wreck stumps, smoke, strobe, cracks | hub `dreadnought`; in no level |
@@ -330,7 +330,7 @@ b.razor_drone().at( 160, -420).delay(0.35)
 **Builder:** `b.heavy_gunship()` (const `WaveBuilder.HEAVY_GUNSHIP`)  
 **Scene:** `heavy_gunship/heavy_gunship.tscn` — see [`ENEMY.md`](../assault/scenes/enemies/heavy_gunship/ENEMY.md)  
 **Movement:** Brain-driven (`HeavyGunshipBrain` + `EnemyMover`). It has no route in Open Space. On an Assault route a `RouteFollower` suspends the brain (the hull rides the route and fires nothing without a cue); its batteries, cannon and rear pod fire only on `battery` / `cannon` / `rear_missiles` cues (Phase 15 t15).  
-**Shoots:** Yes — a burst battery on each flank (Pulse rounds, 160° arcs), a nose heavy cannon (Heavy Shells, 70° arc) and a rear missile pod (open only briefly after an EMERGENCY boost, at a player 80° or more off the nose).  
+**Shoots:** Yes — a burst battery on each flank (Pulse rounds, 160° arcs; from 60 % hull a broadside wall of five rounds instead), a nose heavy cannon (Heavy Shells, 70° arc) and a rear missile pod (open only briefly after an EMERGENCY boost, at a player 80° or more off the nose).  
 **HP:** 700 hull (the phase bar) + six parts: two batteries 160, cannon 200, missiles 140, two indestructible vents  
 **Score:** 300
 
@@ -338,8 +338,9 @@ b.razor_drone().at( 160, -420).delay(0.35)
 reversing every 5–8 s; when that battery dies it swings the other side round, with no battery left it points the cannon at you. A player inside
 260 px gets one BREAK_AWAY boost (360 px/s, 0.7 s; rearm 3 s). It never parks at the top of the screen and never leaves because it is hurt.
 
-**Phases:** at or below 60 % hull it overheats (bursts build heat, the fourth opens the vents; a heat glow on the hull), at or below 30 % it
-runs (a boost every 5 s, rear missiles; cracks on the hull). The overlays show on a route too.
+**Phases:** at or below 60 % hull it overheats (each battery fires a wall of five rounds 28 px apart instead of its burst; bursts build heat,
+the fourth opens the vents; a heat glow on the hull), at or below 30 % it runs (two walls a burst, a boost every 5 s, rear missiles; cracks on
+the hull). The walls and the overlays happen on a route too; a `battery` cue fires whichever is armed when it starts.
 
 **Assault:** inside the corridor, its arc held within ±70° of straight above the player; an `EngagementBudget` of 9.0 s, then a curved DISENGAGE
 exit (300 px/s) measured by `tests/helpers/ph10_exit_keys.gd`. A telegraph that would outlive the budget is refused, and it never opens fire from

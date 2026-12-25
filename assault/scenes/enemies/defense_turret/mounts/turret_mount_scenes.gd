@@ -14,6 +14,7 @@ const SPREAD_CANNON: PackedScene = preload("res://assault/scenes/enemies/defense
 const RAPID_PULSE: PackedScene = preload("res://assault/scenes/enemies/defense_turret/mounts/rapid_pulse_mount.tscn")
 const MISSILE_FAN: PackedScene = preload("res://assault/scenes/enemies/defense_turret/mounts/missile_fan_mount.tscn")
 const TORPEDO_TUBE: PackedScene = preload("res://assault/scenes/enemies/defense_turret/mounts/torpedo_tube_mount.tscn")
+const BROADSIDE_WALL: PackedScene = preload("res://assault/scenes/enemies/defense_turret/mounts/broadside_wall_mount.tscn")
 
 
 ## The mount scene for [param variant], or null with no error while that variant is not built yet (every variant is built as of Phase 10 t3),
@@ -42,6 +43,8 @@ static func scene_for(variant: int) -> PackedScene:
 			return MISSILE_FAN
 		TurretMount.Variant.TORPEDO_TUBE:
 			return TORPEDO_TUBE
+		TurretMount.Variant.BROADSIDE_WALL:
+			return BROADSIDE_WALL
 	return null
 
 

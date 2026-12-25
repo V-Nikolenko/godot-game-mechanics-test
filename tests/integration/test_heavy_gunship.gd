@@ -53,6 +53,11 @@ const MOUNTS := {
 	&"cannon": [TurretMount.Variant.HEAVY_CANNON, 70.0, 90.0],
 	&"missiles": [TurretMount.Variant.ROCKET_BATTERY, 360.0, 270.0],
 }
+## The second mount of each battery (Phase 18 t13: the broadside wall), same shape as `MOUNTS`.
+const WALL_MOUNTS := {
+	&"battery_port": [TurretMount.Variant.BROADSIDE_WALL, 160.0, 0.0],
+	&"battery_starboard": [TurretMount.Variant.BROADSIDE_WALL, 160.0, 180.0],
+}
 const _SPEEDUP := 16  # rule 1: the two real-physics rows wait a count of physics frames, never seconds (tests/README.md -> Gate time)
 const _FROZEN_TIME_SCALE := 1e-6  # `_fresh_idle_delta()`: the clock while a hand-ticked boost row runs
 
@@ -228,7 +233,7 @@ func _mount_variant(mount: TurretMount) -> int:
 
 # ── Structure ────────────────────────────────────────────────────────────────────────────────────
 
-func test_the_hull_is_six_parts_four_mounts_and_a_700_hp_phase_bar(mode: String = use_parameters(MODES)) -> void:
+func test_the_hull_is_six_parts_six_mounts_and_a_700_hp_phase_bar(mode: String = use_parameters(MODES)) -> void:
 	var h = _world(mode)
 	var g := _spawn(h, Vector2(640.0, 200.0))
 	var parts := g.modular_hull().modules()
@@ -246,14 +251,17 @@ func test_the_hull_is_six_parts_four_mounts_and_a_700_hp_phase_bar(mode: String 
 	for id in MOUNTS:
 		var mounts := g.modular_hull().mounts_of(id)
 		total += mounts.size()
-		assert_eq(mounts.size(), 1, "%s: one mount on %s" % [mode, id])
-		if mounts.size() == 1:
-			var spec: Array = MOUNTS[id]
-			assert_eq(_mount_variant(mounts[0]), spec[0], "%s: %s variant" % [mode, id])
-			assert_eq(mounts[0].traverse_deg, spec[1], "%s: %s traverse" % [mode, id])
-			assert_eq(mounts[0].rest_bearing_deg, spec[2], "%s: %s rest bearing" % [mode, id])
-			assert_eq(mounts[0].owner_group(), g.owner_group(), "%s: %s exempts its own hull" % [mode, id])
-	assert_eq(total, 4, "%s: four mounts" % mode)
+		var specs: Array = [MOUNTS[id]]
+		if WALL_MOUNTS.has(id):
+			specs.append(WALL_MOUNTS[id])
+		assert_eq(mounts.size(), specs.size(), "%s: %d mounts on %s" % [mode, specs.size(), id])
+		for i in mini(mounts.size(), specs.size()):
+			var spec: Array = specs[i]
+			assert_eq(_mount_variant(mounts[i]), spec[0], "%s: %s variant %d" % [mode, id, i])
+			assert_eq(mounts[i].traverse_deg, spec[1], "%s: %s traverse %d" % [mode, id, i])
+			assert_eq(mounts[i].rest_bearing_deg, spec[2], "%s: %s rest bearing %d" % [mode, id, i])
+			assert_eq(mounts[i].owner_group(), g.owner_group(), "%s: %s exempts its own hull" % [mode, id])
+	assert_eq(total, 6, "%s: six mounts" % mode)
 	assert_eq(g.health.max_health, 700, "%s: the hull's phase bar" % mode)
 	assert_eq(g.health.current_health, 700)
 	assert_eq(g.contact_hit_box.damage, 30, "%s: contact damage" % mode)
@@ -939,8 +947,10 @@ func test_the_port_battery_fires_at_a_player_off_its_beam_and_the_rear_missiles_
 	h.player.global_position = Vector2(SHIPPED.preferred_range, 0.0)
 	var counts := {}
 	for part in g.modular_hull().modules():
+		var n: Array[int] = [0]
+		counts[part.module_id] = n
 		for mount in part.mounts():
-			counts[part.module_id] = _count(mount.round_fired)
+			mount.round_fired.connect(func(_p: Node2D) -> void: n[0] += 1)
 	var first_port := -1.0
 	for i in int(20.0 / DT):
 		_tick(g)
@@ -1150,15 +1160,25 @@ func _is_gun(id: StringName) -> bool:
 
 
 ## [phase, hull_phase, heat, vent_port open, vent_starboard open, max_speed, hull light, 6 part lights (tree order), 4 mount phases (tree order)].
+## One phase per weapon part: its telegraphing mount, else its firing one, else the armed one (`_shown_mount()`).
 func _snapshot(g: HeavyGunship, brain: HeavyGunshipBrain, mover: EnemyMover) -> Array:
 	var row: Array = [brain.phase, brain.hull_phase, brain.heat, _part(g, &"vent_port").is_vulnerable(),
 			_part(g, &"vent_starboard").is_vulnerable(), mover.max_speed, _light(g)]
 	for part in g.modular_hull().modules():
 		row.append((part.get_node("Light") as StateLight).get_state())
 	for part in g.modular_hull().modules():
-		for mount in part.mounts():
+		var mount := _shown_mount(g, part)
+		if mount != null:
 			row.append(mount.phase())
 	return row
+
+
+func _shown_mount(g: HeavyGunship, part: EnemyModule) -> TurretMount:
+	for want: int in [TurretMount.Phase.TELEGRAPH, TurretMount.Phase.FIRE]:
+		for mount in part.mounts():
+			if mount.phase() == want:
+				return mount
+	return g.armed_mount(part)
 
 
 ## The heat run (rows 1-5, memo per mode). The hull held at `_held_at()` with rotation 0, the player still at hull-local bearing 67.5 degrees

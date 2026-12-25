@@ -32,9 +32,10 @@
 ## other side, and the mover's `max_turn_rate` swings the nose the shorter way (module death changes movement). No live battery: the nose (the
 ## cannon) to the player; nothing but the missiles: the nose away.
 ##
-## WEAPONS. The four mounts are built by `ModularHull.build_mounts()` (the root's `_ready()`) and handed over in `bind_mounts()`. Every gun mount is
+## WEAPONS. The six mounts are built by `ModularHull.build_mounts()` (the root's `_ready()`) and handed over in `bind_mounts()`. Every gun mount is
 ## ticked with `can_fire = can_see_player() or fires_past_cover()` (line of sight only on the physics step, the turret rule), in VENT only while it
-## is already in FIRE. The rear Missiles mount gets `can_fire` only inside its EMERGENCY window (`_missiles_open()`) and has its own telegraph gate
+## is already in FIRE. A battery has two, the aimed burst and the broadside wall: the one the band has not armed (the root's `armed_mount()`,
+## Phase 18 t13) follows the VENT rule too, so a burst already firing at the switch finishes and none starts. Both count heat. The rear Missiles mount gets `can_fire` only inside its EMERGENCY window (`_missiles_open()`) and has its own telegraph gate
 ## (`missile_gate_open()`), so a salvo never outlasts the window. A destroyed part's mounts are UNPOWERED (t3) and never fire again.
 ##
 ## ASSAULT. `EngagementBudget` (`engage_seconds`). The attack gate (`attack_gate_open()`, every gun mount's `telegraph_gate`) refuses a telegraph
@@ -154,6 +155,8 @@ var _driver: BossPhaseDriver
 ## `[EnemyModule, StateLight or null, Array[TurretMount]]` per part, in tree order (`bind_mounts()`).
 var _parts: Array = []
 var _missile_mounts: Array[TurretMount] = []
+## `(part: EnemyModule) -> TurretMount`: the part's mount the hull's band fires (the root's `armed_mount()`).
+var _armed_mount: Callable = Callable()
 var _shield: EnemyShield
 
 
@@ -165,9 +168,10 @@ func _ready() -> void:
 
 
 ## Hands the brain its parts (called by the root once `build_mounts()` has run): caches each part's light and mounts, hears every gun mount's burst
-## end (heat), gives the Missiles mount its own gate and finds the cannon's shield.
-func bind_mounts(hull: ModularHull) -> void:
+## end (heat), gives the Missiles mount its own gate and finds the cannon's shield. [param armed] answers which mount of a part the band fires.
+func bind_mounts(hull: ModularHull, armed: Callable) -> void:
 	_hull = hull
+	_armed_mount = armed
 	_parts.clear()
 	for part in hull.modules():
 		_parts.append([part, part.get_node_or_null(^"Light") as StateLight, part.mounts()])
@@ -292,11 +296,11 @@ func _range_for(emergency: bool, assault: bool) -> float:
 	return config.assault_preferred_range if assault else config.preferred_range
 
 
-## The longest a started gun burst runs (s): `charge_seconds + (burst_count - 1) * burst_gap` over the live battery and cannon mounts (read
-## duck-typed from the mounts). 1.05 s at full strength (the heavy cannon). The attack gate asks for it; the budget defers to it.
+## The longest a started gun burst runs (s): `charge_seconds + (burst_count - 1) * burst_gap` over the armed mounts of the live batteries and
+## cannon (read duck-typed from the mounts). 1.05 s at full strength (the heavy cannon). The attack gate asks for it; the budget defers to it.
 func attack_window() -> float:
 	var longest := 0.0
-	for mount in _gun_mounts(true):
+	for mount in _armed_gun_mounts():
 		if "charge_seconds" in mount and "burst_count" in mount and "burst_gap" in mount:
 			var w: float = float(mount.get("charge_seconds")) + float(int(mount.get("burst_count")) - 1) * float(mount.get("burst_gap"))
 			longest = maxf(longest, w)
@@ -371,6 +375,21 @@ func _gun_mounts(live_only: bool) -> Array[TurretMount]:
 		if part == null or (live_only and part.is_destroyed()):
 			continue
 		out.append_array(part.mounts())
+	return out
+
+
+## The mount of each live gun part the band fires.
+func _armed_gun_mounts() -> Array[TurretMount]:
+	var out: Array[TurretMount] = []
+	if _hull == null:
+		return out
+	for id in GUN_PARTS:
+		var part := _hull.module(id)
+		if part == null or part.is_destroyed():
+			continue
+		var mount := _armed_mount.call(part) as TurretMount
+		if mount != null:
+			out.append(mount)
 	return out
 
 
@@ -660,9 +679,10 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 	var tree := get_tree()
 	var in_view := not EnemyWorld.has_view_rect(tree) or EnemyWorld.view_rect(tree).has_point(actor.global_position)
 	var venting := phase == Phase.VENT
+	var armed := _armed_gun_mounts()
 	for mount in _gun_mounts(false):
 		var can_fire := in_view and (sees or mount.fires_past_cover())
-		if venting:
+		if venting or not armed.has(mount):
 			# A burst already firing finishes (a mount stops one the moment `can_fire` drops); none starts and a charge is cancelled.
 			can_fire = can_fire and mount.phase() == TurretMount.Phase.FIRE
 		mount.tick(delta, target, can_fire)

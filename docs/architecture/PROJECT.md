@@ -210,7 +210,8 @@ Detail and APIs: [global.md](modules/global.md).
   overlaps part and hull in the same physics step and both take it; a part buried inside the outline could never be hit
   ([ENEMY.md](../../assault/scenes/enemies/heavy_gunship/ENEMY.md), gate `test_heavy_gunship.gd`). Its root `Health` is a one-way
   phase bar (t5: CONTROLLED / OVERHEAT / EMERGENCY; since Phase 18 a `PhaseDriver` ladder `controlled` / `overheat` ≤ 60 % / `emergency`
-  ≤ 30 %, whose root shows a heat then a crack overlay in every context, a route included, gate `test_heavy_gunship_phases.gd`); its weak points are indestructible `hull_share` 1.0 vents a brain opens
+  ≤ 30 %, whose root shows a heat then a crack overlay and arms a broadside wall in place of the aimed battery burst (`armed_mount()`)
+  in every context, a route included, gate `test_heavy_gunship_phases.gd`); its weak points are indestructible `hull_share` 1.0 vents a brain opens
   with `set_vulnerable()`, so an open vent doubles a hit and a closed one deflects; a local `EnemyShield` on a part's own hurtbox
   covers that part only. **In Assault a pod of persistent rockets fires only while the `EngagementBudget` runs** (its gate and
   `can_fire` ask the budget, DISENGAGE `scan(0.0)`s it): the bounded exception to "persistent ordnance stays out of
@@ -515,7 +516,7 @@ Detail and APIs: [global.md](modules/global.md).
      warning circle, then a 24 px band grows at 360 px/s to `max_radius` 280 (its outer edge never passes it) with two rotating 45 degree gaps; each target is hit once per
      ring, by the swept interval, by the same owner set and direct emit. Not `PulseRing` (Ph7's visual). Gate: `tests/integration/test_energy_ring.gd`.
   6. **Turret mounts are the aiming seam (t6).** Everything that aims and fires on a turret is a `TurretMount` (`assault/scenes/enemies/defense_turret/mounts/`),
-     built at runtime from a host's `TurretMountSlot` markers by `TurretMountBuilder.build()`, one scene per `Variant` (`TurretMountScenes`; `HEAVY_CANNON` added in Ph10 t3, `SPREAD_CANNON` and `RAPID_PULSE` in Ph11 t3, `MISSILE_FAN` in Ph12 t3, `TORPEDO_TUBE` in Ph12 t4), with an optional `traverse_deg` arc limit (360 = none). A mount **writes only its own `rotation`**, never reads its
+     built at runtime from a host's `TurretMountSlot` markers by `TurretMountBuilder.build()`, one scene per `Variant` (`TurretMountScenes`; `HEAVY_CANNON` added in Ph10 t3, `SPREAD_CANNON` and `RAPID_PULSE` in Ph11 t3, `MISSILE_FAN` in Ph12 t3, `TORPEDO_TUBE` in Ph12 t4, `BROADSIDE_WALL` in Ph18 t13, whose slot also carries its own `rng`), with an optional `traverse_deg` arc limit (360 = none). A mount **writes only its own `rotation`**, never reads its
      host's type (Ph10 bolts the same mounts onto ships), keeps its tuning in its scene's exports, and gets its pools as **root children of the host**
      (`pool_specs()`), so rounds land in the enemy container. Static structures (the `DefenseTurret` first) have no mover, never rotate their root, and scroll with
      the Assault corridor through `AssaultDrift` (`global/components/assault_drift.gd`), firing only inside `EnemyWorld.view_rect()`; their `.tres` sets

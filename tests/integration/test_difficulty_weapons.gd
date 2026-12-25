@@ -22,7 +22,8 @@ const OWNER := &"difficulty_weapons"
 const Variant_ := TurretMount.Variant
 ## The variants with a `charge_seconds` telegraph, i.e. every mount that is not a beam or a ring.
 const GUNS: Array[int] = [Variant_.BURST_CANNON, Variant_.ROCKET_BATTERY, Variant_.HEAVY_CANNON, Variant_.SPREAD_CANNON,
-		Variant_.RAPID_PULSE, Variant_.MISSILE_FAN, Variant_.TORPEDO_TUBE]
+		Variant_.RAPID_PULSE, Variant_.MISSILE_FAN, Variant_.TORPEDO_TUBE,
+		Variant_.BROADSIDE_WALL]
 const BEAMS_AND_RING: Array[int] = [Variant_.SWEEP_BEAM, Variant_.PULSE_RING, Variant_.LANCE, Variant_.BEAM_CANNON]
 
 

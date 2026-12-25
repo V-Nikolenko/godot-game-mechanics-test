@@ -1,5 +1,6 @@
 ## The Heavy Gunship's boss ladder `controlled` -> `overheat` (hull at or below 60 %) -> `emergency` (at or below 30 %), its
-## `phase_snapshot()` and the two hull overlays (docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.12, §4.10; Phase 18 t12). Intent tests.
+## `phase_snapshot()` and the two hull overlays (docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.12, §4.10; Phase 18 t12), and the broadside
+## wall each rung arms (§2.13, §4.11; t13). Intent tests.
 ##
 ## Hand-ticked at 1/60 (`_tick`, the `test_heavy_gunship.gd` driver) in both harnesses with the brain running; the route row flies a real
 ## `WaveManager` spawn through its follower (the `test_route_actions_heavy.gd` fixture). Damage goes in through the root `HurtBox`, the path a
@@ -189,6 +190,153 @@ func test_each_rung_changes_exactly_its_declared_aspects(mode: String = use_para
 		assert_eq(g.phase_snapshot(), after, "%s: %s: steady inside the phase" % [mode, phase.phase_id])
 		before = after
 	assert_eq(before[&"movement"], [_brain(g).held_range(), true], "%s: the snapshot's range is the one the brain holds" % mode)
+	assert_eq(before[&"attacks"].slice(2), [TurretMount.Variant.BROADSIDE_WALL, 2], "%s: emergency: the wall, twice a burst" % mode)
+	assert_eq(fresh[&"attacks"].slice(2), [TurretMount.Variant.BURST_CANNON, 0], "%s: controlled: the aimed burst" % mode)
+
+
+# ══ The broadside wall (§2.13 / §4.11) ═══════════════════════════════════════════════════════════
+
+## The hull held nose down with the player off its port beam: inside the port battery's arc and outside the cannon's and the starboard's.
+func _wall_world(mode: String) -> Array:
+	var h = _world(mode)
+	var at := Vector2(560.0, 200.0) if h.is_assault else Vector2.ZERO
+	h.player.global_position = at + Vector2(SHIPPED.assault_preferred_range, 0.0)
+	var g := _spawn(h)
+	g.global_position = at
+	return [g, at]
+
+
+func _held_tick(g: HeavyGunship, at: Vector2) -> void:
+	_tick(g)
+	g.global_position = at
+	g.rotation = 0.0
+	g.velocity = Vector2.ZERO
+
+
+func _battery(g: HeavyGunship, slot: int, id := HeavyGunshipBrain.BATTERY_PORT) -> TurretMount:
+	return g.modular_hull().mounts_of(id)[slot]
+
+
+## `[tick, rounds]` for every tick on which [param mount] released any, filled as the run goes; the caller advances `tick[0]`.
+func _volleys(mount: TurretMount, tick: Array) -> Array:
+	var out: Array = []
+	mount.round_fired.connect(func(_p: Node2D) -> void:
+		if out.is_empty() or out[-1][0] != tick[0]:
+			out.append([tick[0], 0])
+		out[-1][1] += 1)
+	return out
+
+
+func test_each_rung_fires_its_own_weapon(mode: String = use_parameters(MODES)) -> void:
+	var w := _wall_world(mode)
+	var g: HeavyGunship = w[0]
+	var at: Vector2 = w[1]
+	var tick := [0]
+	var live: Array = []
+	for slot in 2:
+		_battery(g, slot).round_fired.connect(func(p: Node2D) -> void: live.append(p))
+	var aimed := _volleys(_battery(g, 0), tick)
+	var walls := _volleys(_battery(g, 1), tick)
+	for i in 240:
+		tick[0] += 1
+		_held_tick(g, at)
+	assert_gt(aimed.size(), 0, "%s: controlled: the aimed burst fires" % mode)
+	assert_eq(walls, [], "%s: controlled: no wall" % mode)
+
+	for rung: Array in [[420, 1], [210, 2]]:
+		# Let a burst in progress finish before the hit, so every round counted below belongs to the new rung.
+		while _battery(g, 0).phase() == TurretMount.Phase.FIRE or _battery(g, 1).phase() == TurretMount.Phase.FIRE:
+			tick[0] += 1
+			_held_tick(g, at)
+		_hit_to(g, rung[0])
+		# Hand-ticked rounds never expire: hand them back between the rungs, so no pool runs dry.
+		for p: Node2D in live:
+			p.emit_signal(&"expired")
+		live.clear()
+		await get_tree().process_frame
+		aimed.clear()
+		walls.clear()
+		var heat_before := _brain(g).heat
+		for i in 10 * 60:
+			tick[0] += 1
+			_held_tick(g, at)
+		var label := "%s: %s" % [mode, g.phase_driver().current_id()]
+		assert_eq(aimed, [], "%s: the aimed burst is silent" % label)
+		assert_gte(walls.size(), 2 * rung[1], "%s: at least two bursts in 10 s" % label)
+		for volley: Array in walls:
+			assert_eq(volley[1], 5, "%s: five rounds at once" % label)
+		# The walls of one burst are a burst gap apart, bursts a cooldown apart.
+		var bursts: Array[int] = [1]
+		for i in range(1, walls.size()):
+			if float(walls[i][0] - walls[i - 1][0]) * DT < 1.0:
+				assert_almost_eq(float(walls[i][0] - walls[i - 1][0]) * DT, 0.35, DT + 1e-6, "%s: the gap inside a burst" % label)
+				bursts[-1] += 1
+			else:
+				bursts.append(1)
+		assert_eq(bursts.slice(0, bursts.size() - 1).filter(func(n: int) -> bool: return n != rung[1]), [], "%s: %d wall(s) a burst %s" % [label, rung[1], bursts])
+		assert_eq(bursts[0], rung[1], "%s: walls per burst" % label)
+		if rung[1] == 1:
+			assert_eq(_brain(g).heat - heat_before, walls.size(), "%s: one heat per burst" % label)
+		else:
+			assert_eq(_brain(g).heat, heat_before, "%s: no heat in emergency" % label)
+
+
+func test_a_dead_battery_fires_neither_weapon(mode: String = use_parameters(MODES)) -> void:
+	for hp: int in [700, 420, 210]:
+		var w := _wall_world(mode)
+		var g: HeavyGunship = w[0]
+		var port := g.modular_hull().module(HeavyGunshipBrain.BATTERY_PORT)
+		var n := [0]
+		for mount in port.mounts():
+			mount.round_fired.connect(func(_p: Node2D) -> void: n[0] += 1)
+		port.destroy()
+		if hp < 700:
+			_hit_to(g, hp)
+		for i in 360:
+			_held_tick(g, w[1])
+		assert_eq(n[0], 0, "%s: %d HP: nothing from the wreck" % [mode, hp])
+		for mount in port.mounts():
+			assert_eq(mount.phase(), TurretMount.Phase.UNPOWERED, mode)
+
+
+func test_a_burst_firing_at_overheat_finishes_and_a_charge_is_cancelled(mode: String = use_parameters(MODES)) -> void:
+	for want: int in [TurretMount.Phase.FIRE, TurretMount.Phase.TELEGRAPH]:
+		var w := _wall_world(mode)
+		var g: HeavyGunship = w[0]
+		var at: Vector2 = w[1]
+		var aimed := _battery(g, 0)
+		var n := [0]
+		aimed.round_fired.connect(func(_p: Node2D) -> void: n[0] += 1)
+		var guard := 0
+		while guard < 600 and not (aimed.phase() == want and (want != TurretMount.Phase.FIRE or n[0] == 1)):
+			_held_tick(g, at)
+			guard += 1
+		assert_eq(aimed.phase(), want, "%s: precondition" % mode)
+		_hit_to(g, 420)
+		for i in 300:
+			_held_tick(g, at)
+		assert_eq(n[0], 4 if want == TurretMount.Phase.FIRE else 0, "%s: %s at the switch" % [mode, TurretMount.Phase.keys()[want]])
+
+
+## The wall mounts draw from their own generators, so the brain's sequence (and every fight built on it) is what it was without them.
+func test_the_brains_generator_is_not_moved_by_the_wall_mounts() -> void:
+	var states: Array = []
+	var mounts: Array[int] = []
+	for strip: bool in [false, true]:
+		var h = _world("open_space")
+		var g := SCENE.instantiate() as HeavyGunship
+		_brain(g).rng_seed = 9
+		if strip:
+			for id: String in ["BatteryPort", "BatteryStarboard"]:
+				var slot := g.get_node("Modules/%s/MountSlots/Slot1" % id)
+				slot.get_parent().remove_child(slot)
+				slot.free()
+		h.root.add_child(g)
+		g.set_physics_process(false)
+		states.append(_brain(g).rng.state)
+		mounts.append(g.modular_hull().mounts_of(HeavyGunshipBrain.BATTERY_PORT).size())
+	assert_eq(mounts, [2, 1], "precondition: the second world has no wall slot")
+	assert_eq(states[0], states[1], "the same state after _ready()")
 
 
 # ══ Vents and overlays ═══════════════════════════════════════════════════════════════════════════
@@ -229,8 +377,8 @@ func test_the_overlays_lie_over_the_hull_and_under_the_parts() -> void:
 # ══ On a route ═══════════════════════════════════════════════════════════════════════════════════
 
 ## The brain is suspended on a route, so the root's ladder is all that hears the damage. A four-burst battery cue runs in OVERHEAT (off a route it
-## would vent). Until the broadside wall lands, a route phase changes VISUALS only; "two aspects on a route" is that task's row.
-func test_on_a_route_the_overlays_change_on_the_hit_and_the_vents_never_open() -> void:
+## would vent); its bursts are walls. Each route rung changes ATTACKS (the armed weapon and its walls) and VISUALS.
+func test_on_a_route_each_rung_changes_two_aspects_and_the_vents_never_open() -> void:
 	var h = _world("assault")
 	h.player.global_position = PORT_SPOT
 	(h.root.get_node("ArenaCamera") as ArenaCamera).set_physics_process(false)
@@ -252,7 +400,7 @@ func test_on_a_route_the_overlays_change_on_the_hit_and_the_vents_never_open() -
 	var follower := g.get_node("RouteFollower") as RouteFollower
 	follower.set_physics_process(false)
 	var fired: Array = follower.actions().get(&"fired")
-	var port := g.modular_hull().mounts_of(HeavyGunshipBrain.BATTERY_PORT)[0]
+	var port := g.modular_hull().mounts_of(HeavyGunshipBrain.BATTERY_PORT)[1]
 	follower._physics_process(ROUTE_DT)
 	assert_true(g.is_ai_suspended(), "precondition: the brain is suspended")
 
@@ -260,19 +408,19 @@ func test_on_a_route_the_overlays_change_on_the_hit_and_the_vents_never_open() -
 	_hit_to(g, 420)
 	assert_eq(_overlays(g), [true, false], "on the hit, before any tick")
 	var after := g.phase_snapshot()
-	assert_eq(_changed(before, after), [&"visuals"], "route: overheat")
+	assert_eq(_changed(before, after), [&"attacks", &"visuals"], "route: overheat")
 	var opened := [false, false]
-	while follower.route_time() < 1.0 + 4.0 * 0.76 + 3.0 * 2.2 + 0.5:
+	while follower.route_time() < 1.0 + 4.0 * 0.6 + 3.0 * 2.6 + 0.6:
 		follower._physics_process(ROUTE_DT)
 		opened = [opened[0] or _vents_open(g)[0], opened[1] or _vents_open(g)[1]]
-	# Hand-ticked rounds never expire, so the pool runs dry: a refused round still counts as a shot of the burst.
-	assert_eq(fired.size() + int(port.get(&"shots_refused")), 16, "precondition: four bursts went out in OVERHEAT")
+	# Hand-ticked rounds never expire, so the pool could run dry: a refused round still counts as a shot of the burst.
+	assert_eq(fired.size() + int(port.get(&"shots_refused")), 20, "precondition: four walls went out in OVERHEAT")
 	assert_eq(opened, [false, false], "the vents never open on a route")
 	assert_eq(g.phase_snapshot(), after, "steady inside the phase")
 
 	_hit_to(g, 210)
 	assert_eq(_overlays(g), [true, true])
-	assert_eq(_changed(after, g.phase_snapshot()), [&"visuals"], "route: emergency")
+	assert_eq(_changed(after, g.phase_snapshot()), [&"attacks", &"visuals"], "route: emergency")
 	for i in 400:
 		follower._physics_process(ROUTE_DT)
 		assert_eq(_vents_open(g), [false, false])

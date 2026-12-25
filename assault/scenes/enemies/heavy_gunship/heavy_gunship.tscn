@@ -185,6 +185,12 @@ script = ExtResource("12_gs")
 rest_bearing_deg = 0.0
 traverse_deg_override = 160.0
 
+[node name="Slot1" type="Marker2D" parent="Modules/BatteryPort/MountSlots"]
+script = ExtResource("12_gs")
+variant = 11
+rest_bearing_deg = 0.0
+traverse_deg_override = 160.0
+
 [node name="HomingPoint" type="Marker2D" parent="Modules/BatteryPort"]
 position = Vector2(16, 0)
 
@@ -214,6 +220,12 @@ shape = SubResource("RectangleShape2D_battery")
 
 [node name="Slot0" type="Marker2D" parent="Modules/BatteryStarboard/MountSlots"]
 script = ExtResource("12_gs")
+rest_bearing_deg = 180.0
+traverse_deg_override = 160.0
+
+[node name="Slot1" type="Marker2D" parent="Modules/BatteryStarboard/MountSlots"]
+script = ExtResource("12_gs")
+variant = 11
 rest_bearing_deg = 180.0
 traverse_deg_override = 160.0
 

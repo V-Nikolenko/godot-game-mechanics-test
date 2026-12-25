@@ -18,3 +18,7 @@ extends Marker2D
 ## Copied onto the mount's `pool_period_factor` before its pools are built (Phase 11 t7): a host that will shorten the mount's cooldown later (the fortress's
 ## `critical` phase) authors the factor it will apply, so the pools are sized for the shorter period. 1.0 = the mount's own period, bit-identical.
 @export var pool_period_factor: float = 1.0
+
+## Set by a host before the mount is built, so this slot's mount draws from a generator of its own and leaves the host's shared one where
+## it was (Phase 18 t13: the Heavy Gunship's wall slots). Null = the builder's [code]rng[/code] argument.
+var rng: RandomNumberGenerator = null

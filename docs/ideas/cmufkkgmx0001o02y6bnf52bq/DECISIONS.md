@@ -6040,3 +6040,9 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
   same truth per context (`phase_snapshot()` takes the route from `is_ai_suspended()` and the crossing from `Carrier._assault`).
 - The battery factor is written when the rung is entered, not at PANIC, because a route never ticks the brain. It multiplies the cooldown each mount had when `bind_weapons()` ran.
 - The slow `screen` is seen only while the ship backs off or returns to its leash: inside the band it stands still, as before.
+
+**As built, t13 (the Heavy Gunship's broadside wall).**
+- As planned: `TurretMount.Variant.BROADSIDE_WALL` = 11 (`BroadsideWallMount`), `TurretMountSlot.rng`, `Slot1` on both batteries, the `attacks` snapshot's weapon and walls a burst.
+- The seam every walk of a battery's mounts goes through is `HeavyGunship.armed_mount(part)`; `HeavyGunshipBrain.bind_mounts(hull, armed)` takes it as a second argument.
+- The fairness gate is stricter than §4.11's words: the leaving time must fit the warning alone (0.6 s), not warning plus flight, which no 80 px spacing could fail. At Very Hard the tuned warning is 0.48 s, about the leaving time: Phase 20 should check it before cutting it further.
+- A route cue on the wall takes its window from the two-wall burst even in `overheat`, so an `emergency` entered in the middle of a cue cuts no wall short.
