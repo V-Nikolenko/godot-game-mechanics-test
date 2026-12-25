@@ -15,7 +15,14 @@
 ## THE ATTACK GATE (`attack_gate_for()`, every mount's `telegraph_gate`, bound per part): at most `max_concurrent_attacks` mounts and beams commit at once, and a
 ## battery never charges under its own side's beam nor takes the slot that beam is waiting for.
 ##
-## THE BOSS LADDER (Phase 18 t5, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.5; `Carrier`'s `PhaseDriver`: `screen` / `underway` / `core_exposed`) is not the
+## THE RAM (Phase 18 t10, §2.10; task plan docs/plans/cmy1juvq601q0pk2xbat7tq2b/3-plan.md). In `overload`, in Open Space, with a live engine. `RamCycle` (`global/boss/ram_cycle.gd`)
+## owns the aim, the freeze, the lane, the boost and the contact damage; this brain owns when it starts, the turning, the leash and `phase` (`_on_ram_step()`).
+##   DUE      (`_ram_is_due()`): it could really be flown now, its clock at 0. It then waits for one side beam, one bank salvo and one pulse ring at most, because no new one starts
+##            while it is due (`_ram_holds()`), and beams and rings stay held to the end of RECOVER, the player's moment at the core.
+##   STILL    the hull stands still in every step but the charge (`mover.halt()`): the frozen lane must not slide, and at `braking` 40 a 560 px/s charge would coast 3.9 km.
+##   LEASHED  the charge ends on the leash circle (`_leash_limit()`), and the retreat between rams stops short of it: from `overload` on the hull never leaves it.
+##
+## THE BOSS LADDER (Phase 18 t5, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.5; `Carrier`'s `PhaseDriver`: `screen` / `underway` / `core_exposed` / `overload`) is not the
 ## movement `Phase` below. The root calls `on_boss_phase(id)` inside the hit that enters a rung; it only writes numbers and flags (battery factor, pulse factor, the
 ## bank and the stern gun armed (`weapon_armed()`), the slow screen, the deployment ordered), so it also works on a suspended brain (a route) and inside an EMP window.
 ##
@@ -25,11 +32,13 @@
 ##              it), never more than `leash_radius` from the anchor; a live battery side turned to the player. In the ladder's `screen` rung at
 ##              `screen_speed_factor` of its speed while the player is inside `screen_range_max`; from beyond the band it closes at full speed.
 ##   PANIC      the core is exposed. Open Space: back away to the far side of the anchor from the player, on the leash circle (the leash wins). Assault:
-##              the crossing, unchanged. Entered on the tick after exposure, from any phase, for good.
+##              the crossing, unchanged. Entered on the tick after exposure, from any phase, for good (the RAM_* phases are excursions from it). In `overload` its
+##              retreat point lies a stopping distance inside the circle, and with no engine left it stays put.
 ##   CROSS      Assault: a constant `assault_cross_speed` straight down, nose-down and never rotated, swaying at most `assault_sway_leash` px either side
 ##              of its spawn x to keep the player in a live battery's arc. The root frees it below the projectile rect.
 ##   IDLE       Open Space, engaged, no player in the tree: stop (t6 D4).
 ##   NOTICING / RETURNING  the hub idle's beat before SCREEN and its way home.
+##   RAM_LINE_UP / RAM_WIND_UP / RAM_CHARGE / RAM_RECOVER  Open Space, `overload`: the steps of `RamCycle` (THE RAM above). RECOVER turns a side to the player.
 ##
 ## MODULE DEATH CHANGES MOVEMENT. With one engine lost the turn rate halves (`one_engine_turn`) and the Open Space speed drops (`one_engine_speed`), and the
 ## hull LISTS: while it holds a heading it sags toward the dead side at `list_rate` until it is `list_hold_deg` off, then turns back at the scaled rate
@@ -44,7 +53,7 @@ class_name CarrierBrain
 extends EnemyBrain
 
 ## Append-only.
-enum Phase { CRUISE, SCREEN, PANIC, CROSS, IDLE, NOTICING, RETURNING }
+enum Phase { CRUISE, SCREEN, PANIC, CROSS, IDLE, NOTICING, RETURNING, RAM_LINE_UP, RAM_WIND_UP, RAM_CHARGE, RAM_RECOVER }
 
 ## Emitted on every transition, with the phase entered.
 signal phase_changed(new_phase: int)
@@ -53,6 +62,7 @@ signal phase_changed(new_phase: int)
 const SCREEN_RUNG := &"screen"
 const UNDERWAY := &"underway"
 const CORE_EXPOSED := &"core_exposed"
+const OVERLOAD := &"overload"
 const GUN_PORT := &"gun_port"
 const GUN_STARBOARD := &"gun_starboard"
 ## The gate's ids of the hull systems.
@@ -77,6 +87,14 @@ const MAX_IDLE_PHASE_OFFSET := 0.35
 const PANIC_STROBE := 0.25
 ## The project clock rule: a countdown is over at <= this.
 const CLOCK_EPS := 1e-6
+## `RamCycle.Step` -> the movement phase that mirrors it.
+const RAM_PHASES := {
+	RamCycle.Step.IDLE: Phase.PANIC,
+	RamCycle.Step.LINE_UP: Phase.RAM_LINE_UP,
+	RamCycle.Step.WIND_UP: Phase.RAM_WIND_UP,
+	RamCycle.Step.CHARGE: Phase.RAM_CHARGE,
+	RamCycle.Step.RECOVER: Phase.RAM_RECOVER,
+}
 
 ## Set by `carrier.gd` before the first tick. A fresh default keeps a bare brain steppable.
 var config: CarrierConfig = CarrierConfig.new()
@@ -132,6 +150,13 @@ var _light: StateLight
 var _core_light: StateLight
 ## The hangars (t8), handed over by the root in `bind_hangars()`.
 var _hangars: CarrierHangars
+## The ram, handed over by the root in `bind_ram()`.
+var _ram: RamCycle
+## Set by `overload`. The clock runs from then, outside a cycle; at 0 the ram waits until it is due.
+var _ram_armed: bool = false
+var _ram_left: float = 0.0
+## This tick's `_ram_is_due()`, for the weapons (ticked after the movement) and the gate.
+var _ram_due: bool = false
 ## Assault: true from the hull centre's first tick inside the view (the hangar schedule's clock runs from then).
 var _view_entered: bool = false
 
@@ -150,21 +175,23 @@ func tick(delta: float) -> void:
 	if not _started:
 		_start()
 	_phase_time += delta
-	if phase != Phase.PANIC and _core_exposed():
+	if not _panicking() and _core_exposed():
 		enter_phase(Phase.PANIC)
 	var target := TargetInfo.player(get_tree())
 	if assault:
 		_tick_cross(target)
 	else:
-		if anchor_idle != null and phase != Phase.PANIC:
+		if anchor_idle != null and not _panicking():
 			_tick_anchor_idle(delta, target)
 		_set_cruise_speed(false)
+		_tick_ram_clock(delta, target)
 		match phase:
 			Phase.CRUISE: _tick_cruise()
 			Phase.NOTICING: _tick_noticing(target)
 			Phase.RETURNING: _tick_returning()
 			Phase.SCREEN, Phase.IDLE: _tick_screen(delta, target)
 			Phase.PANIC: _tick_panic(delta, target)
+			Phase.RAM_LINE_UP, Phase.RAM_WIND_UP, Phase.RAM_CHARGE, Phase.RAM_RECOVER: _tick_ram(delta, target)
 	_tick_weapons(delta, target)
 	_read_comms()
 	_tick_hangars(delta, target)
@@ -187,13 +214,16 @@ func on_boss_phase(phase_id: StringName) -> void:
 			_bank_armed = true
 			_stern_armed = true
 			_deploy_ordered = true
+		OVERLOAD:
+			_ram_armed = true
+			_ram_left = config.ram_first_delay
 
 
 ## `phase_snapshot()`'s parts. [param moves]: false where no rung changes the movement (the crossing, a route).
 func movement_snapshot(moves: bool) -> Array:
 	if not moves:
-		return [1.0, Phase.CROSS]
-	return [config.screen_speed_factor if _screen_slow else 1.0, Phase.PANIC if _deploy_ordered else Phase.SCREEN]
+		return [1.0, Phase.CROSS, false]
+	return [config.screen_speed_factor if _screen_slow else 1.0, Phase.PANIC if _deploy_ordered else Phase.SCREEN, _ram_armed]
 
 
 ## [param autonomous]: false on a route, where only a cue lights a beam.
@@ -232,7 +262,7 @@ func comms_kind() -> StringName:
 	return &"carrier"
 
 
-## Test seam and the one place a transition happens.
+## Test seam and the one place a transition happens, the ram's steps aside (`_on_ram_step()`).
 func enter_phase(p: Phase) -> void:
 	if not _started:
 		_start()
@@ -248,6 +278,7 @@ func enter_phase(p: Phase) -> void:
 ## Every weapon goes quiet at once (a shown telegraph never lands, the ring ends: the brain is not ticked for the window, so a live ring would hang
 ## frozen); then Open Space keeps the Phase 9 halt and Assault the crossing for the whole window.
 func on_emp_started() -> void:
+	cancel_ram()
 	_silence_weapons()
 	_boost_through_emp()
 
@@ -259,6 +290,7 @@ func on_emp_refreshed() -> void:
 
 func on_suspended() -> void:
 	anchor_idle = null
+	cancel_ram()
 	_silence_weapons()
 
 
@@ -291,7 +323,7 @@ func anchor_x() -> float:
 ## to it (port is the nose turned -90 degrees: it faces `bearing` when the nose is `bearing` turned +90 degrees, the Gunship's mapping); a tie picks
 ## port; no live battery: the bow to the player.
 func desired_nose(bearing: Vector2) -> Vector2:
-	var nose := Vector2.DOWN.rotated(actor.rotation)
+	var nose := _nose()
 	var best := bearing
 	var best_err := INF
 	if _part_live(GUN_PORT):
@@ -340,11 +372,12 @@ func _apply_limits() -> void:
 		_set_cruise_speed(false)
 
 
-## The engines' turn rate, held to `side_beam_turn_cap` while a beam is lit.
+## The engines' turn rate, `overload_turn_factor` times that while a ram takes aim, held to `side_beam_turn_cap` while a beam is lit (never both).
 func _apply_turn_rate() -> void:
 	if mover == null:
 		return
-	var rate := config.max_turn_rate * turn_factor()
+	var aiming := phase == Phase.RAM_LINE_UP or phase == Phase.RAM_WIND_UP
+	var rate := _ram_turn_rate() if aiming else config.max_turn_rate * turn_factor()
 	for beam: EnemyBeam in _beams.values():
 		if beam.phase() == EnemyBeam.Phase.ACTIVE:
 			rate = minf(rate, config.side_beam_turn_cap)
@@ -367,6 +400,8 @@ func _on_module_destroyed(part: EnemyModule) -> void:
 	elif part.module_id == ENGINE_STARBOARD:
 		_engine_starboard_dead = true
 	_recount_engines()
+	if engines_alive == 0:
+		cancel_ram()
 	if _started:
 		_apply_limits()
 
@@ -461,18 +496,30 @@ func _tick_screen(delta: float, target: TargetInfo) -> void:
 	_face_broadside(delta, target)
 
 
-## The far side of the anchor from the player, on the leash circle: the leash wins over the retreat.
+## The far side of the anchor from the player, on the leash circle: the leash wins over the retreat. In `overload` (header): short of the circle, and not at all with no engine.
 func _tick_panic(delta: float, target: TargetInfo) -> void:
 	if not target.has_target:
 		mover.request_velocity(Vector2.ZERO)
+		return
+	if _ram_armed and engines_alive == 0:
+		mover.request_velocity(Vector2.ZERO)
+		_face_broadside(delta, target)
 		return
 	var from_player := patrol_anchor - target.position
 	if from_player.length_squared() < 1.0:
 		from_player = actor.global_position - patrol_anchor
 	if from_player.length_squared() < 1.0:
 		from_player = Vector2.UP
-	mover.arrive(patrol_anchor + from_player.normalized() * config.leash_radius, mover.max_speed)
+	var reach := config.leash_radius
+	if _ram_armed:
+		reach -= config.max_speed * config.max_speed / (2.0 * config.braking)  # one stopping distance: arriving on the circle itself runs past it
+	mover.arrive(patrol_anchor + from_player.normalized() * reach, mover.max_speed)
 	_face_broadside(delta, target)
+
+
+## PANIC or one of its excursions, the ram's steps.
+func _panicking() -> bool:
+	return phase == Phase.PANIC or phase >= Phase.RAM_LINE_UP
 
 
 ## [param p] clamped into the leash disc round the anchor.
@@ -519,6 +566,119 @@ func _face(delta: float, desired_dir: Vector2) -> void:
 		return
 	var sag_rot := actor.rotation + _list_sign * config.list_rate * delta
 	mover.face_toward(pos + Vector2.RIGHT.rotated(sag_rot + EnemyMover.sprite_forward_angle_of(actor)) * FACE_REACH)
+
+
+# ── The ram (Phase 18 t10) ──────────────────────────────────────────────────────────────────────
+
+## Hands the brain its ram (the root, in `_ready()`, once the config is applied).
+func bind_ram(lane: RamLane, contact_box: HitBox, hull_size: Vector2) -> void:
+	var p := RamCycle.Params.new()
+	p.line_up_cap = config.ram_line_up_cap
+	p.aim_tolerance_deg = config.ram_aim_tolerance_deg
+	p.lead_min = config.ram_lead_min
+	p.lead_max = config.ram_lead_max
+	p.wind_up_seconds = config.ram_wind_up_seconds
+	p.track_fraction = config.ram_track_fraction
+	p.speed = config.ram_speed
+	p.overshoot = config.ram_overshoot
+	p.max_time = config.ram_max_time
+	p.min_length = config.ram_min_length
+	p.damage = config.ram_damage
+	p.rest_damage = config.collision_damage
+	p.recover_seconds = config.ram_recover_seconds
+	_ram = RamCycle.new(p, mover, lane, contact_box, hull_size)
+	_ram.step_changed.connect(_on_ram_step)
+
+
+func ram() -> RamCycle:
+	return _ram
+
+
+## Ends a running cycle in this call: no lane, no boost, the resting contact damage, the hull still. An EMP, a suspension, `died`, the last engine lost.
+func cancel_ram() -> void:
+	_ram_due = false
+	if _ram != null:
+		_ram.cancel()
+
+
+## Open Space only (the crossing never calls it), before the movement: the clock, whether a ram is due, and its start.
+func _tick_ram_clock(delta: float, target: TargetInfo) -> void:
+	if _ram_armed and phase == Phase.PANIC:
+		_ram_left = maxf(_ram_left - delta, 0.0)
+	_ram_due = _ram_is_due(target)
+	if _ram_due and not _ram_blocked():
+		_ram_due = false
+		_ram.begin(actor.global_position, _nose())
+
+
+## A ram that could be flown now: anything less must not hold a weapon back.
+func _ram_is_due(target: TargetInfo) -> bool:
+	if not _ram_armed or _ram == null or phase != Phase.PANIC or _ram_left > CLOCK_EPS or engines_alive == 0 or not target.has_target:
+		return false
+	var pos := actor.global_position
+	return _leash_limit(pos, pos.direction_to(target.position)) >= config.ram_min_length
+
+
+## What a due ram waits out: a side beam warning or lit (its tip would be swept at the line-up's turn rate), a bank salvo (its rockets would leave in the wind-up) and a
+## pulse ring (a child of the hull, it would ride along the charge out to r 420).
+func _ram_blocked() -> bool:
+	return _burning_side() != &"" or (_bank != null and _mount_committed(_bank)) or _ring_running()
+
+
+## No side beam and no ring starts from the moment a ram is due to the end of its RECOVER.
+func _ram_holds() -> bool:
+	return _ram_due or phase >= Phase.RAM_LINE_UP
+
+
+## The cycle's tick. It runs without a target too (on its last aim).
+func _tick_ram(delta: float, target: TargetInfo) -> void:
+	var pos := actor.global_position
+	var heading := _ram.tick(delta, pos, _nose(), target, _ram_turn, _leash_limit)
+	if phase == Phase.PANIC:
+		_tick_panic(delta, target)
+		return
+	mover.request_velocity(Vector2.ZERO)
+	if phase != Phase.RAM_RECOVER:
+		mover.face_toward(pos + heading * RamCycle.FACE_REACH)
+	elif target.has_target:
+		_face_broadside(delta, target)
+
+
+## The cycle entered [param step]: `phase` mirrors it, without PANIC's one-time effects, and the hull stops unless it charges. May run inside a damage callback.
+func _on_ram_step(step: int) -> void:
+	if step != RamCycle.Step.CHARGE:
+		mover.halt()
+	if step == RamCycle.Step.IDLE:
+		_ram_left = config.ram_cooldown if phase == Phase.RAM_RECOVER else config.ram_retry_delay
+	phase = RAM_PHASES[step]
+	_phase_time = 0.0
+	phase_changed.emit(phase)
+
+
+func _ram_turn_rate() -> float:
+	return config.max_turn_rate * turn_factor() * config.overload_turn_factor
+
+
+func _ram_turn(from: Vector2, to: Vector2, delta: float) -> Vector2:
+	return Steering.turn_toward(from, to, _ram_turn_rate(), delta)
+
+
+## How far the hull centre may go from [param pos] along unit [param dir] before it leaves the leash circle: to the FAR crossing, so a hull outside may come back in.
+## 0 when the line never meets the circle ahead.
+func _leash_limit(pos: Vector2, dir: Vector2) -> float:
+	var out := pos - patrol_anchor
+	var along := out.dot(dir)
+	var root := along * along - out.length_squared() + config.leash_radius * config.leash_radius
+	return maxf(sqrt(root) - along, 0.0) if root > 0.0 else 0.0
+
+
+## True from the freeze to the end of the charge.
+func _ram_locked() -> bool:
+	return phase == Phase.RAM_CHARGE or (phase == Phase.RAM_WIND_UP and _ram.line_frozen())
+
+
+func _nose() -> Vector2:
+	return Vector2.DOWN.rotated(actor.rotation)
 
 
 # ── Assault ─────────────────────────────────────────────────────────────────────────────────────
@@ -636,7 +796,7 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 	for beam: EnemyBeam in _beams.values():
 		beam.tick(delta)
 	_beam_waiting = &""
-	var fighting := target.has_target and (assault or phase == Phase.SCREEN or phase == Phase.PANIC)
+	var fighting := target.has_target and (assault or phase == Phase.SCREEN or _panicking())
 	if fighting:
 		_tick_beam_clock(delta, target)
 	_apply_turn_rate()
@@ -666,13 +826,14 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 ## The anti-approach pulse: with the player strictly inside `pulse_trigger_range` of the hull centre, the cooldown run and no ring in TELEGRAPH or
 ## EXPANDING, one ring from the hull centre, its gaps from the brain's rng. The cooldown counts from this start (halved from `core_exposed` on).
 func _try_pulse(dist: float) -> void:
-	if _ring == null or _pulse_left > CLOCK_EPS or dist >= config.pulse_trigger_range:
-		return
-	var p := _ring.phase()
-	if p == EnergyRing.Phase.TELEGRAPH or p == EnergyRing.Phase.EXPANDING:
+	if _ring == null or _pulse_left > CLOCK_EPS or dist >= config.pulse_trigger_range or _ram_holds() or _ring_running():
 		return
 	_ring.start(rng.randf_range(0.0, 360.0))
 	_pulse_left = config.pulse_cooldown * _pulse_factor
+
+
+func _ring_running() -> bool:
+	return _ring != null and (_ring.phase() == EnergyRing.Phase.TELEGRAPH or _ring.phase() == EnergyRing.Phase.EXPANDING)
 
 
 ## PANIC entry, once: a pulse already recharging takes the new period, the hangars deploy (t8). The rung itself set the batteries (`on_boss_phase()`).
@@ -712,7 +873,8 @@ func _kill_ring() -> void:
 
 
 ## The hull light: CHARGING while a mount, a beam or the ring telegraphs, ARMED while a mount tracks, fires or cools down, a beam is lit or the band expands, else OFF. In PANIC
-## it strobes (ARMED / OFF), and a telegraph is never hidden by the strobe. The core light flashes red on the same strobe in PANIC.
+## it strobes (ARMED / OFF), and a telegraph is never hidden by the strobe. A ram takes aim in CHARGING and is COMMIT (white) from the freeze to the end of the charge, over every
+## weapon. The core light flashes red on the same strobe in PANIC, orange in `overload`.
 func _update_lights() -> void:
 	var charging := false
 	var armed := false
@@ -730,15 +892,18 @@ func _update_lights() -> void:
 				armed = true
 	var want: int = StateLight.State.OFF
 	var strobe_on := fmod(_phase_time, PANIC_STROBE) < PANIC_STROBE * 0.5
-	if charging:
+	if _ram_locked():
+		want = StateLight.State.COMMIT
+	elif charging or phase == Phase.RAM_LINE_UP or phase == Phase.RAM_WIND_UP:
 		want = StateLight.State.CHARGING
-	elif phase == Phase.PANIC:
+	elif _panicking():
 		want = StateLight.State.ARMED if strobe_on else StateLight.State.OFF
 	elif armed:
 		want = StateLight.State.ARMED
 	_set_light(want)
 	if _core_light != null:
-		var core_want: int = StateLight.State.ARMED if phase == Phase.PANIC and strobe_on else StateLight.State.OFF
+		var core_lit: int = StateLight.State.VENTING if _ram_armed else StateLight.State.ARMED
+		var core_want: int = core_lit if _panicking() and strobe_on else StateLight.State.OFF
 		if _core_light.get_state() != core_want:
 			_core_light.set_state(core_want)
 
@@ -778,6 +943,11 @@ func cancel_side_beams() -> void:
 ## A mount's `telegraph_gate` (asked only when that mount is on target and ready). [param part_id]: `gun_port`, `gun_starboard`, `bow`, `dorsal` or
 ## `stern`.
 func attack_gate_for(part_id: StringName) -> bool:
+	# The ram: nothing charges in wind-up and charge, and no salvo of the bank is left to launch by then.
+	if phase == Phase.RAM_WIND_UP or phase == Phase.RAM_CHARGE:
+		return false
+	if part_id == DORSAL and (_ram_due or phase == Phase.RAM_LINE_UP):
+		return false
 	if _beams.has(part_id) and _beam_committed(_beams[part_id]):
 		return false
 	if part_id == _beam_waiting:
@@ -818,7 +988,7 @@ func _tick_beam_clock(delta: float, target: TargetInfo) -> void:
 	if not _beam_armed:
 		return
 	_beam_left = maxf(_beam_left - delta, 0.0)
-	if _beam_left > CLOCK_EPS:
+	if _beam_left > CLOCK_EPS or _ram_holds():
 		return
 	var gun := _beam_side(target)
 	if gun == &"" or not _beam_bears(gun, target):
@@ -891,7 +1061,7 @@ func _read_comms() -> void:
 		return
 	_hangars.set_support(comms.support_alive)
 	var broken := inbox(SquadComms.Type.FORMATION_BROKEN)
-	if broken.is_empty() or assault or (phase != Phase.SCREEN and phase != Phase.PANIC):
+	if broken.is_empty() or assault or (phase != Phase.SCREEN and not _panicking()):
 		return
 	if _hangars.pull_forward() != &"":
 		reacted(SquadComms.Type.FORMATION_BROKEN)
@@ -909,5 +1079,5 @@ func _tick_hangars(delta: float, target: TargetInfo) -> void:
 			_view_entered = EnemyWorld.has_view_rect(tree) and EnemyWorld.view_rect(tree).has_point(actor.global_position)
 		active = _view_entered
 	else:
-		active = target.has_target and (phase == Phase.SCREEN or phase == Phase.PANIC)
+		active = target.has_target and (phase == Phase.SCREEN or _panicking())
 	_hangars.tick(delta, active)

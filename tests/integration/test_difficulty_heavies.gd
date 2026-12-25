@@ -323,11 +323,15 @@ func test_the_carrier_takes_its_timings_at_every_level() -> void:
 		&"side_beam_period": [11.7, 9.0, 7.2, 6.75],
 		&"side_beam_first_delay": [1.0, 1.0, 1.0, 1.0],
 		&"side_beam_turn_cap": [0.25, 0.25, 0.25, 0.25],
+		&"ram_cooldown": [10.4, 8.0, 6.4, 6.0],
+		&"ram_wind_up_seconds": [1.56, 1.2, 1.02, 1.0],
+		&"ram_track_fraction": [0.4, 0.4, 0.4, 0.4],
 		&"max_concurrent_attacks": [1, 2, 3, 3],
 	}
 	for level in ALL_LEVELS:
 		var c := _enemy(CARRIER, level) as Carrier
 		_assert_config(c.config, table, level)
+		_assert_rules_hold(["carrier_ram_lane"], c, level)
 
 
 func test_an_explicit_first_launch_delay_survives_a_hard_game() -> void:

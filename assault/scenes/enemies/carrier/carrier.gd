@@ -16,6 +16,7 @@ extends BaseEnemy
 ##   `screen`        a breakable bubble on each engine and hangar (`part_shield()`), half speed inside the band, the missile bank held.
 ##   `underway`      2 lost: the bubbles collapse for good, full speed, batteries × 0.85, the side beam armed.
 ##   `core_exposed`  3 lost: the core opens, batteries × 0.7, the bank and the stern gun armed, the pulse twice as often, PANIC and the emergency launch.
+##   `overload`      the core at or below 40 % (t10): `CriticalOverlay`, a burning exhaust, the core light orange, and in Open Space the ram.
 ## `phase_snapshot()` is what each rung set (IDEAS §25: every rung changes at least two of six aspects). The brain's movement `Phase` is another thing.
 ##
 ## THE CORE opens in `core_exposed`: `set_vulnerable(true)` deferred (the third kill lands in a physics flush, so the next physics frame sees an open core), its
@@ -35,6 +36,10 @@ extends BaseEnemy
 ##
 ## THE SIDE BEAM (Phase 18 t6, §2.6). `BeamSlot/SideBeam` on each gun part (`carrier_side_beam.tscn`) burns 900 px straight out of that flank from `underway` on;
 ## the brain owns its clock, the slower turn while it is lit and the attack gate it shares with every mount. Shooting the gun away ends it for good.
+##
+## THE OVERLOAD (Phase 18 t10, §2.10; task plan docs/plans/cmy1juvq601q0pk2xbat7tq2b/3-plan.md). The exhaust is a `WakeTrail` over the two engines' `WakePoint`s, ticked HERE
+## (`_physics_process()`, and `route_tick()` on a route, its exit flight included): a route never ticks the brain. The ram is the brain's, through the shared `RamCycle`; this
+## root only builds its `RamLane`. No ram in Assault, on a route or in the crossing.
 ##
 ## HANGARS (Phase 10 §2.8; on the shared boss launcher since Phase 18 t2, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.2). `CarrierHangars` fronts one
 ## `BossReinforcements` over the `Bay` of each HANGAR part: doors open (yellow light, the part hittable) `door_open_seconds` before each launch. Open Space:
@@ -72,6 +77,8 @@ const DORSAL_SLOT := &"Dorsal"
 const STERN_SLOT := &"Stern"
 ## The stern gun's generator is seeded `Brain.rng_seed ^` this.
 const STERN_SEED_SALT := 0x57E12
+## Each engine part's exhaust marker, on its stern edge.
+const WAKE_POINT := ^"WakePoint"
 ## The outer parts whose wrecks count toward the core's exposure.
 const OUTER_ROLES: Array = [EnemyModule.Role.ENGINE, EnemyModule.Role.WEAPON, EnemyModule.Role.HANGAR]
 ## The parts that carry a bubble until `underway`; the guns and the core never do.
@@ -83,6 +90,9 @@ var _dying: bool = false
 ## True in Assault (an arena exists when the carrier readied): the snapshot's context, known before the brain's first tick.
 var _assault: bool = false
 var _part_shield: ShieldSector
+## True from `overload` on: the engines burn their trail.
+var _exhaust_burning: bool = false
+var _exhaust: WakeTrail
 ## The idle child holding the dock claim (instance id, 0 = none) and the hangar it claimed (Phase 14 t13, `dock_claim()`).
 var _dock_member_id: int = 0
 var _dock_bay: StringName = &""
@@ -92,6 +102,7 @@ var _dock_bay: StringName = &""
 @onready var _hull: ModularHull = $ModularHull
 @onready var _ring: EnergyRing = $AntiApproachRing
 @onready var _driver: BossPhaseDriver = $PhaseDriver
+@onready var _critical_overlay: Sprite2D = $CriticalOverlay
 
 
 func _ready() -> void:
@@ -113,13 +124,16 @@ func _ready() -> void:
 	_build_side_beams()
 	_part_shield = ShieldSector.new(null, _shielded_parts(), _shield_params(), true)
 	_build_hangars()
+	_build_ram()
+	_build_exhaust()
 	_bind_ladder()
 	WreckSparks.attach(_hull.modules())
 
 
-## `BaseEnemy`'s tick, then the Assault free-below check (here, so an EMP window cannot skip it).
+## `BaseEnemy`'s tick, the exhaust, then the Assault free-below check (here, so an EMP window cannot skip it).
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
+	_tick_exhaust()
 	if is_queued_for_deletion() or not _carrier_brain.assault:
 		return
 	var tree := get_tree()
@@ -129,6 +143,11 @@ func _physics_process(delta: float) -> void:
 		if OS.is_stdout_verbose():
 			print("[Carrier] %s left the corridor at y %.0f" % [name, global_position.y])
 		queue_free()
+
+
+## Called by a `RouteFollower` every tick of the route and of the flight out after it (this ship's own `_physics_process` is off then).
+func route_tick(_delta: float) -> void:
+	_tick_exhaust()
 
 
 ## The weapons (t7): the side batteries' module slots through `ModularHull.build_mounts()`, then each `HullMounts` slot through the same builder
@@ -190,11 +209,41 @@ func _build_hangars() -> void:
 	_carrier_brain.bind_hangars(CarrierHangars.new(self, _hull, _driver, cfg, _carrier_brain.rng, _owner_group))
 
 
+## The ram's lane, handed to the brain that flies the ram. It ends with the hull.
+func _build_ram() -> void:
+	var lane := RamLane.new()
+	lane.name = "RamLane"
+	add_child(lane)
+	_carrier_brain.bind_ram(lane, contact_hit_box, body_size())
+	died.connect(_carrier_brain.cancel_ram)
+
+
+func _build_exhaust() -> void:
+	var cfg := config if config != null else CarrierConfig.new()
+	var points := {}
+	for id: StringName in [CarrierBrain.ENGINE_PORT, CarrierBrain.ENGINE_STARBOARD]:
+		points[id] = _wake_point.bind(id)
+	_exhaust = WakeTrail.new(self, points, cfg.exhaust_spacing, cfg.exhaust_max_live, _owner_group)
+	_exhaust.set_factors(cfg.exhaust_radius_factor, 1.0)
+
+
+## [param id]'s `WakePoint`, or null once that engine is a wreck.
+func _wake_point(id: StringName) -> Node2D:
+	var engine := _hull.module(id)
+	return engine.get_node_or_null(WAKE_POINT) as Node2D if engine != null and not engine.is_destroyed() else null
+
+
+func _tick_exhaust() -> void:
+	if _exhaust_burning and not _dying and is_inside_tree():
+		_exhaust.tick()
+
+
 ## Last in `_ready()`, once everything a rung touches (mounts, bubbles, hangars) is built: `bind()` enters `screen` at once.
 func _bind_ladder() -> void:
 	var cfg := config if config != null else CarrierConfig.new()
 	_driver.own_phase(CarrierBrain.UNDERWAY).count = cfg.underway_count
 	_driver.own_phase(CarrierBrain.CORE_EXPOSED).count = cfg.core_exposure_count
+	_driver.own_phase(CarrierBrain.OVERLOAD).health_ratio = cfg.overload_ratio
 	_driver.phase_entered.connect(_on_phase_entered)
 	_driver.bind(_hull, health)
 
@@ -252,7 +301,7 @@ func core_module() -> EnemyModule:
 	return modular_hull().module(CORE)
 
 
-## The phase ladder (`screen` -> `underway` -> `core_exposed`).
+## The phase ladder (`screen` -> `underway` -> `core_exposed` -> `overload`).
 func phase_driver() -> BossPhaseDriver:
 	return _driver if _driver != null else get_node("PhaseDriver") as BossPhaseDriver
 
@@ -270,9 +319,9 @@ func phase_snapshot() -> Dictionary:
 		&"movement": _carrier_brain.movement_snapshot(not (_assault or routed)),
 		&"attacks": _carrier_brain.attacks_snapshot(not routed),
 		&"vulnerable": [not _part_shield.is_exposed(), _core_exposed],
-		&"arena": [1.0 if routed else _carrier_brain.pulse_factor()],
+		&"arena": [1.0 if routed else _carrier_brain.pulse_factor(), _exhaust_burning],
 		&"reinforcements": [not routed and _carrier_brain.is_deploy_ordered()],
-		&"visuals": [_plating_path(), &"strobe" if _core_exposed and not routed else &"off"],
+		&"visuals": [_plating_path(), &"off" if routed or not _core_exposed else &"venting" if _critical_overlay.visible else &"strobe", _critical_overlay.visible],
 	}
 
 
@@ -329,6 +378,11 @@ func cancel_side_beams() -> void:
 ## The stern gun (a hull system, held until the core opens).
 func stern_mount() -> TurretMount:
 	return _carrier_brain.stern_mount()
+
+
+## The ram's cycle, for the tests: its step, line, lane, charges and aborts.
+func ram() -> RamCycle:
+	return _carrier_brain.ram()
 
 
 ## The anti-approach pulse ring, owned and ticked by the brain.
@@ -469,6 +523,9 @@ func _on_phase_entered(_index: int, phase_id: StringName) -> void:
 			_part_shield.collapse()
 		CarrierBrain.CORE_EXPOSED:
 			_expose_core()
+		CarrierBrain.OVERLOAD:
+			_exhaust_burning = true
+			_critical_overlay.visible = true
 
 
 func _expose_core() -> void:

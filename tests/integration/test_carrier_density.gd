@@ -2,7 +2,7 @@
 ## `test_dreadnought_density.gd` method against the same frozen bounds, none widened. Assault harness only (Open Space has no density rule).
 ##
 ## The real carrier with its hangars live, pinned in view (a crossing is shorter than the count, so this is its upper bound and a route's hold), hand-ticked
-## at 1/60. Every rung is reached by wrecking parts; both guns always live. A launch (a mount's round or rocket, a side beam's start) is counted, and a pooled
+## at 1/60. Every rung is reached by wrecking parts (`overload` is left out: in Assault it adds and quickens no weapon); both guns always live. A launch (a mount's round or rocket, a side beam's start) is counted, and a pooled
 ## one goes back to its pool at once. The drones are launched but carry no gun.
 extends GutTest
 

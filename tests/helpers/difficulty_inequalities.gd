@@ -24,7 +24,7 @@ extends RefCounted
 
 ## Every registered rule (t4 added the first two, t5 the Ram's four and the Sniper's one, t6 the corvette's, the Mine Layer's and
 ## the Hacker's, t7 the two rocket rules, t8 the Dreadnought's two, the Fortress's two and the Heavy Gunship's two;
-## Phase 18 t6 the Carrier's side beam).
+## Phase 18 t6 the Carrier's side beam, t10 its ram).
 static func rules() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append({
@@ -159,6 +159,13 @@ static func rules() -> Array[Dictionary]:
 		"levels": EnemyDifficulty.MASK_ALL,
 		"check": _check_carrier_side_beam_fits_period,
 		"reason": "A side beam refuses start() while it warns or is lit: side_beam_period >= telegraph_seconds + commit_seconds + active_seconds + 1/60 = 3.72 s. side_beam_period is a cooldown field, floored at 4.0.",
+	})
+	out.append({
+		"name": "carrier_ram_lane",
+		"scene": "res://assault/scenes/enemies/carrier/carrier.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_carrier_ram_lane,
+		"reason": "The frozen ram lane leaves time to step out: ram_wind_up_seconds x (1 - ram_track_fraction) >= (88 + player hurt radius) / cruise + 0.25 for both player ships (test_carrier_ram.gd). ram_wind_up_seconds is a telegraph field, floored at 1.0; ram_track_fraction stays untagged.",
 	})
 	return out
 
@@ -325,8 +332,19 @@ static func _check_dreadnought_ram_lane(entity: Object) -> String:
 	var ship := entity as Dreadnought
 	if ship == null or ship.config == null:
 		return "the entity is not a configured Dreadnought"
+	return _lane_error(ship, ship.config.ram_wind_up_seconds * (1.0 - ship.config.ram_track_fraction))
+
+
+static func _check_carrier_ram_lane(entity: Object) -> String:
+	var ship := entity as Carrier
+	if ship == null or ship.config == null:
+		return "the entity is not a configured Carrier"
+	return _lane_error(ship, ship.config.ram_wind_up_seconds * (1.0 - ship.config.ram_track_fraction))
+
+
+## A ram lane as wide as [param ship]'s hull, frozen for [param window] s: both player ships must get from its middle to clear of it, 0.25 s of reaction included.
+static func _lane_error(ship: Node, window: float) -> String:
 	var hull := (ship.get_node(^"CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D
-	var window: float = ship.config.ram_wind_up_seconds * (1.0 - ship.config.ram_track_fraction)
 	for path: String in ["res://assault/scenes/player/player_fighter.tscn", "res://open_space/scenes/entities/player/player_ship.tscn"]:
 		var player := (load(path) as PackedScene).instantiate()
 		var radius := 0.0

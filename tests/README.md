@@ -982,6 +982,10 @@ row that stands at the ship's side from `underway` on meets a beam: write `side_
 GUT `Time` 216.85 → 220.06 s with them (4460 → 4469 tests), so `test_no_rails.gd`'s `blank()` was made to copy code in runs instead of one character at a
 time (rule 4; the same text for all 826 `.gd` files and the edge cases, by a differential run): that file 7.4 → 0.7 s. After: GUT `Time` 213.45 s, about 5.5 s under the 219 s line.
 
+**Phase 18 t10 (the Carrier's overload and ram, 2026-12-25).** New `tests/integration/test_carrier_ram.gd` (19 functions, 3.5 s; hand-ticked with the idle clock frozen, 30 s and 60 s rows); new rows in
+`test_carrier_phases.gd` (0.4 s); `Phase.keys()` in `test_carrier.gd` and the Carrier table of `test_difficulty_heavies.gd` extended. GUT `Time` 214.24 → 218.15 s (`scripts/gate-time.sh`, one run each,
+4469 → 4492 tests): under the 219 s line with about 0.9 s left: the next task that adds rows must buy its room first. A row that lowers a Carrier's core to 240 HP in Open Space meets a ram.
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising

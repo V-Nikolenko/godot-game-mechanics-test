@@ -18,11 +18,15 @@ const DIFFICULTY_LEVERS := {
 	&"first_launch_delay": &"cooldown",
 	&"door_open_seconds": &"telegraph",
 	&"side_beam_period": &"cooldown",
+	&"ram_cooldown": &"cooldown",
+	&"ram_wind_up_seconds": &"telegraph",
 }
-## `side_beam_period` must outlast the beam it restarts (`carrier_side_beam_fits_period`, tests/helpers/difficulty_inequalities.gd).
+## Rules in tests/helpers/difficulty_inequalities.gd: `side_beam_period` must outlast the beam it restarts (`carrier_side_beam_fits_period`), the frozen ram lane must
+## leave time to step out of it (`carrier_ram_lane`; `ram_track_fraction` stays untagged).
 const DIFFICULTY_FLOORS := {
 	&"door_open_seconds": 0.6,
 	&"side_beam_period": 4.0,
+	&"ram_wind_up_seconds": 1.0,
 }
 const DIFFICULTY_VALUES := {
 	&"max_concurrent_attacks": [1, 2, 3, 3],
@@ -65,6 +69,8 @@ const DIFFICULTY_VALUES := {
 @export var core_exposure_count: int = 3
 ## In `underway` each side battery's own `cooldown_seconds` is multiplied by this (in `core_exposed` by `panic_battery_factor` instead, not on top).
 @export var underway_battery_factor: float = 0.85
+## `overload` (Phase 18 t10) once the core is at or below this share of its HP.
+@export var overload_ratio: float = 0.4
 
 @export_group("Part Shields")
 ## The bubble on each engine and hangar until `underway` (`ShieldSector` without a generator): points, seconds without a hit before it refills, seconds from empty to
@@ -133,6 +139,39 @@ const DIFFICULTY_VALUES := {
 @export var panic_pulse_factor: float = 0.5
 ## ... and each side battery's own `cooldown_seconds` by this (the bow and the bank keep theirs).
 @export var panic_battery_factor: float = 0.7
+
+@export_group("Ram")
+## Open Space only, in `overload`, with a live engine (`RamCycle`; docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.10). Seconds from the overload to the first ram, from the end
+## of one ram to the next, and after one that was called off or cut short.
+@export var ram_first_delay: float = 0.5
+@export var ram_cooldown: float = 8.0
+@export var ram_retry_delay: float = 2.0
+## The turn rate in line-up and wind-up is multiplied by this (1.05 rad/s with both engines). Not aimed within the tolerance (degrees) after the cap (s): called off.
+@export var overload_turn_factor: float = 3.0
+@export var ram_line_up_cap: float = 5.0
+@export var ram_aim_tolerance_deg: float = 8.0
+## The aim leads the player by the flight time, held between these (s).
+@export var ram_lead_min: float = 0.15
+@export var ram_lead_max: float = 0.6
+## The lane is drawn for the wind-up (s); the nose tracks for this share of it, then the line is frozen.
+@export var ram_wind_up_seconds: float = 1.2
+@export var ram_track_fraction: float = 0.4
+## The charge: speed (px/s), how far past the player (px) and for how long at most (s). It ends on the leash circle; one shorter than the minimum (px) is not flown.
+@export var ram_speed: float = 560.0
+@export var ram_overshoot: float = 200.0
+@export var ram_max_time: float = 2.0
+@export var ram_min_length: float = 240.0
+## Contact damage during the charge; `collision_damage` at every other time.
+@export var ram_damage: int = 35
+## Standing still after a charge (s): the player's moment at the core.
+@export var ram_recover_seconds: float = 2.0
+
+@export_group("Exhaust")
+## From `overload` on each live engine lays an `EngineWake` puff every this many px it travels ...
+@export var exhaust_spacing: float = 48.0
+## ... with at most this many alive, at this share of the Dreadnought's puff radius.
+@export var exhaust_max_live: int = 24
+@export var exhaust_radius_factor: float = 0.8
 
 @export_group("Hangars")
 ## The payload of each hangar, as scene paths (flat: a String, loaded once at the first launch). Open Space: swarm drones from the port hangar,

@@ -31,6 +31,7 @@
 [ext_resource type="Script" path="res://global/boss/boss_phase.gd" id="28_cv"]
 [ext_resource type="PackedScene" path="res://assault/scenes/enemies/carrier/carrier_side_beam.tscn" id="40_cv"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/beam_emitter.png" id="41_cv"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/critical_overlay.png" id="42_cv"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_cv"]
 resource_local_to_scene = true
@@ -108,6 +109,14 @@ roles = Array[int]([0, 1, 2])
 count = 3
 changes = 63
 
+[sub_resource type="Resource" id="BossPhase_overload"]
+script = ExtResource("28_cv")
+phase_id = &"overload"
+trigger = 2
+health_module = &"core"
+health_ratio = 0.4
+changes = 41
+
 [node name="Carrier" type="CharacterBody2D"]
 collision_layer = 0
 collision_mask = 0
@@ -117,6 +126,10 @@ core_open_texture = ExtResource("38_cv")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_cv")
 texture = ExtResource("3_cv")
+
+[node name="CriticalOverlay" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("42_cv")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_hull")
@@ -215,6 +228,9 @@ shape = SubResource("RectangleShape2D_part")
 position = Vector2(0, -24)
 script = ExtResource("13_cv")
 
+[node name="WakePoint" type="Marker2D" parent="Modules/EnginePort"]
+position = Vector2(0, -24)
+
 [node name="EngineStarboard" type="Node2D" parent="Modules"]
 position = Vector2(-56, -116)
 script = ExtResource("10_cv")
@@ -239,6 +255,9 @@ shape = SubResource("RectangleShape2D_part")
 [node name="Light" type="Node2D" parent="Modules/EngineStarboard"]
 position = Vector2(0, -24)
 script = ExtResource("13_cv")
+
+[node name="WakePoint" type="Marker2D" parent="Modules/EngineStarboard"]
+position = Vector2(0, -24)
 
 [node name="GunPort" type="Node2D" parent="Modules"]
 position = Vector2(64, 40)
@@ -432,4 +451,4 @@ script = ExtResource("9_cv")
 
 [node name="PhaseDriver" type="Node" parent="."]
 script = ExtResource("27_cv")
-phases = Array[ExtResource("28_cv")]([SubResource("BossPhase_screen"), SubResource("BossPhase_underway"), SubResource("BossPhase_core_exposed")])
+phases = Array[ExtResource("28_cv")]([SubResource("BossPhase_screen"), SubResource("BossPhase_underway"), SubResource("BossPhase_core_exposed"), SubResource("BossPhase_overload")])

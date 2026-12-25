@@ -6064,3 +6064,18 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - A held or out-of-arc stern gun in TRACK lights the hull ARMED, as the held bank and the batteries already do.
 - Density (worst mean / 2 s peak): 2.2 / 6, 2.0 / 7, 2.6 / 10 against 13.3 / 30. No cooldown was lengthened.
 - Gate time: `test_no_rails.gd`'s `blank()` copies code in runs (same output; 7.4 -> 0.7 s).
+
+**As built, t10 (the Carrier's overload and final ram).**
+- As planned: rung `overload` (`CarrierConfig.overload_ratio` 0.4), `CriticalOverlay`, `WakePoint` on each engine, `CarrierBrain.Phase` + `RAM_LINE_UP` / `RAM_WIND_UP` / `RAM_CHARGE` / `RAM_RECOVER`, `RamCycle` and `WakeTrail` used
+  unchanged, tags and `carrier_ram_lane`. Seams: `Carrier.ram()`, `Carrier.route_tick(delta)`, `CarrierBrain.cancel_ram()`. Snapshot entries appended: `movement` [2] ram armed (hub only), `arena` [1] exhaust burning,
+  `visuals` [2] overlay shown, and the light mode `&"venting"`.
+- **The pulse ring and the bank's salvo are treated like the side beam** (the plan names only mounts and beams): a due ram waits them out and holds new ones, and no beam or ring starts until the recovery is over. The ring is a child of the hull and grows to
+  r 420, so a charge would carry it over a player who had stepped out of the lane, and its clock would set it off on the first tick of nearly every recovery.
+- **The hull stands still in every step but the charge** (`mover.halt()`): at its own braking a charge would coast 3.9 km, and the frozen lane would slide.
+- **A ram the leash would refuse is not due** (line to the player under `ram_min_length` 240 inside the circle), so it holds no weapon back. The check at the freeze stays for a player who moves during the line-up.
+- **From the overload on the circle is a promise between rams too:** the retreat point lies one stopping distance (61 px) inside it. Before the overload PANIC still runs about 9 px past the circle, as shipped; a hull caught in that overshoot when the overload
+  comes coasts at most about as far before it turns back.
+- With no engine left an overloaded Carrier stays put (§2.10); before the overload PANIC still creeps at 28 px/s.
+- A player who circles at about the hull's own line-up turn rate can keep it lining up until the 5 s cap, and no ring starts in that time.
+- The exhaust is ticked by the root, not the brain, because a route never ticks the brain; `route_tick()` also runs in the flight out.
+- For the owner's play check: 24 live puffs run out partway through a long charge; the dead stop at the charge's end may look abrupt.

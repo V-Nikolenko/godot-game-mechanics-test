@@ -1,8 +1,8 @@
-# Engine Wake — the Dreadnought's burning exhaust
+# Engine Wake — a capital ship's burning exhaust
 
 **Role / threat:** One puff of the exhaust trail a hunting Dreadnought leaves behind it (IDEAS §9 "engine wake hazard", §24 "dangerous
 exhaust trails"). It hurts whoever flies through it, the player and other enemies alike, never the ship that left it. It pulls and slows
-nothing; the AI keeps clear of it. Phase 12 plan §2.5 (`docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md`).
+nothing; the AI keeps clear of it. An overloaded Carrier leaves the same puffs at 0.8 of the radius (Phase 18 t10). Phase 12 plan §2.5 (`docs/plans/cmug256tc003lm52wbdoxucrr/3-plan.md`).
 
 ## Stats
 

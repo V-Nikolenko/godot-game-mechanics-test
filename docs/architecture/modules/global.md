@@ -419,7 +419,7 @@ Gated by `tests/integration/test_boss_reinforcements.gd` (fixture `tests/helpers
 
 ### Capital-ship ram — `boss/ram_cycle.gd`, `boss/ram_lane.gd` (enemy rework phase 12 t10, shared since phase 18 t8)
 
-One fair ram for every capital ship. The Dreadnought flies it in `critical`; it was cut out of `DreadnoughtBrain` with no behaviour change.
+One fair ram for every capital ship. The Dreadnought flies it in `critical` (it was cut out of `DreadnoughtBrain` with no behaviour change), the Carrier in `overload`, Open Space only (Phase 18 t10).
 
 - **`RamCycle`** (RefCounted, built by the brain): `Step { IDLE, LINE_UP, WIND_UP, CHARGE, RECOVER }` (append-only), `step_changed(step)`.
   `new(params, mover, lane, contact_box, hull_size)`; `begin(pos, heading)`; `tick(delta, pos, heading, target, turn, length_limit, clamp_dir)` once per owner tick
@@ -434,13 +434,17 @@ One fair ram for every capital ship. The Dreadnought flies it in `critical`; it 
 - `line_frozen()`, `aim_point()`, `charge_dir()` / `charge_point()` / `charge_length()` / `charge_limit()` keep their last values after the cycle ends; ask `step()` too.
 - **`RamLane`** (Node2D, a child of the hull): the drawn warning, the hull's beam wide from the bow, as long as the charge. No collision; the hull's contact box hurts.
 
-Gated by `tests/unit/test_ram_cycle.gd` (a bare rig) and `tests/integration/test_dreadnought_ram.gd`.
+- **The mover decides how a charge ends.** `RamCycle` only lets the boost run out. The Dreadnought's mover has no limits, so it stops at once; one with a `braking` limit coasts on
+  (560 px/s at the Carrier's 40 px/s²: 3.9 km). `CarrierBrain._on_ram_step()` calls `mover.halt()` on every step but CHARGE, which also keeps the frozen lane still.
+
+Gated by `tests/unit/test_ram_cycle.gd` (a bare rig), `tests/integration/test_dreadnought_ram.gd` and `tests/integration/test_carrier_ram.gd`.
 
 ### Capital-ship exhaust trail — `boss/wake_trail.gd` (enemy rework phase 12 t9, shared since phase 18 t9)
 
-The burning puffs behind a capital ship's engines. The Dreadnought lays it; it was cut out of `DreadnoughtBrain` with no behaviour change.
+The burning puffs behind a capital ship's engines. The Dreadnought lays it (it was cut out of `DreadnoughtBrain` with no behaviour change), and the overloaded Carrier (Phase 18 t10), whose **root** ticks it, also from `route_tick()`, because a route
+never ticks a brain.
 
-- **`WakeTrail`** (RefCounted, built by the brain): `new(tree_host, points, spacing, max_live, owner_group)`; `tick()` once per owner tick while the engines burn
+- **`WakeTrail`** (RefCounted, built by the ship): `new(tree_host, points, spacing, max_live, owner_group)`; `tick()` once per owner tick while the engines burn
   (its only clock), `reset()` on every tick they do not (the next `tick()` starts a fresh spacing). `set_factors(radius_factor, life_factor)` applies to later puffs.
 - `points` is id -> `Callable` returning that engine's live exhaust `Node2D`, or null once it is a wreck (a dead engine stops at once and is forgotten). Make them from
   methods, not lambdas.
@@ -449,7 +453,7 @@ The burning puffs behind a capital ship's engines. The Dreadnought lays it; it w
   steer `owner_group`.
 - **The owner** decides when the engines burn, the factors, and which parts are engines.
 
-Gated by `tests/unit/test_wake_trail.gd` (a bare rig) and `tests/integration/test_dreadnought_wake.gd`.
+Gated by `tests/unit/test_wake_trail.gd` (a bare rig) and `tests/integration/test_dreadnought_wake.gd`; the Carrier's in `test_carrier_phases.gd`.
 
 ### CollisionLayers — `global/physics/collision_layers.gd`
 
@@ -1415,7 +1419,7 @@ Nothing here was play-tested; every number is judgement.
   refuses `start()` while running, when the owner's countdown re-arms anyway (`FortressBrain._countdown()`), hence
   `critical_ring_period`'s 3.2 floor (the ring is busy 3.133 s; unfloored, the harder level would fire half as often). Registry
   rules added (all four): `dreadnought_broadside_cooldown`, `dreadnought_ram_lane`, `fortress_ring_fits_period`,
-  `fortress_spoke_fits_period`, `heavy_gunship_emergency_boost`, `heavy_gunship_break_window`; Phase 18 t6 added `carrier_side_beam_fits_period` (`side_beam_period` floored at 4.0) and gave the Carrier the
+  `fortress_spoke_fits_period`, `heavy_gunship_emergency_boost`, `heavy_gunship_break_window`; Phase 18 t6 added `carrier_side_beam_fits_period` (`side_beam_period` floored at 4.0), t10 `carrier_ram_lane` (`ram_wind_up_seconds` floored at 1.0), and t6 gave the Carrier the
   bosses' `max_concurrent_attacks` values. The other structure configs (Jamming
   Structure, Laser Emitter, Power Source, Shield Generator) carry no map. **A host can hold its pod's rockets down:**
   `RocketBatteryMount` takes `min(host level, host.rocket_difficulty_cap())`; the Heavy Gunship answers NORMAL, because sharper

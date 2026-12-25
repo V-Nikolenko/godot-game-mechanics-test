@@ -482,7 +482,8 @@ func test_the_config_the_builder_and_the_phase_order() -> void:
 	var probe := (load(WaveBuilder.CARRIER) as PackedScene).instantiate()
 	assert_true(probe is Carrier, "CARRIER loads a Carrier")
 	probe.free()
-	assert_eq(Phase.keys(), ["CRUISE", "SCREEN", "PANIC", "CROSS", "IDLE", "NOTICING", "RETURNING"], "the append-only phase order")
+	assert_eq(Phase.keys(), ["CRUISE", "SCREEN", "PANIC", "CROSS", "IDLE", "NOTICING", "RETURNING", "RAM_LINE_UP", "RAM_WIND_UP", "RAM_CHARGE",
+		"RAM_RECOVER"], "the append-only phase order")
 	var c := SCENE.instantiate() as Carrier
 	assert_true(c.world_anchored_x, "a wave spawn is world-anchored by default")
 	c.free()

@@ -1,5 +1,6 @@
-## The Carrier's boss ladder `screen` -> `underway` -> `core_exposed` (docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.5, §4.4; Phase 18 t5, task plan
-## docs/plans/cmy1juvpr01pgpk2xu3ghukoh/3-plan.md). Intent tests.
+## The Carrier's boss ladder `screen` -> `underway` -> `core_exposed` -> `overload` (docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.5, §4.4; Phase 18 t5, task plan
+## docs/plans/cmy1juvpr01pgpk2xu3ghukoh/3-plan.md; `overload` with its exhaust: t10, docs/plans/cmy1juvq601q0pk2xbat7tq2b/3-plan.md, its ram in test_carrier_ram.gd).
+## Intent tests.
 ##
 ## Hand-ticked at 1/60 (`_tick`, the `test_carrier.gd` driver) in both harnesses; the route rows fly a real `WaveManager` spawn through its follower; one row
 ## runs on real physics at the 16x clock with the carriers' own physics off, so a bullet meets the authored geometry.
@@ -27,14 +28,18 @@ const KEYS := {
 const CROSSING_CHANGES := {
 	&"underway": [&"attacks", &"vulnerable"],
 	&"core_exposed": [&"arena", &"attacks", &"reinforcements", &"visuals", &"vulnerable"],
+	&"overload": [&"arena", &"visuals"],
 }
 const ROUTE_CHANGES := {
 	&"underway": [&"attacks", &"vulnerable"],
 	&"core_exposed": [&"attacks", &"visuals", &"vulnerable"],
+	&"overload": [&"arena", &"visuals"],
 }
 const BULLET_DAMAGE := 50
 const SHOT := 110.0
 const QUIET := 1.0e6
+## 40 % of the core's 600 HP.
+const OVERLOAD_HP := 240
 const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1
 
 var _root: Node
@@ -143,7 +148,7 @@ func test_the_ladder_takes_its_thresholds_from_the_config() -> void:
 	var h = _world("open_space")
 	var c := _spawn(h, Vector2(0.0, -775.0))
 	var d := c.phase_driver()
-	assert_eq(range(3).map(func(i: int) -> StringName: return d.phase(i).phase_id), [&"screen", &"underway", &"core_exposed"])
+	assert_eq(d.phases.map(func(p: BossPhase) -> StringName: return p.phase_id), [&"screen", &"underway", &"core_exposed", &"overload"])
 	assert_eq([d.phase(1).count, d.phase(2).count], [2, 3])
 	assert_eq(d.current_id(), &"screen", "entered in _ready()")
 
@@ -218,8 +223,11 @@ func test_each_rung_changes_its_aspects_in_the_hub_and_in_the_crossing(mode: Str
 	_tick(c)
 	assert_eq(c.phase_snapshot(), fresh, "%s: boundary: one lost part is no phase, not even an engine" % mode)
 	var before := fresh
-	for step in [["HangarPort", 1], ["GunPort", 2]]:
-		_wreck(c, [step[0]])
+	for step in [["HangarPort", 1], ["GunPort", 2], ["Core", 3]]:
+		if step[0] == "Core":
+			_part(c, "Core").health.set_health(OVERLOAD_HP)
+		else:
+			_wreck(c, [step[0]])
 		var phase := c.phase_driver().phase(step[1])
 		var after := c.phase_snapshot()
 		assert_eq(c.phase_driver().current_id(), phase.phase_id)
@@ -259,7 +267,7 @@ func test_on_a_route_each_rung_changes_the_fight_but_not_the_flight() -> void:
 	var doors := [0]
 	c.hangars().door_changed.connect(func(_id: StringName, _d: int) -> void: doors[0] += 1)
 	var before := c.phase_snapshot()
-	var rung := {30: ["EnginePort", "HangarPort"], 90: ["GunPort"]}
+	var rung := {30: ["EnginePort", "HangarPort"], 90: ["GunPort"], 140: []}
 	var apart := 0.0
 	for i in 200:
 		for k: Carrier in [c, twin]:
@@ -270,8 +278,10 @@ func test_on_a_route_each_rung_changes_the_fight_but_not_the_flight() -> void:
 			assert_eq(c.phase_snapshot(), before, "the first tick changes nothing")
 		if rung.has(i):
 			_wreck(c, rung[i])
+			if i == 140:
+				_part(c, "Core").health.set_health(OVERLOAD_HP)
 			var id := c.phase_driver().current_id()
-			assert_eq(id, &"underway" if i == 30 else &"core_exposed")
+			assert_eq(id, {30: &"underway", 90: &"core_exposed", 140: &"overload"}[i])
 			var after := c.phase_snapshot()
 			assert_eq(_step_errors(ROUTE_CHANGES[id], before, after), [], "route: %s" % id)
 			before = after
@@ -617,3 +627,144 @@ func test_the_stern_gun_has_its_own_seeded_generator() -> void:
 	assert_eq(c.bow_mount().rng, _brain(c).rng, "control: the older hull mounts share the brain's")
 	assert_ne(c.stern_mount().rng, _brain(c).rng)
 	assert_eq(c.stern_mount().rng.seed, 99 ^ Carrier.STERN_SEED_SALT)
+
+
+# ══ 10. The overload (Phase 18 t10, §2.10, §4.8) ════════════════════════════════════════════════════
+
+## [param c] with an open core and both engines alive unless [param losses] says otherwise, at [param hp] core points.
+func _open_core(c: Carrier, hp: int = 600, losses: Array = ["HangarPort", "HangarStarboard", "GunPort"]) -> void:
+	_wreck(c, losses)
+	_part(c, "Core").health.set_health(hp)
+
+
+func _overlay(c: Carrier) -> Sprite2D:
+	return c.get_node("CriticalOverlay") as Sprite2D
+
+
+func test_the_core_overloads_at_forty_per_cent_and_never_calms_down() -> void:
+	assert_eq(SHIPPED.overload_ratio, 0.4)
+	var h = _world("open_space")
+	var c := _spawn(h, Vector2(0.0, -775.0))
+	_open_core(c)
+	await get_tree().process_frame  # the core opens deferred
+	var core := _part(c, "Core")
+	core.hurt_box.received_damage.emit(359)
+	assert_eq([core.health.current_health, c.phase_driver().current_id()], [241, &"core_exposed"], "one point above")
+	core.hurt_box.received_damage.emit(1)
+	assert_eq([core.health.current_health, c.phase_driver().current_id()], [240, &"overload"], "at it")
+	core.health.set_health(600)
+	_tick(c)
+	assert_eq(c.phase_driver().current_id(), &"overload", "a repair does not undo it")
+	assert_true(_overlay(c).visible)
+
+	var early := _spawn(h, Vector2(600.0, -775.0), {"overload_ratio": 0.5})
+	_open_core(early, 300)
+	assert_eq(early.phase_driver().current_id(), &"overload", "a private ratio of 0.5")
+	var fresh := SCENE.instantiate() as Carrier
+	assert_eq(fresh.phase_driver().phase(3).health_ratio, 0.4, "the scene's shared phase was never written")
+	fresh.free()
+
+
+func test_the_overload_shows_on_the_hull_and_the_core(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var c := _spawn(h, Vector2(640.0, 100.0) if h.is_assault else Vector2(0.0, -775.0))
+	var overlay := _overlay(c)
+	assert_eq(overlay.texture.resource_path.get_file(), "critical_overlay.png")
+	assert_lt(c.get_node("Sprite2D").get_index(), overlay.get_index(), "over the hull")
+	assert_lt(overlay.get_index(), c.get_node("Modules").get_index(), "under the parts")
+	var light := _part(c, "Core").get_node("Light") as StateLight
+	for hp in [600, OVERLOAD_HP]:
+		_open_core(c, hp)
+		assert_eq(overlay.visible, hp == OVERLOAD_HP, "%s: core at %d" % [mode, hp])
+		var seen := {}
+		for i in 40:
+			_tick(c)
+			seen[light.get_state()] = true
+		var live: int = StateLight.State.VENTING if hp == OVERLOAD_HP else StateLight.State.ARMED
+		var keys := seen.keys()
+		keys.sort()
+		assert_eq(keys, [StateLight.State.OFF, live], "%s: the core light at %d" % [mode, hp])
+
+
+## A hazard container for the puffs; without one they are skipped.
+func _hazards(h) -> Node2D:
+	var box := Node2D.new()
+	box.add_to_group(Hazards.CONTAINER_GROUP)
+	h.root.add_child(box)
+	return box
+
+
+## Both live engines burn a puff every 48 px once the core is critical; the ship and what is in its owner group take nothing from them.
+func test_the_overloaded_engines_burn_a_trail(mode: String = use_parameters(MODES)) -> void:
+	assert_eq([SHIPPED.exhaust_spacing, SHIPPED.exhaust_max_live, SHIPPED.exhaust_radius_factor], [48.0, 24, 0.8])
+	var h = _world(mode)
+	var box := _hazards(h)
+	var c := _spawn(h, Vector2(640.0, 0.0) if h.is_assault else Vector2(0.0, -400.0))
+	for part_name in ["EnginePort", "EngineStarboard"]:
+		assert_eq((_part(c, part_name).get_node("WakePoint") as Node2D).position, Vector2(0.0, -24.0), "%s: the stern edge" % part_name)
+	_open_core(c)
+	for i in 120:
+		_tick(c)
+	await get_tree().process_frame
+	assert_eq(box.get_child_count(), 0, "%s: none before the overload" % mode)
+	_part(c, "Core").health.set_health(OVERLOAD_HP)
+	_brain(c)._ram_left = QUIET  # the trail alone
+	# Four puffs of each engine: the point's own path, so a turning hull lays them where the engine went.
+	var paths := {"EnginePort": 0.0, "EngineStarboard": 0.0}
+	var last := {}
+	for i in 400:
+		_tick(c)
+		for part_name: String in paths:
+			var at: Vector2 = _part(c, part_name).get_node("WakePoint").global_position
+			if last.has(part_name):
+				paths[part_name] += at.distance_to(last[part_name])
+			last[part_name] = at
+		if paths["EnginePort"] > 200.0 and paths["EngineStarboard"] > 200.0:
+			break
+	await get_tree().process_frame
+	var want := int(paths["EnginePort"] / 48.0) + int(paths["EngineStarboard"] / 48.0)
+	assert_gte(want, 8, "%s: precondition: it moved" % mode)
+	assert_between(box.get_child_count(), want - 2, want + 1, "%s: one puff per 48 px per engine" % mode)
+	var puff := box.get_child(0) as EngineWake
+	assert_eq(puff.damage_exempt_group, c.owner_group(), "%s: never its own ship or drones" % mode)
+	assert_almost_eq(puff.radius, 32.0, 0.01, "%s: 0.8 of a Dreadnought's" % mode)
+	# A wreck stops at once.
+	_wreck(c, ["EnginePort", "EngineStarboard"])
+	var before := box.get_child_count()
+	for i in 120:
+		_tick(c)
+	await get_tree().process_frame
+	assert_eq(box.get_child_count(), before, "%s: no engine, no trail" % mode)
+
+
+## The route ship: the overlay, and the trail both along the route and in the flight out after its end.
+func test_on_a_route_the_overload_trails_exhaust_into_the_exit() -> void:
+	var h = _world("assault")
+	(h.root.get_node("ArenaCamera") as ArenaCamera).set_physics_process(false)
+	var box := _hazards(h)
+	var wm := WaveManager.new()
+	wm.enemy_container = h.root
+	h.root.add_child(wm)
+	wm.set_physics_process(false)
+	var c := _route_carrier(wm, Vector2(400.0, 150.0))
+	var f := c.get_node("RouteFollower") as RouteFollower
+	var ended := [false]
+	f.route_finished.connect(func() -> void: ended[0] = true)
+	f._physics_process(DT)
+	_open_core(c, OVERLOAD_HP)
+	assert_true(_overlay(c).visible, "the overlay")
+	for i in 300:
+		f._physics_process(DT)
+	await get_tree().process_frame
+	var on_route := box.get_child_count()
+	assert_between(on_route, 8, 9, "40 px/s for 5 s: four puffs an engine")
+	assert_false(ended[0], "precondition: still on the route")
+	while not ended[0]:
+		f._physics_process(DT)
+	await get_tree().process_frame
+	var at_end := box.get_child_count()
+	for i in 90:
+		f._physics_process(DT)
+	await get_tree().process_frame
+	assert_gt(box.get_child_count(), at_end, "and in the flight out")
+	assert_true(c.is_ai_suspended(), "the brain never ran")
