@@ -972,6 +972,11 @@ ship knows **before** an `await`, because a physics step inside it can kill and 
 (a battery, not the bank, proves the ship fights; its hulls stand 740 px off because the gun reaches 700). GUT `Time` 211.51 → 212.00 s (`scripts/gate-time.sh`, one run each, 4383 → 4397 tests), under the 219 s line.
 `watch_signals()` on a Carrier that is freed inside the same test hung the suite: count the signal with a lambda instead.
 
+**Phase 18 t6 (the Carrier's side beam, 2026-12-25).** New `tests/integration/test_carrier_side_beam.gd` (23 functions, 6.0 s; hand-ticked, 60 s rows in both harnesses for the attack cap; rounds go back to their
+pools at once, so no pool warnings); new values in the Carrier row of `test_difficulty_heavies.gd`; no other row edited. The suite had reached the line before it: GUT `Time` 218.69 → 225.23 s with the new file (4437 → 4460
+tests), then **217.27 s** after `test_no_rails.gd` got a memo for the text it blanks (rule 2: three sweeps parsed the same files; 16.1 → 7.7 s, no assertion changed). About 1.7 s are left under the 219 s line. A Carrier
+row that stands at the ship's side from `underway` on meets a beam: write `side_beam_first_delay = 1e6` to keep it out.
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising

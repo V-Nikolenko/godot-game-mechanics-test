@@ -334,7 +334,9 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   bursts)` / `bow_cannon(bursts)` follow the gunship's rule; `pulse_ring(gap_deg)` takes its gap from the cue and ends with the route.
   `cue_tail(launch)` = 0.8 + (count − 1) × spacing + the launch route's total. Lint L15 fails a layout whose Carrier's route ends before that tail does (its drones would vanish with it). Carrier spawns use `WORLD_X_VIEW_Y`. No rail fallback existed.
   A phase of its ladder (Phase 18 t5) shortens the battery cooldown a cue runs on, drops the part bubbles and opens the core; it moves nothing and launches nothing.
-  Gate `tests/integration/test_route_actions_carrier.gd`, the ladder `test_carrier_phases.gd`.
+  `side_beam(side)` (Phase 18 t6) burns that gun's `carrier_side_beam.tscn` in any phase, 3.85 s, never both sides, never together with that side's `battery` cue; `setup()` clears the
+  mounts' attack gate and `cancel()` puts the beams out at once.
+  Gate `tests/integration/test_route_actions_carrier.gd`, the ladder `test_carrier_phases.gd`, the beam `test_carrier_side_beam.gd`.
 - Gate `tests/integration/test_route_cues.gd` with the fixture actions file `tests/helpers/fixture_enemy_route_actions.gd` (and the
   `fixture_enemy_sub`, `fixture_enemy_inherited`, `fixture_plain_enemy` scenes for the resolution rows).
 

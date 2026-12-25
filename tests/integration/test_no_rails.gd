@@ -30,6 +30,8 @@ const WORLD_SCALE_ALLOWED := {
 }
 
 var _files: Array[String] = []
+## Path -> its blanked text: blanking walks every character, and three sweeps read the same files (gate-time rule 2, compute once).
+var _code: Dictionary = {}
 
 
 func before_all() -> void:
@@ -100,7 +102,13 @@ static func builder_hits(code: String) -> Array[String]:
 
 
 func _read(path: String) -> String:
-	return _code_of(path, FileAccess.get_file_as_string(path))
+	if not _code.has(path):
+		_code[path] = _code_of(path, FileAccess.get_file_as_string(path))
+	return _code[path]
+
+
+func after_all() -> void:
+	_code.clear()
 
 
 func test_the_sweep_finds_files() -> void:

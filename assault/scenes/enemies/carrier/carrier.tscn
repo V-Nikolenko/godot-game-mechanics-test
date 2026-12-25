@@ -29,6 +29,8 @@
 [ext_resource type="Script" path="res://global/boss/reinforcement_bay.gd" id="26_cv"]
 [ext_resource type="Script" path="res://global/boss/boss_phase_driver.gd" id="27_cv"]
 [ext_resource type="Script" path="res://global/boss/boss_phase.gd" id="28_cv"]
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/carrier/carrier_side_beam.tscn" id="40_cv"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/beam_emitter.png" id="41_cv"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_cv"]
 resource_local_to_scene = true
@@ -252,6 +254,14 @@ script = ExtResource("4_cv")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/GunPort/HurtBox"]
 shape = SubResource("RectangleShape2D_part")
 
+[node name="BeamSlot" type="Node2D" parent="Modules/GunPort"]
+position = Vector2(24, 0)
+
+[node name="SideBeam" parent="Modules/GunPort/BeamSlot" instance=ExtResource("40_cv")]
+
+[node name="Emitter" type="Sprite2D" parent="Modules/GunPort/BeamSlot"]
+texture = ExtResource("41_cv")
+
 [node name="MountSlots" type="Node2D" parent="Modules/GunPort"]
 
 [node name="Slot0" type="Marker2D" parent="Modules/GunPort/MountSlots"]
@@ -279,6 +289,16 @@ script = ExtResource("4_cv")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/GunStarboard/HurtBox"]
 shape = SubResource("RectangleShape2D_part")
+
+[node name="BeamSlot" type="Node2D" parent="Modules/GunStarboard"]
+position = Vector2(-24, 0)
+rotation = 3.1415927
+
+[node name="SideBeam" parent="Modules/GunStarboard/BeamSlot" instance=ExtResource("40_cv")]
+
+[node name="Emitter" type="Sprite2D" parent="Modules/GunStarboard/BeamSlot"]
+flip_v = true
+texture = ExtResource("41_cv")
 
 [node name="MountSlots" type="Node2D" parent="Modules/GunStarboard"]
 

@@ -14,7 +14,7 @@ extends BaseEnemy
 ## applies what a rung means in `_on_phase_entered()`, inside the damage callback, so only flags, plain numbers and deferred calls. It runs the same in the hub, in
 ## the crossing and on a route (the driver hears damage in all three; only the movement and the emergency launch are the brain's).
 ##   `screen`        a breakable bubble on each engine and hangar (`part_shield()`), half speed inside the band, the missile bank held.
-##   `underway`      2 lost: the bubbles collapse for good, full speed, batteries × 0.85.
+##   `underway`      2 lost: the bubbles collapse for good, full speed, batteries × 0.85, the side beam armed.
 ##   `core_exposed`  3 lost: the core opens, batteries × 0.7, the bank armed, the pulse twice as often, PANIC and the emergency launch.
 ## `phase_snapshot()` is what each rung set (IDEAS §25: every rung changes at least two of six aspects). The brain's movement `Phase` is another thing.
 ##
@@ -31,6 +31,9 @@ extends BaseEnemy
 ## a PURSUIT-only rocket bank (`missile_cooldown`, held until the core opens), hull systems that fall silent only with the carrier. `AntiApproachRing` (`carrier_pulse_ring.tscn`,
 ## r 420) is the pulse against hull-huggers; it exempts this hull and its owner group (launched children, t8) and, like every enemy energy weapon,
 ## never reaches a part. The brain ticks all of them; `died` ends the ring at once.
+##
+## THE SIDE BEAM (Phase 18 t6, §2.6). `BeamSlot/SideBeam` on each gun part (`carrier_side_beam.tscn`) burns 900 px straight out of that flank from `underway` on;
+## the brain owns its clock, the slower turn while it is lit and the attack gate it shares with every mount. Shooting the gun away ends it for good.
 ##
 ## HANGARS (Phase 10 §2.8; on the shared boss launcher since Phase 18 t2, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.2). `CarrierHangars` fronts one
 ## `BossReinforcements` over the `Bay` of each HANGAR part: doors open (yellow light, the part hittable) `door_open_seconds` before each launch. Open Space:
@@ -62,6 +65,7 @@ const ROCKET_CLEARANCE := 4.0
 ## The escort container outlives a killed carrier by this (s), so its children's explosions are seen.
 const ESCORT_LINGER := 1.0
 const CORE := &"core"
+const BEAM_PATH := ^"BeamSlot/SideBeam"
 const BOW_SLOT := &"Bow"
 const DORSAL_SLOT := &"Dorsal"
 ## The outer parts whose wrecks count toward the core's exposure.
@@ -102,6 +106,7 @@ func _ready() -> void:
 		core.destroyed.connect(_on_core_destroyed)
 	_carrier_brain.bind_hull(_hull)
 	_build_weapons()
+	_build_side_beams()
 	_part_shield = ShieldSector.new(null, _shielded_parts(), _shield_params(), true)
 	_build_hangars()
 	_bind_ladder()
@@ -144,6 +149,19 @@ func _build_weapons() -> void:
 	_ring.setup(self, _owner_group)
 	died.connect(_carrier_brain.cancel_pulse)
 	_carrier_brain.bind_weapons(bow, bank, _ring)
+
+
+## The two side beams (Phase 18 t6), one per gun part, handed to the brain that ticks them. They end with the hull; a wrecked gun hides its lens.
+func _build_side_beams() -> void:
+	var beams := {}
+	for id: StringName in [CarrierBrain.GUN_PORT, CarrierBrain.GUN_STARBOARD]:
+		var gun := _hull.module(id)
+		var beam := gun.get_node(BEAM_PATH) as EnemyBeam
+		beam.setup(self, _owner_group)
+		beams[id] = beam
+		gun.destroyed.connect(_on_gun_destroyed)
+	_carrier_brain.bind_side_beams(beams)
+	died.connect(cancel_side_beams)
 
 
 ## The hangars: one `CarrierHangars` over the two HANGAR parts, launching into this hull's escort container with its owner group, ticked by the brain.
@@ -230,7 +248,7 @@ func phase_snapshot() -> Dictionary:
 	var routed := is_ai_suspended()
 	return {
 		&"movement": _carrier_brain.movement_snapshot(not (_assault or routed)),
-		&"attacks": _carrier_brain.attacks_snapshot(),
+		&"attacks": _carrier_brain.attacks_snapshot(not routed),
 		&"vulnerable": [not _part_shield.is_exposed(), _core_exposed],
 		&"arena": [1.0 if routed else _carrier_brain.pulse_factor()],
 		&"reinforcements": [not routed and _carrier_brain.is_deploy_ordered()],
@@ -276,6 +294,16 @@ func missile_mount() -> TurretMount:
 ## The hangars: doors, launches and dock points; `hangars().launcher()` is the shared launcher behind them.
 func hangars() -> CarrierHangars:
 	return _carrier_brain.hangars()
+
+
+## The side beam of gun part [param part_id] (`gun_port` / `gun_starboard`), or null for any other part.
+func side_beam(part_id: StringName) -> EnemyBeam:
+	return _carrier_brain.side_beam(part_id)
+
+
+## Puts both side beams out at once, warning or lit, the fade included.
+func cancel_side_beams() -> void:
+	_carrier_brain.cancel_side_beams()
 
 
 ## The anti-approach pulse ring, owned and ticked by the brain.
@@ -441,6 +469,11 @@ func _on_health_changed(current: int) -> void:
 		hangars().launcher().scuttle_all()
 		EscortContainer.linger(self, ESCORT_LINGER)
 	super._on_health_changed(current)
+
+
+## No lens glints on a wreck (the brain puts its beam out, `_on_module_destroyed()`).
+func _on_gun_destroyed(gun: EnemyModule) -> void:
+	(gun.get_node(BEAM_PATH).get_parent() as Node2D).visible = false
 
 
 func _on_core_destroyed(_part: EnemyModule) -> void:

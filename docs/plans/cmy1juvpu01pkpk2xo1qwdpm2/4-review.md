@@ -142,3 +142,8 @@ The row can only catch a build with one clock per side.
 - **Beam held by the cap.** With `_beam_waiting` set, only the bow or the bank can take a freed slot, once each before a cooldown: delayed, never starved, also at cap 1.
 - **Blocked beam.** `_beam_waiting` needs a geometrically free beam, so below the floor line the battery is not held, as the epic demands. Row 10 catches the opposite.
 - **Endings on a route.** `ModularHull.module_destroyed` reaches `_on_module_destroyed()` while the brain is suspended, and `died` is connected on the root.
+
+# Owner decision (2026-12-25)
+
+The two-round cap was reached with the design accepted and two test-row fixes outstanding; both fixes are in `3-plan.md`. The owner decided: **"Build it now"** - treat the reviewer's "no further
+objection" as the approval and build from the amended plan; the build breaks the code on purpose to confirm that the two edited rows catch it.

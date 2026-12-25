@@ -6041,6 +6041,15 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - The battery factor is written when the rung is entered, not at PANIC, because a route never ticks the brain. It multiplies the cooldown each mount had when `bind_weapons()` ran.
 - The slow `screen` is seen only while the ship backs off or returns to its leash: inside the band it stands still, as before.
 
+**As built, t6 (the Carrier's side beam and its attack gate).**
+- As planned: `carrier_side_beam.tscn` under `Modules/Gun*/BeamSlot/SideBeam`, `Carrier.side_beam(id)`, `CarrierBrain.attack_gate_for(part_id)` (`gun_port`, `gun_starboard`, `bow`, `dorsal`), the `side_beam(side)` cue, the two
+  difficulty tags. The stern gun joins the gate by binding its mount to a new id. New seams: `Carrier.cancel_side_beams()` (a route's end, death), `CarrierBrain.committed_attacks()`; `attacks_snapshot(autonomous)` takes the route.
+- **Aim, an addition to §2.6:** the beam lies 40 px nose-ward of the hull centre, so turning the side's normal at the player (today's facing) would send it past everyone who stands still. While a beam warns or is lit the hull lays the
+  beam's line on the player instead, and this wins over the list of a hull with one engine. The turn cap still bounds the tip. The ram (t10) must take the facing over only when no beam warns or is lit, as already decided.
+- In the crossing the beam has no arc test, so with one gun left its beam still comes, on its own side, even with the player on the dead one.
+- The starboard lens uses `flip_v`, not `flip_h`: its slot is turned by a half turn.
+- A beam started by a cue burns where the route points the hull; nothing caps a route's turn, so an author must not turn the ship under one.
+
 **As built, t13 (the Heavy Gunship's broadside wall).**
 - As planned: `TurretMount.Variant.BROADSIDE_WALL` = 11 (`BroadsideWallMount`), `TurretMountSlot.rng`, `Slot1` on both batteries, the `attacks` snapshot's weapon and walls a burst.
 - The seam every walk of a battery's mounts goes through is `HeavyGunship.armed_mount(part)`; `HeavyGunshipBrain.bind_mounts(hull, armed)` takes it as a second argument.

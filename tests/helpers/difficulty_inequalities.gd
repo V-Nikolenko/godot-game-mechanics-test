@@ -23,7 +23,8 @@ extends RefCounted
 
 
 ## Every registered rule (t4 added the first two, t5 the Ram's four and the Sniper's one, t6 the corvette's, the Mine Layer's and
-## the Hacker's, t7 the two rocket rules, t8 the Dreadnought's two, the Fortress's two and the Heavy Gunship's two).
+## the Hacker's, t7 the two rocket rules, t8 the Dreadnought's two, the Fortress's two and the Heavy Gunship's two;
+## Phase 18 t6 the Carrier's side beam).
 static func rules() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append({
@@ -151,6 +152,13 @@ static func rules() -> Array[Dictionary]:
 		"levels": EnemyDifficulty.MASK_ALL,
 		"check": _check_heavy_gunship_break_window,
 		"reason": "A break-away never defers DISENGAGE past the attack window: break_seconds <= brain.attack_window() (test_heavy_gunship.gd:293). The window is the built cannon mount's, whose charge is a telegraph field.",
+	})
+	out.append({
+		"name": "carrier_side_beam_fits_period",
+		"scene": "res://assault/scenes/enemies/carrier/carrier.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_carrier_side_beam_fits_period,
+		"reason": "A side beam refuses start() while it warns or is lit: side_beam_period >= telegraph_seconds + commit_seconds + active_seconds + 1/60 = 3.72 s. side_beam_period is a cooldown field, floored at 4.0.",
 	})
 	return out
 
@@ -356,6 +364,18 @@ static func _check_fortress_spoke_fits_period(entity: Object) -> String:
 		for field: StringName in [&"spoke_period", &"critical_spoke_period"]:
 			if float(fortress.config.get(field)) < busy - 1e-6:
 				return "%s %.3f s is under the spoke's busy time %.3f s" % [field, fortress.config.get(field), busy]
+	return ""
+
+
+static func _check_carrier_side_beam_fits_period(entity: Object) -> String:
+	var carrier := entity as Carrier
+	if carrier == null or carrier.config == null:
+		return "the entity is not a built Carrier"
+	for id: StringName in [CarrierBrain.GUN_PORT, CarrierBrain.GUN_STARBOARD]:
+		var beam := carrier.side_beam(id)
+		var busy: float = beam.telegraph_seconds + beam.commit_seconds + beam.active_seconds + 1.0 / 60.0
+		if carrier.config.side_beam_period < busy - 1e-6:
+			return "side_beam_period %.3f s is under the busy time %.3f s of the beam on %s" % [carrier.config.side_beam_period, busy, id]
 	return ""
 
 

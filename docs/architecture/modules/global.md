@@ -1415,7 +1415,8 @@ Nothing here was play-tested; every number is judgement.
   refuses `start()` while running, when the owner's countdown re-arms anyway (`FortressBrain._countdown()`), hence
   `critical_ring_period`'s 3.2 floor (the ring is busy 3.133 s; unfloored, the harder level would fire half as often). Registry
   rules added (all four): `dreadnought_broadside_cooldown`, `dreadnought_ram_lane`, `fortress_ring_fits_period`,
-  `fortress_spoke_fits_period`, `heavy_gunship_emergency_boost`, `heavy_gunship_break_window`. The other structure configs (Jamming
+  `fortress_spoke_fits_period`, `heavy_gunship_emergency_boost`, `heavy_gunship_break_window`; Phase 18 t6 added `carrier_side_beam_fits_period` (`side_beam_period` floored at 4.0) and gave the Carrier the
+  bosses' `max_concurrent_attacks` values. The other structure configs (Jamming
   Structure, Laser Emitter, Power Source, Shield Generator) carry no map. **A host can hold its pod's rockets down:**
   `RocketBatteryMount` takes `min(host level, host.rocket_difficulty_cap())`; the Heavy Gunship answers NORMAL, because sharper
   rockets made it fly into its own far more often (heavy gunship `ENEMY.md`). Gate `tests/integration/test_difficulty_heavies.gd`.

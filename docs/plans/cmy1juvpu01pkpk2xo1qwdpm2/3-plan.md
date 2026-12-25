@@ -91,3 +91,8 @@ Stern gun, missile and stern cues, density (t7); `overload` and its ram (t10); l
 ## Review round 2 - what changed (4-review.md, CHANGES_REQUESTED; written after the two-round cap, for the owner to decide)
 Test plan only, the design is untouched: finding 1 (row 8 counts 5 hits, both sides, either engine), finding 2 (row 6 with a period of 1.0, both sides started), notes A (row 11 alternates the player's place), B (rows 4, 6, 8 name their harness),
 C (gate rule 2 asked directly in row 7), D (row 8's engine loss made able to fail) and F (row 2 holds the rotation). Note E: the measured time is reported.
+
+## As built
+The owner approved building from this text (see `4-review.md`). No departure from the design. The build broke the code on purpose in 49 ways: 45 were caught at once, and four rows were sharpened to catch the rest (the
+first burn's exact tick, `core_exposed` arriving in the middle of the wait, the crossing's living side burning with the player on the dead side, the full turn rate during the warning). The two rows the last review was about fail as they
+should: the list applied under a beam (row 8), two beams at once (row 6).

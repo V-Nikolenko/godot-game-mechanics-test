@@ -42,7 +42,7 @@ frozen, red live, orange venting or critical, cyan shielding).
 | `hacker_frigate` Hacker Frigate | Can you stop it from turning your weapons against you? | 80–120 · 36 × 90 | 720 (520) | lopsided arc that slides out of your nose | dish unfolds, yellow 0.9 s (any hit cancels) | dish | hub `hacker`; L1 |
 | `hacker_disruptor` Hacker Disruptor | Can you interrupt it before your abilities lock? | 80–120 · 36 × 90 | 720 (520) | as the Hacker Frigate | as the Hacker; a finished pulse also locks abilities | dish (fin marks the variant) | built, placed nowhere |
 | `heavy_gunship` Heavy Gunship | Which side do you strip first? | 112–160 · 112 × 144 | 560 (420) | slow side-on arcs, reversals, one break-away boost | hull and part lights yellow; broadside walls once overheated | sparking gun wrecks, orange open vents, heat glow then hull cracks | hub `heavy_gunship`; enc. heavy_patrol, gunship_swarm; L1 |
-| `carrier` Carrier | Which part do you take apart first? | 192–320 · 185 × 288 | 600–950 | slow gun platform, faster once two parts are lost, that lists; crosses in Assault | yellow light, ring telegraph, hangar doors 0.8 s | cyan bubbles, doors, core plating, plumes, wrecks (guns spark) | hub `carrier`; enc. convoy, carrier_sniper, carrier_escort, strike_group reinforcement; L1 |
+| `carrier` Carrier | Which part do you take apart first? | 192–320 · 185 × 288 | 600–950 | slow gun platform, faster once two parts are lost, that lists; crosses in Assault | yellow light, side beam's warning line 1.2 s, ring telegraph, hangar doors 0.8 s | cyan bubbles, doors, core plating, plumes, wrecks (guns spark) | hub `carrier`; enc. convoy, carrier_sniper, carrier_escort, strike_group reinforcement; L1 |
 | `space_fortress` Space Fortress | Which sector do you open? | 320–512 · 360 × 357 | holds a 600 zone; batteries reach 400–900 | turns its stronger sector to you; spins when critical | beam and ring warning lines, tube glow, hangar doors (some batteries show none) | wrecks, doors, shutters, cracks, orange core | hub `space_fortress`; L1 boss |
 | `dreadnought` Dreadnought | What do you dismantle while it hunts you? | 320–480 · 208 × 448 | 700 circle, one broadside abeam | long hunting arcs, lists, rams when critical | torpedo lamp, rack glow, ram lane (broadsides show none) | wreck stumps, smoke, strobe, cracks | hub `dreadnought`; in no level |
 | `defense_turret` Defense Turret | Can you break the structure before it makes this space unsafe? | 48–96 · 60 × 60 | fixed; burst inside 700, lance 1100 | none, only the head turns | notice blink, head turns, yellow (lance: white lock; beams: their line) | light and head, droops unpowered | hub defence site; L1 turret group |
@@ -852,7 +852,7 @@ In Assault levels every non-boss ship flies a drawn route with its brain suspend
 | Hacker Frigate | `hijack_pulse` |
 | Support Ship | `ward`, `unward` |
 | Twin-Laser Drone / Laser Tender | `beam_on`, `beam_off` / `launch_pair` |
-| Carrier | `launch`, `battery`, `bow_cannon`, `pulse_ring` |
+| Carrier | `launch`, `battery`, `bow_cannon`, `pulse_ring`, `side_beam` |
 
 Generic to all: `face_player`, `light`, `wait`. Default routes: `assault/layout/templates/`. Bosses and structures keep their own Assault logic (`LayoutMotion.OWN`).
 

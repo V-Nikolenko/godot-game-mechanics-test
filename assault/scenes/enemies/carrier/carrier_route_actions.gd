@@ -24,12 +24,19 @@ extends RouteActions
 ## - `pulse_ring(gap_deg = 0.0)`: one ring from the hull centre (`Carrier.pulse_ring()`), its first gap at `gap_deg` (a cue param, never a
 ##   random draw). Refused out of view or while a ring is in TELEGRAPH / EXPANDING.
 ##
-## `cancel()` (route end, an EMP window's start, the carrier leaving the tree) silences every mount, ends the ring at once (a telegraph goes
+## - `side_beam(side = &"port")` (Phase 18 t6): that gun's side beam (`carrier_side_beam.tscn`: 1.2 s warning line, 2.5 s lit, 900 px straight out of the flank)
+##   in any phase: the author placed it. It burns where the hull points, so give the route no turn while one is lit. Refused for an unknown side, a wreck, out of
+##   view, while a beam runs on either side (never both), or while that side's `battery` cue runs; a `battery` is refused while its side's beam runs. Like the
+##   ring, a started beam is not stopped by leaving the view. Losing the gun puts it out at once (the root's and the brain's part listeners run suspended too).
+##
+## `setup()` clears every mount's `telegraph_gate` (the brain's attack gate): on a route the cue is the gate, the Heavy Gunship's rule.
+##
+## `cancel()` (route end, an EMP window's start, the carrier leaving the tree) silences every mount, puts the side beams out, ends the ring at once (a telegraph goes
 ## OFF, an expanding band is cancelled and its fade finished on the spot: the brain's `_kill_ring`) and seals every cue-opened hangar
 ## (`CarrierHangars.seal_cue_bays()`): no drone comes out after it and no hangar stays open through the exit.
 ##
 ## The dorsal missile bank has no route action (§2.18 names none): it is ticked with `can_fire` false. Only the hull `StateLight` is driven
-## (CHARGING while a mount or the ring telegraphs, ARMED while a cued mount tracks, fires or cools or the ring expands, else OFF); the
+## (CHARGING while a mount, a beam or the ring telegraphs, ARMED while a cued mount tracks, fires or cools, a beam is lit or the ring expands, else OFF); the
 ## hangar lights are `CarrierHangars`'. **A mirrored carrier copy** (`mirror` on its spawn) gets mirrored launch routes but unchanged cue
 ## params on an unflipped hull, so its drones would cross the hull: author a second spawn instead (DECISIONS, Phase 15 t17).
 ## Draws no random numbers; never writes motion. `describe()` is static: `carrier.tscn`'s slot variants and the ring through `get_state()`,
@@ -39,13 +46,16 @@ const LAUNCH := &"launch"
 const BATTERY := &"battery"
 const BOW_CANNON := &"bow_cannon"
 const PULSE_RING := &"pulse_ring"
+const SIDE_BEAM := &"side_beam"
 const SCENE_PATH := "res://assault/scenes/enemies/carrier/carrier.tscn"
 const CONFIG_PATH := "res://assault/scenes/enemies/carrier/carrier_config.tres"
 const RING_PATH := "res://assault/scenes/enemies/carrier/carrier_pulse_ring.tscn"
+const SIDE_BEAM_PATH := "res://assault/scenes/enemies/carrier/carrier_side_beam.tscn"
 const LAUNCH_SPACING := 0.5
 const BATTERY_DEFAULTS := {"side": &"port", "bursts": 2}
 const BOW_DEFAULTS := {"bursts": 1}
 const RING_DEFAULTS := {"gap_deg": 0.0}
+const BEAM_DEFAULTS := {"side": &"port"}
 ## Clock tolerance of a cue's window per burst (s), not tuning: the Heavy Gunship's (t15).
 const WINDOW_SLACK := 0.1
 ## The cued gun parts: id -> the slot under `carrier.tscn`'s root.
@@ -63,6 +73,8 @@ var _guns: Array = []
 ## Every mount ticked, the dorsal bank included.
 var _mounts: Array[TurretMount] = []
 var _ring: EnergyRing
+## Gun part id -> its side beam.
+var _beams: Dictionary = {}
 var _hangars: CarrierHangars
 ## Drones this carrier's actions released (the seed index).
 var _released := 0
@@ -88,6 +100,10 @@ func setup(a: Node2D, f: RouteFollower) -> void:
 		_add_gun(BOW, null, carrier.bow_mount())
 	if carrier.missile_mount() != null:
 		_mounts.append(carrier.missile_mount())
+	for mount in _mounts:
+		mount.telegraph_gate = Callable()
+	for id: StringName in [CarrierBrain.GUN_PORT, CarrierBrain.GUN_STARBOARD]:
+		_beams[id] = carrier.side_beam(id)
 
 
 func describe() -> Dictionary:
@@ -100,6 +116,7 @@ func describe() -> Dictionary:
 	d[BATTERY] = entry(cue_duration(CarrierBrain.GUN_PORT, 2), false, true, false, 0.0, BATTERY_DEFAULTS.duplicate())
 	d[BOW_CANNON] = entry(cue_duration(BOW, 1), false, true, false, 0.0, BOW_DEFAULTS.duplicate())
 	d[PULSE_RING] = entry(ring_duration(), false, true, false, 0.0, RING_DEFAULTS.duplicate())
+	d[SIDE_BEAM] = entry(beam_duration(), false, true, false, 0.0, BEAM_DEFAULTS.duplicate())
 	return d
 
 
@@ -163,17 +180,28 @@ static func ring_duration() -> float:
 	return telegraph + (radius / speed if speed > 0.0 else 0.0) + fade
 
 
+## One side beam's life: telegraph + lit + fade, from `carrier_side_beam.tscn`.
+static func beam_duration() -> float:
+	var scene := load(SIDE_BEAM_PATH) as PackedScene
+	var total := 0.0
+	for key: StringName in [&"telegraph_seconds", &"active_seconds", &"fade_seconds"]:
+		total += float(EnemyBeamScenes.export_of_scene(scene, key, EnemyBeamScenes.export_of(EnemyBeam.Kind.BEAM, key, 0.0)))
+	return total
+
+
 func start(action: StringName, params: Dictionary) -> bool:
 	match action:
 		LAUNCH:
 			return _launch(params)
 		BATTERY:
-			var side := String(params.get("side", BATTERY_DEFAULTS["side"])).to_lower()
-			if side == "port":
-				return _start_gun(CarrierBrain.GUN_PORT, int(params.get("bursts", BATTERY_DEFAULTS["bursts"])))
-			if side == "starboard":
-				return _start_gun(CarrierBrain.GUN_STARBOARD, int(params.get("bursts", BATTERY_DEFAULTS["bursts"])))
-			return _refuse(action, "unknown side '%s'" % side)
+			var gun := _gun_on_side(params, BATTERY_DEFAULTS["side"])
+			if gun == &"":
+				return _refuse(action, "unknown side '%s'" % params.get("side"))
+			if _beams[gun].phase() != EnemyBeam.Phase.OFF:
+				return _refuse(action, "the beam of %s is running" % gun)
+			return _start_gun(gun, int(params.get("bursts", BATTERY_DEFAULTS["bursts"])))
+		SIDE_BEAM:
+			return _side_beam(_gun_on_side(params, BEAM_DEFAULTS["side"]))
 		BOW_CANNON:
 			return _start_gun(BOW, int(params.get("bursts", BOW_DEFAULTS["bursts"])))
 		PULSE_RING:
@@ -189,6 +217,8 @@ func tick(delta: float) -> void:
 		_hangars.tick(delta, false)
 	if _ring != null and is_instance_valid(_ring):
 		_ring.tick(delta)
+	for beam: EnemyBeam in _beams.values():
+		beam.tick(delta)
 	var now := follower.route_time()
 	for id: StringName in _active.keys():
 		if not _gun_live(id) or float(_active[id]["end"]) - now <= CLOCK_EPSILON:
@@ -210,6 +240,8 @@ func cancel() -> void:
 		if is_instance_valid(mount):
 			mount.scan(0.0)
 	_kill_ring()
+	if is_instance_valid(actor) and actor is Carrier:
+		(actor as Carrier).cancel_side_beams()
 	if _hangars != null:
 		_hangars.seal_cue_bays()
 	_update_light()
@@ -280,6 +312,30 @@ func _on_mount_phase(p: int, id: StringName) -> void:
 
 func _on_round_fired(projectile: Node2D, id: StringName) -> void:
 	fired.append([follower.route_time() if follower != null else 0.0, id, projectile])
+
+
+## `gun_port` / `gun_starboard` for a cue's `side`, `&""` for anything else.
+func _gun_on_side(params: Dictionary, default: StringName) -> StringName:
+	match String(params.get("side", default)).to_lower():
+		"port":
+			return CarrierBrain.GUN_PORT
+		"starboard":
+			return CarrierBrain.GUN_STARBOARD
+	return &""
+
+
+func _side_beam(gun: StringName) -> bool:
+	if gun == &"" or not _beams.has(gun) or not _gun_live(gun):
+		return _refuse(SIDE_BEAM, "no live gun '%s'" % gun)
+	if not in_view():
+		return _refuse(SIDE_BEAM, "out of view")
+	if _active.has(gun):
+		return _refuse(SIDE_BEAM, "the battery of %s is cued" % gun)
+	for beam: EnemyBeam in _beams.values():
+		if beam.phase() != EnemyBeam.Phase.OFF:
+			return _refuse(SIDE_BEAM, "a beam is running")
+	(_beams[gun] as EnemyBeam).start()
+	return true
 
 
 func _pulse(gap_deg: float) -> bool:
@@ -362,6 +418,9 @@ func _update_light() -> void:
 	if _ring != null and is_instance_valid(_ring):
 		charging = _ring.phase() == EnergyRing.Phase.TELEGRAPH
 		armed = _ring.phase() == EnergyRing.Phase.EXPANDING
+	for beam: EnemyBeam in _beams.values():
+		charging = charging or beam.phase() == EnemyBeam.Phase.TELEGRAPH
+		armed = armed or beam.phase() == EnemyBeam.Phase.ACTIVE
 	for e: Array in _guns:
 		var mount := e[2] as TurretMount
 		if not is_instance_valid(mount):

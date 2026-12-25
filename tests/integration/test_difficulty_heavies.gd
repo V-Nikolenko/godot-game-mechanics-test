@@ -320,6 +320,10 @@ func test_the_carrier_takes_its_timings_at_every_level() -> void:
 		&"starboard_launch_delay": [4.0, 4.0, 4.0, 4.0],
 		&"hangar_live_cap": [3, 3, 3, 3],
 		&"launch_count": [2, 2, 2, 2],
+		&"side_beam_period": [11.7, 9.0, 7.2, 6.75],
+		&"side_beam_first_delay": [1.0, 1.0, 1.0, 1.0],
+		&"side_beam_turn_cap": [0.25, 0.25, 0.25, 0.25],
+		&"max_concurrent_attacks": [1, 2, 3, 3],
 	}
 	for level in ALL_LEVELS:
 		var c := _enemy(CARRIER, level) as Carrier

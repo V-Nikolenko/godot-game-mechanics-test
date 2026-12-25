@@ -17,9 +17,15 @@ const DIFFICULTY_LEVERS := {
 	&"launch_period": &"cooldown",
 	&"first_launch_delay": &"cooldown",
 	&"door_open_seconds": &"telegraph",
+	&"side_beam_period": &"cooldown",
 }
+## `side_beam_period` must outlast the beam it restarts (`carrier_side_beam_fits_period`, tests/helpers/difficulty_inequalities.gd).
 const DIFFICULTY_FLOORS := {
 	&"door_open_seconds": 0.6,
+	&"side_beam_period": 4.0,
+}
+const DIFFICULTY_VALUES := {
+	&"max_concurrent_attacks": [1, 2, 3, 3],
 }
 
 @export_group("Movement")
@@ -102,6 +108,25 @@ const DIFFICULTY_FLOORS := {
 @export var missile_cooldown: float = 7.0
 ## ... with this share of PURSUIT rockets (1 = PURSUIT only).
 @export var missile_pursuit_chance: float = 1.0
+
+@export_group("Attack gate")
+## At most this many attacks warn or land at once (`CarrierBrain.attack_gate_for()`): each battery, the bow, the bank and a side beam count one, the pulse
+## ring none (arena control). An attack already started always finishes.
+@export var max_concurrent_attacks: int = 2
+
+@export_group("Side beam")
+## From `underway` on, the live gun on the player's side burns a long beam out of the flank (`carrier_side_beam.tscn`; docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md
+## §2.6): the first this long after getting underway (s) ...
+@export var side_beam_first_delay: float = 1.0
+## ... then this long from start to start (s). A beam that may not start yet waits, it does not skip its turn.
+@export var side_beam_period: float = 9.0
+## Open Space: it starts only at a player within this of the side's normal (degrees) and this close to the hull centre (px).
+@export var side_beam_arc_deg: float = 20.0
+@export var side_beam_range: float = 1000.0
+## Assault crossing: it starts only while its gun will still be this far above the view's bottom edge when it goes out (px), so the falling bar never pins the player.
+@export var assault_side_beam_floor: float = 240.0
+## The hull's turn cap while the beam is lit (rad/s): the tip 964 px out sweeps at most 0.25 x 964 + `max_speed` = 311 px/s, below the slower player's 360.
+@export var side_beam_turn_cap: float = 0.25
 
 @export_group("Panic")
 ## From `core_exposed` on the pulse cooldown is multiplied by this ...

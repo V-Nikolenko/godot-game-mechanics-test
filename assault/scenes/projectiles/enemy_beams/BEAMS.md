@@ -6,7 +6,7 @@ its clock. Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.1–§2.4 
 → Phase 8.
 
 `LaserRay` (`assault/scenes/hazards/laser_ray/`, level 1 and the race) is **not** part of this family
-and is untouched: the ray is a 9999 one-hit kill on sprite timing with a `Timer` re-damage. The Space Fortress (Ph11) fires `EnemyBeam`s (its hull spokes); the retired station's `LaserRay` volleys are gone.
+and is untouched: the ray is a 9999 one-hit kill on sprite timing with a `Timer` re-damage. The Space Fortress (Ph11, its hull spokes) and the Carrier (Ph18, `carrier_side_beam.tscn` out of each gun's flank) fire `EnemyBeam`s; the retired station's `LaserRay` volleys are gone.
 
 ## Files
 

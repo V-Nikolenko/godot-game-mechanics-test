@@ -7,6 +7,13 @@
 ## ring this brain owns and ticks (`pulse_trigger_range`, `pulse_cooldown` from each start). In Assault nothing fires with the hull centre outside the
 ## view. PANIC entry deploys the hangars once more (doors first); the hull light strobes and the core light flashes red. An EMP or a suspension (a route, Phase 15 t17) silences every weapon at once (the ring ends).
 ##
+## THE SIDE BEAM (Phase 18 t6, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.6; task plan docs/plans/cmy1juvpu01pkpk2xo1qwdpm2/3-plan.md). From `underway`
+## on, one `EnemyBeam` per gun part burns out of that part's flank, never both at once, every `side_beam_period` from start to start; a beam that may not start
+## waits, due. The hull is its aim: while one warns or is lit `_face_broadside()` lays its LINE on the player, and while it is lit the turn rate is capped
+## (`side_beam_turn_cap`) so its tip never outruns them. It ends with its gun, an EMP, a suspension and the ship, its fade finished on the spot.
+## THE ATTACK GATE (`attack_gate_for()`, every mount's `telegraph_gate`, bound per part): at most `max_concurrent_attacks` mounts and beams commit at once, and a
+## battery never charges under its own side's beam nor takes the slot that beam is waiting for.
+##
 ## THE BOSS LADDER (Phase 18 t5, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.5; `Carrier`'s `PhaseDriver`: `screen` / `underway` / `core_exposed`) is not the
 ## movement `Phase` below. The root calls `on_boss_phase(id)` inside the hit that enters a rung; it only writes numbers and flags (battery factor, pulse factor, the
 ## bank armed, the slow screen, the deployment ordered), so it also works on a suspended brain (a route) and inside an EMP window.
@@ -47,6 +54,9 @@ const UNDERWAY := &"underway"
 const CORE_EXPOSED := &"core_exposed"
 const GUN_PORT := &"gun_port"
 const GUN_STARBOARD := &"gun_starboard"
+## The gate's ids of the two hull systems.
+const BOW := &"bow"
+const DORSAL := &"dorsal"
 const ENGINE_PORT := &"engine_port"
 const ENGINE_STARBOARD := &"engine_starboard"
 ## How far ahead of the hull the facing point is placed (px): only its direction matters.
@@ -107,6 +117,13 @@ var _bank_armed: bool = false
 var _deploy_ordered: bool = false
 ## Side battery mount -> its own `cooldown_seconds` (difficulty included), which the ladder's factors multiply.
 var _battery_cooldowns: Dictionary = {}
+## Gun part id -> its `EnemyBeam`, port first, handed over by the root in `bind_side_beams()`.
+var _beams: Dictionary = {}
+## Set by `underway`. The clock runs from then, while fighting; at 0 the beam is due and waits.
+var _beam_armed: bool = false
+var _beam_left: float = 0.0
+## The gun whose due beam only its own battery or the cap held back this tick: that battery may not charge first.
+var _beam_waiting: StringName = &""
 var _light: StateLight
 var _core_light: StateLight
 ## The hangars (t8), handed over by the root in `bind_hangars()`.
@@ -158,6 +175,8 @@ func on_boss_phase(phase_id: StringName) -> void:
 		UNDERWAY:
 			_screen_slow = false
 			_set_battery_factor(config.underway_battery_factor)
+			_beam_armed = true
+			_beam_left = config.side_beam_first_delay
 		CORE_EXPOSED:
 			_set_battery_factor(config.panic_battery_factor)
 			_pulse_factor = config.panic_pulse_factor
@@ -172,8 +191,9 @@ func movement_snapshot(moves: bool) -> Array:
 	return [config.screen_speed_factor if _screen_slow else 1.0, Phase.PANIC if _deploy_ordered else Phase.SCREEN]
 
 
-func attacks_snapshot() -> Array:
-	return [_battery_factor, _bank_armed]
+## [param autonomous]: false on a route, where only a cue lights a beam.
+func attacks_snapshot(autonomous: bool) -> Array:
+	return [_battery_factor, _bank_armed, _beam_armed and autonomous]
 
 
 func pulse_factor() -> float:
@@ -294,7 +314,7 @@ func _start() -> void:
 func _apply_limits() -> void:
 	if mover == null:
 		return
-	mover.max_turn_rate = config.max_turn_rate * turn_factor()
+	_apply_turn_rate()
 	if assault:
 		mover.max_speed = config.assault_max_speed
 		mover.acceleration = 0.0
@@ -304,12 +324,26 @@ func _apply_limits() -> void:
 		_set_cruise_speed(false)
 
 
+## The engines' turn rate, held to `side_beam_turn_cap` while a beam is lit.
+func _apply_turn_rate() -> void:
+	if mover == null:
+		return
+	var rate := config.max_turn_rate * turn_factor()
+	for beam: EnemyBeam in _beams.values():
+		if beam.phase() == EnemyBeam.Phase.ACTIVE:
+			rate = minf(rate, config.side_beam_turn_cap)
+	mover.max_turn_rate = rate
+
+
 ## The Open Space cap, engines counted; [param slow]: the ladder's `screen` rung with the player inside the band.
 func _set_cruise_speed(slow: bool) -> void:
 	mover.max_speed = config.max_speed * speed_factor() * (config.screen_speed_factor if slow else 1.0)
 
 
 func _on_module_destroyed(part: EnemyModule) -> void:
+	if _beams.has(part.module_id):
+		_end_beam(_beams[part.module_id])
+		_apply_turn_rate()
 	if part.role != EnemyModule.Role.ENGINE:
 		return
 	if part.module_id == ENGINE_PORT:
@@ -434,7 +468,21 @@ func _face_broadside(delta: float, target: TargetInfo) -> void:
 	var to_player := target.position - actor.global_position
 	if to_player.length_squared() < 1e-6:
 		return
+	var gun := _burning_side()
+	if gun != &"":
+		# The aim wins over the list: a sag of up to `list_hold_deg` would carry the line past the player.
+		mover.face_toward(actor.global_position + _beam_nose(gun, to_player) * FACE_REACH)
+		return
 	_face(delta, desired_nose(to_player.normalized()))
+
+
+## The nose direction that lays [param gun]'s beam LINE on a player at [param to_player] from the hull centre. The beam lies nose-ward of the centre, so turning
+## the side's plain normal at the player would send it past one who stands still.
+func _beam_nose(gun: StringName, to_player: Vector2) -> Vector2:
+	var slot_y := actor.to_local((_beams[gun] as EnemyBeam).global_position).y
+	var lean := asin(clampf(slot_y / to_player.length(), -1.0, 1.0))
+	var quarter := PI / 2.0 - lean
+	return to_player.normalized().rotated(quarter if gun == GUN_PORT else -quarter)
 
 
 ## The one facing call outside the crossing. With exactly one engine lost the hull lists (header): it sags toward the dead side while within
@@ -506,6 +554,14 @@ func bind_weapons(bow: TurretMount, bank: TurretMount, ring: EnergyRing) -> void
 	_ring = ring
 	for mount in battery_mounts():
 		_battery_cooldowns[mount] = mount.cooldown_seconds
+	for id: StringName in [GUN_PORT, GUN_STARBOARD]:
+		if _hull != null:
+			for mount: TurretMount in _hull.mounts_of(id):
+				mount.telegraph_gate = attack_gate_for.bind(id)
+	if _bow != null:
+		_bow.telegraph_gate = attack_gate_for.bind(BOW)
+	if _bank != null:
+		_bank.telegraph_gate = attack_gate_for.bind(DORSAL)
 	if actor != null:
 		_light = actor.get_node_or_null(^"StateLight") as StateLight
 	var core := _hull.module(&"core") if _hull != null else null
@@ -552,7 +608,13 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 	_pulse_left -= delta
 	if _ring != null:
 		_ring.tick(delta)
+	for beam: EnemyBeam in _beams.values():
+		beam.tick(delta)
+	_beam_waiting = &""
 	var fighting := target.has_target and (assault or phase == Phase.SCREEN or phase == Phase.PANIC)
+	if fighting:
+		_tick_beam_clock(delta, target)
+	_apply_turn_rate()
 	if not fighting:
 		for mount in _mounts():
 			mount.scan(delta)
@@ -607,6 +669,7 @@ func _silence_weapons() -> void:
 	for mount in _mounts():
 		mount.scan(0.0)
 	_kill_ring()
+	cancel_side_beams()
 	_set_light(StateLight.State.OFF)
 	if _core_light != null:
 		_core_light.set_state(StateLight.State.OFF)
@@ -621,7 +684,7 @@ func _kill_ring() -> void:
 		_ring.tick(_ring.fade_seconds)
 
 
-## The hull light: CHARGING while a mount or the ring telegraphs, ARMED while one tracks, fires or cools down or the band expands, else OFF. In PANIC
+## The hull light: CHARGING while a mount, a beam or the ring telegraphs, ARMED while a mount tracks, fires or cools down, a beam is lit or the band expands, else OFF. In PANIC
 ## it strobes (ARMED / OFF), and a telegraph is never hidden by the strobe. The core light flashes red on the same strobe in PANIC.
 func _update_lights() -> void:
 	var charging := false
@@ -629,6 +692,9 @@ func _update_lights() -> void:
 	if _ring != null:
 		charging = _ring.phase() == EnergyRing.Phase.TELEGRAPH
 		armed = _ring.phase() == EnergyRing.Phase.EXPANDING
+	for beam: EnemyBeam in _beams.values():
+		charging = charging or beam.phase() == EnemyBeam.Phase.TELEGRAPH
+		armed = armed or beam.phase() == EnemyBeam.Phase.ACTIVE
 	for mount in _mounts():
 		match mount.phase():
 			TurretMount.Phase.TELEGRAPH:
@@ -661,6 +727,118 @@ func _battery_half_deg() -> float:
 		if mount.phase() != TurretMount.Phase.UNPOWERED:
 			return mount.traverse_deg * 0.5
 	return SWAY_ARC_HALF_DEG
+
+
+# ── The side beams and the attack gate (Phase 18 t6) ────────────────────────────────────────────
+
+## Hands the brain the two side beams (the root, after `bind_weapons()`): gun part id -> `EnemyBeam`.
+func bind_side_beams(beams: Dictionary) -> void:
+	_beams = beams
+
+
+func side_beam(part_id: StringName) -> EnemyBeam:
+	return _beams.get(part_id)
+
+
+## Both beams out in this call: an EMP, a suspension, `died`, a route's end.
+func cancel_side_beams() -> void:
+	for beam: EnemyBeam in _beams.values():
+		_end_beam(beam)
+	_beam_waiting = &""
+	_apply_turn_rate()
+
+
+## A mount's `telegraph_gate` (asked only when that mount is on target and ready). [param part_id]: `gun_port`, `gun_starboard`, `bow` or `dorsal`.
+func attack_gate_for(part_id: StringName) -> bool:
+	if _beams.has(part_id) and _beam_committed(_beams[part_id]):
+		return false
+	if part_id == _beam_waiting:
+		return false
+	return committed_attacks() < config.max_concurrent_attacks
+
+
+## Mounts and side beams warning or firing right now. The pulse ring is arena control and does not count.
+func committed_attacks() -> int:
+	var n := 0
+	for mount in _mounts():
+		if _mount_committed(mount):
+			n += 1
+	for beam: EnemyBeam in _beams.values():
+		if _beam_committed(beam):
+			n += 1
+	return n
+
+
+func _mount_committed(mount: TurretMount) -> bool:
+	return mount.phase() == TurretMount.Phase.TELEGRAPH or mount.phase() == TurretMount.Phase.FIRE
+
+
+func _beam_committed(beam: EnemyBeam) -> bool:
+	return beam.phase() == EnemyBeam.Phase.TELEGRAPH or beam.phase() == EnemyBeam.Phase.ACTIVE
+
+
+## The gun whose beam warns or is lit, or `&""`.
+func _burning_side() -> StringName:
+	for id: StringName in _beams:
+		if _beam_committed(_beams[id]):
+			return id
+	return &""
+
+
+## The beam clock, stepped before the mounts so that a due beam goes ahead of its own battery. A start sets the next one `side_beam_period` later.
+func _tick_beam_clock(delta: float, target: TargetInfo) -> void:
+	if not _beam_armed:
+		return
+	_beam_left = maxf(_beam_left - delta, 0.0)
+	if _beam_left > CLOCK_EPS:
+		return
+	var gun := _beam_side(target)
+	if gun == &"" or not _beam_bears(gun, target):
+		return
+	var held := committed_attacks() >= config.max_concurrent_attacks
+	for mount: TurretMount in _hull.mounts_of(gun):
+		held = held or _mount_committed(mount)
+	if held:
+		_beam_waiting = gun
+		return
+	(_beams[gun] as EnemyBeam).start()
+	_beam_left = config.side_beam_period
+
+
+## The live gun on the player's side of the hull, else the other one, else `&""`.
+func _beam_side(target: TargetInfo) -> StringName:
+	var near := GUN_PORT if actor.to_local(target.position).x >= 0.0 else GUN_STARBOARD
+	var far := GUN_STARBOARD if near == GUN_PORT else GUN_PORT
+	for id: StringName in [near, far]:
+		if _beams.has(id) and _part_live(id):
+			return id
+	return &""
+
+
+## Whether [param gun]'s beam could burn now, its battery and the cap aside: no beam running on either side, and the player in its arc and range (Open Space)
+## or the crossing hull in view and high enough that the bar goes out above the floor line (Assault).
+func _beam_bears(gun: StringName, target: TargetInfo) -> bool:
+	for beam: EnemyBeam in _beams.values():
+		if beam.phase() != EnemyBeam.Phase.OFF:
+			return false
+	if not assault:
+		var to_player := target.position - actor.global_position
+		var normal := (Vector2.RIGHT if gun == GUN_PORT else Vector2.LEFT).rotated(actor.rotation)
+		return to_player.length() <= config.side_beam_range and absf(normal.angle_to(to_player)) <= deg_to_rad(config.side_beam_arc_deg)
+	var tree := get_tree()
+	if not EnemyWorld.has_view_rect(tree):
+		return false
+	var view := EnemyWorld.view_rect(tree)
+	var beam := _beams[gun] as EnemyBeam
+	var out_y := beam.global_position.y + config.assault_cross_speed * (beam.telegraph_seconds + beam.active_seconds)
+	return view.has_point(actor.global_position) and out_y <= view.end.y - config.assault_side_beam_floor + CLOCK_EPS
+
+
+## Out in this call: a warning goes OFF, a lit beam's fade is finished here (nothing may tick it after).
+func _end_beam(beam: EnemyBeam) -> void:
+	beam.cancel()
+	if beam.phase() == EnemyBeam.Phase.FADE:
+		beam.tick(beam.fade_seconds)
 
 
 # ── Hangars (t8) ────────────────────────────────────────────────────────────────────────────────
