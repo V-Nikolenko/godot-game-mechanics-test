@@ -612,7 +612,7 @@ A second boss entity is Phase 12's: `assault/scenes/enemies/dreadnought/` — th
 **two** phase tracks on one host (`PhaseDriver` hull `hunting` → `critical`, `EngineDriver` engines `twin_engines` → `listing` → `crippled`). Not
 placed in a level (Phase 15); it hunts on long arcs (engine loss changes the path), fires broadsides, a missile fan and a torpedo (each silenced by its part's death), lays an engine-wake hazard, rams when critical, bursts interceptors from wrecked weapons, has hand-drawn modular art and patrols the Open Space hub (draw 22). Nothing in it was play-tested. See [`dreadnought/ENEMY.md`](../../assault/scenes/enemies/dreadnought/ENEMY.md).
 
-Its shared machinery lives in `global/boss/` so later bosses reuse it: `BossPhase` / `BossPhaseDriver` (the phase ladder and its "every
+Its shared machinery lives in `global/boss/` so later bosses, and since Phase 18 the Carrier (hangars, shield, ram, trail, ladder) and the Heavy Gunship (ladder), reuse it: `BossPhase` / `BossPhaseDriver` (the phase ladder and its "every
 phase changes two things" rule), `ShieldSector`, `ReinforcementBay` / `BossReinforcements` / `EscortContainer` (escorts launch from
 specific parts into one `<boss>Escorts` container, a sibling of the boss freed with it, announced on
 `EventBus.boss_escort_spawned(escort, boss)`; `ScoreTracker` pays their kills and nothing else), `RamCycle` / `RamLane` (a capital ship's ram and its lane), `WakeTrail` (its exhaust trail) and `BossDeathSequence` (the death

@@ -165,6 +165,7 @@ where the parts sit, so a wreck reads as damage to a part, never a hole in the a
 | `cannon.png` / `cannon_wreck.png` | 32 × 24 | `Cannon` (muzzle on the bottom = nose edge) |
 | `missiles.png` / `missiles_wreck.png` | 40 × 24 | `Missiles` (four tube mouths on the top = aft edge) |
 | `vent.png` | 16 × 24 | `VentPort` / `VentStarboard` (flip_h); a grille, the orange glow is the code-drawn `Light`; never destroyed, so no wreck |
+| `heat_overlay.png` / `critical_overlay.png` | 112 × 144 | `HeatOverlay` / `CriticalOverlay`, between the hull and the parts (Phase 18) |
 
 Every part texture is exactly its hurtbox's size and its outer side is the exposed edge (flush-edge rule); the art never changed a shape, a part position or a
 `HomingPoint`. The mount head, the cannon shield and every glow stay code-drawn. Each texture is ≤ 90 % fully opaque (a silhouette, not a card):
@@ -199,7 +200,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
   the band does under it; the next cue takes the new one. The other mount of the part tracks and stays silent.
 - A cue ends after its bursts (counted on the mount entering COOLDOWN) or its window `bursts × (burst + 0.1) + (bursts − 1) × cooldown`,
   whichever first; the 0.1 s per burst is tick tolerance. The mount's own `fire_range`, traverse and cone still apply. **The described
-  duration excludes the trailing cooldown** (2.2 / 3.2 / 5.5 s): a second cue on the same part right after the first's end starts in
+  duration excludes the trailing cooldown** (2.2 s, the wall's 2.6 s / 3.2 s / 5.5 s): a second cue on the same part right after the first's end starts in
   COOLDOWN and loses a burst; space them by hand.
 - The pod keeps the brain's **rear-arc rule** (only with the player inside the rear `missile_rear_arc_deg`) and draws **no rng**: the
   action sets `RocketBatteryMount.kind_override` for its cue (-1 after, the mount's own draw).
@@ -241,7 +242,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 9 | Distinct telegraph? | The hull `StateLight` and the firing part's `Light` turn yellow for the mount's charge (0.6 s for a wall); orange vents mean it is venting. It never shows white. |
 | 10 | Does killing it change the encounter? | Per part: a destroyed battery, cannon or pod is silent for good and the ship turns its other side round (`test_heavy_gunship.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space and the player's position only; the hub patrol idles on `AnchorIdle` (`test_heavy_gunship.gd`, `test_mode_compatibility.gd`). |
-| 12 | Same behaviour in Assault, constrained and on a route? | The brain keeps its arc above the player inside the corridor (`assault_arc_half_deg` 70); on a route the `battery`, `cannon` and `rear_missiles` cues fire the same mounts (`test_route_actions_heavy.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | The brain keeps its arc above the player inside the corridor (`assault_arc_half_deg` 70); on a route the `battery`, `cannon` and `rear_missiles` cues fire the same mounts (`test_route_actions_heavy.gd`). Every ladder step reached by damage changes at least two things the same way in both worlds (the `phases` spec of `test_mode_compatibility.gd`). |
 | 13 | Does its sprite communicate its state? | Yes: wreck textures, sparking gun wrecks (`test_wreck_sparks.gd`), dark part lights, orange open vents (`test_ph10_sprites.gd`), and a heat glow then cracks on the hull at 60 % and 30 % (`test_heavy_gunship_phases.gd`). |
 | 14 | Armour, shields, weak points? | No armour; a 700 HP hull, six parts on its edges, two vents that double a hit while open, and a 60-point frontal shield on the cannon (`shield_capacity`, `shield_arc_deg` 120). |
 | 15 | Works alone? | Yes: hull phases, vents and parts need no ally. |
@@ -257,12 +258,13 @@ heavy_gunship/
 ├── ENEMY.md                    ← this file
 ├── heavy_gunship.tscn / .gd    (HeavyGunship extends BaseEnemy)
 ├── heavy_gunship_brain.gd      (HeavyGunshipBrain)
+├── heavy_gunship_route_actions.gd  (its route actions: battery, cannon, rear_missiles)
 └── heavy_gunship_config.gd / .tres (HeavyGunshipConfig)
 ```
 
 Hub (t10): the sector hub places one on draw 19, the 2600 ring at 157.5 degrees (anchor about (-2402, 995); -67.5 is the pre-approved fallback, 22.5 is about 120 px from the site and the sector jammer), idling on `AnchorIdle`.
 
-Gates: `tests/integration/test_heavy_gunship.gd`, `tests/integration/test_heavy_gunship_phases.gd`, `tests/integration/test_route_actions_heavy.gd`.
+Gates: `tests/integration/test_heavy_gunship.gd`, `tests/integration/test_heavy_gunship_phases.gd`, `tests/integration/test_route_actions_heavy.gd`, `tests/integration/test_mode_compatibility.gd` (both modes, the ladder included).
 
 ## Encounter lifecycle (Phase 13)
 

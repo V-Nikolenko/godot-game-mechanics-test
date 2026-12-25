@@ -1,8 +1,9 @@
 ## The both-modes table and specs behind `tests/integration/test_mode_compatibility.gd` (Phase 17 t13; epic plan
 ## docs/plans/cmug256vl006dm52w4lr1k3yt/3-plan.md §2.13).
 ##
-## `SPECS` holds one entry per enemy scene: `{spec, params, kill}`. `spec` names one of the family specs below, `params` carry
-## that family's own geometry and `kill` how it dies (omitted = a lethal hit on the root hurtbox). **A new enemy scene owes an
+## `SPECS` holds one entry per enemy scene: `{spec, params, kill, phases}`. `spec` names one of the family specs below, `params`
+## carry that family's own geometry and `kill` how it dies (omitted = a lethal hit on the root hurtbox). `phases` (omitted = not
+## run; the Carrier and the Heavy Gunship have it, Phase 18 t16) is the params of the `phases` spec. **A new enemy scene owes an
 ## entry here**, or the gate fails.
 ##
 ## Every spec is `(harness, scene, params) -> PackedStringArray` of problems (empty = passed), run by `run_in_both()` with the
@@ -69,11 +70,14 @@ const SPECS := {
 		"pos": Vector2(640, 140), "player": Vector2(640, 600), "seconds": 4.0, "phases": [LaserTenderBrain.Phase.LAUNCH]}},
 	_E + "heavy_gunship/heavy_gunship.tscn": {"spec": &"engages", "params": {
 		"pos": Vector2(640, -100), "player": Vector2(640, 620), "seconds": 6.0,
-		"phases": [HeavyGunshipBrain.Phase.BROADSIDE]}},
+		"phases": [HeavyGunshipBrain.Phase.BROADSIDE]},
+		"phases": {"pos": Vector2(640, 200), "player": Vector2(640, 620), "steps": [{&"hull": 0.6}, {&"hull": 0.3}]}},
 	# The crossing is what the corridor changes: it SCREENs without one and CROSSes with one.
 	_E + "carrier/carrier.tscn": {"spec": &"engages", "kill": &"core", "params": {
 		"pos": Vector2(640, -140), "player": Vector2(640, 620), "seconds": 2.0,
-		"phases": [CarrierBrain.Phase.SCREEN, CarrierBrain.Phase.CROSS]}},
+		"phases": [CarrierBrain.Phase.SCREEN, CarrierBrain.Phase.CROSS]},
+		"phases": {"pos": Vector2(640, 200), "player": Vector2(640, 620), "steps": [
+			{&"gun_port": 0.0, &"gun_starboard": 0.0}, {&"engine_port": 0.0}, {&"core": 0.4}]}},
 	_E + "twin_laser_drone/twin_laser_drone.tscn": {"spec": &"pair", "params": {
 		"pos": Vector2(560, 60), "player": Vector2(640, 360), "seconds": 4.0}},
 	_E + "support_ship/support_ship.tscn": {"spec": &"wards", "params": {
@@ -228,12 +232,14 @@ static func run_in_both(test: Node, spec: Callable) -> PackedStringArray:
 	return out
 
 
-## The shared spec, then the family spec of [param entry], both in both worlds.
+## The shared spec, the family spec of [param entry] and, where it has `phases`, the ladder: each in both worlds.
 static func run_entry(test: Node, scene: PackedScene, entry: Dictionary) -> PackedStringArray:
 	var kill: StringName = entry.get("kill", &"hull")
 	var out := await run_in_both(test, func(h): return await shared(h, scene, kill))
 	var family := Callable(load("res://tests/helpers/mode_specs.gd"), entry["spec"])
 	out.append_array(await run_in_both(test, func(h): return await family.call(h, scene, entry["params"])))
+	if entry.has("phases"):
+		out.append_array(await run_in_both(test, func(h): return await phases(h, scene, entry["phases"])))
 	return out
 
 
@@ -495,6 +501,72 @@ static func target(h, scene: PackedScene, params: Dictionary) -> PackedStringArr
 	if deaths[0] != 1:
 		out.append("did not die to exactly its config HP (%d)" % config.max_health)
 	return out
+
+
+# ── The boss ladder ──────────────────────────────────────────────────────────────────────────────
+
+## Ticks before and after each step: the brain acts on a rung a tick late.
+const PHASE_SETTLE_TICKS := 6
+
+
+## IDEAS §25 / §40: every rung of the ship's ladder (`phase_driver()`), reached by damage, changes at least two
+## `phase_snapshot()` keys. `params.steps` holds one step per rung after the first, each `{target: health ratio}`: the target is
+## `&"hull"` or a part's `module_id`, and the hit brings it down to that ratio (0.0 = a wreck).
+static func phases(h, scene: PackedScene, params: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	h.player.global_position = params["player"]
+	var enemy := scene.instantiate() as BaseEnemy
+	var brain := enemy.get_node("Brain") as EnemyBrain
+	brain.set("start_engaged", true)
+	brain.rng_seed = 9
+	_add(h, enemy, params["pos"])
+	var driver := enemy.call(&"phase_driver") as BossPhaseDriver
+	var steps: Array = params["steps"]
+	if steps.size() != driver.phases.size() - 1:
+		out.append("%d step(s) for the %d rungs after the first" % [steps.size(), driver.phases.size() - 1])
+	await _settle(h, enemy)
+	for i in steps.size():
+		var before: Dictionary = enemy.call(&"phase_snapshot")
+		await _settle(h, enemy)
+		if enemy.call(&"phase_snapshot") != before:
+			out.append("step %d: the snapshot moved with no damage" % (i + 1))
+			before = enemy.call(&"phase_snapshot")
+		var index := driver.current_index()
+		for target: StringName in steps[i]:
+			_damage_to(enemy, target, steps[i][target])
+		await _settle(h, enemy)
+		if driver.current_index() != index + 1:
+			out.append("step %d %s: entered %d rung(s), expected 1" % [i + 1, steps[i], driver.current_index() - index])
+		var problem := step_problem(before, enemy.call(&"phase_snapshot"))
+		if not problem.is_empty():
+			out.append("step %d %s: %s" % [i + 1, steps[i], problem])
+	return out
+
+
+## Empty when at least two snapshot keys differ, else what did.
+static func step_problem(before: Dictionary, after: Dictionary) -> String:
+	var changed := after.keys().filter(func(k: StringName) -> bool: return before.get(k) != after[k])
+	return "" if changed.size() >= 2 else "%d snapshot key(s) changed %s, expected at least 2" % [changed.size(), changed]
+
+
+## One hit on the hull's or a part's hurtbox that leaves it at [param ratio] of its maximum.
+static func _damage_to(enemy: BaseEnemy, target: StringName, ratio: float) -> void:
+	var health := enemy.health
+	var hurt_box := enemy.hurt_box
+	if target != &"hull":
+		var part := (enemy.call(&"modular_hull") as ModularHull).module(target)
+		health = part.health
+		hurt_box = part.hurt_box
+	hurt_box.received_damage.emit(health.current_health - int(floor(ratio * health.max_health)))
+
+
+## A few hand ticks, with a process frame for what a rung defers (a part unlocking, a plating swap).
+static func _settle(h, enemy: BaseEnemy) -> void:
+	for _i in PHASE_SETTLE_TICKS:
+		_tick(enemy)
+	await h.root.get_tree().process_frame
+	for _i in PHASE_SETTLE_TICKS:
+		_tick(enemy)
 
 
 # ── Hand ticking ─────────────────────────────────────────────────────────────────────────────────

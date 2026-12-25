@@ -2,7 +2,8 @@
 ## live, fight and die in both Open Space and Assault**, and a new enemy without that proof fails here.
 ##
 ## The table and the specs are `tests/helpers/mode_specs.gd`. Each enemy runs the shared spec (spawn, live, die once) and its
-## family spec, with the same parameters in an `open_space()` and an `assault()` harness; no spec branches on the mode.
+## family spec, with the same parameters in an `open_space()` and an `assault()` harness; no spec branches on the mode. The
+## Carrier and the Heavy Gunship also run `phases` (Phase 18 t16): every rung of their ladders, reached by damage.
 ## Routed families must also have route actions of their own, which is how they fight in a level.
 ##
 ## Every check returns messages, so each has a synthetic case that proves it can fail.
@@ -12,6 +13,8 @@ const MODE_SPECS: GDScript = preload("res://tests/helpers/mode_specs.gd")
 const PLAIN_ENEMY: PackedScene = preload("res://tests/helpers/fixture_plain_enemy.tscn")
 const FIXTURE_PATH := "res://tests/helpers/fixture_plain_enemy.tscn"
 const FIGHTER_PATH := "res://assault/scenes/enemies/fighter/fighter.tscn"
+const CARRIER_PATH := "res://assault/scenes/enemies/carrier/carrier.tscn"
+const GUNSHIP_PATH := "res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn"
 
 
 ## Frees itself on its first tick.
@@ -57,6 +60,12 @@ func test_every_enemy_scene_has_an_entry_and_no_entry_is_stale() -> void:
 func test_every_enemy_lives_fights_and_dies_in_both_worlds(path: String = use_parameters(MODE_SPECS.SPECS.keys())) -> void:
 	var problems: PackedStringArray = await MODE_SPECS.run_entry(self, load(path) as PackedScene, MODE_SPECS.SPECS[path])
 	assert_eq("\n".join(problems), "", path.get_file())
+
+
+## Phase 18 (IDEAS §25 / §40): the sweep above runs an entry's `phases` steps, so these two must have them.
+func test_both_heavy_ships_owe_a_phases_run() -> void:
+	for path: String in [CARRIER_PATH, GUNSHIP_PATH]:
+		assert_true((MODE_SPECS.SPECS[path] as Dictionary).has("phases"), path.get_file() + " has a `phases` entry")
 
 
 func test_every_mover_driven_wave_builder_enemy_has_route_actions() -> void:
@@ -105,3 +114,33 @@ func test_a_mover_driven_enemy_without_route_actions_fails() -> void:
 	var problems: PackedStringArray = MODE_SPECS.route_problems(PackedStringArray([FIXTURE_PATH]), {})
 	assert_string_contains("\n".join(problems), "no route actions")
 	assert_string_contains("\n".join(MODE_SPECS.route_problems(PackedStringArray(), {FIXTURE_PATH: "x"})), "stale ROUTE_EXEMPT")
+
+
+## The Heavy Gunship's `phases` params with [param steps] in place of its own, run in both worlds.
+func _gunship_phases(steps: Array) -> String:
+	var params: Dictionary = (MODE_SPECS.SPECS[GUNSHIP_PATH]["phases"] as Dictionary).duplicate()
+	params["steps"] = steps
+	var scene := load(GUNSHIP_PATH) as PackedScene
+	var problems: PackedStringArray = await MODE_SPECS.run_in_both(self,
+			func(h): return await MODE_SPECS.phases(h, scene, params))
+	return "\n".join(problems)
+
+
+func test_damage_that_reaches_no_rung_fails_in_both_worlds() -> void:
+	var problems := await _gunship_phases([{&"hull": 0.99}, {&"hull": 0.3}])
+	assert_string_contains(problems, "[open_space] step 1")
+	assert_string_contains(problems, "[assault] step 1")
+	assert_string_contains(problems, "entered 0 rung(s)")
+	assert_string_contains(problems, "0 snapshot key(s) changed")
+
+
+func test_a_ladder_rung_with_no_step_fails() -> void:
+	assert_string_contains(await _gunship_phases([{&"hull": 0.6}]), "1 step(s) for the 2 rungs")
+
+
+func test_a_one_key_change_fails() -> void:
+	var before := {&"movement": [1], &"attacks": [1], &"visuals": [false]}
+	var one := {&"movement": [1], &"attacks": [2], &"visuals": [false]}
+	var two := {&"movement": [1], &"attacks": [2], &"visuals": [true]}
+	assert_string_contains(MODE_SPECS.step_problem(before, one), "1 snapshot key(s) changed")
+	assert_eq(MODE_SPECS.step_problem(before, two), "")

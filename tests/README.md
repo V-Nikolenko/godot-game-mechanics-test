@@ -990,6 +990,10 @@ time (rule 4; the same text for all 826 `.gd` files and the edge cases, by a dif
 bought first with rule 1: `test_wreck.gd` and `test_hijack_pulse.gd` 8× → 16× (tick-paced: 5.3 → 3.3 s and 3.7 → 2.4 s alone; green on repeat and with twelve busy loops; no row or bound changed). GUT `Time` 218.16 → 215.78 s
 (`scripts/gate-time.sh`, one run each, 4492 → 4496 tests).
 
+**Phase 18 — close (2026-12-25, `scripts/gate-time.sh`).** The `phases` rows of `test_mode_compatibility.gd` (both heavy ships, both harnesses) brought the
+suite to 4500 tests in 253 scripts, GUT `Time` **216.77 s** (215.78 s before), total 236.0 s, output 478650 bytes. Under the epic's 219 s line with about
+2 s left; Phases 19 and 20 must buy room before they add rows.
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising
@@ -1120,6 +1124,10 @@ entry in `helpers/mode_specs.gd::SPECS` (and any entry whose scene is gone). Eac
 - its family spec `{spec, params, kill}`: `engages` (a brain phase within `seconds`, which must be under `engage_seconds`),
   `pair`, `wards`, `aims`, `structure` (`params.job`) or `target`. `kill` is `hull` (default), `core` (bosses, the Carrier) or
   `plates` (the Ram).
+
+The Carrier and the Heavy Gunship also carry `phases` params (Phase 18): one `{target: health ratio}` step per ladder rung
+after the first, `hull` or a part's id. Each step must enter exactly one rung and change at least two `phase_snapshot()` keys
+(IDEAS §25 / §40), and a ladder with a rung no step reaches fails.
 
 It also requires every `WaveBuilder` scene with an `EnemyMover` to have its own `<family>_route_actions.gd` (the routed half
 of Assault; `ROUTE_EXEMPT` takes a reason). The "assault" harness is the *constrained brain*, not a route ship. Hand ticks

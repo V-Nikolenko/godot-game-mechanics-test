@@ -363,9 +363,9 @@ turned to them, never more than 900 px from its anchor; loses turn rate and spee
 bottom at a constant 90 px/s that engines, PANIC, slow fields and an EMP never change, swaying at most ±30 px round its spawn x.  
 **Shoots:** two side BURST_CANNON batteries, each covering only its own side (150°: a dead battery leaves that side safe); a bow HEAVY_CANNON
 (Heavy Shells, 70° forward); a dorsal PURSUIT-only missile bank, only once the core is open, at a player beyond 450 px (cooldown 7 s; its rockets persist); and an anti-approach
-pulse ring (r 420, two 50° gaps, 14 damage) when the player comes within 340 px, every 5 s. In Assault nothing fires from outside the view.  
+pulse ring (r 420, two 50° gaps, 14 damage) when the player comes within 340 px, every 5 s. From two outer parts lost the gun on the player's side also burns a 900 px side beam (1.2 s warning, 2.5 s lit, 14 damage, every 9 s); with the core open a stern gun (RAPID_PULSE, 60° aft) wakes with the bank. In Assault nothing fires from outside the view.  
 **Phases (Phase 18):** `screen` (bubbles of 90 on engines and hangars, half speed inside its band, the missile bank held) → `underway` at 2 outer parts lost (bubbles gone, full speed,
-battery cooldown × 0.85) → `core_exposed` at 3 (core open, bank armed, battery cooldown × 0.7, pulse every 2.5 s, PANIC) → `overload` with the core at 40 % (cracks, a burning exhaust behind each live engine and, only in Open Space with a live engine, a ram: a lane drawn for 1.2 s, 560 px/s, 35 damage,
+battery cooldown × 0.85) → `core_exposed` at 3 (core open, bank and stern gun armed, battery cooldown × 0.7, pulse every 2.5 s, PANIC) → `overload` with the core at 40 % (cracks, a burning exhaust behind each live engine and, only in Open Space with a live engine, a ram: a lane drawn for 1.2 s, 560 px/s, 35 damage,
 never past its 900 px leash circle, then 2 s standing still). On a route a phase changes the cues' cooldowns, what is
 vulnerable and what is drawn, never the flight.  
 **Launches:** two hangars whose doors open (yellow light, the hangar hittable) 0.8 s before each launch. Open Space: port swarm drones and

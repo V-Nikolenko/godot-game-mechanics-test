@@ -210,7 +210,6 @@ the dorsal missile bank, so a wreck reads as damage to a part.
 | `hangar_open.png` | 64 × 56 | `Doors.open_texture`: the bay open, leaves retracted, launch slot on the outer flank. Drawn over the closed art with alpha = `open_amount`; the starboard `Doors` has `scale.x` −1 |
 | `hangar_wreck.png` | 64 × 56 | `wreck_texture`: torn, skewed doors hanging open over a burnt bay |
 | `core_plated.png` / `core_exposed.png` / `core_wreck.png` | 64 × 64 | `Core` `intact_texture`; `Carrier.core_open_texture` (the plating peeled open on a glowing reactor); `wreck_texture` |
-
 | `critical_overlay.png` | 192 × 288 | `CriticalOverlay`, orange cracks between the hull and the parts, shown from `overload` on |
 | `beam_emitter.png` | 24 × 40 | `BeamSlot/Emitter`, the side beam's lens on each gun's outer edge, hidden with a wrecked gun. The starboard slot is turned by a half turn, so its `flip_v` gives the mirror image |
 
@@ -333,7 +332,7 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 | 9 | Distinct telegraph? | Yellow hull light for a gun, beam or ring charge, a 1.2 s warning line on the side beam's exact path, the ring's own telegraph, hangar doors sliding for `door_open_seconds` 0.8 with a yellow light (yellow there means doors opening or open), and a red strobe in PANIC. The ram draws its whole lane for 1.2 s and turns the light white when the line is frozen (`test_carrier_ram.gd`). |
 | 10 | Does killing it change the encounter? | Per part: a dead battery leaves its side safe, from its beam too, and makes the hangar beside it launch once, a dead hangar never launches, a dead engine slows and lists it; the core is the kill and takes every live drone with it (`test_carrier.gd`, `test_carrier_hangars.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 20 on `AnchorIdle` (`test_carrier.gd`, `test_mode_compatibility.gd`). |
-| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain crosses the corridor; on a route the `launch`, `battery`, `bow_cannon`, `pulse_ring`, `side_beam`, `missiles` and `stern_gun` cues drive the same parts (`test_route_actions_carrier.gd`, `test_carrier_side_beam.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain crosses the corridor; on a route the `launch`, `battery`, `bow_cannon`, `pulse_ring`, `side_beam`, `missiles` and `stern_gun` cues drive the same parts (`test_route_actions_carrier.gd`, `test_carrier_side_beam.gd`). Every ladder step reached by damage changes at least two things the same way in both worlds (the `phases` spec of `test_mode_compatibility.gd`). |
 | 13 | Does its sprite communicate its state? | Yes for parts: three hangar door states, three core plating states, engine plumes that go out, wrecks (`test_ph10_sprites.gd`), sparking gun wrecks (`test_wreck_sparks.gd`), and cyan bubbles on engines and hangars that vanish when it gets underway (`test_carrier_phases.gd`). The hull itself cracks orange in the overload, and shows no damage before it. |
 | 14 | Armour, shields, weak points? | An armoured hull refuses all damage; engines and hangars carry a `shield_capacity` 90 bubble until two outer parts are lost; the hangars are hittable only while open; the core is locked until `core_exposure_count` 3 outer parts are wrecks. |
 | 15 | Works alone? | Yes: its own guns, ring and hangars need no ally. |
@@ -359,7 +358,7 @@ carrier/
 └── carrier_config.gd / .tres   (CarrierConfig)
 ```
 
-Gates: `tests/integration/test_carrier.gd`, `tests/integration/test_carrier_phases.gd` (the phase ladder), `tests/integration/test_carrier_side_beam.gd` (the side beam and the attack gate), `tests/integration/test_carrier_ram.gd` (the final ram), `tests/integration/test_carrier_density.gd` (bullet density), `tests/integration/test_carrier_hangars.gd` (the hangars), `tests/integration/test_route_actions_carrier.gd` (on a route), `tests/integration/test_level1_patterns.gd` (level 1).
+Gates: `tests/integration/test_carrier.gd`, `tests/integration/test_carrier_phases.gd` (the phase ladder), `tests/integration/test_carrier_side_beam.gd` (the side beam and the attack gate), `tests/integration/test_carrier_ram.gd` (the final ram), `tests/integration/test_carrier_density.gd` (bullet density), `tests/integration/test_carrier_hangars.gd` (the hangars), `tests/integration/test_route_actions_carrier.gd` (on a route), `tests/integration/test_level1_patterns.gd` (level 1), `tests/integration/test_mode_compatibility.gd` (both modes, the ladder included).
 
 ## Squad reactions (Phase 14 t8, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.8)
 
@@ -379,5 +378,5 @@ The carrier is the idle host of its hangar children in Open Space: `EncounterDir
 
 ## Assault: route actions (Phase 15)
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **launch, battery, bow_cannon, pulse_ring, side_beam**. `CarrierRouteActions`; `launch` opens a hangar door and releases drones onto a named `RouteLaunchPath`.
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **launch, battery, bow_cannon, pulse_ring, side_beam, missiles, stern_gun**. `CarrierRouteActions`; `launch` opens a hangar door and releases drones onto a named `RouteLaunchPath`.
 Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

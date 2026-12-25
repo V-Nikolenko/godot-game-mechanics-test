@@ -225,7 +225,8 @@ below know *why* — read the doc section the graph points you to, not the whole
 - **A new enemy scene owes a both-modes entry (Phase 17).** `tests/integration/test_mode_compatibility.gd` runs every `BaseEnemy` scene
   under `assault/scenes/enemies/` through a shared spec and its family spec (`tests/helpers/mode_specs.gd::SPECS`) in the Open Space
   and Assault harnesses, with the same params; a missing or stale entry fails, and so does a mover-driven `WaveBuilder` enemy with no
-  route actions ([tests/README.md](tests/README.md) → *Both modes*).
+  route actions; the Carrier and the Heavy Gunship also run `phases` (every ladder rung reached by damage, Phase 18)
+  ([tests/README.md](tests/README.md) → *Both modes*).
 - **A new enemy also owes a design checklist (Phase 17).** `tests/integration/test_enemy_docs.gd` requires, per `BaseEnemy` directory,
   an `ENEMY.md` with a combat verb, the 17-row `## Design checklist (IDEAS §43)` and a *Known gaps* line (a variant: a `## Variants`
   paragraph in its base's file), fails an `ENEMY.md` that names a deleted thing or a missing test, and a directory with no row (same
@@ -257,7 +258,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   and the boss family — `tests/integration/test_station_assault_section.gd`, `test_laser_ray_hit_mask.gd`,
   `test_radial_attack_pattern.gd`, `test_boss_death_sequence.gd` and `test_fortress_incoming_damage_paths.gd`,
   plus the boss-machinery and fortress gates: `tests/unit/test_boss_phase_driver.gd` (ladder one-way, snapshot diff),
-  `test_boss_phase_rules.gd` (the §25 intent gate: every fortress phase changes at least two of six aspects, read off `phase_snapshot()`),
+  `test_boss_phase_rules.gd` (the §25 intent gate: every ladder under `assault/` / `open_space/` declares at least two of six aspects per phase; each boss's own suite proves it off `phase_snapshot()`, and `test_mode_compatibility.gd`'s `phases` spec does for the Carrier and the Heavy Gunship in both modes),
   `test_boss_reinforcements.gd` (escort container, `boss_escort_spawned` scoring path, scuttle), `test_shield_sector.gd` (a generator's bubbles lapse with it),
   `test_turret_mount_variants.gd` (spread cannon / rapid pulse), `test_space_fortress.gd` (shell, parts, phases, movement in both harnesses),
   `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`, `test_fortress_sprites.gd` and `test_level1_fortress_section.gd` (the replayed section)

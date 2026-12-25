@@ -57,8 +57,8 @@ const DIFFICULTY_LEVERS := {
 @export var break_rearm: float = 3.0
 
 @export_group("Phases")
-## The hull phase is read off the root `Health` fraction: CONTROLLED at or above `overheat_ratio`, OVERHEAT at or above `emergency_ratio`,
-## EMERGENCY below. Entering a band is one way (a repair never steps back).
+## The hull phase is read off the root `Health` fraction: OVERHEAT at or below `overheat_ratio`, EMERGENCY at or below `emergency_ratio`,
+## CONTROLLED above both. Entering a band is one way (a repair never steps back).
 @export var overheat_ratio: float = 0.6
 @export var emergency_ratio: float = 0.3
 ## OVERHEAT: each gun burst adds 1 heat when it ends; at `heat_limit` the hull VENTs for `vent_seconds` (both vents open: vulnerable and

@@ -6079,3 +6079,42 @@ Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Propo
 - A player who circles at about the hull's own line-up turn rate can keep it lining up until the 5 s cap, and no ring starts in that time.
 - The exhaust is ticked by the root, not the brain, because a route never ticks the brain; `route_tick()` also runs in the flight out.
 - For the owner's play check: 24 live puffs run out partway through a long charge; the dead stop at the charge's end may look abrupt.
+
+## Phase 18 - as built (2026-12-25)
+
+All 16 tasks done. **Nothing was play-tested; every number is a first guess.** Full report, numbers and commits:
+`docs/epics-done/cmug2hsil009dm52w5pl4ohvk/REPORT.md`. The deviations are in the section above ("As built, ..."); these are the ones
+it does not list.
+
+**What was built.**
+- **Launcher:** opt-in bay fields and launcher methods on `global/boss/` (`ReinforcementBay`, `BossReinforcements`, `EscortContainer.linger`). `CarrierHangars` is a front over it; Carrier drones are escorts that die with the hull. Lint L15.
+- **Carrier:** `PhaseDriver` `screen` / `underway` / `core_exposed` / `overload`, `phase_snapshot()`, part shields, a side beam on each gun part, an attack gate, a stern gun, missiles held until the core opens, an exhaust trail and an Open Space ram. Route cues `side_beam`, `missiles`, `stern_gun`.
+- **Heavy Gunship:** `PhaseDriver` `controlled` / `overheat` / `emergency`, `phase_snapshot()`, heat and crack overlays, the broadside wall, rockets that pass through the ship.
+- **Shared:** `RamCycle`, `RamLane`, `WakeTrail` (cut out of the Dreadnought unchanged), `WreckSparks`, `HitBox.exempt_host`, `TurretMount.Variant.BROADSIDE_WALL`.
+- **Level 1:** the Carrier cues `side_beam` starboard 1.9 s and port 8.7 s into its hold, `missiles` 11.0 s; its starboard `battery` moved 4.7 -> 5.9 s.
+- **t16:** `tests/helpers/mode_specs.gd` `phases` spec (optional `phases` key of a `SPECS` entry: `pos`, `player`, `steps` of `{part id or hull: health ratio}`), run by `test_mode_compatibility.gd` for both ships.
+
+**Deviations not listed above.**
+- `test_level1_patterns.gd` made room with `test_wreck.gd` and `test_hijack_pulse.gd` at 16x (no assertion changed).
+- The `phases` spec is opt-in per entry, not owed by every ship with a ladder: the Space Fortress and Dreadnought do not have it.
+
+**Left for later phases.**
+- **Phase 19:** no hull line of sight, capital wrecks or damaged looks for plain hulls (the Carrier looks unhurt until `overload`, the Gunship until 60 %); enemy beams and rings still never damage enemy parts; the ram needs no line of sight to start and, with body mask 0, flies through asteroids and wrecks.
+- **Phase 20:** difficulty of everything but `side_beam_period`, `ram_cooldown`, `ram_wind_up_seconds` and `max_concurrent_attacks`; the Gunship's rocket guidance on Hard; burst-cannon warnings; the dying-twice guard; the wall's 0.48 s warning at Very Hard.
+- **Test time:** GUT 216.77 s at the close (4500 tests), against the phase's 219 s ceiling. Buy room before adding rows.
+
+**Play-check list for the owner** (each is a number or a look nobody has seen in a running game).
+1. Carrier, first phase: do the 90-point bubbles on engines and hangars read as something to break? Is the half speed ever visible?
+2. Side beam: is the 1.2 s warning enough, and does a beam that turns at 0.25 rad/s still threaten? The hull lays the line on you, so standing still is punished.
+3. Attack density: at most two mounts and beams at once, plus the pulse ring and drones. Too much, too little?
+4. Core open: stern gun and missiles. Standing far away is safe until then; is that too safe?
+5. Overload: the last phase is about 5 s of focused fire. Do you meet a ram at all? (`overload_ratio` 0.4 is the number to raise.)
+6. Ram: is 0.72 s of white light readable at 560 px/s? Does the dead stop after a charge look abrupt? Does the line-up feel stuck if you circle it?
+7. Exhaust: it runs out partway through a long charge (24 puffs).
+8. Gunship wall: can you get round it at mid range, and straight under a level 1 Gunship (about 130 px, where it arrives in about 0.35 s)? Is Very Hard's 0.48 s warning fair?
+9. Gunship heat glow and cracks, Carrier cracks and beam lens: visible and top-down in motion?
+10. Wreck sparks: size, colour, frequency.
+11. Gunship rockets passing through their own ship: does it look like a bug?
+12. Drones dying with the Carrier, and a lost gun making the hangar beside it launch: does it read?
+13. Level 1: the Carrier's beams at view y 160 and missiles at 11.0 s; move the camera up and down and watch whether a beam cuts another ship.
+14. Level 1, damaged Gunships: the walls in place of bursts; in `emergency` the starboard side loses its last wall as it leaves.

@@ -305,7 +305,7 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   `rear_missiles(kind DUMB | PURSUIT)`, one cue per part; a `battery` cue takes the mount the hull's band has armed when it starts,
   the aimed burst or the Ph18 broadside wall, and keeps it) and only while `in_view()`; the mounts' `telegraph_gate`s are cleared on a route; a wreck's mount is
   UNPOWERED. A cue ends after its bursts (counted on COOLDOWN) or its window `bursts × (burst + 0.1) + (bursts − 1) × cooldown`
-  (3.92 / 1.15 / 0.95 s). The pod keeps the brain's rear-arc rule and draws no rng (`RocketBatteryMount.kind_override`, -1 = the old
+  (described: battery 4.70 s, the broadside wall's window, the aimed burst's being 3.92; cannon 1.15; pod 0.95). The pod keeps the brain's rear-arc rule and draws no rng (`RocketBatteryMount.kind_override`, -1 = the old
   draw). No heat, VENT or EMERGENCY boost on a route. `HackerFrigateRouteActions.hijack_pulse()` replays the brain's TELEGRAPH 0.9 s
   (damage cancels it) and PULSE 1.6 s (darts via `HackerFrigate.fire_dart()` at up to `max_claims_per_pulse` eligible rockets in
   `hijack_range`, only in view; the Disruptor's lock at its end). `SupportShipRouteActions.ward(target, seconds)` / `unward()`: the
