@@ -76,6 +76,10 @@ signal round_fired(projectile: Node2D)
 ## Scales the firing period `pool_specs()` sizes the mount's pools from (the builder copies the slot's value in before it asks). A host that will cut
 ## `cooldown_seconds` later sets the factor it will apply, so a pool never runs dry at the shorter period (Phase 11 t7). 1.0 changes nothing.
 var pool_period_factor: float = 1.0
+## Scales the cooldown as it counts down (Phase 20: a linked jammer's bonus, `DefenseTurret.set_cooldown_factor()`): 0.75 ends it in three
+## quarters of the time, and a change takes effect in the middle of a cooldown. 1.0 changes nothing. A host that will set it below 1 sizes
+## the pools first (`pool_period_factor`). `cooldown_seconds` stays the host's own.
+var cooldown_factor: float = 1.0
 ## The scan's start offset is drawn from this; the host assigns its brain's rng before `setup()`. Null = a randomised one of the mount's own.
 var rng: RandomNumberGenerator
 ## Optional hold on TRACK -> TELEGRAPH (`call() -> bool`; the host binds whatever it needs, e.g. a group's stagger). Asked last, only when every
@@ -350,7 +354,7 @@ func _end_fire() -> void:
 
 
 func _count_clocks(delta: float) -> void:
-	_cooldown_left -= delta
+	_cooldown_left -= delta / cooldown_factor
 	_phase_clock += delta
 
 

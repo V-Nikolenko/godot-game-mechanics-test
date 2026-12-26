@@ -1,7 +1,8 @@
 # Turret Group — turrets placed together, with one power source
 
 **Role:** A coordinator that places a small group of turrets (2–4) and a power source with overlapping fire lanes, staggers their warnings so the
-crossfire stays readable, and shuts every turret down the moment the power source dies.
+crossfire stays readable, and shuts every turret down the moment the power source dies. A jamming tower linked to the group makes its guns fire
+faster; destroying that tower stuns them.
 **Fantasy / threat:** A defended position: guns whose lanes cross, wired to a reactor. Fight through the crossfire, or find the lane to the reactor
 and switch the whole position off.
 
@@ -31,7 +32,7 @@ and switch the whole position off.
 - **World-anchored x (Assault).** With `world_anchored_x` (default true) and an arena, `_ready()` subtracts the camera's horizontal pan
   (`EnemyWorld.view_rect()` centre − `EnemyWorld.projectile_world_rect()` centre) from x before spawning, so `.at(x, y)` lands at world `640 + 2·x`
   whatever the player did. y stays camera-relative. Open Space: untouched.
-- **Power.** `add_power_provider(node)` takes any node with `provides_power()` and `died` (the Ph20 jammer seam). Powered while any provider lives, or
+- **Power.** `add_power_provider(node)` takes any node with `provides_power()` and `died`. Powered while any provider lives, or
   always with none. On the last provider's `died`, in that same call: `set_powered(false)` on every live member, then `power_changed(false)` once.
   Never reversed in this phase; a provider that leaves without dying is only forgotten.
 - **Stagger.** `request_telegraph(member)` is each member turret mount's `telegraph_gate`: at most one TELEGRAPH start per `stagger_seconds` 0.3 on the
@@ -39,6 +40,29 @@ and switch the whole position off.
 - **Coverage (R8.11).** `coverage_points()` (every 10° at `coverage_radius`, local), `mount_reaches()` (`{position, reach}` per turret mount, read
   off-tree from the slots; reach = `TurretMountScenes.reach_of()`: a gun's `fire_range`, a pulse ring's `trigger_range`), `coverage_holes()` (points
   fewer than `coverage_min` 2 mounts reach). Every preset must have none.
+
+## Jammer link (Phase 20 t2)
+
+A [Jamming Structure](../../enemies/jamming_structure/ENEMY.md) linked to a group helps its guns. It is **not** a power provider: the reactor's
+rule above is unchanged.
+
+- **Linking.** `link_jammer(node)` takes any node answering `provides_jammer_link()`; null, a dark group and a tower already linked are ignored.
+  The tower joins `owner_group`, so the group's beams and rings spare it. Two ways in: a **slot** whose `member_scene` is a jammer (linked as it
+  spawns), or a tower placed **beside** the group and named by the `jammer_path` export (resolved at the start of `spawn_members()`; a path that
+  finds nothing is a `push_warning`). `is_jammer_linked()` is true while a linked tower stands, lit or not.
+- **Bonus.** While a linked tower is lit (`is_link_lit()`: alive, field ACTIVE, not suppressed) every member with `set_cooldown_factor()` gets its
+  `link_cooldown_factor` (0.75; the smallest of two lit towers, never their product); 1.0 with none, or once the group is dark. Telegraphs, damage,
+  range and aim never change. An EMP on the tower cuts the link for the window; a pulsed tower helps only in its ACTIVE part.
+  `jammer_link_changed(active)` fires when the bonus goes on or off.
+- **Destruction.** A linked tower's `died` ends its bonus and, while the group has power, calls `apply_emp(link_shock_seconds 2.0)` on every member
+  that `answers_emp()`, towers excepted (turrets, emplacements, shield generators: their bubbles drop). Fire resumes by itself. The laser fence
+  stays lit. A tower that leaves without dying (drifted out of Assault) is only forgotten: no stun.
+- **Pools.** `expects_jammer_link()` (`jammer_path` set, a tower linked, or a jammer slot) tells each member turret, before its `add_child()`
+  finishes, to size its pools for `LINK_POOL_FACTOR` 0.65, the smallest factor at any difficulty.
+- **Not solved:** a shield generator bubbles every member of its group, so a jammer authored as a **slot** beside a generator gets a bubble. A
+  path-linked tower never does. No preset has both as slots; do not author one.
+
+No level or preset links a tower yet. Gate: `tests/integration/test_jammer_link.gd`.
 
 ## Exports
 
@@ -48,6 +72,7 @@ and switch the whole position off.
 | `coverage_min` | 2 | Mounts that must reach every coverage point |
 | `stagger_seconds` | 0.3 | Minimum gap between member TELEGRAPH starts |
 | `world_anchored_x` | true | Assault: remove the camera's horizontal pan from x in `_ready()` |
+| `jammer_path` | empty | A jamming tower beside the group to link as it spawns |
 
 ## Presets (`presets/`)
 

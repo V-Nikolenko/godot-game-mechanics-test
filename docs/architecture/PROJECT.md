@@ -539,7 +539,9 @@ Detail and APIs: [global.md](modules/global.md).
   7. **Turret groups are coordinators, not parents (t9).** `TurretGroup` (`assault/scenes/structures/turret_group/`; structures that are not enemies live in
      `assault/scenes/structures/`) spawns its members deferred as siblings in the enemy container, joins them to its `owner_group` and announces them as orphans; it is
      never in `enemies` and never scored. `set_powered(false)` on every member is the only power coupling: the last provider's (a `PowerSource`'s) `died` darkens the
-     whole group in the same call, for good (`add_power_provider()` is the Ph20 seam). In Assault a wave-spawned group's x is **world-anchored** (`world_anchored_x`, the
+     whole group in the same call, for good. **A jammer link (Phase 20) is the second, separate coupling:** `TurretGroup.link_jammer()` (a slot member, or a tower
+     beside the group named by `jammer_path`) speeds every member turret's cooldown while the tower is lit and stuns the group when it is killed; it is not a power
+     provider. In Assault a wave-spawned group's x is **world-anchored** (`world_anchored_x`, the
      camera's horizontal pan removed in `_ready()` through `EnemyWorld`). Gate `tests/integration/test_turret_group.gd`.
   8. **A shield generator is a group member that bubbles the others (t9s).** `ShieldGenerator` (`assault/scenes/enemies/shield_generator/`, no mover, a brain) keeps a
      360° `EnemyShield` in sustain mode on every other live `BaseEnemy` member of its group (the power source included; never itself, never a member answering

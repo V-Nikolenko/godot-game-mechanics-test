@@ -14,6 +14,20 @@ EMP Blast, which switches the field off for 5 s (from inside the press is refuse
 
 ---
 
+## Turret link (Phase 20 t2)
+
+A `TurretGroup` may link a tower ([STRUCTURE.md](../../structures/turret_group/STRUCTURE.md) → *Jammer link*): `set_turret_group()` (before or
+after `_ready()`; the tower joins the group's `owner_group`, so its beams and rings stop hurting it), `provides_jammer_link()`, `is_link_lit()`
+(alive, field ACTIVE, not suppressed).
+
+- **While the link is on** the group's guns cool down faster (`link_cooldown_factor`), and the tower draws one amber-white line (2 px,
+  `Color(1.0, 0.92, 0.7, 0.6)`, paler than the reactor's) to every member turret (`link_lines()`). No line while the link is off or the group dark.
+- **Killing it** ends the bonus and stuns the group for `link_shock_seconds`. A dark group (reactor dead) is not stunned, and the tower goes on
+  jamming the player.
+- A tower with no group behaves exactly as before.
+
+No level or preset links one yet.
+
 ## Variants
 
 | Variant | Scene | HP | Field radius | Cycle T / A / Q | Stabilisation | Score | Body r | Modes |
@@ -85,6 +99,10 @@ All three: `collision_damage` 0, `counts_as_escape` false, `wreck_chance` 0, `as
 | `field_radius` | Field radius, px |
 | `stabilise_seconds` | Seconds the lock outlasts leaving (or the field going dark) |
 | `cycle_telegraph` / `cycle_active` / `cycle_quiet` | The pulsed cycle; all 0 = always on |
+| `link_cooldown_factor` | 0.75 (all three). A linked group's cooldown multiplier while lit; Easy / Hard / Very Hard 0.9 / 0.7 / 0.65 |
+| `link_shock_seconds` | 2.0 (all three). Stun of the linked group when the tower is killed; not tuned by difficulty |
+
+Difficulty moves only `link_cooldown_factor`; the field, its cycle and the HP never move.
 
 ---
 
@@ -109,7 +127,7 @@ sector_jammer/  sector_jammer.tscn + sector_jammer_config.tres
 pulsed_jammer/  pulsed_jammer.tscn + pulsed_jammer_config.tres
 ```
 
-Tests: `tests/integration/test_jamming_structure.gd`, the jammer rows of `test_emp_blast_module.gd`, `test_missile_corvette.gd` (the downgrade)
+Tests: `tests/integration/test_jamming_structure.gd`, `tests/integration/test_jammer_link.gd` (the turret link), the jammer rows of `test_emp_blast_module.gd`, `test_missile_corvette.gd` (the downgrade)
 and `tests/unit/test_hazard_field.gd` (`suppress`).
 
 ---
@@ -128,14 +146,14 @@ and `tests/unit/test_hazard_field.gd` (`suppress`).
 | 6 | Player boosts away? | Leaving the field ends the lock `stabilise_seconds` 0.75 later (sector 1.25). |
 | 7 | Fights off-screen? | No attack to carry off-screen; the field is a world-space circle that stays on while the tower lives (`Field`). |
 | 8 | Retreat or reposition? | None (no `EnemyMover`). |
-| 9 | Distinct telegraph? | The dashed field ring is always visible. The pulsed tower flickers it and blinks yellow for `cycle_telegraph` 0.8 s; the two always-on towers give no "about to" warning. |
+| 9 | Distinct telegraph? | The dashed field ring is always visible. A linked tower also draws lines to the guns it helps. The pulsed tower flickers it and blinks yellow for `cycle_telegraph` 0.8 s; the two always-on towers give no "about to" warning. |
 | 10 | Does killing it change the encounter? | Yes: your abilities return, and Missile Corvettes and seeking rockets in the field steer again (`test_jamming_structure.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: a world-space radius (`test_open_space_neither_drifts_nor_shifts_x`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: it drifts, world-anchored in x (`test_assault_drift_is_60_px_s_and_frees_below_the_world_rect_and_x_is_world_anchored`). No brain or route. The sector jammer is Open Space only (`no_emp_in_assault`, `test_layout_lint.gd`). |
 | 13 | Does its sprite communicate its state? | The `StateLight` is red while lit, yellow in the pulsed warning, off when quiet or EMP'd; the ring follows it (`test_the_ring_alpha_per_look`). The hull never changes. |
 | 14 | Armour, shields, weak points? | None: `max_health` 140 (sector 260, pulsed 160). EMP suppresses the field but leaves it shootable (`test_an_emp_suppresses_the_field_for_its_window_and_the_tower_stays_tangible`). |
 | 15 | Works alone? | It is no threat alone. It only has the `Field`. |
-| 16 | Better combined with? | Any ships that punish a player without dodging tools; enemy paths ignore the field (`test_a_fighters_path_through_a_jammer_field_is_unchanged`). |
+| 16 | Better combined with? | A turret group it is linked to (faster guns, `test_jammer_link.gd`) and any ships that punish a player without dodging tools; enemy paths ignore the field (`test_a_fighters_path_through_a_jammer_field_is_unchanged`). |
 | 17 | Deterministic tests? | `test_jamming_structure.gd`, `test_mode_compatibility.gd`, `test_ph9_sprites.gd`. |
 
-**Known gaps:** it has no attack, movement or retreat and is no threat alone (accepted: it is a support field); the always-on towers have no "about to" cue (accepted: the field is already drawn); no damage state on the hull (accepted: a structure does not smoke); a sniper may pick a firing point on the tower's body (Phase 19); tying turret groups to jammers is Phase 20.
+**Known gaps:** it has no attack, movement or retreat and is no threat alone (accepted: it is a support field); the always-on towers have no "about to" cue (accepted: the field is already drawn); no damage state on the hull (accepted: a structure does not smoke); a sniper may pick a firing point on the tower's body (Phase 19); no level or preset links a turret group to a tower yet (Phase 20).

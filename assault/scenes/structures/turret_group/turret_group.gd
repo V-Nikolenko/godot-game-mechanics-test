@@ -15,10 +15,16 @@
 ## has `world_anchored_x` (a nested group, a laser fence) is spawned with it off: a slot position is already a world position.
 ##
 ## **Power (R8.12).** A member answering `provides_power() == true` (a `PowerSource`) is registered with `add_power_provider()`; any node with
-## `provides_power()` and a `died` signal can be (the Ph20 jammer seam). The group is powered while any provider lives, or always if it never had
+## `provides_power()` and a `died` signal can be. The group is powered while any provider lives, or always if it never had
 ## one. On the last provider's `died` - in that same call, before its `queue_free()` - every live member gets `set_powered(false)` and
 ## `power_changed(false)` fires once. It never reverses in this phase (a later provider is ignored). A provider that leaves without dying (drifted
 ## out of Assault) is only forgotten; it does not darken the group.
+##
+## **Jammer link (Phase 20 t2; docs/plans/cmug352ue00egm52wcypbbwit/3-plan.md §2.2).** A tower answering `provides_jammer_link()` (a
+## `JammingStructure`) is linked with `link_jammer()`: a slot member as it spawns, a tower beside the group through `jammer_path`. While a
+## linked tower is lit (`is_link_lit()`) every member with `set_cooldown_factor()` gets the smallest lit `link_cooldown_factor` (two never
+## multiply); 1.0 with none, or once the group is dark. Killing a linked tower stuns every member that `answers_emp()`, towers excepted,
+## for its `link_shock_seconds` (`apply_emp()`); a tower that leaves without dying (drifted out of Assault) is only forgotten.
 ##
 ## **Stagger.** `request_telegraph(member)` (every member turret's mount `telegraph_gate`) grants at most one TELEGRAPH start per `stagger_seconds`
 ## on the group's own clock, advanced by `tick(delta)` from `_physics_process` (the group is its members' earlier sibling, so it ticks first). A
@@ -31,9 +37,13 @@ extends Node2D
 
 signal power_changed(powered: bool)
 signal member_left(member: Node)
+## The linked bonus went on or off (a lit linked jammer appeared, or the last one went dark).
+signal jammer_link_changed(active: bool)
 
 ## Spacing of the coverage points, degrees.
 const COVERAGE_STEP_DEG := 10
+## The smallest `link_cooldown_factor` any difficulty gives: a member that may be linked sizes its pools for it.
+const LINK_POOL_FACTOR := 0.65
 
 ## Every point at this distance from the origin must be reached by at least `coverage_min` mounts, px.
 @export var coverage_radius: float = 180.0
@@ -42,6 +52,8 @@ const COVERAGE_STEP_DEG := 10
 @export var stagger_seconds: float = 0.3
 ## Assault: remove the camera's horizontal pan from x in `_ready()` (see the class doc).
 @export var world_anchored_x: bool = true
+## A jamming tower placed beside the group (not a slot), linked as the group spawns. A path that finds nothing warns.
+@export var jammer_path: NodePath
 ## The group's seed (Phase 15 t5, epic plan §2.6): a `WaveManager` stamps it on a wave spawn; `spawn_members()` forwards
 ## `WaveManager.member_seed(rng_seed, slot index)` to each member before its `add_child()`, so its brain and mounts draw the
 ## same numbers on every run. 0 (Open Space, the hub, a hand-placed group) writes no member seed: today's behaviour.
@@ -64,6 +76,11 @@ var _powered: bool = true
 var _spawned: bool = false
 var _clock: float = 0.0
 var _last_grant: float = -INF
+var _jammers: Array[Node] = []
+var _link_factor: float = 1.0
+var _link_active: bool = false
+## Whether a slot's scene is a jammer: -1 not looked yet, else 0 / 1.
+var _slot_jammer: int = -1
 
 
 func _init() -> void:
@@ -81,9 +98,10 @@ func _physics_process(delta: float) -> void:
 	tick(delta)
 
 
-## Advances the stagger clock (hand-tickable).
+## Advances the stagger clock and the jammer link (hand-tickable).
 func tick(delta: float) -> void:
 	_clock += delta
+	_refresh_link()
 
 
 ## Spawns every slot's member as a sibling (see the class doc). Idempotent; a no-op outside the tree. The deferred call from `_ready()` is the
@@ -95,6 +113,12 @@ func spawn_members() -> void:
 	if parent == null:
 		return
 	_spawned = true
+	if not jammer_path.is_empty():
+		var tower := get_node_or_null(jammer_path)
+		if tower == null:
+			push_warning("TurretGroup %s: jammer_path %s finds nothing; no link" % [name, jammer_path])
+		else:
+			link_jammer(tower)
 	var slot_index := -1
 	for child in get_children():
 		var slot := child as TurretGroupSlot
@@ -124,9 +148,13 @@ func spawn_members() -> void:
 		member.tree_exiting.connect(_on_member_exiting.bind(member), CONNECT_ONE_SHOT)
 		if member.has_method("provides_power") and member.call("provides_power"):
 			add_power_provider(member)
+		if member.has_method("provides_jammer_link") and member.call("provides_jammer_link"):
+			link_jammer(member)
 		EventBus.enemy_spawned_orphan.emit(member)
 	if _members.is_empty():
 		queue_free()
+		return
+	_refresh_link(true)
 
 
 ## The live members (spawned, not freed, not queued for deletion), in slot order.
@@ -149,6 +177,37 @@ func add_power_provider(node: Node) -> void:
 	_providers.append(node)
 	node.connect("died", _on_provider_died.bind(node), CONNECT_ONE_SHOT)
 	node.tree_exiting.connect(_forget_provider.bind(node), CONNECT_ONE_SHOT)
+
+
+## Links a jamming tower (see the class doc). Ignored for null, a node that is no jammer, one already linked, or a dark group. The tower
+## joins `owner_group`, so the group's beams and rings spare it. The bonus reaches the members on the next `tick()`.
+func link_jammer(node: Node) -> void:
+	if node == null or not _powered or _jammers.has(node) or node.is_queued_for_deletion() or not node.has_method("provides_jammer_link"):
+		return
+	_jammers.append(node)
+	node.call("set_turret_group", self)
+	node.connect("died", _on_jammer_died.bind(node), CONNECT_ONE_SHOT)
+	node.tree_exiting.connect(_forget_jammer.bind(node), CONNECT_ONE_SHOT)
+
+
+## A linked tower still stands (lit or not).
+func is_jammer_linked() -> bool:
+	return not _jammers.is_empty()
+
+
+## Whether a member may get the bonus: `jammer_path` is set, a tower is linked, or a slot's scene is a jammer. Answers before the first
+## member's `add_child()`, which is when pools are sized.
+func expects_jammer_link() -> bool:
+	if not jammer_path.is_empty() or not _jammers.is_empty():
+		return true
+	if _slot_jammer < 0:
+		_slot_jammer = 0
+		for child in get_children():
+			var slot := child as TurretGroupSlot
+			if slot != null and slot.member_scene != null and _is_jammer_scene(slot.member_scene):
+				_slot_jammer = 1
+				break
+	return _slot_jammer == 1
 
 
 ## The stagger gate (a member mount's `telegraph_gate`): true at most once per `stagger_seconds` across the group.
@@ -233,4 +292,53 @@ func _go_dark() -> void:
 	for member in members():
 		if member.has_method("set_powered"):
 			member.call("set_powered", false)
+	_refresh_link()
 	power_changed.emit(false)
+
+
+## Writes the active factor to the members when it changes (or on [param force], for members just spawned).
+func _refresh_link(force: bool = false) -> void:
+	var factor := 1.0
+	var lit := false
+	if _powered:
+		for jammer in _jammers:
+			if is_instance_valid(jammer) and jammer.call("is_link_lit"):
+				lit = true
+				factor = minf(factor, (jammer.get("config") as JammingStructureConfig).link_cooldown_factor)
+	if force or factor != _link_factor:
+		_link_factor = factor
+		for member in members():
+			if member.has_method("set_cooldown_factor"):
+				member.call("set_cooldown_factor", factor)
+	if lit != _link_active:
+		_link_active = lit
+		jammer_link_changed.emit(lit)
+
+
+## The shock, then the tower is forgotten. `members()` still holds a dying slot tower here, and a tower `answers_emp()` too.
+func _on_jammer_died(node: Node) -> void:
+	if _powered:
+		var seconds: float = (node.get("config") as JammingStructureConfig).link_shock_seconds
+		for member in members():
+			if not member.has_method("provides_jammer_link") and member.has_method("answers_emp") and member.call("answers_emp"):
+				member.call("apply_emp", seconds, self)
+	_forget_jammer(node)
+
+
+func _forget_jammer(node: Node) -> void:
+	if not _jammers.has(node):
+		return
+	_jammers.erase(node)
+	_refresh_link()
+
+
+## Read from the scene's stored state, never by instancing it: does its root script declare `provides_jammer_link()`?
+static func _is_jammer_scene(scene: PackedScene) -> bool:
+	var state := scene.get_state()
+	for i in state.get_node_property_count(0):
+		if state.get_node_property_name(0, i) == &"script":
+			var script := state.get_node_property_value(0, i) as Script
+			return script != null and script.get_script_method_list().any(
+					func(method: Dictionary) -> bool: return method["name"] == "provides_jammer_link")
+	var base := state.get_node_instance(0)  # an inherited scene keeps the script in its base
+	return base != null and _is_jammer_scene(base)

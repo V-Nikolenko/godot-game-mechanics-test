@@ -18,6 +18,9 @@
 ## `&"turret_<instance id>"`, so its mounts share one exempt set. A group that answers `request_telegraph(member)` (a `TurretGroup`, t9) becomes every
 ## mount's `telegraph_gate`, so the group staggers its members' telegraph starts; a lone turret is never held.
 ##
+## Jammer link (Phase 20): the group writes a lit linked tower's bonus through `set_cooldown_factor()`. A group that answers
+## `expects_jammer_link()` gets pools sized for `TurretGroup.LINK_POOL_FACTOR`, the shortest cooldown any tower gives.
+##
 ## Spawn with `b.defense_turret().at(x, y)`; `.prop("variant", TurretMount.Variant.X)` picks the first slot's weapon.
 class_name DefenseTurret
 extends BaseEnemy
@@ -104,6 +107,12 @@ func mounts() -> Array[TurretMount]:
 	return _mounts.duplicate()
 
 
+## Scales every mount's cooldown (`TurretMount.cooldown_factor`); 1.0 is the turret's own pace. A linked `TurretGroup` writes it.
+func set_cooldown_factor(factor: float) -> void:
+	for mount in _mounts:
+		mount.cooldown_factor = factor
+
+
 ## The player's mining beam passes over a turret root and burns it (it is a target, not a wall).
 func is_laser_blocking() -> bool:
 	return false
@@ -138,6 +147,9 @@ func _build_mounts() -> void:
 	var gate := Callable()
 	if _turret_group != null and is_instance_valid(_turret_group) and _turret_group.has_method("request_telegraph"):
 		gate = Callable(_turret_group, "request_telegraph").bind(self)
+	# Asked before the builder sizes the pools: a jammer link may shorten the cooldowns later.
+	var may_be_linked: bool = _turret_group != null and is_instance_valid(_turret_group) \
+			and _turret_group.has_method("expects_jammer_link") and _turret_group.call("expects_jammer_link")
 	var index := -1
 	for child in _slots.get_children():
 		var slot := child as TurretMountSlot
@@ -145,6 +157,8 @@ func _build_mounts() -> void:
 			continue
 		index += 1
 		var first := index == 0
+		if may_be_linked:
+			slot.pool_period_factor *= TurretGroup.LINK_POOL_FACTOR
 		var mount := TurretMountBuilder.build(self, slot, index, _turret_brain.rng, _owner_group, gate,
 				variant if first and variant >= 0 else -1,
 				rest_bearing_override if first else NAN)

@@ -557,7 +557,8 @@ b.heavy_emplacement().at(0, -120)
 **What it is:** a coordinator, not an enemy (never scored, never in `enemies`). It spawns its members next to it in the container (each an ordinary, scored enemy) and frees itself after the last. In Assault its **x is world-anchored**: `.at(x, y)` lands at world x `640 + 2·x` however the player has panned the view (so `.at(64, -220)` puts the members at 718 / 768 / 818, between level 1's laser columns and clear of the level-start `LaserWallWave`, x 0–672, which kills a group at `.at(-64, -220)`; a static placement in deep_space must clear both); y is camera-relative as usual.  
 **Power source** (`power_source.tscn`, member only): HP 150, score 80, `counts_as_escape` false, no weapon; amber lines run from it to each turret. **Killing it shuts every turret of the group down at once, for good**; the dark turrets can still be destroyed for score.  
 **Shield generator** (`shield_generator.tscn`, member only; the hub's `hub_defense_site.tscn` carries one): HP 120, score 80, `counts_as_escape` false; while powered it keeps a 360° bubble (50 points, absorbs bullets and rockets, never beams) on every other member including the power source, never on a fence post, never displacing a Support Ship ward; cyan tethers show who is covered. Killing it, or the power source, drops every bubble within about 0.6 s.  
-**Stagger:** the group's turrets start their warnings at least 0.3 s apart.
+**Stagger:** the group's turrets start their warnings at least 0.3 s apart.  
+**Jammer link:** a jamming tower linked to the group (a slot, or `jammer_path` to one beside it) shortens every turret's cooldown to 75 % while lit (90 / 70 / 65 % on Easy / Hard / Very Hard) and draws pale lines to them; killing it stuns the group for 2 s and ends the bonus. No preset or level links one yet.
 
 **Keep it out of `ENEMIES_CLEARED` sections** (persistent fire). Placed: level 1's Deep Space 3.0 s wave (`assault_pair`) and the hub's defense site.
 
@@ -604,6 +605,7 @@ b.laser_tender().at(0, -230)  # 100 px above the view
 **Scenes:** `jamming_structure/jamming_structure.tscn` (HP 140, field r 240, always on, 0.75 s), `pulsed_jammer/pulsed_jammer.tscn` (HP 160, r 300, 0.8 / 3.0 / 2.5 s cycle, 0.75 s), `sector_jammer/sector_jammer.tscn` (HP 260, r 640, always on, 1.25 s); score 60 / 80 / 120  
 **Movement:** none (static structure); drifts down at 60 px/s in Assault and frees below the world rect. **Shoots:** no; contact damage 0.  
 **Effect:** inside a lit field the player's H abilities and K rockets are refused (movement, boost, dash and the main gun never are), lifting `stabilise_seconds` after the player leaves or the field goes dark. Enemy ships ignore the field; seeking rockets fly straight in it; a Missile Corvette fires Dumb salvos at a player inside one. An EMP (the player's EMP Blast, from outside the field) switches the field off for its window; the tower stays shootable.  
+**Turret link:** a turret group may link a tower: its guns cool down faster while the tower is lit and are stunned for 2 s when it is killed (see `turret_group` above).  
 **Level 1:** one local jammer in Planet Approach's 62.0 s wave at world x 480, after the Hacker has gone.  
 **Keep it out of `ENEMIES_CLEARED` sections.** See [ENEMY.md](../assault/scenes/enemies/jamming_structure/ENEMY.md).
 

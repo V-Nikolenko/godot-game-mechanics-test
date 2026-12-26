@@ -51,6 +51,9 @@ and you can out-strafe its partial lead.
 - **Groups (t9).** A `TurretGroup` spawns turrets from `TurretGroupSlot`s: the slot's `variant` and `rest_bearing_deg` (-> `rest_bearing_override`, the first
   slot's scan centre) are set before `add_child`, the turret joins the group's owner group, and its mounts' `telegraph_gate` becomes the group's
   `request_telegraph()` (TELEGRAPH starts at least 0.3 s apart across the group). The group's power source dying calls `set_powered(false)`.
+- **Jammer link (Phase 20).** A group linked to a jamming tower calls `set_cooldown_factor()` (`TurretMount.cooldown_factor`: the cooldown counts
+  down by `delta / factor`; 1.0 is today's pace) and stuns the turret for 2 s when that tower is killed. A turret whose group
+  `expects_jammer_link()` sizes its pools for `TurretGroup.LINK_POOL_FACTOR` 0.65. Gate `test_jammer_link.gd`.
 - **Brain (`DefenseTurretBrain`, `Phase { SCAN, NOTICING, ENGAGED, UNPOWERED }`).** It runs one tick per physics frame through
   `BaseEnemy._physics_process`.
   - Perception in Open Space: the player within `perceive_radius` 900 px, kept until beyond `lose_radius` 1100.
