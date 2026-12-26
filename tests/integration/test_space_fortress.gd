@@ -724,7 +724,7 @@ func test_homing_steers_at_the_nearest_live_vulnerable_part(mode: String = use_p
 func test_the_config_wins_and_the_children_read_the_private_copy(mode: String = use_parameters(MODES)) -> void:
 	var expected := {
 		"max_health": 1500, "collision_damage": 40, "score_value": 1500, "counts_toward_wave_clear": true, "counts_as_escape": true,
-		"wreck_chance": 0.0, "battery_health": 260, "hangar_health": 300, "shield_node_health": 360, "core_health": 1500,
+		"wreck_chance": 1.0, "capital_wreck": &"space_fortress", "battery_health": 260, "hangar_health": 300, "shield_node_health": 360, "core_health": 1500,
 		"sector_shield_capacity": 120, "sector_shield_regen_delay": 3.0, "sector_shield_regen_seconds": 2.0, "sector_shield_reboot_seconds": 5.0,
 		"sector_shield_pad": 8.0, "shields_exposed_battery_losses": 2, "critical_core_ratio": 0.4, "core_blink_period": 0.25,
 		"death_sequence_duration": 2.4, "death_blast_count": 10, "emp_factor": 0.4, "escort_cap_open_space": 6, "escort_cap_assault": 4,

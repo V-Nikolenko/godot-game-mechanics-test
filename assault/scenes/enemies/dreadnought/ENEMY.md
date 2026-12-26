@@ -26,7 +26,8 @@ t13 the art (see *Art*); t15 the docs (the checklist is in *Design checklist*).
 | Local axes | nose local **+y**, port local **+x**, starboard local −x (the Carrier's convention); `heading()` = `Vector2.DOWN.rotated(rotation)` |
 | Hull HP | `core_health` 900 (root `Health`, the death plumbing): no hit ever lowers it; it drops to 0 only when the core dies |
 | Contact | 25, `ContactProfile` ARMOR with `shove_speed` 260 |
-| Score | 1500, `counts_toward_wave_clear` / `counts_as_escape` true, `wreck_chance` 0 (no capital wreck: Ph19) |
+| Score | 1500, `counts_toward_wave_clear` / `counts_as_escape` true |
+| Death wreck | always (`wreck_chance` 1.0): three pieces of hull as cover (`capital_wreck` `dreadnought`) |
 | Hazards | `hazard_avoidance` 1.0, `hazard_margin` 60, `avoid_lookahead` 4.0 s (see *Steering round danger*), `hazard_resistance` 0.85 (IDEAS §18.6 "a heavy dreadnought partially resists": 39 px/s of drift 90 px from the hub well's centre), copied onto the mover by `BaseEnemy`; `EnemyMover.hazard_fine_drift` on, or the 0.5 px/s drift snap would cancel a weak pull |
 | Mover | `EnemyMover`: `turn_lerp` 0, `acceleration` / `braking` 0, `max_turn_rate` 2.5 (above every brain rate, so the brain's heading turn is the only thing that bends its path), `constraint_mode` AUTO (the Assault corridor filter; a no-op once inside, the stadium lies within it) |
 | Death | `death_sequence_duration` 2.4 s, `death_blast_count` 10, `DeathSequence` (`BossDeathSequence`) `blast_spread_radius` 150 |
@@ -100,6 +101,7 @@ core light mode, critical overlay]` — the fields the handler set, never a live
 Core `destroyed` → root `Health` 0 → latched once: `died`, a harmless corpse (hurtbox monitoring and contact layer off, deferred), `suspend_ai()`, every
 mount `power_down()`, `brain.silence()`, `reinforcements.scuttle_all()`, `death_started` (the `BossDeathSequence`), then a `Timer` node frees the escort
 container and the hull `death_duration` later (0: in the same call).
+As the hull goes it leaves its three wreck pieces (`_maybe_leave_wreck()`); none is solid under a ship (`test_wreck_spawning.gd`).
 
 ## Movement (t7, plan §2.7)
 
@@ -368,7 +370,7 @@ hurtbox and the hull's sockets are exact.
 | 7 | Fights off-screen? | Open Space: yes, no camera. Assault: each mount is silent while its own pivot is outside the view. |
 | 8 | Retreat or reposition? | The leash return, the jets and a side switch at most once per `side_switch_min` 6 s; no retreat in Assault. |
 | 9 | Distinct telegraph? | The torpedo's 1.0 s lock lamp, the rack's glow, the ram's `RamLane` with engine lights yellow then white in the charge, and the core blinking orange in `critical`. The broadsides show none. |
-| 10 | Does killing it change the encounter? | Per part: a weapon silences its attack and releases two Gatling Interceptors, an engine changes its path, the generator drops the bubble, the core ends it (`test_dreadnought.gd`, `test_dreadnought_reinforcements.gd`). |
+| 10 | Does killing it change the encounter? | Per part: a weapon silences its attack and releases two Gatling Interceptors, an engine changes its path, the generator drops the bubble, the core ends it (`test_dreadnought.gd`, `test_dreadnought_reinforcements.gd`) and leaves its broken hull as cover (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space only, the hub's draw 22 (`test_dreadnought_movement.gd`, `test_mode_compatibility.gd`). Turns away from wrecks and wells along its nose (*Steering round danger*). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): a stadium loop in the resting view and a ram stopped by an edge limit (`test_dreadnought_movement.gd`, `test_dreadnought_ram.gd`). |
 | 13 | Does its sprite communicate its state? | Yes: wreck stumps and chunks, list smoke on the dead side, an emergency strobe, critical cracks and the orange core light (`test_dreadnought_sprites.gd`). |
@@ -377,7 +379,7 @@ hurtbox and the hull's sockets are exact.
 | 16 | Better combined with? | The interceptors its wrecked weapons release; no encounter adds allies to it. |
 | 17 | Deterministic tests? | Yes: `test_dreadnought.gd`, `test_dreadnought_weapons.gd`, `test_dreadnought_ram.gd`, `test_dreadnought_wake.gd`, `test_dreadnought_density.gd`. Nothing was play-tested. |
 
-**Known gaps:** the broadsides have no visual telegraph, only the turning head (Phase 20); the ram's line freezes 0.48 s into the 1.2 s wind-up but the engine lights turn white only when the charge starts, so the frozen aim is shown by the lane, not by white (Phase 20); the root `StateLight` is never driven (Phase 20); the raised Hard caps do nothing against one player (Phase 18, the "one more gun" question); no capital wreck (Phase 19); it cannot steer round a danger that appears inside its turning circle, and its ram ignores hazards (both by design); the torpedo passes through a wreck or asteroid (`EnemyOrdnance` collides with neither, as for the Bomber's pursuit bomb), so cover never stops it; the fan is plain by design and dies on cover even at a player well behind it; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the broadsides have no visual telegraph, only the turning head (Phase 20); the ram's line freezes 0.48 s into the 1.2 s wind-up but the engine lights turn white only when the charge starts, so the frozen aim is shown by the lane, not by white (Phase 20); the root `StateLight` is never driven (Phase 20); the raised Hard caps do nothing against one player (Phase 18, the "one more gun" question); it cannot steer round a danger that appears inside its turning circle, and its ram ignores hazards (both by design); the torpedo passes through a wreck or asteroid (`EnemyOrdnance` collides with neither, as for the Bomber's pursuit bomb), so cover never stops it; the fan is plain by design and dies on cover even at a player well behind it; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Tests
 

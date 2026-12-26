@@ -19,7 +19,8 @@ Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` §2.6 (Phase 10 t6) and �
 |---|---|
 | Hull HP | 600 (`config.max_health`, equal to the core's). Damage never lowers it: it drops to 0 only when the core dies |
 | Contact | 15, `ContactProfile` ARMOR with `shove_speed` 220 (one shove on touch) |
-| Score | 600, `counts_as_escape` true, `wreck_chance` 0 |
+| Score | 600, `counts_as_escape` true |
+| Death wreck | `wreck_chance` 0.75: a bow and a stern piece of hull as cover (`capital_wreck` `carrier`) |
 | Body | one 176 × 280 `RectangleShape2D` shared by the body, the root `HurtBox` and the `ContactHitBox`; body layer 0 / mask 0 (it ploughs through, and the player can fly onto it) |
 | Speed (Open Space) | `max_speed` 70, `acceleration` / `braking` 40, `max_turn_rate` 0.35 rad/s |
 | Speed (Assault) | a constant `assault_cross_speed` 90 px/s down; `assault_max_speed` 110 on the mover |
@@ -348,7 +349,7 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 | 7 | Fights off-screen? | Open Space: the guns need sight, not a camera. Assault: nothing fires while the hull centre is outside the view; its schedule launches start once it has been in view. |
 | 8 | Retreat or reposition? | In the `screen` phase it backs off at half speed; two lost parts free it (`underway_count`). PANIC (core exposed) backs to the far side of its anchor, fires faster and deploys its hangars once more; in Assault it only crosses, with no budget or exit. Between rams it goes back to the far side, so the next charge crosses the middle. |
 | 9 | Distinct telegraph? | Yellow hull light for a gun, beam or ring charge, a 1.2 s warning line on the side beam's exact path, the ring's own telegraph, hangar doors sliding for `door_open_seconds` 0.8 with a yellow light (yellow there means doors opening or open), and a red strobe in PANIC. The ram draws its whole lane for 1.2 s and turns the light white when the line is frozen (`test_carrier_ram.gd`). |
-| 10 | Does killing it change the encounter? | Per part: a dead battery leaves its side safe, from its beam too, and makes the hangar beside it launch once, a dead hangar never launches, a dead engine slows and lists it; the core is the kill and takes every live drone with it (`test_carrier.gd`, `test_carrier_hangars.gd`). |
+| 10 | Does killing it change the encounter? | Per part: a dead battery leaves its side safe, from its beam too, and makes the hangar beside it launch once, a dead hangar never launches, a dead engine slows and lists it; the core is the kill and takes every live drone with it (`test_carrier.gd`, `test_carrier_hangars.gd`), and three deaths in four leave two pieces of hull as cover (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 20 on `AnchorIdle` (`test_carrier.gd`, `test_mode_compatibility.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain crosses the corridor; on a route the `launch`, `battery`, `bow_cannon`, `pulse_ring`, `side_beam`, `missiles` and `stern_gun` cues drive the same parts (`test_route_actions_carrier.gd`, `test_carrier_side_beam.gd`). Every ladder step reached by damage changes at least two things the same way in both worlds (the `phases` spec of `test_mode_compatibility.gd`). |
 | 13 | Does its sprite communicate its state? | Yes for parts: three hangar door states, three core plating states, engine plumes that go out, wrecks (`test_ph10_sprites.gd`), sparking gun wrecks (`test_wreck_sparks.gd`), and cyan bubbles on engines and hangars that vanish when it gets underway (`test_carrier_phases.gd`). The hull itself cracks orange in the overload, and shows no damage before it. |

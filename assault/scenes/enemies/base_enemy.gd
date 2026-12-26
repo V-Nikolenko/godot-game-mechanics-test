@@ -59,6 +59,8 @@ var _emp_static: EmpStatic
 ## The previous health seen by `_on_health_changed()`; -1 until the first call. Lets the hit feedback
 ## tell a hit (health went down) from a repair (it went up).
 var _last_health: int = -1
+## A capital ship has made its one wreck roll (`_maybe_leave_wreck()`).
+var _capital_wreck_rolled: bool = false
 
 ## The difficulty this enemy is spawned at (Phase 16, epic plan docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md §2.3): -1 takes
 ## the level from the game (`EnemyDifficulty.current()`). Set it before `add_child()`: it is read once, at the first
@@ -455,6 +457,9 @@ func _on_health_changed(current: int) -> void:
 ## runs are unchanged. The wreck inherits 25 % of the ship's velocity and is added through `spawn_into()`, which defers
 ## the attach: a real kill runs inside a bullet's `area_entered` flush, where adding a body is refused. Position,
 ## rotation and velocity are captured here. Never into the enemy container, never scored.
+## A capital ship (`config.capital_wreck`) leaves its broken hull instead (Phase 19 plan §2.11), rolled at most once: its
+## hull is several pieces, and `Health` re-emits on a second hit in the same frame. The two bosses call this at the end of
+## their death sequence.
 func _maybe_leave_wreck() -> void:
 	if _brain == null or not is_inside_tree():
 		return
@@ -464,7 +469,15 @@ func _maybe_leave_wreck() -> void:
 	var container := Hazards.container(get_tree())
 	if container == null:
 		return
+	var capital: StringName = cfg.capital_wreck
+	if capital != &"":
+		if _capital_wreck_rolled:
+			return
+		_capital_wreck_rolled = true
 	if _brain.rng.randf() >= cfg.wreck_chance:
+		return
+	if capital != &"":
+		WreckScenes.spawn_capital(capital, container, global_position, rotation, velocity * WRECK_INHERIT)
 		return
 	# The explosive roll follows a successful wreck roll, and is drawn only for ships that can leave one (plan §2.10).
 	var explosive: bool = cfg.explosive_wreck_chance > 0.0 and _brain.rng.randf() < cfg.explosive_wreck_chance

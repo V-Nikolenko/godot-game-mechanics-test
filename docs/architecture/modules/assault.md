@@ -1114,10 +1114,13 @@ pushing into a ship. Assault drift is 60 px/s down until `ProjectileLifetime` (w
 `DebrisFragment` (`debris_fragment.gd`, an `Area2D`, `debris_drift.tscn`) is a contact-only hazard (damage 8, no cover).
 `WreckScenes.scene_for(size, explosive)` maps the three sizes (and returns `wreck_explosive.tscn` for any size when explosive). See [`HAZARD.md`](../../../assault/scenes/hazards/wreck/HAZARD.md); tests
 `tests/integration/test_wreck.gd`.
-**Capital wreck pieces (Phase 19 t10; no ship leaves them yet).** Nine scenes under `wreck/capital/` (r 50-65, HP 500, 45 s),
+**Capital wreck pieces (Phase 19 t10).** Nine scenes under `wreck/capital/` (r 50-65, HP 500, 45 s),
 spawned as one ship's hull by `WreckScenes.spawn_capital(kind, ...)` with a shared `Wreck.piece_group`. `Wreck.solid_once_clear`
 makes each a faint **ghost** (no body, hurtbox or contact; no sight or round stop; a hazard but never cover) until no ship is
 within 8 px of it; `is_solid()`.
+The four capital ships leave them on death (t11): `ShipConfig.capital_wreck` with `wreck_chance` 0.5 (Heavy Gunship), 0.75 (Carrier), 1.0
+(Space Fortress, Dreadnought). `_maybe_leave_wreck()` spawns the pieces instead of one plain wreck, once; the two bosses call it from
+`_finish_death()`, at the end of the death sequence.
 **Wrecks from deaths (Phase 6 t11).** `ShipConfig` (group Hazards) gains `wreck_chance` / `wreck_size` (0 small, 1 medium, 2 large); the nine
 `*_config.tres` carry the plan §2.9 values (Swarm / Razor 0, Fighter / Gatling 0.2 small, Sniper / Support 0.3 small, Missile Corvette / Ram 0.5
 medium, Bomber 0.6 large). On death `BaseEnemy._maybe_leave_wreck()` (beside the explosion) needs a brain (legacy enemies leave none), a

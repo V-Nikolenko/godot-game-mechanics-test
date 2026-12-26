@@ -428,6 +428,7 @@ func _finish_death() -> void:
 	var escorts := EscortContainer.of(self)
 	if escorts != null:
 		escorts.queue_free()
+	_maybe_leave_wreck()  # only now: solid pieces would stand under the explosions
 	queue_free()
 
 

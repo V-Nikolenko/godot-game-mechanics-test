@@ -88,7 +88,23 @@ wreck scenes, and returns `wreck_explosive.tscn` for any size when `explosive` i
 ## Capital ship pieces and the ghost (Phase 19 t10)
 
 The broken hull of a dead capital ship is one to three pieces, **each an ordinary `Wreck`**, so cover, avoidance, sight and drift
-rules all hold. **No ship leaves them yet** (the next task wires the deaths).
+rules all hold.
+
+**Who leaves them (t11).** `ShipConfig.capital_wreck` names the kind, `wreck_chance` the chance: `BaseEnemy._maybe_leave_wreck()`
+makes its usual single roll on the brain's rng (needs a `HazardContainer`, else nothing is drawn) and calls `spawn_capital()` instead
+of leaving one plain wreck, with 25 % of the ship's velocity and no explosive roll. It rolls **at most once** (`Health` re-emits on a
+second hit in the same frame).
+
+| ship | `capital_wreck` | chance | when |
+|---|---|---|---|
+| Heavy Gunship | `&"heavy_gunship"` | 0.5 | at death |
+| Carrier | `&"carrier"` | 0.75 | at death |
+| Space Fortress | `&"space_fortress"` | 1.0 | `_finish_death()`, at the end of the 2.4 s sequence, on the hull as its spin left it |
+| Dreadnought | `&"dreadnought"` | 1.0 | `_finish_death()`, at the end of the sequence |
+
+A boss freed without dying leaves nothing. Destroyed parts on a living hull stay as they are and block nothing. The pieces sit in the
+`HazardContainer`, so they never hold an `ENEMIES_CLEARED` section open. In Assault they fall at 60 px/s, so a fighter that stays
+where the hull was is run into by the piece behind it, as by any falling wreck.
 
 - **`WreckScenes.capital_pieces(kind)`** gives `{scene, offset, drift}` per piece; offsets are in the ship's frame (nose = +y),
   drift is 8 px/s outward along the offset.
@@ -158,6 +174,6 @@ wreck/
 ```
 
 Tests: `tests/integration/test_wreck.gd`, which uses real physics on the 16× clock for the collision rows (and holds the ghost
-rows); `test_wreck_spawning.gd` holds the `spawn_capital()` and group-cap rows. The six scenes and the nine pieces are also in
+rows); `test_wreck_spawning.gd` holds the `spawn_capital()`, group-cap and four-ships-leave-their-hulls rows. The six scenes and the nine pieces are also in
 the rosters of `test_enemy_hurtbox_geometry.gd` and `test_contact_hitbox_geometry.gd`.
 `test_entity_sprite_transparency.gd` sweeps `assault/scenes/hazards/` itself.

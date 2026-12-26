@@ -36,6 +36,9 @@ extends Resource
 ## Share (0..1) of this ship's wrecks that are explosive (`WreckScenes.scene_for(size, true)`): ordnance carriers only.
 ## Drawn from the same seeded rng right after a successful wreck roll, and only when above 0.
 @export_range(0.0, 1.0) var explosive_wreck_chance: float = 0.0
+## The broken hull a capital ship leaves instead of one `Wreck` (`WreckScenes.capital_pieces()`); `&""` = an ordinary ship.
+## Still rolled on `wreck_chance`; `wreck_size` and `explosive_wreck_chance` are not read for it.
+@export var capital_wreck: StringName = &""
 
 
 ## Replace `node`'s `property`-named field with a copy private to that node, if it still holds

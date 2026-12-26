@@ -19,6 +19,7 @@ Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` §2.4 (Phase 10 t4) and �
 | Hull HP | 700 (the phase bar; `config.max_health`) |
 | Contact | 30 (`ContactProfile` COLLISION) |
 | Score | 300 |
+| Death wreck | `wreck_chance` 0.5: one piece of hull as cover (`capital_wreck` `heavy_gunship`) |
 | Body | one 112 × 144 `RectangleShape2D` shared by the body, the root `HurtBox` and the `ContactHitBox`; the body has `collision_mask` 0 (t11: it meets no body, as the Carrier; layer 1 as shipped) |
 | Speed | `max_speed` 140 (84 while venting), `acceleration` 120, `max_turn_rate` 0.9 rad/s; break-away boost 360 px/s for 0.7 s; emergency boost 420 px/s for 0.9 s |
 | Hazards | avoidance 1.0, margin 90, resistance 0.6 |
@@ -244,7 +245,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 7 | Fights off-screen? | Open Space: yes, by distance and sight, no camera. Assault: no mount fires while the hull is outside the view. |
 | 8 | Retreat or reposition? | BREAK_AWAY (`break_speed` 360 for 0.7 s, once per `break_rearm` 3 s); EMERGENCY boosts every `emergency_period` 5 s; DISENGAGE after `engage_seconds` 9 in Assault. It never leaves because it is hurt. |
 | 9 | Distinct telegraph? | The hull `StateLight` and the firing part's `Light` turn yellow for the mount's charge (0.6 s for a wall); orange vents mean it is venting. It never shows white. |
-| 10 | Does killing it change the encounter? | Per part: a destroyed battery, cannon or pod is silent for good and the ship turns its other side round (`test_heavy_gunship.gd`). |
+| 10 | Does killing it change the encounter? | Per part: a destroyed battery, cannon or pod is silent for good and the ship turns its other side round (`test_heavy_gunship.gd`). Its death leaves a piece of hull as cover half the time (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space and the player's position only; the hub patrol idles on `AnchorIdle` (`test_heavy_gunship.gd`, `test_mode_compatibility.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | The brain keeps its arc above the player inside the corridor (`assault_arc_half_deg` 70); on a route the `battery`, `cannon` and `rear_missiles` cues fire the same mounts (`test_route_actions_heavy.gd`). Every ladder step reached by damage changes at least two things the same way in both worlds (the `phases` spec of `test_mode_compatibility.gd`). |
 | 13 | Does its sprite communicate its state? | Yes: wreck textures, sparking gun wrecks (`test_wreck_sparks.gd`), dark part lights, orange open vents (`test_ph10_sprites.gd`), and a heat glow then cracks on the hull at 60 % and 30 % (`test_heavy_gunship_phases.gd`). |

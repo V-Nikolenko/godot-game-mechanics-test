@@ -6180,3 +6180,11 @@ Dreadnought; "the three armoured" = the last three.
   memory matters when the wanted heading moves from side to side: the control uses a player jinking ±2° dead ahead, where the forgetful hull changes its mind and
   clips the wreck.
 
+**As built, t11 (the four leave their wrecks).**
+- As planned: `ShipConfig.capital_wreck`, the four chances, one roll on the brain's rng, the bosses call `_maybe_leave_wreck()` from `_finish_death()`.
+- **A capital ship rolls at most once** (not in the plan): `Health` re-emits on a second hit in the same frame, which would have left two hulls or given the
+  Gunship a second 50 % roll. Ordinary ships are unchanged and can still roll twice that way.
+- **The plan's "the player is 64 px wide" holds for the Open Space ship only.** The Assault fighter's body is r 14, so the Carrier's rear piece is born solid
+  22 px behind a fighter at the hull's centre, and in Assault it (like the Dreadnought's stern) falls onto a fighter that stays there, within 0.4 s (Carrier).
+  The hull appearing moves and hurts nobody and the player can fly straight out; the piece geometry and the ghost rule were not changed.
+- The Fortress's pieces are laid at the rotation its death spin ended on, so they match the corpse the player was looking at.

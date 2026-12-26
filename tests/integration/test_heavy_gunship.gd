@@ -286,7 +286,7 @@ func test_the_config_is_applied_and_carries_the_plan_values() -> void:
 	assert_eq([mover.hazard_avoidance, mover.hazard_margin, mover.hazard_resistance], [1.0, 90.0, 0.6])
 	assert_same(_brain(g).config, g.config)
 	var c := SHIPPED
-	assert_eq([c.max_health, c.collision_damage, c.score_value, c.wreck_chance], [700, 30, 300, 0.0])
+	assert_eq([c.max_health, c.collision_damage, c.score_value, c.wreck_chance, c.capital_wreck], [700, 30, 300, 0.5, &"heavy_gunship"])
 	assert_eq([c.preferred_range, c.assault_preferred_range, c.range_drift, c.range_tolerance, c.min_range], [560.0, 420.0, 90.0, 100.0, 260.0])
 	assert_eq([c.orbit_angular_speed, c.assault_orbit_angular_speed, c.assault_arc_half_deg, c.reversal_min, c.reversal_max],
 			[0.16, 0.26, 70.0, 5.0, 8.0])

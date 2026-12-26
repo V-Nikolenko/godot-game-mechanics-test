@@ -1309,6 +1309,10 @@ would be the same object a test's `preload()` returns. Writing one enemy's `conf
 rewrote the shipped balance data for every other live enemy of that type and for the rest of the
 process.
 
+The *Hazards* group also carries the death wreck: `wreck_chance` / `wreck_size`, `explosive_wreck_chance`, and `capital_wreck`
+(`&""` for an ordinary ship; the kind of broken hull the four capital ships leave through `BaseEnemy._maybe_leave_wreck()`,
+see [assault.md](assault.md) → *Capital wreck pieces*).
+
 `ShipConfig.privatise(node)` swaps a node's `config` for a `duplicate()` of it, and is called from
 **both** `_init()` and `_enter_tree()` on `BaseEnemy` (`assault/scenes/enemies/base_enemy.gd`) and
 `AllyFighter` (`assault/scenes/allies/ally_fighter/ally_fighter.gd`). Both hooks are needed:

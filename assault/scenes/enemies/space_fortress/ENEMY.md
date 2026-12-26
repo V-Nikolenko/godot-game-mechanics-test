@@ -26,7 +26,8 @@ t9 the art (§Art).
 | Hull | circle r 176 (`CircleShape2D`, one sub-resource shared by the body, the root `HurtBox` and the `ContactHitBox`); root body layer 0 / mask 0 (blocks nothing, the mining laser included) |
 | Hull HP | `core_health` 1500 (root `Health`, the death plumbing): no hit ever lowers it; it drops to 0 only when the core dies |
 | Contact | 40, `ContactProfile` ARMOR with `shove_speed` 260 |
-| Score | 1500, `counts_toward_wave_clear` / `counts_as_escape` true, `wreck_chance` 0 |
+| Score | 1500, `counts_toward_wave_clear` / `counts_as_escape` true |
+| Death wreck | always (`wreck_chance` 1.0): three sectors of hull as cover (`capital_wreck` `space_fortress`) |
 | Death | `death_sequence_duration` 2.4 s, `death_blast_count` 10, `DeathSequence` (`BossDeathSequence`) `blast_spread_radius` 150 |
 | EMP | every source's window × `emp_factor` 0.4; a no-op while dying |
 | Hazards | avoidance 1.0, margin 190, resistance 0.95, `hazard_fine_drift` on (a well drags it at 13 px/s at its core, which its hold outruns). No avoidance within 250 px of its station point or anchor, and none in Assault |
@@ -201,6 +202,8 @@ Gate `tests/integration/test_fortress_reinforcements.gd`; the §25 `reinforcemen
 Latched once: `was_killed`, `died` (the kill score), the corpse made harmless (hurtbox monitoring and contact layer off, deferred), `suspend_ai()`, every
 mount powered down, `FortressBrain.silence()` (spokes and ring cancelled, every core-ring round freed), `BossReinforcements.scuttle_all()` (every escort killed), `death_started` (the blast chain, spin and burnt
 tint of `BossDeathSequence`), then `death_duration` later the escort container (`<name>Escorts`) and the hull are freed. `death_duration` 0 frees at once.
+As the hull goes it leaves its three wreck pieces (`_maybe_leave_wreck()`), laid on the hull as the death spin left it; none is solid under a ship
+(`test_wreck_spawning.gd`).
 
 ## EMP, homing, ward, tow
 
@@ -276,7 +279,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 | 7 | Fights off-screen? | Open Space: guns need sight or fire past cover, no camera. Assault: weapons fire only with the hull centre inside the view. |
 | 8 | Retreat or reposition? | It never retreats; `reposition_period` 8 s (`critical` 5 s) moves it inside its zone, and Assault bobs it ± `assault_bob_amplitude` 100. |
 | 9 | Distinct telegraph? | The warning lines of the sweep beam (0.9 s) and spokes (1.2 s), the ring's 1.0 s telegraph, the rocket tube glow and the hangar doors. The spread, pulse and artillery batteries and the core bullet ring show none. |
-| 10 | Does killing it change the encounter? | Per part: a battery's lane goes quiet, a generator bares its sector and ends its defenders, the hangar stops the drones, the core ends it (`test_space_fortress.gd`, `test_fortress_weapons.gd`). |
+| 10 | Does killing it change the encounter? | Per part: a battery's lane goes quiet, a generator bares its sector and ends its defenders, the hangar stops the drones, the core ends it (`test_space_fortress.gd`, `test_fortress_weapons.gd`) and leaves its broken hull as cover (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 21 on `AnchorIdle` (`test_space_fortress.gd`, `test_mode_compatibility.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): entry, hold at `assault_hold_y` 180, a vertical bob with x fixed; its defender escorts fly routes (`test_boss_escort_routes.gd`). |
 | 13 | Does its sprite communicate its state? | Yes: wreck art, door, shutter and plating states, thrusters, cracks in `critical`, an orange blinking core light (`test_fortress_sprites.gd`). |

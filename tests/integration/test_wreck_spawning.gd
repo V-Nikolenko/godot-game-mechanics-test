@@ -9,6 +9,9 @@
 ## on a scaled clock, because a real kill happens inside the bullet's `area_entered` flush, where adding a body
 ## synchronously is an engine error (GUT fails the test on one). The level-1 exit guard lives in
 ## `test_level1_fighter_exit.gd`.
+##
+## The last section is the four capital ships (Phase 19 plan §2.11): a Heavy Gunship, Carrier, Space Fortress or Dreadnought leaves
+## its own broken hull once, the two bosses only when their death sequence ends.
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
@@ -19,7 +22,7 @@ const _MODES := ["open_space", "assault"]
 const _CAP := {"open_space": 8, "assault": 4}
 const _SPEEDUP: int = 16  # tests/README.md -> Gate time rule 1: the two rows that wait physics frames
 
-## [config path, wreck_chance, wreck_size] — plan §2.9.
+## [config path, wreck_chance, wreck_size] — plan §2.9; the four capital ships from Phase 19 plan §2.11.
 const _CONFIGS := [
 	["res://assault/scenes/enemies/swarm_drone/swarm_drone_config.tres", 0.0, 0],
 	["res://assault/scenes/enemies/razor_drone/razor_drone_config.tres", 0.0, 0],
@@ -30,7 +33,16 @@ const _CONFIGS := [
 	["res://assault/scenes/enemies/missile_corvette/missile_corvette_config.tres", 0.5, 1],
 	["res://assault/scenes/enemies/ram_corvette/ram_corvette_config.tres", 0.5, 1],
 	["res://assault/scenes/enemies/bomber/bomber_config.tres", 0.6, 2],
+	["res://assault/scenes/enemies/heavy_gunship/heavy_gunship_config.tres", 0.5, 0],
+	["res://assault/scenes/enemies/carrier/carrier_config.tres", 0.75, 0],
+	["res://assault/scenes/enemies/space_fortress/space_fortress_config.tres", 1.0, 0],
+	["res://assault/scenes/enemies/dreadnought/dreadnought_config.tres", 1.0, 0],
 ]
+## Config file name -> the capital ship's broken hull it leaves (`WreckScenes.capital_pieces()`); every other ship leaves one plain wreck.
+const _CAPITAL_KINDS := {
+	"heavy_gunship_config": &"heavy_gunship", "carrier_config": &"carrier",
+	"space_fortress_config": &"space_fortress", "dreadnought_config": &"dreadnought",
+}
 
 var _clock_scaled: bool = false
 var _saved_time_scale: float = 1.0
@@ -128,12 +140,14 @@ func test_the_shipped_configs_carry_the_plan_chances_and_sizes() -> void:
 		assert_not_null(cfg, row[0])
 		assert_almost_eq(cfg.wreck_chance, float(row[1]), 0.0001, "%s wreck_chance" % row[0])
 		assert_eq(cfg.wreck_size, int(row[2]), "%s wreck_size" % row[0])
+		assert_eq(cfg.capital_wreck, _CAPITAL_KINDS.get((row[0] as String).get_file().get_basename(), &""), "%s capital_wreck" % row[0])
 
 
 func test_the_defaults_leave_no_wreck() -> void:
 	var cfg := ShipConfig.new()
 	assert_eq(cfg.wreck_chance, 0.0)
 	assert_eq(cfg.wreck_size, 0)
+	assert_eq(cfg.capital_wreck, &"")
 
 
 func _kill_run(mode: String, kills: int, chance: float, seed_value: int) -> Array:
@@ -495,3 +509,218 @@ func test_spawn_capital_into_a_freed_container_leaves_no_orphan() -> void:
 	await _flush()
 	for i in pieces.size():
 		assert_false(is_instance_valid(pieces[i]), "piece %d freed itself" % i)
+
+
+# --- the four leave their wrecks (Phase 19 plan §2.11) ------------------------------------------
+
+const DREADNOUGHT := preload("res://tests/helpers/dreadnought_fixture.gd")
+const GUNSHIP_SCENE: PackedScene = preload("res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn")
+const CARRIER_SCENE: PackedScene = preload("res://assault/scenes/enemies/carrier/carrier.tscn")
+const FORTRESS_SCENE: PackedScene = preload("res://assault/scenes/enemies/space_fortress/space_fortress.tscn")
+const SHIP_SCENE: PackedScene = preload("res://open_space/scenes/entities/player/player_ship.tscn")
+const FIGHTER_SCENE: PackedScene = preload("res://assault/scenes/player/player_fighter.tscn")
+
+const _CAPITALS: Array[StringName] = [&"heavy_gunship", &"carrier", &"space_fortress", &"dreadnought"]
+## These two die over a sequence and are freed (and leave their wrecks) at its end.
+const _BOSSES: Array[StringName] = [&"space_fortress", &"dreadnought"]
+const _AT := Vector2(640.0, 360.0)
+
+
+## Frees the world, so the next one's `HazardContainer` is the only one `Hazards.container()` can find.
+func _drop_world() -> void:
+	_h.root.queue_free()
+	await get_tree().process_frame
+
+
+## A live, quiet, unmoving capital ship in the enemy container. [param chance] < 0 keeps the shipped one.
+func _capital_ship(kind: StringName, chance: float = 1.0, at: Vector2 = _AT) -> BaseEnemy:
+	var ship: BaseEnemy
+	match kind:
+		&"heavy_gunship":
+			var g := GUNSHIP_SCENE.instantiate() as HeavyGunship
+			(g.get_node("Brain") as HeavyGunshipBrain).rng_seed = 11
+			ship = g
+		&"carrier":
+			var c := CARRIER_SCENE.instantiate() as Carrier
+			c.config.first_launch_delay = 1.0e6
+			c.config.launch_count = 0
+			c.config.assault_launch_count = 0
+			(c.get_node("Brain") as EnemyBrain).rng_seed = 11
+			ship = c
+		&"space_fortress":
+			var f := FORTRESS_SCENE.instantiate() as SpaceFortress
+			f.config.escort_cap_open_space = 0
+			f.config.escort_cap_assault = 0
+			(f.get_node("Brain") as EnemyBrain).rng_seed = 11
+			ship = f
+		&"dreadnought":
+			ship = DREADNOUGHT.spawn({"root": _enemies}, {"pos": at, "bare": true})
+	if chance >= 0.0:
+		ship.config.wreck_chance = chance
+	if kind != &"dreadnought":
+		ship.global_position = at
+		_enemies.add_child(ship)
+		ship.set_physics_process(false)
+	return ship
+
+
+## Kills [param ship] twice in one frame: `Health` re-emits on every later hit, and the hull must still be left only once.
+## A boss with [param at_once] skips its sequence.
+func _kill_capital(ship: BaseEnemy, at_once: bool = true) -> void:
+	if at_once and &"death_duration" in ship:
+		ship.set(&"death_duration", 0.0)
+	ship.health.set_health(0)
+	ship.health.set_health(0)
+
+
+## Every wreck from here on stands still from `ready`, so it is read where it was laid out.
+func _still_wrecks() -> void:
+	_hazards.child_entered_tree.connect(func(n: Node) -> void:
+		if n is Wreck:
+			n.ready.connect(n.set_physics_process.bind(false)))
+
+
+func _assert_hull_of(kind: StringName, at: Vector2, rot: float, what: String) -> void:
+	var pieces := WreckScenes.capital_pieces(kind)
+	var wrecks := _wrecks()
+	assert_eq(wrecks.size(), pieces.size(), "%s: its pieces, once" % what)
+	if wrecks.size() != pieces.size():
+		return
+	for i in pieces.size():
+		var w := wrecks[i]
+		assert_eq(w.scene_file_path, (pieces[i]["scene"] as PackedScene).resource_path, what)
+		assert_almost_eq(w.global_position, at + (pieces[i]["offset"] as Vector2).rotated(rot), Vector2(0.01, 0.01), "%s: on the hull" % what)
+		assert_almost_eq(w.rotation, rot, 0.0001, what)
+		assert_eq(w.piece_group, wrecks[0].piece_group, "%s: one ship, one group" % what)
+		assert_ne(w.piece_group, 0, what)
+	for c in _enemies.get_children():
+		assert_false(c is Wreck, "%s: never in the enemy container" % what)
+
+
+func test_a_capital_ship_leaves_its_broken_hull_once(mode: String = use_parameters(_MODES)) -> void:
+	for kind in _CAPITALS:
+		_build(mode)
+		_still_wrecks()
+		var ship := _capital_ship(kind)
+		ship.rotation = 0.5
+		_kill_capital(ship)
+		await _flush()
+		_assert_hull_of(kind, _AT, 0.5, "%s %s" % [mode, kind])
+		await _drop_world()
+
+
+func test_a_boss_leaves_its_hull_at_the_end_of_the_death_sequence(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	for kind in _BOSSES:
+		_build(mode)
+		_still_wrecks()
+		var ship := _capital_ship(kind)
+		ship.set(&"death_duration", 100.0)
+		_kill_capital(ship, false)
+		await _flush()
+		assert_eq(_wrecks().size(), 0, "%s %s: nothing while it is still exploding" % [mode, kind])
+		var last := [0.0]  # the dying hull spins (`BossDeathSequence`): the pieces lie on it as it ends
+		ship.tree_exiting.connect(func() -> void: last[0] = ship.rotation)
+		(ship.get(&"_death_timer") as Timer).start(0.05)
+		await ship.tree_exited
+		await _flush()
+		_assert_hull_of(kind, _AT, last[0], "%s %s" % [mode, kind])
+		await _drop_world()
+
+		_build(mode)
+		_capital_ship(kind).queue_free()
+		await _flush()
+		assert_eq(_wrecks().size(), 0, "%s %s: freed without dying, nothing is left" % [mode, kind])
+		await _drop_world()
+
+
+func test_a_capital_ship_rolls_once_and_only_with_somewhere_to_put_the_hull(mode: String = use_parameters(_MODES)) -> void:
+	for kind in _CAPITALS:
+		# [chance (-1 = shipped), has a container, draws]
+		for row: Array in [[0.0, true, 0], [-1.0, false, 0], [-1.0, true, 1]]:
+			var what := "%s %s chance %s container %s" % [mode, kind, row[0], row[1]]
+			_build(mode, row[1])
+			var ship := _capital_ship(kind, row[0])
+			var rng := (ship.get_node("Brain") as EnemyBrain).rng
+			var expected := RandomNumberGenerator.new()
+			expected.state = rng.state
+			for i in int(row[2]):
+				expected.randf()
+			_kill_capital(ship)
+			assert_eq(rng.state, expected.state, "%s: %d draw(s)" % [what, row[2]])
+			await _flush()
+			if row[2] == 0:
+				assert_eq(get_tree().get_nodes_in_group(&"wrecks").size(), 0, "%s: none" % what)
+			await _drop_world()
+
+
+## The hull appears around a player without moving or hurting them, and they can fly straight out of it. Only the first
+## quarter second is spent standing still: in Assault every piece falls at 60 px/s, so the one behind the Carrier or the
+## Dreadnought comes down on a fighter that stays put, as any falling wreck does.
+func test_a_player_at_the_hulls_centre_is_neither_moved_nor_hurt(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	for kind in _CAPITALS:
+		var what := "%s %s" % [mode, kind]
+		_build(mode)
+		_h.player.remove_from_group(&"player")
+		var received: Array[int] = []
+		var player: PlayerBase = (SHIP_SCENE if mode == "open_space" else FIGHTER_SCENE).instantiate()
+		_h.root.add_child(player)
+		player.set_physics_process(false)
+		player.set_process(false)
+		player.shield_component.set_all_zero()
+		(player.get_node("HurtBox") as HurtBox).received_damage.connect(func(n: int) -> void: received.append(n))
+		player.global_position = _AT
+		await get_tree().physics_frame  # a ghost looks for ships in the physics space, which learns the player's place on a step
+		await get_tree().physics_frame
+		_kill_capital(_capital_ship(kind))
+		await get_tree().physics_frame  # one step for the pieces to attach (`_flush()` would run many on this clock)
+		for i in 15:
+			await get_tree().physics_frame
+			player.velocity = Vector2.ZERO
+			player.move_and_slide()  # what would push it out of a solid piece
+		assert_eq(_wrecks().size(), WreckScenes.capital_pieces(kind).size(), "%s: sanity: the hull is there" % what)
+		assert_eq(player.global_position, _AT, "%s: not moved" % what)
+		# The Fortress's pieces stand in a Y, so its way out is up between the two upper ones.
+		var out := Vector2.UP if kind == &"space_fortress" else Vector2.RIGHT
+		for i in 30:
+			await get_tree().physics_frame
+			player.velocity = out * 600.0
+			player.move_and_slide()
+		assert_almost_eq(player.global_position, _AT + out * 300.0, Vector2(0.5, 0.5), "%s: flew straight out" % what)
+		assert_eq(received, [] as Array[int], "%s: not hurt" % what)
+		await _drop_world()
+
+
+func test_a_dead_fortresss_hull_does_not_hold_its_section_open(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	_build(mode)
+	var waves := WaveManager.new()
+	waves.enemy_container = _enemies
+	_h.root.add_child(waves)
+	var director := LevelDirector.new()
+	director.wave_manager = waves
+	_h.root.add_child(director)
+	var cleared := LevelSection.new()
+	cleared.end_condition = LevelSection.EndCondition.ENEMIES_CLEARED
+	cleared.enemies_cleared_timeout = 30.0
+	director.add_section(cleared)
+	var after := LevelSection.new()
+	after.duration = 1000.0
+	director.add_section(after)
+	var started: Array[int] = []
+	director.section_started.connect(func(index: int, _n: StringName) -> void: started.append(index))
+
+	var fortress := _capital_ship(&"space_fortress")
+	fortress.set(&"death_duration", 0.1)
+	director.start()
+	waves.waves_complete.emit()
+	_kill_capital(fortress, false)
+	for i in 120:
+		if started.size() > 1:
+			break
+		await get_tree().physics_frame
+	assert_eq(started, [0, 1] as Array[int], "%s: cleared within 2 s of a 30 s net" % mode)
+	assert_eq(_alive_wrecks().size(), 3, "%s: with its hull still there" % mode)
+	assert_eq(_enemies.get_child_count(), 0, mode)
+	await get_tree().physics_frame  # let the tick that resumed the director finish before it is freed
