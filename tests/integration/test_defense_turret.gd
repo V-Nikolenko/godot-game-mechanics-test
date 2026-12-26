@@ -9,6 +9,7 @@
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
+const JAMMER: GDScript = preload("res://tests/helpers/jammer_fixture.gd")
 const TURRET_SCENE: PackedScene = preload("res://assault/scenes/enemies/defense_turret/defense_turret.tscn")
 const SHIPPED: DefenseTurretConfig = preload("res://assault/scenes/enemies/defense_turret/defense_turret_config.tres")  # read only
 const BURST_SCRIPT: Script = preload("res://assault/scenes/enemies/defense_turret/mounts/burst_cannon_mount.gd")
@@ -1150,6 +1151,34 @@ func test_the_rocket_kind_is_pursuit_one_time_in_three_from_the_seeded_rng(mode:
 	_run_until(t, clock, 600, func() -> bool: return log.size() >= 2)
 	for entry in log:
 		assert_true((entry["rocket"] as EnemyRocket).kind in [EnemyRocket.Kind.DUMB, EnemyRocket.Kind.PURSUIT], "%s: a Dumb or Pursuit rocket" % mode)
+
+
+## Phase 19 §2.4: a seeker flies straight in a lit jammer, so a battery never spends a Pursuit rocket on a player standing in one.
+func test_a_jammed_player_draws_dumb_rockets_from_the_same_rng_sequence(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	h.player.global_position = T + Vector2(0.0, 500.0)
+	var t := _beam_turret(h, ROCKET, Callable(), 99)
+	var m := _rocket_mount(t)
+	var start: int = m.rng.state
+	var picks := func() -> Array:
+		m.rng.state = start
+		var out: Array = []
+		for i in 200:
+			out.append(m.pick_kind())
+		out.append(m.rng.randf())  # the draw after the 200th: equal only when as many draws were made
+		return out
+	var control: Array = picks.call()
+	assert_gt(control.count(EnemyRocket.Kind.PURSUIT), 0, "%s: precondition: a free player draws Pursuit rockets too" % mode)
+
+	var field: HazardField = JAMMER.lit(h.root, h.player.global_position + Vector2(600.0, 0.0), 300.0)
+	assert_eq(picks.call(), control, "%s: a field 600 px from the player changes nothing" % mode)
+	field.global_position = h.player.global_position
+	var jammed: Array = picks.call()
+	assert_eq(jammed.slice(0, 200).count(EnemyRocket.Kind.DUMB), 200, "%s: every pick at a jammed player is Dumb" % mode)
+	assert_eq(jammed[200], control[200], "%s: and the draws are the control's" % mode)
+
+	m.kind_override = EnemyRocket.Kind.PURSUIT  # a route cue's order
+	assert_eq(picks.call().slice(0, 200).count(EnemyRocket.Kind.PURSUIT), 200, "%s: an ordered kind stays ordered" % mode)
 
 
 func test_the_battery_fires_with_a_wreck_between_real_physics(mode: String = use_parameters(MODES)) -> void:

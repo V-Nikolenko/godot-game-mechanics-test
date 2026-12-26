@@ -55,7 +55,9 @@ All three: `collision_damage` 0, `counts_as_escape` false, `wreck_chance` 0, `as
 - **Seekers fly straight inside a lit field:** an `EnemyRocket` skips `_steer()` there (behind `Hazards.count() > 0`; its guidance clock keeps
   running, so it steers again if it leaves inside its window), and so does the player's homing missile. Only steering is skipped: a Cluster
   rocket's split still aims its fan at the predicted point inside a field. A Missile Corvette whose target stands in
-  a lit field turns a Pursuit or Cluster roll into Dumb (`MissileCorvetteBrain._roll_kind`; `force_next_kind` still wins).
+  a lit field turns a Pursuit or Cluster roll into Dumb (`MissileCorvetteBrain._roll_kind`; `force_next_kind` still wins), and so does every
+  `RocketBatteryMount` (turrets, the Heavy Gunship, the Carrier, the Dreadnought) with a Pursuit draw (`pick_kind()`, Phase 19; a `kind_override`
+  still wins). A pursuit bomb (the Bomber's, the Dreadnought's energy torpedo) holds its heading inside a lit field (`EnemyOrdnance._in_lit_jammer()`).
 - **EMP:** `answers_emp()` is true. `apply_emp(seconds, source)` runs BaseEnemy's window (the blue-white `EmpStatic` overlay,
   `is_emp_disrupted()`) and calls `Field.suppress(seconds)`: the field is quiet for the window (longest wins), the tower stays in physics and
   shootable, and a pulsed field's cycle keeps running underneath. So the player's EMP Blast (5 s, scene-wide, but only pressable from outside a

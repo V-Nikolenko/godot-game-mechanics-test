@@ -16,6 +16,7 @@
 ## 50 s of wall clock, which the verification gate cannot spare.
 extends GutTest
 
+const JAMMER: GDScript = preload("res://tests/helpers/jammer_fixture.gd")
 const CFG: BomberConfig = preload("res://assault/scenes/enemies/bomber/bomber_config.tres")
 
 const KINDS: Array[EnemyOrdnance.Kind] = [
@@ -837,3 +838,62 @@ func test_a_torpedo_blasts_once_with_the_scenes_radius_and_damage() -> void:
 	assert_eq(_expired[o], 1)
 	assert_eq(_blast_info[0]["radius"], 72.0)
 	assert_eq(_blast_info[0]["damage"], 25)
+
+
+# ---------------------------------------------------------------------------------------------
+# Jammer fields (Phase 19 §2.4): a pursuit bomb is a seeker, so it flies straight inside a lit one
+# ---------------------------------------------------------------------------------------------
+
+## A torpedo launched east at a player far to the south, ticked by hand so no frame passes (both take the same path every run).
+func _hand_torpedo() -> EnemyOrdnance:
+	var o := _torpedo(Vector2.ZERO, Vector2.RIGHT, Vector2(0, 3000))
+	o.set_physics_process(false)
+	return o
+
+
+## Ticks `o` `n` times; returns how far its heading turned, in radians.
+func _turned(o: EnemyOrdnance, n: int) -> float:
+	var total := 0.0
+	for i in n:
+		var before := o.heading()
+		o._physics_process(_game_step())
+		total += absf(before.angle_to(o.heading()))
+	return total
+
+
+func test_a_torpedo_crossing_a_lit_jammer_holds_its_heading_inside_and_turns_again_outside() -> void:
+	_player(Vector2(0, 3000))
+	var o := _hand_torpedo()
+	assert_gt(_turned(o, 30), 0.1, "precondition: it steers before the field")
+	var field: HazardField = JAMMER.lit(_container, o.global_position, 60.0)
+	var held := o.heading()
+	var inside := 0
+	while Hazards.jammer_at(o.global_position) != null and inside < 60:
+		var at := o.global_position
+		o._physics_process(_game_step())
+		inside += 1
+		assert_eq(o.heading(), held, "inside tick %d: the heading is held" % inside)
+		assert_almost_eq(o.global_position.distance_to(at), 160.0 * _game_step(), 0.001, "and so is the launch speed")
+	assert_between(inside, 15, 40, "it flew the field's 60 px radius")
+	assert_gt(_turned(o, 30), 0.1, "outside again, inside its window: it steers")
+	field.free()
+
+	# The window keeps running inside a field: one that covers the whole of it leaves the bomb on its launch heading for good.
+	var covered := _hand_torpedo()
+	field = JAMMER.lit(_container, Vector2.ZERO, 2000.0)
+	assert_eq(_turned(covered, ceili(covered.steer_window / _game_step()) + 1), 0.0, "no steering in the field")
+	field.free()
+	assert_eq(_turned(covered, 30), 0.0, "the window is over: leaving the field gives it no more")
+
+
+func test_a_suppressed_jammer_changes_nothing_for_a_torpedo() -> void:
+	_player(Vector2(0, 3000))
+	var control := _hand_torpedo()
+	_turned(control, 90)
+	var field: HazardField = JAMMER.lit(_container, Vector2.ZERO, 2000.0)
+	field.suppress(10.0)
+	var o := _hand_torpedo()
+	_turned(o, 90)
+	assert_eq(o.heading(), control.heading(), "the same heading, bit for bit")
+	assert_eq(o.global_position, control.global_position, "on the same path")
+	field.free()

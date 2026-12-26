@@ -2,7 +2,7 @@
 ##
 ## TELEGRAPH is the tube glow (`charge_seconds`; the host's light goes CHARGING and the muzzle lamp swells), then a salvo of `salvo_count` Phase 5
 ## `EnemyRocket`s `salvo_gap` apart from a `BurstClock`, the first on the tick the glow ends. Each rocket is PURSUIT with probability
-## `pursuit_chance` (a draw from the mount's `rng`, the brain's), else DUMB. A rocket leaves along the barrel with the mount's predicted aim point
+## `pursuit_chance` (a draw from the mount's `rng`, the brain's), else DUMB; a PURSUIT draw at a player in a lit jammer field is DUMB (`pick_kind()`). A rocket leaves along the barrel with the mount's predicted aim point
 ## (`launch(dir, aim_point, host)`): a DUMB one flies the barrel's line, a PURSUIT one steers on the aim point itself.
 ##
 ## **Fires past cover** (`fires_past_cover()` true): ordnance that curves round a wreck, the Missile Corvette's rule, so the brain never holds this
@@ -114,10 +114,23 @@ func _period() -> float:
 
 
 ## The kind of the next rocket: one draw from `rng` (PURSUIT with probability `pursuit_chance`, else DUMB). Public so a row can read the distribution.
+## A seeker flies straight in a lit jammer, so a PURSUIT draw at a player standing in one is DUMB instead (Phase 19 §2.4), decided after the draw so no
+## seed moves. An ordered `kind_override` stays ordered.
 func pick_kind() -> EnemyRocket.Kind:
 	if kind_override >= 0:
 		return kind_override as EnemyRocket.Kind
-	return EnemyRocket.Kind.PURSUIT if rng.randf() < pursuit_chance else EnemyRocket.Kind.DUMB
+	var kind := EnemyRocket.Kind.PURSUIT if rng.randf() < pursuit_chance else EnemyRocket.Kind.DUMB
+	if kind == EnemyRocket.Kind.PURSUIT and _player_is_jammed():
+		return EnemyRocket.Kind.DUMB
+	return kind
+
+
+## The player's own position, not `_aim_point` (a predicted point): the source `MissileCorvetteBrain._roll_kind()` uses.
+func _player_is_jammed() -> bool:
+	if Hazards.count() == 0:
+		return false
+	var target := TargetInfo.player(get_tree())
+	return target.has_target and Hazards.jammer_at(target.position) != null
 
 
 ## One salvo step: `fan_count` rockets on this tick, the kth at `-spread / 2 + k * spread / (fan_count - 1)` off the barrel (one rocket: the barrel itself).

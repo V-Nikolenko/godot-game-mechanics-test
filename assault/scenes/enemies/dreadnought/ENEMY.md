@@ -184,7 +184,7 @@ mount's global position). In a steady orbit the player is abeam (≈ 90° off th
 - whenever the player crosses ahead of the bow; during the ram's LINE_UP (t10); in `crippled` HOLD once no broadside lives (the thrusters then turn the bow on);
   and in **Assault** through the left-end U-turn (heading left → down → right): the bow is within ±55° of a player below the leg end for ≈ 110° of the 180°
   turn, ≈ 2.6 s of the ≈ 4.2 s U-turn.
-It fills the broadsides' silences, never a steady stream (7.0 s cooldown: ≤ 0.125 launches/s). The torpedo (§2.4) steers for 3 s, takes three Standard
+It fills the broadsides' silences, never a steady stream (7.0 s cooldown: ≤ 0.125 launches/s). The torpedo (§2.4) steers for 3 s (flying straight while inside a lit jammer field, Phase 19), takes three Standard
 shots to defuse and lives ≤ 10 s.
 
 **The per-part gate** (`attack_gate_for(part_id)`, bound per mount as `attack_gate_for.bind(id)`; asked only on a mount's TRACK → TELEGRAPH step), in order:

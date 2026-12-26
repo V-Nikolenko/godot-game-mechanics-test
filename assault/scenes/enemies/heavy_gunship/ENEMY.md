@@ -93,7 +93,8 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
   open and glow orange, the hull slows to 84 px/s and keeps its arc and broadside, a burst already firing finishes and no new one starts (a charge
   in progress is cancelled). Then BROADSIDE again, heat 0.
 - **EMERGENCY:** a committed boost away from the player (420 px/s for 0.9 s along `break_contact`) on entry and every 5 s after; between boosts the
-  arc at 800 px (Assault 540) with the broadside facing, so the batteries keep firing. From each boost's end the **rear Missiles** pod may fire for
+  arc at 800 px (Assault 540) with the broadside facing, so the batteries keep firing. At a player in a lit jammer field the pod's Pursuit draws are Dumb
+  rockets (`RocketBatteryMount.pick_kind()`, Phase 19; a route cue's `kind` stays as ordered). From each boost's end the **rear Missiles** pod may fire for
   2 s at a player behind the hull (inside the rear 200°: a pursuer), and only a salvo that fits in the window starts. The pod's own 5.5 s cooldown
   means it fires after every other boost. No break-away, no venting. **It never despawns because it is hurt**: in Open Space it fights until killed.
 - **Weapons:** the mounts are built by `ModularHull.build_mounts()`. Every gun mount is ticked with `can_fire` from its own

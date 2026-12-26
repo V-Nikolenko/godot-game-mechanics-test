@@ -190,7 +190,8 @@ func _move(delta: float) -> void:
 			_move_mine(delta)
 		Kind.PURSUIT_BOMB:
 			if _clock < steer_window:
-				_heading = Steering.turn_toward(_heading, _aim_point() - global_position, turn_rate, delta)
+				if not _in_lit_jammer():
+					_heading = Steering.turn_toward(_heading, _aim_point() - global_position, turn_rate, delta)
 				_speed = _launch_speed
 			else:
 				_speed = move_toward(_speed, final_speed, accel * delta)
@@ -215,6 +216,12 @@ func hazard_pull_scale() -> float:
 func _bend(delta: float) -> void:
 	if Hazards.count() > 0:
 		_heading = Hazards.bend_heading(_heading, _speed, global_position, delta, hazard_pull_scale())
+
+
+## A pursuit bomb is a seeker, so like `EnemyRocket` it holds its heading inside a lit jammer field (Phase 19 §2.4). Its speed and
+## steering window are unchanged, so it steers again once out.
+func _in_lit_jammer() -> bool:
+	return Hazards.count() > 0 and Hazards.jammer_at(global_position) != null
 
 
 ## Where a pursuit bomb steers: the player's predicted position, else the point it was aimed at.

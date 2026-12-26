@@ -14,6 +14,7 @@
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
+const JAMMER: GDScript = preload("res://tests/helpers/jammer_fixture.gd")
 const SCENE: PackedScene = preload("res://assault/scenes/enemies/carrier/carrier.tscn")
 const SHIPPED: CarrierConfig = preload("res://assault/scenes/enemies/carrier/carrier_config.tres")  # read only
 const BULLET_SCENE: PackedScene = preload("res://assault/scenes/projectiles/bullets/bullet.tscn")
@@ -1025,6 +1026,29 @@ func test_the_missile_bank_fires_only_beyond_its_min_range(mode: String = use_pa
 		for rec in log:
 			assert_eq((rec[0] as EnemyRocket).kind, EnemyRocket.Kind.PURSUIT, "%s: a PURSUIT rocket" % mode)
 			assert_gt((rec[3] as Vector2).distance_to(at), SHIPPED.missile_min_range, "%s: launched only beyond the min range" % mode)
+
+
+## W3b. Phase 19 §2.4: the bank's `missile_pursuit_chance` is a chance and not an order, so at a player in a lit jammer field it launches Dumb
+## rockets. Control: no field, the same player draws a PURSUIT one.
+func test_the_missile_bank_launches_dumb_at_a_jammed_player(mode: String = use_parameters(MODES)) -> void:
+	for jammed in [false, true]:
+		var h = _world(mode)
+		var at := _pin_at(h)
+		var c := _armed(h, at)
+		_expose_core(c)
+		var player_at := at + Vector2.DOWN * (SHIPPED.missile_min_range + 10.0)
+		if jammed:
+			JAMMER.lit(h.root, player_at, 100.0)
+		var log := _launch_log(h, c.missile_mount())
+		for i in int(8.0 / DT):
+			h.player.global_position = player_at
+			_tick_pinned(c, at, 0.0)
+			if not log.is_empty():
+				break
+		assert_gt(log.size(), 0, "%s: the bank still fires (jammed: %s)" % [mode, jammed])
+		for rec in log:
+			var kind := EnemyRocket.Kind.DUMB if jammed else EnemyRocket.Kind.PURSUIT
+			assert_eq((rec[0] as EnemyRocket).kind, kind, "%s: jammed: %s" % [mode, jammed])
 
 
 ## W4. The pulse starts on the tick the player comes strictly inside `pulse_trigger_range` (not 10 px outside it), restarts exactly `pulse_cooldown` after
