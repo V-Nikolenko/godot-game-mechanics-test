@@ -53,6 +53,7 @@ var _clock_scaled: bool = false
 
 
 func after_each() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.NORMAL)
 	_restore_clock()
 	_roots.clear()
 
@@ -1243,6 +1244,20 @@ func test_the_guard_ends_after_guard_seconds_from_the_launch() -> void:
 	_screen_tick(c, drones)
 	for d in drones:
 		assert_ne(_drone_brain(d).phase, Swarm.GUARD, "over at guard_seconds: the ordinary attack")
+
+
+## Phase 20 t7: the screen is 3 s on Easy (6 on Normal, the row above).
+func test_the_screen_is_shorter_on_easy() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.EASY)
+	var h = _world("open_space")
+	var r := _screen(h)
+	var c: Carrier = r[0]
+	var drones: Array[BaseEnemy] = r[1]
+	_screen_for(3.0 - DT, c, drones)
+	assert_eq(_phases(drones), [Swarm.GUARD, Swarm.GUARD], "still guarding a tick before 3 s")
+	_screen_tick(c, drones)
+	for d in drones:
+		assert_ne(_drone_brain(d).phase, Swarm.GUARD, "over at 3 s")
 
 
 ## Each ends one drone's guard; the other keeps guarding.

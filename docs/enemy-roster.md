@@ -377,6 +377,8 @@ losing a gun makes the hangar beside it launch once more, and PANIC makes every 
 (`boss_escort_spawned`, in `<carrier>Escorts`): they pay kill score, die unpaid with the Carrier and vanish when it leaves.
 In Open Space, until the core opens, the swarm drones first hold the line between the Carrier and the player for up to 6 s, taking the player's
 fire, then attack.  
+**Difficulty:** Easy gives a 1.56 s side-beam warning (Hard 1.02, Very Hard 1.0), a 2.6 s standstill after a ram and a 3 s drone screen; Hard and
+Very Hard aim the ram further ahead (tables in `ENEMY.md`).  
 **HP:** an armoured hull nothing hurts + seven parts: two engines 180, two gun batteries 160, two hangars 220 (hittable only while open), core 600 (locked until three
 outer parts are wrecks). **The core's death is the carrier's.**  
 **Score:** 600

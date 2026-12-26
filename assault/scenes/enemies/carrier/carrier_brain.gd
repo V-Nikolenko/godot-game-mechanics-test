@@ -1057,7 +1057,7 @@ func _tick_beam_clock(delta: float, target: TargetInfo) -> void:
 	if held:
 		_beam_waiting = gun
 		return
-	(_beams[gun] as EnemyBeam).start()
+	(_beams[gun] as EnemyBeam).start(config.side_beam_telegraph)
 	_beam_left = config.side_beam_period
 
 
@@ -1086,7 +1086,7 @@ func _beam_bears(gun: StringName, target: TargetInfo) -> bool:
 		return false
 	var view := EnemyWorld.view_rect(tree)
 	var beam := _beams[gun] as EnemyBeam
-	var out_y := beam.global_position.y + config.assault_cross_speed * (beam.telegraph_seconds + beam.active_seconds)
+	var out_y := beam.global_position.y + config.assault_cross_speed * (config.side_beam_telegraph + beam.active_seconds)
 	return view.has_point(actor.global_position) and out_y <= view.end.y - config.assault_side_beam_floor + CLOCK_EPS
 
 

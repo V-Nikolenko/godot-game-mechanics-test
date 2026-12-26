@@ -32,7 +32,7 @@ const CHANGE_KEYS := {
 }
 const RULES: Array[String] = [
 	"dreadnought_broadside_cooldown", "dreadnought_ram_lane", "fortress_ring_fits_period", "fortress_spoke_fits_period",
-	"heavy_gunship_emergency_boost", "heavy_gunship_break_window",
+	"heavy_gunship_emergency_boost", "heavy_gunship_break_window", "carrier_side_beam_fits_period", "carrier_side_beam_leave",
 ]
 
 
@@ -327,11 +327,27 @@ func test_the_carrier_takes_its_timings_at_every_level() -> void:
 		&"ram_wind_up_seconds": [1.56, 1.2, 1.02, 1.0],
 		&"ram_track_fraction": [0.4, 0.4, 0.4, 0.4],
 		&"max_concurrent_attacks": [1, 2, 3, 3],
+		# Phase 20 t7 (epic plan cmug352ue00egm52wcypbbwit §2.7).
+		&"side_beam_telegraph": [1.56, 1.2, 1.02, 1.0],  # 0.96 unfloored
+		&"ram_lead_min": [0.09, 0.15, 0.18, 0.18],
+		&"ram_lead_max": [0.36, 0.6, 0.72, 0.72],
+		&"ram_recover_seconds": [2.6, 2.0, 1.7, 1.6],
+		&"guard_seconds": [3.0, 6.0, 7.0, 8.0],
+		# Not tuned, on purpose.
+		&"side_beam_arc_deg": [20.0, 20.0, 20.0, 20.0],
+		&"side_beam_range": [1000.0, 1000.0, 1000.0, 1000.0],
+		&"shield_capacity": [90, 90, 90, 90],
+		&"overload_ratio": [0.4, 0.4, 0.4, 0.4],
+		&"exhaust_max_live": [24, 24, 24, 24],
 	}
 	for level in ALL_LEVELS:
 		var c := _enemy(CARRIER, level) as Carrier
 		_assert_config(c.config, table, level)
-		_assert_rules_hold(["carrier_ram_lane"], c, level)
+		# The ram reads its numbers once, when the root builds it: after the tuning.
+		var ram: RamCycle.Params = (c.get_node("Brain") as CarrierBrain).ram()._params
+		assert_eq([ram.lead_min, ram.lead_max, ram.recover_seconds], [c.config.ram_lead_min, c.config.ram_lead_max, c.config.ram_recover_seconds],
+				"the built ram at %s" % EnemyDifficulty.NAMES[level])
+		_assert_rules_hold(["carrier_ram_lane", "carrier_side_beam_fits_period", "carrier_side_beam_leave"], c, level)
 
 
 func test_an_explicit_first_launch_delay_survives_a_hard_game() -> void:
@@ -420,3 +436,14 @@ func test_the_heavy_and_boss_inequalities_can_fail() -> void:
 	assert_string_contains(INEQUALITIES.evaluate(rules["heavy_gunship_emergency_boost"], g), "emergency_period")
 	g.config.break_seconds = 5.0
 	assert_string_contains(INEQUALITIES.evaluate(rules["heavy_gunship_break_window"], g), "attack_window")
+	var c := _enemy(CARRIER, NORMAL) as Carrier
+	c.config.side_beam_telegraph = 0.33  # 0.25 s + (12 + 20.1) px / 360 px/s = 0.339 s are needed to step off the line
+	assert_string_contains(INEQUALITIES.evaluate(rules["carrier_side_beam_leave"], c), "0.3391 s needed to leave the line")
+	c.config.side_beam_telegraph = 0.34
+	assert_eq(INEQUALITIES.evaluate(rules["carrier_side_beam_leave"], c), "", "boundary: 0.34 s is enough")
+	c.config.side_beam_telegraph = 1.2
+	c.config.side_beam_period = 3.0
+	assert_string_contains(INEQUALITIES.evaluate(rules["carrier_side_beam_fits_period"], c), "side_beam_period")
+	c.config.side_beam_period = 4.0
+	c.config.side_beam_telegraph = 1.56  # the rule reads the config's warning, not the scene's 1.2 s
+	assert_string_contains(INEQUALITIES.evaluate(rules["carrier_side_beam_fits_period"], c), "busy time")

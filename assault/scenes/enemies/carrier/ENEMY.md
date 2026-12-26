@@ -168,7 +168,7 @@ expanding band is cancelled and its fade finished on the spot, since the brain i
 
 ## Side beam (Phase 18 t6, plan `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` §2.6, task plan `docs/plans/cmy1juvpu01pkpk2xo1qwdpm2/3-plan.md`)
 
-From `underway` on, the gun on the player's side burns a beam straight out of the flank: a 1.2 s yellow warning line on the exact path, 2.5 s lit, 0.15 s fade, 900 px long (the last 24 px
+From `underway` on, the gun on the player's side burns a beam straight out of the flank: a 1.2 s yellow warning line on the exact path (`side_beam_telegraph`, by difficulty), 2.5 s lit, 0.15 s fade, 900 px long (the last 24 px
 do not hurt), 24 px wide where it hurts, 14 damage at most every 0.55 s. It hurts the player, allies, asteroids and other enemies; never the hull, its parts or its drones. It stops at cover
 and is a `&"laser_wall"` hazard to the AI while it warns or is lit.
 
@@ -177,7 +177,7 @@ and is a `&"laser_wall"` hazard to the AI while it warns or is lit.
 - **Side:** the live gun on the player's side of the hull; with that gun dead, the other one.
 - **Open Space:** only at a player within `side_beam_arc_deg` 20° of that side's normal and `side_beam_range` 1000 px of the hull centre.
 - **Assault crossing:** only with the hull centre in view and the gun still at least `assault_side_beam_floor` 240 px above the view's bottom edge when the beam goes out, so the falling
-  bar never pins the player. That is the hull centre at view y 0–107, about 1.2 s: one beam per crossing at most, and only if two parts died above the view. No shipped Carrier flies the crossing (level 1's has a route).
+  bar never pins the player. That is the hull centre at view y 0–107 on Normal, about 1.2 s: one beam per crossing at most, and only if two parts died above the view. No shipped Carrier flies the crossing (level 1's has a route).
 - **It turns slowly while it burns:** `side_beam_turn_cap` 0.25 rad/s, so the tip moves at most 0.25 × 964 + 70 = 311 px/s, below the slower player's 360. At the normal 0.35 it would be 407.
 - **The hull is the aim.** The beam lies 40 px nose-ward of the hull centre, so while one warns or is lit the hull turns until the beam's **line** passes through the player (`_beam_nose()`), not just its side's normal:
   a player who stands still is hit, one who keeps moving outruns it. This wins over the list of a hull that lost one engine; the sag resumes when the beam is out.
@@ -197,7 +197,7 @@ At 40 % of its core the ship goes critical, in every context: orange cracks over
 | `RAM_LINE_UP` | it stops dead and turns its nose on you at `overload_turn_factor` 3 × its turn rate (1.05 rad/s; half with one engine). Not within 8° after 5.0 s: called off. Yellow light |
 | `RAM_WIND_UP` | 1.2 s with a lane drawn from the bow, 176 px wide, as long as the charge. The nose tracks for the first 0.48 s, then the line freezes and the light turns **white** for 0.72 s: leaving the lane takes at most 0.55 s |
 | `RAM_CHARGE` | 560 px/s along the lane, to 200 px past you, at most 2.0 s. The touch deals `ram_damage` 35 instead of 15 |
-| `RAM_RECOVER` | 2.0 s standing still, a side to you: the moment to finish the core |
+| `RAM_RECOVER` | 2.0 s (by difficulty) standing still, a side to you: the moment to finish the core |
 
 - **It never leaves its leash circle.** The charge ends dead on the circle (900 px round `patrol_anchor`) at the latest, so the hub's planets and pickups stay clear. A line under `ram_min_length` 240 px is not flown, and while the line to you is that short no ram is due at all.
 - **Due means it could happen now.** With both engines dead, in the crossing and on a route no ram is ever due, and the side beams and batteries keep firing.
@@ -217,6 +217,18 @@ builder's, so `missile_cooldown` carries the difficulty itself (9.1 / 7.0 / 5.6 
 **Difficulty (Phase 16 t8)** (Easy / Normal / Hard / Very Hard): `pulse_cooldown` 6.5 / 5 / 4 / 3.75 s, `launch_period` 11.7 / 9 /
 7.2 / 6.75 s, `side_beam_period` 11.7 / 9 / 7.2 / 6.75 s (floor 4.0, above the beam's own 3.7 s: `carrier_side_beam_fits_period`), `max_concurrent_attacks` 1 / 2 / 3 / 3, `ram_cooldown` 10.4 / 8 / 6.4 / 6 s, `ram_wind_up_seconds` 1.56 / 1.2 / 1.02 / 1.0 s (floor 1.0: `carrier_ram_lane`), `first_launch_delay` 3.9 / 3 / 2.4 / 2.25 s, `door_open_seconds` 1.04 / 0.8 / 0.68 / 0.64 s (floor 0.6). Launch
 counts, live caps and `starboard_launch_delay` never move; a route Carrier stays Normal. Gate `test_difficulty_heavies.gd`.
+
+**Difficulty (Phase 20 t7): longer warnings and openings on Easy, better aim on Hard.**
+
+| Field | Easy / Normal / Hard / Very Hard | What it changes |
+|---|---|---|
+| `side_beam_telegraph` | 1.56 / 1.2 / 1.02 / 1.0 s (floor 1.0) | the side beam's warning line. `CarrierBrain` hands it to `EnemyBeam.start()` and the Assault floor rule counts it (on Easy a beam starts only with the hull centre at view y 0–74, against 0–107). The scene keeps 1.2 s, which a route cue uses |
+| `ram_lead_min` / `ram_lead_max` | 0.09–0.36 / 0.15–0.6 / 0.18–0.72 / 0.18–0.72 s | how far ahead of you the ram aims |
+| `ram_recover_seconds` | 2.6 / 2.0 / 1.7 / 1.6 s | the standstill after a charge |
+| `guard_seconds` | 3 / 6 / 7 / 8 s | how long a launched drone screens the ship |
+
+Shields, phase thresholds, the turn cap, the beam's arc and range, the exhaust and the live caps are not tuned. Rules `carrier_side_beam_fits_period` (now reading the config's warning) and
+`carrier_side_beam_leave` (warning ≥ 0.25 s + (12 + 20.1) px / 360 px/s = 0.34 s: time to step off the line). Gates `test_difficulty_heavies.gd`, `test_carrier_side_beam.gd`, `test_carrier_hangars.gd`.
 
 ## Art (t9, §2.10)
 
@@ -272,7 +284,7 @@ penalty when one gets away. **They die with the carrier, unpaid** (`Carrier.is_d
 explosions are seen), and a carrier that leaves takes them with it. "Live" = valid and not queued for deletion.
 
 **The screen (Phase 19 §2.15, Open Space).** A launched swarm drone (the port hangar; the starboard Fighters never) first places itself between the
-carrier and you and takes your fire for up to `guard_seconds` 6.0 from the launch, then attacks ([swarm drone](../swarm_drone/ENEMY.md) → *Screening
+carrier and you and takes your fire for up to `guard_seconds` 6.0 (3 on Easy, 8 on Very Hard) from the launch, then attacks ([swarm drone](../swarm_drone/ENEMY.md) → *Screening
 its Carrier*). `CarrierHangars` gives the order to every child whose brain has `guard()`, only while `Carrier.guard_wanted()`: Open Space, the brain in
 SCREEN, not dying, not on a route and the **missile bank not armed**. From `core_exposed` the bank fires along the same line and its rockets spare the
 hull but not the drones, so the screen belongs to `screen` and `underway`: the guarding drones break off the tick the core opens and the emergency

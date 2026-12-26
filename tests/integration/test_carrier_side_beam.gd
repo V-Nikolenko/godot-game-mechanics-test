@@ -36,6 +36,7 @@ var _fired: Array[Node] = []
 
 
 func after_each() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.NORMAL)
 	_root = null
 	_fired.clear()
 
@@ -339,6 +340,38 @@ func test_it_warns_then_burns_what_stands_on_the_line(mode: String = use_paramet
 		assert_eq(drone.size(), 0, "%s %s: the carrier's own drone does not" % [mode, id])
 		assert_eq(c.health.current_health, 600, "%s %s: nor the hull" % [mode, id])
 		assert_eq(c.modular_hull().modules().map(func(m: EnemyModule) -> int: return m.health.current_health), parts_hp, "%s %s: nor its parts" % [mode, id])
+
+
+## Phase 20 t7: the warning is `side_beam_telegraph`, per difficulty; the scene keeps its 1.2 s for the route cue (a route ship is always Normal).
+func test_the_warning_is_the_configs_at_every_level(mode: String = use_parameters(MODES)) -> void:
+	var warnings := [1.56, 1.2, 1.02, 1.0]
+	for level in 4:
+		var at_text := "%s at %s" % [mode, EnemyDifficulty.NAMES[level]]
+		EnemyDifficulty.set_override(level)
+		var h = _world(mode)
+		var at := _pin(h)
+		var c := _spawn(h, at, {"side_beam_first_delay": 0.0})
+		_quiet_mounts(c)
+		h.player.global_position = at + Vector2.RIGHT * 500.0
+		_get_underway(c)
+		var beam := c.side_beam(PORT)
+		var clock := [0]
+		var entered: Array = []
+		beam.phase_changed.connect(func(p: int) -> void: entered.append([p, clock[0]]))
+		var wanted := 4 if level == EnemyDifficulty.Level.NORMAL else 2  # the whole life at Normal, the warning elsewhere
+		for i in 260:
+			clock[0] = i
+			_tick_pinned(c, at)
+			if entered.size() >= wanted:
+				break
+		assert_eq(entered.size(), wanted, "%s: precondition: one beam" % at_text)
+		if entered.size() < wanted:
+			continue
+		assert_almost_eq((entered[1][1] - entered[0][1]) * DT, float(warnings[level]), DT + 1e-6, "%s: warned for" % at_text)
+		if level == EnemyDifficulty.Level.NORMAL:
+			assert_eq(entered.map(func(e: Array) -> int: return e[1]), [0, 72, 222, 231], "%s: the scene's beam, tick for tick" % at_text)
+			assert_eq(c.config.side_beam_telegraph, EnemyBeamScenes.export_of_scene(BEAM_SCENE, &"telegraph_seconds", null),
+					"a route cue's plain start() is the Normal warning")
 
 
 # ══ 3. Endings ══════════════════════════════════════════════════════════════════════════════════
@@ -705,6 +738,19 @@ func test_the_window_of_the_crossing_and_a_held_beam_leaves_its_battery_alone() 
 	assert_eq(_brain(c2)._beam_left, 0.0, "precondition: the beam is due and stays blocked")
 	assert_gte(salvos[0], 3, "a blocked beam does not silence its battery")
 	assert_gte(rounds[0], 9, "its bursts leave")
+
+
+## Phase 20 t7: the floor rule counts the config's warning, so Easy's 1.56 s needs the hull higher (74.6 against Normal's 107).
+func test_a_longer_warning_needs_the_crossing_higher() -> void:
+	for row in [[EnemyDifficulty.Level.NORMAL, 90.0, true], [EnemyDifficulty.Level.EASY, 90.0, false], [EnemyDifficulty.Level.EASY, 74.0, true]]:
+		EnemyDifficulty.set_override(row[0])
+		var h = _world("assault")
+		h.player.global_position = Vector2(1000.0, 200.0)
+		var c := _spawn(h, Vector2(500.0, row[1]), {"side_beam_first_delay": 0.0})
+		_quiet_mounts(c)
+		_get_underway(c)
+		_tick(c)
+		assert_eq(_on(c.side_beam(PORT)), row[2], "%s with the hull centre at y %.0f" % [EnemyDifficulty.NAMES[row[0]], row[1]])
 
 
 # ══ 8. The cap ══════════════════════════════════════════════════════════════════════════════════

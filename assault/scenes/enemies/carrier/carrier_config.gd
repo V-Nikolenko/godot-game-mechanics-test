@@ -20,16 +20,24 @@ const DIFFICULTY_LEVERS := {
 	&"side_beam_period": &"cooldown",
 	&"ram_cooldown": &"cooldown",
 	&"ram_wind_up_seconds": &"telegraph",
+	&"side_beam_telegraph": &"telegraph",
+	&"ram_lead_min": &"lead",
+	&"ram_lead_max": &"lead",
+	# The category's factors run the other way from a warning's, which is right here: a longer recovery on Easy is a bigger opening.
+	&"ram_recover_seconds": &"telegraph",
 }
-## Rules in tests/helpers/difficulty_inequalities.gd: `side_beam_period` must outlast the beam it restarts (`carrier_side_beam_fits_period`), the frozen ram lane must
-## leave time to step out of it (`carrier_ram_lane`; `ram_track_fraction` stays untagged).
+## Rules in tests/helpers/difficulty_inequalities.gd: `side_beam_period` must outlast the beam it restarts (`carrier_side_beam_fits_period`), the beam's warning must
+## leave time to step off its line (`carrier_side_beam_leave`), the frozen ram lane must leave time to step out of it (`carrier_ram_lane`; `ram_track_fraction` stays
+## untagged). Not tuned, on purpose: shields, phase thresholds, the turn cap, the beam's arc and range, the exhaust, live caps.
 const DIFFICULTY_FLOORS := {
 	&"door_open_seconds": 0.6,
 	&"side_beam_period": 4.0,
 	&"ram_wind_up_seconds": 1.0,
+	&"side_beam_telegraph": 1.0,
 }
 const DIFFICULTY_VALUES := {
 	&"max_concurrent_attacks": [1, 2, 3, 3],
+	&"guard_seconds": [3.0, 6.0, 7.0, 8.0],
 }
 
 @export_group("Movement")
@@ -126,6 +134,8 @@ const DIFFICULTY_VALUES := {
 @export var side_beam_first_delay: float = 1.0
 ## ... then this long from start to start (s). A beam that may not start yet waits, it does not skip its turn.
 @export var side_beam_period: float = 9.0
+## The warning line before it lights (s), handed to `EnemyBeam.start()` (Phase 20 t7). The Normal value is the scene's own, which a route cue still uses.
+@export var side_beam_telegraph: float = 1.2
 ## Open Space: it starts only at a player within this of the side's normal (degrees) and this close to the hull centre (px).
 @export var side_beam_arc_deg: float = 20.0
 @export var side_beam_range: float = 1000.0
