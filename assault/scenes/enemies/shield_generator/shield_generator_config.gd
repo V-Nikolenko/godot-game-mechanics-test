@@ -2,7 +2,7 @@
 ##
 ## The `shield_*` fields are the bubble it projects on every member of its turret group (the Support Ship's projected-shield fields, but a 360 degree bubble,
 ## so no arc or turn rate). `counts_as_escape` is false in the `.tres`: a generator that drifts off the bottom of Assault never breaks the combo (the Bonus
-## Drone / turret precedent). No mover, so the hazard fields are 0; `wreck_chance` 0 (destroyed structures as wreckage is Ph19).
+## Drone / turret precedent). No mover, so the hazard fields are 0; `wreck_chance` 0 (structures leave no wreckage).
 class_name ShieldGeneratorConfig
 extends ShipConfig
 

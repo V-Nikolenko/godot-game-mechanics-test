@@ -325,7 +325,8 @@ MyHeavy (BaseEnemy)
   `area_entered`). `is_armored()` is read only by `EnemyShield`, so a shield on a locked part absorbs nothing.
 - **Destruction = wreckage that stays:** once; out of `enemy_parts`; hurtbox `monitoring` / `monitorable` / shapes off (deferred);
   mounts `power_down()`; wreck sprite; light off; `Sparks` stop; an `ExplosionEffect` into the **host's parent**; `destroyed`. The node
-  stays until its host is freed. It blocks nothing (LOS wreckage is Ph19).
+  stays until its host is freed. It blocks nothing (the
+  cover a dead **capital** ship leaves is separate: the capital wreck pieces, Phase 19).
 - **DAMAGED** reuses `LowHealthSmoke` (a child `Sparks` at `threshold = damaged_ratio`), so the look and `visual_state()` share one rule.
 - **`ModularHull`** collects the direct `EnemyModule` children of `Modules` (tree order), forwards `roundi(amount × hull_share)` to
   the host's `Health` child in the same call as the hit, re-emits `module_damaged(module, amount)` / `module_destroyed(module)`,

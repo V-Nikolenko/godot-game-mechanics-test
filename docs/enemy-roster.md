@@ -685,7 +685,7 @@ Every mover-driven enemy carries three flat `ShipConfig` hazard fields and three
 Avoidance 0..1 is how readily the mover's context-steering stage steers round a hazard, margin is the skim distance in px,
 resistance 0..1 scales the pull and slow the ship feels. A `boost()` (every committed attack) ignores avoidance. The wreck
 columns are rolled once on death from the brain's seeded `rng`; with no `HazardContainer` nothing spawns. Wreck size:
-0 small, 1 medium, 2 large. A route ship ignores avoidance (it flies its path). The Carrier and the Space Fortress also avoid nothing within 250 px of a
+0 small, 1 medium, 2 large, or *hull pieces* for the four capital ships (`capital_wreck`, Phase 19). A route ship ignores avoidance (it flies its path). The Carrier and the Space Fortress also avoid nothing within 250 px of a
 fixed destination or in Assault; the Carrier drives out of a gravity well while an engine lives, and feels no pull in its Assault crossing or while its ram
 is armed.
 
@@ -700,13 +700,28 @@ is armed.
 | Ram Corvette | 0.5 | 60 | 0.5 | 0.5 | medium | - |
 | Missile Corvette | 0.7 | 80 | 0.4 | 0.5 | medium | 0.5 |
 | Support Ship | 1.0 | 80 | 0.1 | 0.3 | small | - |
-| Heavy Gunship | 1.0 | 90 | 0.6 | 0 | small | - |
-| Carrier | 1.0 | 140 | 0.8 | 0 | small | - |
-| Space Fortress | 1.0 | 190 | 0.95 | 0 | small | - |
+| Heavy Gunship | 1.0 | 90 | 0.6 | 0.5 | 1 hull piece | - |
+| Carrier | 1.0 | 140 | 0.8 | 0.75 | 2 hull pieces | - |
+| Space Fortress | 1.0 | 190 | 0.95 | 1.0 | 3 hull pieces | - |
+| Dreadnought | 1.0 | 60 (4 s lookahead) | 0.85 | 1.0 | 3 hull pieces | - |
 
 Hazards as tools: the Sniper fires from the far side of a wreck, a solo Fighter or squad LEAD waits behind one (COVER) before a
 pass, and a Ram near a gravity well lines up its charge to shove the player in. Breaking a Ram plate throws a 12-damage
 `DebrisFragment`. See each `ENEMY.md` and `assault/scenes/hazards/*/HAZARD.md`.
+
+**The four heavy ships on the battlefield (Phase 19).** Heavy Gunship, Carrier, Space Fortress and Dreadnought:
+
+- A mine, well, exploding wreck or EMP counts from the **hull's edge**. On the three armoured ships the nearest open part pays, one
+  part per blast; another ship's laser beam or ring pays the part it crosses.
+- Each gun holds fire when a wreck or asteroid is in **its own** way (rocket and torpedo launchers fire past cover). Guided
+  missiles bend round cover unless you hug it.
+- Each breaks any wreck a ship left that it runs into; a charging Carrier or Dreadnought, or a boosting Gunship, also breaks a
+  placed derelict.
+- A dead one can leave large hull pieces as cover (Gunship 50 %, Carrier 75 %, the bosses always): ghostly until you are clear of
+  them, then solid, gone after 45 s.
+- One trick each, in Open Space: the Gunship boosts behind a wreck when nearly dead, the Carrier's drones shield it from you until
+  its core opens, the Fortress keeps danger zones between itself and you, the Dreadnought drives you towards one.
+- A level's route ships (the Gunships and Carrier of level 1) feel no pull and keep their scripted flight and fire.
 
 ---
 

@@ -57,7 +57,7 @@
 | `collision_damage` | 0 | No contact damage |
 | `score_value` | 80 | Kill score |
 | `counts_as_escape` | false | Drifting out of Assault never costs the combo |
-| `wreck_chance` | 0 | Leaves no wreck (structures as wreckage is Ph19) |
+| `wreck_chance` | 0 | Leaves no wreck (Phase 19 declined wreckage of structures: they already explode) |
 | `shield_capacity` | 50 | Points of each bubble |
 | `shield_regen_delay` / `shield_regen_seconds` / `shield_reboot_seconds` | 3.0 / 2.0 / 5.0 | Bubble refill and reboot |
 | `shield_radius_margin` | 8 | Bubble radius = member body radius + this |

@@ -49,7 +49,7 @@ around it. You get through by finding a lane to the reactor.
 | `collision_damage` | 0 | No contact damage |
 | `score_value` | 80 | Kill score |
 | `counts_as_escape` | false | Drifting out of Assault never costs the combo |
-| `wreck_chance` | 0 | Leaves no wreck (structures as wreckage is Ph19) |
+| `wreck_chance` | 0 | Leaves no wreck (Phase 19 declined wreckage of structures: they already explode) |
 | `assault_drift_speed` | 60 | Assault scroll, px/s (copied onto `AssaultDrift`) |
 
 ---

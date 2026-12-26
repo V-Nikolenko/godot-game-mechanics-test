@@ -264,9 +264,9 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 14 | Armour, shields, weak points? | No armour; a 700 HP hull, six parts on its edges, two vents that double a hit while open, and a 60-point frontal shield on the cannon (`shield_capacity`, `shield_arc_deg` 120). |
 | 15 | Works alone? | Yes: hull phases, vents and parts need no ally. |
 | 16 | Better combined with? | The Missile Corvette and Fighters (`heavy_patrol`) or a swarm (`gunship_swarm`) in `open_space/systems/encounters/encounter_catalog.gd`. |
-| 17 | Deterministic tests? | Yes: `test_heavy_gunship.gd`, `test_heavy_gunship_phases.gd`, `test_route_actions_heavy.gd`, `test_difficulty_heavies.gd`, `test_mode_compatibility.gd`. Nothing was play-tested. |
+| 17 | Deterministic tests? | Yes: `test_heavy_gunship.gd`, `test_heavy_gunship_phases.gd`, `test_route_actions_heavy.gd`, `test_difficulty_heavies.gd`, `test_mode_compatibility.gd`; on the battlefield `test_gun_line_of_sight.gd`, `test_heavy_hazards.gd`. Nothing was play-tested. |
 
-**Known gaps:** the rear is open until the last phase (accepted: it is the way in); the hull shows nothing above 60 %; no heat, VENT or boost on a route, so a route phase changes the broadside weapon and the overlays only, and a level never shows the boost behind a wreck; that boost checks only its chosen wreck (not another hazard on the way or at the cover point), it is not tried with the player inside 260 px, and the hold wobbles by up to 10 px; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the rear is open until the last phase (accepted: it is the way in); the hull shows nothing above 60 %; no heat, VENT or boost on a route, so a route phase changes the broadside weapon and the overlays only, and a level never shows the boost behind a wreck; that boost checks only its chosen wreck (not another hazard on the way or at the cover point), it is not tried with the player inside 260 px, and the hold wobbles by up to 10 px; on a route it feels no well, avoids nothing, fires its cues whether or not the line is clear, and crushes no wreck, so a level shows only the blast, EMP, wreck and rocket changes; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 
@@ -281,7 +281,7 @@ heavy_gunship/
 
 Hub (t10): the sector hub places one on draw 19, the 2600 ring at 157.5 degrees (anchor about (-2402, 995); -67.5 is the pre-approved fallback, 22.5 is about 120 px from the site and the sector jammer), idling on `AnchorIdle`.
 
-Gates: `tests/integration/test_heavy_gunship.gd`, `tests/integration/test_heavy_gunship_phases.gd`, `tests/integration/test_route_actions_heavy.gd`, `tests/integration/test_mode_compatibility.gd` (both modes, the ladder included).
+Gates: `tests/integration/test_heavy_gunship.gd`, `tests/integration/test_heavy_gunship_phases.gd`, `tests/integration/test_route_actions_heavy.gd`, `tests/integration/test_mode_compatibility.gd` (both modes, the ladder included), `tests/integration/test_gun_line_of_sight.gd` and `tests/integration/test_heavy_hazards.gd` (Phase 19).
 
 ## Encounter lifecycle (Phase 13)
 

@@ -2,7 +2,7 @@
 ##
 ## Weapon tuning is NOT here: it lives in each mount scene's exports (`defense_turret/mounts/*_mount.tscn`), so a mount behaves the same on
 ## any host (Ph10). `counts_as_escape` is false in the `.tres`: a turret that drifts off the bottom of Assault never breaks the combo (the
-## Bonus Drone precedent). No mover, so the hazard fields are 0; `wreck_chance` 0 (destroyed structures as wreckage is Ph19).
+## Bonus Drone precedent). No mover, so the hazard fields are 0; `wreck_chance` 0 (structures leave no wreckage).
 class_name DefenseTurretConfig
 extends ShipConfig
 

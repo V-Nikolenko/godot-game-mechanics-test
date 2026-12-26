@@ -450,6 +450,16 @@ Detail and APIs: [global.md](modules/global.md).
   Carrier, Space Fortress and Dreadnought answer `hazard_hurt_box(at, radius)` / `hull_gap(at)` (`HullReach`), for `pulse_damage`
   and for `EmpPulse`; a blast touching an armoured hull is paid by the nearest open part. The same four crush the wrecks they run
   into (`HullCrusher`, placed structures only while `is_ramming()`). Details: [global.md](modules/global.md) → Hazards.
+- **The heavy ships and the battlefield (Phase 19).** Every shared change is opt-in (a duck-typed question or an export whose default
+  is the old behaviour), so a world with no hazard, wreck or asteroid is bit-identical. (1) **A gun asks for its own line:**
+  `TurretMount.line_clear(target)`, from the muzzle, is passed by the host brain as `can_fire` and is **never** asked inside `tick()`,
+  so a route cue always fires. (2) **Mass is `hazard_resistance`, steering is `hazard_avoidance`:** the brains write 1.0 resistance
+  where a promised speed or leash must hold, and no avoidance within 250 px of a fixed destination. A ship that flies along its nose
+  bends the heading it wants (`EnemyMover.steer_clear()` / `avoid_by_heading`), never its velocity. (3) **A capital wreck is pieces:**
+  `ShipConfig.capital_wreck` + `wreck_chance` → `WreckScenes.spawn_capital()`; each piece is an ordinary `Wreck`, a ghost (not solid,
+  not shootable, not cover) until no ship is on it. (4) **A guided rocket goes round one blocker** (`CoverDetour`), found at its body's
+  width; hugging the cover still works, plain rockets still hit it, torpedoes and bombs pass through. (5) **A route ship feels no
+  pull, sight or avoidance rule**; damage, EMP, wrecks and projectile rules do reach it. None of it is a boss phase.
 - **Mines, minefields and the Mine Layer (enemy rework phase 7):**
   1. **Mines are one family.** `EnemyMine extends EnemyOrdnance` (`assault/scenes/projectiles/enemy_ordnance/mines/enemy_mine.gd`),
      `enum Variant { PROXIMITY, DRIFTING, HOMING, CHAIN, PULSE, EMP }` (append-only). One scene per variant under `mines/`;

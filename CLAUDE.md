@@ -161,6 +161,11 @@ below know *why* — read the doc section the graph points you to, not the whole
   **Danger zones (Phase 19 t13):** `Hazards.dangers_around()` (a pull, swirl or damage; never a wreck, jammer or engine wake) feeds `FortressBrain.pick_station_point()`
   (out of them, one between it and the player) and `DreadnoughtBrain._herd_side()` (Open Space HUNT: orbit to the far side of one). Gate: the danger rows of
   `tests/integration/test_heavy_hazards.gd`.
+  **The rest of Phase 19:** a Support Ship feeds its shield only while it can see its ward (`shield_sight_grace` 0.5 s; a `ward` cue is
+  unchanged); the nine capital piece textures (`assault/assets/sprites/wrecks/capital/`, the picture is the collision) are gated by
+  `test_capital_wreck_sprites.gd`; a plain ship with 40+ max HP smokes at 35 % (`BaseEnemy`, `LowHealthSmoke`; never structures or
+  ships with a `ModularHull`). Phase 19 is closed; its dossier is `docs/epics-done/cmug2tp2h00abm52wh93kw10d/`. **Nothing in it was
+  play-tested.**
   **Hazards are sampled by the body, the mover owns enemy drift, runtime hazards spawn deferred into the `HazardContainer`** —
   [PROJECT.md](docs/architecture/PROJECT.md) → Conventions. **A laser wall is a segment hazard (Phase 8):** `HazardInfo.segment_half` (ZERO = circle,
   every earlier hazard, bit-identical) and `exempt_group` (its own pair ignores it); gated by the segment rows of `test_hazards.gd`,

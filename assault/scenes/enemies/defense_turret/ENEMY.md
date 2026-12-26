@@ -109,7 +109,7 @@ and you can out-strafe its partial lead.
   (`_tracks()` false, `fire_cone` ignored) and, like every non-rocket mount, holds fire without line of sight. The ring never hurts the turret or its group. `power_down()` cancels a
   telegraph and fades an expanding band.
 - **Assault.** `AssaultDrift` moves it down 60 px/s and frees it below `EnemyWorld.projectile_world_rect()`. It does nothing in Open Space.
-- **Death / scoring:** standard `BaseEnemy` death, score 60, `wreck_chance` 0 (destroyed structures as wreckage is Phase 19).
+- **Death / scoring:** standard `BaseEnemy` death, score 60, `wreck_chance` 0 (Phase 19 declined wreckage of structures: they already explode).
 
 ---
 

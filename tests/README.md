@@ -1033,6 +1033,10 @@ by line and sample `/proc/<godot pid>/stat` at each `* test_…` line; the whole
 each ship hand-ticked once per physics frame; ≈ 1.4 s the file alone). GUT `Time` 204.128 → 206.428 s (`scripts/gate-time.sh`, one run each, same machine; the
 "before" run on a copy of the previous commit), 4500 → 4508 tests.
 
+**Phase 19 — close (2026-12-26, `scripts/gate-time.sh`).** 4637 tests in 257 scripts, 327 266 asserts, GUT `Time` **219.23 s** against the 225 s
+ceiling (216.81 s when the phase began, about 204 s after t1), total 239.2 s, output 491640 bytes. New files: `test_gun_line_of_sight.gd`,
+`test_heavy_hazards.gd`, `unit/test_cover_detour.gd`, `test_capital_wreck_sprites.gd`. Phase 20 has under 6 s before it must buy room.
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising

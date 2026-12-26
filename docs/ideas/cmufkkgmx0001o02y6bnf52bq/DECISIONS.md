@@ -6210,3 +6210,53 @@ Dreadnought; "the three armoured" = the last three.
 - One change: **an armour flash is not a hit.** It does not spend the ship's `rehit_interval` window or the ring's one hit (it is limited on its own, `flash_armour()`), and `target_hit` is not emitted. A ring meets a big hull long before any part, so counting the flash would have meant it never damaged one.
 - A ring's armour flashes when the band reaches the hull shape, not the ship's bounding circle.
 - `HullReach.gap()`'s maths moved to a leaf, `ShapeGap.to_box()` (`global/hazards/shape_gap.gd`; `gap()` delegates). Enemy weapon scripts must not name `HullReach`: it names `ModularHull`, which leads through the turret mounts back to the weapons, and the import fails with "Parse Error: Busy".
+
+## Phase 19 - as built (2026-12-26)
+
+Full report: `docs/epics-done/cmug2tp2h00abm52wh93kw10d/REPORT.md`. All 19 tasks are built. **Nothing was play-tested.**
+
+**What exists now.**
+- Sight: `TurretMount.line_clear(target)` (from the muzzle, asked by the brain, never by `tick()`); the Support Ship's shield needs it too
+  (`shield_sight_grace`).
+- Missiles: `CoverDetour` (`global/enemy_ai/cover_detour.gd`) in `EnemyRocket`; launchers with guided rockets pick one for a blocked line;
+  jammed players get Dumb rockets, and torpedoes / pursuit bombs fly straight in a lit field.
+- Hazards on big hulls: `HullReach`, `ShapeGap` (`global/hazards/`), `hull_gap()` / `hazard_hurt_box()` on the four, `beam_hurt_boxes()` on the
+  three armoured. Mass is `hazard_resistance` (Gunship 0.6, Carrier 0.8, Fortress 0.95, Dreadnought 0.85), avoidance 1.0 for all.
+- Steering: `EnemyMover.hazard_fine_drift`, `avoid_by_heading` / `steer_clear()`, `Hazards.dangers_around()`.
+- Capital wrecks: `ShipConfig.capital_wreck`, `WreckScenes.spawn_capital()`, nine scenes and textures, `Wreck.solid_once_clear` / `piece_group` /
+  `crush()`, `HullCrusher` with `is_ramming()`.
+- Tactics: the Gunship's cover boost, `SwarmDroneBrain.Phase.GUARD`, Fortress station scoring, Dreadnought herding.
+- Hub: `HeavyGround` (a gravity well and a derelict). Plain ships smoke at 35 %.
+
+**Deviations from the plan.** The as-built notes above (t7, t8, t11, t13, t14, t15, t17) are the full list. The one review point left unbuilt:
+the Dreadnought still stops correcting its orbit at 20 degrees (`herd_settle_deg`), so beside a well it U-turns about every 10 s; the plan
+reviewer's prototype measured about half the broadside rounds at a moving player. Not re-measured on the built ship.
+
+**Gaps.** Torpedoes and bombs pass through wrecks. Route ships feel no pull, sight or avoidance rule. Almost no drone screen inside about
+510 px. A Carrier with no engines stays in a well. The smoke probably falls (`LowHealthSmoke` keeps default gravity, as it already did).
+One gate run during t14 failed 1 test of 4607 that was never identified; every later run passed. Declined items: see the Phase 19 list above.
+
+**Test time.** GUT `Time` 219.23 s at the close (4637 tests, 257 scripts, output 491640 bytes); the ceiling was 225 s. Phase 20 has under 6 s
+before it must buy room.
+
+**What Phase 20 must tune** (nothing is difficulty-tagged):
+- `LINE_REFRESH_TICKS` 12; `shield_sight_grace` 0.5.
+- `CoverDetour`: 3 ticks, 4 / 12 / 24 px margins, `HUG_RANGE` 90.
+- Mass and steering: the four resistances, margins 90 / 140 / 190 / 60, `avoid_lookahead` 4.0, `STATION_KEEP` 250.
+- Wrecks: chances 0.5 / 0.75 / 1.0 / 1.0, pieces 500 HP / contact 10 / 45 s / r 50-65, `CLEAR_MARGIN` 8, caps 8 / 4.
+- `danger_clearance` 176, `danger_side_bonus` 250, `herd_range` 900, `herd_settle_deg` 20.
+- `cover_search_range` 650, `cover_min_radius` 36, `cover_standoff` 160, `cover_reach` 450, turn 75 degrees, path 100 px.
+- `guard_seconds` 6.0, guard distance 230, spacing 28, break radius 200.
+- Smoke: ratio 0.35, smallest ship 40 HP.
+
+**The owner's play-check list.**
+1. Does a ghost wreck piece read as "not solid yet", and is it fair when a ship dies under you?
+2. Do you understand that hugging a wreck saves you from guided missiles, and that standing further back does not?
+3. Can you farm the Carrier or a boss with a gravity well? Is a Carrier stuck in one with no engines a reward or a dull end?
+4. Do the Carrier's drones read as a shield, or as drones that are slow to attack?
+5. In level 1, are the capital wreck pieces in the way (the Fortress's drift into the next section)?
+6. Does the Dreadnought beside the hub well look like it is herding you, or just turning round and round? Does it still shoot enough?
+7. Does the Fortress still move enough beside a well?
+8. Does the Gunship's boost behind the hub derelict read as taking cover?
+9. Do guns that fall silent behind a wreck look deliberate or broken?
+10. Does the low-health smoke look right (it likely falls rather than rises)?
