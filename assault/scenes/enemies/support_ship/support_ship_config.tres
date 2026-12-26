@@ -33,6 +33,7 @@ shield_regen_delay = 3.0
 shield_regen_seconds = 1.5
 shield_reboot_seconds = 4.0
 shield_turn_rate = 1.6
+shield_sight_grace = 0.5
 projector_unfold_seconds = 0.4
 projector_fold_seconds = 0.25
 escort_hp_ratio = 0.35

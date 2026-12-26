@@ -56,7 +56,7 @@
   `top_level`, drawn in world space, hidden). No pool, weapon or `StateLight`: its state is the projector and the tether.
 - **Repair pulse (t12):** while `is_supporting()` (ward within `beam_range` 380, and in Assault both ships in view), every `repair_period` 1.5 s
   of supporting time it calls `ward.repair(round(max_health × 0.06))` (6 on a 100 HP ward; never flashes, never above max), clamped to the
-  `repair_budget` left (150 HP per life). No pulse when the budget is spent, `LineOfSight` is blocked by an asteroid (tether drawn dim) or
+  `repair_budget` left (150 HP per life). No pulse when the budget is spent, `LineOfSight` is blocked by an asteroid or a wreck (tether drawn dim) or
   the ward `can_be_repaired()` is false. Emits `repaired(ward, amount)`; the tether flashes pale green for 0.15 s. Plates are never
   repaired (`repair()` heals the hull `Health` only). A support is itself never repairable.
 - **Projection (t12):** supporting unfolds the `Projector` over 0.4 s (`scale.y` 0→1, eased out); once open the brain adds an `EnemyShield`
@@ -65,6 +65,10 @@
   player at `shield_turn_rate`. The ward owns the shield: when the support dies, is EMP-disabled, goes out of range or view, or switches
   ward, it lapses after `heartbeat` 0.3 s and frees the slot. The dish folds (0.25 s) when it stops supporting; the tether is cyan while
   projecting.
+- **The shield needs a clear line (Phase 19 t3):** a line blocked for more than `shield_sight_grace` 0.5 s (the same ray as the
+  repair pulse) stops the brain creating or sustaining the shield, the escort bubble included; the shield then lapses on its heartbeat
+  (about 0.8 s after the line was lost). A shorter blockage drops nothing. The dish stays open and the tether dim, so a clear line
+  projects a new shield at once. A new ward starts the grace again. A route `ward` cue ignores the line: it is authored.
 - **Support + Ram (t12):** a Ram Corvette is an ordinary ward. While it has plates the shield absorbs nothing (`is_armored()`), so the
   plate fight is unchanged; once exposed, the arc absorbs the player's frontal fire and pulses refill the hull.
 - **Escort (t13):** in FOLLOW, a ward at or below `escort_hp_ratio` 0.35 of its HP (and past its per-ward `escort_cooldown` 6 s) starts ESCORT.
@@ -118,7 +122,7 @@ support_ship/
 Tests: `tests/integration/test_support_ship.gd` (structure, config, contact 0 in both harnesses, SEEK_WARD, DISENGAGE, suspend;
 t12: pulse, budget, range, unrepairable ward, blocked line, projection, lapse (freed, EMP, switch), a real bullet, Ram pairing;
 t11: ward choice and its filters, switch hysteresis, retarget on free / kill / suspension / range / view, the grace, follow, jink, evasion,
-facing and the Assault view clamp, dual-mode) plus the roster rows in `test_enemy_contact_damage.gd`, `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd`,
+facing and the Assault view clamp, dual-mode; Phase 19: the shield behind a wreck, real rays) plus the roster rows in `test_enemy_contact_damage.gd`, `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd`,
 `test_base_enemy.gd` and a case in `test_enemy_dual_mode.gd`.
 
 ---

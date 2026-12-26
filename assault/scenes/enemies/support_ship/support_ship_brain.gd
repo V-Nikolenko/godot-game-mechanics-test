@@ -84,7 +84,7 @@ const MAX_IDLE_PHASE_OFFSET := 0.35
 
 ## An `ALLY_DAMAGED` message switches the ward directly when its health fraction is at most this (Phase 14 t8).
 const DAMAGED_WARD_FRACTION := 0.75
-## The clock rule: a hold or cooldown is over at `>= limit - this`.
+## The clock rule: a hold, cooldown or grace is over at `>= limit - this`.
 const CLOCK_EPS := 1e-6
 
 ## Set by `support_ship.gd` before the first tick. A fresh default keeps a bare brain steppable.
@@ -125,6 +125,9 @@ var repair_spent: int = 0
 ## reference only says whether one needs creating. Cleared on a ward change and when the shield lapses.
 var shield: EnemyShield = null
 
+## Seconds the line to the ward has been blocked without a break, over supporting ticks. Above `config.shield_sight_grace`
+## no shield is projected or sustained.
+var _line_blocked_for: float = 0.0
 var _started: bool = false
 var _phase_time: float = 0.0
 var _exit_point: Vector2 = Vector2.ZERO
@@ -510,6 +513,7 @@ func _set_ward(new_ward: BaseEnemy) -> void:
 	ward_held_for = 0.0
 	ward_score = 0.0
 	_repair_clock = 0.0
+	_line_blocked_for = 0.0
 	shield = null  # the old ward's shield is no longer sustained: it lapses on its own
 	if new_ward != null:
 		new_ward.set_meta(CLAIM_META, actor.get_instance_id())
@@ -659,6 +663,7 @@ func _heading() -> Vector2:
 
 ## Every tick: while `is_supporting()` the dish unfolds, the tether is drawn, a pulse repairs the ward every
 ## `repair_period` and, once the dish is fully open, the ward carries a `ProjectedShield` that this ship sustains.
+## A blocked line stops the pulses at once and the shield after `shield_sight_grace` (the dish stays open).
 ## Anything else folds the dish and stops feeding the shield, which then lapses on its own (it belongs to the ward).
 func _tick_support(delta: float) -> void:
 	var ship := actor as SupportShip
@@ -678,7 +683,7 @@ func _tick_support(delta: float) -> void:
 
 	var line_clear := _line_clear()
 	_tick_repair(delta, line_clear)
-	_tick_shield()
+	_tick_shield(delta, line_clear)
 	if ship != null:
 		var color := SupportShip.TETHER_COLOR
 		if _repair_flash_left > 0.0:
@@ -688,7 +693,7 @@ func _tick_support(delta: float) -> void:
 		ship.show_tether(ward.global_position, color, phase == Phase.ESCORT)
 
 
-## No blocker (an asteroid) between the support and its ward. One ray per supporting tick, on the brain's physics tick.
+## No blocker (an asteroid or a wreck) between the support and its ward. One ray per supporting tick, on the brain's physics tick.
 func _line_clear() -> bool:
 	if not actor.is_inside_tree():
 		return true
@@ -716,10 +721,14 @@ func _tick_repair(delta: float, line_clear: bool) -> void:
 	repaired.emit(ward, gained)
 
 
-## Creates the ProjectedShield once the dish is open, then feeds it the player's position every tick.
-func _tick_shield() -> void:
+## Creates the ProjectedShield once the dish is open, then feeds it the player's position every tick. A line blocked for
+## more than `shield_sight_grace` does neither: the shield misses its heartbeat and lapses, and a clear line projects a new one.
+func _tick_shield(delta: float, line_clear: bool) -> void:
 	if shield != null and not is_instance_valid(shield):
 		shield = null
+	_line_blocked_for = 0.0 if line_clear else _line_blocked_for + delta
+	if _line_blocked_for > config.shield_sight_grace + CLOCK_EPS:
+		return
 	if shield == null:
 		if projector_open < 1.0:
 			return

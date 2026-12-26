@@ -71,6 +71,8 @@ const DIFFICULTY_LEVERS := {
 @export var shield_reboot_seconds: float = 4.0
 ## How fast the arc turns toward the player (rad/s).
 @export var shield_turn_rate: float = 1.6
+## The line to the ward may be blocked this long (s) before the brain stops projecting; the shield then lapses on its own.
+@export var shield_sight_grace: float = 0.5
 ## The dish unfolds / folds over these many seconds.
 @export var projector_unfold_seconds: float = 0.4
 @export var projector_fold_seconds: float = 0.25

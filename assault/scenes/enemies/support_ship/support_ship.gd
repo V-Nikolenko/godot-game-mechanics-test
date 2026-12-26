@@ -15,7 +15,7 @@ extends BaseEnemy
 ## there is no rail fallback: `on_suspended()` only drops the ward and folds the projector.
 ##
 ## t12: the brain drives the dish and the tether through `set_projector_open()` / `show_tether()` / `hide_tether()`; the
-## tether is cyan while it projects, pale green for a moment after a repair pulse and dim when a rock blocks the line.
+## tether is cyan while it projects, pale green for a moment after a repair pulse and dim when a rock or a wreck blocks the line.
 ##
 ## Spawn with b.support_ship().at(x, y).
 

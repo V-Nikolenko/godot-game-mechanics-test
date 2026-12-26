@@ -8,7 +8,7 @@
 ## the tether). Ward choice, repair, shield and escort are t11-t13.
 ##
 ## Hand-stepped with a fixed delta (`set_physics_process(false)`), never a `Timer`, except the contact row, which is
-## real physics (it needs a real overlap).
+## real physics (it needs a real overlap), and the line-of-sight rows, which hand-tick once per physics frame so the ray is real.
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
@@ -29,7 +29,7 @@ const CONFIG_VALUES := {
 	&"beam_range": 380.0, &"repair_period": 1.5, &"repair_fraction": 0.06, &"repair_budget": 150,
 	&"shield_arc_deg": 110.0, &"assault_shield_arc_deg": 90.0, &"shield_capacity": 40, &"shield_regen_delay": 3.0,
 	&"shield_regen_seconds": 1.5, &"shield_reboot_seconds": 4.0, &"shield_turn_rate": 1.6,
-	&"projector_unfold_seconds": 0.4, &"projector_fold_seconds": 0.25,
+	&"projector_unfold_seconds": 0.4, &"projector_fold_seconds": 0.25, &"shield_sight_grace": 0.5,
 	&"escort_hp_ratio": 0.35, &"escort_release_ratio": 0.5, &"escort_tow_ratio": 1.25, &"interpose_distance": 90.0,
 	&"escort_max_seconds": 4.0, &"escort_safe_distance": 700.0, &"escort_cooldown": 6.0,
 	&"engage_seconds": 9.0, &"exit_speed": 300.0, &"view_margin": 48.0, &"view_band": 24.0, &"ward_view_band": 120.0,
@@ -866,14 +866,14 @@ func after_each() -> void:
 		_clock_fast = false
 
 
-## The 8× clock with the step kept at 1/60 game-second; restored in `after_each`.
-func _fast_clock() -> void:
+## A faster clock (8× unless told otherwise) with the step kept at 1/60 game-second; restored in `after_each`.
+func _fast_clock(speedup: int = _SPEEDUP) -> void:
 	_saved_time_scale = Engine.time_scale
 	_saved_ticks = Engine.physics_ticks_per_second
 	_saved_max_steps = Engine.max_physics_steps_per_frame
-	Engine.physics_ticks_per_second = _saved_ticks * _SPEEDUP
-	Engine.max_physics_steps_per_frame = _saved_max_steps * _SPEEDUP
-	Engine.time_scale = _saved_time_scale * _SPEEDUP
+	Engine.physics_ticks_per_second = _saved_ticks * speedup
+	Engine.max_physics_steps_per_frame = _saved_max_steps * speedup
+	Engine.time_scale = _saved_time_scale * speedup
 	_clock_fast = true
 
 
@@ -1221,6 +1221,165 @@ func test_a_ward_switch_without_a_death_lapses_the_old_shield() -> void:
 		_tick(ship, DT)
 	assert_false(old_ward.hurt_box.has_absorber(), "the old ward's slot is free")
 	assert_not_null(_projected(next_ward))
+
+
+# ── The shield needs a clear line (Phase 19 t3; plan cmug2tp2h00abm52wh93kw10d §2.3) ─────────────
+#
+# Real physics for the ray at 16×: the support is hand-ticked once per physics frame and pinned straight above its ward
+# (640, 360), and a wreck is moved onto the line between them or off it. The brain sees the line as blocked on the ticks it
+# draws the tether dim; blocked time is counted in those ticks.
+
+const WRECK_SCENE: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_medium.tscn")
+const SIGHT_SHIP := Vector2(640.0, 210.0)
+const SIGHT_ON_LINE := Vector2(640.0, 285.0)
+const SIGHT_ASIDE := Vector2(1000.0, 285.0)
+const SIGHT_SPEEDUP := 16
+## 0.5 s of grace and the shield's 0.3 s heartbeat, in ticks.
+const GRACE_TICKS := 30
+const HEARTBEAT_TICKS := 18
+
+
+## A support already shielding its healthy ward, with a wreck off the line unless [param with_wreck] is false.
+func _sight_world(mode: String, with_wreck: bool = true) -> Dictionary:
+	_fast_clock(SIGHT_SPEEDUP)
+	var harness = _harness(mode)
+	if harness.is_assault:
+		# The camera stands still: following the player would pan the pinned ships out of view.
+		_camera(harness).set_process(false)
+		_camera(harness).set_physics_process(false)
+	var w := _repair_world(harness, 100)
+	var ship: SupportShip = w[0]
+	ship.global_position = SIGHT_SHIP
+	var wreck: Wreck = null
+	if with_wreck:
+		wreck = WRECK_SCENE.instantiate() as Wreck
+		wreck.position = SIGHT_ASIDE
+		harness.root.add_child(wreck)
+		wreck.set_physics_process(false)  # after `add_child`, or an Assault wreck drifts
+	await _frames(2)
+	for _i in 40:
+		await _sight_tick(ship)
+	return {"harness": harness, "ship": ship, "ward": w[1], "brain": _brain(ship), "wreck": wreck}
+
+
+func _sight_tick(ship: SupportShip) -> void:
+	await get_tree().physics_frame
+	ship._physics_process(DT)
+	ship.velocity = Vector2.ZERO
+	ship.global_position = SIGHT_SHIP
+
+
+func _sight_blocked(ship: SupportShip) -> bool:
+	return ship.tether.default_color.a < SupportShip.TETHER_COLOR.a
+
+
+## Moves the wreck and ticks until the brain's own ray agrees (a moved body reaches the physics space a step late). The tick
+## on which it does has already been run.
+func _move_wreck(ship: SupportShip, wreck: Wreck, at: Vector2, blocked: bool) -> void:
+	wreck.global_position = at
+	for _i in 5:
+		await _sight_tick(ship)
+		if _sight_blocked(ship) == blocked:
+			return
+	fail_test("the brain never saw the line %s" % ("blocked" if blocked else "clear"))
+
+
+func test_a_wreck_in_the_line_drops_the_shield_after_the_grace_and_the_heartbeat(mode: String = use_parameters(["open_space", "assault"])) -> void:
+	var w := await _sight_world(mode)
+	var ship: SupportShip = w.ship
+	var held: BaseEnemy = w.ward
+	assert_true(held.hurt_box.has_absorber(), "%s: sanity, shielded" % mode)
+	await _move_wreck(ship, w.wreck, SIGHT_ON_LINE, true)
+	var blocked := 1
+	while blocked < GRACE_TICKS:
+		await _sight_tick(ship)
+		blocked += 1
+	assert_true(held.hurt_box.has_absorber(), "%s: still up when the grace ends" % mode)
+	while held.hurt_box.has_absorber() and blocked < GRACE_TICKS + HEARTBEAT_TICKS * 3:
+		await _sight_tick(ship)
+		blocked += 1
+	assert_false(held.hurt_box.has_absorber(), "%s: the shield lapsed" % mode)
+	assert_between(blocked, GRACE_TICKS + HEARTBEAT_TICKS - 2, GRACE_TICKS + HEARTBEAT_TICKS + 2,
+			"%s: after grace + heartbeat" % mode)
+	var came_back := 0
+	for _i in 60:
+		await _sight_tick(ship)
+		if held.hurt_box.has_absorber():
+			came_back += 1
+	assert_eq(came_back, 0, "%s: and none is projected while the line stays blocked" % mode)
+	assert_almost_eq(ship.projector.scale.y, 1.0, 0.001, "%s: the dish stays open" % mode)
+
+
+## Four blockages of 0.3 s with a clear moment between: 1.2 s in all, so a clock that did not reset would drop it.
+func test_a_0_3_s_blockage_never_drops_the_shield(mode: String = use_parameters(["open_space", "assault"])) -> void:
+	var w := await _sight_world(mode)
+	var ship: SupportShip = w.ship
+	var held: BaseEnemy = w.ward
+	var shield: EnemyShield = w.brain.shield
+	assert_not_null(shield, "%s: sanity, shielded" % mode)
+	var lapses := _count(shield.lapsed)
+	for _blockage in 4:
+		await _move_wreck(ship, w.wreck, SIGHT_ON_LINE, true)
+		for _i in HEARTBEAT_TICKS - 1:
+			await _sight_tick(ship)
+		assert_true(held.hurt_box.has_absorber(), "%s: up through the blockage" % mode)
+		await _move_wreck(ship, w.wreck, SIGHT_ASIDE, false)
+		for _i in 6:
+			await _sight_tick(ship)
+	assert_eq(lapses[0], 0, "%s: it never lapsed" % mode)
+	assert_eq(w.brain.shield, shield, "%s: the same shield all along" % mode)
+
+
+func test_a_cleared_line_brings_a_shield_back(mode: String = use_parameters(["open_space", "assault"])) -> void:
+	var w := await _sight_world(mode)
+	var ship: SupportShip = w.ship
+	var held: BaseEnemy = w.ward
+	var first_id: int = w.brain.shield.get_instance_id()
+	await _move_wreck(ship, w.wreck, SIGHT_ON_LINE, true)
+	for _i in 60:
+		await _sight_tick(ship)
+	assert_false(held.hurt_box.has_absorber(), "%s: sanity, lapsed" % mode)
+	await _move_wreck(ship, w.wreck, SIGHT_ASIDE, false)
+	assert_true(held.hurt_box.has_absorber(), "%s: shielded again at once, the dish never folded" % mode)
+	var fresh: EnemyShield = w.brain.shield
+	assert_not_null(fresh)
+	assert_ne(fresh.get_instance_id(), first_id, "%s: a new one" % mode)
+	assert_eq(fresh.get_parent(), held)
+	for _i in 60:
+		await _sight_tick(ship)
+	assert_eq(w.brain.shield, fresh, "%s: and it is sustained" % mode)
+
+
+## The control of the first row: the same time with no wreck.
+func test_with_no_wreck_the_shield_holds_for_the_same_time(mode: String = use_parameters(["open_space", "assault"])) -> void:
+	var w := await _sight_world(mode, false)
+	var shield: EnemyShield = w.brain.shield
+	assert_not_null(shield, "%s: sanity, shielded" % mode)
+	var lapses := _count(shield.lapsed)
+	for _i in GRACE_TICKS + HEARTBEAT_TICKS + 60:
+		await _sight_tick(w.ship)
+	assert_eq(lapses[0], 0, "%s: never lapsed" % mode)
+	assert_eq(w.brain.shield, shield)
+	assert_true(w.ward.hurt_box.has_absorber())
+
+
+func test_a_new_ward_starts_the_grace_again(mode: String = use_parameters(["open_space", "assault"])) -> void:
+	var w := await _sight_world(mode)
+	var ship: SupportShip = w.ship
+	var held: BaseEnemy = w.ward
+	await _move_wreck(ship, w.wreck, SIGHT_ON_LINE, true)
+	for _i in 60:
+		await _sight_tick(ship)
+	assert_false(held.hurt_box.has_absorber(), "%s: sanity, lapsed" % mode)
+	var at := held.global_position
+	held.free()
+	var next := _candidate(w.harness, at, 50)
+	await _sight_tick(ship)
+	assert_eq(w.brain.ward, next, "%s: the new ward" % mode)
+	assert_true(next.hurt_box.has_absorber(), "%s: shielded, its own grace not yet spent" % mode)
+	for _i in GRACE_TICKS + HEARTBEAT_TICKS + 4:
+		await _sight_tick(ship)
+	assert_false(next.hurt_box.has_absorber(), "%s: and dropped in turn" % mode)
 
 
 # ── Support + Ram ────────────────────────────────────────────────────────────────────────────────

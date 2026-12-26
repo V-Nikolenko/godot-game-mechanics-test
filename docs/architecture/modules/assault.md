@@ -716,7 +716,7 @@ unarmed brain + flat-config enemy (`SupportShipBrain`, `SupportShipConfig`, cont
 folded `Projector` and a hidden world-space `Tether`. It picks a ward (the highest-threat AI-driven combatant worth >= 20, claimed
 so two supports never share one), re-picks the next tick when the ward dies or stops being AI-driven, shadows it on a soft anchor behind it with
 jink and break-contact evasion, and in Assault is clamped into `EnemyWorld.view_rect()` and supports only while on screen
-(`is_supporting()`); it leaves on its Assault budget, or after `no_ward_grace` in view with no ward. It repairs its ward in pulses, projects a cyan `ProjectedShield` arc, and when the ward falls to 35 % HP escorts it (ESCORT: a tow away from the player that a telegraphing ward refuses, interposing, a 360° bubble).
+(`is_supporting()`); it leaves on its Assault budget, or after `no_ward_grace` in view with no ward. It repairs its ward in pulses, projects a cyan `ProjectedShield` arc (only along a clear line: a rock or wreck stops the pulses at once and, past `shield_sight_grace` 0.5 s, the shield), and when the ward falls to 35 % HP escorts it (ESCORT: a tow away from the player that a telegraphing ward refuses, interposing, a 360° bubble).
 
 
 **The Fighter and the Gatling Interceptor are the Phase 3 AI shooters** — see
