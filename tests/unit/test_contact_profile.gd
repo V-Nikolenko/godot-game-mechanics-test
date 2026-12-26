@@ -15,9 +15,20 @@
 extends GutTest
 
 const Fixture := preload("res://tests/helpers/contact_fixture.gd")
+const SCALED_CLOCK := preload("res://tests/helpers/scaled_clock.gd")  # tests/README.md -> Gate time rule 1
 
 const CONTAINER_OFFSET := Vector2(37, -21)
 const ENEMY_POS := Vector2(250, 180)
+
+var _clock: SCALED_CLOCK
+
+
+func before_each() -> void:
+	_clock = SCALED_CLOCK.new()
+
+
+func after_each() -> void:
+	_clock.restore()
 
 
 func _container() -> Node2D:

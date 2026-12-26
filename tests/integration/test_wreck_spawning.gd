@@ -116,6 +116,17 @@ func _flush() -> void:
 	await get_tree().process_frame
 
 
+signal _deferred_flushed
+
+
+## `_flush()` without the two idle frames (headless Godot sleeps ~6.9 ms in each, tests/README.md -> Gate time): this emit is
+## queued behind the deferred attaches, so it resumes the row in the same flush, with them done. Nothing is `queue_free()`d by
+## then and no time passes: only for a loop of kills whose assertions read neither.
+func _settle() -> void:
+	_deferred_flushed.emit.call_deferred()
+	await _deferred_flushed
+
+
 func _wrecks() -> Array[Wreck]:
 	var out: Array[Wreck] = []
 	if _hazards == null:
@@ -160,7 +171,7 @@ func _kill_run(mode: String, kills: int, chance: float, seed_value: int) -> Arra
 		var at := Vector2(100.0 + 40.0 * i, 200.0)
 		var d := _drone(at, chance, seed_value + i)
 		_kill(d)
-		await _flush()
+		await _settle()
 	_h.root.queue_free()
 	await get_tree().process_frame
 	return spawned
@@ -239,7 +250,7 @@ func test_the_cap_retires_the_oldest(mode: String = use_parameters(_MODES)) -> v
 	var cap: int = _CAP[mode]
 	for i in cap + 2:
 		_kill(_drone(Vector2(100.0 + 60.0 * i, 200.0), 1.0, 1 + i))
-		await _flush()
+		await _settle()
 	var alive := _alive_wrecks()
 	assert_eq(alive.size(), cap, "%s: at most %d alive wrecks" % [mode, cap])
 	var retiring := _wrecks().filter(func(w: Wreck) -> bool: return w.is_retiring())
@@ -331,7 +342,7 @@ func _explosive_run(mode: String, kills: int, explosive_chance: float, seed_valu
 		var d := _drone(Vector2(100.0 + 40.0 * i, 200.0), 1.0, seed_value + i)
 		d.config.explosive_wreck_chance = explosive_chance
 		_kill(d)
-		await _flush()
+		await _settle()
 	_h.root.queue_free()
 	await get_tree().process_frame
 	return mix

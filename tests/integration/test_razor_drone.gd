@@ -30,8 +30,16 @@ const MID := Vector2(640.0, 360.0)
 ## `player_fighter.tscn`'s hurtbox radius (5 × 2.7), for the feint's clearance (task review B3).
 const PLAYER_HURTBOX_RADIUS := 13.5
 
+const SCALED_CLOCK := preload("res://tests/helpers/scaled_clock.gd")  # tests/README.md -> Gate time rule 1
 const P := RazorDroneBrain.Phase
 const L := StateLight.State
+
+var _clock: SCALED_CLOCK = null
+
+
+func after_each() -> void:
+	if _clock != null:
+		_clock.restore()
 
 
 func _harness(mode: String) -> RefCounted:
@@ -565,6 +573,7 @@ func test_the_drone_survives_its_dash(mode: String = use_parameters(["open_space
 # ── Real physics: the contact profile against a real player hurtbox ──────────────────────────────
 
 func test_a_real_dash_hurts_a_real_player_and_orbit_contact_does_not() -> void:
+	_clock = SCALED_CLOCK.new()
 	var world := Node2D.new()
 	world.position = Vector2(120, 80)
 	add_child_autofree(world)
@@ -1110,6 +1119,7 @@ func _effective_radius(shape_node: CollisionShape2D) -> float:
 
 ## How often a real player bullet flying straight up, [param offset] px right of the drone's centre, hits its hurtbox.
 func _player_bullet_hits(offset: float) -> int:
+	_clock = SCALED_CLOCK.new()
 	var h := _harness("open_space")
 	var at := MID + Vector2(0, -300)
 	var drone := _spawn(h, at)

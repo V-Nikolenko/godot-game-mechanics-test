@@ -7,11 +7,18 @@ const ASTEROID_SCENE: PackedScene = preload("res://assault/scenes/hazards/big_as
 const BODY := 6.0
 const FROM := Vector2(-300, 0)
 const GOAL := Vector2(300, 0)
+const SCALED_CLOCK := preload("res://tests/helpers/scaled_clock.gd")  # tests/README.md -> Gate time rule 1
 
 var _world: Node2D
+var _clock: SCALED_CLOCK
+
+
+func after_each() -> void:
+	_clock.restore()
 
 
 func before_each() -> void:
+	_clock = SCALED_CLOCK.new()
 	_world = Node2D.new()
 	add_child_autofree(_world)
 

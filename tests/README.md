@@ -412,7 +412,8 @@ that Phase 15 t1 / t20b retired; they are kept for what was measured, not as fil
 1. **A test that awaits real physics runs on the 8× clock.** `Engine.time_scale`, `physics_ticks_per_second` and
    `max_physics_steps_per_frame` are scaled together, so a physics tick stays 1/60 game-second; the originals are
    captured first and restored in `after_each`. Copy the `_scale_clock()` / `_restore_clock()` pair from
-   `integration/test_bomber.gd`. Game time is still summed physics delta. One idle frame at 8× is about
+   `integration/test_bomber.gd`, or take a `helpers/scaled_clock.gd` (Phase 20 t1: `.new()` scales by 16, `restore()` puts
+   the clock back). Game time is still summed physics delta. One idle frame at 8× is about
    0.13 game-seconds, so a row that compares against a fixed tolerance tighter than that (a wave's trigger time within
    0.1 s) stays at a lower multiplier rather than widening the tolerance (`test_waves_trigger_on_the_shipped_schedule`
    runs at 4×; `test_level1_specialist_exit.gd` instead derives its tolerance from the largest idle delta it saw).
@@ -1036,6 +1037,34 @@ each ship hand-ticked once per physics frame; ≈ 1.4 s the file alone). GUT `Ti
 **Phase 19 — close (2026-12-26, `scripts/gate-time.sh`).** 4637 tests in 257 scripts, 327 266 asserts, GUT `Time` **219.23 s** against the 225 s
 ceiling (216.81 s when the phase began, about 204 s after t1), total 239.2 s, output 491640 bytes. New files: `test_gun_line_of_sight.gd`,
 `test_heavy_hazards.gd`, `unit/test_cover_detour.gd`, `test_capital_wreck_sprites.gd`. Phase 20 has under 6 s before it must buy room.
+
+**Phase 20 t1 (room for the phase's tests) — 2026-12-26.** The phase starts over the line it can afford (ceiling 225 s, the other tasks may spend about 9 s), so t1
+had to save at least 5 s. **GUT `Time` 219.35 s → 211.40 / 210.44 s** (`scripts/gate-time.sh`: one run before on the untouched tree, two after; mean **210.9 s,
+−8.4 s**). 4637 tests in 257 scripts before and after; per test, the changed files count the same assertions (327 265 → 327 268 in total, the run-to-run spread
+below). No tick count, duration, sample count or bound changed and no production code did, so the fighter tick (rule 4) was not needed. The phase's ceiling stays
+**225 s**, with about 14 s of room.
+
+| File (summed testcase time, full suite → the changed files run together) | Before | After | Means |
+|---|---|---|---|
+| `test_wreck_spawning.gd` | 4.91 s | 2.28 s | the three loops of kills wait one deferred call, not two idle frames a kill (`_settle()`) |
+| `test_contact_profile.gd` | 1.21 s | 0.03 s | 1× → 16× |
+| `test_enemy_ordnance.gd` | 4.28 s | 3.45 s | seven rows about flight or a clock are flown by hand (`_fly()`); the trigger and shot rows stay on real physics |
+| `test_contact_blast_damage.gd` | 0.80 s | 0.01 s | 1× → 16× |
+| `test_razor_drone.gd` | 1.29 s | 0.52 s | 1× → 16× on the three real-physics rows only; the hand-ticked rows keep the plain clock |
+| `test_cover_detour.gd` | 0.60 s | 0.04 s | 1× → 16× |
+| `test_bullet_pool.gd` | 0.60 s | 0.04 s | 1× → 16× |
+| `test_explosion_effect_placement.gd` | 0.84 s | 0.29 s | the race wall row waits for the wall's `tree_exited` on a 16× clock instead of 0.75 s at 1× |
+
+- **A loop that only needs deferred attaches does not need a frame.** A headless idle frame sleeps ~6.9 ms whatever the clock. `signal.emit.call_deferred()` and
+  then `await signal` resumes the row in the same message flush, behind every attach already queued. It passes no time and frees nothing queued, so keep the frame
+  wait wherever a row reads either, or asserts that something did *not* appear after a timer.
+- **A wait on an idle-time timer is a wait on its event** once the clock is scaled: the race wall's 0.7 s `SceneTreeTimer` had 0.05 s of margin, less than one 16×
+  idle frame (why Phase 19 left it at 1×).
+- **The assertion total moves by a few between runs without a changed test:** `test_wreck_spawning.gd::test_a_boss_leaves_its_hull_at_the_end_of_the_death_sequence`
+  counts 76 – 79 on the untouched file (12 runs), besides the Sniper row noted under Phase 19 t1.
+- **Left alone:** `test_explosion_effect.gd`'s particle row (0.3 s is its bound), `test_level_director_polling.gd` (it times the poll), `test_assault_determinism.gd`
+  (the plan forbids editing it) and `test_fighter_squad.gd`.
+- **Robustness.** The eight changed files ran 15 rounds together and 6 rounds against twelve busy loops (189 tests each, all green, no leak lines).
 
 ## These are characterization tests
 
