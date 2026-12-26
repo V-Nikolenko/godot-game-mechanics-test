@@ -1181,6 +1181,52 @@ func test_a_jammed_player_draws_dumb_rockets_from_the_same_rng_sequence(mode: St
 	assert_eq(picks.call().slice(0, 200).count(EnemyRocket.Kind.PURSUIT), 200, "%s: an ordered kind stays ordered" % mode)
 
 
+## Phase 19 §2.5: a plain rocket would die on the wreck, so a battery that mixes in guided ones picks one for a blocked line. The jammer rule
+## beats it, and the draws are the same either way.
+func test_a_blocked_line_draws_pursuit_rockets_from_the_same_rng_sequence(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	h.player.global_position = T + Vector2(0.0, 500.0)
+	var t := _beam_turret(h, ROCKET, Callable(), 99)
+	var m := _rocket_mount(t)
+	var wreck := WRECK_MEDIUM.instantiate() as Wreck
+	h.root.add_child(wreck)
+	wreck.set_physics_process(false)
+	wreck.global_position = T + Vector2(400.0, 0.0)  # out of the way
+	await wait_physics_frames(2)
+	var start: int = m.rng.state
+	var picks := func() -> Array:
+		m.rng.state = start
+		var out: Array = []
+		for i in 200:
+			out.append(m.pick_kind())
+		out.append(m.rng.randf())  # the draw after the 200th: equal only when as many draws were made
+		return out
+	await get_tree().physics_frame
+	var control: Array = picks.call()
+	assert_gt(control.count(EnemyRocket.Kind.DUMB), 0, "%s: precondition: a clear line draws Dumb rockets" % mode)
+
+	wreck.global_position = T + Vector2(0.0, 200.0)
+	await wait_physics_frames(2)
+	await get_tree().physics_frame
+	var blocked: Array = picks.call()
+	assert_eq(blocked.slice(0, 200).count(EnemyRocket.Kind.PURSUIT), 200, "%s: every rocket at a player behind a wreck is guided" % mode)
+	assert_eq(blocked[200], control[200], "%s: and the draws are the control's" % mode)
+
+	m.kind_override = EnemyRocket.Kind.DUMB
+	assert_eq(picks.call().slice(0, 200).count(EnemyRocket.Kind.DUMB), 200, "%s: an ordered kind stays ordered" % mode)
+	m.kind_override = -1
+
+	var chance := m.pursuit_chance
+	m.pursuit_chance = 0.0
+	assert_eq(picks.call().slice(0, 200).count(EnemyRocket.Kind.DUMB), 200, "%s: a battery with no guided rockets stays plain" % mode)
+	m.pursuit_chance = chance
+
+	JAMMER.lit(h.root, h.player.global_position, 100.0)
+	var jammed: Array = picks.call()
+	assert_eq(jammed.slice(0, 200).count(EnemyRocket.Kind.DUMB), 200, "%s: blocked and jammed: Dumb" % mode)
+	assert_eq(jammed[200], control[200], "%s: from the same draws" % mode)
+
+
 func test_the_battery_fires_with_a_wreck_between_real_physics(mode: String = use_parameters(MODES)) -> void:
 	_scale_clock()
 	var h = _world(mode)

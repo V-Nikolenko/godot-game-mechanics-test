@@ -36,6 +36,7 @@ const STARBOARD_ABEAM := Vector2(-600.0, 20.0)
 ## 600 px dead ahead of the tube's pivot (local (0, 196)).
 const AHEAD := Vector2(0.0, 796.0)
 ## The port bow quarter, 600 px from the hull centre: every mount wants it once the arcs are opened.
+const WRECK_MEDIUM: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_medium.tscn")
 const PORT_BOW_QUARTER := Vector2(424.0, 424.0)
 const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced
 
@@ -405,6 +406,30 @@ func test_one_rack_salvo_is_five_rockets_over_forty_degrees() -> void:
 	offsets.sort()
 	for k in fan:
 		assert_almost_eq(offsets[k], -spread * 0.5 + spread * k / (fan - 1), 0.01, "rocket %d's heading about the barrel" % k)
+
+
+## Phase 19 §2.5: the other launchers swap a blocked plain rocket for a guided one. The fan never does: its "own fire never hits me" rule
+## needs rockets that never turn.
+func test_a_blocked_rack_salvo_is_still_five_plain_rockets() -> void:
+	var h = _world("open_space")
+	var d := _spawn(h)
+	_kill_others(d, [RACK])
+	_place(h, d, PORT_BOW_QUARTER)
+	var rack: TurretMount = _mounts(d, RACK)[0]
+	var wreck := WRECK_MEDIUM.instantiate() as Wreck
+	h.root.add_child(wreck)
+	wreck.set_physics_process(false)
+	wreck.global_position = rack.global_position.lerp(h.player.global_position, 0.6)
+	await wait_physics_frames(2)
+	await get_tree().physics_frame  # the whole run below is this physics step, so the launch casts for real
+	assert_false(LineOfSight.clear(d.get_world_2d().direct_space_state, rack.global_position, h.player.global_position, [d.get_rid()]),
+			"precondition: the line from the rack is blocked")
+	var kinds: Array = []
+	rack.round_fired.connect(func(r: Node2D) -> void: kinds.append((r as EnemyRocket).kind))
+	var rec := _watch(d)
+	_run(d, rec, 10.0, func() -> bool: return rec["fired"][RACK] > 0)
+	assert_eq(kinds.size(), 5, "the fan left")
+	assert_eq(kinds.count(EnemyRocket.Kind.DUMB), 5, "all plain")
 
 
 func _same_tick(shots: Array) -> Array:

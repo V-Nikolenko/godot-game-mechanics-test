@@ -39,6 +39,8 @@
     `salvo_period_min`–`max`, 4–5 s, from spawn and after each salvo) run out. Get behind it faster than it turns and it cannot shoot.
   - **Kind:** `choose_kind(distance, player_speed, radial_speed)`: closer than `warhead_range` 420 → WARHEAD; fleeing at ≥ `pursuit_flee_speed`
     300 → PURSUIT; beyond `cluster_min_range` 700 and crossing → CLUSTER; else DUMB, swapped for PURSUIT one time in four (rng).
+    **Blocked line (Phase 19):** a DUMB roll with a wreck or asteroid between the hull centre and the player is PURSUIT, which goes round
+    (`CoverDetour`); at a player in a lit jammer it stays DUMB, a forced kind stays as forced, and the draws are the same either way.
     `salvo_size(kind)`: 2 Warheads, else 3 rockets.
   - **TELEGRAPH** (`salvo_telegraph` 0.7 s): `StateLight` CHARGING, tube lamps ramp 0 → 1, arc at half speed. Open Space cancels it if the player
     gets more than 45° off the nose; Assault never does.
@@ -113,7 +115,7 @@ Tests: `tests/integration/test_missile_corvette.gd`, `test_enemy_rockets.gd`, `t
 | 4 | How does it attack? | Telegraphed salvos of 2–3 Dumb, Pursuit, Cluster or Delayed Warhead rockets (`salvo_count` 3, `salvo_gap` 0.22). |
 | 5 | Player approaches from behind? | It cannot launch outside `launch_cone_deg` 45 and turns at `max_turn_rate` 1.2: stay behind it (`test_missile_corvette.gd`). |
 | 6 | Player boosts away? | A player fleeing at 300 px/s gets Pursuit rockets (`pursuit_flee_speed`); in the hub a boost brings a Dumb salvo after `boost_salvo_cooldown` 1.0. |
-| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: held inside the corridor; rockets need no line of sight (`test_a_wreck_between_the_corvette_and_the_player_does_not_stop_the_salvo` in `test_missile_corvette.gd`). |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: held inside the corridor; rockets need no line of sight (`test_a_wreck_between_the_corvette_and_the_player_does_not_stop_the_salvo` in `test_missile_corvette.gd`), and a salvo that would be plain at a covered player is guided round the cover (`test_a_wreck_in_the_way_turns_dumb_rolls_pursuit`). |
 | 8 | Retreat or reposition? | Break-off inside `min_range` 380; DISENGAGE at `engage_seconds` 7 (`test_a_faster_rusher_gets_inside_and_is_sidestepped` in `test_missile_corvette.gd`). |
 | 9 | Distinct telegraph? | Yellow and glowing tube lamps for `salvo_telegraph` 0.7, red while firing. Never white: aim points are spread along the path and rockets steer, so there is no frozen aim. |
 | 10 | Does killing it change the encounter? | No more salvos; rockets already in flight persist (`test_a_rocket_in_flight_survives_its_corvette_dying` in `test_missile_corvette.gd`). |

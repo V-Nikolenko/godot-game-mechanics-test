@@ -445,6 +445,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   cases in `test_enemy_dual_mode.gd` and `test_sector_hub_patrol.gd`) are intent tests in both harnesses; the
   primitives under them have `test_armor_query.gd`, `test_line_of_sight.gd`, and the `ContactProfile` ARMOR /
   `BulletPool.persist_after_owner_death` rows in `tests/unit/`.
+  **Guided rockets go round cover (Phase 19 t5):** `EnemyRocket._steer()` turns towards `CoverDetour.steer_point()` (`global/enemy_ai/cover_detour.gd`; `aim_point()` is unchanged) on the physics step only, so hand-ticked rows never cast; a player within 90 px of the blocker is still covered, and a DUMB rocket or submunition still dies on it. `RocketBatteryMount.pick_kind()` (only with `pursuit_chance > 0`) and `MissileCorvetteBrain._roll_kind()` swap a blocked DUMB draw for PURSUIT after the rng draws; the jammer rule and an ordered kind win. A test that counts draws must run the corvette's start-up draws first. Gates `tests/unit/test_cover_detour.gd`, the cover rows of `test_enemy_rockets.gd` (launch a ring at once: a lone launch costs 0.12 s). A wreck placed outside the Assault world rect retires itself at once.
   The Phase 5 enemy rockets (`EnemyRocket`, `assault/scenes/projectiles/enemy_rockets/`) have an intent spec,
   `tests/integration/test_enemy_rockets.gd`: guidance and dodging hand-ticked in both harnesses, and real-physics rows
   for shoot-down, friendly fire (impact hurts enemies, plates and asteroids; the real player scenes take the blast only)

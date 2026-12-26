@@ -108,7 +108,7 @@ Overloaded, Open Space: PANIC ──▶ RAM_LINE_UP ──▶ RAM_WIND_UP ──
 
 The brain ticks every weapon after its movement, in every phase that fights (Open Space SCREEN / PANIC, Assault always). **In Assault nothing
 fires, and no pulse starts, while the hull centre is outside the view** (the Ph8 turret rule). Each gun needs its own line of
-sight, a ray from its muzzle (`TurretMount.line_clear()`, on the physics step); the bank fires past cover.
+sight, a ray from its muzzle (`TurretMount.line_clear()`, on the physics step); the bank fires past cover, and its guided rockets go round a wreck or asteroid (`CoverDetour`, Phase 19).
 
 | Weapon | Where | Mount | Rule |
 |---|---|---|---|

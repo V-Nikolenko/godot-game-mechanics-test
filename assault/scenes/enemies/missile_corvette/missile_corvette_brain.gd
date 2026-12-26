@@ -439,9 +439,13 @@ func _roll_kind() -> EnemyRocket.Kind:
 		kind = EnemyRocket.Kind.PURSUIT
 	# Phase 9 t7 (§2.9): a seeker only flies straight inside its own side's jammer field, so a player standing in one draws a Dumb
 	# salvo. After the swap, so the rng sequence is unchanged; the forced branch above still wins.
-	if (kind == EnemyRocket.Kind.PURSUIT or kind == EnemyRocket.Kind.CLUSTER) and Hazards.count() > 0 \
-			and Hazards.jammer_at(target.position) != null:
-		kind = EnemyRocket.Kind.DUMB
+	if Hazards.count() > 0 and Hazards.jammer_at(target.position) != null:
+		if kind == EnemyRocket.Kind.PURSUIT or kind == EnemyRocket.Kind.CLUSTER:
+			kind = EnemyRocket.Kind.DUMB
+	# Phase 19 §2.5: a Dumb salvo would die on cover, so a blocked line draws Pursuit, which goes round.
+	elif kind == EnemyRocket.Kind.DUMB and CoverDetour.shot_is_blocked(get_tree(), actor.get_world_2d().direct_space_state,
+			actor.global_position, target.position, [(actor as MissileCorvette).get_rid()]):
+		kind = EnemyRocket.Kind.PURSUIT
 	return kind
 
 

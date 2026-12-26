@@ -1253,3 +1253,46 @@ func test_a_player_inside_a_jammer_field_turns_pursuit_and_cluster_rolls_dumb() 
 				brain.enter_phase(MissileCorvetteBrain.Phase.TELEGRAPH)
 				assert_eq(brain.salvo_kind, EnemyRocket.Kind.PURSUIT, "force_next_kind still wins inside a field")
 			harness.root.free()
+
+
+## Phase 19 §2.5: a Dumb salvo would die on the wreck, so a blocked line rolls Pursuit instead. The jammer rule beats it, a forced kind
+## wins over both, and the rng sequence is the control's.
+func test_a_wreck_in_the_way_turns_dumb_rolls_pursuit(mode: String = use_parameters(MODES)) -> void:
+	var harness = _harness(mode)
+	add_child_autofree(harness.root)
+	var corvette := _seeded(harness, Vector2(640.0, 0.0))
+	var brain := corvette.get_node("Brain") as MissileCorvetteBrain
+	harness.player.global_position = corvette.global_position + Vector2(0.0, 600.0)
+	var wreck := load("res://assault/scenes/hazards/wreck/wreck_small.tscn").instantiate() as Wreck
+	harness.root.add_child(wreck)
+	wreck.set_physics_process(false)
+	wreck.global_position = corvette.global_position + Vector2(400.0, 0.0)  # out of the way
+	await wait_physics_frames(2)
+	brain.enter_phase(MissileCorvetteBrain.Phase.TELEGRAPH)  # the brain's start-up draws are behind it
+	var start: int = brain.rng.state
+	var rolls := func() -> Array:
+		brain.rng.state = start
+		var out: Array = []
+		for i in 200:
+			brain.enter_phase(MissileCorvetteBrain.Phase.TELEGRAPH)
+			out.append(brain.salvo_kind)
+		out.append(brain.rng.randf())  # equal only when as many draws were made
+		return out
+	await get_tree().physics_frame
+	var control: Array = rolls.call()
+	assert_gt(control.count(EnemyRocket.Kind.DUMB), 0, "%s: precondition: a clear line rolls Dumb" % mode)
+
+	wreck.global_position = corvette.global_position + Vector2(0.0, 300.0)
+	await wait_physics_frames(2)
+	await get_tree().physics_frame
+	var blocked: Array = rolls.call()
+	assert_eq(blocked.slice(0, 200).count(EnemyRocket.Kind.PURSUIT), 200, "%s: every salvo at a player behind a wreck is guided" % mode)
+	assert_eq(blocked[200], control[200], "%s: from the same draws" % mode)
+
+	brain.force_next_kind(EnemyRocket.Kind.DUMB)
+	brain.enter_phase(MissileCorvetteBrain.Phase.TELEGRAPH)
+	assert_eq(brain.salvo_kind, EnemyRocket.Kind.DUMB, "%s: a forced kind still wins" % mode)
+
+	_jammer_field(harness.root, harness.player.global_position)
+	var jammed: Array = rolls.call()
+	assert_eq(jammed.slice(0, 200).count(EnemyRocket.Kind.DUMB), 200, "%s: blocked and jammed: Dumb" % mode)

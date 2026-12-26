@@ -16,6 +16,8 @@ extends RefCounted
 const BLOCK_MASK := CollisionLayers.ENVIRONMENT | CollisionLayers.HAZARD_CONTACT
 const BLOCKER_GROUP := &"asteroids"
 const MAX_RECASTS := 4
+## `blocker_radius()` of a blocker that says nothing about its size.
+const DEFAULT_BLOCKER_RADIUS := 40.0
 
 
 ## True when no blocker stands on the segment `from`→`to`. `exclude` (e.g. the caster's own body)
@@ -46,6 +48,21 @@ static func first_blocker(space: PhysicsDirectSpaceState2D, from: Vector2, to: V
 	if OS.is_stdout_verbose():
 		print("LineOfSight: recast cap reached between %s and %s; counting the line as clear" % [from, to])
 	return {}
+
+
+## How wide a blocker is, for whatever has to go round it (`CoverDetour`): its `hazard_info().radius` when it answers, else its
+## `CollisionShape2D` circle times scale, else `DEFAULT_BLOCKER_RADIUS`.
+static func blocker_radius(collider: Object) -> float:
+	if collider != null and collider.has_method(&"hazard_info"):
+		var info := collider.call(&"hazard_info") as HazardInfo
+		if info != null and info.radius > 0.0:
+			return info.radius
+	if collider is Node:
+		for child in (collider as Node).get_children():
+			var shape := child as CollisionShape2D
+			if shape != null and shape.shape is CircleShape2D:
+				return (shape.shape as CircleShape2D).radius * absf(shape.global_scale.x)
+	return DEFAULT_BLOCKER_RADIUS
 
 
 ## True when [param collider] opts in as a sight-line blocker: in group `asteroids`, or answering

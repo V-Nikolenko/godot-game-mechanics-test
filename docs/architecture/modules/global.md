@@ -59,6 +59,7 @@ global/
 │   ├── movement_constraint.gd # MovementConstraint (RefCounted) — identity filter; mode constraints extend it
 │   ├── steering.gd            # Steering — pure seek/arrive/orbit/intercept/evade/strafe/hold/drift/spiral/corkscrew/… primitives + context_avoid (hazard avoidance)
 │   ├── target_info.gd         # TargetInfo — player resolver + prediction/intercept snapshot
+│   ├── cover_detour.gd        # CoverDetour (RefCounted): a guided rocket's way round a wreck / asteroid (Ph19); steer_point(), shot_is_blocked()
 │   ├── line_of_sight.gd       # LineOfSight (RefCounted) — opt-in-blocker ray between two points (asteroids / blocks_line_of_sight()): clear() / first_blocker() / blocks()
 │   ├── engagement_budget.gd   # EngagementBudget (RefCounted) — Assault-only per-brain exit timer
 │   ├── burst_clock.gd         # BurstClock (RefCounted) — counts down an exact-size, evenly-spaced burst
@@ -911,7 +912,18 @@ fails — this is what `AttackController`'s aimed/gatling patterns call (above).
 exclude := [])` is a real raycast: it delegates to `LineOfSight.clear()` (mask `ENVIRONMENT | HAZARD_CONTACT`,
 bodies only; a hit blocks only if the collider is in group `asteroids` or answers `blocks_line_of_sight()`
 == true, every other body is excluded and the ray recast, at most 4 times, then the line counts as clear).
-Physics step only; tests await a physics frame after placing bodies. `Steering.break_contact(pos, threat_pos,
+Physics step only; tests await a physics frame after placing bodies.
+
+**Going round cover: `CoverDetour`** (`global/enemy_ai/cover_detour.gd`, `RefCounted`, one per projectile life; Ph19 §2.5). `steer_point(from,
+goal, player_pos, body_radius, tree, space)` answers the point a guided projectile should turn towards; it moves nothing. It returns `goal` outside
+a physics frame, and, holding no blocker, with no hazard and no asteroid (so a world without blockers is bit-identical and hand-ticked rows never
+cast). Otherwise, every `RECHECK_TICKS` 3 calls while nothing is held, it casts two parallel rays ±(`body_radius` + 4) beside the line through
+`LineOfSight.first_blocker()`; the nearer hit is held by instance id (no ray meanwhile) until it is freed, stops blocking, falls behind, or the
+line clears it by `body_radius` + 12. The point is beside it (radius + 24 + `body_radius`), on the side chosen when it was first found and kept for
+the life; with the player within `HUG_RANGE` 90 of its edge the goal is returned, so hugging cover still works. The blocker's size is
+`LineOfSight.blocker_radius()` (`hazard_info().radius`, else the `CollisionShape2D` circle × scale, else 40). A launcher asks the static
+`shot_is_blocked(tree, space, from, to, exclude)` (false outside a physics frame). Users: `EnemyRocket._steer()`, `RocketBatteryMount.pick_kind()`,
+`MissileCorvetteBrain._roll_kind()`. Tests: `tests/unit/test_cover_detour.gd`, the cover rows of `tests/integration/test_enemy_rockets.gd`. `Steering.break_contact(pos, threat_pos,
 threat_vel, side, max_speed, lateral_weight := 0.6)` flees the threat with a sideways share that doubles when
 the threat is closing (`EnemyMover.break_contact` wraps it). First users: the Sniper (`SniperBrain` — its
 firing-point choice, SETTLE and LOCK line-of-sight checks, and its BREAK_CONTACT phase). `EnemyBrain.can_see_player()` (Phase 6) wraps `TargetInfo.line_of_sight` from the enemy's body to the player: false with no player, false behind a wreck or asteroid, true behind a `DebrisFragment`. It is one ray from the body's centre, so it serves enemies that shoot from there; **turret guns ask `TurretMount.line_clear()` instead**, one ray per muzzle (Phase 19 t2).

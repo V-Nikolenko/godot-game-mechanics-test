@@ -174,7 +174,8 @@ Detail and APIs: [global.md](modules/global.md).
 - **An enemy can break contact and can ask whether a rock is in the way (Ph4).** `Steering.break_contact()` /
   `EnemyMover.break_contact()` back away from a threat at an angle, and `TargetInfo.line_of_sight()` casts a real ray
   through `LineOfSight` (`global/enemy_ai/line_of_sight.gd`): only the group `asteroids` or a collider answering
-  `blocks_line_of_sight()` blocks it. Recipe: [global.md](modules/global.md) → *Enemy AI*.
+  `blocks_line_of_sight()` blocks it. A guided enemy rocket goes round such a blocker (`CoverDetour`, Ph19). Recipe:
+  [global.md](modules/global.md) → *Enemy AI*.
 - **Ordnance outlives its owner without breaking the one-owner rule (Ph4).** `BulletPool.persist_after_owner_death`
   hands every in-flight projectile over to self-freeing when the owning ship leaves the tree; the Bomber's gravity
   bombs, mines and pursuit bombs (`assault/scenes/projectiles/enemy_ordnance/`, `EnemyOrdnance`) are the first user; the Mine Layer (Ph7) is the second, its mines being `EnemyMine` (see *Mines, minefields and the Mine Layer* below).

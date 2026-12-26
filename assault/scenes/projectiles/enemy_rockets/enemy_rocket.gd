@@ -129,6 +129,8 @@ var _triggered: bool = false
 var _warning_clock: float = 0.0
 ## An EMP (`jam_guidance`, Phase 9 §2.6) ended this life's guidance window: it flies straight and keeps its blast.
 var _jammed: bool = false
+## The steering's way round cover (Phase 19 §2.5), this life's.
+var _detour := CoverDetour.new()
 
 @onready var _hit_box: HitBox = $HitBox as HitBox
 @onready var _hit_shape: CollisionShape2D = $HitBox/CollisionShape2D as CollisionShape2D
@@ -164,6 +166,7 @@ func reset() -> void:
 	for prop in _RESET_PROPS:
 		set(prop, _authored[prop])
 	_jammed = false
+	_detour.reset()
 	_leave_seeker_group()
 	_heading = Vector2.DOWN
 	_speed = 0.0
@@ -268,7 +271,7 @@ func _in_lit_jammer() -> bool:
 	return Hazards.count() > 0 and Hazards.jammer_at(global_position) != null
 
 
-## The point the rocket is steering at: the launch aim until guidance replaces it.
+## The point the rocket is after: the launch aim until guidance replaces it. Cover in the way bends the turn (`CoverDetour`), not this.
 func aim_point() -> Vector2:
 	return _aim
 
@@ -375,7 +378,8 @@ func _split() -> void:
 
 
 ## Lead pursuit with a turn cap: the intercept point, or the player's position `lead_max` ahead when the intercept
-## fails or lies further out than that. No player: no turn at all (the heading is kept).
+## fails or lies further out than that. A wreck or asteroid in the way is gone round (`CoverDetour`). No player: no turn
+## at all (the heading is kept).
 func _steer(delta: float) -> void:
 	var target := TargetInfo.player(get_tree())
 	if not target.has_target:
@@ -385,7 +389,9 @@ func _steer(delta: float) -> void:
 		_aim = result.point
 	else:
 		_aim = target.predicted_position(lead_max)
-	_heading = Steering.turn_toward(_heading, _aim - global_position, turn_rate, delta)
+	var towards := _detour.steer_point(global_position, _aim, target.position, body_radius, get_tree(),
+			get_world_2d().direct_space_state)
+	_heading = Steering.turn_toward(_heading, towards - global_position, turn_rate, delta)
 
 
 func _update_arming() -> void:
