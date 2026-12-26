@@ -674,6 +674,11 @@ its behaviour spec runs in both harnesses in `tests/integration/test_swarm_drone
 `EngagementBudget` being active is also what skips the Open Space hub idle below — the level has
 already decided the fight is on, so the brain starts straight in APPROACH.
 
+**A Carrier's drones screen it first (Phase 19 §2.15, Open Space only).** `CarrierHangars._on_launched()` calls `SwarmDroneBrain.guard(host,
+CarrierConfig.guard_seconds)` on each launched drone while `Carrier.guard_wanted()` (SCREEN, alive, not on a route, missile bank not armed); in
+`Phase.GUARD` it holds the line between the Carrier and the player, its place from `Carrier.guard_index(child)`. See swarm_drone/ENEMY.md → *Screening
+its Carrier*.
+
 **The same brain patrols its `patrol_anchor` in Open Space when nobody has engaged it** — `AnchorIdle`
 (`global/enemy_ai/anchor_idle.gd`) decides IDLE / NOTICING / (attack-cycle) / RETURNING; a whole
 `SquadController` squad wakes together the tick after any one member perceives the player

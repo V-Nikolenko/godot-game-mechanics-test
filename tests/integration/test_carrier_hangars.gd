@@ -17,6 +17,8 @@ const SHIPPED: CarrierConfig = preload("res://assault/scenes/enemies/carrier/car
 const BULLET_SCENE: PackedScene = preload("res://assault/scenes/projectiles/bullets/bullet.tscn")
 const FIXTURE_ENEMY: PackedScene = preload("res://tests/helpers/fixture_enemy.tscn")
 const Door := CarrierHangars.Door
+const Swarm := SwarmDroneBrain.Phase
+const DRONE_SCENE: PackedScene = preload("res://assault/scenes/enemies/swarm_drone/swarm_drone.tscn")
 const RingPhase := EnergyRing.Phase
 
 const DT := 1.0 / 60.0
@@ -31,6 +33,12 @@ const VICTIM_RADIUS := 14.0
 const VICTIM_HP := 1000
 ## A control victim sits this much further out than the child it guards (px).
 const CONTROL_OUT := 20.0
+## The drone screen (Phase 19 §2.15): the first guarding drone's point is this far from the carrier's centre on the line to the player (px) ...
+const GUARD_DIST := 230.0
+## ... and the next ones step this far across the line: 0, +28, -28, +56, ...
+const GUARD_SPACING := 28.0
+## The screen rows' carrier: the port hangar launches almost at once and shuts again; the starboard hangar's Fighters never come.
+const SCREEN_PROPS := {"first_launch_delay": 0.05, "door_open_seconds": 0.05, "door_hold_seconds": 0.1, "starboard_launch_delay": 1.0e6}
 ## H7: the starboard hangar's delay after the port on that row's private config (s).
 const STARBOARD_SOON := 0.5
 ## No child or control may sit within half a gap plus this of a gap when the band arrives (degrees; the round-2 fix-check note).
@@ -199,7 +207,7 @@ func test_the_shipped_hangar_numbers() -> void:
 		"assault_hangar_scene": "res://assault/scenes/enemies/swarm_drone/swarm_drone.tscn",
 		"launch_count": 2, "assault_launch_count": 2, "door_open_seconds": 0.8, "door_hold_seconds": 2.0, "launch_period": 9.0,
 		"hangar_live_cap": 3, "carrier_live_cap": 6, "first_launch_delay": 3.0, "starboard_launch_delay": 4.0, "launch_boost_speed": 300.0,
-		"launch_boost_seconds": 0.4,
+		"launch_boost_seconds": 0.4, "guard_seconds": 6.0,
 	}
 	for key in expected:
 		assert_eq(SHIPPED.get(key), expected[key], "carrier_config.tres %s" % key)
@@ -1064,3 +1072,301 @@ func test_a_break_read_outside_screen_or_panic_pulls_nothing_forward_when_screen
 	assert_gte(dropped[0], screen_at + _ticks(SHIPPED.first_launch_delay) - 3, "a break read in CRUISE is dropped: first_launch_delay after SCREEN began")
 	var pulled: Array = _door_ticks(run[1][2], PORT, Door.OPENING)
 	assert_lte(pulled[0], screen_at + 30 + 3, "control: the same break read in SCREEN pulls the port forward")
+
+
+# ══ The drone screen (Phase 19 §2.15) ═══════════════════════════════════════════════════════════
+# In Open Space the port hangar's swarm drones first hold the line between the carrier and the player (`SwarmDroneBrain.Phase.GUARD`).
+
+## A guard host that is not a carrier: the two questions a guarding drone asks its host.
+class GuardHost extends Node2D:
+	var wanted := true
+	func guard_wanted() -> bool:
+		return wanted
+	func guard_index(_child: Node) -> int:
+		return 0
+
+
+## A carrier [param dist] px from the still player at the origin, its port side to it ([param far]: its starboard side), ticked until the port
+## hangar has launched. From then on the drones are ticked by hand (`_screen_tick()`). Returns [carrier, drones].
+func _screen(h, props: Dictionary = {}, far: bool = false, dist: float = 800.0) -> Array:
+	var p := SCREEN_PROPS.duplicate()
+	p.merge(props, true)
+	var c := _spawn(h, 640.0 if h.is_assault else 0.0, p)
+	if not h.is_assault:
+		c.global_position = Vector2(dist, 0.0)
+		c.rotation = 0.0 if far else PI
+	for i in 30:
+		if not c.hangars().children_of(PORT).is_empty():
+			break
+		_tick(c)
+	return [c, _hold_drones(c)]
+
+
+## The port hangar's children, ticked only by hand from now on and solid to nothing (a stale broadphase between hand ticks).
+func _hold_drones(c: Carrier) -> Array[BaseEnemy]:
+	var out: Array[BaseEnemy] = []
+	for kid in c.hangars().children_of(PORT):
+		var d := kid as BaseEnemy
+		d.set_physics_process(false)
+		d.collision_mask = 0
+		out.append(d)
+	return out
+
+
+func _tick_ship(e: BaseEnemy) -> void:
+	if not is_instance_valid(e) or e.is_queued_for_deletion():
+		return
+	var before := e.global_position
+	e._physics_process(DT)
+	e.global_position = before + e.velocity * DT
+
+
+## One tick of the carrier and of each live drone.
+func _screen_tick(c: Carrier, drones: Array[BaseEnemy]) -> void:
+	_tick(c)
+	for d in drones:
+		_tick_ship(d)
+
+
+func _screen_for(seconds: float, c: Carrier, drones: Array[BaseEnemy]) -> void:
+	for i in _ticks(seconds):
+		_screen_tick(c, drones)
+
+
+func _drone_brain(d: Node) -> SwarmDroneBrain:
+	return d.get_node("Brain") as SwarmDroneBrain
+
+
+func _phases(drones: Array[BaseEnemy]) -> Array:
+	return drones.map(func(d: BaseEnemy) -> int: return _drone_brain(d).phase)
+
+
+## The [param index]-th guard point of [param c] against [param h]'s player.
+func _guard_point(c: Carrier, h, index: int) -> Vector2:
+	var line: Vector2 = (h.player.global_position - c.global_position).normalized()
+	var across: float = [0.0, GUARD_SPACING, -GUARD_SPACING, 2.0 * GUARD_SPACING][index]
+	return c.global_position + line * GUARD_DIST + line.orthogonal() * across
+
+
+func _assert_on_points(c: Carrier, h, drones: Array[BaseEnemy], within: float, who: String) -> void:
+	for i in drones.size():
+		var d: float = drones[i].global_position.distance_to(_guard_point(c, h, i))
+		assert_lte(d, within, "%s: drone %d is %.1f px from its point (%.0f allowed)" % [who, i, d, within])
+
+
+func test_the_port_drones_take_the_line_between_the_carrier_and_the_player(far: bool = use_parameters([false, true])) -> void:
+	var h = _world("open_space")
+	var r := _screen(h, {}, far)
+	var c: Carrier = r[0]
+	var drones: Array[BaseEnemy] = r[1]
+	var who := "from the far side" if far else "from the near side"
+	assert_eq(drones.size(), 2, "%s: precondition: two drones" % who)
+	assert_eq(_phases(drones), [Swarm.GUARD, Swarm.GUARD], "%s: told to guard as they come out" % who)
+	assert_eq([c.guard_index(drones[0]), c.guard_index(drones[1])], [0, 1], "%s: in launch order" % who)
+	_screen_for(3.8 if far else 1.6, c, drones)
+	_assert_on_points(c, h, drones, 30.0, who)
+	_screen_for(1.0, c, drones)
+	_assert_on_points(c, h, drones, 5.0, who + ", a second later")
+	for d in drones:
+		var nose := Vector2.RIGHT.rotated(d.rotation + EnemyMover.sprite_forward_angle_of(d))
+		assert_gt(nose.dot((h.player.global_position - d.global_position).normalized()), 0.99, "%s: facing the player" % who)
+		assert_eq((d.get_node("StateLight") as StateLight).get_state(), StateLight.State.OFF, "%s: no telegraph: it is not attacking" % who)
+
+
+func test_guarding_drones_follow_a_circling_player() -> void:
+	var h = _world("open_space")
+	var r := _screen(h)
+	var c: Carrier = r[0]
+	var drones: Array[BaseEnemy] = r[1]
+	_screen_for(1.6, c, drones)
+	var worst := 0.0
+	var angle := PI  # the player, seen from the carrier
+	for i in _ticks(3.0):
+		angle += 400.0 / 800.0 * DT
+		h.player.global_position = c.global_position + Vector2.from_angle(angle) * 800.0
+		h.player.velocity = Vector2.from_angle(angle + PI / 2.0) * 400.0
+		_screen_tick(c, drones)
+		for k in drones.size():
+			worst = maxf(worst, drones[k].global_position.distance_to(_guard_point(c, h, k)))
+	assert_eq(_phases(drones), [Swarm.GUARD, Swarm.GUARD], "precondition: still guarding")
+	assert_lte(worst, 40.0, "within 40 px of their points all the way (worst %.1f)" % worst)
+
+
+## Real physics for the bullet: one fired from the player's side along the line, its range ending 80 px short of the carrier's centre (inside the
+## hull, short of nothing that could stop it with the hangar doors shut again).
+func test_a_guarding_drone_stops_a_real_bullet_fired_at_the_carrier(guard_seconds: float = use_parameters([6.0, 0.0])) -> void:
+	var h = _world("open_space")
+	var r := _screen(h, {"guard_seconds": guard_seconds})
+	var c: Carrier = r[0]
+	var drones: Array[BaseEnemy] = r[1]
+	_screen_for(2.6, c, drones)
+	assert_eq(c.hangars().door(PORT), Door.CLOSED, "precondition: the port doors are shut again")
+	if guard_seconds == 0.0:
+		for d in drones:
+			assert_ne(_drone_brain(d).phase, Swarm.GUARD, "precondition: no guard")
+			assert_gt(d.global_position.distance_to(c.global_position), 400.0, "precondition: the drone has left for the player")
+	var line: Vector2 = (h.player.global_position - c.global_position).normalized()
+	_scale_clock()
+	await get_tree().physics_frame
+	var rec := _shoot(c.global_position, line, -80.0, 400.0)
+	assert_true(await _await_until(func() -> bool: return rec["done"], 240), "precondition: the shot ended")
+	var hp: Array = drones.map(func(d: BaseEnemy) -> int: return d.health.current_health)
+	if guard_seconds > 0.0:
+		assert_true(rec["consumed"], "the screen stops the bullet")
+		assert_eq(hp[0], 0, "the drone on the line took it")
+		assert_gt(hp[1], 0, "and only that one")
+	else:
+		assert_false(rec["consumed"], "control: with no guard the bullet reaches the carrier's hull")
+		assert_gt(hp.min(), 0, "control: no drone was in its way")
+
+
+func test_a_dead_drones_place_on_the_line_is_taken_by_the_next() -> void:
+	var h = _world("open_space")
+	var r := _screen(h)
+	var c: Carrier = r[0]
+	var drones: Array[BaseEnemy] = r[1]
+	_screen_for(2.6, c, drones)
+	assert_gt(drones[1].global_position.distance_to(_guard_point(c, h, 0)), 20.0, "precondition: the second drone is beside the line")
+	drones[0].health.set_health(0)
+	assert_eq(c.guard_index(drones[1]), 0, "the second is first now")
+	_screen_for(1.0, c, drones)
+	assert_lte(drones[1].global_position.distance_to(_guard_point(c, h, 0)), 5.0, "and closes the centre")
+
+
+func test_the_guard_ends_after_guard_seconds_from_the_launch() -> void:
+	var h = _world("open_space")
+	var r := _screen(h)
+	var c: Carrier = r[0]
+	var drones: Array[BaseEnemy] = r[1]
+	_screen_for(SHIPPED.guard_seconds - DT, c, drones)
+	assert_eq(_phases(drones), [Swarm.GUARD, Swarm.GUARD], "still guarding a tick before")
+	_screen_tick(c, drones)
+	for d in drones:
+		assert_ne(_drone_brain(d).phase, Swarm.GUARD, "over at guard_seconds: the ordinary attack")
+
+
+## Each ends one drone's guard; the other keeps guarding.
+func test_damage_or_a_close_player_ends_one_drones_guard() -> void:
+	var h = _world("open_space")
+	var r := _screen(h)
+	var c: Carrier = r[0]
+	var drones: Array[BaseEnemy] = r[1]
+	_screen_for(2.0, c, drones)
+	drones[0].health.decrease(1)
+	_screen_tick(c, drones)
+	assert_eq(_drone_brain(drones[0]).phase, Swarm.APPROACH if drones[0].global_position.distance_to(h.player.global_position) > 360.0 else Swarm.CLOSE_IN,
+			"a hurt drone attacks")
+	assert_eq(_drone_brain(drones[1]).phase, Swarm.GUARD, "its mate does not")
+	# A player inside 200 px of the second drone, seen from the side away from the first.
+	var away := (drones[1].global_position - drones[0].global_position).normalized()
+	h.player.global_position = drones[1].global_position + away * 205.0
+	_screen_tick(c, drones)
+	assert_eq(_drone_brain(drones[1]).phase, Swarm.GUARD, "boundary: 205 px is not close")
+	h.player.global_position = drones[1].global_position + (h.player.global_position - drones[1].global_position).normalized() * 198.0
+	_screen_tick(c, drones)
+	assert_ne(_drone_brain(drones[1]).phase, Swarm.GUARD, "within 200 px it stops screening and fights")
+
+
+func test_the_guard_ends_when_its_host_is_gone_or_wants_none() -> void:
+	var h = _world("open_space")
+	var hosts: Array[GuardHost] = []
+	var drones: Array[BaseEnemy] = []
+	for k in 3:
+		var host := GuardHost.new()
+		h.root.add_child(host)
+		host.global_position = Vector2(800.0, 300.0 * k)
+		var d := DRONE_SCENE.instantiate() as BaseEnemy
+		_drone_brain(d).start_engaged = true
+		d.global_position = host.global_position
+		h.root.add_child(d)
+		d.set_physics_process(false)
+		d.collision_mask = 0
+		_drone_brain(d).guard(host, 0.0 if k == 2 else SHIPPED.guard_seconds)
+		_tick_ship(d)
+		hosts.append(host)
+		drones.append(d)
+	assert_eq(_phases(drones), [Swarm.GUARD, Swarm.GUARD, Swarm.APPROACH], "boundary: a guard of 0 s is none")
+	hosts[0].wanted = false
+	hosts[1].free()
+	_tick_ship(drones[0])
+	_tick_ship(drones[1])
+	assert_eq(_phases(drones), [Swarm.APPROACH, Swarm.APPROACH, Swarm.APPROACH], "no wish, no host: no guard")
+
+
+## `core_exposed` arms the missile bank, which fires along the same line: from then on no screen.
+func test_the_open_core_ends_the_guard_and_later_drones_attack_at_once() -> void:
+	var h = _world("open_space")
+	var r := _screen(h)
+	var c: Carrier = r[0]
+	var drones: Array[BaseEnemy] = r[1]
+	_screen_for(2.0, c, drones)
+	assert_eq(_phases(drones), [Swarm.GUARD, Swarm.GUARD], "precondition")
+	assert_true(c.guard_wanted(), "precondition")
+	_wreck(c, ["EnginePort", "EngineStarboard", "GunPort"])
+	assert_false(c.guard_wanted())
+	for d in drones:
+		_tick_ship(d)
+		assert_ne(_drone_brain(d).phase, Swarm.GUARD, "out of the guard on its next tick")
+	for i in _ticks(0.5):  # the emergency deployment
+		_tick(c)
+	var later := _hold_drones(c).filter(func(d: BaseEnemy) -> bool: return not drones.has(d))
+	assert_gt(later.size(), 0, "precondition: a launch after the core opened")
+	for d: BaseEnemy in later:
+		_tick_ship(d)
+		assert_ne(_drone_brain(d).phase, Swarm.GUARD, "and it gives no guard")
+
+
+## The hub: an adopted drone has an `EncounterTether` and idles round its carrier, farther from the player than it can lose them.
+func test_an_adopted_drone_far_from_the_player_stays_on_guard_and_then_attacks() -> void:
+	var h = _world("open_space")
+	var r := _screen(h, {"guard_seconds": 2.0}, false, 775.0)
+	var c: Carrier = r[0]
+	var d: BaseEnemy = (r[1] as Array[BaseEnemy])[0]
+	var brain := _drone_brain(d)
+	brain.tether = EncounterTether.new()  # no track grace: the player is lost the tick they are beyond lose_radius
+	brain.idle_host = c
+	assert_gt(d.global_position.distance_to(h.player.global_position), brain.lose_radius, "precondition: beyond its lose radius")
+	for i in _ticks(2.0) - 1:
+		_screen_tick(c, [d])
+		if brain.phase != Swarm.GUARD:
+			fail_test("left the guard on tick %d for phase %d" % [i, brain.phase])
+			return
+	var attacked := false
+	for i in _ticks(6.0):
+		_screen_tick(c, [d])
+		if brain.phase == Swarm.WINDUP:
+			attacked = true
+			break
+	assert_true(attacked, "after the guard it attacks")
+
+
+func test_only_an_engaged_open_space_carrier_wants_a_guard() -> void:
+	var h = _world("open_space")
+	var c := _spawn(h, 0.0)
+	_tick(c)
+	assert_true(c.guard_wanted(), "screening the player")
+	(c.get_node("Brain") as CarrierBrain).enter_phase(CarrierBrain.Phase.CRUISE)
+	assert_false(c.guard_wanted(), "not while it cruises")
+	(c.get_node("Brain") as CarrierBrain).enter_phase(CarrierBrain.Phase.SCREEN)
+	c.set_route_driven(true)
+	assert_false(c.guard_wanted(), "not on a route")
+	c.set_route_driven(false)
+	_part(c, "Core").destroy()
+	assert_false(c.guard_wanted(), "not while dying")
+
+
+## Assault: the crossing carrier closes on the player, so its drones attack as they always did.
+func test_assault_drones_never_guard() -> void:
+	var h = _world("assault")
+	var r := _screen(h)
+	var c: Carrier = r[0]
+	var drones: Array[BaseEnemy] = r[1]
+	assert_eq(drones.size(), 2, "precondition: two drones")
+	assert_false(c.guard_wanted())
+	for i in _ticks(1.0):
+		_screen_tick(c, drones)
+		for d in drones:
+			if is_instance_valid(d) and _drone_brain(d).phase == Swarm.GUARD:
+				fail_test("a drone guarded in Assault (tick %d)" % i)
+				return
+	assert_eq(c.guard_index(drones[0]), -1, "none was told to")

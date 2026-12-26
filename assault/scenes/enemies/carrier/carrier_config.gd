@@ -200,6 +200,9 @@ const DIFFICULTY_VALUES := {
 @export var supported_launch_scale: float = 0.6
 ## ... and both live caps rise by this many children.
 @export var supported_cap_bonus: int = 1
+## Open Space (Phase 19 §2.15): a launched swarm drone first holds the line between the carrier and the player for this long after its launch (s;
+## `Carrier.guard_wanted()`). 0 = it attacks at once.
+@export var guard_seconds: float = 6.0
 ## A child leaves the hangar mouth with this committed outward boost (px/s, s).
 @export var launch_boost_speed: float = 300.0
 @export var launch_boost_seconds: float = 0.4

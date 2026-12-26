@@ -444,6 +444,19 @@ func accepts_ward() -> bool:
 	return false
 
 
+## Duck-typed host question of a guarding drone (Phase 19 §2.15, `SwarmDroneBrain.guard()`): should the launched drones screen this hull from the
+## player? Open Space, screening the player, alive, off a route, and only while the missile bank is not armed: from `core_exposed` it fires along the
+## same line, and its rockets spare the hull but not its drones.
+func guard_wanted() -> bool:
+	return not _assault and not _dying and not is_route_driven() and _carrier_brain.phase == CarrierBrain.Phase.SCREEN \
+			and not _carrier_brain.weapon_armed(CarrierBrain.DORSAL)
+
+
+## Duck-typed: the place of [param child] in that screen (`CarrierHangars.guard_index()`).
+func guard_index(child: Node) -> int:
+	return hangars().guard_index(child)
+
+
 ## Duck-typed idle-host question (Phase 14 t13, plan §2.13; read by `IdleProfile` ESCORT and `EncounterDirector._adopt()`): where an
 ## idle hangar child [param member] docks - the `Mouth` of the hangar it holds the dock claim on while that hangar lives, else of the
 ## live hangar nearest it; `Vector2.INF` when no hangar lives. Docking frees nothing and changes no launch count or cap.

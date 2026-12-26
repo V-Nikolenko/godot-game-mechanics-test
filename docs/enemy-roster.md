@@ -26,7 +26,7 @@ frozen, red live, orange venting or critical, cyan shielding).
 
 | Enemy | Combat verb | Class · drawn | Preferred distance | Movement signature | Telegraph | Visible state change | Appears |
 |---|---|---|---|---|---|---|---|
-| `swarm_drone` Swarm Drone | Can you dodge the lunge twice? | 24–36 · 26 × 26 | 200 ring before the lunge | corkscrew in, stop, lunge, one curve back | yellow 0.4 s, white, red | light only | hub `swarm`; enc. scout, convoy, swarm_sniper, gunship_swarm, carrier_escort, strike_group; L1; launched by Carrier, Space Fortress |
+| `swarm_drone` Swarm Drone | Can you dodge the lunge twice? | 24–36 · 26 × 26 | 200 ring before the lunge | corkscrew in, stop, lunge, one curve back; screens its Carrier first | yellow 0.4 s, white, red | light only | hub `swarm`; enc. scout, convoy, swarm_sniper, gunship_swarm, carrier_escort, strike_group; L1; launched by Carrier, Space Fortress |
 | `razor_drone` Razor Drone | Is this dash a bluff or real? | 40–56 · 40 × 46 | 130 orbit | orbits, reverses, feints past, dashes | yellow; white 0.12 s only on a real dash | light only | hub `razor`; enc. scout, strike_group; L1 |
 | `bonus_drone` Bonus Drone | Can you hit it before it is gone? | 24–36 · 32 × 26 | none: never engages | one straight 4 s pass | none (gold art) | none | L1 (director schedule) |
 | `fighter` Fighter | Can you evade its attack run? | 56–72 · 42 × 56 | passes 160 beside you | curved lead-in, straight pass, wide turn, second pass | yellow 0.3 s, never white | light only | hub `fighters`; enc. sniper_ambush, heavy_patrol, convoy, bomber_fighters, corvette_fighters, strike_group; L1; launched by Carrier, Space Fortress |
@@ -374,7 +374,9 @@ vulnerable and what is drawn, never the flight.
 starboard fighters, 2 per launch, first at 3.0 / 7.0 s after engaging and then every 9 s, never more than 3 live per hangar or 6 per carrier.
 Assault: 2 swarm drones from each hangar, once, 3.0 / 7.0 s after the carrier enters the view (4 in all). A destroyed hangar never launches again;
 losing a gun makes the hangar beside it launch once more, and PANIC makes every live hangar launch once more, doors first. The drones are its escorts
-(`boss_escort_spawned`, in `<carrier>Escorts`): they pay kill score, die unpaid with the Carrier and vanish when it leaves.  
+(`boss_escort_spawned`, in `<carrier>Escorts`): they pay kill score, die unpaid with the Carrier and vanish when it leaves.
+In Open Space, until the core opens, the swarm drones first hold the line between the Carrier and the player for up to 6 s, taking the player's
+fire, then attack.  
 **HP:** an armoured hull nothing hurts + seven parts: two engines 180, two gun batteries 160, two hangars 220 (hittable only while open), core 600 (locked until three
 outer parts are wrecks). **The core's death is the carrier's.**  
 **Score:** 600

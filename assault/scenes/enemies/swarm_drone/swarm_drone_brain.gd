@@ -33,14 +33,22 @@
 ##                          `notice_time`, then hands over to APPROACH from its CURRENT velocity —
 ##                          no `halt()`, no `boost()` (the handover guard).
 ##   RETURNING [REPOSITION] `arrive` back at `patrol_anchor`, then IDLE.
+##   GUARD     [POSITION]  a launcher's order (`guard()`, a Carrier's hangar in Open Space; Phase 19 §2.15): hold a point on the line
+##                          from the host to the player, facing the player. No attack, no nudge, no squad window.
 ##
 ## Tunables are exported here and overwritten from `SwarmDroneConfig` by `swarm_drone.gd`'s
 ## `_ready()`, which runs AFTER this node's `_ready()` (children first). So nothing that depends on
 ## a tunable is derived in `_ready()`: the budget and `passes_left` are built on the first tick.
 ##
 ## Nudges (flocking + evade) are offered in APPROACH, CLOSE_IN, FORM, IDLE and RETURNING only: never
-## in WINDUP/BURST (committed), OVERSHOOT (its per-tick curve bound assumes the one request) or
-## NOTICING (a beat, not a positioning phase).
+## in WINDUP/BURST (committed), OVERSHOOT (its per-tick curve bound assumes the one request),
+## NOTICING (a beat, not a positioning phase) or GUARD (its point is the whole job).
+##
+## GUARD (Phase 19 §2.15) is a property the launcher sets on its own child, not a squad message. The host is asked two duck-typed
+## questions, `guard_wanted() -> bool` and `guard_index(child) -> int`. It ends, for this drone alone, after the seconds given (counted
+## from the launch), on any health lost, with the player within `GUARD_BREAK_RADIUS`, or with the host gone or wanting no guard; then
+## APPROACH and the ordinary attack. While it lasts `AnchorIdle` is held in combat and its answers move no phase: a drone at its
+## carrier is often farther from the player than its own lose radius.
 ##
 ## Hub idle (t8d, §2.7.3): Open Space only (`EngagementBudget.active == false`) — Assault always
 ## starts in combat, since the level has already decided the fight is on. Each member owns an
@@ -56,8 +64,8 @@
 class_name SwarmDroneBrain
 extends EnemyBrain
 
-## FORM is appended so the t8b values do not move; IDLE/NOTICING/RETURNING likewise for t8c's.
-enum Phase { APPROACH, CLOSE_IN, WINDUP, BURST, OVERSHOOT, REJOIN, DISENGAGE, FORM, IDLE, NOTICING, RETURNING }
+## FORM is appended so the t8b values do not move; IDLE/NOTICING/RETURNING likewise for t8c's, and GUARD (Phase 19).
+enum Phase { APPROACH, CLOSE_IN, WINDUP, BURST, OVERSHOOT, REJOIN, DISENGAGE, FORM, IDLE, NOTICING, RETURNING, GUARD }
 
 ## Emitted on every transition, with the phase entered.
 signal phase_changed(new_phase: int)
@@ -101,6 +109,13 @@ const BURST_COMMIT_LIGHT := 0.12
 ## drone centres its corkscrew on where the player will be `SWARM_BOOST_LEAD` seconds from now, not where it is (s).
 const BOOST_REACT_SECONDS := 3.0
 const SWARM_BOOST_LEAD := 0.6
+## GUARD: the first guarding drone's point is this far from the host's centre on the line to the player (px; a Carrier's hull half-length is
+## 140) ...
+const GUARD_DISTANCE := 230.0
+## ... and the next ones step this far across the line, 0, +28, -28, +56, ...: a drone's hurtbox is 13 px, so neighbours leave no gap a bullet fits.
+const GUARD_SPACING := 28.0
+## A player this close to a guarding drone ends its guard (px).
+const GUARD_BREAK_RADIUS := 200.0
 
 @export_group("Movement")
 @export var max_speed: float = 220.0
@@ -197,6 +212,10 @@ var _answered_window: bool = false
 var _boost_posted_at: float = -INF
 ## True once this window has been counted on the channel (`note_reaction`), so a window counts once per drone.
 var _boost_noted: bool = false
+## GUARD: the node screened, the seconds left of the guard and the health it began with.
+var _guard_host: Node2D
+var _guard_left: float = 0.0
+var _guard_health: int = 0
 
 
 func _ready() -> void:
@@ -225,6 +244,8 @@ func tick(delta: float) -> void:
 		_answered_window = false
 
 	if anchor_idle != null:
+		if phase == Phase.GUARD:
+			anchor_idle.hold_combat = true  # before the update too: a squad of one never writes it
 		_tick_anchor_idle(delta, target, squad)
 	else:
 		var expired := budget.update(delta) or _rear_budget_expired()
@@ -244,6 +265,21 @@ func comms_kind() -> StringName:
 	return &"swarm"
 
 
+## The launcher's order (Phase 19 §2.15): screen [param host] from the player for [param seconds] from now (header, GUARD). Nothing for
+## no time.
+func guard(host: Node2D, seconds: float) -> void:
+	if host == null or seconds <= 0.0:
+		return
+	_guard_host = host
+	_guard_left = seconds
+	_guard_health = _health()
+	enter_phase(Phase.GUARD)
+
+
+func is_guarding() -> bool:
+	return phase == Phase.GUARD
+
+
 ## Drains the inbox once per tick, in every phase (plan §2.5): the newest `PLAYER_BOOSTING` starts (or restarts) the lead window.
 func _read_comms() -> void:
 	for msg: SquadComms.Message in inbox(SquadComms.Type.PLAYER_BOOSTING):
@@ -258,6 +294,9 @@ func _boost_window_open() -> bool:
 
 ## Test seam and the one place a transition happens: runs `p`'s entry code, then emits.
 func enter_phase(p: Phase) -> void:
+	if phase == Phase.GUARD and p != Phase.GUARD and anchor_idle != null:
+		var squad := _squad()
+		anchor_idle.hold_combat = squad != null and squad.is_engaged()  # handed back to the squad's answer
 	phase = p
 	_phase_time = 0.0
 	if p == Phase.IDLE:
@@ -273,6 +312,7 @@ func enter_phase(p: Phase) -> void:
 		Phase.DISENGAGE: _enter_disengage()
 		Phase.NOTICING: _enter_noticing()
 		Phase.RETURNING: _enter_returning()
+		Phase.GUARD: _enter_guard()
 	phase_changed.emit(p)
 
 
@@ -319,6 +359,7 @@ func _tick_phase(delta: float, target: TargetInfo) -> void:
 		Phase.IDLE: _tick_idle(delta, target)
 		Phase.NOTICING: _tick_noticing(target)
 		Phase.RETURNING: _tick_returning(target)
+		Phase.GUARD: _tick_guard(delta, target)
 
 
 ## In Assault, a REAR that is not attacking leaves after `rear_engage_seconds` (t8c; ≤
@@ -607,6 +648,40 @@ func _tick_disengage() -> void:
 	mover.seek(_exit_point, exit_speed)
 
 
+# ── GUARD (Phase 19 §2.15) ───────────────────────────────────────────────────────────────────────
+
+func _enter_guard() -> void:
+	_set_armed(false)
+	_set_light(StateLight.State.OFF)
+
+
+func _tick_guard(delta: float, target: TargetInfo) -> void:
+	_guard_left -= delta
+	if _guard_over(target):
+		enter_phase(Phase.APPROACH)
+		return
+	var from := _guard_host.global_position
+	var line := (target.position - from).normalized()
+	# The centre first, then alternately either side of it: 0, +1, -1, +2, -2 spacings.
+	var index := maxi(int(_guard_host.call(&"guard_index", actor)), 0)
+	var across := ((index + 1) >> 1) * GUARD_SPACING * (1.0 if index % 2 == 1 else -1.0)
+	mover.arrive(from + line * GUARD_DISTANCE + line.orthogonal() * across, max_speed)
+	mover.face_toward(target.position)
+
+
+func _guard_over(target: TargetInfo) -> bool:
+	if _guard_left <= 1e-6 or _health() < _guard_health:
+		return true
+	if not is_instance_valid(_guard_host) or _guard_host.is_queued_for_deletion() or not _guard_host.call(&"guard_wanted"):
+		return true
+	return not target.has_target or actor.global_position.distance_to(target.position) <= GUARD_BREAK_RADIUS
+
+
+func _health() -> int:
+	var health := actor.get(&"health") as Health
+	return health.current_health if health != null else 0
+
+
 # ── Hub idle (t8d; epic §2.7.3) ──────────────────────────────────────────────────────────────────
 
 ## The meta-state that decides whether this member is patrolling, noticing or fighting, run once a
@@ -626,6 +701,9 @@ func _tick_anchor_idle(delta: float, target: TargetInfo, squad: SquadController)
 		var engaged := (state == AnchorIdle.State.NOTICING or state == AnchorIdle.State.COMBAT) and near
 		squad.set_engaged(actor, engaged)
 		anchor_idle.hold_combat = squad.is_engaged()
+	if phase == Phase.GUARD:
+		anchor_idle.hold_combat = true
+		return  # the guard outranks the idle's answer; its own ending hands the phase back
 	match state:
 		AnchorIdle.State.IDLE:
 			if phase != Phase.IDLE:

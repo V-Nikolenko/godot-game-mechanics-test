@@ -21,6 +21,9 @@
 ##
 ## EMERGENCY DEPLOYMENT (`emergency_deploy()`, PANIC entry, once): each live hangar launches once more, after the same door warning.
 ##
+## THE SCREEN (Phase 19 §2.15): a launched child whose brain has `guard(host, seconds)` (a swarm drone) is told to hold the line between the
+## carrier and the player for `guard_seconds`, while the host answers `guard_wanted()`. `guard_index()` is its place in that line.
+##
 ## A CUE LAUNCH (`cue_launch()`, `CarrierRouteActions.launch`) is the launcher's: on a route the brain is suspended and the schedule never runs
 ## (`tick(delta, false)`), so a hangar opens only on a cue. A launch a lost gun queued waits there for ever and never blocks a cue. This file names no
 ## route or wave class.
@@ -54,6 +57,8 @@ var _host: Node2D
 var _config: CarrierConfig
 var _launcher: BossReinforcements
 var _hangars: Dictionary = {}  # module_id (= bay_id) -> Hangar
+## Every child told to guard, in launch order; the freed ones are dropped at the next order.
+var _guards: Array = []
 
 
 ## [param driver]: the carrier's phase ladder (no hangar rule reads it: `emergency_deploy()` is the brain's), bound by the root after this is built.
@@ -237,9 +242,34 @@ func _on_door_changed(id: StringName, _open: bool) -> void:
 	_sync(_hangars.get(id))
 
 
+## The place of [param child] among the live children that are guarding now, in launch order (0 = the first), or -1 for one never told to.
+func guard_index(child: Node) -> int:
+	var index := 0
+	for guard: Variant in _guards:
+		if not is_instance_valid(guard) or (guard as Node).is_queued_for_deletion():
+			continue
+		if guard == child:
+			return index
+		if (guard as Node).get_node(^"Brain").call(&"is_guarding"):
+			index += 1
+	return -1
+
+
 func _on_launched(id: StringName, children: Array) -> void:
 	_sync(_hangars.get(id))
+	_order_guard(children)
 	launched.emit(id, children)
+
+
+func _order_guard(children: Array) -> void:
+	_guards = _guards.filter(func(g: Variant) -> bool: return is_instance_valid(g))
+	if not _host.has_method(&"guard_wanted") or not _host.call(&"guard_wanted"):
+		return
+	for child: Node in children:
+		var brain := child.get_node_or_null(^"Brain")
+		if brain != null and brain.has_method(&"guard"):
+			brain.call(&"guard", _host, _config.guard_seconds)
+			_guards.append(child)
 
 
 ## Reports what the launcher's doors did since the last report. A launch is the step from OPENING to OPEN, also one that put nothing out. A wreck reports

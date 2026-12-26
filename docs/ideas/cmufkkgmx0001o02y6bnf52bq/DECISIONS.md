@@ -6199,3 +6199,8 @@ Dreadnought; "the three armoured" = the last three.
 **As built, t14 (the Heavy Gunship's cover boost).**
 - As planned: `_find_cover()` in `HeavyGunshipBrain`, the claim in `cover_claim`, config `cover_search_range` / `cover_min_radius` / `cover_standoff` / `cover_reach`; 75 degrees and 100 px are brain constants.
 - It does not look for cover with the player already inside `min_range`: the claim would be given up on the next tick and the boost would have been bent for nothing.
+
+**As built, t15 (the drone screen).**
+- As planned: `SwarmDroneBrain.Phase.GUARD`, `guard(host, seconds)`, `is_guarding()`, `Carrier.guard_wanted()` / `guard_index(child)`, `CarrierConfig.guard_seconds` 6.0. 230 px, 28 px and 200 px are brain constants.
+- From the plan review's N1, not copied into the plan: `guard_wanted()` also needs the Carrier in SCREEN (an idle or returning Carrier's drones do not guard), and `AnchorIdle.hold_combat` is set before the idle's update as well as after it; while GUARD lasts the idle's answer moves no phase at all.
+

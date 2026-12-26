@@ -268,6 +268,15 @@ hull) and are announced once on `EventBus.boss_escort_spawned`, never on `enemy_
 penalty when one gets away. **They die with the carrier, unpaid** (`Carrier.is_dying()` is true before the scuttle; the container lingers 1.0 s so their
 explosions are seen), and a carrier that leaves takes them with it. "Live" = valid and not queued for deletion.
 
+**The screen (Phase 19 §2.15, Open Space).** A launched swarm drone (the port hangar; the starboard Fighters never) first places itself between the
+carrier and you and takes your fire for up to `guard_seconds` 6.0 from the launch, then attacks ([swarm drone](../swarm_drone/ENEMY.md) → *Screening
+its Carrier*). `CarrierHangars` gives the order to every child whose brain has `guard()`, only while `Carrier.guard_wanted()`: Open Space, the brain in
+SCREEN, not dying, not on a route and the **missile bank not armed**. From `core_exposed` the bank fires along the same line and its rockets spare the
+hull but not the drones, so the screen belongs to `screen` and `underway`: the guarding drones break off the tick the core opens and the emergency
+deployment attacks at once. `Carrier.guard_index(child)` is a drone's place in the line, in launch order. Never in Assault: the crossing closes at
+90 px/s, so its drones are beside you before a screen could form. The carrier's own rounds only hit players and its beams and ring spare its owner
+group, so they pass the screen.
+
 **A destroyed hangar never launches again**, whatever its doors were doing or it had queued: its doors hang open and broken, its light stays OFF. Killed
 mid-OPENING, nothing comes out.
 
@@ -344,7 +353,7 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 | 1 | Unique silhouette? | A 192 × 288 capital hull with sockets for two engines, two guns, two hangars and a core; drawn 185 × 288 (class 192–320, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | Long: holds the player in `screen_range_min` 600 – `screen_range_max` 950, never further than `leash_radius` 900 from its anchor. |
 | 3 | Movement signature? | A slow gun platform (`max_speed` 70, `max_turn_rate` 0.35) that lists when an engine dies, steers wide of wrecks and hazards and heaves itself out of a gravity well unless both engines are gone; in Assault a constant `assault_cross_speed` 90 crossing. Overloaded, in Open Space, it stops, turns three times as fast and charges at `ram_speed` 560. |
-| 4 | How does it attack? | Two side batteries (faster in each phase), from `underway` a 900 px beam out of the side facing you (`side_beam_period` 9), at most `max_concurrent_attacks` 2 attacks at once, a bow Heavy Cannon, once the core is open a dorsal rocket bank beyond `missile_min_range` 450 and a stern gun, an anti-approach pulse ring inside `pulse_trigger_range` 340, launched drones and fighters, and once overloaded a ram for `ram_damage` 35 and a burning exhaust. |
+| 4 | How does it attack? | Two side batteries (faster in each phase), from `underway` a 900 px beam out of the side facing you (`side_beam_period` 9), at most `max_concurrent_attacks` 2 attacks at once, a bow Heavy Cannon, once the core is open a dorsal rocket bank beyond `missile_min_range` 450 and a stern gun, an anti-approach pulse ring inside `pulse_trigger_range` 340, launched drones and fighters (the drones screen it first), and once overloaded a ram for `ram_damage` 35 and a burning exhaust. |
 | 5 | Player approaches from behind? | The stern is the soft side until the core opens. Then a stern gun answers a player within 30° of dead astern, the bank covers 360° beyond 450 px and the ring covers close range; the batteries never reach behind (150° on their own side) (`test_carrier_phases.gd`). |
 | 6 | Player boosts away? | It does not chase: it closes only from beyond the band and goes home past `lose_radius` 1800 (`carrier_config.tres`). |
 | 7 | Fights off-screen? | Open Space: the guns need sight, not a camera. Assault: nothing fires while the hull centre is outside the view; its schedule launches start once it has been in view. |
@@ -356,11 +365,11 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 | 13 | Does its sprite communicate its state? | Yes for parts: three hangar door states, three core plating states, engine plumes that go out, wrecks (`test_ph10_sprites.gd`), sparking gun wrecks (`test_wreck_sparks.gd`), and cyan bubbles on engines and hangars that vanish when it gets underway (`test_carrier_phases.gd`). The hull itself cracks orange in the overload, and shows no damage before it. |
 | 14 | Armour, shields, weak points? | An armoured hull refuses all damage; engines and hangars carry a `shield_capacity` 90 bubble until two outer parts are lost; the hangars are hittable only while open; the core is locked until `core_exposure_count` 3 outer parts are wrecks. |
 | 15 | Works alone? | Yes: its own guns, ring and hangars need no ally. |
-| 16 | Better combined with? | Fighters and a Support Ship (`convoy`), a Sniper (`carrier_sniper`), a Support Ship and swarm (`carrier_escort`); it is also the `strike_group` reinforcement. |
+| 16 | Better combined with? | Its own drones, which shield it before they attack (`test_carrier_hangars.gd`); Fighters and a Support Ship (`convoy`), a Sniper (`carrier_sniper`), a Support Ship and swarm (`carrier_escort`); it is also the `strike_group` reinforcement. |
 | 17 | Deterministic tests? | Yes: `test_carrier.gd`, `test_carrier_phases.gd`, `test_carrier_side_beam.gd`, `test_carrier_hangars.gd`, `test_route_actions_carrier.gd`, `test_carrier_density.gd`, `test_carrier_ram.gd`, `test_difficulty_heavies.gd`. Nothing was play-tested. |
 
 **Known gaps:** level 1's beam times were measured with the camera still vertically (its ±380 px follow moves ships spawned at different
-moments relative to each other, so a fast-moving player can still see a beam cut a level ship); before the overload the hull never looks damaged (Phase 19); the exhaust reaches its 24-puff cap partway through a long charge, so the far end of the trail thins out; nobody has seen how the dead stop at the end of a charge looks; within 250 px of its retreat point or way home it flies into a wreck that stands there; nobody has seen it fight its way out of a well; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+moments relative to each other, so a fast-moving player can still see a beam cut a level ship); before the overload the hull never looks damaged (Phase 19); the exhaust reaches its 24-puff cap partway through a long charge, so the far end of the trail thins out; nobody has seen how the dead stop at the end of a charge looks; within 250 px of its retreat point or way home it flies into a wreck that stands there; nobody has seen it fight its way out of a well; with you closer than about 510 px its drones give almost no screen, and nobody has seen the screen in play; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 
