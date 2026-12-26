@@ -1,5 +1,7 @@
 ## A jamming tower linked to a turret group (docs/plans/cmug352ue00egm52wcypbbwit/3-plan.md §2.2; Phase 20 t2). INTENT tests.
 ##
+## Phase 20 t3 adds the two places that author a link: the hub's defense site and the `jammed_pair` Assault preset (plan §2.3).
+##
 ## While the linked tower is lit every member turret's cooldown is shorter; killing it ends the bonus for good and stuns the
 ## group; an EMP, a pulsed field's quiet part or the tower leaving only switch the bonus off. Behaviour rows run in both
 ## harnesses, hand-ticked, built like `test_turret_group.gd`'s (the group, every member and the towers' fields are ticked by
@@ -15,6 +17,7 @@ const LOCAL: PackedScene = preload("res://assault/scenes/enemies/jamming_structu
 const SECTOR: PackedScene = preload("res://assault/scenes/enemies/sector_jammer/sector_jammer.tscn")
 const PULSED: PackedScene = preload("res://assault/scenes/enemies/pulsed_jammer/pulsed_jammer.tscn")
 const TOWERS := [LOCAL, SECTOR, PULSED]
+const HUB: PackedScene = preload("res://open_space/scenes/levels/sector_hub.tscn")
 
 const MODES := ["open_space", "assault"]
 const DT := 1.0 / 60.0
@@ -656,3 +659,139 @@ func test_every_shipped_tower_config_holds_the_normal_values() -> void:
 		var text := FileAccess.get_file_as_string(path)
 		assert_string_contains(text, "link_cooldown_factor = 0.75", path)
 		assert_string_contains(text, "link_shock_seconds = 2.0", path)
+
+
+# ── The hub's site and the sector jammer beside it (plan §2.3; Phase 20 t3) ─────────────────────────────────────────
+
+## The real `sector_hub.tscn`'s `EnemyContainer`, with its authored nodes, positions and `jammer_path`, lifted into an Open
+## Space world (running the whole hub costs far more and proves no more here) and stopped: the row hand-ticks the site.
+## Once the turret group has spawned: `[world, site, members, sector jammer, container]`.
+func _hub_site() -> Array:
+	var h = _world("open_space")
+	var hub := HUB.instantiate()
+	var container := hub.get_node("EnemyContainer") as Node2D
+	hub.remove_child(container)
+	hub.free()
+	container.process_mode = Node.PROCESS_MODE_DISABLED
+	h.root.add_child(container)
+	await get_tree().process_frame  # the group's deferred `spawn_members()`
+	var site := container.get_node("HubDefenseSite") as TurretGroup
+	return [h, site, site.members(), container.get_node("SectorJammer") as JammingStructure, container]
+
+
+func test_the_hubs_sector_jammer_is_linked_to_the_defense_site() -> void:
+	var hub_site: Array = await _hub_site()
+	var site: TurretGroup = hub_site[1]
+	var tower: JammingStructure = hub_site[3]
+	_step(site, [])
+	assert_true(site.is_jammer_linked())
+	assert_true(tower.is_in_group(site.owner_group), "the site's beams and rings spare it")
+	assert_eq(tower.get_parent(), hub_site[4], "still where the hub's clearance sweep reads jammers")
+	var turrets := _turrets(hub_site[2])
+	assert_eq(turrets.size(), 4, "sanity: the site's turret members")
+	for t in turrets:
+		assert_eq(_factor(t), LINKED_FACTOR, "%s is helped" % t.name)
+
+
+## The bug this link fixes: a player west of the site draws the sweep turret's beam across the tower. The control takes the
+## tower back out of the owner group, so the row cannot pass by the beam missing it.
+func test_the_hub_sites_beam_costs_the_sector_jammer_nothing() -> void:
+	var hub_site: Array = await _hub_site()
+	var site: TurretGroup = hub_site[1]
+	var members: Array = hub_site[2]
+	var tower: JammingStructure = hub_site[3]
+	hub_site[0].player.global_position = site.global_position + Vector2(-480.0, 0.0)
+	var sweepers := _turrets(members).filter(func(t: DefenseTurret) -> bool: return t.variant == SWEEP)
+	assert_eq(sweepers.size(), 1, "sanity: one sweep turret")
+	var clock := [0]
+	var flying: Array = []  # every mount's rounds, so the stopped hub's pools do not run dry
+	var log := {}
+	for t in _turrets(members):
+		for mount: TurretMount in t.mounts():
+			var recorded := _record(mount, clock, flying)
+			if t == sweepers[0]:
+				log = recorded
+	var full := tower.health.current_health
+	_run_logged(site, members, clock, log, 6.0)
+	assert_gt(log.fires.size(), 0, "sanity: the sweep beam fired")
+	assert_eq(tower.health.current_health, full, "no HP lost")
+
+	tower.remove_from_group(site.owner_group)
+	_run_logged(site, members, clock, log, 6.0)
+	assert_lt(tower.health.current_health, full, "control: the beam does sweep over the tower from there")
+
+
+# ── The `jammed_pair` Assault preset (plan §2.3; Phase 20 t3) ───────────────────────────────────────────────────────
+
+func test_assault_the_jammed_pair_spawns_linked_and_scored_and_drifts_out_without_a_stun() -> void:
+	var h = _world("assault")
+	var cam := h.root.get_node("ArenaCamera") as ArenaCamera
+	cam.set_physics_process(false)
+	var container := Node2D.new()
+	h.root.add_child(container)
+	var wm := WaveManager.new()
+	wm.enemy_container = container
+	h.root.add_child(wm)
+	var tracker := ScoreTracker.new()
+	tracker.wave_manager = wm
+	add_child_autofree(tracker)
+	tracker.start_tracking()
+	tracker.set_process(false)
+	tracker.set("_combo", 4.0)
+	var announced: Array = []
+	var on_announced := func(e: Node) -> void: announced.append(e)
+	EventBus.enemy_spawned_orphan.connect(on_announced)
+	var b := WaveBuilder.new()
+	var w := b.wave(0.0, [b.turret_group(WaveBuilder.TURRET_GROUP_JAMMED_PAIR).at(-64.0, -100.0)])
+	wm.load_section([w] as Array[WaveResource])
+	for i in 4:
+		await get_tree().process_frame
+	EventBus.enemy_spawned_orphan.disconnect(on_announced)
+
+	var groups := container.get_children().filter(func(c: Node) -> bool: return c is TurretGroup)
+	assert_eq(groups.size(), 1, "one group")
+	var g := groups[0] as TurretGroup
+	g.set_physics_process(false)
+	var members := g.members()
+	for m in members:
+		_freeze(m)
+	assert_eq(members.size(), 3)
+	assert_eq(announced, members, "each member is announced")
+	for m in members:
+		assert_true((m as BaseEnemy).died.get_connections().any(
+				func(c: Dictionary) -> bool: return (c["callable"] as Callable).get_object() == tracker), "%s is scored" % m.name)
+	var tower := _tower_in(members)
+	var turrets := _turrets(members)
+	assert_eq([turrets.size(), tower != null], [2, true], "two turrets and the tower")
+	assert_eq(turrets.map(func(t: DefenseTurret) -> int: return t.variant), [BURST, RING])
+	assert_eq(g.coverage_radius, 180.0)
+	_step(g, [])
+	assert_true(g.is_jammer_linked())
+	for t in turrets:
+		assert_eq(_factor(t), LINKED_FACTOR, "%s is helped" % t.name)
+
+	var from: Array = members.map(func(m: Node2D) -> Vector2: return m.global_position)
+	for i in _ticks(1.0):
+		for m in members:
+			(m.get_node("AssaultDrift") as AssaultDrift).step(DT)
+	for i in members.size():
+		assert_almost_eq((members[i] as Node2D).global_position, from[i] + Vector2(0.0, 60.0), Vector2(0.01, 0.01),
+				"%s drifts 60 px in a second" % members[i].name)
+	# The tower sits between the two turrets, so it leaves while the ring turret is still in view.
+	var ring := turrets[1]
+	while _alive(tower):
+		for m in members:
+			if _alive(m):
+				(m.get_node("AssaultDrift") as AssaultDrift).step(DT)
+	await get_tree().process_frame
+	assert_true(_alive(ring), "sanity: one turret is still there")
+	_step(g, [])
+	assert_false(ring.is_emp_disrupted(), "a tower that drifts out stuns nobody")
+	assert_eq(_factor(ring), 1.0, "and its bonus ends")
+	while _alive(ring):
+		(ring.get_node("AssaultDrift") as AssaultDrift).step(DT)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_false(is_instance_valid(g), "the group freed itself after its last member")
+	assert_almost_eq(float(tracker.get("_combo")), 4.0, 0.0001, "drifting out costs no combo")
+	assert_eq(tracker.get_total_score(), 0, "nothing was killed")

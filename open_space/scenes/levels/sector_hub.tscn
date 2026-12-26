@@ -93,6 +93,7 @@ arc_radius = 130.0
 
 [node name="HubDefenseSite" parent="EnemyContainer" instance=ExtResource("30_site")]
 position = Vector2(2520, 1040)
+jammer_path = NodePath("../SectorJammer")
 
 [node name="SectorJammer" parent="EnemyContainer" instance=ExtResource("31_sjam")]
 position = Vector2(2260, 980)

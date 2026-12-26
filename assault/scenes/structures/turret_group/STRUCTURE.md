@@ -6,7 +6,7 @@ faster; destroying that tower stuns them.
 **Fantasy / threat:** A defended position: guns whose lanes cross, wired to a reactor. Fight through the crossfire, or find the lane to the reactor
 and switch the whole position off.
 
-> **Build state (Phase 8, t9 + t9s + t18 + t19).** `TurretGroup`, `TurretGroupSlot`, the `assault_pair` preset and `WaveBuilder.turret_group()`; the shield generator
+> **Build state (Phase 8, t9 + t9s + t18 + t19; Phase 20 t3: the hub's jammer link and the `jammed_pair` preset).** `TurretGroup`, `TurretGroupSlot`, the `assault_pair` preset and `WaveBuilder.turret_group()`; the shield generator
 > (t9s, [ENEMY.md](../../enemies/shield_generator/ENEMY.md)) is a member that wraps the others in bubbles; the hub's defended derelict site, `hub_defense_site.tscn`
 > (t18, placed under `sector_hub.tscn`'s `EnemyContainer`). Level 1 (t19) places the `assault_pair` group `.at(64, -220)` in Deep Space's 3.0 s wave. Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.10; task plan
 > `docs/plans/cmvqw0vnl0183qs2xbphzonu7/3-plan.md`.
@@ -62,7 +62,9 @@ rule above is unchanged.
 - **Not solved:** a shield generator bubbles every member of its group, so a jammer authored as a **slot** beside a generator gets a bubble. A
   path-linked tower never does. No preset has both as slots; do not author one.
 
-No level or preset links a tower yet. Gate: `tests/integration/test_jammer_link.gd`.
+**Linked today (Phase 20 t3):** the hub's `HubDefenseSite` names the `SectorJammer` beside it (`jammer_path = ../SectorJammer`, set in
+`sector_hub.tscn`, not in the preset), so its four turrets cool down faster and its beams and rings no longer hurt the tower (before the link the
+sweep turret's beam burnt it); and the `jammed_pair` preset, placed in no level. Gate: `tests/integration/test_jammer_link.gd`.
 
 ## Exports
 
@@ -79,6 +81,7 @@ No level or preset links a tower yet. Gate: `tests/integration/test_jammer_link.
 | Preset | Members | coverage_radius |
 |---|---|---|
 | `assault_pair.tscn` | BURST_CANNON turret at (−50, 60), PULSE_RING turret at (50, −60), power source at (0, 0) | 180 |
+| `jammed_pair.tscn` | the `assault_pair` turrets with a local jammer (`jamming_structure.tscn`) at (0, 0) in the power source's place: linked as it spawns, no reactor | 180 |
 | `hub_defense_site.tscn` | heavy emplacement at (180, 20), SWEEP_BEAM turret at (−240, 160), ROCKET_BATTERY turret at (240, 160), LANCE turret at (0, −260), shield generator at (−120, −120), power source at (200, −120), `laser_fence/hub_barrier.tscn` (a CYCLE fence) at (44, 98) | 450 |
 
 `assault_pair` is a diagonal stagger so its three members (x spread 100 px) fit in one gap between level 1's laser columns. **Level 1** places it as the
@@ -86,6 +89,9 @@ No level or preset links a tower yet. Gate: `tests/integration/test_jammer_link.
 at world x 718 / 768 / 818: 78 px from the 640 and 896 columns for the turrets (need 28 + 28), 128 px for the power source (need 28 + 34), and
 clear of the level-start `LaserWallWave` (x 0–672, lethal while the group spawns). The plan's `.at(-64, -220)` (462 / 512 / 562) cleared every scheduled column
 but sat inside that wall, where both turrets died. Level lasers hit only the player since Phase 15 t5. The members drift out by 29.7–31.7 s (no rocket battery, so no ordnance tail).
+
+`jammed_pair` (Phase 20 t3) is the Assault jammer preset: with no reactor, killing the tower stuns the pair and ends the bonus but does not switch
+it off. The tower drifts with the turrets at 60 px/s; drifting out is not a kill, so it stuns nobody. **Not placed in a level yet.**
 
 `hub_defense_site` guards the Open Space hub's TacticalSpace derelicts from (2520, 1040) (plan §2.17; task plan `docs/plans/cmvqw0voe0197qs2xrgvobaky/3-plan.md`). Four
 shooters and every structure rule once: the generator bubbles the five `BaseEnemy` members other than itself, never the barrier's posts, and the source
@@ -96,7 +102,7 @@ coverage row loads every file there as one, which is why the barrier lives in `l
 
 ## Spawn notes
 
-- `b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(x, y)`.
+- `b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(x, y)` (or `TURRET_GROUP_JAMMED_PAIR`).
 - **Never in an `ENEMIES_CLEARED` section** (persistent fire; guard row in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
 
 ## Tests
@@ -113,6 +119,7 @@ turret_group/
 ├── turret_group_slot.gd
 └── presets/
     ├── assault_pair.tscn
+    ├── jammed_pair.tscn
     └── hub_defense_site.tscn
 ```
 

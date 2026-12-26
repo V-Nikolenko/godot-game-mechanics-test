@@ -26,7 +26,9 @@ after `_ready()`; the tower joins the group's `owner_group`, so its beams and ri
   jamming the player.
 - A tower with no group behaves exactly as before.
 
-No level or preset links one yet.
+**Linked (Phase 20 t3):** the hub's `SectorJammer` helps `HubDefenseSite` (`jammer_path` in `sector_hub.tscn`; it stays a direct child of
+`EnemyContainer`, and as a path link gets no generator bubble), and the `jammed_pair.tscn` turret preset has a local jammer as a member (not placed
+in a level).
 
 ## Variants
 

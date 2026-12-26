@@ -300,6 +300,7 @@ const MINE_LAYER     := "res://assault/scenes/enemies/mine_layer/mine_layer.tscn
 const DEFENSE_TURRET := "res://assault/scenes/enemies/defense_turret/defense_turret.tscn"
 const HEAVY_EMPLACEMENT := "res://assault/scenes/enemies/heavy_emplacement/heavy_emplacement.tscn"
 const TURRET_GROUP_ASSAULT_PAIR := "res://assault/scenes/structures/turret_group/presets/assault_pair.tscn"
+const TURRET_GROUP_JAMMED_PAIR := "res://assault/scenes/structures/turret_group/presets/jammed_pair.tscn"
 const LASER_FENCE    := "res://assault/scenes/structures/laser_fence/laser_fence.tscn"
 const TWIN_LASER_PAIR := "res://assault/scenes/enemies/twin_laser_drone/twin_laser_pair_spawn.tscn"
 const LASER_TENDER   := "res://assault/scenes/enemies/laser_tender/laser_tender.tscn"
