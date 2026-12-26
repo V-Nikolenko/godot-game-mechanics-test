@@ -23,6 +23,9 @@
 ## ENGINE LOSS IS A PATH PROPERTY (§2.7.2), written in `on_boss_phase()` only (`movement_snapshot()`, the §25 key): `listing` slows it, makes turns toward the
 ## live side slow and toward the dead side fast, yaws and crabs it toward the dead side, and forces the Open Space orbit toward the dead side; `crippled` stops it
 ## (HOLD: thrusters slew the engaged broadside, else the bow, onto the player); `critical` speeds it up (or the thrusters, once crippled).
+## STEERING ROUND DANGER (Phase 19 t8, docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md §2.8): Open Space only, the brain bends the WANTED HEADING round wrecks and
+## wells (`_steer_round()` -> `EnemyMover.steer_clear()`, `avoid_lookahead` s ahead) and turns to it at its own rates, so the hull never slides sideways; the
+## mover's own avoidance stage is off (`avoid_by_heading`). Danger inside its turning circle cannot be avoided. The ram, the crippled HOLD and Assault ignore it.
 ## WEAPONS (t8, plan §2.8; task plan docs/plans/cmwxe0eef01cxqs2y4y9uilmo/3-plan.md): the root builds the eight mounts and calls `wire_mounts()`, which
 ## binds each to the per-part gate (`attack_gate_for`, five rules) and to the ripple and own-ordnance records. `_tick_weapons()` runs after the movement:
 ## engaged only, never under EMP, sight on physics frames (the rack and the tube fire past cover), in Assault only from a mount whose OWN pivot is in view,
@@ -572,6 +575,8 @@ func _dead_engine_side() -> int:
 
 func _start() -> void:
 	_started = true
+	if mover != null:
+		mover.avoid_by_heading = true
 	if actor != null:
 		_heading = Vector2.DOWN.rotated(actor.rotation)
 		if not patrol_anchor.is_finite():
@@ -638,12 +643,24 @@ func _tick_movement(delta: float) -> void:
 	if turn_request != TurnRequest.NONE:
 		desired = _requested_heading()
 		speed = _hunt_speed()
+	elif not assault:
+		desired = _steer_round(desired, speed)
 	var jets := config.jets_turn_factor if jets_active() else 1.0
 	var rate := (config.assault_turn_rate if assault else config.turn_rate) * jets
 	_heading = turn_asym(_heading, desired, rate * _turn_factor_port, rate * _turn_factor_starboard, delta)
 	if _yaw_bias != 0.0:
 		_heading = _heading.rotated(_yaw_bias * delta)
 	_request_motion(pos, speed)
+
+
+## [param desired] bent round wrecks and wells ahead, or [param desired] itself (not a re-normalised copy: its own exhaust keeps `Hazards.count()` above 0, and
+## the path must stay bit-identical) when nothing is in the way. Only the direction is used: the speed stays the phase's.
+func _steer_round(desired: Vector2, speed: float) -> Vector2:
+	if mover == null or desired == Vector2.ZERO or speed <= 0.0 or Hazards.count() == 0:
+		return desired
+	var want := desired.normalized() * speed
+	var out := mover.steer_clear(want, config.avoid_lookahead)
+	return out if out != want else desired
 
 
 ## Along the heading at [param speed], plus the listing hull's crab toward its dead side; faces along the heading.

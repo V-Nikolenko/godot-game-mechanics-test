@@ -147,6 +147,9 @@ below know *why* — read the doc section the graph points you to, not the whole
   `HazardDrift`'s 0.5 px/s snap eats the pull); their brains write the mover's hazard fields every tick (no avoidance within 250 px of a fixed
   destination or in Assault; the Carrier `_push_out()`s of a well, and feels nothing in its crossing or while its ram is armed with a live engine).
   Gate: the mass rows of `tests/integration/test_heavy_hazards.gd`.
+  **The Dreadnought steers by its heading (Phase 19 t8):** `EnemyMover.avoid_by_heading` turns the mover's velocity-bending stage off, and `DreadnoughtBrain`
+  bends the heading it wants through `mover.steer_clear(desired, config.avoid_lookahead)` in Open Space only (not the ram or the crippled HOLD), replacing it only
+  when avoidance changed it (its own exhaust keeps `Hazards.count()` above 0). Gate: section 8 of `test_dreadnought_movement.gd`.
   **Hazards are sampled by the body, the mover owns enemy drift, runtime hazards spawn deferred into the `HazardContainer`** —
   [PROJECT.md](docs/architecture/PROJECT.md) → Conventions. **A laser wall is a segment hazard (Phase 8):** `HazardInfo.segment_half` (ZERO = circle,
   every earlier hazard, bit-identical) and `exempt_group` (its own pair ignores it); gated by the segment rows of `test_hazards.gd`,

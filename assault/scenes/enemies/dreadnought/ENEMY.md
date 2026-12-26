@@ -27,7 +27,7 @@ t13 the art (see *Art*); t15 the docs (the checklist is in *Design checklist*).
 | Hull HP | `core_health` 900 (root `Health`, the death plumbing): no hit ever lowers it; it drops to 0 only when the core dies |
 | Contact | 25, `ContactProfile` ARMOR with `shove_speed` 260 |
 | Score | 1500, `counts_toward_wave_clear` / `counts_as_escape` true, `wreck_chance` 0 (no capital wreck: Ph19) |
-| Hazards | `hazard_avoidance` 0.3, `hazard_resistance` 0.85 (IDEAS §18.6 "a heavy dreadnought partially resists"), copied onto the mover by `BaseEnemy` |
+| Hazards | `hazard_avoidance` 1.0, `hazard_margin` 60, `avoid_lookahead` 4.0 s (see *Steering round danger*), `hazard_resistance` 0.85 (IDEAS §18.6 "a heavy dreadnought partially resists": 39 px/s of drift 90 px from the hub well's centre), copied onto the mover by `BaseEnemy`; `EnemyMover.hazard_fine_drift` on, or the 0.5 px/s drift snap would cancel a weak pull |
 | Mover | `EnemyMover`: `turn_lerp` 0, `acceleration` / `braking` 0, `max_turn_rate` 2.5 (above every brain rate, so the brain's heading turn is the only thing that bends its path), `constraint_mode` AUTO (the Assault corridor filter; a no-op once inside, the stadium lies within it) |
 | Death | `death_sequence_duration` 2.4 s, `death_blast_count` 10, `DeathSequence` (`BossDeathSequence`) `blast_spread_radius` 150 |
 | EMP | every source's window × `emp_factor` 0.4; a no-op while dying (it still answers, so an EMP Blast never process-disables the wreck) |
@@ -138,6 +138,14 @@ turn_factor_starboard, yaw_bias, translation_enabled, thruster_turn_rate, ram_en
 With one engine a full turn toward the dead side is ≈ 200 px across, toward the live side ≈ 640 px (radius `sqrt(v² + drift²) / ω`, ratio
 `(turn_rate + bias) / (turn_rate × live − bias)` = 3.2). In HOLD the thrusters bring the engaged broadside abeam to the player (the bow once both broadsides
 are wrecks); no player: it holds its heading. Crippled during the Assault ENTER finishes the entry first.
+
+**Steering round danger (Phase 19 t8), Open Space only.** In IDLE, NOTICING, HUNT, RETURNING and RECOVER the brain bends the heading it **wants** round wrecks,
+wells and other hazards (`EnemyMover.steer_clear()`, looking `avoid_lookahead` 4.0 s ahead) and turns to it at its own rates, so it never slides sideways; the
+mover's own avoidance stage is off (`avoid_by_heading`), and the mover remembers which side was chosen, so a jinking player does not make it dither into the
+wreck. Only the direction changes, never the speed, and the heading is replaced only when something is in the way (its own exhaust changes nothing). From dead
+ahead it keeps hull centre to edge at least 105 px (half its width is 104) past a wreck of r 25 or 65 or a well; listing, at least 55 px. Danger that appears
+inside its turning circle cannot be avoided. The ram (LINE_UP, WIND_UP, CHARGE) ignores hazards, so it can be baited into a well; the crippled HOLD cannot
+steer and is dragged; Assault does not steer at all.
 
 **Assault: a stadium loop in the top half of the resting view.** ENTER straight down at 140 px/s to the upper leg (y 160), then HUNT flies a counter-clockwise
 stadium by pure pursuit (120 px ahead): legs at world y 160 (leftwards, port facing down) and 400 (rightwards, starboard facing down) over x = spawn x ± 380,
@@ -361,7 +369,7 @@ hurtbox and the hull's sockets are exact.
 | 8 | Retreat or reposition? | The leash return, the jets and a side switch at most once per `side_switch_min` 6 s; no retreat in Assault. |
 | 9 | Distinct telegraph? | The torpedo's 1.0 s lock lamp, the rack's glow, the ram's `RamLane` with engine lights yellow then white in the charge, and the core blinking orange in `critical`. The broadsides show none. |
 | 10 | Does killing it change the encounter? | Per part: a weapon silences its attack and releases two Gatling Interceptors, an engine changes its path, the generator drops the bubble, the core ends it (`test_dreadnought.gd`, `test_dreadnought_reinforcements.gd`). |
-| 11 | Works in Open Space without camera coordinates? | Yes: world space only, the hub's draw 22 (`test_dreadnought_movement.gd`, `test_mode_compatibility.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: world space only, the hub's draw 22 (`test_dreadnought_movement.gd`, `test_mode_compatibility.gd`). Turns away from wrecks and wells along its nose (*Steering round danger*). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): a stadium loop in the resting view and a ram stopped by an edge limit (`test_dreadnought_movement.gd`, `test_dreadnought_ram.gd`). |
 | 13 | Does its sprite communicate its state? | Yes: wreck stumps and chunks, list smoke on the dead side, an emergency strobe, critical cracks and the orange core light (`test_dreadnought_sprites.gd`). |
 | 14 | Armour, shields, weak points? | An armoured hull refuses all damage; a generator bubble of `shield_capacity` 120 covers the core and engines; no locks and no weak-point prompt. |
@@ -369,7 +377,7 @@ hurtbox and the hull's sockets are exact.
 | 16 | Better combined with? | The interceptors its wrecked weapons release; no encounter adds allies to it. |
 | 17 | Deterministic tests? | Yes: `test_dreadnought.gd`, `test_dreadnought_weapons.gd`, `test_dreadnought_ram.gd`, `test_dreadnought_wake.gd`, `test_dreadnought_density.gd`. Nothing was play-tested. |
 
-**Known gaps:** the broadsides have no visual telegraph, only the turning head (Phase 20); the ram's line freezes 0.48 s into the 1.2 s wind-up but the engine lights turn white only when the charge starts, so the frozen aim is shown by the lane, not by white (Phase 20); the root `StateLight` is never driven (Phase 20); the raised Hard caps do nothing against one player (Phase 18, the "one more gun" question); no capital wreck (Phase 19); the torpedo passes through a wreck or asteroid (`EnemyOrdnance` collides with neither, as for the Bomber's pursuit bomb), so cover never stops it; the fan is plain by design and dies on cover even at a player well behind it; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the broadsides have no visual telegraph, only the turning head (Phase 20); the ram's line freezes 0.48 s into the 1.2 s wind-up but the engine lights turn white only when the charge starts, so the frozen aim is shown by the lane, not by white (Phase 20); the root `StateLight` is never driven (Phase 20); the raised Hard caps do nothing against one player (Phase 18, the "one more gun" question); no capital wreck (Phase 19); it cannot steer round a danger that appears inside its turning circle, and its ram ignores hazards (both by design); the torpedo passes through a wreck or asteroid (`EnemyOrdnance` collides with neither, as for the Bomber's pursuit bomb), so cover never stops it; the fan is plain by design and dies on cover even at a player well behind it; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Tests
 
@@ -381,7 +389,7 @@ hurtbox and the hull's sockets are exact.
 - `tests/integration/test_dreadnought_movement.gd` (t7): turn radii fitted from positions (twin engines equal; one engine: the config ratio, the radii and the
   crab, both dead sides), crippled HOLD and thrusters (× critical), the Open Space approach on a curve, the 700 ± 150 orbit with the broadside abeam, the side
   switch, the forced listing side, jets, lose / leash / `start_engaged`, the Assault ENTER and two stadium laps (bands, alternating sides, hull corners in the
-  projectile rect), the listing loop shift and the isolated end-turn overshoot (with a control), config invariants.
+  projectile rect), the listing loop shift and the isolated end-turn overshoot (with a control), config invariants; and (Phase 19 t8) steering round wrecks and a well from dead ahead (clearance, one side, no sideways slide; controls: the side forgotten, the mover's own stage), a bit-identical path among its own exhaust, listing, crippled drag, the ram and Assault ignoring a wreck.
 - `tests/integration/test_dreadnought_ram.gd` (t10): the cycle in order, the freeze, the nose within 1° on every CHARGE tick and the overshoot, contact damage 25 / 35, no ram without an engine or before `critical`, the LINE_UP rates per side against the config formula, the six Assault dive positions inside the projectile rect, the fairness inequality, own fire (rocket-free cycle, the charge overtaking its torpedo), the §25 `ram_enabled` row, the cap and the abort.
 - `tests/integration/test_dreadnought_sprites.gd` (t13): every file's size / corners / opacity, the hull's empty sockets, hull and parts wired at scale 1 at hurtbox size, each part's smaller stump, plumes (children of the engines, freed with a wrecked engine), the smoke and overlay by phase, one deferred chunk per destroyed part (none for the core or while dying, harmless, self-freeing), no Carrier / fortress art left.
 - `tests/integration/test_dreadnought_density.gd` (t12): the measured Assault density in six phase states × five player positions against the frozen Ph11 bounds (see *Measured Assault density*).

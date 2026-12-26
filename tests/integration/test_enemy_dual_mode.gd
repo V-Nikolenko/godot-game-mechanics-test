@@ -646,6 +646,7 @@ const HAZARD_PROFILES := [
 	["heavy_gunship", 1.0, 90.0, 0.6],
 	["carrier", 1.0, 140.0, 0.8],
 	["space_fortress", 1.0, 190.0, 0.95],
+	["dreadnought", 1.0, 60.0, 0.85],
 ]
 
 

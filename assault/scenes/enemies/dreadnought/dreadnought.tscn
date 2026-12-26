@@ -183,6 +183,7 @@ max_turn_rate = 2.5
 turn_lerp = 0.0
 acceleration = 0.0
 braking = 0.0
+hazard_fine_drift = true
 
 [node name="Brain" type="Node" parent="."]
 script = ExtResource("7_dn")

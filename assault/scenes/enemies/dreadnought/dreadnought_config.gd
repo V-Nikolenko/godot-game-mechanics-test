@@ -169,6 +169,11 @@ const DIFFICULTY_VALUES := {
 @export var jets_cooldown: float = 8.0
 @export var jets_turn_factor: float = 2.5
 
+@export_group("Hazards")
+## Open Space: how far ahead, in seconds of flight, the hunt looks for wrecks and wells to turn away from (`EnemyMover.steer_clear`). Long, because a full turn
+## is a circle of ≈ 343 px radius. With `ShipConfig.hazard_avoidance` 1.0 (a wreck's danger is at most 0.6, so anything lower reacts too late).
+@export var avoid_lookahead: float = 4.0
+
 @export_group("Engine loss")
 ## One engine (`listing`): speed × `one_engine_speed`; turning toward the dead side × 1.0, toward the live side × `one_engine_live_turn`; the heading yaws
 ## toward the dead side at `one_engine_yaw_bias` rad/s and the hull crabs toward it at `one_engine_drift` px/s. Full-turn radii sqrt(v² + drift²) / ω:

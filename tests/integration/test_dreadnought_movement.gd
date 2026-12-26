@@ -3,6 +3,9 @@
 ## the section headers follow). Intent tests; rows 1-3 run in both harnesses, 4-6 are the Open Space hunt, 7 the Assault stadium (row 8 is
 ## test_dreadnought.gd's §25 row, which now builds `movement`).
 ##
+## Section 8 is Phase 19 t8 (docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md §2.8): in Open Space the brain bends its wanted heading round a wreck or a well
+## (`EnemyMover.steer_clear()`), never its velocity alone.
+##
 ## Every row spawns through `tests/helpers/dreadnought_fixture.gd` (quiet, physics off) and hand-ticks with its `hand_tick` (the position written from the
 ## velocity), so positions are the brain's model integrated exactly. Engine loss is measured on POSITIONS (fitted circles, displacement), never the sprite.
 ## Rows 1-2 drive the brain's `turn_request` test seam ("a fixed full turn request"); every number is read from the shipped config.
@@ -11,6 +14,8 @@ extends GutTest
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
 const FIXTURE: GDScript = preload("res://tests/helpers/dreadnought_fixture.gd")
 const SHIPPED: DreadnoughtConfig = preload("res://assault/scenes/enemies/dreadnought/dreadnought_config.tres")  # read only
+const WRECK: GDScript = preload("res://tests/helpers/fixture_wreck.gd")
+const WELL_SCENE: PackedScene = preload("res://assault/scenes/hazards/gravity_well/gravity_well.tscn")
 const Phase := DreadnoughtBrain.Phase
 const TurnRequest := DreadnoughtBrain.TurnRequest
 
@@ -19,6 +24,14 @@ const DT := 1.0 / 60.0
 const HULL_HALF := Vector2(104.0, 224.0)
 ## A player far from everything (no jets, no lose clock: the fixture spawns engaged).
 const FAR := Vector2(640.0, 6000.0)
+## A player this far dead ahead of a hull at the origin: the hunt's wanted heading is straight down (+y), at the danger.
+const DEAD_AHEAD := Vector2(0.0, 1.0e6)
+const DANGER_Y := 1100.0
+## Hull centre to a danger's edge, px (half the hull's width is 104).
+const CLEARANCE := 105.0
+## A jinking player steps this far either side of dead ahead (≈ 2 degrees at `DEAD_AHEAD`'s distance) every `JINK_PERIOD` s.
+const JINK_X := 35000.0
+const JINK_PERIOD := 0.25
 
 var _roots: Array[Node] = []
 
@@ -511,3 +524,197 @@ func test_assault_stadium_fits_its_turn_rate() -> void:
 	assert_almost_eq(r, 120.0, 0.001, "the end radius is derived from the legs")
 	assert_lte(SHIPPED.assault_cruise_speed / r, SHIPPED.assault_turn_rate, "the stadium's end turn fits assault_turn_rate")
 	assert_lte(SHIPPED.assault_cruise_speed * SHIPPED.critical_speed_factor / r, SHIPPED.assault_turn_rate, "and in critical")
+
+
+# ══ 8. Steering round danger ════════════════════════════════════════════════════════════════════
+
+## A wreck of [param radius] at [param at]; a [param radius] of 0 is the hub's gravity well. Returns the radius its edge is measured from.
+func _danger(h, at: Vector2, radius: float) -> float:
+	if radius > 0.0:
+		var wreck: Node2D = WRECK.new()
+		wreck.info.radius = radius
+		wreck.position = at
+		h.root.add_child(wreck)
+		return radius
+	var well := WELL_SCENE.instantiate() as HazardField
+	well.position = at
+	h.root.add_child(well)
+	return well.radius
+
+
+func _mover(d: Dreadnought) -> EnemyMover:
+	return d.get_node("EnemyMover") as EnemyMover
+
+
+## A hunt from the origin straight at a danger 1100 px ahead and [param offset] px off the line, until 200 px past it. `clearance`: the closest the hull
+## centre came to the edge; `sides`: the sides the wanted heading turned before the ship was past; `off_nose`: the worst angle of the ship's own velocity
+## (drift excluded) off its nose, degrees. [param memory] false forgets the chosen side every tick; [param by_heading] false leaves the avoidance to the
+## mover's own stage (the brain holds its heading), which only bends the velocity; [param jink] makes the player step left and right of dead ahead.
+func _fly_at(radius: float, offset: float, memory := true, by_heading := true, jink := false) -> Dictionary:
+	var h = _world("open_space", DEAD_AHEAD)
+	var d := _spawn(h, {"pos": Vector2.ZERO})
+	var at := Vector2(offset, DANGER_Y)
+	var edge := _danger(h, at, radius)
+	var mover := _mover(d)
+	if not by_heading:
+		FIXTURE.hand_tick(d, DT)
+		mover.avoid_by_heading = false
+		d.brain().turn_request = TurnRequest.STRAIGHT
+	var out := {"clearance": INF, "sides": {}, "off_nose": 0.0, "end_y": 0.0}
+	for i in roundi(30.0 / DT):
+		if jink:
+			h.player.global_position = DEAD_AHEAD + Vector2(JINK_X if int(i * DT / JINK_PERIOD) % 2 == 0 else -JINK_X, 0.0)
+		if not memory:
+			mover._avoid_prev = Vector2.ZERO
+		FIXTURE.hand_tick(d, DT)
+		var p := d.global_position
+		out.clearance = minf(out.clearance, p.distance_to(at) - edge)
+		out.off_nose = maxf(out.off_nose, rad_to_deg(absf(mover.own_velocity().angle_to(d.brain().heading()))))
+		var turn := Vector2.DOWN.angle_to(mover._avoid_prev) if mover._avoid_prev != Vector2.ZERO else 0.0
+		if p.y < DANGER_Y and absf(turn) > deg_to_rad(5.0):
+			out.sides[signf(turn)] = true
+		out.end_y = p.y
+		if p.y > DANGER_Y + 200.0:
+			break
+	d.free()
+	return out
+
+
+func test_it_turns_away_from_a_wreck_and_a_well_along_its_nose() -> void:
+	for radius: float in [25.0, 65.0, 0.0]:
+		for offset: float in [0.0, 30.0, 80.0]:
+			var run := _fly_at(radius, offset)
+			var what := "%s, %.0f px off the line" % ["the well" if radius == 0.0 else "wreck r %.0f" % radius, offset]
+			assert_gte(run.clearance, CLEARANCE, "%s: hull centre to edge" % what)
+			assert_eq(run.sides.size(), 1, "%s: one side, never flipped (%s)" % [what, run.sides.keys()])
+			assert_lt(run.off_nose, 1.0, "%s: no sideways slide" % what)
+			assert_gt(run.end_y, DANGER_Y + 200.0, "%s: and it got past" % what)
+
+
+func test_the_steering_needs_its_memory_and_the_heading() -> void:
+	# A player jinking dead ahead moves the wanted heading to either side of the wreck: only the remembered side keeps the hull from dithering into it.
+	var held := _fly_at(25.0, 0.0, true, true, true)
+	assert_eq(held.sides.size(), 1, "a jinking player: one side, never flipped (%s)" % [held.sides.keys()])
+	assert_gte(held.clearance, CLEARANCE, "and still clear")
+	var forgetful := _fly_at(25.0, 0.0, false, true, true)
+	assert_eq(forgetful.sides.size(), 2, "control: the side forgotten every tick, it changes its mind")
+	assert_lt(forgetful.clearance, HULL_HALF.x, "control: and the hull clips the wreck (%.0f px)" % forgetful.clearance)
+	var sliding := _fly_at(65.0, 0.0, true, false)
+	assert_gt(sliding.off_nose, 1.0, "control: the mover's own stage slides the hull sideways (%.1f degrees)" % sliding.off_nose)
+
+
+## 20 s of hunting a near player inside a world with a hazard container, so its own exhaust burns all the way; positions and headings, and the live puffs.
+## [param wreck] finite: a wreck there too.
+func _exhaust_run(avoidance: float, wreck: Vector2 = Vector2.INF) -> Dictionary:
+	var h = _world("open_space", Vector2(900.0, 500.0))
+	var container := Node2D.new()
+	container.add_to_group(Hazards.CONTAINER_GROUP)
+	h.root.add_child(container)
+	var d := _spawn(h, {"pos": Vector2.ZERO})
+	_mover(d).hazard_avoidance = avoidance
+	if wreck.is_finite():
+		_danger(h, wreck, 65.0)
+	var out := {"path": [], "puffs": 0}
+	for i in roundi(20.0 / DT):
+		FIXTURE.hand_tick(d, DT)
+		out.path.append([d.global_position, d.brain().heading()])
+		if i % 120 == 119:
+			await get_tree().process_frame  # the puffs attach deferred
+	out.puffs = container.get_child_count()
+	d.free()
+	return out
+
+
+func test_its_own_exhaust_leaves_the_path_bit_identical() -> void:
+	var steering: Dictionary = await _exhaust_run(SHIPPED.hazard_avoidance)
+	var blind: Dictionary = await _exhaust_run(0.0)
+	assert_gte(steering.puffs, 30, "precondition: its own puffs are alive (%d)" % steering.puffs)
+	assert_eq(var_to_bytes(steering.path), var_to_bytes(blind.path), "heading and position, bit for bit")
+	var blocked: Dictionary = await _exhaust_run(SHIPPED.hazard_avoidance, blind.path[roundi(12.0 / DT)][0])
+	assert_ne(var_to_bytes(blocked.path), var_to_bytes(blind.path), "control: a wreck on that path does change it")
+
+
+## A listing hull flown dead ahead for [param seconds]; [param at] finite: a wreck of [param radius] there.
+func _listing_run(avoidance: float, at: Vector2 = Vector2.INF, radius: float = 0.0, seconds: float = 18.0) -> PackedVector2Array:
+	var h = _world("open_space", DEAD_AHEAD)
+	var d := _spawn(h, {"pos": Vector2.ZERO})
+	FIXTURE.kill_part(d, &"engine_port")
+	_mover(d).hazard_avoidance = avoidance
+	if at.is_finite():
+		_danger(h, at, radius)
+	var path := _run(d, seconds)
+	d.free()
+	return path
+
+
+func test_a_listing_hull_still_turns_away() -> void:
+	# The wreck goes where the unhindered path is at DANGER_Y: on the curve a listing hull flies.
+	var at := Vector2.INF
+	for p in _listing_run(SHIPPED.hazard_avoidance):
+		if p.y >= DANGER_Y:
+			at = p
+			break
+	assert_true(at.is_finite(), "precondition: it flew %.0f px" % DANGER_Y)
+	for radius: float in [25.0, 65.0]:
+		for avoidance: float in [SHIPPED.hazard_avoidance, 0.0]:
+			var clearance := INF
+			for p in _listing_run(avoidance, at, radius):
+				clearance = minf(clearance, p.distance_to(at) - radius)
+			if avoidance > 0.0:
+				assert_gte(clearance, 55.0, "wreck r %.0f: hull centre to edge (%.0f px)" % [radius, clearance])
+			else:
+				assert_lt(clearance, 0.0, "control, wreck r %.0f: without avoidance it passes over the centre" % radius)
+
+
+func test_a_crippled_hull_is_dragged_toward_a_well() -> void:
+	var h = _world("open_space", DEAD_AHEAD)
+	var d := _spawn(h, {"pos": Vector2.ZERO})
+	FIXTURE.kill_part(d, &"engine_port")
+	FIXTURE.kill_part(d, &"engine_starboard")
+	var centre := Vector2(300.0, 0.0)  # outer field: a pull the snap would eat without `hazard_fine_drift`
+	_danger(h, centre, 0.0)
+	_run(d, 8.0)
+	assert_eq(d.brain().phase, Phase.HOLD, "precondition: crippled")
+	assert_lt(d.global_position.distance_to(centre), 250.0, "it cannot steer away (%.0f px left)" % d.global_position.distance_to(centre))
+
+
+## The positions of a ram at a player 900 px ahead, to the end of its charge; [param wreck]: a wreck across the line.
+func _ram_run(wreck: bool) -> Dictionary:
+	var h = _world("open_space", Vector2(0.0, 900.0))
+	var d := _spawn(h, {"pos": Vector2.ZERO, "ram": true, "props": {"ram_first_delay": 0.0}})
+	FIXTURE.ladder(d, [[&"core", SHIPPED.critical_core_ratio]])
+	var at := Vector2(0.0, 450.0)
+	if wreck:
+		_danger(h, at, 65.0)
+	var out := {"path": PackedVector2Array(), "charged": false, "closest": INF}
+	for i in roundi(20.0 / DT):
+		FIXTURE.hand_tick(d, DT)
+		out.path.append(d.global_position)
+		out.closest = minf(out.closest, d.global_position.distance_to(at))
+		out.charged = out.charged or d.brain().phase == Phase.CHARGE
+		if d.brain().phase == Phase.RECOVER:
+			break
+	d.free()
+	return out
+
+
+func test_its_ram_ignores_a_wreck() -> void:
+	var clear := _ram_run(false)
+	var blocked := _ram_run(true)
+	assert_true(blocked.charged, "precondition: it charged")
+	assert_lt(blocked.closest, 65.0, "straight through the wreck (%.0f px from its centre)" % blocked.closest)
+	assert_eq(blocked.path, clear.path, "LINE_UP, WIND_UP and CHARGE fly as if it were not there")
+
+
+func test_assault_never_steers_round() -> void:
+	var paths := []
+	var at := Vector2.INF
+	for wreck in [false, true]:
+		var h = _world("assault", Vector2(640.0, 650.0))
+		var d := _spawn(h, {"pos": Vector2(640.0, 200.0)})
+		if wreck:
+			_danger(h, at, 65.0)
+		paths.append(_run(d, 8.0))
+		at = paths[0][roundi(4.0 / DT)]  # on the loop it flies
+		d.free()
+	assert_eq(paths[1], paths[0], "the loop is fixed to the corridor: identical with a wreck on it")

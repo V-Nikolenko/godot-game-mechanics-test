@@ -193,7 +193,7 @@ func _phase_of(d: Dreadnought, step) -> BossPhase:
 func test_the_armoured_hull_and_its_eight_parts_as_authored(mode: String = use_parameters(MODES)) -> void:
 	var expected := {
 		"max_health": 900, "collision_damage": 25, "score_value": 1500, "counts_toward_wave_clear": true, "counts_as_escape": true,
-		"hazard_avoidance": 0.3, "hazard_margin": 60.0, "hazard_resistance": 0.85, "wreck_chance": 0.0,
+		"hazard_avoidance": 1.0, "hazard_margin": 60.0, "avoid_lookahead": 4.0, "hazard_resistance": 0.85, "wreck_chance": 0.0,
 		"torpedo_tube_health": 200, "missile_rack_health": 220, "broadside_health": 260, "shield_generator_health": 160, "core_health": 900,
 		"engine_health": 240, "shield_capacity": 120, "shield_regen_delay": 3.0, "shield_regen_seconds": 4.0, "shield_reboot_seconds": 6.0,
 		"shield_pad": 10.0, "critical_core_ratio": 0.35, "core_blink_period": 0.25, "emergency_strobe_period": 0.2, "death_sequence_duration": 2.4,
@@ -239,7 +239,7 @@ func test_the_armoured_hull_and_its_eight_parts_as_authored(mode: String = use_p
 	assert_eq([d.contact_profile.mode, d.contact_profile.shove_speed], [ContactProfile.Mode.ARMOR, 260.0], "%s: ARMOR, 260" % mode)
 	var mover := d.get_node("EnemyMover") as EnemyMover
 	assert_eq([mover.turn_lerp, mover.acceleration, mover.braking, mover.max_turn_rate], [0.0, 0.0, 0.0, 2.5], "%s: the mover as authored" % mode)
-	assert_almost_eq(mover.hazard_avoidance, 0.3, 0.0001, "%s: hazard avoidance from the config" % mode)
+	assert_almost_eq(mover.hazard_avoidance, 1.0, 0.0001, "%s: hazard avoidance from the config" % mode)
 	assert_almost_eq(mover.hazard_resistance, 0.85, 0.0001, "%s: a heavy dreadnought partially resists (IDEAS §18.6)" % mode)
 
 	# The config wins over the scene, and the children read the private copy.

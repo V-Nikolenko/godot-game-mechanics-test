@@ -18,7 +18,8 @@
 ## 3. avoidance stage (`_avoid()`, plan §2.4): `Steering.context_avoid()` over `Hazards.around()`, minus
 ##    any line-of-sight blocker the actor has claimed (its own cover) and any hazard whose `exempt_group` the
 ##    actor is in (its own pair's beam, Phase 8 §2.6); skipped while boosting, so every
-##    committed run (`boost()`) flies straight through and can be baited;
+##    committed run (`boost()`) flies straight through and can be baited. Also skipped with `avoid_by_heading` on
+##    (the Dreadnought, Phase 19 t8): the brain bends its own wanted heading through `steer_clear()` instead;
 ## 4. accel/braking limits against `own_velocity()` (skipped while boosting);
 ## 5. drift: `HazardDrift` fed `Hazards.accel_at(pos)`, added to `v` **only when non-zero** (adding a
 ##    zero vector turns a -0.0 component into +0.0 and flips `angle()` by 2π) — also while boosting;
@@ -66,6 +67,9 @@ const DEFAULT_SPRITE_FORWARD_ANGLE := PI / 2.0
 ## Keeps a drift too weak to build up past `HazardDrift.SNAP_SPEED` (`keeps_small_feed`): for a ship whose resistance is high enough to lose the whole pull to
 ## the snap (the Carrier, the Space Fortress). False = the snap as it always was.
 @export var hazard_fine_drift: bool = false
+## Set by a brain that flies along its own heading (the Dreadnought): `step()` no longer bends the velocity, which would slide
+## such a hull sideways; the brain asks `steer_clear()` for a direction to turn to. False = the avoidance stage in `step()`.
+var avoid_by_heading: bool = false
 
 ## The body this mover drives: the parent, if it is a `CharacterBody2D`; null otherwise (inert).
 var actor: CharacterBody2D
@@ -82,7 +86,8 @@ var _boost_left: float = 0.0
 var _constraint_released: bool = false
 var _drift := HazardDrift.new()
 var _last_drift: Vector2 = Vector2.ZERO
-## The avoidance stage's previous heading (its `prev_dir`): cleared whenever the stage does not run.
+## The avoidance stage's previous heading (its `prev_dir`): cleared whenever the stage does not run. With `avoid_by_heading` it
+## is the memory of the side `steer_clear()` chose, and only that, `halt()` and a boost write it.
 var _avoid_prev: Vector2 = Vector2.ZERO
 ## Set (never cleared) by the idle cost tier's first tick (`EnemyBrain.idle_tier_skip()`, Phase 14 t14): from then on `step()` keeps
 ## each step's requests for `repeat_last_request()`. False on every ship that is never tiered, which then saves nothing.
@@ -185,6 +190,16 @@ func halt() -> void:
 		actor.velocity = Vector2.ZERO
 
 
+## The avoidance stage asked for by the brain (`avoid_by_heading`): [param desired] bent round the hazards reachable within
+## [param lookahead] seconds of it, or [param desired] itself, bit for bit, when nothing is in the way. Keeps the chosen side
+## for the next call. A slow-turning hull passes a longer lookahead than `Steering.CONTEXT_LOOKAHEAD`.
+func steer_clear(desired: Vector2, lookahead: float) -> Vector2:
+	if actor == null or Hazards.count() == 0:
+		_avoid_prev = Vector2.ZERO
+		return desired
+	return _avoid(desired, lookahead)
+
+
 # ── Steering wrappers: one-liners over `Steering`, no maths of their own ───────────────────────
 
 func seek(target_pos: Vector2, speed: float) -> void:
@@ -269,8 +284,9 @@ func step(delta: float) -> void:
 		if factor < 1.0:
 			desired *= factor
 	if hazards_live and not boosting:
-		desired = _avoid(desired)
-	else:
+		if not avoid_by_heading:
+			desired = _avoid(desired)
+	elif boosting or not avoid_by_heading:
 		_avoid_prev = Vector2.ZERO  # a committed run, or no hazard left: no stale bias when one reappears
 
 	var v := desired
@@ -324,12 +340,12 @@ func step(delta: float) -> void:
 ## (the body still collides with it); a well is never dropped, claimed or not. A hazard whose `exempt_group` the actor
 ## is in is dropped too (Phase 8 §2.6: a twin pair never avoids its own beam). Nothing in reach returns
 ## `desired` itself, so a ship with no hazard near flies exactly as before.
-func _avoid(desired: Vector2) -> Vector2:
+func _avoid(desired: Vector2, lookahead: float = Steering.CONTEXT_LOOKAHEAD) -> Vector2:
 	if hazard_avoidance <= 0.0 or desired == Vector2.ZERO:
 		_avoid_prev = Vector2.ZERO
 		return desired
 	var pos := actor.global_position
-	var infos := Hazards.around(pos, hazard_margin + desired.length() * Steering.CONTEXT_LOOKAHEAD)
+	var infos := Hazards.around(pos, hazard_margin + desired.length() * lookahead)
 	for i in range(infos.size() - 1, -1, -1):
 		var info: HazardInfo = infos[i]
 		if info.line_of_sight_blocker and info.is_claimed_by(actor):
@@ -340,7 +356,7 @@ func _avoid(desired: Vector2) -> Vector2:
 		_avoid_prev = Vector2.ZERO
 		return desired
 	var out := Steering.context_avoid(pos, desired, infos, hazard_avoidance, hazard_margin,
-			Steering.CONTEXT_LOOKAHEAD, _avoid_prev)
+			lookahead, _avoid_prev)
 	_avoid_prev = out.normalized()
 	return out
 

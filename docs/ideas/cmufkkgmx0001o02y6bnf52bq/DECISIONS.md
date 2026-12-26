@@ -6173,3 +6173,10 @@ Dreadnought; "the three armoured" = the last three.
 - `CarrierBrain._apply_hazard_profile()` and `FortressBrain._apply_avoidance()` write the mover's hazard fields every tick, so a test that sets one on a ticked
   Carrier or Fortress is overwritten (set the config, or drive the mover without the brain).
 
+**As built, t8 (the Dreadnought steers).**
+- As planned: `EnemyMover.steer_clear()` / `avoid_by_heading`, `DreadnoughtConfig.avoid_lookahead` 4.0, avoidance 1.0; `hazard_fine_drift` is now set on the
+  Dreadnought too.
+- **A still or far-off player never makes it flip sides, even with the memory cleared** (the plan's control expected the head-on run to go through the wreck). The
+  memory matters when the wanted heading moves from side to side: the control uses a player jinking ±2° dead ahead, where the forgetful hull changes its mind and
+  clips the wreck.
+

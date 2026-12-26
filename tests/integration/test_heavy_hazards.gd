@@ -34,7 +34,7 @@ const WELL_CORE := 90.0
 const WELL_RADIUS := 420.0
 ## `HazardDrift`'s decay, per second (half-life 0.35 s).
 const DRIFT_K := log(2.0) / 0.35
-const RESISTANCE := {&"gunship": 0.6, &"carrier": 0.8, &"fortress": 0.95}
+const RESISTANCE := {&"gunship": 0.6, &"carrier": 0.8, &"fortress": 0.95, &"dreadnought": 0.85}
 ## Hull centre to wreck edge (px) a steering ship keeps: more than the Carrier's half width 88 and the Fortress's radius 176.
 const CLEARANCE := {&"carrier": 100.0, &"fortress": 185.0}
 const FIXTURE_WRECK: GDScript = preload("res://tests/helpers/fixture_wreck.gd")
@@ -410,7 +410,7 @@ func _pull_at(distance: float) -> float:
 
 func test_a_wells_drift_is_the_pull_less_the_ships_resistance() -> void:
 	for mode in MODES:
-		for distance: float in [90.0, 150.0]:
+		for distance: float in [90.0, 150.0, 300.0]:
 			for kind: StringName in RESISTANCE:
 				var h = _world(mode)
 				var ship := _spawn(h, kind)
@@ -426,7 +426,7 @@ func test_a_wells_drift_is_the_pull_less_the_ships_resistance() -> void:
 					resistance = 1.0  # the crossing feels no pull
 				var want := _pull_at(distance) * (1.0 - resistance) / DRIFT_K
 				assert_almost_eq(drift, want, want * 0.05, "%s %s at %.0f px: drift" % [mode, kind, distance])
-				if mode == "assault" and kind != &"gunship":
+				if mode == "assault" and kind in [&"carrier", &"fortress"]:  # the Dreadnought's brain simply does not steer there
 					assert_eq(mover.hazard_avoidance, 0.0, "assault %s: no avoidance" % kind)
 				ship.free()
 
