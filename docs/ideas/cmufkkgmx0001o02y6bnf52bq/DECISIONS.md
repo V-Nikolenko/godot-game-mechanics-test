@@ -6121,7 +6121,8 @@ it does not list.
 
 ## Phase 19 - Enemy rework, phase 19: hazards, line of sight and wrecks for the heavy ships and bosses (2026-12-26)
 
-Plan: `docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md` (19 tasks, t1-t19). Proposed; the owner has not approved it yet. Every number is a first guess. "The four" = Heavy Gunship, Carrier, Space Fortress,
+Plan: `docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md` (19 tasks, t1-t19). Proposed, revised once after the plan review; the owner has not approved it yet. Movement and missile numbers were
+measured on prototypes; how they feel is a first guess. "The four" = Heavy Gunship, Carrier, Space Fortress,
 Dreadnought; "the three armoured" = the last three.
 
 **Scope re-read against the epic text.**
@@ -6132,27 +6133,34 @@ Dreadnought; "the three armoured" = the last three.
 **Changes earlier decisions, on purpose.**
 - **Hazard resistance:** Carrier 1.0 -> 0.8, Space Fortress 1.0 -> 0.95 (Phases 10 and 11 made both immune). The Carrier stays at 1.0 in its Assault crossing (90 +/- 1 px/s) and while its ram is armed with a live engine (Phase 18's leash promise). Before the
   overload a well may carry it past its circle; it comes back by itself.
-- **Avoidance:** 0.7 for the three armoured, margins 140 / 190 / 120. In Assault it is off for all three.
+- **Avoidance:** 1.0 for the three armoured (Carrier margin 140, Fortress 190, Dreadnought 60 with a 4 s lookahead). 1.0 only means "reacts to any danger": below it a ship ignores a wreck in the outer part of its reach and clips it. How much a
+  ship resists a pull is `hazard_resistance` alone. In Assault avoidance is off for all three, and for the Carrier also while its ram is armed with a live engine.
+- **Within 250 px of a fixed destination** (Fortress station and anchor, Carrier retreat point and way home) avoidance is off, or the ship circles a wreck near it for ever.
+- **The Carrier pushes out of a well** in every Open Space phase but the ram, at whole engine speed, instead of holding or correcting its range.
 - **Enemy weapons may reach `enemy_parts`** (Phase 10 left that open): hazard pulses (t6) and beams / rings (t17), only through the ship's own answer, one part per pulse. `enemy_parts` is never added to a victim group.
-- **"Ordnance that steers fires past cover" now also arrives:** guided rockets and the energy torpedo curve round one blocker. Hugging the cover (90 px) still works; Dumb rockets and submunitions still hit it.
+- **"Ordnance that steers fires past cover" now also arrives:** guided rockets curve round one blocker, found at their body's width and held until there is room for the body. Hugging the cover (90 px) still works; Dumb rockets, submunitions and a rocket launched
+  right in front of a big wreck still hit it. A blocked line turns Dumb into Pursuit only on a launcher with `pursuit_chance` > 0, so the Dreadnought's fan stays Dumb.
 - **A pursuit bomb and the torpedo fly straight inside a lit jammer**, like every other seeker.
 - `wreck_chance` of the four is no longer 0.
 
 **Architecture and names later phases build on.**
 - `TurretMount.line_clear(target)`: asked by the host brain, **never inside `tick()`**, so a route cue always fires.
-- `CoverDetour` (`global/enemy_ai/cover_detour.gd`), `LineOfSight.blocker_radius()`, `EnemyOrdnance.steers_round_cover`.
+- `CoverDetour` (`global/enemy_ai/cover_detour.gd`), `LineOfSight.blocker_radius()`.
 - `HullReach` (`global/hazards/hull_reach.gd`); duck types `hull_gap(at)`, `hazard_hurt_box(at, radius)`, `beam_hurt_boxes()`. A blast that touches the hull hurts the nearest live, vulnerable part, wherever that part is; the Heavy Gunship answers its hull.
-- `EnemyMover.avoid_by_heading` / `steer_clear(desired, lookahead)` for a ship that flies along its nose.
-- `Hazards.dangers_around()`: pull or damage only, never wrecks or jammers.
-- `ShipConfig.capital_wreck`; `WreckScenes.capital_pieces()` / `spawn_capital()`; `Wreck.solid_once_clear` (a ghost while any ship is on it), `Wreck.piece_group` (the alive cap counts a ship's pieces as one), `Wreck.crush()`. Each piece stays an ordinary one-circle wreck. Pieces
+- `EnemyMover.avoid_by_heading` / `steer_clear(desired, lookahead)` for a ship that flies along its nose. With it on, only `steer_clear()` writes the mover's memory of the chosen side.
+- `Hazards.dangers_around(pos, reach, asker)`: pull or damage only; never wrecks, jammers, engine wakes or a field that exempts the asker.
+- `ShipConfig.capital_wreck`; `WreckScenes.capital_pieces()` / `spawn_capital()`; `Wreck.solid_once_clear` (a ghost while any ship is on it, and then not reported as cover), `Wreck.piece_group` (the alive cap counts a ship's pieces as one), `Wreck.crush()`. Each piece stays an ordinary one-circle wreck. Pieces
   are not explosive. The bosses leave theirs at the end of the 2.4 s sequence.
 - `HullCrusher` on the four: any wreck a ship left is crushed on touch, a placed structure only by a ram or boost (`is_ramming()`).
-- `SwarmDroneBrain.Phase.GUARD` and `guard(host, seconds)`: set by the launcher on its child, not a `SquadComms` order.
+- `SwarmDroneBrain.Phase.GUARD` and `guard(host, seconds)`: set by the launcher on its child, not a `SquadComms` order. The host answers `guard_wanted()` (Open Space, and only while the Carrier's missile bank is not armed: its rockets would
+  hit the drones) and `guard_index(child)` (0 = on the line, then +/-28 px). Off in Assault: the crossing closes too fast for a screen.
+- A boost to a point must leave braking room (`v² / (2 x braking)`): the Heavy Gunship overshot by 290 px without it.
 - **None of this is a boss phase:** `phase_snapshot()` gets no new entry.
 - **Route ships** feel no pull, avoidance or sight rule and crush nothing; damage, EMP, wrecks and projectile rules reach them.
 - The hub gets `HeavyGround` (a gravity well and a derelict) beside `TacticalSpace`, with its own clearance sweep and one named exception, the Heavy Gunship.
 
 **Deferred or declined.**
 - Phase 20: difficulty of every number here (nothing is tagged), and the checklist audit of the changed rows.
+- Known gap, left alone: the energy torpedo and the Bomber's bombs (`EnemyOrdnance`) pass through wrecks.
 - Declined: enemy hulls blocking sight, squad-shared cover, wreckage of turrets and jammers, route ships feeling hazards, torque or multi-point sampling, solid hulls, the Razor Drone inspecting debris while idle (§18.5, passed on by Phase 14; unbuilt unless the owner asks).
 - Test time: t1 brings GUT from 216.5 s to 207 s or less; the phase's ceiling is 225 s.

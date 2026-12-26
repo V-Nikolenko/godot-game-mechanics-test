@@ -2,9 +2,9 @@
 
 ## Summary for the owner
 
-**What changes for you as the player.** The Heavy Gunship, Carrier, Space Fortress and Dreadnought stop ignoring the battlefield. A gravity well drags them, less the heavier they are. Mines, wells and exploding wrecks damage them, one part at a time, and an EMP works when it reaches the hull's edge. Each gun holds fire when a wreck is in its own way. Guided missiles bend around wrecks, but not if you hug the wreck. A dead capital ship can break into large pieces that you can hide behind.
+**What changes for you as the player.** The Heavy Gunship, Carrier, Space Fortress and Dreadnought stop ignoring the battlefield and steer round wrecks and wells. A gravity well drags them, less the heavier they are. Mines, wells and exploding wrecks damage them, one part at a time, and an EMP works when it reaches the hull's edge. Each gun holds fire when a wreck is in its own way. Guided missiles bend around wrecks, but not if you hug the wreck or they are launched right in front of it. A dead capital ship can break into large pieces that you can hide behind.
 
-**What gets built.** One hazard trick per ship: the Gunship boosts behind a wreck, the Carrier's drones shield it from you, the Fortress keeps danger zones between itself and you, and the Dreadnought drives you towards one. A Support Ship needs a clear line to shield an ally. The hub gets a gravity well and a wreck near the Heavy Gunship. New art is only nine wreck pieces.
+**What gets built.** One hazard trick per ship: the Gunship boosts behind a wreck, the Carrier's drones shield it from you until its core opens, the Fortress keeps danger zones between itself and you, and the Dreadnought drives you towards one. A Support Ship needs a clear line to shield an ally. The hub gets a gravity well and a wreck near the Heavy Gunship. New art is only nine wreck pieces.
 
 **Left out.** Enemy hulls blocking sight, wreckage of turrets and jammers, ships on fixed level routes reacting to hazards, and difficulty settings for any of this (next phase). In level 1 the Gunships and Carrier fly fixed routes, so there you will only see the damage, EMP, wreck and missile changes.
 
@@ -27,7 +27,7 @@
 - **Opt-in only.** Every shared change (`Hazards`, `EmpPulse`, `EnemyMover`, `EnemyRocket`, `Wreck`, `EnergyHitScan`) asks a duck-typed question or reads an export whose default is today's behaviour. A world with no hazard, wreck or asteroid stays bit-identical. Never edit a small-ship hazard row, a rocket dodge row, a hub seed row or `test_assault_determinism.gd` to get green.
 - **A hazard never writes a ship's motion.** `EnemyMover` is the only writer of velocity and rotation. "Is it stopped" reads `mover.own_velocity()`.
 - **A route ship feels no pull, sight or avoidance rule.** Its `RouteFollower` is the only motion writer and its cues always fire. Damage, EMP, wrecks and projectile rules do reach it. Route actions draw no random numbers.
-- **New names:** `TurretMount.line_clear(target)`; `CoverDetour` (`global/enemy_ai/cover_detour.gd`); `HullReach` (`global/hazards/hull_reach.gd`); duck types `hazard_hurt_box(at, radius) -> HurtBox` and `hull_gap(at) -> float` on the four; `EnemyMover.steer_clear()` / `avoid_by_heading`; `Hazards.dangers_around(pos, reach)`; `ShipConfig.capital_wreck`; `Wreck.solid_once_clear`, `Wreck.piece_group`, `Wreck.crush()`; `WreckScenes.spawn_capital()`; `HullCrusher` (`global/components/hull_crusher.gd`); `SwarmDroneBrain.Phase.GUARD`.
+- **New names:** `TurretMount.line_clear(target)`; `CoverDetour` (`global/enemy_ai/cover_detour.gd`); `HullReach` (`global/hazards/hull_reach.gd`); duck types `hazard_hurt_box(at, radius) -> HurtBox` and `hull_gap(at) -> float` on the four; `EnemyMover.steer_clear(desired, lookahead)` / `avoid_by_heading`; `Hazards.dangers_around(pos, reach, asker)`; `ShipConfig.capital_wreck`; `Wreck.solid_once_clear`, `Wreck.piece_group`, `Wreck.crush()`; `WreckScenes.spawn_capital()`; `HullCrusher` (`global/components/hull_crusher.gd`); `SwarmDroneBrain.Phase.GUARD`; `Carrier.guard_wanted()` / `guard_index(child)`.
 - **Hazard behaviour is not a boss phase.** Nothing here adds a key or entry to `phase_snapshot()`.
 - **Direct emits bypass bubbles.** `Hazards.pulse_damage` and enemy beams emit `received_damage` themselves, so an `EnemyShield` does not absorb them. This is the existing rule and stays.
 - **Random numbers:** no new draw on a brain's `rng` except the existing wreck roll. A wreck roll still draws nothing without a `HazardContainer`.
@@ -38,7 +38,9 @@
 **Conventions that bite**
 - Line of sight is cast on the physics step only (`Engine.is_in_physics_frame()`); a hand-ticked row counts the line as clear.
 - Clock rule: a countdown is over at `<= 1e-6`. Clocks accumulate `delta`; never a `Timer`.
-- `Hazards.count() > 0` is asked before any hazard query.
+- `Hazards.count() > 0` is asked before any hazard query. A boss's own exhaust puffs count too, so "no hazard" rows must also hold with only the ship's own exhaust around.
+- The player's position comes from `TargetInfo.player(get_tree())`.
+- A hand-ticked ship that may touch another body gets `collision_mask = 0` (the broadphase is stale between hand ticks).
 - Runtime hazards spawn deferred through `spawn_into()` into group `hazard_container`.
 - No hand-typed `uid://`. New scenes reference by path.
 - Hand-ticked rows with a boost start with `await _fresh_idle_delta()` (copy the helper from `tests/integration/test_heavy_gunship.gd`).
@@ -118,7 +120,7 @@ Never lower a tick count, a sample count or an assertion. Record before and afte
 
 **New, on `TurretMount`:** `line_clear(target: TargetInfo) -> bool`.
 - True at once when `fires_past_cover()`, when there is no target, or outside a physics frame.
-- Otherwise it returns a cached answer, refreshed by `LineOfSight.clear(space, muzzle_position(), target.position, [host RID])` when the answer matters this tick: phase TELEGRAPH or FIRE, or TRACK with the cooldown over and `_wants_telegraph(target, true)` true. It also refreshes when the cache is older than `LINE_REFRESH_TICKS` 12, so lights stay honest. The cache starts true.
+- Otherwise it returns a cached answer, refreshed by `LineOfSight.clear(space, muzzle_position(), target.position, [host RID])` when the answer matters this tick: phase TELEGRAPH or FIRE, or TRACK with the cooldown over and `_wants_telegraph(target, true)` true. It also refreshes when the cache is older than `LINE_REFRESH_TICKS` 12, so lights stay honest. **The cache starts out of date**, and is out of date again after the mount is set up, powered up or its host leaves an EMP, so the first answer that matters is always a real ray, never a default "clear".
 - No ray when nothing can block: `Hazards.count() == 0` and no node in group `asteroids`. That keeps empty worlds free and identical.
 
 **Callers.** In `_tick_weapons()` of `carrier_brain.gd`, `heavy_gunship_brain.gd`, `fortress_brain.gd` and `dreadnought_brain.gd`, and in `DefenseTurretBrain.tick()`, replace `(sees or mount.fires_past_cover())` by `mount.line_clear(target)` and remove the centre ray. View, arc, EMP, vent and jet conditions stay as they are. `EnemyBrain.can_see_player()` stays for the Fighter, Hacker, Laser Tender and Sniper.
@@ -130,11 +132,11 @@ Unchanged: pulse rings, the core bullet ring, beams (`blocked_by_cover` already 
 **Rejected:** keeping the centre ray (wrong as measured); a few shared hull points (another table to keep in step with the art).
 
 **Test rows** (allotment 2.0 s). New `tests/integration/test_gun_line_of_sight.gd`, real physics at 16x, both harnesses:
-- For one battery of each of the four: a medium wreck in front of the muzzle but off the hull-centre line → no round in the window. Control: the old centre ray (`can_see_player()`) reads clear in the same layout.
+- For one battery of each of the four: a medium wreck in front of the muzzle but off the hull-centre line → no round in the window, from the first tick of the fight. Assert "no round", not "no telegraph": the wanted-telegraph test uses last tick's aim, so one tick of warning light may show before it is withdrawn. Control: the old centre ray (`can_see_player()`) reads clear in the same layout.
 - The mirror case: the wreck on the centre line, the muzzle clear → it fires.
 - A burst already in FIRE stops when a wreck moves into the line.
 - A rocket mount fires in the blocked layout.
-- Unit rows on a fixture mount: no ray without blockers, the cache's refresh rule, a hand-ticked tick counts clear.
+- Unit rows on a fixture mount: no ray without blockers, the first call with a blocker present casts, the cache's refresh rule, a hand-ticked tick counts clear.
 - Existing `test_defense_turret.gd` row 15 stays green unedited.
 
 ### 2.3 The Support Ship needs a clear line to shield (t3)
@@ -155,7 +157,7 @@ The route cue `ward` (`support_ship_route_actions.gd`) is authored and stays as 
 
 Inside a lit jammer field seekers fly straight, so an enemy that launches guided rockets at a player standing in one wastes them. `MissileCorvetteBrain._roll_kind()` already turns them into Dumb rockets. The mounts on the four and on turrets do not ask.
 
-- **`RocketBatteryMount.pick_kind()`:** make today's draw first, so no seed moves. If the result is PURSUIT and `Hazards.count() > 0` and `Hazards.jammer_at(player position) != null`, return DUMB. `kind_override >= 0` (a route cue) still wins and is not touched: the level author's order stands. The Carrier's bank is `missile_pursuit_chance` 1.0, a chance and not an order, so it does follow the rule.
+- **`RocketBatteryMount.pick_kind()`:** make today's draw first, so no seed moves. If the result is PURSUIT, `Hazards.count() > 0`, and `TargetInfo.player(get_tree())` has a target whose `position` lies in a lit jammer (`Hazards.jammer_at(position) != null`), return DUMB. That is the source `MissileCorvetteBrain._roll_kind()` uses; the mount's own `_aim_point` is a predicted point and is not used. `kind_override >= 0` (a route cue) still wins and is not touched: the level author's order stands. The Carrier's bank is `missile_pursuit_chance` 1.0, a chance and not an order, so it does follow the rule.
 - **`EnemyOrdnance`, kind PURSUIT_BOMB** (the Dreadnought's energy torpedo and the Bomber's pursuit bomb): in `_move()`, skip the steering while `Hazards.count() > 0 and Hazards.jammer_at(global_position) != null`. It keeps its heading, speed and steer window, and steers again once out, like `EnemyRocket`. This is the one change to a small ship's weapon in this phase; it makes the rule the same for every seeker.
 - No movement change: a jammer's `avoid_weight` is 0 on purpose, because the field belongs to the enemies.
 
@@ -166,38 +168,43 @@ Inside a lit jammer field seekers fly straight, so an enemy that launches guided
 
 ### 2.5 Guided missiles curve around cover (t5)
 
-**Measured in the research prototype** (target 700 px away, wreck halfway): today every Pursuit and Warhead rocket dies on the wreck; with the rule below 40 of 40 Pursuit and 37 of 40 Warhead rockets arrived, at the shipped turn rates.
+Today every guided rocket dies on a wreck that stands between it and the player. The rule below was prototyped on the real `EnemyRocket`, with real physics at the shipped turn rates: Pursuit, Cluster and Warhead rockets launched 350 and 500 px in front of wrecks of r 13, 25, 40, 65 and 80, up to 60 px off the line, with the player 350 px behind the wreck. **All of them got past.**
 
 **`CoverDetour`** (`global/enemy_ai/cover_detour.gd`, `RefCounted`), one per projectile life, `reset()` with it:
 `steer_point(from, goal, player_pos, body_radius, tree, space) -> Vector2`
 1. Return `goal` when nothing can block (`Hazards.count() == 0` and group `asteroids` empty) or outside a physics frame. So worlds without blockers stay bit-identical and hand-ticked dodge rows never cast.
-2. Every `RECHECK_TICKS` 3 calls, `LineOfSight.first_blocker(space, from, goal)`. Keep the collider by instance id and re-read its position each call; a freed one counts as none.
-3. No blocker → `goal`.
-4. **Cover still works up close:** if the player's distance to the blocker's edge is `<= HUG_RANGE` 90 px, return `goal`, so the missile hits the cover.
-5. Otherwise return the point beside the blocker: its centre plus the perpendicular of the flight line times (blocker radius + `CLEARANCE` 24 + `body_radius`). Pick the side nearest the current line once per blocker and keep it, so the missile never wiggles.
+2. **Find.** While no blocker is held, every `RECHECK_TICKS` 3 calls, cast **two parallel rays** `from → goal`, each shifted sideways by ±(`body_radius` + 4 px), through `LineOfSight.first_blocker()`. The nearer hit is the blocker. One centre ray is not enough: it misses a wreck that the missile's body clips.
+3. **Hold.** Keep the blocker by instance id and re-read its position each call. No ray is cast while one is held. Let it go only when it is freed or no longer blocks, when it lies behind the missile (`(centre - from).dot(goal - from) <= 0`), or when the segment `from → goal` passes its centre by at least **blocker radius + `body_radius` + 12 px**. Letting go as soon as the thin line is clear turns the missile back into the edge.
+4. No blocker held → `goal`.
+5. **Cover still works up close:** if the player's distance to the blocker's edge is `<= HUG_RANGE` 90 px, return `goal`, so the missile hits the cover.
+6. Otherwise return the point beside the blocker: its centre plus the perpendicular of the flight line times (blocker radius + `CLEARANCE` 24 + `body_radius`). The side nearest the current line is picked when a blocker is first found and remembered with its id, also after it was let go, so the missile never changes sides on one wreck.
+
+**What stays true for the player.** A rocket launched straight at a big wreck from close by still hits it, because it cannot turn that fast: from 120 px in front of a wreck of r 65, 6 of 9 Pursuit rockets get past, and at r 80 about half. From 140 px all pass at r 65. Cluster and Warhead rockets need about 200 px at r 40.
 
 `LineOfSight.blocker_radius(collider) -> float` (new static): the collider's `hazard_info().radius` when it answers, else its `CollisionShape2D` circle times scale, else 40.
 
 **Users**
 - `EnemyRocket._steer()`: `_aim` is computed as today and stays what `aim_point()` reports; only the turn uses `steer_point`. The guidance window, turn rate, jammer and EMP rules are untouched, so a rocket whose guidance ends halfway flies straight on. Dumb rockets and submunitions have no steering and still hit the wreck.
-- `EnemyOrdnance` gets `@export var steers_round_cover := false`, true only on `energy_torpedo.tscn`, used in the PURSUIT_BOMB branch.
+- Not the Dreadnought's energy torpedo or the Bomber's pursuit bomb: `EnemyOrdnance` collides with no wreck, so nothing stops them today and going round would change nothing. That they pass through a wreck is a known gap; write it into the Dreadnought's `ENEMY.md`.
 - The player's homing missile is not part of this.
 
 **Launchers pick a kind that can arrive.** After the random draw, and only when the kind is DUMB and no jammer rule applies:
-- `RocketBatteryMount.pick_kind()`: `LineOfSight.clear()` from the muzzle to the player false → PURSUIT. `kind_override` still wins.
-- `MissileCorvetteBrain._roll_kind()`: same, from the hull centre. A forced kind still wins.
+- `RocketBatteryMount.pick_kind()`: **only when `pursuit_chance > 0`**, and `LineOfSight.clear()` from `muzzle_position()` to `TargetInfo.player(get_tree()).position`, host excluded, is false → PURSUIT. Outside a physics frame, or without a target, the line counts as clear. `kind_override` still wins. The Dreadnought's five-rocket fan has `pursuit_chance` 0 and is plain by design (its "own fire never hits me" rule needs rockets that never turn), so it stays five plain rockets.
+- `MissileCorvetteBrain._roll_kind()`: same check from the hull centre, with the target it already reads. A forced kind still wins.
 - The jammer rule beats this one: in a jammer the kind is DUMB even when blocked.
 
-**Rejected:** launching the salvo off to the side (pointless when nothing blocks); two behaviours taking turns (wiggles); leaving it and correcting the documents (fails the author's sentence).
+**Rejected:** launching the salvo off to the side (pointless when nothing blocks); two behaviours taking turns (wiggles); one centre ray with release on a clear line (measured: loses up to all rockets at r 25); leaving it and correcting the documents (fails the author's sentence).
 
-**Test rows** (2.5 s). In `test_enemy_rockets.gd`, real physics at 16x, both harnesses:
-- PURSUIT, CLUSTER and WARHEAD at a player 350 px behind wrecks of r 25, 40 and 80: at least 9 of 10 seeded launches per kind get past. Control: DUMB hits the wreck 10 of 10.
+**Test rows** (2.5 s). A ring of ten launches costs about 0.3 s when they fly together and 0.12 s *each* when they do not, so **every row launches its rockets together, on evenly spaced bearings round one player**, each with its own wreck, and stops when the last one has passed or died. In `test_enemy_rockets.gd`, real physics at 16x:
+- Open Space, one ring per kind (PURSUIT, CLUSTER, WARHEAD): nine rockets, three each at r 25, 40 and 80, the player 350 px behind the wrecks, launch 350 px in front of them and spread from -60 to +60 px off the line (the grazing launches). At least 8 of 9 get past. For CLUSTER set `split_distance` 1 and `split_time` 9 so the row measures the flight, not the split.
+- Assault, one row: one rocket of each kind side by side down the corridor, wrecks of r 40, launch about 350 px above them: all three get past.
+- Control: a ring of nine DUMB rockets on the line: all hit the wreck.
 - The player 60 px behind the wreck's edge: every PURSUIT rocket dies on it.
 - An asteroid as blocker works too.
 - EMP'd, jammed or out of guidance halfway: flies straight.
-- The side never flips between two rechecks of one blocker.
+- Unit rows on `CoverDetour`: the side stays the same for one blocker, also when it is let go and found again; a blocker 5 px outside the centre ray but inside the body's width is found; no ray while one is held.
 - The existing dodge rows stay unedited.
-In `test_enemy_ordnance.gd`: the torpedo goes round, the Bomber's bomb does not. In `test_missile_corvette.gd` and `test_defense_turret.gd`: blocked DUMB → PURSUIT, blocked and jammed → DUMB, equal draw counts.
+In `test_missile_corvette.gd` and `test_defense_turret.gd`: blocked DUMB → PURSUIT, blocked and jammed → DUMB, equal draw counts. In `test_dreadnought_weapons.gd`: a blocked fan is still five DUMB rockets.
 
 ### 2.6 Hazards, mines and EMP reach a big hull (t6)
 
@@ -232,50 +239,64 @@ So **the blast must touch the hull, and the nearest open part pays, once per pul
 
 Terminal drift in a well is `pull x (1 - resistance) / 1.98`. The hub well pulls 520 px/s² at its core.
 
-| Ship | Resistance | Avoidance | Margin px | Drift at 90 px from the centre |
-|---|---|---|---|---|
-| Heavy Gunship | 0.6 (keep) | 1.0 (keep) | 90 (keep) | 105 px/s |
-| Carrier | 1.0 → **0.8** | 0.5 → **0.7** | 120 → **140** (half its length) | 53 px/s |
-| Space Fortress | 1.0 → **0.95** | 0.0 → **0.7** | 60 → **190** (its radius + 14) | 13 px/s |
+| Ship | Resistance | Avoidance | Margin px | Drift at 90 px from the centre | Clearance kept (hull centre to the wreck's or well's edge), measured |
+|---|---|---|---|---|---|
+| Heavy Gunship | 0.6 (keep) | 1.0 (keep) | 90 (keep) | 105 px/s | not changed |
+| Carrier | 1.0 → **0.8** | 0.5 → **1.0** | 120 → **140** | 53 px/s | 117 px or more (half width 88) |
+| Space Fortress | 1.0 → **0.95** | 0.0 → **1.0** | 60 → **190** | 13 px/s | 204 px or more (radius 176) |
 
-The Dreadnought is section 2.8. Why 0.7: `Steering.context_avoid()` ignores danger below `1 - avoidance`, and a wreck's `avoid_weight` is 0.6. At 0.4 or less a ship never reacts to a wreck, at 0.5 only when almost touching the margin, at 0.7 from about half the margin-plus-lookahead distance.
+**Why avoidance 1.0.** `Steering.context_avoid()` ignores danger below `1 - avoidance`, and a wreck's danger is at most 0.6 (its `avoid_weight`), falling to 0 at margin + lookahead distance. At 0.7 a ship reacts only in the inner half of that distance and still clips the wreck (measured: 14 px of overlap for the Carrier, 16 for the Fortress). At 1.0 it reacts to any danger. *How much a heavy ship resists the pull is `hazard_resistance`*, a separate number; that is where "a heavy ship partially resists" lives.
+
+**Keeping station beside a wreck.** With avoidance on, a ship whose destination lies near a wreck never settles: measured, the Fortress slid past its station and went on circling the wreck. So **within `STATION_KEEP` 250 px of a fixed destination the brain writes avoidance 0**, and the config value again beyond it: in `FortressBrain` for its station point and its anchor (IDLE, HOLD, REPOSITION, RETURNING), in `CarrierBrain` for the PANIC retreat point and RETURNING. Measured with wreck edges 20 to 240 px beyond the station: it settles within 6 px and stays. A ship wreck it touches there is crushed by a later task.
 
 **Assault.** The Carrier's crossing is a promise of 90 ± 1 px/s, so `CarrierBrain._apply_limits()` also writes resistance 1.0 there, beside the avoidance 0 it writes today. The Fortress writes avoidance 0 in Assault (its bob is vertical and its hull fills the corridor) and keeps 0.95; its `assault_x_correct_speed` 20 beats the 13 px/s.
 
-**The Carrier braces.** In `SCREEN` inside its range band, and in NOTICING and IDLE, it requests zero velocity, so a well would drag it although its engines are stronger. (PANIC flies `arrive()` to its retreat point, which corrects a drift by itself.) In those three, when `Hazards.count() > 0` and `Hazards.accel_at(pos)` is not zero, it instead requests full speed against the pull, using the engines' whole speed and not the `screen` rung's half speed. Whole engines (70 px/s) and one engine (56) climb out; none (28) does not. Trapping a crippled Carrier in a well is the reward.
+**The Carrier pushes out of a well.** Its own requests would trap it: it holds still inside its range band, and with the player closer than 600 px it corrects its range at the `screen` rung's half speed, 35 px/s, against a 53 px/s drift. Measured with the player at 450 px and both engines alive: it ends in the well's centre and stays.
+New `_push_out()`, called after the phase's own movement in **every Open Space phase except the four RAM_* ones**. When `Hazards.count() > 0`, `mover.hazard_resistance < 1.0` and `Hazards.accel_at(pos)` is not zero: `_set_cruise_speed(false)` (the engines' whole speed, not the half speed) and `mover.request_velocity(-pull.normalized() * mover.max_speed)`. This replaces the range correction or the hold while the hull is in the field; facing is unchanged. Measured for the player on either side, abeam and far away: from 100 px off the centre it leaves the field (420 px) in 8.9 s with two engines (70 px/s) and 12.8 s with one (56 px/s); with none (28 px/s) it is dragged to the centre from 150 px and stays. Trapping a crippled Carrier in a well is the reward.
 
-**The leash promise.** Phase 18: an overloaded Carrier never leaves its leash circle. `_apply_hazard_profile()` (new, called from `_apply_limits()`, the overload rung and `_recount_engines()`) writes resistance 1.0 while the ram is armed and an engine lives: its engines are overloaded and nothing drags it. Before the overload a well may carry it past the circle; the existing `outside_leash` branch brings it back.
+**The leash promise.** Phase 18: an overloaded Carrier never leaves its leash circle. `_apply_hazard_profile()` (new, the one writer of the mover's three hazard fields; called from `_apply_limits()`, the overload rung, `_recount_engines()` and the 250 px rule above) writes **resistance 1.0 and avoidance 0 while the ram is armed and an engine lives**: its overloaded engines drag it through everything, and no detour can carry it over the circle. `_push_out()` is then off by its own condition. Before the overload a well may carry it past the circle; the existing `outside_leash` branch brings it back once it is out of the field.
 
 **Fortress.** Its hold tolerance and `hold_speed` 40 beat 13 px/s without change. Its travel is a plain `mover.arrive()`, so the mover's own avoidance stage works for it.
 
 **Test rows** (1.0 s), in `test_heavy_hazards.gd`:
 - Drift by ship at 90 and 150 px against the formula, ± 5 %, both harnesses; the Carrier 0 in Assault.
-- The Carrier with two and with one engine leaves a well whose centre is 150 px away; with none it is dragged to within the well's core radius (90 px).
+- The Carrier in the `screen` rung with the **player at 450 px**, starting 100 px from a well's centre: out of the field within 12 s with two engines and 16 s with one; with none, from 150 px, dragged to within the well's core radius (90 px). Control: without `_push_out()` the two-engine Carrier ends inside the core.
 - Fortress on station in the field stays within its tolerance + 5 px for 20 s, in both modes.
-- Armed ram inside a well: the hull never leaves the leash circle.
-- Carrier and Fortress steer round a wreck in Open Space and keep the margin; no wreck: bit-identical path.
+- Fortress with a wreck's edge 100 px beyond its station: settled within its tolerance after the travel. Control: avoidance left on inside 250 px does not settle.
+- Armed ram inside a well, and with a wreck on the way to the retreat point near the rim: the hull never leaves the leash circle.
+- Open Space, flying at a wreck of r 25 and of r 65, 0 / 30 / 80 px off the line: hull centre to wreck edge is at least **100 px for the Carrier and 185 px for the Fortress** at every tick. Control: avoidance 0.7 fails. No wreck: bit-identical path.
 - Edited on purpose: `HAZARD_PROFILES` in `test_enemy_dual_mode.gd` (new Carrier values, plus the Fortress), `test_carrier.gd:468` and `:758-760`, `test_space_fortress.gd:727`. Rows that hold a Carrier still beside a hazard may need it placed clear.
 
 ### 2.8 The Dreadnought steers round danger like a ship (t8)
 
-It flies along its own heading, 448 px long and slow to turn. The mover's avoidance bends only the velocity, which would slide it sideways, and its 0.3 / 60 values are so low that it never reacts to a wreck.
+It flies along its own heading, 448 px long, 208 px wide and slow to turn (circle of 343 px radius). The mover's avoidance bends only the velocity, which would slide it sideways, and at its present 0.3 it never reacts to a wreck.
 
-**Values:** avoidance 0.3 → **0.7**, margin 60 → **120** (half its width + 16), resistance 0.85 kept (39 px/s at 90 px).
+**Values:** avoidance 0.3 → **1.0**, margin 60 (keep), new `avoid_lookahead` **4.0 s**, resistance 0.85 (keep; 39 px/s of drift at 90 px from the hub well's centre).
+Measured on the real ship for wrecks of r 25 and 65 and for the hub well, at 13 offsets from -120 to +120 px: worst clearance from hull centre to edge 118 px (half its width is 104), and the wanted side never flips. Avoidance 0.8 with a 140 px margin fails at a 30 px offset: 38 px and a change of side.
 
 **`EnemyMover`:**
-- `var avoid_by_heading := false`. When true, `step()` skips its avoidance stage.
-- `steer_clear(desired: Vector2, lookahead: float) -> Vector2`: the existing `_avoid()` with that lookahead. `_avoid()` takes the lookahead as a parameter with today's `Steering.CONTEXT_LOOKAHEAD` as its default; the ordinary path is bit-identical.
+- `var avoid_by_heading := false`. When true, `step()` skips its avoidance stage **and leaves `_avoid_prev` alone**, except that a boost clears it. `_avoid_prev` is the memory of the side chosen last tick; today's `else` branch would wipe it every tick, and the ship would then change its mind every tick and fly straight through.
+- `steer_clear(desired: Vector2, lookahead: float) -> Vector2`: with `Hazards.count() == 0` it clears `_avoid_prev` and returns `desired`; else the existing `_avoid()` with that lookahead. With `avoid_by_heading` on it is the only writer of `_avoid_prev` besides `halt()` and a boost. `_avoid()` takes the lookahead as a parameter with today's `Steering.CONTEXT_LOOKAHEAD` as its default; the ordinary path is bit-identical.
 
-**`DreadnoughtBrain`:** sets `avoid_by_heading` in `_start()`. In `_tick_movement()`, after `desired` is chosen and before `turn_asym()`, in Open Space, for IDLE, NOTICING, RETURNING, HUNT and RECOVER, with no `turn_request` and `Hazards.count() > 0`: `desired = mover.steer_clear(desired.normalized() * speed, config.avoid_lookahead)`. `avoid_lookahead` is 4.0 s: with a turning circle of 343 px it needs about 290 px to pass a wreck of r 40 at the full margin. At 4 s and avoidance 0.7 it starts to turn about 340 px from the wreck's centre; the default 0.6 s would start it under 140 px away, far too late.
-- Its own exhaust puffs already carry its `exempt_group`, so it never dodges them.
+**`DreadnoughtBrain`:** sets `avoid_by_heading` in `_start()`. In `_tick_movement()`, after `desired` is chosen and before `turn_asym()`, in Open Space, for IDLE, NOTICING, RETURNING, HUNT and RECOVER, with no `turn_request`, `desired` and `speed` not zero and `Hazards.count() > 0`:
+```
+var want := desired.normalized() * speed
+var out := mover.steer_clear(want, config.avoid_lookahead)
+if out != want:
+	desired = out
+```
+- **`desired` is replaced only when avoidance changed it.** The ship's own exhaust keeps `Hazards.count()` above 0 wherever a `HazardContainer` exists, and a re-normalised copy would break "identical without hazards". Its puffs carry its own `exempt_group`, so `_avoid()` drops them. Measured: with 40 of its own puffs alive the path is bit-identical.
+- Only the direction is used; the speed stays the phase's.
+- A danger that appears inside its turning circle cannot be avoided. That is right for this ship.
 - The ram (LINE_UP, WIND_UP, CHARGE) ignores hazards: a committed run, and the way to bait it into a well. The crippled HOLD cannot steer and is dragged.
 - Assault: off. The loop is fixed to the corridor and the hull fills it.
 
-**Test rows** (1.0 s), in `test_dreadnought_movement.gd`, hand-ticked:
-- Flying at a wreck of r 40 and at a well: the hull centre keeps at least radius + 80 px, and velocity stays along the nose within 1° (drift excluded), which is the "no sideways slide" control.
-- `EnemyMover` avoidance alone with the same values fails that angle check.
-- No hazard: heading and position bit-identical to today over 20 s.
-- Listing (one engine) passes farther out than the same run without avoidance (its slow side cannot make the full margin); crippled is dragged towards a well's centre; a charge flies straight through.
+**Test rows** (1.0 s), in `test_dreadnought_movement.gd`, hand-ticked. To fly straight at something, put the player very far away (for example 60,000 px) in HUNT with `start_engaged`, and the hazard 1,100 px ahead:
+- Wrecks of r 25 and 65 and a well, at offsets 0 (head on), 30 and 80 px: hull centre to edge at least **105 px**; the side of the wanted heading never flips before the ship is past; velocity stays along the nose within 1° (drift excluded), the "no sideways slide" check.
+- Control: the same head-on run with `_avoid_prev` cleared every tick goes through the wreck. Control: the mover's own avoidance stage with the same values fails the angle check.
+- No other hazard, but a `HazardContainer` and its own exhaust: heading and position bit-identical to avoidance 0 over 20 s.
+- Listing (one engine), wreck placed on the curve it flies: at least 55 px (measured 68), against a pass over the wreck's centre without avoidance. Its velocity has an extra sideways crab by design, so no angle check here.
+- Crippled: dragged towards a well's centre. A charge flies straight through.
 - Assault: identical path with and without a wreck.
 - Edited on purpose: `test_dreadnought.gd:196`, `:242`; the Dreadnought joins `HAZARD_PROFILES`.
 
@@ -317,7 +338,7 @@ Gaps are wider than the 64 px player and grow by the 8 px/s outward drift in Ope
 
 **`WreckScenes`:** `capital_pieces(kind) -> Array[Dictionary]` (`scene`, `offset`, `drift`) and `spawn_capital(kind, container, at, rot, velocity) -> Array[Wreck]`, which gives all pieces of one ship the same new `piece_group` and calls `spawn_into()` on each. `scene_for()` and `Size` are unchanged.
 
-**`Wreck.solid_once_clear`** (export, default false = today). While true and a ship is on it the wreck is a **ghost**: body layer 0, hurtbox and contact box off, `blocks_line_of_sight()` false, `stops_enemy_rounds()` and `stops_piercing()` false, drawn at alpha 0.55. Each physics tick from the first, `_ships_overlapping()` runs with the body circle grown by 8 px; when it is empty the wreck turns solid for good: layer on, hurtbox shapes switched on (toggle the *shape*, as `_arm_contact()` explains), alpha 1, and `contact_arm_delay` counts from now. A ghost still registers as a hazard so ships steer round it. It fades at its lifetime like any other. `is_solid() -> bool`.
+**`Wreck.solid_once_clear`** (export, default false = today). While true and a ship is on it the wreck is a **ghost**: body layer 0, hurtbox and contact box off, `blocks_line_of_sight()` false, `stops_enemy_rounds()` and `stops_piercing()` false, drawn at alpha 0.55. Each physics tick from the first, `_ships_overlapping()` runs with the body circle grown by 8 px; when it is empty the wreck turns solid for good: layer on, hurtbox shapes switched on (toggle the *shape*, as `_arm_contact()` explains), alpha 1, and `contact_arm_delay` counts from now. A ghost still registers as a hazard so ships steer round it, but **not as cover**: `_refresh_info()` writes `line_of_sight_blocker` from `blocks_line_of_sight()` instead of the exported `blocks_los`, so the Sniper, the Fighter and the Heavy Gunship never claim a ghost. For every other wreck the two are equal. It fades at its lifetime like any other. `is_solid() -> bool`.
 
 **The alive cap** (`_enforce_cap()`, 8 in Open Space, 4 in Assault) counts one `piece_group` as one entry, aged by its oldest piece, and retires a whole group together. `piece_group` 0 = a wreck of its own, so today's results are the same.
 
@@ -327,7 +348,8 @@ Gaps are wider than the 64 px player and grow by the 8 px/s outward drift in Ope
 - Control: the same scene with `solid_once_clear` false is solid under the player.
 - `spawn_capital()` for each kind: count, positions for a rotated hull, every pairwise gap ≥ 64 px at birth.
 - Cap: seven old wrecks + a three-piece ship in Open Space retire none; one more small wreck retires the oldest entry; a group never loses only one piece.
-- Every capital scene is in the "every wreck scene is cover" sweep; body circle = `HazardInfo.radius`.
+- `hazard_info().line_of_sight_blocker` is false while a ghost and true once solid; a Sniper's spot search ignores a ghost.
+- `test_every_wreck_scene_is_cover_and_never_an_enemy` (`test_wreck.gd`) reads a solid wreck at birth with 200 / 800 HP and 40 s of life. Edited on purpose: the nine capital scenes join `_ALL_WRECKS` with a branch that first checks the ghost answers, then ticks once with nobody near and checks the same solid answers, with 500 HP and 45 s. Body circle = `HazardInfo.radius`.
 - A freed container leaks nothing.
 
 ### 2.11 The four leave their wrecks (t11)
@@ -370,7 +392,7 @@ This also stops wrecks of a Carrier's own dead escorts from sitting in its hull 
 
 ### 2.13 The Fortress and Dreadnought use danger zones (t13)
 
-Shared: `Hazards.dangers_around(pos, reach) -> Array`: infos from `around()` with `pull_force > 0` or `damage_per_second > 0` (wells, reactor fields, active anomalies; not wrecks, not jammers).
+Shared: `Hazards.dangers_around(pos, reach, asker: Node) -> Array`: infos from `around()` with `pull_force > 0` or `damage_per_second > 0` (wells, reactor fields, active anomalies; not wrecks, not jammers), **without** any info of kind `&"engine_wake"` and without any whose `exempt_group` the asker is in, the test `EnemyMover._avoid()` makes. Exhaust deals 10 damage per second and leaves a puff every 48 px, so without this the Dreadnought would follow its own trail in every fight.
 
 **Space Fortress** (Open Space, the two phases that reposition). `pick_station_point()` keeps its loop over candidate points and its score, the distance to the player's predicted position. With `Hazards.count() > 0`:
 - a candidate is skipped when a danger's edge is closer than the hull radius 176 px;
@@ -384,6 +406,8 @@ Both are one more term in a choice that exists. No claim is needed, because neit
 **Test rows** (0.5 s), hand-ticked:
 - Fortress: a well that covers the point it would have picked → another one; a well between a candidate and the player tips a near tie, not a 400 px difference; all covered → stays; no hazard → the same picks as today for 12 recorded inputs.
 - Dreadnought: a well left and right of the player gives opposite sides; its angle to the "opposite" point shrinks over 10 s; one dead broadside wins over the well; no more than one switch per 6 s; no hazard → today's side.
+- A flying Dreadnought with a `HazardContainer` and only its own exhaust around makes exactly today's choices over 20 s; so does a Fortress beside another boss's exhaust.
+- Unit row: `dangers_around()` keeps a well and a reactor field and drops a wreck, a jammer, an engine wake and a field that exempts the asker.
 - `phase_snapshot()` unchanged for both with a hazard present.
 
 ### 2.14 The Heavy Gunship boosts behind a wreck (t14)
@@ -391,21 +415,24 @@ Both are one more term in a choice that exists. No claim is needed, because neit
 In `emergency` the brain boosts away every 5 s (`_try_emergency_boost()`, 420 px/s for 0.9 s = 378 px) and opens its rear missiles for 2 s afterwards. Those fire past cover, and guided ones curve.
 
 **New:** before the boost it looks for cover.
-- Candidates: `Hazards.around(pos, cover_search_range 700)` with `line_of_sight_blocker`, not claimed by another ship.
-- Cover point: on the line player → wreck, behind the wreck by its radius + 120 px (the hull's half-diagonal 91 px and some air).
-- Usable when the point is within boost length + 60 px, the direction is within 75° of the normal break-away direction, the straight path to it keeps 100 px from that wreck's edge except at the end, and, with a corridor, the point lies in the constraint's `inner_rect()`.
-- Best = the smallest turn from the normal direction. It claims the wreck (`try_claim()`), boosts towards the point (duration = distance / speed, at most the normal 0.9 s), and for the 2 s missile window calls `mover.arrive(cover point)` instead of flying its arc, still turning its side to the player.
+- Candidates: `Hazards.around(pos, cover_search_range 650)` with `line_of_sight_blocker`, `radius >= cover_min_radius` 36 (a smaller wreck hides nothing of a 112 x 144 hull), not claimed by another ship.
+- Cover point: on the line player → wreck, behind the wreck by its radius + `cover_standoff` **160 px**. The hull's half-diagonal is 91 px, and a Pursuit rocket needs this room to come round: measured straight at a wreck of r 65, all pass from 160 px and only 6 of 9 from 120 px.
+- Usable when the point is within `cover_reach` 450 px, its direction is within 75° of the normal break-away direction, the straight path to it keeps 100 px from that wreck's edge, and, with a corridor, the point lies in the constraint's `inner_rect()`.
+- Best = the smallest turn from the normal direction. It claims the wreck (`try_claim()`).
+
+**The boost must leave room to brake.** After a boost the ship slows at only `braking` 360 px/s², so "distance / speed" overshoots by about 290 px (measured). With `d` the distance to the point and `b` the braking: speed `v = min(emergency_boost_speed, sqrt(2 * b * d))`, duration `clamp((d - v * v / (2 * b)) / v, one tick, emergency_boost_seconds)`. From the end of the boost until the missile window closes it calls `mover.arrive(cover point, max_speed)` instead of flying its arc, still turning its side to the player. Measured for 100 to 450 px: it settles within 1.5 s and overshoots 10 px at most. The missile window keeps its own clock (0.9 to 2.9 s after the boost starts).
 - It releases the claim when the window closes, the wreck goes, the player is within `min_range` 260, a DISENGAGE is pending, or it dies or is suspended. Then the arc re-syncs as after any boost.
 - Nothing usable → today's boost, bit for bit. `emergency_boosts` and `emergency_boost_dir` keep reporting.
 
 A wreck it has claimed is dropped from its own avoidance (existing mover rule). Its guns fall silent while hidden, by the per-gun sight rule: the player gets a break and the missiles come round the wreck. In a level it flies a route, so this is not seen there.
 
-Config: `cover_search_range` 700, `cover_standoff` 120.
+Config: `cover_search_range` 650, `cover_min_radius` 36, `cover_standoff` 160, `cover_reach` 450.
 
 **Test rows** (1.0 s), in `test_heavy_gunship_phases.gd`, both harnesses:
-- A wreck in reach: it ends the boost within 40 px of the cover point, a ray to the player is blocked, and it holds there for the window.
+- A wreck of r 40 whose cover point is 200 px away, and one 400 px away (Open Space only): 1.6 s after the boost starts it is within 40 px of the cover point, a ray from the hull centre to the player is blocked, and it stays within 40 px until the window closes. Control: a boost of `d / speed` seconds fails.
+- Real physics, once: at least one rocket of its window's salvo gets past the wreck.
 - Two gunships, one wreck: only one claims it.
-- Out of reach, wrong side, or outside the corridor: the direction equals today's exactly.
+- Out of reach, wrong side, a wreck of r 25, or outside the corridor: the direction equals today's exactly.
 - Wreck destroyed mid-window: claim gone, the arc resumes.
 - No hazards: bit-identical over two boosts.
 
@@ -414,19 +441,24 @@ Config: `cover_search_range` 700, `cover_standoff` 120.
 The author's "carriers position escorts between themselves and turrets", re-read: nothing but the player shoots at a Carrier, so its drones place themselves between it and the player.
 
 **Swarm Drones only.** `SwarmDroneBrain` gains `Phase.GUARD` (appended) and `guard(host: Node2D, seconds: float)`.
-- `CarrierHangars._on_launched()` calls it on every launched child whose brain has that method, with `config.guard_seconds` 4.0. In Open Space that is the port hangar (drones), not the starboard one (Fighters); under the constrained Assault brain both hangars launch drones. A route launch suspends the brain, so nothing happens there.
-- Target point: on the segment Carrier → player, 230 px from the Carrier's centre (outside a hull half-length of 140), the squad's members 80 px apart across the line. `mover.arrive()`, facing the player. No attack, no squad window.
-- It ends, for that drone only, after `seconds`, when it loses health, when the player is within 320 px of it, or when the host is gone or dying. Then APPROACH, and the ordinary attack.
-- The launch boost runs first. In Assault the engagement budget does not count down while guarding, so a drone still gets its attack; that adds at most 4 s.
-- `anchor_idle` must not pull it out of GUARD, and a drone that loses the player goes home as today.
+- **When.** `CarrierHangars._on_launched()` calls it on every launched child whose brain has that method, with `config.guard_seconds` 6.0, **only when the host answers `guard_wanted()` true**. In Open Space that is the port hangar (drones), not the starboard one (Fighters).
+- **`Carrier.guard_wanted() -> bool`:** Open Space, not dying, not route-driven, and the dorsal missile bank not armed (`not brain.weapon_armed(&"dorsal")`). From `core_exposed` on the bank fires along the same line, and its rockets spare the Carrier but not its drones; so the screen belongs to the first two rungs, `screen` and `underway`, and the emergency deployment attacks at once.
+- **Assault: off.** Measured: the crossing Carrier closes at 90 px/s, so its drones are beside the player before a screen can form. They attack as today.
+- **Where.** On the segment Carrier → player, 230 px from the Carrier's centre (outside a hull half-length of 140), offset across the line by `guard_index`: 0, +28, -28, +56, ... px. The drone's hurtbox has a radius of 13 px, so the first one covers the centre line itself, and neighbours 28 px apart leave a gap of 2 px, less than a bullet is wide. `Carrier.guard_index(child)` is the child's place among the live children that are guarding now, in launch order, so when the first drone dies the next one closes the centre. `mover.arrive()` at `max_speed`, facing the player, no flocking nudge, no attack, no squad window. The drone's brain asks the host both questions duck-typed and names no Carrier class.
+- **Until.** It ends, for that drone only, after `seconds` (counted from the launch, so a drone from the far hangar screens for a shorter time), when it loses health, when the player is within 200 px of it, or when the host is gone, dying or no longer wants a guard. Then APPROACH, and the ordinary attack.
+- The launch boost runs first. In GUARD the brain sets `anchor_idle.hold_combat` true (after `_tick_anchor_idle()` wrote it from the squad) and ignores a RETURNING answer: a drone at the Carrier is often farther from the player than its own lose radius (620 px) and would otherwise go home at once. Leaving GUARD hands both back; after that a drone that loses the player goes home as today.
 
-This is a property the launcher sets on its own child, not an order in `SquadComms` (messages are facts, never orders). The drones stop real bullets with their own bodies, so the screen protects parts. **Rejected:** the Carrier nudging its children's movers (two writers); Fighters and Gatlings (their attack runs are their identity).
+This is a property the launcher sets on its own child, not an order in `SquadComms` (messages are facts, never orders). The drones stop real bullets with their own bodies, so the screen protects parts. The Carrier's own bow and battery rounds only hit players, and its beams and ring spare its owner group, so they pass. **Rejected:** the Carrier nudging its children's movers (two writers); Fighters and Gatlings (their attack runs are their identity).
 
-**Test rows** (1.0 s), in `test_carrier_hangars.gd`, both harnesses, hand-ticked:
-- Two drones reach the line within 1.5 s and stay within 30 px of their points while the player circles.
-- A real player bullet fired at the hull along the line hits a drone (real physics); control: with `guard_seconds` 0 it hits the Carrier.
+**Test rows** (1.0 s), in `test_carrier_hangars.gd`, hand-ticked unless said otherwise; the drones get `collision_mask = 0`:
+- Player still at 800 px, on the side the port hangar faces: both drones within 30 px of their points at most 1.6 s after the launch (measured 1.2) and within 5 px of them 1 s later. On the far side of the hull: at most 3.8 s (measured 3.3).
+- The player circling at 400 px/s: from arrival on within 40 px of their points.
+- Real physics: a real player bullet fired along the line at the hull hits a drone. Control: with `guard_seconds` 0 it reaches the Carrier.
+- The first drone dies: the second moves onto the centre line.
 - Each ending condition; the other drone keeps guarding.
-- In Assault the drone still attacks once afterwards.
+- The core opens while they guard: both leave GUARD on their next tick; a launch after that gives no guard.
+- A drone adopted with an `EncounterTether`, 700 px from the player, stays in GUARD.
+- Assault: a launched drone behaves exactly as today.
 - A drone nobody told to guard behaves as before (`test_swarm_drone*.gd` unedited).
 
 ### 2.16 See it in the hub (t16)
@@ -488,7 +520,7 @@ Groups 2, 3 and 4 do not depend on each other after t1. t14 needs per-gun sight,
 
 Each design section above ends with its own rows and its time allotment (18.1 s in total, from 207 s to the 225 s ceiling; an over-run comes out of t17 and t18).
 
-Boundary cases the phase must cover, and where: player inside the hull at death (2.10, 2.11); a full wreck cap (2.10); no hazard container (2.11); a pulse during a death sequence, a locked core, exactly at the radius (2.6); a player hugging the cover, guidance ending halfway (2.5); a pull on an armed ram (2.7).
+Boundary cases the phase must cover, and where: player inside the hull at death (2.10, 2.11); a full wreck cap (2.10); no hazard container (2.11); a pulse during a death sequence, a locked core, exactly at the radius (2.6); a player hugging the cover, guidance ending halfway (2.5); a pull on an armed ram, a player close to a Carrier in a well (2.7); a head-on wreck, own exhaust as the only hazard (2.8, 2.13); a ghost piece as cover (2.10).
 
 What the gate cannot tell: whether pieces are fun to fight around, whether a curving missile feels fair, whether the pull on a boss is noticed. These go on the play-check list.
 
@@ -498,7 +530,8 @@ What the gate cannot tell: whether pieces are fun to fight around, whether a cur
 |---|---|
 | A wreck appears on the player | Ghost until clear, no contact damage until later (2.10) |
 | Shared code reaches many ships | Opt-in questions with today's default; small-ship rows stay unedited |
-| Farming a boss with a well | One part per pulse, avoidance, and its engines beat the pull unless crippled |
+| Farming a boss with a well | One part per pulse, avoidance, and its engines beat the pull unless crippled (the Carrier pushes out in every phase but the ram, 2.7) |
+| A ship circles a wreck near its destination | Avoidance is off within 250 px of a fixed destination (2.7) |
 | Cover becomes worthless against missiles | Hugging it works; Dumb rockets and ended guidance still hit it |
 | Per-gun rays cost time | Cast only when a shot could start or go on, and never without blockers |
 | Test time | t1 first; two tasks marked as cuttable |
@@ -508,6 +541,7 @@ What the gate cannot tell: whether pieces are fun to fight around, whether a cur
 ## 6. Out of scope
 
 - **Phase 20:** difficulty of every number here, attack tokens, burst-cannon warnings, the dying-twice guard.
+- **Torpedoes, pursuit bombs and gravity bombs stopping on a wreck:** they pass through cover today, as they always have. Making wrecks stop them changes two ships' weapons nobody asked about; the owner may want it later.
 - **Enemy hulls blocking sight:** a Carrier surrounded by its escorts would silence them; the author names it only against the Hacker Frigate.
 - **Squad-shared cover:** a squad feature.
 - **Razor Drone inspecting debris while idle (§18.5):** Phase 14 passed it here. It would move every seeded hub Razor for a cosmetic leg, so that sentence stays unbuilt unless the owner asks.
@@ -516,3 +550,25 @@ What the gate cannot tell: whether pieces are fun to fight around, whether a cur
 - **Torque from a well on a long hull, sampling several hull points:** hazards never write rotation.
 - **A ram stopped by an asteroid:** asteroids already damage parts on contact; stopping a charge needs solid hulls.
 - **Escorts screening against turrets:** no turret in the game is hostile to a Carrier.
+
+## 7. Answers to the plan review
+
+All thirteen findings are accepted. "Measured" values come from prototypes on the game's own classes in a throw-away copy.
+
+| # | Answer | Where |
+|---|---|---|
+| 1 | Carrier 1.0 / 140 and Fortress 1.0 / 190, as suggested. **Dreadnought 1.0 / 60 instead of the suggested 0.8 / 140**: on the real ship that one still changed sides at a 30 px offset and came within 38 px. Tests assert numbers. | 2.7, 2.8 |
+| 2 | Only `steer_clear()` writes the side memory; a head-on row; own exhaust leaves the path identical | 2.8 |
+| 3 | Release with room for the body, and detection by two rays at the body's width. Both together: every rocket passed at r 13 to 80 | 2.5 |
+| 4 | The swap needs `pursuit_chance > 0`; a row for the fan | 2.5 |
+| 5 | Exhaust and exempt hazards are left out | 2.13 |
+| 6 | Centre first, 28 px apart, only while the bank is not armed, a time bound per side | 2.15 |
+| 7 | The Carrier pushes out in every Open Space phase but the ram, at whole speed; a row with the player at 450 px | 2.7 |
+| 8 | A ghost is not reported as cover; the sweep gets a branch | 2.10 |
+| 9 | The first check is a real ray; rows assert "no round" | 2.2 |
+| 10 | `TargetInfo.player(get_tree())`; clear outside a physics frame | 2.4, 2.5 |
+| 11 | Launches fly together in rings | 2.5 |
+| 12 | The boost leaves braking room and the row measures after it has settled | 2.14 |
+| 13 | t12 lists 2.10, t8 lists 2.7 | `tasks.json` |
+
+Found while measuring, not in the review: the Fortress never settled on a station near a wreck (2.7); the Gunship's boost overshot its cover by about 290 px, and 120 px behind it was too close for its own missiles (2.14); the energy torpedo passes through wrecks, so teaching it to go round them was dropped (2.5, 6); the drones' guard ended before the far-side drones arrived, at once in Assault, and by their own lose radius (2.15).

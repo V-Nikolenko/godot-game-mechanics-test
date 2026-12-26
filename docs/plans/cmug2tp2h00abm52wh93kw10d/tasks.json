@@ -16,7 +16,7 @@
    "key": "t2",
    "title": "Each gun on a big ship or turret holds fire when a wreck is in its own way",
    "description": "TurretMount.line_clear() casts from the muzzle, only when a shot could start or go on. The brains of the Carrier, Heavy Gunship, Space Fortress, Dreadnought and Defense Turret ask it per mount instead of once from the hull centre. Route cues keep firing.",
-   "acceptanceCriteria": "The rows of test_gun_line_of_sight.gd pass in both harnesses, with the old centre ray as failing control. No ray is cast in a world without blockers. test_defense_turret.gd row 15 unedited. Report GUT time before and after (scripts/gate-time.sh).",
+   "acceptanceCriteria": "The rows of test_gun_line_of_sight.gd pass in both harnesses, with the old centre ray as failing control. The first check of a fight is a real ray. No ray is cast in a world without blockers. test_defense_turret.gd row 15 unedited. Report GUT time before and after (scripts/gate-time.sh).",
    "type": "feature",
    "complexity": "medium",
    "dependsOn": [
@@ -57,8 +57,8 @@
   {
    "key": "t5",
    "title": "Guided enemy missiles curve around a wreck, unless you hug it",
-   "description": "New CoverDetour helper used by EnemyRocket and, by an export, the energy torpedo. Launchers with a blocked line pick a guided rocket instead of a plain one (rocket mounts, Missile Corvette).",
-   "acceptanceCriteria": "Per guided kind at least 9 of 10 rockets get past wrecks of r 25 / 40 / 80; plain rockets hit 10 of 10; a player 60 px behind the wreck is safe. Existing dodge rows unedited. Report GUT time before and after (scripts/gate-time.sh).",
+   "description": "New CoverDetour helper used by EnemyRocket: it finds a wreck with the missile's body width and goes round until there is room for that body. Launchers that already mix in guided rockets, and the Missile Corvette, pick a guided one when their line is blocked.",
+   "acceptanceCriteria": "Per guided kind at least 8 of 9 rockets, launched together at wrecks of r 25 / 40 / 80 and up to 60 px off the line, get past; plain rockets all hit; a player 60 px behind the wreck is safe. A blocked Dreadnought fan is still five plain rockets. Existing dodge rows unedited. Report GUT time before and after (scripts/gate-time.sh).",
    "type": "feature",
    "complexity": "medium",
    "dependsOn": [
@@ -86,8 +86,8 @@
   {
    "key": "t7",
    "title": "Gravity wells drag the Carrier and nudge the Space Fortress, and both steer around danger",
-   "description": "New resistance, avoidance and margin values; the Carrier pushes against a pull while it holds position; resistance 1.0 only during its Assault crossing and while its ram is armed with a live engine.",
-   "acceptanceCriteria": "Drift per ship matches the formula within 5 %. The crossing stays 90 +/- 1 px/s and an armed Carrier never leaves its leash circle. Pinned config rows updated on purpose.",
+   "description": "New resistance, avoidance and margin values; the Carrier pushes out of a well at whole engine speed in every Open Space phase but the ram; neither ship avoids hazards within 250 px of a fixed destination, so it can settle there; resistance 1.0 only during the Carrier's Assault crossing and while its ram is armed with a live engine.",
+   "acceptanceCriteria": "Drift per ship matches the formula within 5 %. Hull centre to wreck edge stays at least 100 px (Carrier) and 185 px (Fortress). With the player at 450 px, a Carrier with one or two engines leaves a well and one with none does not. The crossing stays 90 +/- 1 px/s and an armed Carrier never leaves its leash circle. Pinned config rows updated on purpose.",
    "type": "feature",
    "complexity": "medium",
    "dependsOn": [
@@ -100,14 +100,15 @@
   {
    "key": "t8",
    "title": "The Dreadnought turns away from wells and wrecks instead of sliding or flying through them",
-   "description": "EnemyMover gains steer_clear() and avoid_by_heading; DreadnoughtBrain bends its wanted heading with a long lookahead, in Open Space only. Its ram ignores hazards.",
-   "acceptanceCriteria": "The rows in test_dreadnought_movement.gd pass, including velocity along the nose within 1 degree and a bit-identical path without hazards.",
+   "description": "EnemyMover gains steer_clear() and avoid_by_heading, which keeps the memory of the chosen side; DreadnoughtBrain bends its wanted heading with a long lookahead, in Open Space only, and only when avoidance changed it. Its ram ignores hazards.",
+   "acceptanceCriteria": "The rows in test_dreadnought_movement.gd pass: at least 105 px from hull centre to edge head on and off the line, the chosen side never flips, velocity along the nose within 1 degree, and a bit-identical path with only its own exhaust around.",
    "type": "feature",
    "complexity": "medium",
    "dependsOn": [
     "t7"
    ],
    "planSections": [
+    "2.7",
     "2.8"
    ]
   },
@@ -129,7 +130,7 @@
    "key": "t10",
    "title": "A large wreck piece stays ghostly until you are clear of it, then becomes solid cover",
    "description": "Wreck.solid_once_clear, piece_group and the alive cap by group; WreckScenes.capital_pieces() / spawn_capital(); nine scenes under assault/scenes/hazards/wreck/capital/. No ship leaves them yet.",
-   "acceptanceCriteria": "Rows in test_wreck.gd and test_wreck_spawning.gd pass in both harnesses; every gap between pieces is at least 64 px; today's wrecks behave exactly as before. Report GUT time before and after (scripts/gate-time.sh).",
+   "acceptanceCriteria": "Rows in test_wreck.gd and test_wreck_spawning.gd pass in both harnesses; a ghost is never offered as cover; every gap between pieces is at least 64 px; today's wrecks behave exactly as before. Report GUT time before and after (scripts/gate-time.sh).",
    "type": "feature",
    "complexity": "medium",
    "dependsOn": [
@@ -166,6 +167,7 @@
     "t10"
    ],
    "planSections": [
+    "2.10",
     "2.12"
    ]
   },
@@ -173,7 +175,7 @@
    "key": "t13",
    "title": "The Space Fortress keeps danger zones between itself and you, and the Dreadnought drives you towards them",
    "description": "One more score term in FortressBrain.pick_station_point() and one more tie-break in DreadnoughtBrain._update_side(), both from Hazards.dangers_around().",
-   "acceptanceCriteria": "Hand-ticked rows for both ships pass; without hazards both make exactly today's choices.",
+   "acceptanceCriteria": "Hand-ticked rows for both ships pass; without hazards, and with only exhaust trails around, both make exactly today's choices.",
    "type": "feature",
    "complexity": "medium",
    "dependsOn": [
@@ -186,8 +188,8 @@
   {
    "key": "t14",
    "title": "A nearly dead Heavy Gunship boosts behind a wreck and lets its missiles come around it",
-   "description": "HeavyGunshipBrain picks a cover point for its emergency boost, claims the wreck, holds behind it for the missile window, then goes on as today.",
-   "acceptanceCriteria": "Rows in test_heavy_gunship_phases.gd pass in both harnesses; with no usable wreck the boost is bit-identical.",
+   "description": "HeavyGunshipBrain picks a cover point for its emergency boost, claims the wreck, boosts with room to brake, holds behind it for the missile window, then goes on as today.",
+   "acceptanceCriteria": "Rows in test_heavy_gunship_phases.gd pass in both harnesses: 1.6 s after the boost starts it is within 40 px of the cover point and stays there for the window; with no usable wreck the boost is bit-identical.",
    "type": "feature",
    "complexity": "medium",
    "dependsOn": [
@@ -201,8 +203,8 @@
   {
    "key": "t15",
    "title": "The Carrier's drones shield it from your fire before they attack",
-   "description": "SwarmDroneBrain.Phase.GUARD, handed out by CarrierHangars on launch: up to 4 s on the line between the Carrier and the player.",
-   "acceptanceCriteria": "Rows in test_carrier_hangars.gd pass in both harnesses, including a real bullet stopped by a drone; drones without a carrier behave as before.",
+   "description": "SwarmDroneBrain.Phase.GUARD, handed out by CarrierHangars on launch in Open Space until the core opens: up to 6 s on the line between the Carrier and the player, the centre filled first.",
+   "acceptanceCriteria": "Rows in test_carrier_hangars.gd pass, including a real bullet stopped by a drone and an Assault row showing the rule is off there; no guard once the missile bank is armed; drones without a carrier behave as before.",
    "type": "feature",
    "complexity": "medium",
    "dependsOn": [
