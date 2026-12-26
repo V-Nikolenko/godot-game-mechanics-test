@@ -11,6 +11,9 @@
 ##   the Razor Drone's wings are the one exception), so it never reaches the box. The box arms `contact_arm_delay` after entering the tree, so a wreck born on top of the
 ##   player does not hurt it at once.
 ## - It is a hazard (`kind = &"wreck"`, no forces) the AI avoids and claims as cover; never in `enemies`, never scored.
+## - A `solid_once_clear` piece (a dead capital ship's hull, `capital/`) is born a GHOST, drawn faint: no body, no hurtbox,
+##   no contact box, sight and rounds pass it, and it is a hazard to steer round but never cover. It turns solid for good on
+##   the first physics tick with no ship within `CLEAR_MARGIN` of its body, and `contact_arm_delay` counts from then.
 ##
 ## Moved by its own position writes (the `SmallAsteroid` drift precedent; it is not an enemy, so the mover rule does not
 ## apply). One owner: Open Space retires it (a fade) at the end of `lifetime`, Assault when `ProjectileLifetime`
@@ -34,6 +37,9 @@ const CAP_ASSAULT := 4
 const CAP_OPEN_SPACE := 8
 ## The fuse light blinks between CHARGING and COMMIT at this period (seconds per state).
 const FUSE_BLINK := 0.1
+## A ghost turns solid once no ship's body is within this of its own, px.
+const CLEAR_MARGIN := 8.0
+const GHOST_ALPHA := 0.55
 
 ## Spawn order across the process; only the order matters.
 static var _next_sequence: int = 0
@@ -51,6 +57,8 @@ static var _next_sequence: int = 0
 @export var contact_damage: int = 10
 @export var contact_arm_delay: float = 0.6
 @export_range(0.0, 1.0) var avoid_weight: float = 0.6
+## Born a ghost, solid once no ship is on it (see the header). Off = solid from birth.
+@export var solid_once_clear: bool = false
 ## Stop drifting into a ship body it touches (the clamp-edge rule). Off only in the test that proves the rule matters.
 @export var yield_to_ships: bool = true
 
@@ -64,11 +72,15 @@ static var _next_sequence: int = 0
 
 ## Set by `spawn_into()`: a runtime wreck, as opposed to a structure placed in a scene (t11's alive cap counts these only).
 var spawned: bool = false
+## The pieces of one dead ship share it (`WreckScenes.spawn_capital()`): the alive cap counts and retires them as one.
+## 0 = a wreck of its own.
+var piece_group: int = 0
 var _sequence: int = 0
 
 @onready var _body_shape: CollisionShape2D = $CollisionShape2D
 @onready var _health: Health = $Health
 @onready var _hurt_box: HurtBox = $HurtBox
+@onready var _hurt_shape: CollisionShape2D = $HurtBox/CollisionShape2D
 @onready var _contact: HitBox = $ContactHitBox
 @onready var _contact_shape: CollisionShape2D = $ContactHitBox/CollisionShape2D
 @onready var _lifetime: ProjectileLifetime = $ProjectileLifetime
@@ -78,6 +90,10 @@ var _sequence: int = 0
 var _info := HazardInfo.new()
 var _age: float = 0.0
 var _armed: bool = false
+var _ghost: bool = false
+var _solid_layer: int = 0
+## `_age` at which the wreck turned solid; the arm delay counts from here.
+var _solid_at: float = 0.0
 var _assault: bool = false
 var _retiring: bool = false
 var _fusing: bool = false
@@ -85,6 +101,7 @@ var _fuse_clock: float = 0.0
 var _detonated: bool = false
 var _fade_time: float = 0.0
 var _fade_clock: float = 0.0
+var _fade_from: float = 1.0
 var _dead: bool = false
 var _holding: bool = false
 var _overlap_travel: float = 0.0
@@ -92,6 +109,7 @@ var _born_checked: bool = false
 ## Instance ids of ships the body already overlapped on its first tick; the yield ignores them until they separate.
 var _ignored: Dictionary = {}
 var _query: PhysicsShapeQueryParameters2D
+var _grown_shape: CircleShape2D
 var _hit_effect: HitEffect
 var _explosion: ExplosionEffect
 var _pending_transform: bool = false
@@ -154,6 +172,8 @@ func _ready() -> void:
 	add_child(_explosion)
 	if explosive and _light != null:
 		_light.set_state(StateLight.State.CHARGING)
+	if solid_once_clear:
+		_become_ghost()
 	_refresh_info(Vector2.ZERO)
 	if spawned:
 		_sequence = _next_sequence
@@ -163,7 +183,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_age += delta
-	if not _armed and not _retiring and _age >= contact_arm_delay:
+	if _ghost and not _retiring:
+		_try_solidify()
+	if not _armed and not _ghost and not _retiring and _age - _solid_at >= contact_arm_delay:
 		_armed = true
 		_arm_contact()
 	if explosive and _armed and not _retiring and not _detonated:
@@ -172,14 +194,14 @@ func _physics_process(delta: float) -> void:
 			return
 	if _retiring:
 		_fade_clock += delta
-		modulate.a = clampf(1.0 - _fade_clock / _fade_time, 0.0, 1.0) if _fade_time > 0.0 else 0.0
+		modulate.a = _fade_from * clampf(1.0 - _fade_clock / _fade_time, 0.0, 1.0) if _fade_time > 0.0 else 0.0
 		if _fade_clock >= _fade_time:
 			queue_free()
 			return
 	elif not _assault and lifetime > 0.0 and _age >= lifetime - lifetime_fade:
 		retire(lifetime_fade)
 	var v := wanted_velocity()
-	if yield_to_ships and v != Vector2.ZERO and not _retiring:
+	if yield_to_ships and v != Vector2.ZERO and not _retiring and not _ghost:
 		v = _yield(v, delta)
 	global_position += v * delta
 	velocity = v
@@ -202,6 +224,7 @@ func retire(fade: float = RETIRE_FADE) -> void:
 	_retiring = true
 	_fade_time = maxf(fade, 0.0)
 	_fade_clock = 0.0
+	_fade_from = modulate.a
 	_info.claimer_id = 0
 	Hazards.unregister(self)
 	# Layer writes are legal inside a physics flush; `monitoring` / `monitorable` are not.
@@ -218,6 +241,32 @@ func retire(fade: float = RETIRE_FADE) -> void:
 func _arm_contact() -> void:
 	_contact.set_deferred(&"monitorable", true)
 	_contact_shape.set_deferred(&"disabled", false)
+
+
+## The body and the hurtbox off and faint; the contact box is already off (born so).
+func _become_ghost() -> void:
+	_ghost = true
+	_solid_layer = collision_layer
+	collision_layer = 0
+	_hurt_shape.disabled = true
+	modulate.a = GHOST_ALPHA
+
+
+## Solid for good once no ship's body is within `CLEAR_MARGIN`. The hurtbox SHAPE is switched back on (see `_arm_contact()`),
+## so a shot already inside it is reported.
+func _try_solidify() -> void:
+	if not _ships_overlapping(global_position, Vector2.ZERO, false, CLEAR_MARGIN).is_empty():
+		return
+	_ghost = false
+	_solid_at = _age
+	collision_layer = _solid_layer
+	_hurt_shape.disabled = false
+	modulate.a = 1.0
+
+
+## False only while a `solid_once_clear` piece is still a ghost.
+func is_solid() -> bool:
+	return not _ghost
 
 
 func is_retiring() -> bool:
@@ -283,7 +332,8 @@ func _detonate() -> void:
 
 
 ## Alive cap for runtime wrecks (plan §2.9), enforced as each one enters its container so two deaths in one frame cannot
-## slip past it: over the cap the oldest (lowest sequence number) is `retire()`d, a fade rather than a vanish.
+## slip past it: over the cap the oldest (lowest sequence number) is `retire()`d, a fade rather than a vanish. The pieces
+## of one ship (`piece_group`) are one entry, as old as its oldest piece, and leave together.
 func _enforce_cap() -> void:
 	var parent := get_parent()
 	if parent == null:
@@ -295,8 +345,19 @@ func _enforce_cap() -> void:
 		if w != null and w.spawned and not w._retiring and not w._dead:
 			alive.append(w)
 	alive.sort_custom(func(a: Wreck, b: Wreck) -> bool: return a._sequence < b._sequence)
-	while alive.size() > cap:
-		alive.pop_front().retire()
+	var entries: Array[Array] = []  # oldest first; each the wrecks that retire together
+	var groups := {}
+	for w in alive:
+		if groups.has(w.piece_group):
+			(groups[w.piece_group] as Array).append(w)
+			continue
+		var entry: Array = [w]
+		entries.append(entry)
+		if w.piece_group != 0:
+			groups[w.piece_group] = entry
+	while entries.size() > cap:
+		for w: Wreck in entries.pop_front():
+			w.retire()
 
 
 func hazard_info() -> HazardInfo:
@@ -318,17 +379,17 @@ func is_claimed_by(node: Node) -> bool:
 
 ## Duck-typed by `LineOfSight`.
 func blocks_line_of_sight() -> bool:
-	return blocks_los
+	return blocks_los and not _ghost
 
 
 ## Duck-typed by `EnemyBullet`: a round that touches this wreck's contact box ends there (two-sided cover).
 func stops_enemy_rounds() -> bool:
-	return true
+	return not _ghost
 
 
 ## Duck-typed by `Bullet`: cover stops even the player's piercing Sniper Shot, as an asteroid does.
 func stops_piercing() -> bool:
-	return true
+	return not _ghost
 
 
 ## The body circle's radius in world px (scene scale included).
@@ -341,7 +402,7 @@ func body_radius() -> float:
 
 
 func _on_received_damage(amount: int) -> void:
-	if _dead or _retiring:
+	if _dead or _retiring or _ghost:
 		return
 	_hit_effect.burst()
 	_health.decrease(amount)
@@ -407,8 +468,9 @@ func _yield(v: Vector2, delta: float) -> Vector2:
 
 
 ## Ships (groups `player` / `enemies`) whose body the wreck's body overlaps at [param at]. With a non-zero [param v]
-## only those ahead of it; with [param skip_ignored] not those born inside the wreck.
-func _ships_overlapping(at: Vector2, v: Vector2, skip_ignored: bool) -> Array[Node2D]:
+## only those ahead of it; with [param skip_ignored] not those born inside the wreck; with [param grow] the body circle is
+## that much wider.
+func _ships_overlapping(at: Vector2, v: Vector2, skip_ignored: bool, grow: float = 0.0) -> Array[Node2D]:
 	var found: Array[Node2D] = []
 	if _body_shape == null or _body_shape.shape == null:
 		return found
@@ -420,6 +482,12 @@ func _ships_overlapping(at: Vector2, v: Vector2, skip_ignored: bool) -> Array[No
 		_query.exclude = [get_rid()]
 	_query.shape = _body_shape.shape
 	var t := _body_shape.global_transform
+	if grow > 0.0:
+		if _grown_shape == null:
+			_grown_shape = CircleShape2D.new()
+		_grown_shape.radius = body_radius() + grow
+		_query.shape = _grown_shape
+		t = Transform2D(0.0, _body_shape.global_position)
 	t.origin += at - global_position
 	_query.transform = t
 	for hit in get_world_2d().direct_space_state.intersect_shape(_query, 16):
@@ -451,4 +519,4 @@ func _refresh_info(v: Vector2) -> void:
 	_info.radius = body_radius()
 	_info.avoid_weight = avoid_weight
 	_info.velocity = v
-	_info.line_of_sight_blocker = blocks_los
+	_info.line_of_sight_blocker = blocks_line_of_sight()  # a ghost is a hazard, never cover

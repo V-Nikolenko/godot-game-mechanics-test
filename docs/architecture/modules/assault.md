@@ -1114,13 +1114,17 @@ pushing into a ship. Assault drift is 60 px/s down until `ProjectileLifetime` (w
 `DebrisFragment` (`debris_fragment.gd`, an `Area2D`, `debris_drift.tscn`) is a contact-only hazard (damage 8, no cover).
 `WreckScenes.scene_for(size, explosive)` maps the three sizes (and returns `wreck_explosive.tscn` for any size when explosive). See [`HAZARD.md`](../../../assault/scenes/hazards/wreck/HAZARD.md); tests
 `tests/integration/test_wreck.gd`.
+**Capital wreck pieces (Phase 19 t10; no ship leaves them yet).** Nine scenes under `wreck/capital/` (r 50-65, HP 500, 45 s),
+spawned as one ship's hull by `WreckScenes.spawn_capital(kind, ...)` with a shared `Wreck.piece_group`. `Wreck.solid_once_clear`
+makes each a faint **ghost** (no body, hurtbox or contact; no sight or round stop; a hazard but never cover) until no ship is
+within 8 px of it; `is_solid()`.
 **Wrecks from deaths (Phase 6 t11).** `ShipConfig` (group Hazards) gains `wreck_chance` / `wreck_size` (0 small, 1 medium, 2 large); the nine
 `*_config.tres` carry the plan §2.9 values (Swarm / Razor 0, Fighter / Gatling 0.2 small, Sniper / Support 0.3 small, Missile Corvette / Ram 0.5
 medium, Bomber 0.6 large). On death `BaseEnemy._maybe_leave_wreck()` (beside the explosion) needs a brain (legacy enemies leave none), a
 `HazardContainer` (group `hazard_container`: now in `level_1.tscn` and `sector_hub.tscn`) and a positive chance, then rolls the **brain's seeded rng**;
 with no container or chance 0 nothing is drawn. The wreck inherits 25 % of the ship's velocity and is attached with the deferred `spawn_into()`
 (a real kill runs inside a bullet's `area_entered` flush). Alive cap: Assault 4, Open Space 8, enforced in `Wreck._ready()` as each runtime wreck enters
-its container (`Wreck._enforce_cap()`; oldest by a static sequence number is `retire()`d), so two deaths in one frame cannot slip past it. Wrecks never
+its container (`Wreck._enforce_cap()`; oldest by a static sequence number is `retire()`d; the pieces of one `piece_group` count as one entry and leave together), so two deaths in one frame cannot slip past it. Wrecks never
 enter the enemy container, so `ENEMIES_CLEARED` is unaffected. Tests `tests/integration/test_wreck_spawning.gd`.
 **Explosive wrecks (Phase 6 t12).** `ShipConfig.explosive_wreck_chance` (Bomber, Missile Corvette 0.5; others 0) is a second draw from the same seeded rng, only after a successful wreck roll and only when above 0; `WreckScenes.scene_for(size, true)` then returns `wreck_explosive.tscn` (a `Wreck` with `explosive`, HP 20). It goes off at HP 0 or 1.0 s after a ship's hurtbox overlaps its armed contact box: `Hazards.pulse_damage(110, 25)` by centre distance (both sides; a plated Ram deflects it), then a `ReactorField` (`reactor_field/`, r 90, 4 per 0.5 s for 2.0 s, no pull) through the deferred `spawn_into`. See [`HAZARD.md`](../../../assault/scenes/hazards/wreck/HAZARD.md) and [`reactor_field/HAZARD.md`](../../../assault/scenes/hazards/reactor_field/HAZARD.md); tests `test_wreck.gd`, `test_wreck_spawning.gd`.
 

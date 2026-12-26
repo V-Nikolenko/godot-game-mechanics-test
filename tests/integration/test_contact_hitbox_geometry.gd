@@ -195,6 +195,42 @@ const ROSTER: Array[Dictionary] = [
 		"name": "structure_station_module",
 		"scene": "res://assault/scenes/hazards/wreck/structure_station_module.tscn",
 	},
+	{
+		"name": "capital_heavy_gunship",
+		"scene": "res://assault/scenes/hazards/wreck/capital/heavy_gunship.tscn",
+	},
+	{
+		"name": "capital_carrier_bow",
+		"scene": "res://assault/scenes/hazards/wreck/capital/carrier_bow.tscn",
+	},
+	{
+		"name": "capital_carrier_stern",
+		"scene": "res://assault/scenes/hazards/wreck/capital/carrier_stern.tscn",
+	},
+	{
+		"name": "capital_dreadnought_bow",
+		"scene": "res://assault/scenes/hazards/wreck/capital/dreadnought_bow.tscn",
+	},
+	{
+		"name": "capital_dreadnought_mid",
+		"scene": "res://assault/scenes/hazards/wreck/capital/dreadnought_mid.tscn",
+	},
+	{
+		"name": "capital_dreadnought_stern",
+		"scene": "res://assault/scenes/hazards/wreck/capital/dreadnought_stern.tscn",
+	},
+	{
+		"name": "capital_fortress_a",
+		"scene": "res://assault/scenes/hazards/wreck/capital/fortress_a.tscn",
+	},
+	{
+		"name": "capital_fortress_b",
+		"scene": "res://assault/scenes/hazards/wreck/capital/fortress_b.tscn",
+	},
+	{
+		"name": "capital_fortress_c",
+		"scene": "res://assault/scenes/hazards/wreck/capital/fortress_c.tscn",
+	},
 ]
 
 ## Top-level directories only — see `test_enemy_hurtbox_geometry.gd`'s `_ENEMY_DIRS` for why.

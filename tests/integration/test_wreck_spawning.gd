@@ -382,3 +382,116 @@ func test_only_ordnance_carriers_leave_explosive_wrecks() -> void:
 		var carrier: bool = (row[0] as String).contains("bomber") or (row[0] as String).contains("missile_corvette")
 		assert_almost_eq(cfg.explosive_wreck_chance, 0.5 if carrier else 0.0, 0.0001, "%s explosive_wreck_chance" % row[0])
 	assert_eq(ShipConfig.new().explosive_wreck_chance, 0.0)
+
+
+# --- a capital ship's pieces (Phase 19 plan §2.10) -----------------------------------------------
+
+const _SMALL_WRECK: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_small.tscn")
+const _PLAYER_WIDTH := 64.0
+const _OUTWARD := 8.0
+
+## kind -> piece file name -> offset in the ship's frame (nose = +y).
+var _capital := {
+	&"heavy_gunship": {"heavy_gunship": Vector2.ZERO},
+	&"carrier": {"carrier_bow": Vector2(0, 100), "carrier_stern": Vector2(0, -100)},
+	&"dreadnought": {"dreadnought_bow": Vector2(0, 190), "dreadnought_mid": Vector2.ZERO, "dreadnought_stern": Vector2(0, -190)},
+	&"space_fortress": {
+		"fortress_a": Vector2.from_angle(deg_to_rad(330.0)) * 130.0,
+		"fortress_b": Vector2.from_angle(deg_to_rad(90.0)) * 130.0,
+		"fortress_c": Vector2.from_angle(deg_to_rad(210.0)) * 130.0,
+	},
+}
+
+
+## Spawns [param kind]'s pieces with their own tick switched off from `ready` on, so they stay where they were put.
+func _spawn_capital(kind: StringName, at: Vector2, rot: float = 0.0, velocity_: Vector2 = Vector2.ZERO) -> Array[Wreck]:
+	var pieces := WreckScenes.spawn_capital(kind, _hazards, at, rot, velocity_)
+	for w in pieces:
+		w.ready.connect(w.set_physics_process.bind(false))
+	return pieces
+
+
+func _small(at: Vector2) -> Wreck:
+	var w := _SMALL_WRECK.instantiate() as Wreck
+	w.ready.connect(w.set_physics_process.bind(false))
+	w.spawn_into(_hazards, at)
+	return w
+
+
+func _retiring(wrecks: Array[Wreck]) -> int:
+	return wrecks.filter(func(w: Wreck) -> bool: return w.is_retiring()).size()
+
+
+func test_spawn_capital_lays_each_ships_pieces_on_its_turned_hull(mode: String = use_parameters(_MODES)) -> void:
+	_build(mode)
+	var at := Vector2(640.0, 360.0)
+	var rot := 0.7
+	var inherited := Vector2(20.0, 10.0)
+	var groups: Array[int] = []
+	for kind: StringName in _capital:
+		var pieces := _spawn_capital(kind, at, rot, inherited)
+		assert_eq(pieces.size(), _capital[kind].size(), "%s: piece count" % kind)
+		await _flush()
+		var names: Array = []
+		for w in pieces:
+			var piece := w.scene_file_path.get_file().get_basename()
+			names.append(piece)
+			var offset: Vector2 = _capital[kind].get(piece, Vector2.INF)
+			assert_eq(w.get_parent(), _hazards, "%s: in the hazard container" % piece)
+			assert_true(w.spawned and w.solid_once_clear, piece)
+			assert_almost_eq(w.global_position, at + offset.rotated(rot), Vector2(0.01, 0.01), "%s position" % piece)
+			assert_almost_eq(w.rotation, rot, 0.0001, piece)
+			assert_almost_eq(w.drift_velocity, inherited + (offset.normalized() * _OUTWARD).rotated(rot), Vector2(0.01, 0.01),
+				"%s: the ship's velocity plus 8 px/s outward" % piece)
+		names.sort()
+		var want: Array = _capital[kind].keys()
+		want.sort()
+		assert_eq(names, want, "%s: one of each" % kind)
+		for i in pieces.size():
+			assert_eq(pieces[i].piece_group, pieces[0].piece_group, "%s: one group" % kind)
+			for j in range(i + 1, pieces.size()):
+				var gap := pieces[i].global_position.distance_to(pieces[j].global_position) - pieces[i].body_radius() - pieces[j].body_radius()
+				assert_gte(gap, _PLAYER_WIDTH, "%s: the player fits between pieces %d and %d" % [kind, i, j])
+		groups.append(pieces[0].piece_group)
+		for w in pieces:
+			w.free()
+	assert_does_not_have(groups, 0, "a ship's pieces are never ungrouped")
+	for i in groups.size():
+		assert_eq(groups.count(groups[i]), 1, "a new group per ship")
+	assert_eq(WreckScenes.spawn_capital(&"nothing", _hazards, at, 0.0, Vector2.ZERO).size(), 0, "an unknown kind leaves none")
+	assert_eq(WreckScenes.capital_pieces(&"nothing").size(), 0)
+
+
+func test_the_cap_counts_a_ship_as_one_and_retires_its_pieces_together(mode: String = use_parameters(_MODES)) -> void:
+	_build(mode)
+	var cap: int = _CAP[mode]
+	var old: Array[Wreck] = []
+	for i in cap - 1:
+		old.append(_small(Vector2(100.0 + 60.0 * i, 200.0)))
+	var ship := _spawn_capital(&"dreadnought", Vector2(900.0, 360.0))
+	await _flush()
+	assert_eq(_retiring(old) + _retiring(ship), 0, "%s: %d wrecks and a 3-piece ship are exactly the cap" % [mode, cap - 1])
+	var newer: Array[Wreck] = [_small(Vector2(100.0, 500.0))]
+	await _flush()
+	assert_true(old[0].is_retiring(), "%s: one more retires the oldest entry" % mode)
+	assert_eq(_retiring(old) + _retiring(ship) + _retiring(newer), 1, "%s: and only that" % mode)
+	for i in cap - 2:
+		newer.append(_small(Vector2(160.0 + 60.0 * i, 500.0)))
+	await _flush()
+	assert_eq(_retiring(old), cap - 1, "%s: every older small wreck has gone" % mode)
+	assert_eq(_retiring(ship), 0, "%s: the ship, now oldest, is still whole" % mode)
+	newer.append(_small(Vector2(100.0, 600.0)))
+	await _flush()
+	assert_eq(_retiring(ship), 3, "%s: its three pieces leave together" % mode)
+	assert_eq(_retiring(newer), 0, mode)
+
+
+func test_spawn_capital_into_a_freed_container_leaves_no_orphan() -> void:
+	var c := Node2D.new()
+	add_child(c)
+	var pieces := WreckScenes.spawn_capital(&"carrier", c, Vector2.ZERO, 0.0, Vector2.ZERO)
+	assert_eq(pieces.size(), 2)
+	c.free()
+	await _flush()
+	for i in pieces.size():
+		assert_false(is_instance_valid(pieces[i]), "piece %d freed itself" % i)

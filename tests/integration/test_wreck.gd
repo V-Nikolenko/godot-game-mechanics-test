@@ -27,9 +27,24 @@ const FIGHTER_SCENE: PackedScene = preload("res://assault/scenes/player/player_f
 const SWARM_SCENE: PackedScene = preload("res://assault/scenes/enemies/swarm_drone/swarm_drone.tscn")
 const SNIPER_SCENE: PackedScene = preload("res://assault/scenes/enemies/sniper/sniper.tscn")
 const SNIPER_SHOT: PackedScene = preload("res://assault/scenes/projectiles/bullets/sniper_bullet.tscn")
+const GUNSHIP_PIECE: PackedScene = preload("res://assault/scenes/hazards/wreck/capital/heavy_gunship.tscn")
 
 const _MODES := ["open_space", "assault"]
-const _ALL_WRECKS := [SMALL, MEDIUM, LARGE, SATELLITE, CARGO, MODULE]
+const _ALL_WRECKS := [SMALL, MEDIUM, LARGE, SATELLITE, CARGO, MODULE, GUNSHIP_PIECE,
+	preload("res://assault/scenes/hazards/wreck/capital/carrier_bow.tscn"),
+	preload("res://assault/scenes/hazards/wreck/capital/carrier_stern.tscn"),
+	preload("res://assault/scenes/hazards/wreck/capital/dreadnought_bow.tscn"),
+	preload("res://assault/scenes/hazards/wreck/capital/dreadnought_mid.tscn"),
+	preload("res://assault/scenes/hazards/wreck/capital/dreadnought_stern.tscn"),
+	preload("res://assault/scenes/hazards/wreck/capital/fortress_a.tscn"),
+	preload("res://assault/scenes/hazards/wreck/capital/fortress_b.tscn"),
+	preload("res://assault/scenes/hazards/wreck/capital/fortress_c.tscn"),
+]
+## Body radius of each capital piece, by file name (Phase 19 plan §2.10).
+const _CAPITAL_RADII := {
+	"heavy_gunship": 50.0, "carrier_bow": 65.0, "carrier_stern": 65.0, "dreadnought_bow": 60.0, "dreadnought_mid": 60.0,
+	"dreadnought_stern": 60.0, "fortress_a": 65.0, "fortress_b": 65.0, "fortress_c": 65.0,
+}
 const _SHIP_SCENES := [
 	"res://open_space/scenes/entities/player/player_ship.tscn",
 	"res://assault/scenes/player/player_fighter.tscn",
@@ -609,6 +624,15 @@ func test_every_wreck_scene_is_cover_and_never_an_enemy() -> void:
 	for scene in _ALL_WRECKS:
 		var w := _wreck(c, P, scene)
 		var path: String = scene.resource_path
+		var capital: bool = path.contains("/capital/")
+		if capital:
+			# Phase 19: born a ghost, then (nobody near) the same solid answers as every other wreck.
+			assert_true(w.solid_once_clear, path)
+			_assert_ghost(w, path)
+			w._physics_process(D)
+		assert_true(w.is_solid(), path)
+		assert_almost_eq(w.modulate.a, 1.0, 0.001, path)
+		assert_false((w.get_node("HurtBox/CollisionShape2D") as CollisionShape2D).disabled, "%s: shootable" % path)
 		assert_false(w.is_in_group(&"enemies"), "%s: never an enemy" % path)
 		assert_true(w.is_in_group(&"wrecks"), path)
 		assert_true(w.blocks_line_of_sight(), path)
@@ -617,7 +641,8 @@ func test_every_wreck_scene_is_cover_and_never_an_enemy() -> void:
 		assert_eq(w.collision_mask, 0, path)
 		var info := w.hazard_info()
 		assert_eq(info.kind, &"wreck", path)
-		assert_almost_eq(info.radius, radii[scene], 0.01, path)
+		var radius: float = _CAPITAL_RADII[path.get_file().get_basename()] if capital else radii[scene]
+		assert_almost_eq(info.radius, radius, 0.01, path)
 		assert_almost_eq(info.avoid_weight, 0.6, 0.0001, path)
 		assert_true(info.line_of_sight_blocker, path)
 		assert_eq(info.pull_force, 0.0, path)
@@ -630,8 +655,8 @@ func test_every_wreck_scene_is_cover_and_never_an_enemy() -> void:
 		assert_eq(hurt.collision_layer, CollisionLayers.ENEMY_HURTBOX, path)
 		assert_eq(hurt.collision_mask, CollisionLayers.PLAYER_ROCKETS | CollisionLayers.PLAYER_HITBOX, path)
 		var structure: bool = scene in [SATELLITE, CARGO, MODULE]
-		assert_eq(_hp(w), 800 if structure else 200, path)
-		assert_eq(w.lifetime, 0.0 if structure else 40.0, path)
+		assert_eq(_hp(w), 800 if structure else (500 if capital else 200), path)
+		assert_eq(w.lifetime, 0.0 if structure else (45.0 if capital else 40.0), path)
 		assert_eq(w.drift_velocity, Vector2.ZERO, path)
 
 
@@ -1025,3 +1050,205 @@ func test_a_real_bullet_kills_an_explosive_wreck_and_leaves_exactly_one_reactor_
 	await _frames(40)
 	assert_true(_gone(w), "the shot killed it")
 	assert_eq(_fields(c).size(), 1, "and exactly one reactor field appeared, with no engine error")
+
+
+# --- ghost pieces: solid once clear (Phase 19 plan §2.10) ---------------------------------------
+
+## The margin a ghost waits for past its body circle, and the alpha it is drawn at.
+const _CLEAR := 8.0
+const _GHOST_ALPHA := 0.55
+
+
+## A capital piece at [param at]; [param still] switches its Assault fall off, so only the ghost rule is at work.
+func _piece(parent: Node, at: Vector2, still: bool = true) -> Wreck:
+	var w := GUNSHIP_PIECE.instantiate() as Wreck
+	if still:
+		w.assault_drift = 0.0
+	parent.add_child(w)
+	w.global_position = at
+	return w
+
+
+## Every answer a ghost gives: not solid, not shootable, not armed, no cover.
+func _assert_ghost(w: Wreck, what: String) -> void:
+	assert_false(w.is_solid(), "%s: a ghost" % what)
+	assert_eq(w.collision_layer, 0, "%s: no body to run into" % what)
+	assert_true((w.get_node("HurtBox/CollisionShape2D") as CollisionShape2D).disabled, "%s: not shootable" % what)
+	assert_false((w.get_node("ContactHitBox") as HitBox).monitorable, "%s: no contact" % what)
+	assert_false(w.is_armed(), "%s: unarmed" % what)
+	assert_false(w.blocks_line_of_sight(), "%s: sight passes" % what)
+	assert_false(w.stops_enemy_rounds(), "%s: enemy rounds pass" % what)
+	assert_false(w.stops_piercing(), "%s: the Sniper Shot passes" % what)
+	assert_false(w.hazard_info().line_of_sight_blocker, "%s: never offered as cover" % what)
+	assert_almost_eq(w.modulate.a, _GHOST_ALPHA, 0.001, "%s: drawn faint" % what)
+
+
+## Puts [param ship] straight below [param w], its body [param gap] px clear of the wreck's.
+func _place_below(ship: Node2D, w: Wreck, gap: float) -> void:
+	var centre_offset := _body_centre(ship) - ship.global_position
+	ship.global_position = w.global_position + Vector2(0, _body_radius(w) + _body_radius(ship) + gap) - centre_offset
+
+
+## Physics frames awaited until [param w] turns solid (at most 10).
+func _ticks_to_solid(w: Wreck) -> int:
+	var ticks := 0
+	while not w.is_solid() and ticks < 10:
+		await get_tree().physics_frame
+		ticks += 1
+	return ticks
+
+
+## Runs the player's own `move_and_slide()` at rest, which is what depenetrates it from a solid body.
+func _settle(player: PlayerBase, frames: int) -> void:
+	for i in frames:
+		player.velocity = Vector2.ZERO
+		player.move_and_slide()
+		await get_tree().physics_frame
+
+
+func test_a_piece_born_on_the_player_is_a_ghost_until_they_are_clear(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	var h = _world(mode)
+	var received: Array[int] = []
+	var player := _player(h.root, mode, P, received)
+	await _frames(2)
+	var w := _piece(h.root, P)
+	var b := BULLET_SCENE.instantiate() as Node2D
+	h.root.add_child(b)
+	b.global_position = P + Vector2(0, 120)
+	await _settle(player, 60)
+	_assert_ghost(w, "%s: after 1 s under the player" % mode)
+	assert_eq(player.global_position, P, "%s: it never moved the player" % mode)
+	assert_eq(received, [] as Array[int], "%s: nor hurt them" % mode)
+	assert_eq(_hp(w), 500, "%s: the shot did not touch it" % mode)
+	assert_true(not is_instance_valid(b) or b.global_position.y < P.y - _body_radius(w), "%s: the bullet passed" % mode)
+
+	_place_below(player, w, _CLEAR - 1.0)
+	await _frames(6)
+	assert_false(w.is_solid(), "%s: 7 px is not yet clear" % mode)
+	_place_below(player, w, _CLEAR + 1.0)
+	assert_lte(await _ticks_to_solid(w), 2, "%s: solid within 2 ticks of 8 px clear" % mode)
+	assert_eq(w.collision_layer, CollisionLayers.ENVIRONMENT, mode)
+	assert_false((w.get_node("HurtBox/CollisionShape2D") as CollisionShape2D).disabled, mode)
+	assert_true(w.hazard_info().line_of_sight_blocker, "%s: cover now" % mode)
+	assert_almost_eq(w.modulate.a, 1.0, 0.001, mode)
+
+	# Back onto it: the arm delay counts from the moment it turned solid, not from its birth.
+	player.global_position = P
+	await _seconds(0.45)
+	assert_false(w.is_armed(), "%s: not armed yet, though it is over 1 s old" % mode)
+	assert_eq(received, [] as Array[int], mode)
+	await _seconds(0.35)
+	assert_eq(received, [10] as Array[int], "%s: armed, it hurts" % mode)
+
+
+func test_a_piece_born_on_an_enemy_is_a_ghost_until_it_is_clear(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	var h = _world(mode)
+	var hits: Array[int] = []
+	var drone := _make_swarm(h.root, P, hits)
+	await _frames(2)
+	var w := _piece(h.root, P)
+	var ends: Array = []
+	var shot := _round(h.root, P + Vector2(-150, 0), Vector2.RIGHT, ends)
+	await _seconds(1.0)
+	_assert_ghost(w, "%s: with an enemy on it" % mode)
+	assert_eq(drone.global_position, P, "%s: the enemy was not pushed" % mode)
+	assert_eq(hits, [] as Array[int], "%s: nor hurt" % mode)
+	assert_eq(ends, [], "%s: the enemy round did not end on it" % mode)
+	assert_true(is_instance_valid(shot) and shot.global_position.x > P.x + _body_radius(w), "%s: it flew through" % mode)
+	var space: PhysicsDirectSpaceState2D = w.get_world_2d().direct_space_state
+	var above := P + Vector2(0, -200)
+	var below := P + Vector2(0, 200)
+	assert_true(LineOfSight.clear(space, above, below, [(drone as CharacterBody2D).get_rid()]), "%s: sight passes" % mode)
+	drone.global_position = P + Vector2(400, 0)
+	assert_lte(await _ticks_to_solid(w), 2, "%s: the enemy left, so it is solid" % mode)
+	assert_false(LineOfSight.clear(space, above, below), "%s: and now stops a sight line" % mode)
+
+
+func test_a_piece_with_nobody_near_is_solid_on_the_first_ticks(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	var h = _world(mode)
+	var w := _piece(h.root, P, false)
+	_assert_ghost(w, "%s: before its first tick" % mode)
+	await _frames(3)
+	assert_true(w.is_solid(), "%s: solid after 2 ticks" % mode)
+
+
+func test_without_solid_once_clear_the_same_piece_is_solid_under_the_player(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	var h = _world(mode)
+	var received: Array[int] = []
+	var player := _player(h.root, mode, P, received)
+	await _frames(2)
+	var w := GUNSHIP_PIECE.instantiate() as Wreck
+	w.solid_once_clear = false
+	w.assault_drift = 0.0
+	h.root.add_child(w)
+	w.global_position = P + Vector2(0, -10)
+	assert_true(w.is_solid(), mode)
+	assert_eq(w.collision_layer, CollisionLayers.ENVIRONMENT, mode)
+	assert_true(w.blocks_line_of_sight(), mode)
+	await _settle(player, 10)
+	assert_ne(player.global_position, P, "%s: control: a solid body pushes the player out" % mode)
+
+
+func test_an_assault_ghost_falls_off_the_player_and_turns_solid_behind_them() -> void:
+	_scale_clock()
+	var h = _world("assault")
+	var received: Array[int] = []
+	var player := _player(h.root, "assault", P, received)
+	await _frames(2)
+	var w := _piece(h.root, P, false)
+	await _seconds(0.5)
+	assert_false(w.is_solid(), "30 px down: still on the player")
+	await _seconds(1.5)
+	assert_true(w.is_solid(), "fallen clear")
+	assert_gt(w.global_position.distance_to(_body_centre(player)), _body_radius(w) + _body_radius(player) + _CLEAR)
+	assert_eq(received, [] as Array[int], "and never hurt them on the way")
+
+
+func test_a_ghost_fades_from_its_own_alpha_and_never_turns_solid_while_retiring() -> void:
+	var c := _container()
+	var w := _piece(c, P)
+	w.set_physics_process(false)
+	w.retire()
+	w._physics_process(0.25)
+	assert_almost_eq(w.modulate.a, _GHOST_ALPHA * 0.5, 0.01, "halfway through the fade, no jump to full")
+	assert_false(w.is_solid())
+
+
+## A seeded sniper's first pick with the player at (640, 560) and [param w] already in the world.
+func _sniper_pick(h) -> SniperBrain:
+	h.player.global_position = Vector2(640.0, 560.0)
+	var sniper := SNIPER_SCENE.instantiate() as Sniper
+	var brain := sniper.get_node("Brain") as SniperBrain
+	brain.start_engaged = true
+	brain.rng_seed = 4242
+	sniper.config.engage_seconds = 1000.0
+	sniper.config.decoy_telegraph = false
+	sniper.global_position = Vector2(640.0, 80.0)
+	h.root.add_child(sniper)
+	sniper.set_physics_process(false)
+	sniper._physics_process(D)
+	return brain
+
+
+func test_a_snipers_spot_search_ignores_a_ghost(mode: String = use_parameters(_MODES)) -> void:
+	var h = HARNESS.open_space() if mode == "open_space" else HARNESS.assault()
+	add_child_autofree(h.root)
+	var config := preload("res://assault/scenes/enemies/sniper/sniper_config.tres")  # read only
+	var range_: float = config.assault_preferred_range if mode == "assault" else config.preferred_range
+	var w := MEDIUM.instantiate() as Wreck
+	w.solid_once_clear = true
+	h.root.add_child(w)
+	w.set_physics_process(false)
+	w.global_position = Vector2(640.0, 560.0) + Vector2.UP.rotated(deg_to_rad(50.0)) * (range_ - 75.0)
+	await _frames(2)
+	var brain := _sniper_pick(h)
+	assert_null(brain.last_cover, "%s: a ghost is no cover" % mode)
+	brain.actor.free()
+	w._physics_process(D)
+	await _frames(2)
+	assert_true(w.is_solid(), mode)
+	assert_eq(_sniper_pick(h).last_cover, w.hazard_info(), "%s: control: solid, it is the pick" % mode)

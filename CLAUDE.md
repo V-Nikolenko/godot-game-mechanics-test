@@ -137,6 +137,9 @@ below know *why* — read the doc section the graph points you to, not the whole
   asteroids do not, so round behaviour against them is unchanged); the player's Sniper Shot ends on a parent answering
   `stops_piercing()` and spends its full damage. A runtime hazard (wreck, debris fragment, Gravity Field, reactor field) is
   spawned deferred through `spawn_into()` into `Hazards.container(tree)` — still exactly one owner, it frees itself.
+  **Capital wreck pieces (Phase 19 t10; no ship leaves them yet):** `WreckScenes.spawn_capital()` lays nine `wreck/capital/` scenes
+  as one ship's hull (shared `Wreck.piece_group`, one entry of the alive cap). Each is `solid_once_clear`: a **ghost** (not solid,
+  not shootable, never cover) until no ship is within 8 px (`is_solid()`); gate `test_wreck.gd`, `test_wreck_spawning.gd`.
   **A big hull is reached at its hull (Phase 19 t6):** `Hazards.pulse_damage()` asks the Heavy Gunship, Carrier, Space Fortress and
   Dreadnought `hazard_hurt_box(at, radius)` and `EmpPulse` asks `hull_gap(at)` (`HullReach`); a blast touching armour is paid by the
   nearest open part, once per pulse (the Gunship: its hull). Gate `tests/integration/test_heavy_hazards.gd` (ship-against-hazard rows).
