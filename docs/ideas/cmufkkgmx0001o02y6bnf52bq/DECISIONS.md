@@ -6263,7 +6263,7 @@ before it must buy room.
 
 ## Phase 20 - Enemy rework, phase 20: late-system integration — jammer-linked turret groups, difficulty tiers and checklist audit for the phase 18–19 behaviour (2026-12-26)
 
-Plan: `docs/plans/cmug352ue00egm52wcypbbwit/3-plan.md` (16 tasks, t1-t16). Proposed; the owner has not approved it yet. The two Very Hard branches
+Plan: `docs/plans/cmug352ue00egm52wcypbbwit/3-plan.md` (17 tasks, t1-t17; revised once after the review, section 7 of the plan). Proposed; the owner has not approved it yet. The two Very Hard branches
 were measured on prototypes; how they feel is a first guess. This is the last phase: "later" below means after the rework.
 
 **Scope re-read against the epic text.**
@@ -6284,6 +6284,9 @@ were measured on prototypes; how they feel is a first guess. This is the last ph
 **Difficulty of Phases 18 and 19.**
 - Difficulty decides whether and how eagerly a tactic is used, never its geometry: cover, herding, hazard and mass distances stay untagged.
 - **Very Hard branches are config bools `[false, false, false, true]`**: `CarrierConfig.side_beam_answer`, `HeavyGunshipConfig.vent_takes_cover`. Both are Open Space or brain-driven only; level 1's share is extra cues in the layout.
+- **The Carrier's answer never touches the ordinary beam clock.** `CarrierBrain._answer_side` remembers the side the player crossed to, only while the player is still there; an EMP, a dead gun, a due ram or an
+  ordinary beam that comes due first drops it. A start of either kind sets one full `side_beam_period`.
+- The extra second of a Heavy Gunship's covered vent is decided once, when the cover is claimed, and stays if the cover is given up.
 - Easy switches off `boost_takes_cover`, `herds`, `EnemyRocket.goes_round_cover` and `swaps_blocked_dumb`: on Easy a wreck always stops a missile.
 - `carrier_side_beam.tscn` stays untuned; `CarrierBrain` passes `side_beam_telegraph` to `start()`.
 
@@ -6291,11 +6294,14 @@ were measured on prototypes; how they feel is a first guess. This is the last ph
 - **`HeavyGunship.rocket_difficulty_cap()` goes** (Phase 16 t8). Its reason, rockets hitting their own ship, ended with Phase 18's `rockets_pass_through()`.
 - **The broadside wall's warning is floored at 0.5 s** (it was 0.48 s at Very Hard; leaving the wall takes 0.475 s).
 - **Red (ARMED) on the Carrier and the Heavy Gunship means "may fire"**, not "is tracking" (Phases 10 and 18 lit it for held guns too). The Carrier's light moves out from under its core art.
-- **The Fortress and the Dreadnought lose their root `StateLight`**: their parts' lights are the cue. The core bullet ring never fires without its 0.5 s yellow cue, so its countdown waits at 0.5 s instead of 0.
+- **The Fortress and the Dreadnought lose their root `StateLight`**: their parts' lights are the cue. The core bullet ring never fires without its 0.5 s yellow cue, so its countdown waits at 0.5 s instead of 0
+  and is lifted back to 0.5 s by an EMP and while the Fortress is not engaged.
 - **A ship's death branch runs once** (`BaseEnemy` latch); the double `died` recorded in Phases 17 to 19 ends.
 - `LowHealthSmoke` gets zero gravity, which also changes the player's Assault fighter (owner question).
 - `EncounterCatalog.hub_dynamic()` has thirteen entries (`carrier_missiles` appended), so a given roll can pick another encounter than before.
 - Level 1's 62 s jammer is a linked pair on Hard and Very Hard (`difficulty_mask` 12) and the lone tower on Easy and Normal (owner question).
+  `test_difficulty_layouts.gd` allows this one named swap; every other Normal spawn must still be there on Hard.
+- Level 1 has no window for a third Carrier side beam (measured): Very Hard gets a `battery` cue on the Carrier (6.7 s into the hold) and a `cannon` cue on a Heavy Gunship (2.6 s).
 
 **Declined or left for after the rework.** Difficulty of mines, bombs, laser walls, fences and hazards; attack tokens and morale; switching a dark group back on; a third weapon at once on
 the two bosses (needs wider gun arcs); torpedoes and bombs against wrecks; Dreadnought U-turns and boss farming at a well (first play-test); the broken scene paths of the intro, Voeter K05M and Fortuna.
