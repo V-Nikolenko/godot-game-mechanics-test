@@ -230,6 +230,11 @@ func body_size() -> Vector2:
 	return shape.size if shape != null else Vector2.ZERO
 
 
+## Duck type for `HullCrusher` (Phase 19 t12): a boosting hull breaks placed structures too.
+func is_ramming() -> bool:
+	return _gunship_mover.is_boosting()
+
+
 ## Duck type for hazards, mines and EMP (Phase 19 t6): distance from [param at] to the hull rectangle, 0 inside.
 func hull_gap(at: Vector2) -> float:
 	return HullReach.gap(hurt_box, at)

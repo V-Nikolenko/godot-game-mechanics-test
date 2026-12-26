@@ -8,6 +8,9 @@
 ## Mass (t7, §2.7): a well's pull less the ship's resistance, the Carrier driving out of a well, steering round wrecks, keeping station beside one, and the
 ## overloaded Carrier staying inside its leash circle. Hand-ticked at 1/60; a ship's position is `before + velocity * DT`. Each such row has a control that
 ## breaks the rule with a probe brain or a mover value. The long travel rows step at 1/30 (`TRAVEL_DT`): half the ticks, the same motion.
+##
+## Crushing (t12, §2.12): each hull's `HullCrusher` breaks every solid wreck a ship left that touches its hull, and a PLACED structure only while the
+## ship answers `is_ramming()`. Hand-ticked by calling the crusher's own `_physics_process()`; the ghost and Bomber rows run on real physics.
 extends GutTest
 
 const HARNESS := preload("res://tests/helpers/enemy_ai_harness.gd")
@@ -16,6 +19,11 @@ const GUNSHIP_SCENE: PackedScene = preload("res://assault/scenes/enemies/heavy_g
 const CARRIER_SCENE: PackedScene = preload("res://assault/scenes/enemies/carrier/carrier.tscn")
 const FORTRESS_SCENE: PackedScene = preload("res://assault/scenes/enemies/space_fortress/space_fortress.tscn")
 const WAKE_SCENE: PackedScene = preload("res://assault/scenes/hazards/engine_wake/engine_wake.tscn")
+const BOMBER_SCENE: PackedScene = preload("res://assault/scenes/enemies/bomber/bomber.tscn")
+const SMALL_WRECK: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_small.tscn")
+const EXPLOSIVE_WRECK: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_explosive.tscn")
+const STRUCTURE: PackedScene = preload("res://assault/scenes/hazards/wreck/structure_satellite.tscn")
+const CAPITAL_PIECE: PackedScene = preload("res://assault/scenes/hazards/wreck/capital/heavy_gunship.tscn")
 
 const MODES: Array[String] = ["open_space", "assault"]
 const SHIPS: Array[StringName] = [&"gunship", &"carrier", &"fortress", &"dreadnought"]
@@ -624,6 +632,223 @@ func test_an_overloaded_carrier_does_not_detour_over_its_leash_circle() -> void:
 	assert_lt(held.farthest, LEASH + 0.5, "never outside the circle")
 	var control := _overloaded_run(player, start, 10.0, wreck, NoLeashRuleBrain)
 	assert_gt(control.farthest, LEASH + 0.5, "control: the detour goes over it")
+
+
+# ── Crushing (t12) ───────────────────────────────────────────────────────────────────────────────
+
+## A wreck from [param scene] lying still at [param at]; [param spawned]: left by a ship (else a placed structure).
+func _place(h, scene: PackedScene, at: Vector2, spawned: bool = true) -> Wreck:
+	var w := scene.instantiate() as Wreck
+	w.spawned = spawned
+	w.position = at
+	h.root.add_child(w)
+	w.set_physics_process(false)
+	return w
+
+
+## One hand tick of [param ship]'s crusher.
+func _crush_tick(ship: BaseEnemy) -> void:
+	(ship.get_node("HullCrusher") as HullCrusher)._physics_process(DT)
+
+
+## True when the next crusher tick of [param ship] breaks a placed structure under its centre; the structure is gone afterwards either way.
+func _breaks_a_structure(h, ship: BaseEnemy) -> bool:
+	var structure := _place(h, STRUCTURE, ship.global_position, false)
+	_crush_tick(ship)
+	var broken := structure.is_queued_for_deletion()
+	structure.free()
+	return broken
+
+
+func test_a_wreck_a_ship_left_is_crushed_where_it_touches_the_hull() -> void:
+	for mode in MODES:
+		var h = _world(mode)
+		for kind in SHIPS:
+			var ship := _spawn(h, kind)
+			var probe := _place(h, SMALL_WRECK, Vector2(-4000.0, 0.0))
+			var r := probe.body_radius()
+			probe.free()
+			var inside := _place(h, SMALL_WRECK, ship.global_position + Vector2(0.0, 30.0))
+			var touching := _place(h, SMALL_WRECK, _bow(ship, kind, r - 1.0))
+			var clear := _place(h, SMALL_WRECK, _bow(ship, kind, r + 1.0))
+			var broken := [0]
+			for w: Wreck in [inside, touching, clear]:
+				w.destroyed.connect(func(_at: Vector2) -> void: broken[0] += 1)
+			_crush_tick(ship)
+			assert_true(inside.is_queued_for_deletion(), "%s %s: inside the hull" % [mode, kind])
+			assert_true(touching.is_queued_for_deletion(), "%s %s: touching by 1 px" % [mode, kind])
+			assert_false(clear.is_queued_for_deletion(), "%s %s: 1 px clear" % [mode, kind])
+			assert_eq(broken[0], 2, "%s %s: its normal death, `destroyed` once each" % [mode, kind])
+			assert_eq(ship.health.current_health, ship.health.max_health, "%s %s: the hull is not hurt by it" % [mode, kind])
+			for w: Wreck in [inside, touching, clear]:
+				w.free()
+			ship.free()
+
+
+func test_a_gunship_boost_breaks_a_placed_structure_and_a_cruise_does_not() -> void:
+	for mode in MODES:
+		var h = _world(mode)
+		var g := _spawn(h, &"gunship")
+		assert_false(_breaks_a_structure(h, g), "%s: cruising, the structure stands" % mode)
+		# The boost flies the hull into one 60 px off its bow.
+		var structure := _place(h, STRUCTURE, _bow(g, &"gunship", 100.0), false)
+		_mover(g).boost(Vector2.DOWN, 500.0, 0.6)
+		for i in 36:
+			if structure.is_queued_for_deletion():
+				break
+			var before := g.global_position
+			_mover(g).step(DT)
+			g.global_position = before + g.velocity * DT
+			_crush_tick(g)
+		assert_true(structure.is_queued_for_deletion(), "%s: boosted into it" % mode)
+		g.free()
+
+
+func test_a_boost_that_is_not_a_ram_leaves_a_placed_structure() -> void:
+	for mode in MODES:
+		var h = _world(mode)
+		for kind: StringName in [&"carrier", &"fortress", &"dreadnought"]:
+			var ship := _spawn(h, kind)
+			_mover(ship).boost(Vector2.DOWN, 500.0, 0.6)
+			assert_false(_breaks_a_structure(h, ship), "%s %s: only a ram breaks it" % [mode, kind])
+			ship.free()
+
+
+func test_a_carriers_ram_charge_breaks_a_placed_structure() -> void:
+	var h = _world("open_space")  # the Carrier never rams in Assault: the row above is its Assault answer
+	var c := _carrier(h, Vector2.ZERO, null, {"ram_first_delay": 0.1})
+	h.player.global_position = Vector2(0.0, -700.0)
+	for part_name in ["HangarPort", "HangarStarboard", "GunPort"]:
+		(c.get_node("Modules/" + part_name) as EnemyModule).destroy()
+	(c.get_node("Modules/Core") as EnemyModule).health.set_health(240)
+	var brain := c.get_node("Brain") as CarrierBrain
+	var broke_early := false
+	var wound_up := false
+	for i in roundi(12.0 / DT):
+		_tick(c)
+		if brain.phase == CarrierBrain.Phase.RAM_CHARGE:
+			break
+		if brain.phase == CarrierBrain.Phase.RAM_WIND_UP and not wound_up:
+			wound_up = true
+			broke_early = _breaks_a_structure(h, c)
+	assert_true(wound_up, "precondition: it wound up")
+	assert_false(broke_early, "not while winding up")
+	assert_eq(brain.phase, CarrierBrain.Phase.RAM_CHARGE, "precondition: it charges")
+	assert_true(_breaks_a_structure(h, c), "the charge breaks it")
+
+
+func test_a_dreadnoughts_ram_charge_breaks_a_placed_structure() -> void:
+	for mode in MODES:
+		var h = _world(mode)
+		var d: Dreadnought = DREADNOUGHT.spawn(h, {"ram": true, "bare": true, "props": {"ram_first_delay": 0.0}})
+		DREADNOUGHT.ladder(d, [[Dreadnought.CORE, d.config.critical_core_ratio - 0.05]])
+		var brain := d.brain()
+		var broke_early := false
+		var wound_up := false
+		for i in roundi(12.0 / DT):
+			# Ahead of the nose in Open Space; in Assault below the lower leg, the way the charge may dive.
+			h.player.global_position = d.global_position + brain.heading() * 700.0 if mode == "open_space" \
+					else Vector2(d.global_position.x, d.config.assault_leg_low_y + 200.0)
+			DREADNOUGHT.hand_tick(d, DT)
+			if brain.phase == DreadnoughtBrain.Phase.CHARGE:
+				break
+			if brain.phase == DreadnoughtBrain.Phase.WIND_UP and not wound_up:
+				wound_up = true
+				broke_early = _breaks_a_structure(h, d)
+		assert_true(wound_up, "%s: precondition: it wound up" % mode)
+		assert_false(broke_early, "%s: not while winding up" % mode)
+		assert_eq(brain.phase, DreadnoughtBrain.Phase.CHARGE, "%s: precondition: it charges" % mode)
+		assert_true(_breaks_a_structure(h, d), "%s: the charge breaks it" % mode)
+		d.free()
+
+
+func test_a_crushed_explosive_wreck_detonates_once() -> void:
+	for mode in MODES:
+		var h = _world(mode)
+		for kind in SHIPS:
+			var ship := _spawn(h, kind)
+			var w := _place(h, EXPLOSIVE_WRECK, ship.global_position)
+			var blasts := [0]
+			w.detonated.connect(func(_at: Vector2) -> void: blasts[0] += 1)
+			_crush_tick(ship)
+			_crush_tick(ship)
+			assert_eq(blasts[0], 1, "%s %s: one blast" % [mode, kind])
+			assert_true(w.is_queued_for_deletion(), "%s %s: and gone" % [mode, kind])
+			w.free()
+			ship.free()
+
+
+## Real physics: the crushers tick themselves, and a ghost needs the space state to turn solid.
+func test_a_ghost_piece_survives_until_it_is_solid() -> void:
+	for mode in MODES:
+		var h = _world(mode)
+		var g := _spawn(h, &"gunship")
+		var w := CAPITAL_PIECE.instantiate() as Wreck
+		w.spawned = true
+		w.position = g.global_position
+		h.root.add_child(w)
+		await wait_physics_frames(3)
+		assert_false(w.is_solid(), "%s: precondition: a ghost under the hull" % mode)
+		assert_false(w.is_queued_for_deletion(), "%s: a ghost is not crushed" % mode)
+		g.global_position = w.global_position + Vector2(600.0, 0.0)
+		await wait_physics_frames(3)
+		assert_true(w.is_solid(), "%s: precondition: solid once clear" % mode)
+		var broken := [0]
+		w.destroyed.connect(func(_at: Vector2) -> void: broken[0] += 1)
+		g.global_position = w.global_position
+		await wait_physics_frames(2)
+		assert_eq(broken[0], 1, "%s: crushed once solid, whatever its HP, by the crusher's own tick" % mode)
+
+
+func test_a_retiring_wreck_ignores_a_crush() -> void:
+	var h = _world("open_space")
+	var w := _place(h, SMALL_WRECK, AT)
+	var broken := [0]
+	w.destroyed.connect(func(_at: Vector2) -> void: broken[0] += 1)
+	w.retire()
+	w.crush()
+	assert_eq(broken[0], 0, "no death")
+	assert_false(w.is_queued_for_deletion(), "it keeps its fade")
+
+
+func test_a_route_driven_or_dying_hull_crushes_nothing() -> void:
+	for mode in MODES:
+		var h = _world(mode)
+		var g := _spawn(h, &"gunship")
+		var w := _place(h, SMALL_WRECK, g.global_position)
+		g.set_route_driven(true)
+		_crush_tick(g)
+		assert_false(w.is_queued_for_deletion(), "%s: a route is authored motion" % mode)
+		g.set_route_driven(false)
+		_crush_tick(g)
+		assert_true(w.is_queued_for_deletion(), "%s: the control, off the route it does" % mode)
+		w.free()
+		g.free()
+		for kind: StringName in [&"carrier", &"fortress", &"dreadnought"]:
+			var ship := _spawn(h, kind)
+			var core := _hull(ship).module(&"core")
+			core.set_vulnerable(true)
+			core.hurt_box.received_damage.emit(100000)
+			assert_true(bool(ship.call(&"is_dying")), "%s: precondition: dying" % kind)
+			var under := _place(h, SMALL_WRECK, ship.global_position)
+			_crush_tick(ship)
+			assert_false(under.is_queued_for_deletion(), "%s %s: a dying hull breaks nothing" % [mode, kind])
+			under.free()
+			ship.free()
+
+
+func test_a_small_ship_crushes_nothing() -> void:
+	for mode in MODES:
+		var h = _world(mode)
+		var bomber := BOMBER_SCENE.instantiate() as BaseEnemy
+		bomber.global_position = AT
+		h.root.add_child(bomber)
+		bomber.set_physics_process(false)
+		var w := _place(h, SMALL_WRECK, AT)
+		await wait_physics_frames(2)
+		assert_false(w.is_queued_for_deletion(), "%s: only the four heavy hulls carry a crusher" % mode)
+		w.free()
+		bomber.free()
 
 
 # ── EMP ──────────────────────────────────────────────────────────────────────────────────────────

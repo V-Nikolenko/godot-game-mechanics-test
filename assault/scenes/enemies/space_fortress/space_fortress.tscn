@@ -46,6 +46,7 @@
 [ext_resource type="Script" path="res://assault/layout/route_launch_path.gd" id="rlp_sf"]
 [ext_resource type="Script" path="res://assault/layout/route_stop_marker.gd" id="rsm_sf"]
 [ext_resource type="Script" path="res://assault/layout/route_cue_marker.gd" id="rcm_sf"]
+[ext_resource type="Script" path="res://global/components/hull_crusher.gd" id="90_crush"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sf"]
 resource_local_to_scene = true
@@ -217,6 +218,9 @@ script = ExtResource("7_sf")
 [node name="StateLight" type="Node2D" parent="."]
 scale = Vector2(2, 2)
 script = ExtResource("11_sf")
+
+[node name="HullCrusher" type="Node" parent="."]
+script = ExtResource("90_crush")
 
 [node name="ModularHull" type="Node" parent="."]
 script = ExtResource("9_sf")

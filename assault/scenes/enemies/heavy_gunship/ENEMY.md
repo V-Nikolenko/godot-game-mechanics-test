@@ -24,6 +24,7 @@ Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` ยง2.4 (Phase 10 t4) and ย
 | Speed | `max_speed` 140 (84 while venting), `acceleration` 120, `max_turn_rate` 0.9 rad/s; break-away boost 360 px/s for 0.7 s; emergency boost 420 px/s for 0.9 s |
 | Hazards | avoidance 1.0, margin 90, resistance 0.6 |
 | Mines, blasts, EMP reach | measured from the hull rectangle, not the centre (`HullReach`, Phase 19); a hazard, mine or wreck blast touching it comes off the **hull** bar, never a part |
+| Wrecks in its path | `HullCrusher` (Phase 19 t12): the hull breaks any wreck a ship left that touches it, at no cost to itself (an explosive one still blows up); **while boosting** it breaks placed structures too. Not on a route; a ghost piece is left until solid |
 | Scene / config | `heavy_gunship.tscn`, `heavy_gunship_config.tres` (`HeavyGunshipConfig`, flat) |
 
 ## Parts (`Modules/*`, `EnemyModule`s; `ModularHull` beside them)

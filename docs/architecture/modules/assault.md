@@ -1118,6 +1118,9 @@ pushing into a ship. Assault drift is 60 px/s down until `ProjectileLifetime` (w
 spawned as one ship's hull by `WreckScenes.spawn_capital(kind, ...)` with a shared `Wreck.piece_group`. `Wreck.solid_once_clear`
 makes each a faint **ghost** (no body, hurtbox or contact; no sight or round stop; a hazard but never cover) until no ship is
 within 8 px of it; `is_solid()`.
+**The four heavy hulls crush wrecks (Phase 19 t12).** `HullCrusher` (`global/components/hull_crusher.gd`) under each breaks every
+runtime wreck touching the hull (`Wreck.crush()`), and a placed structure only while the root answers `is_ramming()`; see
+[global.md](global.md) → Hazards.
 The four capital ships leave them on death (t11): `ShipConfig.capital_wreck` with `wreck_chance` 0.5 (Heavy Gunship), 0.75 (Carrier), 1.0
 (Space Fortress, Dreadnought). `_maybe_leave_wreck()` spawns the pieces instead of one plain wreck, once; the two bosses call it from
 `_finish_death()`, at the end of the death sequence.

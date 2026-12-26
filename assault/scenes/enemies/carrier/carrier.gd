@@ -385,6 +385,12 @@ func ram() -> RamCycle:
 	return _carrier_brain.ram()
 
 
+## Duck type for `HullCrusher` (Phase 19 t12): true only while the ram charges (the Assault crossing's boost is not a ram).
+func is_ramming() -> bool:
+	var cycle := ram()
+	return cycle != null and cycle.step() == RamCycle.Step.CHARGE
+
+
 ## The anti-approach pulse ring, owned and ticked by the brain.
 func pulse_ring() -> EnergyRing:
 	return _ring

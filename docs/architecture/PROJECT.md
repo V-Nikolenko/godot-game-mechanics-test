@@ -448,7 +448,8 @@ Detail and APIs: [global.md](modules/global.md).
   container; no container means nothing spawns and no rng is drawn. Randomness only from the dying enemy's seeded `rng`.
   Direct hazard damage is `Hazards.pulse_damage`. **A big hull is reached at its hull, not its centre (Ph19):** the Heavy Gunship,
   Carrier, Space Fortress and Dreadnought answer `hazard_hurt_box(at, radius)` / `hull_gap(at)` (`HullReach`), for `pulse_damage`
-  and for `EmpPulse`; a blast touching an armoured hull is paid by the nearest open part. Details: [global.md](modules/global.md) → Hazards.
+  and for `EmpPulse`; a blast touching an armoured hull is paid by the nearest open part. The same four crush the wrecks they run
+  into (`HullCrusher`, placed structures only while `is_ramming()`). Details: [global.md](modules/global.md) → Hazards.
 - **Mines, minefields and the Mine Layer (enemy rework phase 7):**
   1. **Mines are one family.** `EnemyMine extends EnemyOrdnance` (`assault/scenes/projectiles/enemy_ordnance/mines/enemy_mine.gd`),
      `enum Variant { PROXIMITY, DRIFTING, HOMING, CHAIN, PULSE, EMP }` (append-only). One scene per variant under `mines/`;

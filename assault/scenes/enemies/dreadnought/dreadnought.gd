@@ -461,6 +461,11 @@ func homing_point(from: Vector2) -> Vector2:
 	return best
 
 
+## Duck type for `HullCrusher` (Phase 19 t12): true only while the ram charges.
+func is_ramming() -> bool:
+	return _brain_node.phase == DreadnoughtBrain.Phase.CHARGE
+
+
 ## Duck type for hazards, mines and EMP (Phase 19 t6): distance from [param at] to the hull, 0 inside.
 func hull_gap(at: Vector2) -> float:
 	return HullReach.gap(hurt_box, at)

@@ -480,6 +480,11 @@ func homing_point(from: Vector2) -> Vector2:
 	return core.homing_point() if core != null else global_position
 
 
+## Duck type for `HullCrusher` (Phase 19 t12): the Fortress has no ram, so placed structures stand against it.
+func is_ramming() -> bool:
+	return false
+
+
 ## Duck type for hazards, mines and EMP (Phase 19 t6): distance from [param at] to the hull, 0 inside.
 func hull_gap(at: Vector2) -> float:
 	return HullReach.gap(hurt_box, at)

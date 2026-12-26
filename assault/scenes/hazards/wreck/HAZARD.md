@@ -85,6 +85,13 @@ wreck scenes, and returns `wreck_explosive.tscn` for any size when `explosive` i
 - **Runtime spawns** use `spawn_into(container, at, rot)`. It is deferred, and the wreck frees itself if the container
   is gone. It sets `spawned = true`, so t11's cap counts only runtime wrecks and never retires a placed structure.
 
+- **A capital hull crushes it (Phase 19 t12).** `crush()` is its normal death whatever its HP (an explosive one detonates);
+  a ghost, a retiring or a dead wreck ignores it. The `HullCrusher` (`global/components/hull_crusher.gd`) on the Heavy
+  Gunship, Carrier, Space Fortress and Dreadnought calls it for every wreck whose body circle touches the hull hurtbox:
+  always for a runtime wreck (`spawned`, another capital ship's pieces included), for a placed structure only while the
+  host answers `is_ramming()` (Gunship boost, Carrier / Dreadnought ram charge; the Fortress never). Nothing while the
+  host is dying or route-driven. Smaller ships carry no crusher. Rows in `tests/integration/test_heavy_hazards.gd`.
+
 ## Capital ship pieces and the ghost (Phase 19 t10)
 
 The broken hull of a dead capital ship is one to three pieces, **each an ordinary `Wreck`**, so cover, avoidance, sight and drift

@@ -24,6 +24,7 @@
 [ext_resource type="Script" path="res://global/boss/boss_phase.gd" id="15_gs"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/heavy_gunship/heat_overlay.png" id="27_gs"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/heavy_gunship/critical_overlay.png" id="28_gs"]
+[ext_resource type="Script" path="res://global/components/hull_crusher.gd" id="90_crush"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_gs"]
 resource_local_to_scene = true
@@ -355,6 +356,9 @@ position = Vector2(-8, 0)
 
 [node name="Light" type="Node2D" parent="Modules/VentStarboard"]
 script = ExtResource("11_gs")
+
+[node name="HullCrusher" type="Node" parent="."]
+script = ExtResource("90_crush")
 
 [node name="ModularHull" type="Node" parent="."]
 script = ExtResource("9_gs")

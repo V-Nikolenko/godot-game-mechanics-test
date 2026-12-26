@@ -32,6 +32,7 @@
 [ext_resource type="PackedScene" path="res://assault/scenes/enemies/carrier/carrier_side_beam.tscn" id="40_cv"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/beam_emitter.png" id="41_cv"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/critical_overlay.png" id="42_cv"]
+[ext_resource type="Script" path="res://global/components/hull_crusher.gd" id="90_crush"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_cv"]
 resource_local_to_scene = true
@@ -446,6 +447,9 @@ shape = SubResource("RectangleShape2D_core")
 [node name="Light" type="Node2D" parent="Modules/Core"]
 scale = Vector2(3, 3)
 script = ExtResource("11_cv")
+
+[node name="HullCrusher" type="Node" parent="."]
+script = ExtResource("90_crush")
 
 [node name="ModularHull" type="Node" parent="."]
 script = ExtResource("9_cv")

@@ -141,6 +141,10 @@ below know *why* — read the doc section the graph points you to, not the whole
   one wreck (chance: Heavy Gunship 0.5, Carrier 0.75, the two bosses 1.0, which call it at the end of their death sequence); `WreckScenes.spawn_capital()` lays nine `wreck/capital/` scenes
   as one ship's hull (shared `Wreck.piece_group`, one entry of the alive cap). Each is `solid_once_clear`: a **ghost** (not solid,
   not shootable, never cover) until no ship is within 8 px (`is_solid()`); gate `test_wreck.gd`, `test_wreck_spawning.gd`.
+  **The four heavy hulls crush wrecks (Phase 19 t12):** a `HullCrusher` (`global/components/hull_crusher.gd`) under each calls `Wreck.crush()`
+  on every ship-left wreck touching the hull, and on a placed structure only while the root answers `is_ramming()` (Gunship boost, Carrier /
+  Dreadnought charge). Nothing on a route or while dying. A row that wants a wreck to stay inside one of these hulls across physics frames
+  must free or disable the crusher. Gate: the crushing rows of `tests/integration/test_heavy_hazards.gd`.
   **A big hull is reached at its hull (Phase 19 t6):** `Hazards.pulse_damage()` asks the Heavy Gunship, Carrier, Space Fortress and
   Dreadnought `hazard_hurt_box(at, radius)` and `EmpPulse` asks `hull_gap(at)` (`HullReach`); a blast touching armour is paid by the
   nearest open part, once per pulse (the Gunship: its hull). Gate `tests/integration/test_heavy_hazards.gd` (ship-against-hazard rows).

@@ -26,6 +26,7 @@ Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` ยง2.6 (Phase 10 t6) and ย
 | Speed (Assault) | a constant `assault_cross_speed` 90 px/s down; `assault_max_speed` 110 on the mover |
 | Hazards | avoidance 1.0, margin 140, resistance 0.8, `hazard_fine_drift` on (a well drags it at 53 px/s at its core). Resistance 1.0 and avoidance 0 in Assault, and while the ram is armed with a live engine; no avoidance within 250 px of a fixed destination (*Hazards and wells* below) |
 | Mines, blasts, EMP reach | measured from the hull, not the centre (`HullReach`, Phase 19); a hazard, mine or wreck blast touching the armour is paid by the nearest open part, one per pulse (a part need not be inside the blast); nothing with every open part gone or while dying; its own exhaust never burns it |
+| Wrecks in its path | `HullCrusher` (Phase 19 t12): the hull breaks any wreck a ship left that touches it (its own dead escorts' included, so none sits in it blinding its guns), at no cost to itself (an explosive one still blows up); **during the ram's charge** it breaks placed structures too (never in Assault, where it has no ram). Not on a route or while dying; a ghost piece is left until solid |
 | Scene / config | `carrier.tscn`, `carrier_config.tres` (`CarrierConfig`, flat) |
 
 ## Parts (`Modules/*`, `EnemyModule`s; `ModularHull` beside them)

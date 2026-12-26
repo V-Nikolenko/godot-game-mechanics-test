@@ -392,6 +392,14 @@ func stops_piercing() -> bool:
 	return not _ghost
 
 
+## A capital hull ran over it (`HullCrusher`): its normal death whatever its HP, so an explosive one detonates. A ghost, a retiring
+## or a dead wreck ignores it.
+func crush() -> void:
+	if _dead or _retiring or _ghost:
+		return
+	_health.set_health(0)
+
+
 ## The body circle's radius in world px (scene scale included).
 func body_radius() -> float:
 	var circle := _body_shape.shape as CircleShape2D if _body_shape != null else null

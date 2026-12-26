@@ -34,6 +34,7 @@
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/broadside_wreck.png" id="art_broadside_wreck"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/engine_plume.png" id="art_plume"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/list_smoke.png" id="art_smoke"]
+[ext_resource type="Script" path="res://global/components/hull_crusher.gd" id="90_crush"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_dn"]
 resource_local_to_scene = true
@@ -191,6 +192,9 @@ script = ExtResource("7_dn")
 [node name="StateLight" type="Node2D" parent="."]
 scale = Vector2(2, 2)
 script = ExtResource("11_dn")
+
+[node name="HullCrusher" type="Node" parent="."]
+script = ExtResource("90_crush")
 
 [node name="ModularHull" type="Node" parent="."]
 script = ExtResource("9_dn")
