@@ -96,8 +96,9 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
   arc at 800 px (Assault 540) with the broadside facing, so the batteries keep firing. From each boost's end the **rear Missiles** pod may fire for
   2 s at a player behind the hull (inside the rear 200°: a pursuer), and only a salvo that fits in the window starts. The pod's own 5.5 s cooldown
   means it fires after every other boost. No break-away, no venting. **It never despawns because it is hurt**: in Open Space it fights until killed.
-- **Weapons:** the mounts are built by `ModularHull.build_mounts()`. Every gun mount is ticked with `can_fire = can_see_player() or
-  fires_past_cover()`; in Assault nothing fires while the hull is outside the view. A destroyed part's mounts are unpowered for good and its light
+- **Weapons:** the mounts are built by `ModularHull.build_mounts()`. Every gun mount is ticked with `can_fire` from its own
+  `TurretMount.line_clear()` (a ray from that gun's muzzle: a wreck in one gun's way does not silence the others, and the missile pod fires past
+  cover); in Assault nothing fires while the hull is outside the view. A destroyed part's mounts are unpowered for good and its light
   goes dark: **a destroyed battery, cannon or missile pod never fires again.**
 - **Reach in EMERGENCY:** the Open Space hold (800 ± 90 px) is beyond the batteries' ≈ 770 px broadside reach and a boost carries the hull past the
   pod's 900 px, so the guns and the pod reach a player who chases it. In Assault a boost usually carries the hull out of the fixed view, where no

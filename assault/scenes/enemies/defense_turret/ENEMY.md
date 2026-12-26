@@ -56,12 +56,17 @@ and you can out-strafe its partial lead.
   - Perception in Open Space: the player within `perceive_radius` 900 px, kept until beyond `lose_radius` 1100.
   - Perception in Assault: the turret's centre inside `EnemyWorld.view_rect()`. It never fires from off-screen.
   - SCAN → NOTICING (one `StateLight.blink_once()`) → ENGAGED after `notice_time` 0.3 s. Losing the player drops it back to SCAN.
-  - In ENGAGED each mount gets `tick(delta, target, can_fire)`, with `can_fire = can_see_player() or mount.fires_past_cover()`. A wreck or an
-    asteroid between turret and player holds the burst cannon's fire. The ray runs only on the physics step.
+  - In ENGAGED each mount gets `tick(delta, target, can_fire)`, with `can_fire = mount.line_clear(target)`. A wreck or an asteroid between
+    **that mount's muzzle** and the player holds its fire (the rocket battery fires past cover). The ray runs only on the physics step.
   - Light: CHARGING while a mount is in TELEGRAPH, COMMIT while one `is_committed()`, ARMED in TRACK / FIRE / COOLDOWN with `can_fire`, OFF
     otherwise.
 - **`TurretMount` cycle** (`mounts/turret_mount.gd`, `Phase { SCAN, TRACK, TELEGRAPH, FIRE, COOLDOWN, UNPOWERED }`). The mount writes **only its
   own `rotation`**, turn-rate limited.
+  - **Line of sight is per gun** (`line_clear(target)`, asked by the host brain for `can_fire`, never by `tick()`, so a route cue always fires): true
+    at once for a mount that `fires_past_cover()`, with no target, outside a physics frame, or while no hazard is registered and no asteroid
+    exists (no ray). Otherwise a cached ray from the muzzle, cast again on a tick where it matters (TELEGRAPH, FIRE, TRACK about to
+    telegraph) or once older than `LINE_REFRESH_TICKS` 12; `setup()`, `scan()` and `power_down()` put it out of date. One tick of warning light
+    can show before a blocked gun withdraws it.
   - SCAN is a triangle sweep of `scan_arc_deg` 90° about `rest_bearing_deg` at `scan_speed` 0.4 rad/s. Its start offset comes from the brain's
     rng.
   - TRACK aims at `P.lerp(intercept, lead_blend 0.6)`, a partial lead.

@@ -785,8 +785,8 @@ func _mounts() -> Array[TurretMount]:
 	return out
 
 
-## Every mount is ticked with `can_fire = in view and (line of sight or fires past cover)` (the turret rule: never fire from outside the Assault view;
-## line of sight only on the physics step, so a hand-ticked row counts it clear). The traverse refuses an off-arc target by itself, so a dead battery's
+## Every mount is ticked with `can_fire = in view and mount.line_clear()` (the turret rule: never fire from outside the Assault view;
+## each gun's own line from its muzzle, on the physics step only, so a hand-ticked row counts it clear). The traverse refuses an off-arc target by itself, so a dead battery's
 ## side stays safe. The bank and the stern gun also need the open core, the bank the player beyond `missile_min_range`. Outside a fight every mount scans. The ring is ticked first, so a ring
 ## that ended this tick may start again in the same tick and its telegraph lasts its full length.
 func _tick_weapons(delta: float, target: TargetInfo) -> void:
@@ -804,20 +804,17 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 		for mount in _mounts():
 			mount.scan(delta)
 	else:
-		var sees := true
-		if Engine.is_in_physics_frame():
-			sees = can_see_player()
 		var tree := get_tree()
 		var in_view := not EnemyWorld.has_view_rect(tree) or EnemyWorld.view_rect(tree).has_point(actor.global_position)
 		var dist := actor.global_position.distance_to(target.position)
 		for mount in battery_mounts():
-			mount.tick(delta, target, in_view and (sees or mount.fires_past_cover()))
+			mount.tick(delta, target, in_view and mount.line_clear(target))
 		if _bow != null:
-			_bow.tick(delta, target, in_view and (sees or _bow.fires_past_cover()))
+			_bow.tick(delta, target, in_view and _bow.line_clear(target))
 		if _bank != null:
-			_bank.tick(delta, target, _bank_armed and in_view and dist > config.missile_min_range and (sees or _bank.fires_past_cover()))
+			_bank.tick(delta, target, _bank_armed and in_view and dist > config.missile_min_range and _bank.line_clear(target))
 		if _stern != null:
-			_stern.tick(delta, target, _stern_armed and in_view and (sees or _stern.fires_past_cover()))
+			_stern.tick(delta, target, _stern_armed and in_view and _stern.line_clear(target))
 		if in_view:
 			_try_pulse(dist)
 	_update_lights()

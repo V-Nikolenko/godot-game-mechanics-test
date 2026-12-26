@@ -203,7 +203,8 @@ shots to defuse and lives ≤ 10 s.
    through their charges (0.5 s / 1.0 s).
 
 **When it fires** (`_tick_weapons`, after the movement each tick): only while engaged (HUNT … HOLD) with a player (else every mount scans: IDLE, NOTICING,
-RETURNING, ENTER); never under EMP; on a physics frame only with line of sight (the rack and the tube fire past cover); in **Assault only while the mount's
+RETURNING, ENTER); never under EMP; only with that gun's own `TurretMount.line_clear()` (a ray from its muzzle, so one broadside gun can be covered while
+the other two fire; physics frame only; the rack and the tube fire past cover); in **Assault only while the mount's
 own pivot is inside `EnemyWorld.view_rect()`** (stricter than the fortress's hull-centre test, which a 448 px hull needs: its centre can be in view with
 the bow tube outside).
 

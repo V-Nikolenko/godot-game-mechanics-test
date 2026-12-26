@@ -24,6 +24,8 @@
 ##
 ## HOOKS (subclass surface): `_pre_tick`, `_aim_point_for`, `_shot_speed`, `_tracks`, `_wants_telegraph`, `_telegraph_seconds`, `_telegraph_done`,
 ## `_on_telegraph_start`, `_fire_tick`, `_weapon_tick`, `_stop_weapon`, `pool_specs`, `fires_past_cover`, `is_committed`.
+##
+## LINE OF SIGHT is the host's say too, one gun at a time: `line_clear(target)` casts from this mount's own muzzle (Phase 19 t2).
 class_name TurretMount
 extends Node2D
 
@@ -42,6 +44,8 @@ const DIFFICULTY_LEVERS := {
 
 ## Floating-point slack for clock comparisons (24 ticks of 1/60 s must reach 0.4 s).
 const CLOCK_EPS := 1e-6
+## How old the line-of-sight answer may get before `line_clear()` casts again, physics ticks (it keeps the host's lights honest).
+const LINE_REFRESH_TICKS := 12
 ## The droop tint of a powered-down mount's code-drawn head (placeholder until the art task).
 const UNPOWERED_TINT := Color(0.45, 0.45, 0.5, 1.0)
 
@@ -87,6 +91,9 @@ var _cooldown_left: float = 0.0
 var _aim_point: Vector2 = Vector2.ZERO
 var _scan_offset: float = 0.0
 var _scan_dir: float = 1.0
+## `line_clear()`'s last ray and the physics frame it was cast on (-1: out of date).
+var _line: bool = true
+var _line_frame: int = -1
 
 @onready var _muzzle: Node2D = get_node_or_null("Muzzle") as Node2D
 
@@ -97,6 +104,7 @@ func setup(host: Node2D, pools: Dictionary, owner_group: StringName) -> void:
 	_host = host
 	_pools = pools
 	_owner_group = owner_group
+	_line_frame = -1
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
@@ -148,6 +156,7 @@ func tick(delta: float, target: TargetInfo, host_can_fire: bool) -> void:
 ## One idle tick: any live weapon stops (a FIRE cut here still starts the cooldown), the phase becomes SCAN and the mount follows its sweep.
 ## An unpowered mount only droops.
 func scan(delta: float) -> void:
+	_line_frame = -1
 	_pre_tick(delta)
 	_count_clocks(delta)
 	if _phase == Phase.UNPOWERED:
@@ -169,6 +178,7 @@ func power_down() -> void:
 		return
 	_stop_weapon()
 	_cooldown_left = 0.0
+	_line_frame = -1
 	modulate = UNPOWERED_TINT
 	_enter(Phase.UNPOWERED)
 
@@ -216,6 +226,30 @@ func fires_past_cover() -> bool:
 ## this. A gun's is its `fire_range`; a variant that triggers on distance instead (the pulse ring) answers its own.
 func reach() -> float:
 	return fire_range
+
+
+## Whether this gun's own shot at [param target] is clear: a `LineOfSight` ray from the muzzle, with the host's body left out. The host brain asks it
+## for each mount's `can_fire`, before `tick()` / `scan()`; `tick()` never asks, so an authored route cue fires whatever stands in the way.
+##
+## True at once for a mount that `fires_past_cover()`, with no target, or outside a physics frame (a hand-ticked row counts the line as clear). No
+## ray either while nothing can block: no hazard registered and no asteroid. Otherwise a cached answer, cast again when it matters on this tick
+## (TELEGRAPH, FIRE, or TRACK about to telegraph) or once it is older than `LINE_REFRESH_TICKS`. `setup()`, `scan()` (no target, an EMP, a
+## suspension) and `power_down()` put it out of date, so the first answer that matters is always a real ray.
+func line_clear(target: TargetInfo) -> bool:
+	if fires_past_cover() or target == null or not target.has_target or not Engine.is_in_physics_frame():
+		return true
+	if Hazards.count() == 0 and get_tree().get_first_node_in_group(LineOfSight.BLOCKER_GROUP) == null:
+		_line_frame = -1
+		return true
+	var frame := Engine.get_physics_frames()
+	if _line_frame < 0 or frame - _line_frame > LINE_REFRESH_TICKS or _line_matters(target):
+		var exclude: Array[RID] = []
+		var body := _host as CollisionObject2D
+		if body != null:
+			exclude.append(body.get_rid())
+		_line = LineOfSight.clear(get_world_2d().direct_space_state, muzzle_position(), target.position, exclude)
+		_line_frame = frame
+	return _line
 
 
 ## True while a committed shot cannot be dodged by waiting (the lance's COMMIT, t7): the host lights COMMIT.
@@ -282,6 +316,16 @@ func _stop_weapon() -> void:
 
 
 # --- internals ---------------------------------------------------------------------------------------------------------------------------------
+
+## Whether a fresh line answer can change what the mount does on this tick (asked before `tick()`, so on last tick's aim).
+func _line_matters(target: TargetInfo) -> bool:
+	match _phase:
+		Phase.TELEGRAPH, Phase.FIRE:
+			return true
+		Phase.TRACK:
+			return _cooldown_left <= CLOCK_EPS and _wants_telegraph(target, true)
+	return false
+
 
 func _track_step(delta: float, target: TargetInfo, can_fire: bool) -> void:
 	_aim_and_turn(delta, target)

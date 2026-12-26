@@ -115,8 +115,8 @@ Five battery mounts, one per battery part, built by `ModularHull.build_mounts(se
 - **`attack_gate()`** (zero arguments: `TurretMount` calls `telegraph_gate.call()`): true while fewer than `max_concurrent_attacks` 2 (`critical_max_concurrent_attacks`
   3 in `critical`) battery mounts are in TELEGRAPH or FIRE (the asking mount is still in TRACK). Never a wall of five bursts.
 - **Who may fire** (`FortressBrain._tick_weapons`, the Carrier's rule): only `is_engaged()` (HOLD / REPOSITION, both modes), not inside an EMP window, in Assault only with
-  the hull centre inside `EnemyWorld.view_rect()`, and with line of sight (physics frame only; a hand-ticked row counts it clear) or a mount that
-  `fires_past_cover()` (the rocket battery). Otherwise every mount scans.
+  the hull centre inside `EnemyWorld.view_rect()`, and with that battery's own `TurretMount.line_clear()` (a ray from its muzzle, not from the hull
+  centre; physics frame only, a hand-ticked row counts it clear; the rocket battery fires past cover). Otherwise every mount scans.
 - **`critical`**: every live battery mount's `cooldown_seconds` x `critical_cooldown_factor` 0.6, once, on the instanced nodes (the shipped mount scenes are untouched).
   **Pools are sized for that period**: each battery slot authors `TurretMountSlot.pool_period_factor` 0.6 (equal to the config factor, pinned by a row), the
   builder copies it onto `TurretMount.pool_period_factor` (default 1.0, bit-identical for every other mount) and every `pool_specs()` multiplies its period by it

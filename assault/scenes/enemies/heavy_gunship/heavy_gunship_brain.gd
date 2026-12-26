@@ -33,7 +33,7 @@
 ## cannon) to the player; nothing but the missiles: the nose away.
 ##
 ## WEAPONS. The six mounts are built by `ModularHull.build_mounts()` (the root's `_ready()`) and handed over in `bind_mounts()`. Every gun mount is
-## ticked with `can_fire = can_see_player() or fires_past_cover()` (line of sight only on the physics step, the turret rule), in VENT only while it
+## ticked with `can_fire` from the view rule and that gun's own `TurretMount.line_clear()` (a ray from its muzzle, on the physics step only), in VENT only while it
 ## is already in FIRE. A battery has two, the aimed burst and the broadside wall: the one the band has not armed (the root's `armed_mount()`,
 ## Phase 18 t13) follows the VENT rule too, so a burst already firing at the switch finishes and none starts. Both count heat. The rear Missiles mount gets `can_fire` only inside its EMERGENCY window (`_missiles_open()`) and has its own telegraph gate
 ## (`missile_gate_open()`), so a salvo never outlasts the window. A destroyed part's mounts are UNPOWERED (t3) and never fire again.
@@ -672,20 +672,18 @@ func _face_broadside(target: TargetInfo) -> void:
 func _tick_weapons(delta: float, target: TargetInfo) -> void:
 	if _hull == null:
 		return
-	var sees := true
-	if Engine.is_in_physics_frame():
-		sees = can_see_player()
 	# The turret rule (Assault): never fire from outside the view, where shells would arrive from nowhere.
 	var tree := get_tree()
 	var in_view := not EnemyWorld.has_view_rect(tree) or EnemyWorld.view_rect(tree).has_point(actor.global_position)
 	var venting := phase == Phase.VENT
 	var armed := _armed_gun_mounts()
 	for mount in _gun_mounts(false):
-		var can_fire := in_view and (sees or mount.fires_past_cover())
+		var can_fire := in_view
 		if venting or not armed.has(mount):
 			# A burst already firing finishes (a mount stops one the moment `can_fire` drops); none starts and a charge is cancelled.
 			can_fire = can_fire and mount.phase() == TurretMount.Phase.FIRE
-		mount.tick(delta, target, can_fire)
+		# Asked last: each gun's own line, only for a mount that could otherwise fire.
+		mount.tick(delta, target, can_fire and mount.line_clear(target))
 	var missiles_open := in_view and _missiles_open(target)
 	for mount in _missile_mounts:
 		mount.tick(delta, target, missiles_open)

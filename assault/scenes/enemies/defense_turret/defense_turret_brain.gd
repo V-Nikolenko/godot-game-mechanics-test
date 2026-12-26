@@ -4,9 +4,9 @@
 ## - **Perception.** Open Space: the player within `perceive_radius`, kept until beyond `lose_radius`. Assault: the turret's centre inside
 ##   `EnemyWorld.view_rect()` - it never perceives, so never fires, from off-screen.
 ## - SCAN -> NOTICING (one `StateLight.blink_once()`) -> ENGAGED after `notice_time`; losing the player drops back to SCAN.
-## - ENGAGED: `can_fire = can_see_player() or mount.fires_past_cover()` per mount (the rocket battery fires past cover, the Missile Corvette
-##   rule; every other variant holds fire without line of sight), then `mount.tick(delta, target, can_fire)`. The LOS ray runs only on the
-##   physics step, so a hand-ticked row (no physics frame) counts the line as clear.
+## - ENGAGED: `can_fire = mount.line_clear(target)` per mount, a ray from that mount's muzzle (the rocket battery fires past cover, the Missile
+##   Corvette rule; every other variant holds fire without line of sight), then `mount.tick(delta, target, can_fire)`. The LOS ray runs only on
+##   the physics step, so a hand-ticked row (no physics frame) counts the line as clear.
 ## - SCAN / NOTICING: every mount `scan(delta)`. UNPOWERED (`power_down()`, never left in this phase): every mount `tick(…, false)`, which droops.
 ##
 ## The brain owns the host's `StateLight`: CHARGING while any mount is in TELEGRAPH, COMMIT while one `is_committed()` (a lance in the last `commit_seconds` of its TELEGRAPH, which beats CHARGING), ARMED while one is in
@@ -106,11 +106,8 @@ func tick(delta: float) -> void:
 			if not perceived:
 				enter_phase(Phase.SCAN)
 	if phase == Phase.ENGAGED:
-		var sees := true
-		if Engine.is_in_physics_frame():
-			sees = can_see_player()
 		for mount in _mounts:
-			var can_fire := sees or mount.fires_past_cover()
+			var can_fire := mount.line_clear(target)
 			_can_fire[mount] = can_fire
 			mount.tick(delta, target, can_fire)
 	else:

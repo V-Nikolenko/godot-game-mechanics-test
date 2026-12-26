@@ -370,8 +370,8 @@ func cooldown_factor() -> float:
 	return _cooldown_factor
 
 
-## The fortress's shape: not engaged or no target -> every mount scans; else each mount ticks with `can_fire` = no EMP, sight (on a physics frame; the rack
-## and the tube fire past cover), in Assault its OWN pivot inside the view (the hull is 448 px long: its centre in view says nothing about the bow tube), and
+## The fortress's shape: not engaged or no target -> every mount scans; else each mount ticks with `can_fire` = no EMP, its own line from the muzzle
+## (`TurretMount.line_clear()`; the rack and the tube fire past cover), in Assault its OWN pivot inside the view (the hull is 448 px long: its centre in view says nothing about the bow tube), and
 ## for a broadside no jets and no turn faster than `broadside_fire_turn_cap` (a telegraph then drops back to TRACK and a burst stops).
 func _tick_weapons(delta: float) -> void:
 	_clock += delta
@@ -383,9 +383,6 @@ func _tick_weapons(delta: float) -> void:
 			if is_instance_valid(mount):
 				mount.scan(delta)
 		return
-	var sees := true
-	if Engine.is_in_physics_frame():
-		sees = can_see_player()
 	var emp: bool = actor.emp_seconds_left() > 0.0 if actor.has_method(&"emp_seconds_left") else false
 	var tree := get_tree()
 	var check_view := assault and EnemyWorld.has_view_rect(tree)
@@ -394,12 +391,13 @@ func _tick_weapons(delta: float) -> void:
 	for mount in _weapon_mounts:
 		if not is_instance_valid(mount):
 			continue
-		var ok := not emp and (sees or mount.fires_past_cover())
+		var ok := not emp
 		if ok and check_view and not view.has_point(mount.global_position):
 			ok = false
 		if ok and hold and _is_broadside(_mount_part[mount]):
 			ok = false
-		mount.tick(delta, target, ok)
+		# Asked last: each gun's own line, only for a mount that could otherwise fire.
+		mount.tick(delta, target, ok and mount.line_clear(target))
 
 
 ## `crippled` and `critical` each cut every live mount's cooldown once by their factor (0.45 together; every slot authors that as its `pool_period_factor`).

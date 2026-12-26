@@ -1029,6 +1029,10 @@ by line and sample `/proc/<godot pid>/stat` at each `* test_…` line; the whole
   `test_explosion_effect_placement.gd`'s race wall (0.05 s of margin); `test_assault_determinism.gd` (the plan forbids editing it).
 - **Robustness.** The changed files ran 30 rounds together (3855 asserts each, all green, no leak lines) and, without the death file, 12 rounds against twelve busy loops.
 
+**Phase 19 t2 (each gun checks its own line) — cost.** Allotment 2.0 s; added `test_gun_line_of_sight.gd` (8 tests, 13 rows over both harnesses; real physics at 16×,
+each ship hand-ticked once per physics frame; ≈ 1.4 s the file alone). GUT `Time` 204.128 → 206.428 s (`scripts/gate-time.sh`, one run each, same machine; the
+"before" run on a copy of the previous commit), 4500 → 4508 tests.
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising

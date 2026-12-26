@@ -633,7 +633,7 @@ func _mounts() -> Array[TurretMount]:
 
 
 ## The batteries (plan §2.7.1; the Carrier's rule): engaged (HOLD / REPOSITION, both modes), not in an EMP window, in Assault the hull centre inside the view,
-## and line of sight (on a physics frame only: a hand-ticked row counts it clear) or a mount that `fires_past_cover()` (the rocket battery). Each mount adds its
+## and the mount's own line of sight from its muzzle (`TurretMount.line_clear()`: on a physics frame only, and always clear for one that fires past cover). Each mount adds its
 ## own range, cone, cooldown, traverse arc and the `attack_gate()`. A dead battery's mount is UNPOWERED and only droops, so its lane stays quiet (§26). Not
 ## engaged, or no target: every mount scans.
 func _tick_weapons(delta: float, target: TargetInfo) -> void:
@@ -642,13 +642,10 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 		for mount in mounts:
 			mount.scan(delta)
 		return
-	var sees := true
-	if Engine.is_in_physics_frame():
-		sees = can_see_player()
 	var in_view := _hull_in_view()
 	var emp: bool = actor.emp_seconds_left() > 0.0 if actor.has_method(&"emp_seconds_left") else false
 	for mount in mounts:
-		mount.tick(delta, target, in_view and not emp and (sees or mount.fires_past_cover()))
+		mount.tick(delta, target, in_view and not emp and mount.line_clear(target))
 
 
 ## Open Space always; Assault: the hull centre inside `EnemyWorld.view_rect()` (nothing the fortress owns fires from outside the view).
