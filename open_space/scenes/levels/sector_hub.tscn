@@ -41,7 +41,7 @@
 script = ExtResource("1_hub")
 
 [node name="Background" type="ColorRect" parent="." unique_id=973267846]
-offset_left = -2280.0
+offset_left = -3800.0
 offset_top = -1791.0
 offset_right = 4400.0
 offset_bottom = 2209.0
@@ -143,6 +143,14 @@ rotation = 2.5
 speed = 0.0
 spin = 0.25
 lifetime = 0.0
+
+[node name="HeavyGround" type="Node2D" parent="."]
+
+[node name="GravityWell" parent="HeavyGround" instance=ExtResource("23_well")]
+position = Vector2(-2900, 395)
+
+[node name="StructureStationModule" parent="HeavyGround" instance=ExtResource("27_module")]
+position = Vector2(-2130, 690)
 
 [node name="PlayerShip" parent="." unique_id=574725177 instance=ExtResource("2_player")]
 

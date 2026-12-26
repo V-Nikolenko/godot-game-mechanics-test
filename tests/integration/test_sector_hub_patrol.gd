@@ -2110,3 +2110,132 @@ func test_every_other_patrol_anchor_lies_outside_the_dreadnoughts_reach() -> voi
 			continue
 		assert_gt((groups[label][0] as Vector2).distance_to(anchor), reach, "%s's anchor is outside the Dreadnought's %.0f px reach" % [label, reach])
 	hub.free()
+
+
+# ── Phase 19 (plan §2.16, t16): the Heavy Gunship's ground ────────────────────────────────────────────────────────────
+#
+# `HeavyGround`, beside `TacticalSpace`, is a second gravity well and one permanent derelict near the Heavy Gunship's anchor, so the hazard and cover
+# behaviour of the heavy ships can be met in play. Scene nodes, no rng draw. The sweep applies the `TacticalSpace` rules with one named exception:
+# the Heavy Gunship clears it by its idle ring + 100 px only (no `perceive_radius`), because this is its ground.
+
+const GROUND_OWNER := "Heavy Gunship"
+
+
+## `[position, radius, name]` for every element of `HeavyGround`.
+func _ground_elements(hub: Node) -> Array:
+	var ground := hub.get_node_or_null("HeavyGround") as Node2D
+	var out: Array = []
+	if ground == null:
+		return out
+	for child: Node in ground.get_children():
+		out.append([ground.position + (child as Node2D).position, _element_radius(child), String(child.name)])
+	return out
+
+
+func _ground_clearance_violations(hub: Node, elements: Array) -> Array[String]:
+	var out: Array[String] = []
+	var groups := _patrol_groups(hub)
+	for e: Array in elements:
+		for label: String in groups:
+			var g: Array = groups[label]
+			var perceive := 0.0 if label == GROUND_OWNER else float(g[2])
+			var clearance: float = (g[0] as Vector2).distance_to(e[0]) - float(e[1]) - float(g[1]) - perceive
+			if clearance <= 100.0:
+				out.append("%s anchor does not clear %s by > 100 px past its reach (%.1f)" % [label, e[2], clearance])
+	var points := _interactable_points(hub)
+	for e: Array in elements:
+		for p: Vector2 in points:
+			var clearance: float = p.distance_to(e[0]) - float(e[1])
+			if clearance <= 300.0:
+				out.append("%s is only %.1f px from %s (needs > 300)" % [e[2], clearance, p])
+	return out
+
+
+func test_the_heavy_ground_is_a_well_and_a_derelict_that_clear_every_other_patrol_and_interactable() -> void:
+	var hub := HUB_SCENE.instantiate()
+	var ground := hub.get_node_or_null("HeavyGround") as Node2D
+	assert_not_null(ground, "the hub has a HeavyGround node")
+	if ground == null:
+		hub.free()
+		return
+	var wells: Array[HazardField] = []
+	var derelicts: Array[Wreck] = []
+	for child: Node in ground.get_children():
+		if child is HazardField and (child as HazardField).kind == &"gravity_well":
+			wells.append(child)
+		elif child is Wreck:
+			derelicts.append(child)
+	assert_eq([ground.get_child_count(), wells.size(), derelicts.size()], [2, 1, 1], "one gravity well and one derelict, nothing else")
+	for d: Wreck in derelicts:
+		assert_eq(d.lifetime, 0.0, "the derelict is permanent")
+		assert_eq(d.drift_velocity, Vector2.ZERO, "the derelict does not drift")
+		assert_gte(_element_radius(d), HEAVY_CONFIG.cover_min_radius, "big enough for the Heavy Gunship to hide behind")
+	var elements := _ground_elements(hub)
+	for e: Array in elements:
+		assert_gt(float(e[1]), 0.0, "%s has a footprint the sweep reads" % e[2])
+		assert_lt(_heavy_anchor(hub).distance_to(e[0]), HEAVY_CONFIG.perceive_radius, "%s is on the Heavy Gunship's ground" % e[2])
+	var violations := _ground_clearance_violations(hub, elements)
+	assert_true(violations.is_empty(), "\n".join(violations))
+	hub.free()
+
+
+## Boundary: the sweep can reject, another patrol and the gunship's own narrower rule both.
+func test_the_heavy_ground_sweep_can_reject() -> void:
+	var hub := HUB_SCENE.instantiate()
+	var on_pair := _ground_clearance_violations(hub, [[_twin_anchor(hub), 420.0, "PlantedWell"]])
+	assert_true(on_pair.any(func(v: String) -> bool: return v.begins_with("Twin Pair")), "a well moved onto the twin pair is caught")
+	var on_owner := _ground_clearance_violations(hub,
+			[[_heavy_anchor(hub) + Vector2(0.0, 420.0 + HEAVY_CONFIG.idle_radius), 420.0, "PlantedWell"]])
+	assert_true(on_owner.any(func(v: String) -> bool: return v.begins_with(GROUND_OWNER)),
+			"the exception drops perceive_radius only: a field on the Heavy Gunship's idle ring is still caught")
+	hub.free()
+
+
+## The closest the idle hub gunship's centre comes to `HeavyGround`'s well over [param seconds], with the whole ground copied into the harness
+## and the well moved to [param well_at] (`Vector2.INF` = where the scene puts it). `flown` is the path length.
+func _idle_gunship_near_the_well(seconds: float, well_at: Vector2 = Vector2.INF) -> Dictionary:
+	var built := _spawn_hub(PATROL_SEED)
+	var donor := HUB_SCENE.instantiate()
+	var ground := donor.get_node("HeavyGround").duplicate() as Node2D
+	donor.free()
+	var well: HazardField = null
+	for child: Node in ground.get_children():
+		if child is HazardField:
+			well = child
+	if well_at != Vector2.INF:
+		well.position = well_at - ground.position
+	built.h.root.add_child(ground)
+	var gunship := _heavy_gunships(built.container)[0]
+	var out := {"closest": INF, "flown": 0.0, "radius": well.radius, "built": built, "gunship": gunship}
+	var step := 1.0 / 30.0
+	for i: int in int(round(seconds / step)):
+		var before := gunship.global_position
+		_tick(gunship, step)
+		out.flown += before.distance_to(gunship.global_position)
+		out.closest = minf(out.closest, gunship.global_position.distance_to(well.global_position))
+	return out
+
+
+func test_the_idle_heavy_gunship_circles_for_60_seconds_without_entering_the_field() -> void:
+	var run := _idle_gunship_near_the_well(60.0)
+	assert_eq((run.gunship.get_node("Brain") as HeavyGunshipBrain).phase, HeavyGunshipBrain.Phase.IDLE, "still patrolling")
+	assert_gt(run.flown, TAU * HEAVY_CONFIG.idle_radius, "it flew more than one lap")
+	assert_gt(run.closest, run.radius, "and never entered the well's field (closest %.0f px)" % run.closest)
+
+
+## Control for the row above: with the well on the gunship's anchor the same measure reports it inside.
+func test_the_idle_gunship_measure_reports_a_well_on_its_anchor_as_entered() -> void:
+	var hub := HUB_SCENE.instantiate()
+	var anchor := _heavy_anchor(hub)
+	hub.free()
+	var run := _idle_gunship_near_the_well(1.0, anchor)
+	assert_lt(run.closest, run.radius, "inside the field")
+
+
+## `HeavyGround` draws nothing: the director's seeds and composition are what they were with it in the world.
+func test_with_the_heavy_ground_present_the_patrol_seeds_and_composition_are_unchanged() -> void:
+	var run := _idle_gunship_near_the_well(1.0)
+	var container: Node2D = run.built.container
+	assert_gt(Hazards.count(), 0, "sanity: the ground is registered")
+	assert_eq(_brain_seeds(container), _expected_seeds(), "the ground draws nothing from the patrol rng")
+	assert_eq(_live_children(container).size(), 23, "nothing but the sixteen patrol groups spawned")

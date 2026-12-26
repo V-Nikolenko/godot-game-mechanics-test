@@ -435,6 +435,8 @@ below know *why* — read the doc section the graph points you to, not the whole
   Phase 9 (t13) added the Hacker Frigate (draw 18, 2600 ring at 67.5 degrees) to `_patrol_groups()` and **sweep C**: every `JammingStructure` child of `EnemyContainer` (the hub's
   `SectorJammer` beside the site and its `PulsedJammer`; a jammer belongs there, never in `TacticalSpace`, where `_element_radius()` would read it as 0) keeps its `Field.radius` + 300 px
   clear of the spawn, triggers and pickups. The hub `EmpZone` in `TacticalSpace` is read as radius 260 and covered by the Ph6 sweep.
+  Phase 19 (t16) added `HeavyGround` beside `TacticalSpace` (a second `GravityWell` and one permanent derelict near the Heavy Gunship's anchor) with its own sweep: the `TacticalSpace` rules,
+  except that the Heavy Gunship alone is cleared by its idle ring + 100 px (its ground, inside its `perceive_radius`). Keep the `TacticalSpace` one-well rows as they are.
   `tests/integration/test_enemy_bullet_lifetime.gd` is an eighteenth, the **round lifetime sweep**,
   and `tests/integration/test_enemy_rounds.gd` its companion over the bullet family (Pulse, Scatter,
   Gatling Stream, Heavy Shell, Ring under `assault/scenes/projectiles/enemy_bullet/rounds/`): for every
