@@ -155,3 +155,112 @@ A cover point up to 438 px away is allowed, but the boost covers 378 px, so "end
 | t17 | ok | ok | ok |
 | t18 | ok | ok | ok |
 | t19 | ok | ok | ok |
+
+## Round 2
+VERDICT: APPROVED
+
+All thirteen findings of round 1 are resolved in the text an implementer gets. I found six new points. None is blocking. Implementers do not see this file, so please copy at least N1 and N2 into sections 2.15 and 2.13 before those tasks start.
+
+**How I checked.** I built sections 2.2, 2.5 (the detour), 2.7, 2.8, 2.14 and 2.15 as written, plus the Dreadnought part of 2.13, in a `/tmp` copy of the game and flew the real ships and rockets. I ran the whole test suite on that copy twice: 4495 of 4500 tests pass. All five failures are pins of the old hazard values, which the plan changes on purpose. **Measured** marks a result from this copy. **Read** marks a check of the text or code only.
+
+### Round 1 findings
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 | resolved | Measured. Worst clearance: Carrier 119 px (row: 100), Dreadnought 120 px at wrecks and 133 px at the well over 10 offsets (row: 105). I did not re-measure the Fortress's 204 px; round 1 found the same number. Tests assert numbers. DECISIONS agrees. |
+| 2 | resolved | Measured. The wanted side never flips in 30 runs, head on included, and the velocity stays on the nose (0.00 degrees). `_avoid()` returns the request itself when only exempt puffs are near, so "replace only when changed" keeps the path identical (read). |
+| 3 | resolved | Measured in real physics. All Pursuit, Cluster and Warhead rockets pass at r 25 / 40 / 80, from 350 and 500 px, at offsets from -60 to +60 px. Hugging the wreck still works: 0 of 15 pass. |
+| 4 | resolved | Read. The swap needs `pursuit_chance > 0`, and there is a row for the fan. The Carrier's bank does have a Dumb pool, so the jammer rule works there too. |
+| 5 | resolved | Read. Exhaust and exempt fields are left out, with a control row. |
+| 6 | resolved | Measured. The first drone is on the line; arrival 1.2 s near side, 3.3 s far side. The bank rule and the Assault rule are stated. See N1 for a new gap. |
+| 7 | resolved | Measured. With the player at 450, 700 and 1200 px on three sides: out in 8.9 s with two engines and 12.8 s with one. With none it stays in the centre. |
+| 8 | resolved | Read. The info follows `blocks_line_of_sight()`, and the sweep row gets a branch. |
+| 9 | resolved | Read, and the suite is green with per-gun rays in all five brains. |
+| 10 | resolved | Read. The source of the player position and the "clear outside a physics frame" rule are both named. |
+| 11 | resolved | Measured. Rings are cheap: 21 rings, 7.5 s in total. |
+| 12 | resolved | Measured. From 100 to 300 px the Gunship is within 10 px of its point 1.6 s after the boost starts, in both modes. The old "distance / speed" boost misses by 230 to 299 px. |
+| 13 | resolved | `tasks.json` lists 2.10 for t12 and 2.7 for t8. All headings exist. |
+
+### New findings
+
+**N1. minor, but fix it first - t15 - section 2.15 - The guard ends after 2 ticks at the hub's own Carrier**
+Checked: `swarm_drone_brain.gd` `_tick_anchor_idle()`; `anchor_idle.gd` `update()`; `encounter_catalog.gd` `_ambient()` and `tether_for()`. Measured in the real `sector_hub.tscn`.
+- The hub Carrier's group has `track_grace` 0. Its normal distance to the player is 600 to 950 px, and a drone's lose radius is 620.
+- On the first tick `AnchorIdle` answers RETURNING, before the brain has set `hold_combat`. One tick later the drone is inside its home radius, because its home is the Carrier, so the answer is IDLE. The text only says to ignore RETURNING, so the drone leaves GUARD.
+- **Measured** with the player at 775 px: GUARD lasts 2 ticks, then IDLE. With a grace of 2 s (dynamic groups) it lasts the full 6 s.
+- Why it is not blocking: the plan's own tether row fails with a default `EncounterTether`, so the implementer will see it. But a tether with a grace hides it, and the obvious repair (ignore IDLE too) leaves the state latched: in the isolated run the drones then went home instead of attacking.
+
+**Fix**, measured in the hub (6 s of guard, then an attack):
+- Set `hold_combat = true` **before** `_tick_anchor_idle()` as well as after it, whenever the phase is GUARD.
+- Add "the Carrier is in SCREEN" to `guard_wanted()`. Without it, once the guard really holds, `test_a_dead_hangars_mouth_is_never_used` in `test_idle_escort.gd` fails: an idle Carrier's drones guard against a player far away. With it, that file, `test_carrier_hangars.gd` and `test_emergent_strike_group.gd` pass unedited.
+- Say that the tether row uses `track_grace` 0 with the Carrier as `idle_host`, and add: after the guard, with the player at 775 px, the drone attacks.
+
+**N2. minor - t13 - section 2.13 - Herding makes the Dreadnought turn round about every 10 s and halves its broadsides**
+Checked: `dreadnought_brain.gd` `_update_side()`, `_circle_desired()`, `_tick_weapons()`. Measured, 3 runs of 90 s with a well 600 px from the player.
+- The ship cannot stop at the point opposite the danger. When it is 20 degrees past it, the shorter way is back, so it makes a U-turn of about 9 s at 0.35 rad/s. Its broadsides do not fire above 0.3 rad/s.
+- The herding itself works: 76 to 92 % of the time on the far side, against 23 to 29 % today.
+
+| Player | Broadside rounds today | With the 20 degree rule | With 90 degrees |
+|---|---|---|---|
+| still | 126 | 121 | 213 |
+| moving slowly side to side | 126 | 61 | 121 |
+| wandering | 113 | 54 | 77 |
+
+**Fix:** change "within 20 degrees" to "within 90 degrees". It still spends 41 to 48 % of its time on the far side and keeps most of its fire. Or keep 20 and name the cost in 2.13 and on the play-check list.
+
+**N3. minor - t7 - section 2.7 - The list of tests edited on purpose is not exact**
+Checked (measured by the suite run, and read).
+- `test_space_fortress.gd:727` pins `wreck_chance`, not the hazard values. It belongs to t11. No row there pins the Fortress's hazard values.
+- `test_enemy_dual_mode.gd:1498` pins the Carrier's 0.5 avoidance and is not named.
+
+**Fix:** move the first to 2.11 and add the second to 2.7.
+
+**N4. minor - t7, t12 - sections 2.7 and 2.12 - The later crusher can empty an earlier control row**
+Read. The Fortress row puts a wreck's edge 100 px from the station point, which is inside the hull (radius 176). Once t12 exists, a wreck made with `spawn_into()` is crushed there, and the control "avoidance left on does not settle" loses its wreck.
+**Fix:** say that this row uses a placed structure (`Wreck.spawned` false), which the Fortress never crushes.
+
+**N5. minor - t15 - section 2.15 - With the player closer than about 510 px there is almost no screen**
+Measured in the hub with the player at 500 px: the launch boost carries the drones to about 310 px from the Carrier, so they come within 200 px of the player and stop guarding after 0.7 s. That is inside the Carrier's band minimum, so it is acceptable.
+**Fix:** one sentence in 2.15, so that nobody writes a row there.
+
+**N6. minor - t8 - section 2.8 - The 55 px row for the listing ship holds only for a wreck exactly on its curve**
+Measured: 63 to 69 px on the curve, but 18 to 35 px with the wreck 60 px to one side. The plan's row places it on the curve, so it passes.
+**Fix:** add "no offsets" to that row.
+
+### What I checked and found correct
+- **Who writes the mover's hazard fields.** Only `BaseEnemy._ready()` and `CarrierBrain._apply_limits()` do. A route ship never steps its mover. The single-writer plan for the Carrier covers all its phases.
+- **The 250 px rule.** The Fortress settles within 2 px with a wreck 20, 100 or 240 px away on four bearings. The Carrier's SCREEN has no such rule and needs none: it came to rest in all six wreck layouts at the leash circle.
+- **Phase 18 promises.** `test_carrier_ram.gd`, `test_carrier_phases.gd`, `test_carrier_density.gd` and the Assault crossing rows pass with the new values. Not run: an armed ram inside a well. With resistance 1.0 the pull is zero, so I expect the plan's row to pass.
+- **Unedited rows.** The dodge rows, small-ship hazard rows, `test_defense_turret.gd`, the determinism gate and the §42 replay stay green on the prototype.
+- **Hub placement.** With the well and the derelict added at the given points, all hub, encounter and spawn-placement tests pass. The derelict has r 45, large enough for the Gunship's cover rule.
+- **Consistency.** Plan, `tasks.json` and DECISIONS Phase 19 agree on every number I compared. The time allotments sum to 18.1 s. My full run took 216.4 s, the same as the plan's 216.5 s.
+- **Scope.** Every scope item of the epic is delivered, or declined with a reason. Nothing builds into Phase 20.
+
+### Not verified
+- Sections 2.3, 2.4, 2.6, 2.9 to 2.12, 2.17 and 2.18, the launcher's Dumb to Pursuit swap and the Fortress's choice of station (2.13) were read, not built.
+- Whether t1 reaches 207 s. The task has a stated way out.
+- How any of it feels, and how the art looks.
+
+### Per task
+
+| Task | Sections | Complexity | Dependencies |
+|---|---|---|---|
+| t1 | ok | ok | ok |
+| t2 | ok | ok | ok |
+| t3 | ok | ok | ok |
+| t4 | ok | ok | ok |
+| t5 | ok | ok | ok |
+| t6 | ok | ok | ok |
+| t7 | ok (N3, N4) | ok | ok |
+| t8 | ok (N6) | ok | ok |
+| t9 | ok | ok | ok |
+| t10 | ok | upper end of medium | ok |
+| t11 | ok (N3) | ok | ok |
+| t12 | ok (N4) | ok | ok |
+| t13 | ok (N2) | ok | ok |
+| t14 | ok | ok | ok |
+| t15 | ok (N1, N5) | ok | ok |
+| t16 | ok | ok | ok |
+| t17 | ok | ok | ok |
+| t18 | ok | ok | ok |
+| t19 | ok | ok | ok |
