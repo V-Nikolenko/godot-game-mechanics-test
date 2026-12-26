@@ -65,6 +65,8 @@ var _emp_static: EmpStatic
 var _last_health: int = -1
 ## A capital ship has made its one wreck roll (`_maybe_leave_wreck()`).
 var _capital_wreck_rolled: bool = false
+## The death branch of `_on_health_changed()` has run: `Health` re-emits on every later hit, and a ship dies (and is paid for) once.
+var _death_run: bool = false
 ## The nearly-dead look (Phase 19 t18): null until the ship first needs it.
 var _smoke: LowHealthSmoke
 
@@ -439,7 +441,11 @@ func _on_received_damage(damage: int) -> void:
 ## animation and hit burst when health went DOWN (a repair is silent), and on reaching 0 sets `was_killed`, emits `died`, plays the explosion
 ## and frees the enemy. A subclass overrides this to change what death does — e.g. `SpaceFortress`
 ## holds its wreck in the tree for `death_duration` seconds instead of freeing immediately.
+## The death branch runs once (`_death_run`): a second lethal hit in the same frame returns at once. A subclass that does its
+## own work at 0 HP ahead of `super` asks the latch first (`SalvageDrone`'s payout).
 func _on_health_changed(current: int) -> void:
+	if current == 0 and _death_run:
+		return
 	# Enemies start full and subclasses write health from config without a signal, so an unset
 	# `_last_health` compares against max_health.
 	var previous := health.max_health if _last_health < 0 else _last_health
@@ -451,6 +457,7 @@ func _on_health_changed(current: int) -> void:
 	if current == 0:
 		if OS.is_stdout_verbose():
 			print("[Enemy] %s DESPAWNED (died) at position %.0f, %.0f" % [name, global_position.x, global_position.y])
+		_death_run = true
 		was_killed = true
 		died.emit()
 		# The smoke's own rule runs after this handler (it connected later), so stop it here, before the explosion.

@@ -146,7 +146,10 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   mid-section — a delayed spawn whose squad mates already died gets a fresh board rather than an
   empty one. See [global.md](global.md) → *SquadController*.
 - **`BaseEnemy`** is the shared enemy root: it owns `Health` + `HurtBox`, a contact hitbox,
-  hit-flash/explosion effects, and emits `died` on death (setting `was_killed`). Scoring
+  hit-flash/explosion effects, and emits `died` on death (setting `was_killed`). The death
+  branch runs once (`_death_run`): `Health` re-emits on a second lethal hit in the same frame, and
+  that call returns at once, so one death, one wreck roll, one payout. A subclass that works at
+  0 HP ahead of `super` asks the latch first (`SalvageDrone`). Scoring
   fields (`score_value`, `counts_toward_wave_clear`, `counts_as_escape`) are pulled from
   the subclass's `ShipConfig` resource. Each concrete enemy lives in its own folder under
   `assault/scenes/enemies/<type>/` with a `*_config.tres` and (often) bespoke AI states.

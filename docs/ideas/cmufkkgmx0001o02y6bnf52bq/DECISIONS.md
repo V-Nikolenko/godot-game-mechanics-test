@@ -6307,3 +6307,7 @@ were measured on prototypes; how they feel is a first guess. This is the last ph
 the two bosses (needs wider gun arcs); torpedoes and bombs against wrecks; Dreadnought U-turns and boss farming at a well (first play-test); the broken scene paths of the intro, Voeter K05M and Fortuna.
 
 **Test time.** 220.1 s before the phase; t1 saves at least 5 s, the other tasks may spend 9.0 s, ceiling 225 s (232 s if t1 falls short).
+
+- **t6 (dying twice, the bay cue, smoke).** Built as planned (the smoke too: no answer against question 4 was recorded). One addition: `BomberBrain._solve_arrival()`'s
+  no-feasible-arrival case now reports the flight time to the fallback wall, not the fallback's own `t` (which could be 0 with the start 1400 px off, so the bay
+  would never close). Only the bay cue reads that value. Some AI drops still have under 0.25 s of yellow, as before the task (a line that lands under the bomber).

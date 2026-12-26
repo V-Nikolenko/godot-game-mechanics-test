@@ -562,6 +562,13 @@ func test_death_stops_the_smoke_and_a_one_hit_kill_makes_none() -> void:
 	assert_eq(_smokes(fresh).size(), 0, "full health to 0 never smokes")
 
 
+## `CPUParticles2D` pulls down by default; smoke does not fall (Phase 20 t6). The component is also the player's and the parts'.
+func test_the_smoke_does_not_fall() -> void:
+	var smoke := LowHealthSmoke.new()
+	add_child_autofree(smoke)
+	assert_eq(smoke._particles.gravity, Vector2.ZERO)
+
+
 ## Each is left out for its own reason: the drone by its HP (30), the turret by having no mover, the Carrier by being
 ## built from parts. The last two have well over 40 HP.
 func test_drones_structures_and_ships_built_from_parts_do_not_smoke() -> void:

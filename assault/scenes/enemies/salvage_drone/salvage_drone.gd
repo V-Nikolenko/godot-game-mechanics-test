@@ -48,7 +48,7 @@ func _apply_config(cfg: SalvageDroneConfig) -> void:
 ## A hit (health went down, and it survived) tells the brain, which turns IDLE into FLEE and cancels an escape.
 func _on_health_changed(current: int) -> void:
 	var previous := health.max_health if _last_health < 0 else _last_health
-	if current == 0:
+	if current == 0 and not _death_run:
 		_queue_payout()
 	super._on_health_changed(current)
 	if current > 0 and current < previous:

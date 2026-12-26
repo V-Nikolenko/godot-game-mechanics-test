@@ -5,7 +5,8 @@
 ##   APPROACH   [APPROACH]   chooses the ordnance, lays a bombing line across where the player is heading and flies
 ##                           a Dubins lead-in that arrives on it pointing along it, re-planned from a fresh prediction
 ##                           every `replan_interval` until RUN entry. In its last `bay_open_seconds` before the line
-##                           the bay doors open and the StateLight turns CHARGING (Phase 17 t5).
+##                           the bay doors open and the StateLight turns CHARGING (Phase 17 t5); a re-plan that moves the
+##                           start `BAY_CLOSE_MARGIN` further off than that takes the cue back (Phase 20 t6).
 ##   RUN        [ATTACK]     the slow straight run along the frozen line at `run_speed`: mines dropped by distance,
 ##                           a gravity bomb released short of the aim point, or a pursuit bomb launched at it.
 ##                           StateLight ARMED, bay open.
@@ -86,6 +87,9 @@ const ANGLE_STEPS := 4
 const CLAMP_EPS := 0.5
 ## `idle_phase_offset` is drawn from ±this (rad).
 const MAX_IDLE_PHASE_OFFSET := 0.35
+## The bay cue is taken back once the line's start is more than `bay_open_seconds` plus this away (s). The margin keeps a
+## jittering estimate from flickering it.
+const BAY_CLOSE_MARGIN := 0.25
 
 ## Set by `bomber.gd` before the first tick. A fresh default keeps a bare brain steppable.
 var config: BomberConfig = BomberConfig.new()
@@ -144,7 +148,8 @@ var _t_approach_left: float = 0.0
 var _path_pts: PackedVector2Array = PackedVector2Array()
 var _path_idx: int = 0
 var _path_goal: Vector2 = Vector2.INF
-## The bay cue of this APPROACH is on. Latched until the phase changes or a new `_choose()`, so it cannot flicker.
+## The bay cue of this APPROACH is on: until the phase changes, a new `_choose()`, an EMP, or the start moving away
+## (`BAY_CLOSE_MARGIN`).
 var _bay_cued: bool = false
 
 # RUN
@@ -488,11 +493,14 @@ func _tick_approach(delta: float, target: TargetInfo) -> void:
 
 
 ## Opens the bay and shows CHARGING once the line's start is at most `bay_open_seconds` away: the time along the line in the
-## capture stretch, the lead-in's planned time less the time since it was planned before that. Reads only.
+## capture stretch, the lead-in's planned time less the time since it was planned before that. Takes both back once the start
+## is more than `BAY_CLOSE_MARGIN` further off than that; the cue may then open again. Writes only the light and the doors.
 func _tick_bay_cue() -> void:
-	if _bay_cued:
-		return
 	var left := _time_to_start() if _capturing() else _t_approach_left - _replan_clock
+	if _bay_cued:
+		if left > config.bay_open_seconds + BAY_CLOSE_MARGIN:
+			_clear_bay_cue()
+		return
 	if left > config.bay_open_seconds:
 		return
 	_bay_cued = true
@@ -572,8 +580,11 @@ func _solve_arrival(target: TargetInfo, pos: Vector2) -> DubinsPath:
 		prev = t
 		t += ARRIVAL_SCAN_STEP
 	_build_line(target, fallback_t)
-	_t_approach_left = fallback_t
-	return _plan_path(pos)
+	var fallback := _plan_path(pos)
+	# `fallback_t` places the wall; it is not how long the flight takes (it can be 0 with the start 1400 px off). Only the bay
+	# cue reads this time outside the capture stretch.
+	_t_approach_left = _flight_time(fallback.length) if fallback != null else config.approach_cap
+	return fallback
 
 
 func _is_moving_wall() -> bool:

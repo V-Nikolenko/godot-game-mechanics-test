@@ -46,8 +46,10 @@
     lead-in can be flown in. The last stretch pursues the line itself. RUN entry: ≤ 32 px off, ≤ 12° off, before the middle.
   - **Bay warning** (Phase 17 t5): in APPROACH, once the line's start is at most `bay_open_seconds` (0.5 s; not a difficulty lever)
     away — `_time_to_start()` in the capture stretch, the lead-in's planned time less the time since that replan before it — the
-    bay opens and the light turns CHARGING (yellow), latched until the phase changes or the line is re-chosen. It reads only:
-    path, clocks, drops and random draws are unchanged. The measured lead is about 0.35–0.4 s (RUN entry begins up to 32 px before
+    bay opens and the light turns CHARGING (yellow), until the phase changes or the line is re-chosen, or a re-plan moves the
+    start more than `bay_open_seconds` + 0.25 (`BAY_CLOSE_MARGIN`) off; then doors and light go off and may open again. A
+    re-plan with no feasible arrival times the flight to the wall it settled for, so that wall never reads as due. It only
+    shows: path, drops and random draws are unchanged. The measured lead is about 0.35–0.4 s (RUN entry begins up to 32 px before
     the line's start). A bomber that is already on its line on its first APPROACH tick goes straight to RUN with no yellow.
     RUN keeps the bay open in red; every other phase is closed and unlit. **EMP** outside RUN (`on_emp_started()`): light OFF,
     bay closed for the window, the rule asked again on the first APPROACH tick after it. In RUN both stay (the run resumes).
@@ -100,7 +102,7 @@ Open Space only (`budget.active == false` and not `start_engaged`); Assault star
 
 ## Tests
 
-`tests/integration/test_bomber.gd` (t9 structure; t10 placement against P̂ and against the live player, line stand-still, choice rule, angled lines, escape, phase loop, light, edge clamp, budget deferral, the real-physics blast outcome and the WaveManager attack-in-budget row; Phase 17 t5: the bay overlay, the yellow lead, identical drops with the cue off, EMP); the route `bay` rows in `test_route_actions_ordnance.gd` and the level-1 cue sweep in `test_level1_layout_play.gd`; the `Bomber` cases in `test_enemy_dual_mode.gd`; the ordnance itself in `test_enemy_ordnance.gd`.
+`tests/integration/test_bomber.gd` (t9 structure; t10 placement against P̂ and against the live player, line stand-still, choice rule, angled lines, escape, phase loop, light, edge clamp, budget deferral, the real-physics blast outcome and the WaveManager attack-in-budget row; Phase 17 t5: the bay overlay, the yellow lead, identical drops with the cue off, EMP; Phase 20 t6: a re-plan closes the bay, the margin, an unreachable wall); the route `bay` rows in `test_route_actions_ordnance.gd` and the level-1 cue sweep in `test_level1_layout_play.gd`; the `Bomber` cases in `test_enemy_dual_mode.gd`; the ordnance itself in `test_enemy_ordnance.gd`.
 
 ---
 
@@ -139,7 +141,7 @@ bomber/
 | 16 | Better combined with? | Fighters (`bomber_fighters`, `strike_group`): they take the far side of its run (`test_fighter_reactions.gd`). |
 | 17 | Deterministic tests? | `test_bomber.gd`, `test_route_actions_ordnance.gd`, `test_enemy_ordnance.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** no rear defence (accepted: it is the slow target); an AI bomber already on its line at its first APPROACH tick, and a route bay warning cut by an EMP, drop with less than 0.25 s of yellow (accepted: fixing either would delay a drop). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
+**Known gaps:** no rear defence (accepted: it is the slow target); an AI bomber already on its line at its first APPROACH tick, one whose re-chosen line lands under it (`approach_cap`), and a route bay warning cut by an EMP, drop with less than 0.25 s of yellow (accepted: fixing either would delay a drop). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 

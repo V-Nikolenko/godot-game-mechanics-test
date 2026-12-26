@@ -33,7 +33,7 @@ Every clock is `x -= delta` (over at `<= 1e-6`); no `Timer`. The brain only requ
 A kill draws `payout_min..payout_max` (1-2) scenes from `config.payout_scenes` (health tank, armor tank, temporary
 shield / damage / health up) with the brain's seeded rng, and adds them **deferred** at the death position into
 `reward_parent` (a field the director sets; null -> the drone's parent). Each pickup keeps an empty `persistent_id`, so
-`PickupState` never records it.
+`PickupState` never records it. A second lethal hit in the same frame draws and pays nothing (`BaseEnemy`'s death latch).
 
 ## Files
 

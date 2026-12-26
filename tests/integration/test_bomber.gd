@@ -1121,3 +1121,67 @@ func test_an_emp_in_the_run_leaves_the_light_and_the_bay_as_they_were(mode: Stri
 		_step(harness, bomber)
 	assert_eq(wrong, 0, "%s: still red with the doors open: the paused run resumes and drops" % mode)
 	assert_eq(_brain(bomber).phase, BomberBrain.Phase.RUN)
+
+
+# ══ Phase 20 t6: a re-plan that moves the start away takes the cue back (plan cmug352ue00egm52wcypbbwit §2.6) ══════
+
+func test_a_replan_that_moves_the_start_away_closes_the_bay(mode: String = use_parameters(MODES)) -> void:
+	for case_name: String in ["stationary_far", "stationary_near"]:
+		var harness = _world(mode)
+		var bomber := _bay_bomber(harness, case_name)
+		var tag := "%s %s" % [mode, case_name]
+		assert_true(_until_cue(harness, bomber, 8.0), "%s: sanity: the cue shows" % tag)
+		harness.player.global_position += Vector2(0.0, 600.0)
+		# Two re-plans: one caught in the capture stretch still times the old line.
+		for _i in int((2.0 * bomber.config.replan_interval + 0.05) / DT):
+			_step(harness, bomber)
+		assert_eq(_brain(bomber).phase, BomberBrain.Phase.APPROACH, "%s: sanity: still approaching" % tag)
+		assert_false(bomber.is_bay_open(), "%s: closed once the start is far again" % tag)
+		assert_eq(_light_of(bomber), StateLight.State.OFF, "%s: and unlit" % tag)
+		var yellow := 0  # unbroken ticks of yellow up to the first drop
+		var dropped := false
+		for _i in int(9.0 / DT):
+			if _brain(bomber).phase == BomberBrain.Phase.APPROACH:
+				yellow = yellow + 1 if _light_of(bomber) == StateLight.State.CHARGING and bomber.is_bay_open() else 0
+			_step(harness, bomber)
+			dropped = not _ordnance_in(harness.root).is_empty()
+			if dropped:
+				break
+		assert_true(dropped, "%s: sanity: it still drops" % tag)
+		assert_gte(float(yellow) * DT, MIN_BAY_WARNING - 1e-6, "%s: %.3f s of yellow before the drop" % [tag, yellow * DT])
+		harness.root.get_parent().remove_child(harness.root)
+
+
+## The margin: time-to-start estimates are written straight in (no line under the bomber, so it is not in the capture stretch).
+func test_the_bay_does_not_flicker_inside_the_margin(mode: String = use_parameters(MODES)) -> void:
+	var harness = _world(mode)
+	var bomber := _bay_bomber(harness, "stationary_far")
+	_step(harness, bomber)
+	var brain := _brain(bomber)
+	brain.line_length = 0.0
+	brain._replan_clock = 0.0
+	var open_at := bomber.config.bay_open_seconds
+	# [seconds to the line's start, doors open after that tick]
+	var rows := [[open_at + 0.1, false], [open_at - 0.05, true], [open_at + 0.2, true], [open_at, true],
+			[open_at + 0.25, true], [open_at + 0.26, false], [open_at + 0.1, false], [open_at, true]]
+	for row: Array in rows:
+		brain._t_approach_left = row[0]
+		brain._tick_bay_cue()
+		var want := StateLight.State.CHARGING if row[1] else StateLight.State.OFF
+		assert_eq([bomber.is_bay_open(), _light_of(bomber)], [row[1], want], "%s: %.2f s left" % [mode, row[0]])
+
+
+## A wall that runs away faster than the bomber flies has no feasible arrival; the time the cue reads is still a flight time, not
+## the wall time the line was built for (which can be 0 with the start more than a kilometre off).
+func test_a_wall_that_cannot_be_reached_never_reads_as_due(mode: String = use_parameters(MODES)) -> void:
+	var harness = _world(mode)
+	var bomber := _bay_bomber(harness, "crossing")
+	_step(harness, bomber)
+	var brain := _brain(bomber)
+	brain.ordnance_kind = EnemyOrdnance.Kind.MINE
+	brain._v_bar = Vector2(0.0, 600.0)
+	brain._solve_arrival(TargetInfo.player(get_tree()), bomber.global_position)
+	var straight := bomber.global_position.distance_to(brain.line_start) / bomber.config.max_speed
+	if mode == "open_space":
+		assert_gt(straight, 3.0, "sanity: the wall is out of reach")
+	assert_gte(brain._t_approach_left, straight - 1e-6, "%s: %.2f s reported, %.2f s in a straight line" % [mode, brain._t_approach_left, straight])

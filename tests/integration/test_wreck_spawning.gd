@@ -735,3 +735,46 @@ func test_a_dead_fortresss_hull_does_not_hold_its_section_open(mode: String = us
 	assert_eq(_alive_wrecks().size(), 3, "%s: with its hull still there" % mode)
 	assert_eq(_enemies.get_child_count(), 0, mode)
 	await get_tree().physics_frame  # let the tick that resumed the director finish before it is freed
+
+
+# ── A ship dies only once (Phase 20 t6, plan cmug352ue00egm52wcypbbwit §2.6) ────────────────────────────────────────
+
+const ENEMY_FIGHTER_SCENE: PackedScene = preload("res://assault/scenes/enemies/fighter/fighter.tscn")
+
+
+## A still fighter that always leaves a wreck.
+func _doomed_fighter() -> BaseEnemy:
+	var ship := ENEMY_FIGHTER_SCENE.instantiate() as BaseEnemy
+	ship.config.wreck_chance = 1.0
+	(ship.get_node("Brain") as EnemyBrain).rng_seed = 11
+	ship.global_position = _AT
+	_enemies.add_child(ship)
+	ship.set_physics_process(false)
+	return ship
+
+
+## [times `died` fired, wrecks left] after two lethal hits in one frame. [param latch_off] undoes `BaseEnemy`'s death latch between them.
+func _die_twice(ship: BaseEnemy, latch_off: bool = false) -> Array:
+	var deaths := [0]
+	ship.died.connect(func() -> void: deaths[0] += 1)
+	if &"death_duration" in ship:
+		ship.set(&"death_duration", 0.0)
+	ship.health.decrease(ship.health.max_health)
+	if latch_off:
+		ship._death_run = false
+	ship.health.decrease(ship.health.max_health)
+	await _flush()
+	return [deaths[0], _wrecks().size()]
+
+
+func test_two_lethal_hits_in_one_frame_are_one_death(mode: String = use_parameters(_MODES)) -> void:
+	for kind: StringName in [&"fighter", &"carrier", &"dreadnought"]:
+		_build(mode)
+		_still_wrecks()
+		var ship := _doomed_fighter() if kind == &"fighter" else _capital_ship(kind)
+		var wrecks := 1 if kind == &"fighter" else WreckScenes.capital_pieces(kind).size()
+		assert_eq(await _die_twice(ship), [1, wrecks], "%s %s: [deaths, wrecks]" % [mode, kind])
+		await _drop_world()
+	_build(mode)
+	_still_wrecks()
+	assert_eq(await _die_twice(_doomed_fighter(), true), [2, 2], "%s control: with the latch off the fighter dies twice" % mode)

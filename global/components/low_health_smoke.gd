@@ -31,6 +31,7 @@ func _ready() -> void:
 	_particles.lifetime = 0.7
 	_particles.direction = Vector2(0.0, -1.0)
 	_particles.spread = 40.0
+	_particles.gravity = Vector2.ZERO  # the default pulls the smoke down
 	_particles.initial_velocity_min = min_velocity
 	_particles.initial_velocity_max = max_velocity
 	_particles.scale_amount_min = 1.0
