@@ -239,6 +239,87 @@ func test_a_rocket_battery_fires_past_the_wreck(mode: String = use_parameters(MO
 	assert_gt(fired.size(), 0, "%s: curving ordnance fires past cover" % mode)
 
 
+# ── A red hull light means a gun can fire (Phase 20 t5) ─────────────────────────────────────────────────────────────
+
+## One wreck just before the player, where every gun's ray converges. Each of [param mounts] is checked to be blocked by it.
+func _wreck_in_every_line(h, ship: CharacterBody2D, mounts: Array[TurretMount], player: Vector2, label: String) -> Wreck:
+	h.player.global_position = player
+	var wreck := _wreck(h, player + player.direction_to(ship.global_position) * 40.0)
+	await _settle()
+	for mount in mounts:
+		assert_false(_muzzle_ray(ship, mount, player), "%s: precondition: the wreck is in %s's way" % [label, mount.get_path()])
+	return wreck
+
+
+## With every line blocked the guns still track, and the hull light is never red; the wreck gone, it is.
+func _check_red(h, ship: CharacterBody2D, mounts: Array[TurretMount], player: Vector2, label: String) -> void:
+	var light := ship.get_node("StateLight") as StateLight
+	var wreck := await _wreck_in_every_line(h, ship, mounts, player, label)
+	var red: Array = [0]
+	await _run(ship, 30, func() -> bool:
+		red[0] += 1 if light.get_state() == StateLight.State.ARMED else 0
+		return false)
+	for mount in mounts:
+		assert_eq(mount.phase(), TurretMount.Phase.TRACK, "%s: precondition: a blocked gun still tracks" % label)
+	assert_eq(red[0], 0, "%s: no red with a wreck in every gun's line" % label)
+	wreck.queue_free()
+	await _settle()
+	await _run(ship, WINDOW, func() -> bool: return light.get_state() == StateLight.State.ARMED)
+	assert_eq(light.get_state(), StateLight.State.ARMED, "%s: control: red with the lines clear" % label)
+
+
+func test_a_heavy_gunships_hull_light_is_red_only_when_a_gun_can_fire(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var g := GUNSHIP_SCENE.instantiate() as HeavyGunship
+	var brain := g.get_node("Brain") as HeavyGunshipBrain
+	brain.start_engaged = true
+	brain.rng_seed = 1
+	g.config.engage_seconds = 1000.0
+	g.position = POS
+	g.collision_mask = 0
+	h.root.add_child(g)
+	g.set_physics_process(false)
+	var mounts: Array[TurretMount] = []
+	for id: StringName in HeavyGunshipBrain.GUN_PARTS:
+		mounts.append(g.armed_mount(g.modular_hull().module(id)))
+	await _check_red(h, g, mounts, POS + Vector2(500.0, 0.0), "%s gunship" % mode)
+
+
+func test_a_carriers_hull_light_is_red_only_when_a_gun_can_fire(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var c := CARRIER_SCENE.instantiate() as Carrier
+	var brain := c.get_node("Brain") as CarrierBrain
+	brain.start_engaged = true
+	brain.rng_seed = 1
+	c.config.first_launch_delay = 1.0e6
+	c.config.launch_count = 0
+	c.config.assault_launch_count = 0
+	c.position = POS
+	c.collision_mask = 0
+	h.root.add_child(c)
+	c.set_physics_process(false)
+	var bank: TurretMount = brain.missile_mount()
+	var guns: Array[TurretMount] = brain.battery_mounts()
+	guns.append_array([brain.bow_mount(), brain.stern_mount()])
+	var player := POS + Vector2(500.0, 0.0)
+	assert_gt(500.0, c.config.missile_min_range, "%s: precondition: in the bank's range" % mode)
+	var all: Array[TurretMount] = guns.duplicate()
+	all.append(bank)
+	await _check_red(h, c, all, player, "%s carrier" % mode)
+
+	# The bank alone: held in `screen` it lights nothing, though its line is clear.
+	assert_false(brain.weapon_armed(CarrierBrain.DORSAL), "%s: precondition: the bank is held" % mode)
+	for mount in guns:
+		mount.power_down()
+	var light := c.get_node("StateLight") as StateLight
+	await _run(c, 30)
+	assert_eq(bank.phase(), TurretMount.Phase.TRACK, "%s: precondition: the held bank tracks" % mode)
+	assert_eq(light.get_state(), StateLight.State.OFF, "%s: a held bank shows no red" % mode)
+	brain.on_boss_phase(CarrierBrain.CORE_EXPOSED)
+	await _run(c, WINDOW, func() -> bool: return light.get_state() == StateLight.State.ARMED)
+	assert_eq(light.get_state(), StateLight.State.ARMED, "%s: control: the armed bank does" % mode)
+
+
 # ── The mount's own rule, on a fixture mount ────────────────────────────────────────────────────────────────────────
 
 const TARGET_AT := Vector2(1040.0, 300.0)

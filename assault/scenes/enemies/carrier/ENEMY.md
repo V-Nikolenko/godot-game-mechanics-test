@@ -156,9 +156,11 @@ anything else (out of its arc, too low in the crossing) never silences a gun. Wh
 theirs), the pulse cooldown × `panic_pulse_factor` 0.5 (2.5 s; a ring lasts 2.32 s) and the bank and the stern gun armed (`CarrierBrain.weapon_armed(id)`). The brain's next tick enters **PANIC** and orders the emergency
 deployment (every live hangar launches once more after its door warning, below). Assault: the crossing is unchanged.
 
-**Lights (§2.9):** the hull `StateLight` is CHARGING (yellow) while any mount, a side beam or the ring telegraphs, ARMED (red) while a mount tracks, fires or
-cools down, a beam is lit or the band expands, else OFF; in PANIC it strobes (0.25 s, ARMED / OFF) but never hides a telegraph. `Modules/Core/Light` (a
+**Lights (§2.9):** the hull `StateLight` is CHARGING (yellow) while any mount, a side beam or the ring telegraphs, ARMED (red) while a mount fires, or tracks or
+cools down with a shot it may take, a beam is lit or the band expands, else OFF. A gun with a wreck in its line, out of the view, the bank inside
+`missile_min_range` and the bank and stern gun before the core opens do not count (`CarrierBrain._can_fire`, the `can_fire` last given to each mount); in PANIC it strobes (0.25 s, ARMED / OFF) but never hides a telegraph. `Modules/Core/Light` (a
 `StateLight`) flashes red on the same strobe in PANIC, orange (VENTING) once overloaded. A ram is yellow while it takes aim and white from the freeze to the end of the charge, over everything else.
+The hull light stands at (0, -64), on bare hull between the core and the stern gun, and comes after `Modules` in the tree, so no part covers it.
 
 **An EMP or a suspension (a route)** silences everything at once: every mount `scan(0.0)` (a telegraph never lands), the ring ends (a telegraph goes OFF, an
 expanding band is cancelled and its fade finished on the spot, since the brain is not ticked through the window), the side beams go out the same way, lights OFF.

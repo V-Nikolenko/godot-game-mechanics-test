@@ -165,6 +165,8 @@ var _reversal_left: float = 0.0
 ## EMERGENCY: seconds since the last emergency boost started (primed to `emergency_period` on entry, so the first is due at once).
 var _emergency_clock: float = 0.0
 var _light: StateLight
+## Each mount's last `can_fire`, for the light.
+var _can_fire: Dictionary = {}
 var _driver: BossPhaseDriver
 ## `[EnemyModule, StateLight or null, Array[TurretMount]]` per part, in tree order (`bind_mounts()`).
 var _parts: Array = []
@@ -790,10 +792,16 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 			# A burst already firing finishes (a mount stops one the moment `can_fire` drops); none starts and a charge is cancelled.
 			can_fire = can_fire and mount.phase() == TurretMount.Phase.FIRE
 		# Asked last: each gun's own line, only for a mount that could otherwise fire.
-		mount.tick(delta, target, can_fire and mount.line_clear(target))
+		_tick_mount(mount, delta, target, can_fire and mount.line_clear(target))
 	var missiles_open := in_view and _missiles_open(target)
 	for mount in _missile_mounts:
-		mount.tick(delta, target, missiles_open)
+		_tick_mount(mount, delta, target, missiles_open)
+
+
+## `mount.tick()`, remembering its `can_fire` for the hull light.
+func _tick_mount(mount: TurretMount, delta: float, target: TargetInfo, can_fire: bool) -> void:
+	_can_fire[mount] = can_fire
+	mount.tick(delta, target, can_fire)
 
 
 ## The rear Missiles mount's `can_fire`: EMERGENCY, its window open, the player behind the hull (inside the rear `missile_rear_arc_deg`) and, in
@@ -887,8 +895,8 @@ func _heading() -> Vector2:
 
 # ── Lights ──────────────────────────────────────────────────────────────────────────────────────
 
-## The hull light: CHARGING while a gun telegraphs (in EMERGENCY the pod too), ARMED while one tracks, fires or cools, else OFF (the turret brain's
-## mapping, without COMMIT). Each part's light: a vent VENTING while the phase is VENT, a weapon part CHARGING while its mount telegraphs; a wreck
+## The hull light: CHARGING while a gun telegraphs (in EMERGENCY the pod too), ARMED while one fires, or tracks or cools with its last `can_fire` (not one that is
+## blocked, held or unarmed), else OFF (the turret brain's mapping, without COMMIT). Each part's light: a vent VENTING while the phase is VENT, a weapon part CHARGING while its mount telegraphs; a wreck
 ## is skipped (`EnemyModule.destroy()` turned it OFF).
 func _update_light() -> void:
 	if _light != null:
@@ -902,7 +910,8 @@ func _update_light() -> void:
 				if p == TurretMount.Phase.TELEGRAPH:
 					want = StateLight.State.CHARGING
 					break
-				if p == TurretMount.Phase.TRACK or p == TurretMount.Phase.FIRE or p == TurretMount.Phase.COOLDOWN:
+				var may_fire: bool = _can_fire.get(mount, false) and (p == TurretMount.Phase.TRACK or p == TurretMount.Phase.COOLDOWN)
+				if p == TurretMount.Phase.FIRE or may_fire:
 					want = StateLight.State.ARMED
 		_set_light(want)
 	for entry in _parts:

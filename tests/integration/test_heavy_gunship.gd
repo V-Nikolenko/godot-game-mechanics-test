@@ -1159,17 +1159,22 @@ func _is_gun(id: StringName) -> bool:
 	return id in HeavyGunshipBrain.GUN_PARTS
 
 
-## [phase, hull_phase, heat, vent_port open, vent_starboard open, max_speed, hull light, 6 part lights (tree order), 4 mount phases (tree order)].
+## [phase, hull_phase, heat, vent_port open, vent_starboard open, max_speed, hull light, 6 part lights (tree order), 4 mount phases (tree order),
+## the last `can_fire` of each of the first three mounts].
 ## One phase per weapon part: its telegraphing mount, else its firing one, else the armed one (`_shown_mount()`).
 func _snapshot(g: HeavyGunship, brain: HeavyGunshipBrain, mover: EnemyMover) -> Array:
 	var row: Array = [brain.phase, brain.hull_phase, brain.heat, _part(g, &"vent_port").is_vulnerable(),
 			_part(g, &"vent_starboard").is_vulnerable(), mover.max_speed, _light(g)]
 	for part in g.modular_hull().modules():
 		row.append((part.get_node("Light") as StateLight).get_state())
+	var can_fire: Array = []
 	for part in g.modular_hull().modules():
 		var mount := _shown_mount(g, part)
 		if mount != null:
 			row.append(mount.phase())
+			if can_fire.size() < 3:
+				can_fire.append(brain._can_fire.get(mount, false))
+	row.append(can_fire)
 	return row
 
 
@@ -1331,13 +1336,14 @@ func test_a_gun_parts_light_is_yellow_exactly_while_its_mount_charges(mode: Stri
 			if m < 3:  # the hull light reads the guns outside EMERGENCY
 				if mp == TurretMount.Phase.TELEGRAPH:
 					hull_want = StateLight.State.CHARGING
-				elif hull_want != StateLight.State.CHARGING and mp in [TurretMount.Phase.TRACK, TurretMount.Phase.FIRE, TurretMount.Phase.COOLDOWN]:
+				elif hull_want != StateLight.State.CHARGING and (mp == TurretMount.Phase.FIRE
+						or (mp in [TurretMount.Phase.TRACK, TurretMount.Phase.COOLDOWN] and row.back()[m])):
 					hull_want = StateLight.State.ARMED
 		if bad == "" and row[6] != hull_want:
 			bad = "tick %d: hull light %d, want %d" % [k, row[6], hull_want]
 		if bad != "":
 			break
-	assert_eq(bad, "", "%s: each weapon part's light is CHARGING exactly while its mount telegraphs; the hull light keeps t4's mapping" % mode)
+	assert_eq(bad, "", "%s: each weapon part's light is CHARGING exactly while its mount telegraphs; the hull light is red only for a gun that may fire" % mode)
 	assert_gt(charging, 0, "%s: precondition: a mount telegraphed" % mode)
 
 

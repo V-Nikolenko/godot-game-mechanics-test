@@ -684,6 +684,12 @@ projectile stays the most vivid thing on screen. Brains resolve it duck-typed
 1.0, up to 120 px → 1.5, above → 2.0. Part lights (`Modules/*/Light`) keep their own scale. Power Source, Bonus Drone and Support
 Ship have no host light (glow / never attacks / projector and tether). A new enemy owes `tests/integration/test_state_light_sizes.gd`.
 
+**Seen.** A light must not lie under opaque art drawn after it, and a part's `Light` comes after its `MountSlots` (the gun heads are built
+at runtime). The same file sweeps every scene under `assault/scenes/enemies/` for both (tree order, `z_index`, `show_behind_parent`).
+
+**Red is honest.** A gun-driven brain lights ARMED for a mount that fires, or one that tracks or cools down with its last `can_fire`
+(`DefenseTurretBrain`, `CarrierBrain` and `HeavyGunshipBrain` remember it per mount), so a blocked or held gun shows no red.
+
 **The state language** (the rule, also in `state_light.gd`'s header):
 
 | State | Colour | Means |

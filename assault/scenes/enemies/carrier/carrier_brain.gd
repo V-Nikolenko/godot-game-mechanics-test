@@ -157,6 +157,8 @@ var _beam_left: float = 0.0
 var _beam_waiting: StringName = &""
 var _light: StateLight
 var _core_light: StateLight
+## Each mount's last `can_fire`, for the light.
+var _can_fire: Dictionary = {}
 ## The hangars (t8), handed over by the root in `bind_hangars()`.
 var _hangars: CarrierHangars
 ## The ram, handed over by the root in `bind_ram()`.
@@ -858,16 +860,22 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 		var in_view := not EnemyWorld.has_view_rect(tree) or EnemyWorld.view_rect(tree).has_point(actor.global_position)
 		var dist := actor.global_position.distance_to(target.position)
 		for mount in battery_mounts():
-			mount.tick(delta, target, in_view and mount.line_clear(target))
+			_tick_mount(mount, delta, target, in_view and mount.line_clear(target))
 		if _bow != null:
-			_bow.tick(delta, target, in_view and _bow.line_clear(target))
+			_tick_mount(_bow, delta, target, in_view and _bow.line_clear(target))
 		if _bank != null:
-			_bank.tick(delta, target, _bank_armed and in_view and dist > config.missile_min_range and _bank.line_clear(target))
+			_tick_mount(_bank, delta, target, _bank_armed and in_view and dist > config.missile_min_range and _bank.line_clear(target))
 		if _stern != null:
-			_stern.tick(delta, target, _stern_armed and in_view and _stern.line_clear(target))
+			_tick_mount(_stern, delta, target, _stern_armed and in_view and _stern.line_clear(target))
 		if in_view:
 			_try_pulse(dist)
 	_update_lights()
+
+
+## `mount.tick()`, remembering its `can_fire` for the hull light.
+func _tick_mount(mount: TurretMount, delta: float, target: TargetInfo, can_fire: bool) -> void:
+	_can_fire[mount] = can_fire
+	mount.tick(delta, target, can_fire)
 
 
 ## The anti-approach pulse: with the player strictly inside `pulse_trigger_range` of the hull centre, the cooldown run and no ring in TELEGRAPH or
@@ -919,7 +927,8 @@ func _kill_ring() -> void:
 		_ring.tick(_ring.fade_seconds)
 
 
-## The hull light: CHARGING while a mount, a beam or the ring telegraphs, ARMED while a mount tracks, fires or cools down, a beam is lit or the band expands, else OFF. In PANIC
+## The hull light: CHARGING while a mount, a beam or the ring telegraphs, ARMED while a mount fires, or tracks or cools down with its last `can_fire` (not one that is
+## blocked or held), a beam is lit or the band expands, else OFF. In PANIC
 ## it strobes (ARMED / OFF), and a telegraph is never hidden by the strobe. A ram takes aim in CHARGING and is COMMIT (white) from the freeze to the end of the charge, over every
 ## weapon. The core light flashes red on the same strobe in PANIC, orange in `overload`.
 func _update_lights() -> void:
@@ -935,8 +944,10 @@ func _update_lights() -> void:
 		match mount.phase():
 			TurretMount.Phase.TELEGRAPH:
 				charging = true
-			TurretMount.Phase.TRACK, TurretMount.Phase.FIRE, TurretMount.Phase.COOLDOWN:
+			TurretMount.Phase.FIRE:
 				armed = true
+			TurretMount.Phase.TRACK, TurretMount.Phase.COOLDOWN:
+				armed = armed or _can_fire.get(mount, false)
 	var want: int = StateLight.State.OFF
 	var strobe_on := fmod(_phase_time, PANIC_STROBE) < PANIC_STROBE * 0.5
 	if _ram_locked():

@@ -1170,7 +1170,9 @@ is fixed with `scripts/rim-sprite.sh`; there is no list of exceptions.
 Docs: the design checklists and the roster page (`integration/test_enemy_docs.gd`): every `BaseEnemy` directory has an `ENEMY.md`
 with a unique combat verb, the 17-row checklist and a *Known gaps* line, names no deleted thing or missing test, and has a row with
 the same verb in `docs/enemy-roster.md` → *Roster at a glance*. It cannot tell whether an answer is true.
-Art and light (Phase 17): every host `StateLight` is scaled to its hull (`integration/test_state_light_sizes.gd`).
+Art and light (Phase 17): every host `StateLight` is scaled to its hull (`integration/test_state_light_sizes.gd`). The same file
+checks that no light in any enemy scene is covered by opaque art drawn after it (Phase 20 t5); the honest-red rows of the Carrier and the
+Heavy Gunship are in `integration/test_gun_line_of_sight.gd`.
 Entities: the Space Fortress (`integration/test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`,
 `test_fortress_sprites.gd`) — its own ENEMY.md lists every row.
 Entities, the layers: every way damage reaches the boss (`integration/test_fortress_incoming_damage_paths.gd`, above).

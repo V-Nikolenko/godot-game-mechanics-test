@@ -175,10 +175,6 @@ hazard_fine_drift = true
 [node name="Brain" type="Node" parent="."]
 script = ExtResource("7_cv")
 
-[node name="StateLight" type="Node2D" parent="."]
-scale = Vector2(2, 2)
-script = ExtResource("11_cv")
-
 [node name="HullMounts" type="Node2D" parent="."]
 
 [node name="Bow" type="Marker2D" parent="HullMounts"]
@@ -446,6 +442,11 @@ shape = SubResource("RectangleShape2D_core")
 
 [node name="Light" type="Node2D" parent="Modules/Core"]
 scale = Vector2(3, 3)
+script = ExtResource("11_cv")
+
+[node name="StateLight" type="Node2D" parent="."]
+position = Vector2(0, -64)
+scale = Vector2(2, 2)
 script = ExtResource("11_cv")
 
 [node name="HullCrusher" type="Node" parent="."]

@@ -192,7 +192,7 @@ Every part texture is exactly its hurtbox's size and its outer side is the expos
 
 | Light | Shows |
 |---|---|
-| Hull `StateLight` | yellow while a gun (in EMERGENCY also the pod) charges, red while one tracks, fires or cools, else off |
+| Hull `StateLight` | yellow while a gun (in EMERGENCY also the pod) charges, red while one fires, or tracks or cools with a shot it may take (not blocked by a wreck, held or unarmed), else off |
 | A weapon part's `Light` | yellow while its mount charges |
 | A vent's `Light` | orange while it is open (VENT) |
 | `HeatOverlay` / `CriticalOverlay` | the hull at or below 60 % / 30 % (`heat_overlay.png`, `critical_overlay.png`, 112 × 144) |

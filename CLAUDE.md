@@ -272,7 +272,7 @@ below know *why* — read the doc section the graph points you to, not the whole
   paragraph in its base's file), fails an `ENEMY.md` that names a deleted thing or a missing test, and a directory with no row (same
   verb) in [`docs/enemy-roster.md`](docs/enemy-roster.md) → *Roster at a glance*. It cannot tell whether an answer is true. It also
   owes a readable outline and a size class (`test_sprite_readability.gd`), a `StateLight` scale or a stated reason for none
-  (`test_state_light_sizes.gd`), and the both-modes and difficulty entries above. Light colours follow the state language written in
+  and no light under opaque art drawn after it, a part's `Light` after its `MountSlots` (`test_state_light_sizes.gd`), and the both-modes and difficulty entries above. Light colours follow the state language written in
   `global/components/state_light.gd` (white = the aim is frozen).
 - **Tests are GUT, in `tests/`** — run them headless with
   `godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`
