@@ -6164,3 +6164,12 @@ Dreadnought; "the three armoured" = the last three.
 - Known gap, left alone: the energy torpedo and the Bomber's bombs (`EnemyOrdnance`) pass through wrecks.
 - Declined: enemy hulls blocking sight, squad-shared cover, wreckage of turrets and jammers, route ships feeling hazards, torque or multi-point sampling, solid hulls, the Razor Drone inspecting debris while idle (§18.5, passed on by Phase 14; unbuilt unless the owner asks).
 - Test time: t1 brings GUT from 216.5 s to 207 s or less; the phase's ceiling is 225 s.
+
+**As built, t7 (the Carrier's and the Fortress's mass).**
+- **`HazardDrift` needed an opt-in** (not in the plan): it snaps a drift under 0.5 px/s to zero each tick, and one tick's pull on a hull of resistance 0.95 is
+  0.43 px/s at a well's core, so the Fortress would have felt nothing (the Carrier nothing beyond about 320 px). New `EnemyMover.hazard_fine_drift` (default
+  false, so every other ship is bit-identical; true in `carrier.tscn` and `space_fortress.tscn`) sets `HazardDrift.keeps_small_feed`: the snap waits until
+  nothing feeds the drift. **The Dreadnought (0.85) loses a well's pull beyond about 230 px for the same reason** until it sets the flag (t8).
+- `CarrierBrain._apply_hazard_profile()` and `FortressBrain._apply_avoidance()` write the mover's hazard fields every tick, so a test that sets one on a ticked
+  Carrier or Fortress is overwritten (set the config, or drive the mover without the brain).
+

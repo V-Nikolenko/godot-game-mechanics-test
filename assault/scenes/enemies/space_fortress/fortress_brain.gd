@@ -26,6 +26,10 @@
 ## The per-boss-phase settings written in `on_boss_phase()` are `movement_snapshot()` (the §25 key): phase-driven state only.
 ## Thrusters: `Thrusters.visible` is the root's phase flag (the snapshot's); this brain writes only its `modulate.a`, full while travelling, dimmed holding.
 ##
+## HAZARDS (Phase 19 t7, docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md §2.7). `_apply_avoidance()` every tick: the config's avoidance on the way to its station
+## point (the anchor in IDLE / RETURNING), none within `STATION_KEEP` of it (a hull that avoided there would circle a wreck beside its station for good) and none
+## in Assault (the bob is vertical and the hull fills the corridor). The resistance is the config's in both modes.
+##
 ## TWO PHASE ENUMS, NEVER MIXED: the boss phase ladder (`BossPhaseDriver` on the root: batteries -> shields_exposed -> core_exposed -> critical) and
 ## this brain's movement `Phase` below (append-only). `is_engaged()` is HOLD or REPOSITION in both modes: weapons fire and bays run only then.
 ##
@@ -66,6 +70,8 @@ const STATION_CANDIDATES := 8
 const PICK_EPS := 0.001
 ## A travel ends this close to its point (px); the hold takes over.
 const ARRIVED := 2.0
+## Within this of its destination (px) the mover steers round nothing.
+const STATION_KEEP := 250.0
 ## Assault: the hold and x-correction gain (1/s): `gain · dt` < 1, so a correction never overshoots.
 const HOLD_GAIN := 4.0
 ## The bob reverses this close to an end (px).
@@ -172,6 +178,7 @@ func tick(delta: float) -> void:
 			_tick_assault(delta)
 		else:
 			_tick_open_space(delta, target)
+		_apply_avoidance()
 		_face(target)
 		_show_thrust()
 		_tick_weapons(delta, target)
@@ -569,6 +576,15 @@ func _bob_velocity(y: float, delta: float) -> float:
 		if room > 0.0:
 			speed = minf(speed, room / delta)
 	return _bob_dir * speed
+
+
+## The mover's avoidance this tick (header, HAZARDS). `_station_point` is the destination of every Open Space phase: entering IDLE or RETURNING writes the
+## anchor to it.
+func _apply_avoidance() -> void:
+	if mover == null:
+		return
+	var keeping := assault or actor.global_position.distance_to(_station_point) <= STATION_KEEP
+	mover.hazard_avoidance = 0.0 if keeping else config.hazard_avoidance
 
 
 ## The one face request of the tick: a spin, the hub idle spin, or the facing rule.

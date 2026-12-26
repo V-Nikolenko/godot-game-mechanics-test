@@ -23,7 +23,7 @@ Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` §2.6 (Phase 10 t6) and �
 | Body | one 176 × 280 `RectangleShape2D` shared by the body, the root `HurtBox` and the `ContactHitBox`; body layer 0 / mask 0 (it ploughs through, and the player can fly onto it) |
 | Speed (Open Space) | `max_speed` 70, `acceleration` / `braking` 40, `max_turn_rate` 0.35 rad/s |
 | Speed (Assault) | a constant `assault_cross_speed` 90 px/s down; `assault_max_speed` 110 on the mover |
-| Hazards | avoidance 0.5, margin 120, resistance 1.0 (Assault writes the mover's avoidance to 0) |
+| Hazards | avoidance 1.0, margin 140, resistance 0.8, `hazard_fine_drift` on (a well drags it at 53 px/s at its core). Resistance 1.0 and avoidance 0 in Assault, and while the ram is armed with a live engine; no avoidance within 250 px of a fixed destination (*Hazards and wells* below) |
 | Mines, blasts, EMP reach | measured from the hull, not the centre (`HullReach`, Phase 19); a hazard, mine or wreck blast touching the armour is paid by the nearest open part, one per pulse (a part need not be inside the blast); nothing with every open part gone or while dying; its own exhaust never burns it |
 | Scene / config | `carrier.tscn`, `carrier_config.tres` (`CarrierConfig`, flat) |
 
@@ -96,7 +96,7 @@ Overloaded, Open Space: PANIC ──▶ RAM_LINE_UP ──▶ RAM_WIND_UP ──
   sags toward the dead side at `list_rate` 0.06 rad/s until 10° off (`list_hold_deg`), then turns back at the scaled rate. Both lost: turn rate ×
   0.15, speed × 0.4, no list.
 - **CROSS (Assault):** a constant `assault_cross_speed` 90 px/s straight down, nose-down and never rotated, whatever the engines, PANIC or a slow
-  field (the mover's limits are keyed by the mode: `assault_max_speed` 110, acceleration / braking 0, avoidance 0). It sways sideways to keep the
+  field (the mover's limits are keyed by the mode: `assault_max_speed` 110, acceleration / braking 0, avoidance 0, resistance 1.0). It sways sideways to keep the
   player inside a live battery's arc, at most `assault_sway_speed` 30 px/s × 1 / 0.5 / 0.1 for 2 / 1 / 0 engines, leashed to ±30 px of its
   spawn x. **An EMP does not stop it:** `on_emp_started()` commits a `mover.boost` down at the crossing speed for the window
   (`BaseEnemy.emp_seconds_left()`); a second EMP that extends the window re-commits it (`Carrier.apply_emp` → `on_emp_refreshed()`). The root
@@ -104,6 +104,23 @@ Overloaded, Open Space: PANIC ──▶ RAM_LINE_UP ──▶ RAM_WIND_UP ──
   from design y −260. **No budget, no DISENGAGE.**
 - **Never towed** (`accepts_tow()` false), **never repaired**, **never warded** (`accepts_ward()` false: `SupportShipBrain.is_candidate()` skips
   it, since a shield on an armoured hull would never absorb). It answers EMP (AI-driven).
+
+## Hazards and wells (Phase 19 t7, epic plan `docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md` §2.7)
+
+`CarrierBrain._apply_hazard_profile()` is the one writer of the mover's three hazard fields.
+
+- **Open Space:** it is pulled and slowed at 0.2 of the full effect and steers round any danger, keeping its hull centre at least 100 px from a wreck's edge
+  (its half width is 88).
+- **Out of a well:** in every Open Space phase but the four ram steps, `_push_out()` replaces the phase's own movement with a run straight out of the pull at
+  the engines' whole speed (not the `screen` rung's half). From 100 px off the hub well's centre it is out in about 9 s with two engines and 13 s with one.
+  With none it cannot beat the pull and is dragged to the centre: trapping a crippled Carrier in a well is the reward.
+- **A fixed destination** (the PANIC retreat point, the anchor when RETURNING): no avoidance within `STATION_KEEP` 250 px of it, or it would circle a wreck
+  that stands there instead of settling.
+- **The leash promise:** while the ram is armed and an engine lives it feels no pull and avoids nothing, so no well or detour takes it over its leash circle.
+  Before the overload a well may carry it past; it comes back once out of the field.
+- **Assault:** resistance 1.0 and avoidance 0: the crossing stays 90 px/s. A route ship feels none of this.
+
+Gate `tests/integration/test_heavy_hazards.gd`.
 
 ## Weapons (t7, §2.7)
 
@@ -324,7 +341,7 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 |---|---|---|
 | 1 | Unique silhouette? | A 192 × 288 capital hull with sockets for two engines, two guns, two hangars and a core; drawn 185 × 288 (class 192–320, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | Long: holds the player in `screen_range_min` 600 – `screen_range_max` 950, never further than `leash_radius` 900 from its anchor. |
-| 3 | Movement signature? | A slow gun platform (`max_speed` 70, `max_turn_rate` 0.35) that lists when an engine dies; in Assault a constant `assault_cross_speed` 90 crossing. Overloaded, in Open Space, it stops, turns three times as fast and charges at `ram_speed` 560. |
+| 3 | Movement signature? | A slow gun platform (`max_speed` 70, `max_turn_rate` 0.35) that lists when an engine dies, steers wide of wrecks and hazards and heaves itself out of a gravity well unless both engines are gone; in Assault a constant `assault_cross_speed` 90 crossing. Overloaded, in Open Space, it stops, turns three times as fast and charges at `ram_speed` 560. |
 | 4 | How does it attack? | Two side batteries (faster in each phase), from `underway` a 900 px beam out of the side facing you (`side_beam_period` 9), at most `max_concurrent_attacks` 2 attacks at once, a bow Heavy Cannon, once the core is open a dorsal rocket bank beyond `missile_min_range` 450 and a stern gun, an anti-approach pulse ring inside `pulse_trigger_range` 340, launched drones and fighters, and once overloaded a ram for `ram_damage` 35 and a burning exhaust. |
 | 5 | Player approaches from behind? | The stern is the soft side until the core opens. Then a stern gun answers a player within 30° of dead astern, the bank covers 360° beyond 450 px and the ring covers close range; the batteries never reach behind (150° on their own side) (`test_carrier_phases.gd`). |
 | 6 | Player boosts away? | It does not chase: it closes only from beyond the band and goes home past `lose_radius` 1800 (`carrier_config.tres`). |
@@ -341,7 +358,7 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 | 17 | Deterministic tests? | Yes: `test_carrier.gd`, `test_carrier_phases.gd`, `test_carrier_side_beam.gd`, `test_carrier_hangars.gd`, `test_route_actions_carrier.gd`, `test_carrier_density.gd`, `test_carrier_ram.gd`, `test_difficulty_heavies.gd`. Nothing was play-tested. |
 
 **Known gaps:** level 1's beam times were measured with the camera still vertically (its ±380 px follow moves ships spawned at different
-moments relative to each other, so a fast-moving player can still see a beam cut a level ship); before the overload the hull never looks damaged (Phase 19); the exhaust reaches its 24-puff cap partway through a long charge, so the far end of the trail thins out; nobody has seen how the dead stop at the end of a charge looks; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+moments relative to each other, so a fast-moving player can still see a beam cut a level ship); before the overload the hull never looks damaged (Phase 19); the exhaust reaches its 24-puff cap partway through a long charge, so the far end of the trail thins out; nobody has seen how the dead stop at the end of a charge looks; within 250 px of its retreat point or way home it flies into a wreck that stands there; nobody has seen it fight its way out of a well; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 

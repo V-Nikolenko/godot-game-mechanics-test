@@ -169,6 +169,7 @@ shove_speed = 220.0
 [node name="EnemyMover" type="Node" parent="."]
 script = ExtResource("8_cv")
 constraint_mode = 1
+hazard_fine_drift = true
 
 [node name="Brain" type="Node" parent="."]
 script = ExtResource("7_cv")

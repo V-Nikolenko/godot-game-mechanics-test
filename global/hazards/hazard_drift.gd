@@ -9,12 +9,16 @@ const SNAP_SPEED := 0.5
 
 var velocity: Vector2 = Vector2.ZERO
 var half_life: float = 0.35
+## A heavy ship's opt-in (`EnemyMover.hazard_fine_drift`, Phase 19 t7): at a high resistance one tick's feed is under `SNAP_SPEED`, so the snap would eat the
+## drift before it built up and the ship would feel no pull at all. With this true the snap waits until nothing feeds the drift.
+var keeps_small_feed: bool = false
 
 
 func step(accel: Vector2, resistance: float, delta: float) -> Vector2:
-	velocity += accel * (1.0 - resistance) * delta
+	var feed := accel * (1.0 - resistance)
+	velocity += feed * delta
 	velocity *= pow(0.5, delta / half_life)
-	if velocity.length() < SNAP_SPEED:
+	if velocity.length() < SNAP_SPEED and (not keeps_small_feed or feed == Vector2.ZERO):
 		velocity = Vector2.ZERO
 	return velocity
 

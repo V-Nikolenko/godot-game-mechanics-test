@@ -466,8 +466,8 @@ func test_seven_parts_as_authored_within_the_module_x_extent(mode: String = use_
 ## 8. Config and builder.
 func test_the_config_the_builder_and_the_phase_order() -> void:
 	var expected := {
-		"max_health": 600, "collision_damage": 15, "score_value": 600, "counts_as_escape": true, "hazard_avoidance": 0.5, "hazard_margin": 120.0,
-		"hazard_resistance": 1.0, "wreck_chance": 0.0, "max_speed": 70.0, "acceleration": 40.0, "braking": 40.0, "max_turn_rate": 0.35,
+		"max_health": 600, "collision_damage": 15, "score_value": 600, "counts_as_escape": true, "hazard_avoidance": 1.0, "hazard_margin": 140.0,
+		"hazard_resistance": 0.8, "wreck_chance": 0.0, "max_speed": 70.0, "acceleration": 40.0, "braking": 40.0, "max_turn_rate": 0.35,
 		"one_engine_turn": 0.5, "no_engine_turn": 0.15, "one_engine_speed": 0.8, "no_engine_speed": 0.4, "list_rate": 0.06, "list_hold_deg": 10.0,
 		"screen_range_min": 600.0, "screen_range_max": 950.0, "leash_radius": 900.0, "core_exposure_count": 3, "assault_cross_speed": 90.0,
 		"assault_max_speed": 110.0, "assault_sway_speed": 30.0, "one_engine_sway": 0.5, "no_engine_sway": 0.1, "assault_sway_leash": 30.0,
@@ -758,7 +758,7 @@ func test_the_assault_crossing_holds_90_px_s_through_everything() -> void:
 		assert_eq(_brain(cars[k]).phase, Phase.PANIC if k == 3 else Phase.CROSS, "%s: phase" % labels[k])
 		assert_eq([_mover(cars[k]).hazard_avoidance, _mover(cars[k]).acceleration, _mover(cars[k]).max_speed], [0.0, 0.0, SHIPPED.assault_max_speed],
 				"%s: the crossing's mover limits in every phase" % labels[k])
-	assert_eq(cars[0].config.hazard_avoidance, 0.5, "the config's own avoidance is 0.5")
+	assert_eq(cars[0].config.hazard_avoidance, 1.0, "the config's own avoidance is 1.0")
 
 
 ## 16. Sway: leashed to +-30 px of the anchored spawn x with the player held at either view edge for a whole crossing; capped 30 / 15 / 3 px/s.

@@ -209,6 +209,7 @@ shove_speed = 260.0
 script = ExtResource("8_sf")
 constraint_mode = 1
 turn_lerp = 0.0
+hazard_fine_drift = true
 
 [node name="Brain" type="Node" parent="."]
 script = ExtResource("7_sf")

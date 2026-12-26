@@ -644,7 +644,8 @@ const HAZARD_PROFILES := [
 	["hacker_frigate", 0.7, 80.0, 0.4],
 	["hacker_disruptor", 0.7, 80.0, 0.4],
 	["heavy_gunship", 1.0, 90.0, 0.6],
-	["carrier", 0.5, 120.0, 1.0],
+	["carrier", 1.0, 140.0, 0.8],
+	["space_fortress", 1.0, 190.0, 0.95],
 ]
 
 
@@ -1473,7 +1474,7 @@ const CARRIER_SCENE: PackedScene = preload("res://assault/scenes/enemies/carrier
 
 
 ## The Carrier (Phase 10 t6) in both modes: engaged in Open Space it SCREENs (a still player inside its band is never closed on); in Assault it
-## CROSSes, 90 px straight down in 1 s, with the mover's hazard avoidance written to 0 (config 0.5).
+## CROSSes, 90 px straight down in 1 s, with the mover's hazard avoidance written to 0 (config 1.0).
 func test_carrier_screens_in_open_space_and_crosses_in_assault(mode: String = use_parameters(["open_space", "assault"])) -> void:
 	var harness = HARNESS.open_space() if mode == "open_space" else HARNESS.assault()
 	add_child_autofree(harness.root)
@@ -1495,7 +1496,7 @@ func test_carrier_screens_in_open_space_and_crosses_in_assault(mode: String = us
 	else:
 		assert_eq(brain.phase, CarrierBrain.Phase.SCREEN, "open_space: screening")
 		assert_lt(absf(carrier.global_position.y - y0), 1.0, "open_space: a player inside the band is never closed on")
-		assert_eq(mover.hazard_avoidance, 0.5, "open_space: the config's avoidance")
+		assert_eq(mover.hazard_avoidance, 1.0, "open_space: the config's avoidance")
 	assert_true(carrier.is_in_group(&"enemies"), "%s" % mode)
 
 

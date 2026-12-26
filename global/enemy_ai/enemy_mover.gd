@@ -63,6 +63,9 @@ const DEFAULT_SPRITE_FORWARD_ANGLE := PI / 2.0
 @export var hazard_margin: float = 0.0
 ## Share of a hazard's pull and slow the ship shrugs off, 0..1. 0 = full physics.
 @export_range(0.0, 1.0) var hazard_resistance: float = 0.0
+## Keeps a drift too weak to build up past `HazardDrift.SNAP_SPEED` (`keeps_small_feed`): for a ship whose resistance is high enough to lose the whole pull to
+## the snap (the Carrier, the Space Fortress). False = the snap as it always was.
+@export var hazard_fine_drift: bool = false
 
 ## The body this mover drives: the parent, if it is a `CharacterBody2D`; null otherwise (inert).
 var actor: CharacterBody2D
@@ -92,6 +95,7 @@ var _last_has_face_point: bool = false
 
 
 func _ready() -> void:
+	_drift.keeps_small_feed = hazard_fine_drift
 	var parent := get_parent()
 	actor = parent as CharacterBody2D
 	if parent != null and actor == null:

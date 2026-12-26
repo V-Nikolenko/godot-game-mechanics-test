@@ -40,10 +40,17 @@
 ##   NOTICING / RETURNING  the hub idle's beat before SCREEN and its way home.
 ##   RAM_LINE_UP / RAM_WIND_UP / RAM_CHARGE / RAM_RECOVER  Open Space, `overload`: the steps of `RamCycle` (THE RAM above). RECOVER turns a side to the player.
 ##
+## HAZARDS (Phase 19 t7, docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md §2.7). `_apply_hazard_profile()` is the one writer of the mover's three hazard fields.
+## Open Space: the config's resistance and avoidance, but no avoidance within `STATION_KEEP` of a fixed destination (the PANIC retreat point, the anchor when
+## RETURNING), so the hull settles there beside a wreck; and in every phase but the ram's `_push_out()` drives it out of a gravity well, which would otherwise
+## keep it (it stands still inside its range band, and its half speed loses to the pull). With no engine left it cannot: that is the reward. While the ram is
+## armed and an engine lives the hull feels no pull and steers round nothing (no detour may carry it over the leash circle). Assault: resistance 1.0 and
+## avoidance 0, so the crossing stays 90 px/s.
+##
 ## MODULE DEATH CHANGES MOVEMENT. With one engine lost the turn rate halves (`one_engine_turn`) and the Open Space speed drops (`one_engine_speed`), and the
 ## hull LISTS: while it holds a heading it sags toward the dead side at `list_rate` until it is `list_hold_deg` off, then turns back at the scaled rate
 ## (t6 D3). With both lost: `no_engine_turn` / `no_engine_speed`, no list (the thrust is gone on both sides alike). The mover limits are keyed by the
-## MODE, never the phase: in Assault the crossing's limits (`assault_max_speed`, acceleration / braking 0, avoidance 0) hold in every phase.
+## MODE, never the phase: in Assault the crossing's limits (`assault_max_speed`, acceleration / braking 0, avoidance 0, resistance 1.0) hold in every phase.
 ##
 ## EMP. Open Space keeps the Phase 9 halt. In Assault `on_emp_started()` / `on_emp_refreshed()` commit `mover.boost(DOWN, assault_cross_speed, window)`,
 ## so the hull keeps descending while the brain (weapons, hangars) is frozen.
@@ -87,6 +94,8 @@ const MAX_IDLE_PHASE_OFFSET := 0.35
 const PANIC_STROBE := 0.25
 ## The project clock rule: a countdown is over at <= this.
 const CLOCK_EPS := 1e-6
+## Within this of a fixed destination (px) the mover steers round nothing: a hull that avoided there would circle a wreck beside its station for good.
+const STATION_KEEP := 250.0
 ## `RamCycle.Step` -> the movement phase that mirrors it.
 const RAM_PHASES := {
 	RamCycle.Step.IDLE: Phase.PANIC,
@@ -157,6 +166,8 @@ var _ram_armed: bool = false
 var _ram_left: float = 0.0
 ## This tick's `_ram_is_due()`, for the weapons (ticked after the movement) and the gate.
 var _ram_due: bool = false
+## This tick's destination is fixed and within `STATION_KEEP`.
+var _keeping_station: bool = false
 ## Assault: true from the hull centre's first tick inside the view (the hangar schedule's clock runs from then).
 var _view_entered: bool = false
 
@@ -184,6 +195,7 @@ func tick(delta: float) -> void:
 		if anchor_idle != null and not _panicking():
 			_tick_anchor_idle(delta, target)
 		_set_cruise_speed(false)
+		_keeping_station = false
 		_tick_ram_clock(delta, target)
 		match phase:
 			Phase.CRUISE: _tick_cruise()
@@ -192,6 +204,9 @@ func tick(delta: float) -> void:
 			Phase.SCREEN, Phase.IDLE: _tick_screen(delta, target)
 			Phase.PANIC: _tick_panic(delta, target)
 			Phase.RAM_LINE_UP, Phase.RAM_WIND_UP, Phase.RAM_CHARGE, Phase.RAM_RECOVER: _tick_ram(delta, target)
+		_apply_hazard_profile()
+		if phase < Phase.RAM_LINE_UP:  # the ram's steps come last
+			_push_out()
 	_tick_weapons(delta, target)
 	_read_comms()
 	_tick_hangars(delta, target)
@@ -217,6 +232,7 @@ func on_boss_phase(phase_id: StringName) -> void:
 		OVERLOAD:
 			_ram_armed = true
 			_ram_left = config.ram_first_delay
+			_apply_hazard_profile()
 
 
 ## `phase_snapshot()`'s parts. [param moves]: false where no rung changes the movement (the crossing, a route).
@@ -367,9 +383,42 @@ func _apply_limits() -> void:
 		mover.max_speed = config.assault_max_speed
 		mover.acceleration = 0.0
 		mover.braking = 0.0
-		mover.hazard_avoidance = 0.0
 	else:
 		_set_cruise_speed(false)
+	_apply_hazard_profile()
+
+
+## The one writer of the mover's three hazard fields (header, HAZARDS).
+func _apply_hazard_profile() -> void:
+	if mover == null:
+		return
+	var braced := _leash_bound()
+	mover.hazard_resistance = 1.0 if assault or braced else config.hazard_resistance
+	mover.hazard_avoidance = 0.0 if assault or braced or _keeping_station else config.hazard_avoidance
+	mover.hazard_margin = config.hazard_margin
+
+
+## The overloaded engines drag the hull through every pull and detour, so that it never leaves its leash circle: the ram armed and an engine alive.
+func _leash_bound() -> bool:
+	return _ram_armed and engines_alive > 0
+
+
+## A fixed destination this tick: inside `STATION_KEEP` of it, no avoidance.
+func _head_for(point: Vector2, speed: float) -> void:
+	_keeping_station = actor.global_position.distance_to(point) <= STATION_KEEP
+	mover.arrive(point, speed)
+
+
+## Out of a well at the engines' whole speed (not the `screen` rung's half), in place of the phase's own request; the facing stays. Nothing in a mode or a
+## state that feels no pull.
+func _push_out() -> void:
+	if Hazards.count() == 0 or mover.hazard_resistance >= 1.0:
+		return
+	var pull := Hazards.accel_at(actor.global_position)
+	if pull == Vector2.ZERO:
+		return
+	_set_cruise_speed(false)
+	mover.request_velocity(-pull.normalized() * mover.max_speed)
 
 
 ## The engines' turn rate, `overload_turn_factor` times that while a ram takes aim, held to `side_beam_turn_cap` while a beam is lit (never both).
@@ -413,6 +462,7 @@ func _recount_engines() -> void:
 	else:
 		_list_sign = 0.0
 	_correcting = false
+	_apply_hazard_profile()
 
 
 func _core_exposed() -> bool:
@@ -470,7 +520,7 @@ func _tick_noticing(target: TargetInfo) -> void:
 
 
 func _tick_returning() -> void:
-	mover.arrive(patrol_anchor, mover.max_speed)
+	_head_for(patrol_anchor, mover.max_speed)
 
 
 func _tick_screen(delta: float, target: TargetInfo) -> void:
@@ -513,7 +563,7 @@ func _tick_panic(delta: float, target: TargetInfo) -> void:
 	var reach := config.leash_radius
 	if _ram_armed:
 		reach -= config.max_speed * config.max_speed / (2.0 * config.braking)  # one stopping distance: arriving on the circle itself runs past it
-	mover.arrive(patrol_anchor + from_player.normalized() * reach, mover.max_speed)
+	_head_for(patrol_anchor + from_player.normalized() * reach, mover.max_speed)
 	_face_broadside(delta, target)
 
 

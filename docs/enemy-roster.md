@@ -42,7 +42,7 @@ frozen, red live, orange venting or critical, cyan shielding).
 | `hacker_frigate` Hacker Frigate | Can you stop it from turning your weapons against you? | 80–120 · 36 × 90 | 720 (520) | lopsided arc that slides out of your nose | dish unfolds, yellow 0.9 s (any hit cancels) | dish | hub `hacker`; L1 |
 | `hacker_disruptor` Hacker Disruptor | Can you interrupt it before your abilities lock? | 80–120 · 36 × 90 | 720 (520) | as the Hacker Frigate | as the Hacker; a finished pulse also locks abilities | dish (fin marks the variant) | built, placed nowhere |
 | `heavy_gunship` Heavy Gunship | Which side do you strip first? | 112–160 · 112 × 144 | 560 (420) | slow side-on arcs, reversals, one break-away boost | hull and part lights yellow; broadside walls once overheated | sparking gun wrecks, orange open vents, heat glow then hull cracks | hub `heavy_gunship`; enc. heavy_patrol, gunship_swarm; L1 |
-| `carrier` Carrier | Which part do you take apart first? | 192–320 · 185 × 288 | 600–950 | slow gun platform, faster once two parts are lost, that lists; near death it charges (Open Space); crosses in Assault | yellow light, side beam's warning line 1.2 s, ring telegraph, hangar doors 0.8 s; stern gun and rockets once the core is open; ram: drawn lane 1.2 s, white light 0.72 s | cyan bubbles, doors, core plating, plumes, wrecks (guns spark), orange cracks and burning exhaust near death | hub `carrier`; enc. convoy, carrier_sniper, carrier_escort, strike_group reinforcement; L1 |
+| `carrier` Carrier | Which part do you take apart first? | 192–320 · 185 × 288 | 600–950 | slow gun platform, faster once two parts are lost, that lists; climbs out of gravity wells; near death it charges (Open Space); crosses in Assault | yellow light, side beam's warning line 1.2 s, ring telegraph, hangar doors 0.8 s; stern gun and rockets once the core is open; ram: drawn lane 1.2 s, white light 0.72 s | cyan bubbles, doors, core plating, plumes, wrecks (guns spark), orange cracks and burning exhaust near death | hub `carrier`; enc. convoy, carrier_sniper, carrier_escort, strike_group reinforcement; L1 |
 | `space_fortress` Space Fortress | Which sector do you open? | 320–512 · 360 × 357 | holds a 600 zone; batteries reach 400–900 | turns its stronger sector to you; spins when critical | beam and ring warning lines, tube glow, hangar doors (some batteries show none) | wrecks, doors, shutters, cracks, orange core | hub `space_fortress`; L1 boss |
 | `dreadnought` Dreadnought | What do you dismantle while it hunts you? | 320–480 · 208 × 448 | 700 circle, one broadside abeam | long hunting arcs, lists, rams when critical | torpedo lamp, rack glow, ram lane (broadsides show none) | wreck stumps, smoke, strobe, cracks | hub `dreadnought`; in no level |
 | `defense_turret` Defense Turret | Can you break the structure before it makes this space unsafe? | 48–96 · 60 × 60 | fixed; burst inside 700, lance 1100 | none, only the head turns | notice blink, head turns, yellow (lance: white lock; beams: their line) | light and head, droops unpowered | hub defence site; L1 turret group |
@@ -681,7 +681,9 @@ Every mover-driven enemy carries three flat `ShipConfig` hazard fields and three
 Avoidance 0..1 is how readily the mover's context-steering stage steers round a hazard, margin is the skim distance in px,
 resistance 0..1 scales the pull and slow the ship feels. A `boost()` (every committed attack) ignores avoidance. The wreck
 columns are rolled once on death from the brain's seeded `rng`; with no `HazardContainer` nothing spawns. Wreck size:
-0 small, 1 medium, 2 large. A route ship ignores avoidance (it flies its path); the heavy ships carry their own profiles.
+0 small, 1 medium, 2 large. A route ship ignores avoidance (it flies its path). The Carrier and the Space Fortress also avoid nothing within 250 px of a
+fixed destination or in Assault; the Carrier drives out of a gravity well while an engine lives, and feels no pull in its Assault crossing or while its ram
+is armed.
 
 | Enemy | avoidance | margin | resistance | wreck chance | wreck size | explosive chance |
 |---|---|---|---|---|---|---|
@@ -694,6 +696,9 @@ columns are rolled once on death from the brain's seeded `rng`; with no `HazardC
 | Ram Corvette | 0.5 | 60 | 0.5 | 0.5 | medium | - |
 | Missile Corvette | 0.7 | 80 | 0.4 | 0.5 | medium | 0.5 |
 | Support Ship | 1.0 | 80 | 0.1 | 0.3 | small | - |
+| Heavy Gunship | 1.0 | 90 | 0.6 | 0 | small | - |
+| Carrier | 1.0 | 140 | 0.8 | 0 | small | - |
+| Space Fortress | 1.0 | 190 | 0.95 | 0 | small | - |
 
 Hazards as tools: the Sniper fires from the far side of a wreck, a solo Fighter or squad LEAD waits behind one (COVER) before a
 pass, and a Ram near a gravity well lines up its charge to shove the player in. Breaking a Ram plate throws a 12-damage

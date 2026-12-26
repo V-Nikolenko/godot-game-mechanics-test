@@ -29,6 +29,7 @@ t9 the art (§Art).
 | Score | 1500, `counts_toward_wave_clear` / `counts_as_escape` true, `wreck_chance` 0 |
 | Death | `death_sequence_duration` 2.4 s, `death_blast_count` 10, `DeathSequence` (`BossDeathSequence`) `blast_spread_radius` 150 |
 | EMP | every source's window × `emp_factor` 0.4; a no-op while dying |
+| Hazards | avoidance 1.0, margin 190, resistance 0.95, `hazard_fine_drift` on (a well drags it at 13 px/s at its core, which its hold outruns). No avoidance within 250 px of its station point or anchor, and none in Assault |
 | Mines, blasts, EMP reach | measured from the hull, not the centre (`HullReach`, Phase 19); a hazard, mine or wreck blast touching the armour is paid by the nearest open part, one per pulse (a part need not be inside the blast); nothing with every open part gone or while dying |
 | Scene / config | `space_fortress.tscn`, `space_fortress_config.tres` (`SpaceFortressConfig`, flat) |
 
@@ -229,6 +230,10 @@ Space, 4 in Assault) run only then. It only requests (`face_toward`, `request_ve
   vertical bob of ± `assault_bob_amplitude` 100 at `assault_bob_speed` 35 (`critical_bob_speed` 55), reversing on each end. x never moves: only a correction
   back to the anchored x at ≤ `assault_x_correct_speed` 20.
 - **EMP**: the base rule halts the mover and skips the brain: no motion and no rotation for the window.
+- **Hazards** (Phase 19 t7): on the way to a station point it steers round any danger, keeping its hull centre at least 185 px from a wreck's edge (radius
+  176). Within `STATION_KEEP` 250 px of the station point (the anchor in IDLE / RETURNING) `_apply_avoidance()` writes avoidance 0, or it would circle a wreck
+  beside its station for good instead of settling. Assault: avoidance 0 (the bob is vertical and the hull fills the corridor); the resistance stays 0.95 and
+  its x correction beats the drift. Gate `tests/integration/test_heavy_hazards.gd`.
 - **Thrusters**: `Thrusters.visible` is the root's phase flag (from `core_exposed`; the snapshot reads it); the brain writes only `Thrusters.modulate.a`, 1.0
   while travelling (REPOSITION en route, RETURNING, ENTER, the bob) and `THRUSTER_IDLE_ALPHA` 0.35 holding.
 
@@ -264,7 +269,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 |---|---|---|
 | 1 | Unique silhouette? | A 384 × 384 ring hull with five battery mounts, a hangar, two generators and a central core; drawn 360 × 357 (class 320–512, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | It sets none for the player: it holds a combat zone of `zone_radius` 600 while its batteries reach from 400 px (sweep beam) to 900 px (artillery and rockets); the spread cannon reaches 420 px and the rapid pulse 760 px (each mount scene's `fire_range`). |
-| 3 | Movement signature? | It turns its stronger sector to the player at `turn_rate` 0.22 (`assault_turn_rate` 0.30); repositions from `core_exposed`; spins in `critical` at `critical_spin_rate` 0.6. |
+| 3 | Movement signature? | It turns its stronger sector to the player at `turn_rate` 0.22 (`assault_turn_rate` 0.30); repositions from `core_exposed`, going wide of wrecks and hazards and barely moved by a gravity well; spins in `critical` at `critical_spin_rate` 0.6. |
 | 4 | How does it attack? | Five batteries (spread, pulse, artillery, rockets, sweep beam), then hull spoke beams, a ring pulse, a core bullet ring and escorts. |
 | 5 | Player approaches from behind? | There is no rear: batteries cover four diagonals and east. Circling out-turns it and reaches the weaker sector. |
 | 6 | Player boosts away? | It does not chase: past `lose_radius` 2600 it returns to its anchor and keeps its phase and damage. |
@@ -280,7 +285,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 | 16 | Better combined with? | Its own fighters, Gatling Interceptors and swarm drones (`ReinforcementBay`s); no encounter adds allies to it. |
 | 17 | Deterministic tests? | Yes: `test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`, `test_boss_phase_rules.gd`. Nothing was play-tested. |
 
-**Known gaps:** the spread, pulse and artillery batteries have no visual telegraph, only the turning head, and the core bullet ring has no warning (Phase 20); the hull's root `StateLight` is never driven (Phase 20); the battery arcs let at most two see one point, so the raised Hard caps do nothing (Phase 18, the "one more gun" question); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull's centre out of view, which silences its weapons (Phase 20); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the spread, pulse and artillery batteries have no visual telegraph, only the turning head, and the core bullet ring has no warning (Phase 20); the hull's root `StateLight` is never driven (Phase 20); the battery arcs let at most two see one point, so the raised Hard caps do nothing (Phase 18, the "one more gun" question); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull's centre out of view, which silences its weapons (Phase 20); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope); within 250 px of its station it flies into a wreck that stands there.
 
 ## Tests
 

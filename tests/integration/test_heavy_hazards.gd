@@ -3,7 +3,11 @@
 ##
 ## Damage and EMP (t6): a blast or pulse must TOUCH THE HULL (not reach the ship's centre), and the nearest OPEN part pays, once per pulse (the Gunship's
 ## hull bar for the Gunship, whose parts lie inside its hull). `Hazards.pulse_damage()` asks `hazard_hurt_box(at, radius)`, `EmpPulse` asks `hull_gap(at)`.
-## Every ship spawns at rotation 0 (nose local +y) with its own processing off, so it never moves.
+## Every ship spawns at rotation 0 (nose local +y) with its own processing off, so it never moves unless a row ticks it.
+##
+## Mass (t7, §2.7): a well's pull less the ship's resistance, the Carrier driving out of a well, steering round wrecks, keeping station beside one, and the
+## overloaded Carrier staying inside its leash circle. Hand-ticked at 1/60; a ship's position is `before + velocity * DT`. Each such row has a control that
+## breaks the rule with a probe brain or a mover value. The long travel rows step at 1/30 (`TRAVEL_DT`): half the ticks, the same motion.
 extends GutTest
 
 const HARNESS := preload("res://tests/helpers/enemy_ai_harness.gd")
@@ -22,17 +26,62 @@ const BOW_PART := {&"gunship": &"", &"carrier": &"gun_port", &"fortress": &"batt
 const EMP_FACTOR := {&"gunship": 1.0, &"carrier": 1.0, &"fortress": 0.4, &"dreadnought": 0.4}
 const AT := Vector2(640.0, 300.0)
 const DT := 1.0 / 60.0
+const TRAVEL_DT := 1.0 / 30.0
 const _SPEEDUP := 16
+## `gravity_well.tscn`'s numbers.
+const WELL_PULL := 520.0
+const WELL_CORE := 90.0
+const WELL_RADIUS := 420.0
+## `HazardDrift`'s decay, per second (half-life 0.35 s).
+const DRIFT_K := log(2.0) / 0.35
+const RESISTANCE := {&"gunship": 0.6, &"carrier": 0.8, &"fortress": 0.95}
+## Hull centre to wreck edge (px) a steering ship keeps: more than the Carrier's half width 88 and the Fortress's radius 176.
+const CLEARANCE := {&"carrier": 100.0, &"fortress": 185.0}
+const FIXTURE_WRECK: GDScript = preload("res://tests/helpers/fixture_wreck.gd")
+const LEASH := 900.0
+## A fly-past is over here, 300 px beyond its wreck.
+const PAST_X := 700.0
+## Far longer than any row: a clock set to this never comes due.
+const QUIET := 1.0e6
+const _FROZEN_TIME_SCALE := 1e-6
 
 var _roots: Array[Node] = []
 var _saved_time_scale: float
 var _saved_ticks: int
 var _saved_max_steps: int
 var _clock_scaled := false
+var _idle_frozen := false
+var _saved_idle_time_scale := 1.0
+
+
+## Without the push out of a well.
+class NoPushBrain extends CarrierBrain:
+	func _push_out() -> void:
+		pass
+
+
+## Without the overloaded hull's promise: it keeps the config's resistance and avoidance.
+class NoLeashRuleBrain extends CarrierBrain:
+	func _leash_bound() -> bool:
+		return false
+
+
+## Avoidance left on right up to the destination.
+class NoStationKeepCarrierBrain extends CarrierBrain:
+	func _head_for(point: Vector2, speed: float) -> void:
+		mover.arrive(point, speed)
+
+
+class NoStationKeepFortressBrain extends FortressBrain:
+	func _apply_avoidance() -> void:
+		mover.hazard_avoidance = config.hazard_avoidance
 
 
 func after_each() -> void:
 	_restore_clock()
+	if _idle_frozen:
+		_idle_frozen = false
+		Engine.time_scale = _saved_idle_time_scale
 	_roots.clear()
 
 
@@ -270,6 +319,311 @@ func test_real_mines_off_the_bow_reach_every_hull() -> void:
 			await wait_physics_frames(roundi(1.0 * _saved_ticks))  # armed at 0.5 s, then 0.25 s of warning
 			assert_eq(_lost(ship, before), {BOW_PART[kind]: blast}, "%s %s: one blast off one pool" % [mode, kind])
 			assert_almost_eq(ship.emp_seconds_left(), window, 0.001, "%s %s: the EMP window" % [mode, kind])
+
+
+# ── Mass (t7) ────────────────────────────────────────────────────────────────────────────────────
+
+## The idle clock frozen until `after_each`: a hand-ticked `move_and_slide()` moves by the idle delta, which would swing a boosting hull off its facing.
+func _fresh_idle_delta() -> void:
+	if not _idle_frozen:
+		_idle_frozen = true
+		_saved_idle_time_scale = Engine.time_scale
+		Engine.time_scale = _saved_idle_time_scale * _FROZEN_TIME_SCALE
+	await get_tree().process_frame
+
+
+func _well(h, at: Vector2) -> void:
+	var f := HazardField.new()
+	f.kind = &"gravity_well"
+	f.radius = WELL_RADIUS
+	f.core_radius = WELL_CORE
+	f.pull_force = WELL_PULL
+	f.position = at
+	h.root.add_child(f)
+
+
+func _wreck(h, at: Vector2, radius: float) -> void:
+	var w: Node2D = FIXTURE_WRECK.new()
+	w.info.radius = radius
+	w.position = at
+	h.root.add_child(w)
+
+
+func _tick(ship: BaseEnemy, delta: float = DT) -> void:
+	var before := ship.global_position
+	ship._physics_process(delta)
+	ship.global_position = before + ship.velocity * delta
+
+
+func _mover(ship: BaseEnemy) -> EnemyMover:
+	return ship.get_node("EnemyMover") as EnemyMover
+
+
+## An engaged Carrier at [param pos] (its leash anchor) with silent weapons and hangars; [param probe]: a brain subclass in place of its own.
+func _carrier(h, pos: Vector2, probe: Script = null, props: Dictionary = {}) -> Carrier:
+	var c := CARRIER_SCENE.instantiate() as Carrier
+	if probe != null:
+		c.get_node("Brain").set_script(probe)
+	(c.get_node("Brain") as CarrierBrain).start_engaged = true
+	c.config.first_launch_delay = QUIET
+	c.config.launch_count = 0
+	c.config.assault_launch_count = 0
+	c.config.side_beam_first_delay = QUIET
+	c.config.pulse_trigger_range = 0.0
+	c.config.ram_first_delay = QUIET
+	for key in props:
+		c.config.set(key, props[key])
+	c.global_position = pos
+	c.collision_mask = 0
+	h.root.add_child(c)
+	c.set_physics_process(false)
+	for part in c.modular_hull().modules():
+		for mount in part.mounts():
+			mount.telegraph_gate = func() -> bool: return false
+	for mount: TurretMount in [c.bow_mount(), c.missile_mount(), c.stern_mount()]:
+		mount.telegraph_gate = func() -> bool: return false
+	return c
+
+
+## An engaged Fortress at [param pos] (its anchor and station point) with silent batteries.
+func _fortress(h, pos: Vector2, probe: Script = null) -> SpaceFortress:
+	var f := FORTRESS_SCENE.instantiate() as SpaceFortress
+	if probe != null:
+		f.get_node("Brain").set_script(probe)
+	(f.get_node("Brain") as FortressBrain).start_engaged = true
+	f.config.escort_cap_open_space = 0
+	f.config.escort_cap_assault = 0
+	f.global_position = pos
+	f.collision_mask = 0
+	h.root.add_child(f)
+	f.set_physics_process(false)
+	for part in f.modular_hull().modules():
+		for mount in part.mounts():
+			mount.telegraph_gate = func() -> bool: return false
+	return f
+
+
+func _pull_at(distance: float) -> float:
+	var falloff := 1.0 if distance <= WELL_CORE else WELL_CORE / distance
+	return WELL_PULL * falloff
+
+
+func test_a_wells_drift_is_the_pull_less_the_ships_resistance() -> void:
+	for mode in MODES:
+		for distance: float in [90.0, 150.0]:
+			for kind: StringName in RESISTANCE:
+				var h = _world(mode)
+				var ship := _spawn(h, kind)
+				var at := AT + Vector2(distance, 0.0)
+				_well(h, AT)
+				var mover := _mover(ship)
+				for i in 150:
+					ship.global_position = at
+					ship._physics_process(DT)
+				var drift := (ship.velocity - mover.own_velocity()).length()
+				var resistance: float = RESISTANCE[kind]
+				if mode == "assault" and kind == &"carrier":
+					resistance = 1.0  # the crossing feels no pull
+				var want := _pull_at(distance) * (1.0 - resistance) / DRIFT_K
+				assert_almost_eq(drift, want, want * 0.05, "%s %s at %.0f px: drift" % [mode, kind, distance])
+				if mode == "assault" and kind != &"gunship":
+					assert_eq(mover.hazard_avoidance, 0.0, "assault %s: no avoidance" % kind)
+				ship.free()
+
+
+## Seconds until the hull is out of the well's reach, or -1; the player 450 px away along [param toward] from where it started. Also the closest it came.
+func _escape(engines_lost: int, toward: Vector2, start: float, probe: Script = null) -> Dictionary:
+	var h = _world("open_space")
+	var c := _carrier(h, AT + Vector2(start, 0.0), probe)
+	_well(h, AT)
+	h.player.global_position = c.global_position + toward * 450.0
+	for i in engines_lost:
+		(c.get_node("Modules/" + ["EnginePort", "EngineStarboard"][i]) as EnemyModule).destroy()
+	var out := {"seconds": -1.0, "closest": start, "last": start}
+	for i in roundi(16.0 / TRAVEL_DT):
+		_tick(c, TRAVEL_DT)
+		var d := c.global_position.distance_to(AT)
+		out.closest = minf(out.closest, d)
+		out.last = d
+		if d >= WELL_RADIUS:
+			out.seconds = (i + 1) * TRAVEL_DT
+			break
+	c.free()
+	return out
+
+
+func test_the_carrier_pushes_out_of_a_well_while_an_engine_lives() -> void:
+	var two := _escape(0, Vector2.LEFT, 100.0)  # the player beyond the well
+	assert_between(two.seconds, 0.0, 12.0, "two engines: out within 12 s")
+	var one := _escape(1, Vector2.DOWN, 100.0)
+	assert_between(one.seconds, 0.0, 16.0, "one engine: out within 16 s")
+	var none := _escape(2, Vector2.DOWN, 150.0)
+	assert_eq(none.seconds, -1.0, "no engine: it stays in")
+	assert_lt(none.last, WELL_CORE, "no engine: dragged into the core")
+	var control := _escape(0, Vector2.DOWN, 100.0, NoPushBrain)
+	assert_eq(control.seconds, -1.0, "control: without the push out it stays in")
+	assert_lt(control.last, WELL_CORE, "control: and ends in the core")
+
+
+func test_the_fortress_holds_its_station_in_a_well() -> void:
+	for mode in MODES:
+		var h = _world(mode)
+		var station := Vector2(640.0, 180.0)  # the Assault hold height
+		var f := _fortress(h, station)
+		_well(h, station + Vector2(90.0, 0.0))
+		var tolerance: float = f.config.hold_tolerance
+		var furthest := 0.0
+		for i in roundi(20.0 / DT):
+			_tick(f)
+			furthest = maxf(furthest, f.global_position.distance_to(station))
+		assert_lt(furthest, tolerance + 5.0, "%s: within its tolerance" % mode)
+		assert_gt(furthest, 1.0, "%s: the control, the well did move it" % mode)
+		f.free()
+
+
+## Flies the ship's own mover (the brain is not ticked) past a wreck of [param radius] lying [param offset] px off its line, at [param speed]. The smallest
+## distance from the hull centre to the wreck's edge, and the path's end.
+func _fly_past(kind: StringName, speed: float, radius: float, offset: float, avoidance: float = -1.0) -> Dictionary:
+	var h = _world("open_space")
+	var ship := _spawn(h, kind, Vector2.ZERO)
+	ship.collision_mask = 0
+	var mover := _mover(ship)
+	if avoidance >= 0.0:
+		mover.hazard_avoidance = avoidance
+	var wreck := Vector2(400.0, offset)
+	if radius > 0.0:
+		_wreck(h, wreck, radius)
+	var out := {"clearance": INF, "end": Vector2.ZERO}
+	for i in roundi(20.0 / TRAVEL_DT):
+		mover.request_velocity(ship.global_position.direction_to(Vector2(1600.0, 0.0)) * speed)
+		var before := ship.global_position
+		mover.step(TRAVEL_DT)
+		ship.global_position = before + ship.velocity * TRAVEL_DT
+		out.clearance = minf(out.clearance, ship.global_position.distance_to(wreck) - radius)
+		if ship.global_position.x > PAST_X:
+			break
+	out.end = ship.global_position
+	ship.free()
+	return out
+
+
+func test_the_carrier_and_the_fortress_steer_clear_of_a_wreck() -> void:
+	# The Carrier's cruise speed, and the Fortress's fastest (`critical_reposition_speed`).
+	var speeds := {&"carrier": 70.0, &"fortress": 90.0}
+	for kind: StringName in speeds:
+		for radius: float in [25.0, 65.0]:
+			for offset: float in [0.0, 30.0, 80.0]:
+				var run := _fly_past(kind, speeds[kind], radius, offset)
+				var what := "%s, wreck r %.0f, %.0f px off the line" % [kind, radius, offset]
+				assert_gt(run.clearance, CLEARANCE[kind], "%s: clearance" % what)
+				assert_gt(run.end.x, PAST_X, "%s: and it got past" % what)
+		var control := _fly_past(kind, speeds[kind], 65.0, 0.0, 0.7)
+		assert_lt(control.clearance, CLEARANCE[kind], "%s: control, avoidance 0.7 comes too close" % kind)
+		var clear := _fly_past(kind, speeds[kind], 0.0, 0.0)
+		var off := _fly_past(kind, speeds[kind], 0.0, 0.0, 0.0)
+		assert_eq(clear.end, off.end, "%s: no wreck, the same path bit for bit" % kind)
+
+
+## A Carrier heading for a fixed destination (`phase`: RETURNING to its anchor, or the PANIC retreat point) from 300 px short of it, a wreck's edge 100 px
+## beyond. The distance left after [param seconds].
+func _carrier_settles(phase: int, probe: Script = null, seconds: float = 12.0) -> float:
+	var h = _world("open_space")
+	var c := _carrier(h, Vector2.ZERO, probe)
+	var brain := c.get_node("Brain") as CarrierBrain
+	var goal := Vector2.ZERO
+	if phase == CarrierBrain.Phase.PANIC:
+		h.player.global_position = Vector2(-500.0, 0.0)
+		for part_name in ["HangarPort", "HangarStarboard", "GunPort"]:
+			(c.get_node("Modules/" + part_name) as EnemyModule).destroy()
+		goal = Vector2(LEASH, 0.0)
+	_tick(c)
+	brain.enter_phase(phase)
+	c.global_position = goal - Vector2(300.0, 0.0)
+	_wreck(h, goal + Vector2(140.0, 0.0), 40.0)
+	for i in roundi(seconds / TRAVEL_DT):
+		_tick(c, TRAVEL_DT)
+	var left := c.global_position.distance_to(goal)
+	assert_eq(brain.phase, phase, "precondition: still in its phase")
+	c.free()
+	return left
+
+
+func test_the_carrier_settles_at_a_destination_beside_a_wreck() -> void:
+	for phase: int in [CarrierBrain.Phase.RETURNING, CarrierBrain.Phase.PANIC]:
+		assert_lt(_carrier_settles(phase), 6.0, "phase %d: settled" % phase)
+		assert_gt(_carrier_settles(phase, NoStationKeepCarrierBrain), 20.0, "phase %d: control, avoidance left on never settles" % phase)
+
+
+func _fortress_settles(probe: Script = null) -> float:
+	var h = _world("open_space")
+	var f := _fortress(h, AT, probe)
+	_tick(f)
+	f.global_position = AT - Vector2(300.0, 0.0)
+	_wreck(h, AT + Vector2(140.0, 0.0), 40.0)
+	var worst := 0.0
+	for i in roundi(14.0 / TRAVEL_DT):
+		_tick(f, TRAVEL_DT)
+		if i * TRAVEL_DT > 11.0:
+			worst = maxf(worst, f.global_position.distance_to(AT))
+	f.free()
+	return worst
+
+
+func test_the_fortress_settles_at_its_station_beside_a_wreck() -> void:
+	var tolerance := (load("res://assault/scenes/enemies/space_fortress/space_fortress_config.tres") as SpaceFortressConfig).hold_tolerance
+	assert_lt(_fortress_settles(), tolerance + 0.5, "settled within its tolerance")
+	assert_gt(_fortress_settles(NoStationKeepFortressBrain), tolerance + 20.0, "control: avoidance left on never settles")
+
+
+## An overloaded Carrier anchored at the origin, ticked with [param props]; the player and the hazard are the caller's. The farthest the hull got from the
+## anchor in [param seconds], and the charges its ram made.
+func _overloaded_run(player: Vector2, start: Vector2, seconds: float, hazard: Callable, probe: Script = null, props: Dictionary = {}) -> Dictionary:
+	var h = _world("open_space")
+	var c := _carrier(h, Vector2.ZERO, probe, props)
+	h.player.global_position = player
+	for part_name in ["HangarPort", "HangarStarboard", "GunPort"]:
+		(c.get_node("Modules/" + part_name) as EnemyModule).destroy()
+	(c.get_node("Modules/Core") as EnemyModule).health.set_health(240)
+	assert_eq(c.phase_driver().current_id(), &"overload", "precondition")
+	_tick(c)
+	c.global_position = start
+	hazard.call(h)
+	var out := {"farthest": start.length(), "charges": 0}
+	var charging := false
+	for i in roundi(seconds / DT):
+		_tick(c)
+		out.farthest = maxf(out.farthest, c.global_position.length())
+		var now := (c.get_node("Brain") as CarrierBrain).phase == CarrierBrain.Phase.RAM_CHARGE
+		if now and not charging:
+			out.charges += 1
+		charging = now
+	c.free()
+	return out
+
+
+func test_an_overloaded_carrier_is_not_carried_over_its_leash_circle_by_a_well() -> void:
+	await _fresh_idle_delta()
+	# It charges out at a player beyond the circle, with a well out there too.
+	var well := func(h) -> void: _well(h, Vector2(0.0, -1050.0))
+	var held := _overloaded_run(Vector2(0.0, -1100.0), Vector2(0.0, -500.0), 12.0, well, null, {"ram_first_delay": 0.5})
+	assert_gt(held.charges, 0, "precondition: it rammed")
+	assert_lt(held.farthest, LEASH + 0.5, "never outside the circle")
+	var control := _overloaded_run(Vector2(0.0, -1100.0), Vector2(0.0, -500.0), 12.0, well, NoLeashRuleBrain, {"ram_first_delay": 0.5})
+	assert_gt(control.farthest, LEASH + 0.5, "control: the pull carries it over")
+
+
+func test_an_overloaded_carrier_does_not_detour_over_its_leash_circle() -> void:
+	await _fresh_idle_delta()
+	# From one point near the rim to a retreat point near the rim, a wreck on the chord between them.
+	var rim := LEASH - 70.0 * 70.0 / 80.0  # where it retreats to: one stopping distance inside
+	var start := Vector2.from_angle(deg_to_rad(-110.0)) * rim
+	var retreat := Vector2.from_angle(deg_to_rad(-70.0)) * rim
+	var player := -retreat.normalized() * 600.0
+	var wreck := func(h) -> void: _wreck(h, Vector2(0.0, -720.0), 65.0)  # inside the chord, so the way round is outward
+	var held := _overloaded_run(player, start, 10.0, wreck)
+	assert_lt(held.farthest, LEASH + 0.5, "never outside the circle")
+	var control := _overloaded_run(player, start, 10.0, wreck, NoLeashRuleBrain)
+	assert_gt(control.farthest, LEASH + 0.5, "control: the detour goes over it")
 
 
 # ── EMP ──────────────────────────────────────────────────────────────────────────────────────────
