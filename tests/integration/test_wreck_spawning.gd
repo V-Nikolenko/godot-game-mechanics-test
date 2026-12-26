@@ -6,7 +6,7 @@
 ##
 ## Dual-mode rows run in both harnesses (`use_parameters`). The kill is `health.decrease(...)` outside a physics flush,
 ## with the enemy's own tick switched off; ONE row (`test_a_real_bullet_kill_leaves_exactly_one_wreck`) runs real physics
-## on the 8× clock, because a real kill happens inside the bullet's `area_entered` flush, where adding a body
+## on a scaled clock, because a real kill happens inside the bullet's `area_entered` flush, where adding a body
 ## synchronously is an engine error (GUT fails the test on one). The level-1 exit guard lives in
 ## `test_level1_fighter_exit.gd`.
 extends GutTest
@@ -17,7 +17,7 @@ const BULLET_SCENE: PackedScene = preload("res://assault/scenes/projectiles/bull
 
 const _MODES := ["open_space", "assault"]
 const _CAP := {"open_space": 8, "assault": 4}
-const _SPEEDUP: int = 8
+const _SPEEDUP: int = 16  # tests/README.md -> Gate time rule 1: the two rows that wait physics frames
 
 ## [config path, wreck_chance, wreck_size] — plan §2.9.
 const _CONFIGS := [
@@ -46,7 +46,8 @@ func after_each() -> void:
 	_restore_clock()
 
 
-func _scale_clock() -> void:
+## [param cap_steps] leaves `max_physics_steps_per_frame` at its default, so an idle frame stays as short in game time as at 1x.
+func _scale_clock(cap_steps: bool = false) -> void:
 	if _clock_scaled:
 		return
 	_saved_time_scale = Engine.time_scale
@@ -54,7 +55,7 @@ func _scale_clock() -> void:
 	_saved_max_steps = Engine.max_physics_steps_per_frame
 	_clock_scaled = true
 	Engine.physics_ticks_per_second = _saved_ticks * _SPEEDUP
-	Engine.max_physics_steps_per_frame = _saved_max_steps * _SPEEDUP
+	Engine.max_physics_steps_per_frame = _saved_max_steps if cap_steps else _saved_max_steps * _SPEEDUP
 	Engine.time_scale = _saved_time_scale * _SPEEDUP
 
 
@@ -254,6 +255,7 @@ func test_the_cap_holds_when_several_die_in_the_same_frame(mode: String = use_pa
 
 
 func test_a_retired_wreck_fades_and_frees(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock(true)  # `_flush()`'s two idle frames must stay inside the 0.5 s fade
 	_build(mode)
 	var cap: int = _CAP[mode]
 	for i in cap + 1:

@@ -1,9 +1,10 @@
 ## Level 1's `station_assault` section holding the Space Fortress (Phase 11 t10; epic plan docs/plans/cmug256so0031m52wbxomst72/3-plan.md §2.10). Intent tests.
 ##
 ## A real `WaveManager` and `LevelDirector` on the section the shipped director builds (a fresh copy per test, never the shared list), in an Assault harness
-## (a real `ArenaCamera`, so `WaveManager._spawn_ship()` really spawns the fortress). Real clock, 1x: since Phase 15 t5
-## `LevelDirector._wait_enemies_cleared()` counts physics time (it used to be a `Time.get_ticks_msec()` deadline, which could not be scaled); at 1x physics
-## time keeps pace with the wall-clock budgets below. The replay keeps to one fortress life with `death_duration` 0.2 and scripted part kills
+## (a real `ArenaCamera`, so `WaveManager._spawn_ship()` really spawns the fortress). Since Phase 15 t5 `LevelDirector._wait_enemies_cleared()` counts physics
+## time, so both rows run a scaled clock and row (a)'s elapsed time is read in physics ticks (1/60 game s each), not wall time. Row (a) has a tight bound over
+## idle-time steps (the fortress's death `Timer`, the blast particles), so it runs 8x with the steps per idle frame left at the default: an idle frame is
+## never longer than at 1x (8 steps). Row (b) runs 16x. The replay keeps to one fortress life with `death_duration` 0.2 and scripted part kills
 ## (tests/README.md -> Gate time, rule 1).
 ##
 ## Row (a): the section waits while the fortress lives with escorts alive, and advances within `death_duration` + 0.5 s of the core's death with every escort
@@ -23,6 +24,9 @@ const DEATH_DURATION := 0.2
 const SETTLE := 0.2
 const MARGIN := 0.25
 const SHORT_TIMEOUT := 2.0
+const _SPEEDUP := 16  # row (b): tests/README.md -> Gate time rule 1
+const _DEATH_SPEEDUP := 8  # row (a): idle-time steps under a 0.25 s margin, with the step cap left alone
+const _STEP := 1.0 / 60.0  # one physics step in game seconds, at any multiplier
 
 var _h = null
 var _container: Node2D
@@ -30,16 +34,46 @@ var _wave_manager: WaveManager
 var _director: LevelDirector
 var _tracker: ScoreTracker
 var _started: Array = []
-var _started_ms: Array[int] = []
+var _started_frames: Array[int] = []
 var _fortress: SpaceFortress = null
 var _escorts: Array[Node] = []
+var _clock_scaled: bool = false
+var _saved_time_scale: float = 1.0
+var _saved_ticks: int = 60
+var _saved_max_steps: int = 8
 
 
 func before_each() -> void:
 	_started = []
-	_started_ms = []
+	_started_frames = []
 	_fortress = null
 	_escorts = []
+
+
+func after_each() -> void:
+	_restore_clock()
+
+
+## [param cap_steps] leaves `max_physics_steps_per_frame` at its default, so an idle frame stays as short in game time as at 1x.
+func _scale_clock(speedup: int, cap_steps: bool = false) -> void:
+	if _clock_scaled:
+		return
+	_saved_time_scale = Engine.time_scale
+	_saved_ticks = Engine.physics_ticks_per_second
+	_saved_max_steps = Engine.max_physics_steps_per_frame
+	_clock_scaled = true
+	Engine.physics_ticks_per_second = _saved_ticks * speedup
+	Engine.max_physics_steps_per_frame = _saved_max_steps if cap_steps else _saved_max_steps * speedup
+	Engine.time_scale = _saved_time_scale * speedup
+
+
+func _restore_clock() -> void:
+	if not _clock_scaled:
+		return
+	_clock_scaled = false
+	Engine.time_scale = _saved_time_scale
+	Engine.physics_ticks_per_second = _saved_ticks
+	Engine.max_physics_steps_per_frame = _saved_max_steps
 
 
 ## The world: harness, container, manager, director (with the section under test and an `after` section that makes "did it advance?" observable), tracker.
@@ -61,7 +95,7 @@ func _world(timeout_override: float = -1.0) -> void:
 	_h.root.add_child(_director)
 	_director.section_started.connect(func(index: int, _n: StringName) -> void:
 		_started.append(index)
-		_started_ms.append(Time.get_ticks_msec()))
+		_started_frames.append(Engine.get_physics_frames()))
 
 	var section: LevelSection = REPLAY.section(SECTION)
 	section.transition_in_duration = 0.0
@@ -115,6 +149,7 @@ func _kill_the_fortress() -> void:
 # ── (a) the fortress and its escorts hold the section; its death releases it ───────────────────
 
 func test_the_section_waits_for_the_fortress_and_advances_after_its_death() -> void:
+	_scale_clock(_DEATH_SPEEDUP, true)
 	_world()
 	await _start_and_wait_for_fortress()
 	assert_eq(_started, [0], "the section started")
@@ -127,14 +162,14 @@ func test_the_section_waits_for_the_fortress_and_advances_after_its_death() -> v
 
 	var blast := _blast_lifetime()
 	await _kill_the_fortress()
-	var killed_at := Time.get_ticks_msec()
+	var killed_at := Engine.get_physics_frames()
 	assert_true(_fortress.was_killed, "the core's death is the fortress's: a kill, not an escape")
 	for e in _escorts:
 		assert_true(not is_instance_valid(e) or e.is_queued_for_deletion() or (e as BaseEnemy).health.current_health <= 0,
 				"every escort is scuttled when the death starts")
 
 	await wait_until(func() -> bool: return _started.size() == 2, DEATH_DURATION + 2.0)
-	var elapsed := float(_started_ms[1] - killed_at) / 1000.0
+	var elapsed := float(_started_frames[1] - killed_at) * _STEP
 	assert_eq(_started, [0, 1], "the section advanced")
 	var bound := DEATH_DURATION + blast + SETTLE + MARGIN
 	assert_lt(elapsed, bound, "within death_duration + the final blast + the settle of the core's death (%.2f s of %.2f s)" % [elapsed, bound])
@@ -148,6 +183,7 @@ func test_the_section_waits_for_the_fortress_and_advances_after_its_death() -> v
 # ── (b) a fortress that is never killed is freed by the timeout ─────────────────────────────────
 
 func test_a_never_killed_fortress_is_freed_by_the_timeout_with_its_escorts() -> void:
+	_scale_clock(_SPEEDUP)
 	_world(SHORT_TIMEOUT)
 	await _start_and_wait_for_fortress()
 	var box := EscortContainer.of(_fortress)

@@ -29,6 +29,10 @@ extends GutTest
 const DIRECTOR_SCRIPT := preload("res://assault/scenes/levels/edelia/1/level_1_director.gd")
 const FORTRESS_SCENE := preload("res://assault/scenes/enemies/space_fortress/space_fortress.tscn")
 
+## Rule 1 (tests/README.md -> Gate time): 16x, a physics step stays 1/60 game-second. `max_physics_steps_per_frame` is left at its default, so an idle frame
+## is never longer in game time than at 1x (8 steps): the death `Timer` and the particles run on idle frames.
+const _SPEEDUP := 16
+
 const EXPECTED_SECTIONS: Array[StringName] = [
 	&"deep_space", &"asteroid_belt", &"station_assault", &"planet_approach", &"cloud_descent",
 ]
@@ -39,12 +43,21 @@ var _director: LevelDirector
 var _started: Array[StringName] = []
 var _station: SpaceFortress
 var _advanced_past_station_while_wreck_present := false
+var _saved_time_scale: float = 1.0
+var _saved_ticks: int = 60
+var _saved_max_steps: int = 8
 
 
 func before_each() -> void:
 	_started = []
 	_station = null
 	_advanced_past_station_while_wreck_present = false
+
+	_saved_time_scale = Engine.time_scale
+	_saved_ticks = Engine.physics_ticks_per_second
+	_saved_max_steps = Engine.max_physics_steps_per_frame
+	Engine.physics_ticks_per_second = _saved_ticks * _SPEEDUP
+	Engine.time_scale = _saved_time_scale * _SPEEDUP
 
 	_container = Node2D.new()
 	add_child_autofree(_container)
@@ -56,6 +69,12 @@ func before_each() -> void:
 	_director = LevelDirector.new()
 	_director.wave_manager = _wave_manager
 	add_child_autofree(_director)
+
+
+func after_each() -> void:
+	Engine.time_scale = _saved_time_scale
+	Engine.physics_ticks_per_second = _saved_ticks
+	Engine.max_physics_steps_per_frame = _saved_max_steps
 
 
 ## The REAL sections, compressed so the test runs in seconds. `_build_sections()` touches only
@@ -121,7 +140,7 @@ func test_level_1_runs_all_five_sections_end_to_end_with_a_real_fortress() -> vo
 					_advanced_past_station_while_wreck_present = true
 	)
 
-	var start_ms := Time.get_ticks_msec()
+	var start_frame := Engine.get_physics_frames()
 	_director.start()
 
 	## Walk to the boss.
@@ -154,7 +173,8 @@ func test_level_1_runs_all_five_sections_end_to_end_with_a_real_fortress() -> vo
 		await get_tree().process_frame
 		guard += 1
 
-	var elapsed_s := float(Time.get_ticks_msec() - start_ms) / 1000.0
+	## Game seconds, 1/60 per physics step at any multiplier: the director's timeouts run on the same clock.
+	var elapsed_s := float(Engine.get_physics_frames() - start_frame) / 60.0
 
 	assert_true(complete[0], "the level must reach level_complete")
 	assert_eq(_started, EXPECTED_SECTIONS,
@@ -179,7 +199,7 @@ func test_level_1_runs_all_five_sections_end_to_end_with_a_real_fortress() -> vo
 	## `_wait_for_child_exit_or_timeout()` raced a 1.0 s SceneTreeTimer against the container's
 	## `child_exiting_tree` — and when the wreck left first, which is the whole point of this test,
 	## the helper returned immediately and left that timer ticking with nobody awaiting it. The
-	## helper now measures its own deadline with `Time.get_ticks_msec()` and creates no timer at
+	## helper now measures its own deadline on the physics clock and creates no timer at
 	## all, so there is nothing left to drain. `test_level_director_polling.gd` is the regression
 	## test for that; do not reintroduce the sleep here.
 	##

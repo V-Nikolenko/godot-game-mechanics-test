@@ -19,9 +19,15 @@ extends GutTest
 
 const FORTRESS_SCENE := preload("res://assault/scenes/enemies/space_fortress/space_fortress.tscn")
 const SHIPPED: SpaceFortressConfig = preload("res://assault/scenes/enemies/space_fortress/space_fortress_config.tres")  # read only
+## Rule 1 (tests/README.md -> Gate time): three timed rows sample an idle-time sequence with 0.15 s or more to spare, so they run 4x with the step cap left
+## at its default (an idle frame is never longer in game time than at 1x). The spin-decay row has 0.05 s over four idle timers and stays at 1x.
+const _SPEEDUP := 4
 
 var _container: Node2D
 var _fortress: SpaceFortress
+var _clock_scaled: bool = false
+var _saved_time_scale: float = 1.0
+var _saved_ticks: int = 60
 
 
 func before_each() -> void:
@@ -29,6 +35,22 @@ func before_each() -> void:
 	add_child_autofree(_container)
 	_fortress = _spawn(Vector2(640.0, 360.0))
 	await get_tree().process_frame
+
+
+func after_each() -> void:
+	if not _clock_scaled:
+		return
+	_clock_scaled = false
+	Engine.time_scale = _saved_time_scale
+	Engine.physics_ticks_per_second = _saved_ticks
+
+
+func _scale_clock() -> void:
+	_saved_time_scale = Engine.time_scale
+	_saved_ticks = Engine.physics_ticks_per_second
+	_clock_scaled = true
+	Engine.physics_ticks_per_second = _saved_ticks * _SPEEDUP
+	Engine.time_scale = _saved_time_scale * _SPEEDUP
 
 
 func _spawn(at: Vector2) -> SpaceFortress:
@@ -123,6 +145,7 @@ func test_the_corpse_cannot_ram_the_player() -> void:
 # ── 5-6. The timer, and the boundary that proves the path is additive ─────────
 
 func test_the_wreck_is_freed_after_death_sequence_duration() -> void:
+	_scale_clock()
 	_fortress.death_duration = 0.15
 	await _kill_core()
 	assert_true(is_instance_valid(_fortress), "still present immediately after death")
@@ -146,6 +169,7 @@ func test_death_sequence_duration_zero_keeps_the_base_enemy_behaviour() -> void:
 ## If this fails, the ExplosionEffect is parented to the sequence node instead of the host and every blast is landing inside the rotating
 ## hull. DO NOT weaken this test to make it pass.
 func test_the_blast_chain_rolls_across_the_hull_rather_than_detonating_at_its_centre() -> void:
+	_scale_clock()
 	var seq := _sequence()
 	seq.death_spin = 0.0
 	_fortress.death_duration = 0.4
@@ -201,6 +225,7 @@ func test_every_blast_lands_on_the_hull() -> void:
 # ── 10. The wreck degrades ────────────────────────────────────────────────────
 
 func test_the_hull_drifts_and_darkens_during_the_sequence() -> void:
+	_scale_clock()
 	_fortress.death_duration = 0.4
 	var rotation_before := _fortress.rotation
 	var modulate_before := _fortress.modulate

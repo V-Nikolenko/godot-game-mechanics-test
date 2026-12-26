@@ -24,6 +24,34 @@ const BOOST_SECONDS := 0.4
 const NEVER := 1.0e6
 const HOST_AT_OPEN := Vector2(400.0, 0.0)
 const HOST_AT_ASSAULT := Vector2(640.0, 200.0)
+## Rule 1 (tests/README.md -> Gate time): the director row and the linger row wait on physics time only (the linger `Timer` runs on the physics tick).
+const _SPEEDUP := 16
+
+var _clock_scaled: bool = false
+var _saved_time_scale: float = 1.0
+var _saved_ticks: int = 60
+var _saved_max_steps: int = 8
+
+
+func after_each() -> void:
+	if not _clock_scaled:
+		return
+	_clock_scaled = false
+	Engine.time_scale = _saved_time_scale
+	Engine.physics_ticks_per_second = _saved_ticks
+	Engine.max_physics_steps_per_frame = _saved_max_steps
+
+
+func _scale_clock() -> void:
+	if _clock_scaled:
+		return
+	_saved_time_scale = Engine.time_scale
+	_saved_ticks = Engine.physics_ticks_per_second
+	_saved_max_steps = Engine.max_physics_steps_per_frame
+	_clock_scaled = true
+	Engine.physics_ticks_per_second = _saved_ticks * _SPEEDUP
+	Engine.max_physics_steps_per_frame = _saved_max_steps * _SPEEDUP
+	Engine.time_scale = _saved_time_scale * _SPEEDUP
 
 
 # ── Builders ─────────────────────────────────────────────────────────────────────────────────────
@@ -432,6 +460,7 @@ func test_score_tracker_pays_an_escort_kill_and_nothing_else() -> void:
 # ── Row 11: a real ENEMIES_CLEARED section ──────────────────────────────────────────────────────
 
 func test_an_enemies_cleared_section_waits_on_the_host_only() -> void:
+	_scale_clock()
 	var h = _world("open_space")
 	var container := Node2D.new()
 	h.root.add_child(container)
@@ -1234,6 +1263,7 @@ func test_doors_without_a_door_time_still_launch_only_for_a_launch() -> void:
 
 
 func test_linger_keeps_the_escort_container_past_the_host() -> void:
+	_scale_clock()
 	var h = _world("open_space")
 	var boxes: Array = []
 	for lingers in [true, false]:

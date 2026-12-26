@@ -994,6 +994,41 @@ bought first with rule 1: `test_wreck.gd` and `test_hijack_pulse.gd` 8× → 16�
 suite to 4500 tests in 253 scripts, GUT `Time` **216.77 s** (215.78 s before), total 236.0 s, output 478650 bytes. Under the epic's 219 s line with about
 2 s left; Phases 19 and 20 must buy room before they add rows.
 
+**Phase 19 (hazards, line of sight and wrecks for the heavy ships and bosses) — t1 gate room (2026-12-26).** The phase starts at GUT ≈ 216.5 s, its ceiling is 225 s
+and the plan's other tasks may spend about 18 s, so t1 had to reach ≤ 207 s. **GUT `Time` 216.81 → 204.14 / 203.35 / 203.49 s** (one plain run before; `scripts/gate-time.sh` and two
+plain runs after), **≈ −13 s**. 4500 tests in 253 scripts before and after; 323 916 asserts, per test identical. No tick count, duration, sample count, start set
+or bound was changed, no assertion was touched and no production code changed: all of it is rule 1. Rules 2 and 4 were not needed.
+
+A total of 323 914 or 323 915 is not a lost assertion: `test_sniper.gd::test_a_swarm_attack_settles_a_relocating_sniper_at_a_legal_spot_and_it_still_brakes_before_aim`
+(untouched here) asserts once per braking tick, and its hand-ticked `move_and_slide()` moves by the idle delta, so it counts 23 – 25 (alone:
+23 under `--fixed-fps 60`, 25 under `--fixed-fps 1000`).
+
+Most of it was rows that still ran at **1×** because a `LevelDirector` wait used to be a wall-clock deadline (Phase 7 t1 above, "not convertible"). Since Phase 15 t5
+it counts physics time, so those rows take a scaled clock. **To find the next ones, compare wall time with CPU time per test, not per file:** read GUT's output line
+by line and sample `/proc/<godot pid>/stat` at each `* test_…` line; the whole suite idled ≈ 50 of 228 s.
+
+| File (summed testcase time, full suite) | Before | After | Means |
+|---|---|---|---|
+| `test_station_assault_section.gd` | 4.24 s | 0.41 s | 1× → 16×, the three gate rows |
+| `test_level1_fortress_section.gd` | 3.73 s | 0.37 s | 1× → 8× with the step cap left alone (the death row), 16× (the timeout row) |
+| `test_level_1_sequence.gd` | 1.77 s | 0.15 s | 1× → 16×, step cap left alone |
+| `test_boss_reinforcements.gd` | 2.05 s | 0.56 s | 1× → 16×: the director row and the linger row |
+| `test_wreck_spawning.gd` | 4.41 s | 3.18 s | `_SPEEDUP` 8 → 16; the fade row (1×) now takes it, step cap left alone. The rest is `process_frame` waits, which no clock shortens |
+| `test_boss_death_sequence.gd` | 1.61 s | 1.08 s | 1× → 4× for three timed rows, step cap left alone |
+| `test_seeking_ordnance.gd` | 1.31 s | 0.81 s | 8× → 16×, step cap left alone |
+| `test_laser_fence.gd` | 1.13 s | 0.86 s | 8× → 16×, step cap left alone |
+
+- **The step cap is what makes these safe.** Leaving `max_physics_steps_per_frame` at its default (8) while the time scale and the tick rate are multiplied keeps an
+  idle frame at most 8 physics steps of 1/60 game s, the same worst case as at 1×, so an idle-time `Timer`, particle or `queue_free` is never later than it could be
+  before. A normal idle frame does get longer in game time (≈ 0.11 s at 16×), so a row with less margin than that takes a smaller multiplier or none. This is why
+  `test_seeking_ordnance.gd` (red under load at 16× in Phase 12 t1, with a 128-step cap) and `test_laser_fence.gd` could now convert.
+- **Two elapsed-time bounds now read physics ticks instead of `Time.get_ticks_msec()`** (`test_level1_fortress_section.gd`, `test_level_1_sequence.gd`). The bounds are
+  unchanged and mean the same game seconds; on a scaled clock a wall-clock reading would have loosened them by the multiplier.
+- **Left alone:** `test_emp_blast_module.gd`, `test_enemy_emp.gd` and `test_jamming_structure.gd` (no faster at 16×); the spin-decay row of
+  `test_boss_death_sequence.gd` (0.05 s of margin over four idle timers, stays 1×; it already fails under twelve busy loops on the unchanged tree, 3 runs of 14);
+  `test_explosion_effect_placement.gd`'s race wall (0.05 s of margin); `test_assault_determinism.gd` (the plan forbids editing it).
+- **Robustness.** The changed files ran 30 rounds together (3855 asserts each, all green, no leak lines) and, without the death file, 12 rounds against twelve busy loops.
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising
