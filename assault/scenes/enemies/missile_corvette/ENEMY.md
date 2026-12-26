@@ -121,13 +121,13 @@ Tests: `tests/integration/test_missile_corvette.gd`, `test_enemy_rockets.gd`, `t
 | 10 | Does killing it change the encounter? | No more salvos; rockets already in flight persist (`test_a_rocket_in_flight_survives_its_corvette_dying` in `test_missile_corvette.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo`, a world-space patrol anchor (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_missile_corvette.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain at 460 px; on a route a `salvo` cue that locks the aim at the telegraph's end (`test_route_actions_ordnance.gd`). |
-| 13 | Does its sprite communicate its state? | The `TubeLightL` / `TubeLightR` lamps and the `StateLight` (`test_the_tubes_glow_up_through_the_telegraph_and_flash_per_launch` in `test_missile_corvette.gd`); the hull sprite does not change. |
+| 13 | Does its sprite communicate its state? | The `TubeLightL` / `TubeLightR` lamps and the `StateLight` (`test_the_tubes_glow_up_through_the_telegraph_and_flash_per_launch` in `test_missile_corvette.gd`); the hull sprite does not change. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | None: `max_health` 160, one circle of r 40. |
 | 15 | Works alone? | Yes: area denial by itself, with no ally (`test_a_player_in_front_draws_a_telegraph_in_time` in `test_missile_corvette.gd`). |
 | 16 | Better combined with? | Fighters (`corvette_fighters`, `heavy_patrol`): they hold their run for its salvo (`test_fighter_reactions.gd`). |
 | 17 | Deterministic tests? | `test_missile_corvette.gd`, `test_route_actions_ordnance.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** never white (accepted, as above; a route salvo does lock its aim point and shows red from then); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
+**Known gaps:** never white (accepted, as above; a route salvo does lock its aim point and shows red from then). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 

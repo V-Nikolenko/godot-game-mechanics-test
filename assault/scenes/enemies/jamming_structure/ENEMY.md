@@ -138,4 +138,4 @@ and `tests/unit/test_hazard_field.gd` (`suppress`).
 | 16 | Better combined with? | Any ships that punish a player without dodging tools; enemy paths ignore the field (`test_a_fighters_path_through_a_jammer_field_is_unchanged`). |
 | 17 | Deterministic tests? | `test_jamming_structure.gd`, `test_mode_compatibility.gd`, `test_ph9_sprites.gd`. |
 
-**Known gaps:** it has no attack, movement or retreat and is no threat alone (accepted: it is a support field); the always-on towers have no "about to" cue (accepted: the field is already drawn); no damage state on the hull (Phase 19); a sniper may pick a firing point on the tower's body (Phase 19); tying turret groups to jammers is Phase 20.
+**Known gaps:** it has no attack, movement or retreat and is no threat alone (accepted: it is a support field); the always-on towers have no "about to" cue (accepted: the field is already drawn); no damage state on the hull (accepted: a structure does not smoke); a sniper may pick a firing point on the tower's body (Phase 19); tying turret groups to jammers is Phase 20.

@@ -146,13 +146,13 @@ escorts, whose bays have no route (the Space Fortress's Gatling escorts fly thei
 | 10 | Does killing it change the encounter? | A pair loses its convergence partner (`test_gatling_convergence.gd`); a lone one removes the side pressure. |
 | 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo`, a world-space patrol anchor (`test_open_space_cold_start_begins_idle_on_the_spawn_point` in `test_gatling_interceptor.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the same brain with the corridor; on a route a `stream` cue (`test_route_actions_guns.gd`). |
-| 13 | Does its sprite communicate its state? | Only the `StateLight`; the barrels do not spin (the hull is one still `Sprite2D`). |
+| 13 | Does its sprite communicate its state? | Only the `StateLight`; the barrels do not spin (the hull is one still `Sprite2D`). It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | None: `max_health` 70, one `HurtBox`. |
 | 15 | Works alone? | Yes: the solo window rhythm is the baseline (`test_a_window_runs_the_whole_phase_sequence` in `test_gatling_interceptor.gd`). |
 | 16 | Better combined with? | A second Gatling: they cross streams from one side (`convergence_bearing_offset_deg` 40, `test_gatling_convergence.gd`). No dynamic encounter lists it; the hub has an ambient pair (`test_sector_hub_patrol.gd`). |
 | 17 | Deterministic tests? | `test_gatling_interceptor.gd`, `test_gatling_convergence.gd`, `test_route_actions_guns.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** a route stream has a fixed direction but shows red, never white (accepted: a white wind-up would change the attack timing); the barrels do not spin (accepted: the light carries the state); no dynamic encounter combines it with another family (accepted: the fire it adds is what `strike_group` already has from fighters); a third in one squad gets no hold rule (accepted, nothing places three); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
+**Known gaps:** a route stream has a fixed direction but shows red, never white (accepted: a white wind-up would change the attack timing); the barrels do not spin (accepted: the light carries the state); no dynamic encounter combines it with another family (accepted: the fire it adds is what `strike_group` already has from fighters); a third in one squad gets no hold rule (accepted, nothing places three). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
 
 ---
 

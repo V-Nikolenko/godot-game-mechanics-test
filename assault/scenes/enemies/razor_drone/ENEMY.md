@@ -209,7 +209,7 @@ razor_drone/
 | 16 | Better combined with? | Swarm Drones: the `scout` and `strike_group` encounters (`EncounterCatalog.hub_dynamic()`, `test_encounter_dynamic.gd`). |
 | 17 | Deterministic tests? | `test_razor_drone.gd`, `test_route_actions_dash.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** no sprite state beyond the light (accepted); killing it changes little (accepted: a lone harasser by design); a boosting player leaves its orbit behind (accepted: boosting away is how the player breaks off from it); flown into a still wreck it takes 10 damage once (accepted, DECISIONS Phase 17); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
+**Known gaps:** no sprite state beyond the light (accepted); killing it changes little (accepted: a lone harasser by design); a boosting player leaves its orbit behind (accepted: boosting away is how the player breaks off from it); flown into a still wreck it takes 10 damage once (accepted, DECISIONS Phase 17); no smoke when nearly dead (accepted: under 40 HP it dies in one or two hits). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 

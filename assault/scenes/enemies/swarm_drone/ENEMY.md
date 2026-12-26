@@ -220,7 +220,7 @@ swarm_drone/
 | 16 | Better combined with? | Its own squad: two FLANKs follow the LEAD (`flank_angle_deg` 70, `test_flanks_wind_up_only_after_the_leads_burst` in `test_swarm_drone.gd`), and the dynamic encounters `swarm_sniper` and `gunship_swarm` (`test_encounter_dynamic.gd`), and a Carrier it screens (`test_carrier_hangars.gd`). |
 | 17 | Deterministic tests? | `test_swarm_drone.gd`, `test_route_actions_dash.gd`, `test_mode_compatibility.gd`, the screen rows of `test_carrier_hangars.gd`. |
 
-**Known gaps:** state shows on the light only, never the hull (accepted: a 26 px drone); no rule for a player behind it (accepted: the lunge aims at the predicted point from any side); the hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). A guarding LEAD opens no attack window, so a squad mate that already left the screen holds its flank until the lead's guard ends; nothing in the screen was play-tested.
+**Known gaps:** state shows on the light only, never the hull (accepted: a 26 px drone); no rule for a player behind it (accepted: the lunge aims at the predicted point from any side); the hull never looks damaged (accepted: under 40 HP it dies in one or two hits, so it does not smoke). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). A guarding LEAD opens no attack window, so a squad mate that already left the screen holds its flank until the lead's guard ends; nothing in the screen was play-tested.
 
 ## Encounter lifecycle (Phase 13)
 

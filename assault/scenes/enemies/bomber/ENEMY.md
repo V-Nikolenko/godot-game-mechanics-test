@@ -133,13 +133,13 @@ bomber/
 | 10 | Does killing it change the encounter? | It stops new drops; what it already dropped stays (`persist_after_owner_death`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: prediction from `TargetInfo`, world-space patrol anchor (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_bomber.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain's Assault lines are clipped to the corridor; on a route `bay`, `mines`, `gravity_bomb` and `pursuit_bomb` cues (`test_route_actions_ordnance.gd`). |
-| 13 | Does its sprite communicate its state? | Yes: the `BayOpen` sprite shows armed, with the light; no other hull state. |
+| 13 | Does its sprite communicate its state? | Yes: the `BayOpen` sprite shows armed, with the light; no other hull state. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | None: `max_health` 150; the one rectangle `CollisionShape2D` covers the wings (`test_the_body_is_one_rectangle_shared_by_the_hurtbox_and_the_contact_hitbox` in `test_bomber.gd`). |
 | 15 | Works alone? | Yes: the run and the persistent ordnance need no ally (`test_a_hub_bomber_stays_in_combat_through_a_full_cycle` in `test_bomber.gd`). |
 | 16 | Better combined with? | Fighters (`bomber_fighters`, `strike_group`): they take the far side of its run (`test_fighter_reactions.gd`). |
 | 17 | Deterministic tests? | `test_bomber.gd`, `test_route_actions_ordnance.gd`, `test_enemy_ordnance.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** no rear defence (accepted: it is the slow target); an AI bomber already on its line at its first APPROACH tick, and a route bay warning cut by an EMP, drop with less than 0.25 s of yellow (accepted: fixing either would delay a drop); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
+**Known gaps:** no rear defence (accepted: it is the slow target); an AI bomber already on its line at its first APPROACH tick, and a route bay warning cut by an EMP, drop with less than 0.25 s of yellow (accepted: fixing either would delay a drop). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 

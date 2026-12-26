@@ -153,13 +153,13 @@ the tender out of view or EMP'd, or empty cradles (one launch: nothing rearms on
 | 10 | Does killing it change the encounter? | Yes: no more walls. A pair already out keeps attacking (`launch_pair()`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: `test_open_space_points_lie_on_the_predicted_path_across_the_heading`. |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: a hold band and clamped walls (`test_assault_vertical_wall_for_a_strafing_player_horizontal_for_a_still_one`); on a route a `launch_pair` cue (`test_route_actions_twin.gd`). |
-| 13 | Does its sprite communicate its state? | Each docked drone is shown or hidden per cradle and the light warns; the hull itself never changes (`DockedDrone`, `StateLight`). |
+| 13 | Does its sprite communicate its state? | Each docked drone is shown or hidden per cradle and the light warns; the hull itself never changes (`DockedDrone`, `StateLight`). It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | None: `max_health` 160. |
 | 15 | Works alone? | Only while it has drones: empty, it waits and rearms (`test_no_launch_while_a_pair_lives_and_rearm_after_both_drones_die`). |
 | 16 | Better combined with? | Ships that punish a player forced to change direction; its own pair never hurts it (`test_the_tender_is_never_hit_by_its_pairs_beam`). |
 | 17 | Deterministic tests? | `test_laser_tender.gd`, `test_route_actions_twin.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** it has no threat of its own once its cradles are empty (accepted: the rearm window is the reward); a player holding a constant velocity outruns the wall (accepted: turning back or slowing is what it punishes); no damage state on the hull (Phase 19).
+**Known gaps:** it has no threat of its own once its cradles are empty (accepted: the rearm window is the reward); a player holding a constant velocity outruns the wall (accepted: turning back or slowing is what it punishes).
 
 ## Gates
 

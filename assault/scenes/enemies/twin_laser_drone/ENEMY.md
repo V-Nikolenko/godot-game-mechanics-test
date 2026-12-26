@@ -173,7 +173,7 @@ Spawn with `b.twin_laser_pair().at(x, y)` (the pair's midpoint, camera-relative)
 | 16 | Better combined with? | The Laser Tender launches pairs (`test_laser_tender.gd`); the beam also hurts other enemies on its line (`test_the_beam_hurts_an_enemy_on_its_line_but_never_its_drones_or_controller`). |
 | 17 | Deterministic tests? | `test_twin_laser_drones.gd`, `test_route_actions_twin.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** all magenta, with no red faction accent (accepted: it matches its beam); a lone survivor is harmless and lone drones never re-pair (accepted); the hull never looks damaged (Phase 19).
+**Known gaps:** all magenta, with no red faction accent (accepted: it matches its beam); a lone survivor is harmless and lone drones never re-pair (accepted); the hull never looks damaged (accepted: under 40 HP it dies in one or two hits, so it does not smoke).
 
 ## Gates
 

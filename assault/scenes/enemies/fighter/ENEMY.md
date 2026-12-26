@@ -262,13 +262,13 @@ Gates: `tests/integration/test_layout_lint.gd` (density), `test_level1_layout_pl
 | 10 | Does killing it change the encounter? | Yes: a fallen LEAD is replaced and a REAR promoted (`test_fighter_squad.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo`, the squad board, a world-space patrol anchor (`test_open_space_cold_start_begins_idle_on_the_spawn_point` in `test_fighter.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain inside `inner_rect()`; on a route `aimed_burst` / `forward_burst` cues (`test_route_actions_guns.gd`). The Assault brain never reaches a TURN snapshot, so it never fires FORWARD there. |
-| 13 | Does its sprite communicate its state? | Only the `StateLight` and the hit flash; the sprite does not change. |
+| 13 | Does its sprite communicate its state? | Only the `StateLight` and the hit flash; the sprite does not change. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | None: `max_health` 60, one `HurtBox`. |
 | 15 | Works alone? | Yes: a solo alternates left and right flank passes (`test_a_solo_fighter_alternates_flanks_at_the_lane` in `test_fighter.gd`). |
 | 16 | Better combined with? | Its own V3 pincer, and the Bomber or Missile Corvette (`bomber_fighters`, `corvette_fighters`); it reacts to their attacks (`test_fighter_reactions.gd`). |
 | 17 | Deterministic tests? | `test_fighter.gd`, `test_fighter_squad.gd`, `test_route_actions_guns.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** never white: an AIMED burst locks its aim as the light turns red, with no lock window (accepted: fixing it would change the attack timing; a route burst does the same at its first round); state on the light only (accepted); against a boosting player its attack degrades to a breach-shaped pass about every 15 s (accepted: boosting away is how the player breaks off); two fighters can come together after a squad member dies, and a late flank can leave an Assault pass without firing (accepted, §Squad); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
+**Known gaps:** never white: an AIMED burst locks its aim as the light turns red, with no lock window (accepted: fixing it would change the attack timing; a route burst does the same at its first round); state on the light only (accepted); against a boosting player its attack degrades to a breach-shaped pass about every 15 s (accepted: boosting away is how the player breaks off); two fighters can come together after a squad member dies, and a late flank can leave an Assault pass without firing (accepted, §Squad). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
 
 ## Tests
 

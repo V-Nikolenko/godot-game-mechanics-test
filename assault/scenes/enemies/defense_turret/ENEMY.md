@@ -210,4 +210,4 @@ Tests: `tests/integration/test_defense_turret.gd` (both harnesses), the turret c
 | 16 | Better combined with? | A turret group: overlapping lanes, a `PowerSource` and a `ShieldGenerator` (`test_turret_group.gd`). |
 | 17 | Deterministic tests? | `test_defense_turret.gd`, `test_turret_mount_variants.gd`, `test_turret_mount_traverse.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** it has no rear answer and no retreat (accepted: a fixed structure); the base shows no damage or destroyed state (Phase 19); beam and sweep turrets never turn white (accepted: the line is the cue).
+**Known gaps:** it has no rear answer and no retreat (accepted: a fixed structure); the base shows no damage or destroyed state (accepted: a structure does not smoke); beam and sweep turrets never turn white (accepted: the line is the cue).

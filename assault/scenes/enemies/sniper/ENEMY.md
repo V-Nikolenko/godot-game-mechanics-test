@@ -170,13 +170,13 @@ sniper/
 | 10 | Does killing it change the encounter? | It removes the longest-range threat (`rail_damage` 28 from `preferred_range` 900) and its `Telegraph` line; nothing else changes. |
 | 11 | Works in Open Space without camera coordinates? | Yes: the player frame and `TargetInfo`, no camera (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_sniper.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain inside the corridor; on a route a `rail_shot` cue from a stop (`test_route_actions_sniper.gd`). |
-| 13 | Does its sprite communicate its state? | The `Barrel` unfolds before it aims, plus the light and the `Telegraph` line. |
+| 13 | Does its sprite communicate its state? | The `Barrel` unfolds before it aims, plus the light and the `Telegraph` line. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | None: `max_health` 60, one `HurtBox`. |
 | 15 | Works alone? | Yes: its whole cycle needs no ally (`test_a_hub_sniper_stays_in_combat_through_a_full_cycle` in `test_sniper.gd`). |
 | 16 | Better combined with? | Swarm Drones and flanking fighters (`swarm_sniper`, `sniper_ambush`, `carrier_sniper`); it shoots as a swarm commits (`SniperBrain._read_comms()`). |
 | 17 | Deterministic tests? | `test_sniper.gd`, `test_route_actions_sniper.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** no reaction to a player closing in before AIM (accepted: that is the counterplay window); killing it changes nothing beyond removing its own shot (accepted: it is the long-range threat by design); a plain hull never looks damaged (Phase 19).
+**Known gaps:** no reaction to a player closing in before AIM (accepted: that is the counterplay window); killing it changes nothing beyond removing its own shot (accepted: it is the long-range threat by design).
 
 ## Encounter lifecycle (Phase 13)
 

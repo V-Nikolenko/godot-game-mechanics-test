@@ -507,6 +507,93 @@ func test_the_dreadnought_refuses_repair() -> void:
 	assert_eq(dreadnought.health.current_health, before, "health is untouched")
 
 
+# ── low-health smoke (Phase 19 t18) ──────────────────────────────────────────────────────────────
+
+## A real enemy with a round 100 HP, so a percentage is a number of HP.
+func _smoker(dir: String, max_health: int = 100) -> BaseEnemy:
+	var enemy := _spawn("%s/%s/%s.tscn" % [_ENEMY_ROOT, dir, dir]) as BaseEnemy
+	enemy.set_physics_process(false)
+	enemy.health.max_health = max_health
+	enemy.health.current_health = max_health
+	return enemy
+
+
+func _smokes(enemy: BaseEnemy) -> Array:
+	return enemy.get_children().filter(func(c: Node) -> bool: return c is LowHealthSmoke)
+
+
+func _is_smoking(enemy: BaseEnemy) -> bool:
+	return _smokes(enemy).any(func(s: LowHealthSmoke) -> bool: return s._particles.emitting)
+
+
+func test_a_plain_ship_starts_smoking_at_35_percent_and_not_before() -> void:
+	var enemy := _smoker("sniper")
+	assert_eq(_smokes(enemy).size(), 0, "an undamaged ship has no smoke node")
+	enemy.health.decrease(64)
+	assert_eq(_smokes(enemy).size(), 0, "36 %: still none")
+	enemy.health.decrease(1)
+	assert_eq(_smokes(enemy).size(), 1, "35 %: one")
+	assert_true(_is_smoking(enemy), "and it is already emitting on the hit that made it")
+	enemy.health.decrease(10)
+	enemy.health.decrease(10)
+	assert_eq(_smokes(enemy).size(), 1, "more hits add no second one")
+	assert_true(_is_smoking(enemy))
+
+
+func test_a_repair_stops_the_smoke_and_a_later_hit_restarts_it() -> void:
+	var enemy := _smoker("sniper")
+	enemy.health.decrease(70)
+	assert_true(_is_smoking(enemy), "sanity: smoking at 30 %")
+	enemy.repair(40)
+	assert_false(_is_smoking(enemy), "70 %: off")
+	enemy.health.decrease(40)
+	assert_true(_is_smoking(enemy), "30 % again: on again")
+	assert_eq(_smokes(enemy).size(), 1)
+
+
+func test_death_stops_the_smoke_and_a_one_hit_kill_makes_none() -> void:
+	var enemy := _smoker("sniper")
+	enemy.health.decrease(70)
+	enemy.health.decrease(30)
+	assert_true(enemy.is_queued_for_deletion(), "sanity: dead")
+	assert_false(_is_smoking(enemy), "the smoke stops with the ship")
+	var fresh := _smoker("sniper")
+	fresh.health.decrease(100)
+	assert_eq(_smokes(fresh).size(), 0, "full health to 0 never smokes")
+
+
+## Each is left out for its own reason: the drone by its HP (30), the turret by having no mover, the Carrier by being
+## built from parts. The last two have well over 40 HP.
+func test_drones_structures_and_ships_built_from_parts_do_not_smoke() -> void:
+	for dir in ["swarm_drone", "defense_turret", "carrier"]:
+		var enemy := _spawn("%s/%s/%s.tscn" % [_ENEMY_ROOT, dir, dir]) as BaseEnemy
+		enemy.set_physics_process(false)
+		enemy.health.decrease(int(enemy.health.max_health * 0.8))
+		assert_gt(enemy.health.current_health, 0, "%s: sanity: alive at 20 %%" % dir)
+		assert_eq(_smokes(enemy).size(), 0, "%s does not smoke" % dir)
+
+
+func test_40_hp_is_the_smallest_ship_that_smokes() -> void:
+	var small := _smoker("sniper", 39)
+	small.health.decrease(30)
+	assert_eq(_smokes(small).size(), 0, "39 HP: it dies in one or two hits")
+	var big := _smoker("sniper", 40)
+	big.health.decrease(30)
+	assert_eq(_smokes(big).size(), 1, "40 HP: smokes")
+
+
+## A third of the body circle (node scale included); a rectangle body counts as the circle inside it.
+func test_the_smoke_is_sized_from_the_body() -> void:
+	var expected := {"sniper": 14.0 * 1.44 / 3.0, "bomber": 22.0 / 3.0}
+	for dir in expected:
+		var enemy := _smoker(dir)
+		enemy.health.decrease(70)
+		var smokes := _smokes(enemy)
+		assert_eq(smokes.size(), 1, "%s smokes" % dir)
+		if smokes.size() == 1:
+			assert_almost_eq((smokes[0] as LowHealthSmoke)._particles.emission_sphere_radius, expected[dir], 0.01, dir)
+
+
 # ── tow ───────────────────────────────────────────────────────────────────────────────────────────
 
 func test_a_live_ai_driven_enemy_accepts_a_tow_and_moves_along_it() -> void:

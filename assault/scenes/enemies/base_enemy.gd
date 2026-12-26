@@ -5,6 +5,10 @@ signal died
 
 ## Share of a dying ship's velocity its wreck drifts with.
 const WRECK_INHERIT := 0.25
+## A plain ship smokes at or below this share of its max health, and only if that max is at least the second number
+## (a smaller ship dies in one or two hits). See `_maybe_start_smoke()`.
+const SMOKE_HEALTH_RATIO := 0.35
+const SMOKE_MIN_MAX_HEALTH := 40
 
 @onready var health: Health = $Health
 @onready var hurt_box: HurtBox = $HurtBox
@@ -61,6 +65,8 @@ var _emp_static: EmpStatic
 var _last_health: int = -1
 ## A capital ship has made its one wreck roll (`_maybe_leave_wreck()`).
 var _capital_wreck_rolled: bool = false
+## The nearly-dead look (Phase 19 t18): null until the ship first needs it.
+var _smoke: LowHealthSmoke
 
 ## The difficulty this enemy is spawned at (Phase 16, epic plan docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md §2.3): -1 takes
 ## the level from the game (`EnemyDifficulty.current()`). Set it before `add_child()`: it is read once, at the first
@@ -441,14 +447,41 @@ func _on_health_changed(current: int) -> void:
 	if current < previous:
 		hit_flash_player.play("hit")
 		_hit_effect.burst()
+	_maybe_start_smoke(current)
 	if current == 0:
 		if OS.is_stdout_verbose():
 			print("[Enemy] %s DESPAWNED (died) at position %.0f, %.0f" % [name, global_position.x, global_position.y])
 		was_killed = true
 		died.emit()
+		# The smoke's own rule runs after this handler (it connected later), so stop it here, before the explosion.
+		if _smoke != null:
+			_smoke.deactivate()
 		_explosion_effect.explode()
 		_maybe_leave_wreck()
 		queue_free()
+
+
+## Creates the `LowHealthSmoke` the first time health falls to `SMOKE_HEALTH_RATIO`, so an unhurt ship costs nothing;
+## from then on the component follows health itself (a repair stops it, a later hit restarts it). Not for a structure
+## (no mover), a ship built from parts (`ModularHull`: its parts spark) or one under `SMOKE_MIN_MAX_HEALTH`.
+func _maybe_start_smoke(current: int) -> void:
+	if _smoke != null or _mover == null or current <= 0 or health.max_health < SMOKE_MIN_MAX_HEALTH:
+		return
+	if float(current) / float(health.max_health) > SMOKE_HEALTH_RATIO:
+		return
+	if get_children().any(func(child: Node) -> bool: return child is ModularHull):
+		return
+	_smoke = LowHealthSmoke.new()
+	_smoke.threshold = SMOKE_HEALTH_RATIO
+	var body := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if body != null and body.shape != null:
+		# A third of the body circle; a rectangle body counts as the circle inside it.
+		var size := body.shape.get_rect().size * body.scale.abs()
+		_smoke.emission_radius = minf(size.x, size.y) / 6.0
+	add_child(_smoke)
+	_smoke.setup(health)
+	# `setup()` connects too late for the change that brought us here.
+	_smoke.refresh()
 
 
 ## Maybe leaves a `Wreck` where this ship died (plan §2.9). Only a mover-driven enemy (one with a brain) does, and only

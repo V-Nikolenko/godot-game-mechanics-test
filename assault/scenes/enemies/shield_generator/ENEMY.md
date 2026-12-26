@@ -111,4 +111,4 @@ shield_generator/
 | 16 | Better combined with? | Turrets and a `PowerSource` in one group (`hub_defense_site.tscn`). |
 | 17 | Deterministic tests? | `test_turret_group.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** no attack, no answer to a fleeing player and nothing alone (accepted: a support structure); the baked lens stays cyan while it shields nothing but still has power (accepted: the light and the tethers say it); no damage state (Phase 19); placed only at the hub defence site (accepted).
+**Known gaps:** no attack, no answer to a fleeing player and nothing alone (accepted: a support structure); the baked lens stays cyan while it shields nothing but still has power (accepted: the light and the tethers say it); no damage state (accepted: a structure does not smoke); placed only at the hub defence site (accepted).

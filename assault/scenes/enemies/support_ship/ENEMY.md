@@ -145,13 +145,13 @@ facing and the Assault view clamp, dual-mode; Phase 19: the shield behind a wrec
 | 10 | Does killing it change the encounter? | Yes: its shields lapse and repair stops; a kill also breaks the formation, which regroups (`Encounter`, `test_encounter_lifecycle_brains.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: it works from ally and player positions (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_support_ship.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain clamped to the view; on a route a `ward` cue (`test_route_actions_heavy.gd`), with no repair and no escort there. |
-| 13 | Does its sprite communicate its state? | Yes: the folded or open `Projector` and the `Tether` are its state; it has no `StateLight`. |
+| 13 | Does its sprite communicate its state? | Yes: the folded or open `Projector` and the `Tether` are its state; it has no `StateLight`. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | No armour of its own: `max_health` 55; it projects an `EnemyShield` onto its ward (`shield_capacity` 40). |
 | 15 | Works alone? | Weak: alone it only drifts and evades (`test_with_no_ally_it_drifts_in_place` in `test_support_ship.gd`). |
 | 16 | Better combined with? | A Ram Corvette, a Bomber or a Carrier: the `support_ram`, `strike_group` and `convoy` encounters (`test_encounter_dynamic.gd`). |
 | 17 | Deterministic tests? | `test_support_ship.gd`, `test_route_actions_heavy.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** inert alone (accepted); no repair or escort on a route (accepted: a cue only wards); a plain hull never looks damaged (Phase 19).
+**Known gaps:** inert alone (accepted); no repair or escort on a route (accepted: a cue only wards).
 
 ## Encounter lifecycle (Phase 13)
 

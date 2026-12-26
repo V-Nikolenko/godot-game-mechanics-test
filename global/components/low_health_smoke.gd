@@ -46,6 +46,10 @@ func setup(health: Health) -> void:
 	_health = health
 	_health.amount_changed.connect(_on_health_changed)
 
+## Applies the current health now. For a caller that adds the smoke in answer to a change `setup()` was too late for.
+func refresh() -> void:
+	_on_health_changed(_health.current_health)
+
 ## Immediately stop the smoke (e.g. called just before a death explosion).
 func deactivate() -> void:
 	_particles.emitting = false

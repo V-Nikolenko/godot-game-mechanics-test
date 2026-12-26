@@ -141,13 +141,13 @@ rows are the layout gates above.
 | 10 | Does killing it change the encounter? | No more mines; the ones laid persist until triggered (Open Space) or 9 s (`assault_mine_life`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: a player frame from `TargetInfo` (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_mine_layer.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain's corridor line; on a route a `lay` cue (`test_route_actions_ordnance.gd`). |
-| 13 | Does its sprite communicate its state? | Yes: the `Hatch` sprite and the `MineWake` trail show laying. |
+| 13 | Does its sprite communicate its state? | Yes: the `Hatch` sprite and the `MineWake` trail show laying. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | None: `max_health` 140, one circle of r 40 (`test_the_body_hurtbox_and_contact_box_are_one_circle_of_radius_40` in `test_mine_layer.gd`). |
 | 15 | Works alone? | Yes: the minefield is the threat and needs no ally (`test_a_standing_player_gets_a_fence_plan_frozen_from_a_latched_frame` in `test_mine_layer.gd`). |
 | 16 | Better combined with? | A Sniper that shoots into the space it closes: the `sniper_ambush` encounter (`test_encounter_dynamic.gd`). |
 | 17 | Deterministic tests? | `test_mine_layer.gd`, `test_route_actions_ordnance.gd`, `test_enemy_mines.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** its mines outlive it by design (accepted); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
+**Known gaps:** its mines outlive it by design (accepted). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 

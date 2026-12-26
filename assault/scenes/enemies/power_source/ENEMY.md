@@ -98,4 +98,4 @@ power_source/
 | 16 | Better combined with? | Turret groups, with a `ShieldGenerator` in front of it (`assault_pair.tscn`, `hub_defense_site.tscn`). |
 | 17 | Deterministic tests? | `test_turret_group.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** no attack, telegraph or retreat and nothing alone (accepted: it is a weak point, not a fighter); its dark state is never seen on itself (accepted: the darkened turrets are the feedback); no damage state (Phase 19).
+**Known gaps:** no attack, telegraph or retreat and nothing alone (accepted: it is a weak point, not a fighter); its dark state is never seen on itself (accepted: the darkened turrets are the feedback); no damage state (accepted: a structure does not smoke).

@@ -81,4 +81,4 @@ entry. Plus its dual-mode case in `test_enemy_dual_mode.gd` and the roster gates
 | 16 | Better combined with? | The hub defence site's turrets, `PowerSource` and `ShieldGenerator` (`hub_defense_site.tscn`). |
 | 17 | Deterministic tests? | `test_defense_turret.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** no rear answer and no retreat (accepted: a fixed structure); one light cannot say which of the two mounts is winding up (accepted: the heads and the beam line do); placed only at the hub defence site (accepted: placement is level design); no damage state on the hull (Phase 19).
+**Known gaps:** no rear answer and no retreat (accepted: a fixed structure); one light cannot say which of the two mounts is winding up (accepted: the heads and the beam line do); placed only at the hub defence site (accepted: placement is level design); no damage state on the hull (accepted: a structure does not smoke).

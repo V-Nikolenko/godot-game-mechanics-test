@@ -60,4 +60,4 @@ post, not the gap.
 | 16 | Better combined with? | A defence site: the hub barrier (`hub_barrier.tscn`) is a turret group member. |
 | 17 | Deterministic tests? | `test_laser_fence.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** a post does nothing alone, and the fence can be walked away from (accepted: a fixed barrier); a surviving post looks the same as a working one apart from its light (accepted); no damage state (Phase 19); no level places a fence (accepted: placement is level design).
+**Known gaps:** a post does nothing alone, and the fence can be walked away from (accepted: a fixed barrier); a surviving post looks the same as a working one apart from its light (accepted); no damage state (accepted: a structure does not smoke); no level places a fence (accepted: placement is level design).

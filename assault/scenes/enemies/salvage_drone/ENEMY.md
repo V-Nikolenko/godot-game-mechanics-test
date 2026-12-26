@@ -69,10 +69,10 @@ Tests: `tests/integration/test_salvage_drone.gd` plus the roster rows in `test_e
 | 10 | Does killing it change the encounter? | Only the reward: 1–2 pickups (`test_a_kill_pays_one_or_two_seeded_pickups_into_reward_parent_the_next_frame`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: distances only (`test_salvage_drone.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | The brain runs unchanged under Assault (`test_assault_the_brain_runs_never_hurts_and_warps_out_on_its_timers`); no level spawns it and it has no route actions. |
-| 13 | Does its sprite communicate its state? | The light shows the warp charge; the hull never changes (`StateLight`). |
+| 13 | Does its sprite communicate its state? | The light shows the warp charge; the hull never changes (`StateLight`). It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | None: `max_health` 120, so one shot never ends the chase. |
 | 15 | Works alone? | Yes, by design; it is never part of a combat encounter (`threat_cost` 0). |
 | 16 | Better combined with? | Nothing: the director spawns it only while no encounter is engaged (`try_spawn_event()`). |
 | 17 | Deterministic tests? | `test_salvage_drone.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** it never fights and combines with nothing (accepted: a reward object); no off-screen indicator, so a fled drone is easy to lose (accepted: a HUD idea outside this phase); no damage state (Phase 19).
+**Known gaps:** it never fights and combines with nothing (accepted: a reward object); no off-screen indicator, so a fled drone is easy to lose (accepted: a HUD idea outside this phase).

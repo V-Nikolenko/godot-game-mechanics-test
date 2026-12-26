@@ -197,13 +197,13 @@ ram_corvette/
 | 10 | Does killing it change the encounter? | Its `Plates` throw debris as they break (`test_a_broken_plate_spawns_one_fragment_moving_away_from_the_hull`), and killing it removes the shove (`armor_shove_speed` 260) that pushes the player into wells (`test_the_armor_shove_pushes_the_player_toward_the_well`, both in `test_ram_corvette.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: a player-relative intercept, no camera (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_ram_corvette.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain's diagonal approach; on a route a `charge` cue with the same lead rule (`test_route_actions_dash.gd`). |
-| 13 | Does its sprite communicate its state? | Yes: each plate's `Sprite` under `Plates` glows and disappears when broken; the `StateLight` shows the charge. |
+| 13 | Does its sprite communicate its state? | Yes: each plate's `Sprite` under `Plates` glows and disappears when broken; the `StateLight` shows the charge. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | Three plates of `plate_health` 50 under `Plates`: bullets deflect, rockets or two Sniper Shots break them (`test_bullets_glance_off_hull_and_plates`, `test_a_sniper_shot_chips_a_plate_and_passes_the_armoured_hull` in `test_ram_corvette.gd`); hull `max_health` 120. |
 | 15 | Works alone? | Yes: the plate fight and the charge need no ally (`test_plates_fall_one_by_one_and_only_then_the_hull_is_hurt` in `test_ram_corvette.gd`). |
 | 16 | Better combined with? | The Support Ship (`support_ram` encounter and the ambient pair, `test_encounter_dynamic.gd`): it shields and repairs the exposed hull. |
 | 17 | Deterministic tests? | `test_ram_corvette.gd`, `test_route_actions_dash.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** a route Ram always charges at `charge_speed`, never the faster exposed speed (accepted: the cue owns the timing); no rear defence, it can only turn to face a player behind it (accepted: getting behind it between charges is the counterplay); a plain hull never looks damaged (Phase 19). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
+**Known gaps:** a route Ram always charges at `charge_speed`, never the faster exposed speed (accepted: the cue owns the timing); no rear defence, it can only turn to face a player behind it (accepted: getting behind it between charges is the counterplay). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 
