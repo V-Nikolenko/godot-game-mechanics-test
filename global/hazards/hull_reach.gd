@@ -7,18 +7,9 @@ class_name HullReach
 extends RefCounted
 
 
-## Distance from [param at] to the nearest enabled shape of [param box], 0 inside; INF with no enabled shape. Exact for `CircleShape2D` and
-## `RectangleShape2D` under the shape's global transform (no skew; a circle scaled uniformly). Any other shape is measured to its centre.
+## `ShapeGap.to_box()`: distance from [param at] to the nearest enabled shape of [param box], 0 inside; INF with none.
 static func gap(box: HurtBox, at: Vector2) -> float:
-	var nearest := INF
-	if box == null:
-		return nearest
-	for child in box.get_children():
-		var node := child as CollisionShape2D
-		if node == null or node.disabled or node.shape == null:
-			continue
-		nearest = minf(nearest, _shape_gap(node.shape, node.global_transform, at))
-	return nearest
+	return ShapeGap.to_box(box, at)
 
 
 ## The live, vulnerable part of [param hull] whose hurtbox has the smallest `gap()` to [param at]; the first in tree order on a tie; null when
@@ -26,11 +17,7 @@ static func gap(box: HurtBox, at: Vector2) -> float:
 static func nearest_open_part(hull: ModularHull, at: Vector2) -> EnemyModule:
 	var found: EnemyModule = null
 	var found_gap := INF
-	if hull == null:
-		return found
-	for part in hull.modules():
-		if part.is_destroyed() or not part.is_vulnerable():
-			continue
+	for part in open_parts(hull):
 		var d := gap(part.hurt_box, at)
 		if d < found_gap:
 			found = part
@@ -38,13 +25,20 @@ static func nearest_open_part(hull: ModularHull, at: Vector2) -> EnemyModule:
 	return found
 
 
-static func _shape_gap(shape: Shape2D, xform: Transform2D, at: Vector2) -> float:
-	var local := xform.affine_inverse() * at
-	if shape is RectangleShape2D:
-		var half := (shape as RectangleShape2D).size * 0.5
-		# Per-axis clamping stays exact under rotation and scale: the image of the rectangle is still a rectangle.
-		return at.distance_to(xform * local.clamp(-half, half))
-	if shape is CircleShape2D:
-		var radius := (shape as CircleShape2D).radius * xform.x.length()
-		return maxf(at.distance_to(xform.origin) - radius, 0.0)
-	return at.distance_to(xform.origin)
+## The parts of [param hull] that can be damaged now (live and vulnerable, with a hurtbox), in tree order.
+static func open_parts(hull: ModularHull) -> Array[EnemyModule]:
+	var out: Array[EnemyModule] = []
+	if hull == null:
+		return out
+	for part in hull.modules():
+		if not part.is_destroyed() and part.is_vulnerable() and part.hurt_box != null:
+			out.append(part)
+	return out
+
+
+## The hurtboxes of `open_parts()`: what an enemy beam or ring crossing [param hull] can damage (`beam_hurt_boxes()`, Phase 19 t17).
+static func open_hurt_boxes(hull: ModularHull) -> Array[HurtBox]:
+	var out: Array[HurtBox] = []
+	for part in open_parts(hull):
+		out.append(part.hurt_box)
+	return out

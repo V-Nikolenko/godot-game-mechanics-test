@@ -22,6 +22,7 @@ const ALLY_SCENE: PackedScene = preload("res://assault/scenes/allies/ally_fighte
 const ASTEROID_SCENE: PackedScene = preload("res://assault/scenes/hazards/big_asteroid/big_asteroid.tscn")
 const DUMB_ROCKET: PackedScene = preload("res://assault/scenes/projectiles/enemy_rockets/dumb_rocket.tscn")
 const RING_SCRIPT: GDScript = preload("res://assault/scenes/projectiles/enemy_beams/energy_ring.gd")
+const CARRIER_SCENE: PackedScene = preload("res://assault/scenes/enemies/carrier/carrier.tscn")
 
 const MODES := ["open_space", "assault"]
 const DT := 1.0 / 60.0
@@ -535,3 +536,91 @@ func test_fairness_telegraph_is_at_least_the_reaction_time() -> void:
 	assert_true(_telegraph_is_reactable(EnemyBeamScenes.ring_scene()), "the shipped ring warns for at least R")
 	assert_false(_telegraph_is_reactable(_synthetic({&"telegraph_seconds": R - 0.05})), "boundary: a warning shorter than R fails the row")
 	assert_true(_telegraph_is_reactable(_synthetic({&"telegraph_seconds": R})), "boundary: exactly R passes")
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 19 t17: a ring crossing an armoured capital ship hurts the part it reaches
+# (docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md §2.17). The Carrier stands at CENTRE, nose down: gun_port at +(64, 40).
+# ---------------------------------------------------------------------------------------------
+
+## A live, quiet, unmoving Carrier.
+func _carrier(h) -> Carrier:
+	var c := CARRIER_SCENE.instantiate() as Carrier
+	c.config.first_launch_delay = 1.0e6
+	c.config.launch_count = 0
+	c.config.assault_launch_count = 0
+	c.global_position = CENTRE
+	h.root.add_child(c)
+	c.set_physics_process(false)
+	return c
+
+
+## Part id -> health lost since it was built, parts that lost nothing left out.
+func _part_losses(ship: Node) -> Dictionary:
+	var out := {}
+	for part in (ship.get_node("ModularHull") as ModularHull).modules():
+		if part.health != null and part.health.current_health < part.max_health:
+			out[part.module_id] = part.max_health - part.health.current_health
+	return out
+
+
+func _flashes(ship: Carrier) -> Array[int]:
+	var count: Array[int] = [0]
+	ship.armor_deflected.connect(func(_d: int) -> void: count[0] += 1)
+	return count
+
+
+func test_a_ring_takes_one_hit_off_the_first_part_it_reaches(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var c := _carrier(h)
+	var damage := int(_export(&"damage"))
+	# From beside the port gun: the ring also reaches the port engine, farther out, inside the same pass.
+	var r := _ring(h, null, &"", CENTRE + Vector2(264.0, 40.0))
+	var hits := _hits(r)
+	var flashes := _flashes(c)
+	r.start(90.0)
+	_run_out(r)
+	assert_eq(_part_losses(c), {&"gun_port": damage}, "%s: the nearest part, once per ring, and nothing else" % mode)
+	assert_eq(_hits_on(hits, c), 1, "%s: one target_hit" % mode)
+	assert_eq(flashes[0], 0, "%s: it reached the gun with the hull's edge, so no flash" % mode)
+
+
+func test_a_ring_meeting_armour_first_flashes_and_still_hurts_the_part(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var c := _carrier(h)
+	var damage := int(_export(&"damage"))
+	# Above the bow: the band meets bare armour 60 px out, the guns only past 140 px.
+	var centre := CENTRE + Vector2(0.0, 200.0)
+	var r := _ring(h, null, &"", centre)
+	var hits := _hits(r)
+	var flashes := _flashes(c)
+	r.start(0.0)
+	while flashes[0] == 0 and r.radius() < 200.0:
+		r.tick(DT)
+	assert_eq(flashes[0], 1, "%s: the armour flashes when the band meets the hull" % mode)
+	assert_eq(_part_losses(c), {}, "%s: no part is hurt before the band reaches it" % mode)
+	assert_eq(hits.size(), 0, "%s: and the ring's hit is not spent" % mode)
+	_run_out(r)
+	assert_eq(_part_losses(c), {&"gun_port": damage}, "%s: then the first part it reaches takes it" % mode)
+	assert_eq(flashes[0], 1, "%s: one flash per ring" % mode)
+
+
+func test_a_ring_over_a_carrier_with_no_open_part_only_flashes_and_its_own_does_nothing(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var c := _carrier(h)
+	for part in c.modular_hull().modules():
+		part.set_vulnerable(false)
+	var flashes := _flashes(c)
+	var r := _ring(h, null, &"", CENTRE + Vector2(264.0, 40.0))
+	r.start(90.0)
+	_run_out(r)
+	assert_eq(_part_losses(c), {}, "%s: locked parts are not hurt" % mode)
+	assert_eq(flashes[0], 1, "%s: one flash" % mode)
+
+	for part in c.modular_hull().modules():
+		part.set_vulnerable(true)
+	var own := _ring(h, c, c.owner_group(), CENTRE + Vector2(264.0, 40.0))
+	own.start(90.0)
+	_run_out(own)
+	assert_eq(_part_losses(c), {}, "%s: a ship's own ring never touches its parts" % mode)
+	assert_eq(flashes[0], 1, "%s: nor flashes it" % mode)

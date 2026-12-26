@@ -33,6 +33,7 @@ t13 the art (see *Art*); t15 the docs (the checklist is in *Design checklist*).
 | Death | `death_sequence_duration` 2.4 s, `death_blast_count` 10, `DeathSequence` (`BossDeathSequence`) `blast_spread_radius` 150 |
 | EMP | every source's window × `emp_factor` 0.4; a no-op while dying (it still answers, so an EMP Blast never process-disables the wreck) |
 | Mines, blasts, EMP reach | measured from the hull, not the centre (`HullReach`, Phase 19); a hazard, mine or wreck blast touching the armour is paid by the nearest open part, one per pulse (a part need not be inside the blast); nothing with every open part gone or while dying; its own wake never burns it |
+| Enemy beams and rings | another ship's beam or ring crossing the hull is paid by the open part it crosses (nearest the emitter), one hit per `rehit_interval` or ring; with none crossed the armour only flashes. Its own never touch it (`beam_hurt_boxes()`, Phase 19 t17) |
 | Wrecks in its path | `HullCrusher` (Phase 19 t12): the hull breaks any wreck a ship left that touches it, at no cost to itself (an explosive one still blows up); **during the ram's charge** it breaks placed structures too. Not while dying; a ghost piece is left until solid |
 | Scene / config | `dreadnought.tscn`, `dreadnought_config.tres` (`DreadnoughtConfig`, flat) |
 

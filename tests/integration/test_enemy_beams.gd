@@ -27,6 +27,9 @@ const DUMB_ROCKET: PackedScene = preload("res://assault/scenes/projectiles/enemy
 const WRECK_MEDIUM: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_medium.tscn")
 const WRECK_LARGE: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_large.tscn")
 const BEAM_SCRIPT: GDScript = preload("res://assault/scenes/projectiles/enemy_beams/enemy_beam.gd")
+const CARRIER_SCENE: PackedScene = preload("res://assault/scenes/enemies/carrier/carrier.tscn")
+const FORTRESS_SCENE: PackedScene = preload("res://assault/scenes/enemies/space_fortress/space_fortress.tscn")
+const DREADNOUGHT := preload("res://tests/helpers/dreadnought_fixture.gd")
 
 const MODES := ["open_space", "assault"]
 const DT := 1.0 / 60.0
@@ -1139,3 +1142,137 @@ func test_a_hand_ticked_beam_never_casts() -> void:
 	assert_false(Engine.is_in_physics_frame(), "precondition: a test body runs off the physics step")
 	assert_true(is_instance_valid(wreck))
 	assert_eq(_hits_on(hits, behind), 1, "off the physics step the beam does not clip: hand-ticked rows are deterministic")
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 19 t17: a beam across an armoured capital ship hurts the part it crosses
+# (docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md §2.17). The Carrier stands at SHIP_AT, nose down: gun_port at +(64, 40), gun_starboard at
+# -(64, -40), the locked core at its centre.
+# ---------------------------------------------------------------------------------------------
+
+const SHIP_AT := Vector2(640.0, 300.0)
+
+
+## A live, quiet, unmoving Carrier.
+func _carrier(h) -> Carrier:
+	var c := CARRIER_SCENE.instantiate() as Carrier
+	c.config.first_launch_delay = 1.0e6
+	c.config.launch_count = 0
+	c.config.assault_launch_count = 0
+	c.global_position = SHIP_AT
+	h.root.add_child(c)
+	c.set_physics_process(false)
+	return c
+
+
+func _part(ship: Node, id: StringName) -> EnemyModule:
+	return (ship.get_node("ModularHull") as ModularHull).module(id)
+
+
+## Part id -> health lost since it was built, parts that lost nothing left out.
+func _part_losses(ship: Node) -> Dictionary:
+	var out := {}
+	for part in (ship.get_node("ModularHull") as ModularHull).modules():
+		if part.health != null and part.health.current_health < part.max_health:
+			out[part.module_id] = part.max_health - part.health.current_health
+	return out
+
+
+## The number of times [param ship]'s armour flashed, in `[0]`.
+func _flashes(ship: Node) -> Array[int]:
+	var count: Array[int] = [0]
+	ship.connect(&"armor_deflected", func(_d: int) -> void: count[0] += 1)
+	return count
+
+
+## A beam from 300 px off the Carrier's side ([param side] +1 = its port gun's side), flying across the hull at [param dy] from its centre.
+func _across(h, dy: float, side: float = 1.0, host: Node2D = null, group: StringName = &"") -> EnemyBeam:
+	return _beam(h, EnemyBeam.Kind.BEAM, host, group, null, SHIP_AT + Vector2(300.0 * side, dy), PI if side > 0.0 else 0.0)
+
+
+func test_a_beam_across_a_carrier_hurts_the_nearer_gun_and_again_after_the_interval(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var kind := EnemyBeam.Kind.BEAM
+	var damage := int(_export(kind, &"damage"))
+	var c := _carrier(h)
+	var flashes := _flashes(c)
+	var b := _across(h, 40.0)
+	var hits := _hits(b)
+	_ignite(b, kind)
+	assert_eq(_part_losses(c), {&"gun_port": damage}, "%s: the gun nearer the emitter takes one hit, the one behind it nothing" % mode)
+	assert_eq(_hits_on(hits, c), 1, "%s: one target_hit, on the ship" % mode)
+	assert_eq(flashes[0], 0, "%s: a part was met, so the armour does not flash" % mode)
+	_tick(b, _ticks(float(_export(kind, &"rehit_interval"))))
+	assert_eq(_part_losses(c), {&"gun_port": 2 * damage}, "%s: hit again after rehit_interval" % mode)
+
+	# From the other side the other gun is the nearer one.
+	b.cancel()
+	c.free()
+	var c2 := _carrier(h)
+	var b2 := _across(h, 40.0, -1.0)
+	_ignite(b2, kind)
+	assert_eq(_part_losses(c2).keys(), [&"gun_starboard"], "%s: nearest is measured from the emitter" % mode)
+
+
+func test_a_twin_beam_takes_the_part_nearest_its_first_end(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var c := _carrier(h)
+	var b := _beam(h, EnemyBeam.Kind.TWIN)
+	_ignite_twin(b, SHIP_AT + Vector2(-300.0, 40.0), SHIP_AT + Vector2(300.0, 40.0))
+	assert_eq(_part_losses(c).keys(), [&"gun_starboard"], "%s: from end a" % mode)
+
+
+func test_a_beam_on_armour_only_flashes_and_spends_no_hit(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var kind := EnemyBeam.Kind.BEAM
+	var c := _carrier(h)
+	assert_false(_part(c, &"core").is_vulnerable(), "precondition: the core is locked")
+	var flashes := _flashes(c)
+	var b := _across(h, 0.0)
+	var hits := _hits(b)
+	_ignite(b, kind)
+	assert_eq(_part_losses(c), {}, "%s: across the locked core nothing is hurt" % mode)
+	assert_eq(flashes[0], 1, "%s: the armour flashes" % mode)
+	assert_eq(hits.size(), 0, "%s: a flash is not a hit" % mode)
+	_tick(b, _ticks(float(_export(kind, &"rehit_interval"))))
+	assert_eq(flashes[0], 2, "%s: once per rehit_interval, not once per tick" % mode)
+	# The beam moves onto the gun at once: the flash did not spend the ship's re-hit window.
+	b.global_position += Vector2(0.0, 40.0)
+	_tick(b, 1)
+	assert_eq(_part_losses(c).keys(), [&"gun_port"], "%s: the part is hit on the tick the beam reaches it" % mode)
+
+
+func test_a_ships_own_beam_never_touches_its_parts(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var kind := EnemyBeam.Kind.BEAM
+	var c := _carrier(h)
+	var flashes := _flashes(c)
+	var b := _across(h, 40.0, 1.0, c, c.owner_group())
+	_ignite(b, kind)
+	assert_eq(_part_losses(c), {}, "%s: nothing hurt" % mode)
+	assert_eq(flashes[0], 0, "%s: nor flashed" % mode)
+
+
+func test_every_armoured_ship_offers_its_open_parts_and_none_while_dying(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var kind := EnemyBeam.Kind.BEAM
+	var damage := int(_export(kind, &"damage"))
+	var fortress := FORTRESS_SCENE.instantiate() as SpaceFortress
+	fortress.config.escort_cap_open_space = 0
+	fortress.config.escort_cap_assault = 0
+	fortress.global_position = SHIP_AT
+	h.root.add_child(fortress)
+	fortress.set_physics_process(false)
+	var dread := DREADNOUGHT.spawn(h, {"pos": SHIP_AT + Vector2(0.0, 1500.0), "bare": true})
+	for entry: Array in [[fortress, 0.0, &"battery_sweep"], [dread, 40.0, &"broadside_port"]]:
+		var ship: BaseEnemy = entry[0]
+		var b := _beam(h, kind, null, &"", null, ship.global_position + Vector2(300.0, entry[1]), PI)
+		_ignite(b, kind)
+		assert_eq(_part_losses(ship), {entry[2]: damage}, "%s %s: the part on the line, once" % [mode, ship.name])
+		b.cancel()
+
+		var core := _part(ship, &"core")
+		core.set_vulnerable(true)
+		core.hurt_box.received_damage.emit(100000)
+		assert_true(bool(ship.call(&"is_dying")), "%s: precondition: dying" % ship.name)
+		assert_eq((ship.call(&"beam_hurt_boxes") as Array).size(), 0, "%s %s: no part is offered while dying" % [mode, ship.name])

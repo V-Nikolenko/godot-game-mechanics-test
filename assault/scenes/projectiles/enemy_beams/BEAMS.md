@@ -61,6 +61,12 @@ Tests and owners read these through `EnemyBeamScenes.export_of(kind, property, f
   `hit_half_width` either side; the drawn glow is `draw_half_width` (wider): a graze that looks safe is safe.
 - **Who it hurts:** every node in `player`, `allies`, `enemies` and `asteroids` whose hurtbox **shape** meets the band (`Shape2D.collide`, exact for
   any shape, scale and rotation) — other enemies included — except the owner set. Enemy ordnance (rockets, mines) is never hit.
+- **Capital ships (Phase 19 t17):** the Carrier's, Space Fortress's and Dreadnought's armour refuses every hit, so they answer duck-typed
+  `beam_hurt_boxes() -> Array[HurtBox]` (the live, vulnerable parts; empty while dying) and `EnergyHitScan.deliver()` puts the hit on the one the
+  weapon crosses **nearest the emitter** (a twin beam: its end `a`). With no open part crossed the armour only flashes (`flash_armour()`, once per
+  `rehit_interval`) and **the ship's hit is not spent**. One hit per ship per `rehit_interval`, whichever part takes it; the owner set is checked
+  on the ship, so a ship's own weapons never touch its parts. The part must lie on a ship whose hull the band meets (the hangars' outer 4 px do
+  not count). The Heavy Gunship does not answer: its hull takes the hit.
 - **Tunnelling:** each lethal tick also tests the two triangles swept between the previous and the current hit segment, so a target the line
   crossed between two ticks is hit.
 - **Damage is a direct emit** (`HurtBox.received_damage.emit`), like every beam in the project: it bypasses `EnemyShield` bubbles, `ArmorPlate`s
@@ -126,6 +132,9 @@ reached through `EnemyBeamScenes.ring_scene()` / `ring_export(property, fallback
 - **Hit rule:** once per ring (table cleared by `start()`), on the first scan where the target's centre distance `d` is in `[r_prev - band/2 - R_t, r + band/2 + R_t]`
   (`R_t` = `EnergyHitScan.bounding_radius`) and its bearing from the centre is not inside a gap. A fast tick therefore cannot skip a target. The centre is the node's position
   at `start()`; moving the node afterwards moves nothing. Owner set, victims and the direct-emit damage (12) are `EnergyHitScan`'s, as for a beam.
+  **A capital ship** (Phase 19 t17) takes it on the first open part the band's swept interval reaches (distance from the centre,
+  `ShapeGap`; the gap test stays on the ship's centre), even long after its hull; the armour flashes once when the band reaches the hull
+  with no part met, and that does not spend the ring's hit.
 - **Counterplay:** stay outside `max_radius`, or pass through a gap (the gap arc at half reach is >= 3 player radii; gated).
 - **Drawing:** a child `Visual` `Node2D` (`top_level`, world origin) paints `draw_arc`s in global coordinates; not anti-aliased.
 - **Tests:** `tests/integration/test_energy_ring.gd` (hand-ticked, both harnesses) plus the two §2.3 Pulse Ring fairness rows, each with a synthetic boundary.

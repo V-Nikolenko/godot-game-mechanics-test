@@ -148,6 +148,9 @@ below know *why* — read the doc section the graph points you to, not the whole
   **A big hull is reached at its hull (Phase 19 t6):** `Hazards.pulse_damage()` asks the Heavy Gunship, Carrier, Space Fortress and
   Dreadnought `hazard_hurt_box(at, radius)` and `EmpPulse` asks `hull_gap(at)` (`HullReach`); a blast touching armour is paid by the
   nearest open part, once per pulse (the Gunship: its hull). Gate `tests/integration/test_heavy_hazards.gd` (ship-against-hazard rows).
+  **Enemy beams and rings hurt parts too (Phase 19 t17):** the three armoured ships answer `beam_hurt_boxes()` (open parts, none while
+  dying); `EnergyHitScan.deliver()` puts the hit on the crossed part nearest the emitter / ring centre, else `flash_armour()`, which spends
+  no hit. One hit per ship per `rehit_interval` or ring; the owner check is on the ship. Rows in `test_enemy_beams.gd`, `test_energy_ring.gd`.
   **The Carrier and the Fortress have mass (Phase 19 t7):** resistance 0.8 / 0.95 and avoidance 1.0 (each needs `EnemyMover.hazard_fine_drift`, or
   `HazardDrift`'s 0.5 px/s snap eats the pull); their brains write the mover's hazard fields every tick (no avoidance within 250 px of a fixed
   destination or in Assault; the Carrier `_push_out()`s of a well, and feels nothing in its crossing or while its ram is armed with a live engine).

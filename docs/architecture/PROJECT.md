@@ -508,7 +508,8 @@ Detail and APIs: [global.md](modules/global.md).
      (`EnergyHitScan`, `Shape2D.collide`, exact for any shape, plus the triangles swept since the last tick), **except its owner
      set** (the host and every node in its `owner_group`). Enemy ordnance is never hit. Damage is a **direct emit**, so it bypasses
      `EnemyShield`, `ArmorPlate`s and `accepted_damage_types`; a plated Ram refuses it in its hull rule; the player's i-frames and
-     shield apply. A beam kill scores like any kill.
+     shield apply. A beam kill scores like any kill. An armoured capital ship takes it on the open part crossed
+     (`beam_hurt_boxes()`, Ph19 t17; else its armour only flashes).
   4. **Fairness is gated.** At most one hit per target per `rehit_interval` (0.55 s on every held beam: strictly above the player's
      0.5 s i-frames, because a re-hit on exactly 0.5 s lands before the idle-frame i-frame `Timer` expires); every beam draws a
      ≥ 3 px telegraph line on its path; static beams telegraph ≥ `0.25 + (hit_half_width + r_player) / 360` s, a sweep's tip never

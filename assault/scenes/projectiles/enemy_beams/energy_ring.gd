@@ -14,7 +14,8 @@
 ##
 ## **Hits.** A target is hit once per ring (the table is cleared by `start()`) on the first tick on which its centre distance `d` lies in
 ## `[r_prev - band/2 - R_t, r + band/2 + R_t]` (the swept interval since the last scan; `R_t` = `EnergyHitScan.bounding_radius`) and its
-## bearing from the centre is not inside a gap. Owner set, victims and the direct-emit damage path are `EnergyHitScan`'s, as for a beam.
+## bearing from the centre is not inside a gap. An armoured capital ship is hit on the first open part the band reaches, however long after
+## its hull, and only flashes until then (`EnergyHitScan`). Owner set, victims and the direct-emit damage path are `EnergyHitScan`'s, as for a beam.
 ##
 ## **Drawing.** A plain child `Node2D` ("Visual", `top_level`, at the world origin) paints with `draw_arc` in global coordinates, so the
 ## ring stays where it started whatever its owner does. Not anti-aliased.
@@ -73,6 +74,8 @@ var _host: Node2D = null
 var _owner_group: StringName = &""
 ## Instance ids already hit by this ring.
 var _hit: Dictionary = {}
+## Instance ids whose armour this ring has already flashed (`EnergyHitScan.flash_armour`); a flash is not a hit.
+var _flashed: Dictionary = {}
 var _visual: Node2D = null
 
 
@@ -107,6 +110,7 @@ func start(gap_start_deg: float = NAN) -> void:
 	_r_prev = 0.0
 	_scan_pending = false
 	_hit.clear()
+	_flashed.clear()
 	_set_phase(Phase.TELEGRAPH)
 	_redraw()
 
@@ -221,11 +225,15 @@ func _scan() -> void:
 			continue
 		if in_gap(offset.angle()):
 			continue
-		_hit[id] = true
-		if EnergyHitScan.deliver(target, damage):
+		if EnergyHitScan.deliver(target, damage, [], [], _centre, Vector2(_r_prev - half_band, _r + half_band)):
+			_hit[id] = true
 			if OS.is_stdout_verbose():
 				print("[EnergyRing] %s hit %s for %d" % [name, target.name, damage])
 			target_hit.emit(target, damage)
+		# `d` and `r_t` are bounding circles: the armour flashes only once the band is at the hull itself.
+		elif not _flashed.has(id) and ShapeGap.to_box(Hazards.hurt_box_of(target), _centre) <= _r + half_band:
+			_flashed[id] = true
+			EnergyHitScan.flash_armour(target, damage)
 	_r_prev = _r
 
 

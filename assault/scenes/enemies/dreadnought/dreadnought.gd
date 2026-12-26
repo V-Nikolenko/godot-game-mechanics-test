@@ -480,6 +480,12 @@ func hazard_hurt_box(at: Vector2, radius: float) -> HurtBox:
 	return open.hurt_box if open != null else null
 
 
+## Duck-typed energy question (`EnergyHitScan`, Phase 19 t17): the hurtboxes an enemy beam or ring crossing the hull can damage. None while dying.
+func beam_hurt_boxes() -> Array[HurtBox]:
+	var none: Array[HurtBox] = []
+	return none if _dying else HullReach.open_hurt_boxes(modular_hull())
+
+
 ## The hull is armour: no player projectile is ever consumed by it (it flies on to the parts).
 func deflects_hit(_hit_box: HitBox) -> bool:
 	return true

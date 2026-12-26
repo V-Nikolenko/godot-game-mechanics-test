@@ -32,6 +32,7 @@ t9 the art (§Art).
 | EMP | every source's window × `emp_factor` 0.4; a no-op while dying |
 | Hazards | avoidance 1.0, margin 190, resistance 0.95, `hazard_fine_drift` on (a well drags it at 13 px/s at its core, which its hold outruns). No avoidance within 250 px of its station point or anchor, and none in Assault |
 | Mines, blasts, EMP reach | measured from the hull, not the centre (`HullReach`, Phase 19); a hazard, mine or wreck blast touching the armour is paid by the nearest open part, one per pulse (a part need not be inside the blast); nothing with every open part gone or while dying |
+| Enemy beams and rings | another ship's beam or ring crossing the hull is paid by the open part it crosses (nearest the emitter), one hit per `rehit_interval` or ring; with none crossed the armour only flashes. Its own never touch it (`beam_hurt_boxes()`, Phase 19 t17) |
 | Wrecks in its path | `HullCrusher` (Phase 19 t12): the hull breaks any wreck a ship left that touches it, at no cost to itself (an explosive one still blows up); a **placed** structure stands (it has no ram). Not on a route or while dying; a ghost piece is left until solid |
 | Scene / config | `space_fortress.tscn`, `space_fortress_config.tres` (`SpaceFortressConfig`, flat) |
 

@@ -6204,3 +6204,9 @@ Dreadnought; "the three armoured" = the last three.
 - As planned: `SwarmDroneBrain.Phase.GUARD`, `guard(host, seconds)`, `is_guarding()`, `Carrier.guard_wanted()` / `guard_index(child)`, `CarrierConfig.guard_seconds` 6.0. 230 px, 28 px and 200 px are brain constants.
 - From the plan review's N1, not copied into the plan: `guard_wanted()` also needs the Carrier in SCREEN (an idle or returning Carrier's drones do not guard), and `AnchorIdle.hold_combat` is set before the idle's update as well as after it; while GUARD lasts the idle's answer moves no phase at all.
 
+
+**As built, t17 (enemy beams and rings hurt parts).**
+- As planned: `beam_hurt_boxes()` on the Carrier, Space Fortress and Dreadnought; `EnergyHitScan.deliver(target, damage, bands, xforms, origin, reach)` (`reach` = a ring's swept (inner, outer) distance).
+- One change: **an armour flash is not a hit.** It does not spend the ship's `rehit_interval` window or the ring's one hit (it is limited on its own, `flash_armour()`), and `target_hit` is not emitted. A ring meets a big hull long before any part, so counting the flash would have meant it never damaged one.
+- A ring's armour flashes when the band reaches the hull shape, not the ship's bounding circle.
+- `HullReach.gap()`'s maths moved to a leaf, `ShapeGap.to_box()` (`global/hazards/shape_gap.gd`; `gap()` delegates). Enemy weapon scripts must not name `HullReach`: it names `ModularHull`, which leads through the turret mounts back to the weapons, and the import fails with "Parse Error: Busy".
