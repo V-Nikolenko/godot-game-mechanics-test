@@ -6260,3 +6260,44 @@ before it must buy room.
 8. Does the Gunship's boost behind the hub derelict read as taking cover?
 9. Do guns that fall silent behind a wreck look deliberate or broken?
 10. Does the low-health smoke look right (it likely falls rather than rises)?
+
+## Phase 20 - Enemy rework, phase 20: late-system integration — jammer-linked turret groups, difficulty tiers and checklist audit for the phase 18–19 behaviour (2026-12-26)
+
+Plan: `docs/plans/cmug352ue00egm52wcypbbwit/3-plan.md` (16 tasks, t1-t16). Proposed; the owner has not approved it yet. The two Very Hard branches
+were measured on prototypes; how they feel is a first guess. This is the last phase: "later" below means after the rework.
+
+**Scope re-read against the epic text.**
+- "Make a steering rocket strike the Carrier's escorts": it already does, in both modes (measured). The phase adds tests and an encounter where it can happen; no rocket code changes.
+- Phase 18's part of the difficulty was partly done (periods, ram cooldown and warning, attack cap, every gun mount). Its report says the wall and the stern gun are untuned; that is
+  wrong, they inherit the gun mounts' tuning. Nothing of Phase 19 was tuned.
+- "No HP inflation" is already gated by `test_difficulty_identity.gd`.
+
+**Jammer link.**
+- **A jammer is not a power provider** (the seam Phase 8 left in `add_power_provider()`): the hub group would then need two kills to go dark. It is a second, separate link:
+  `TurretGroup.link_jammer(node)`, `jammer_path`, duck types `provides_jammer_link()` / `is_link_lit()`, signal `jammer_link_changed(active)`.
+- Effect: the members' cooldown only (`TurretMount.cooldown_factor`, `JammingStructureConfig.link_cooldown_factor` 0.9 / 0.75 / 0.7 / 0.65). Telegraph, damage, range and aim never change.
+  Several jammers: the smallest factor, never a product.
+- Killing a linked jammer stuns the group for `link_shock_seconds` 2.0 through `apply_emp()` and ends the bonus for good. Only the reactor darkens a group. A jammer that leaves without dying is forgotten, without a stun.
+- A linked jammer joins the group's `owner_group`, so the group's beams and rings stop hurting it. In the hub it stays a direct child of `EnemyContainer`.
+- Pools of a turret whose group expects a jammer are sized for `TurretGroup.LINK_POOL_FACTOR` 0.65; every other pool is unchanged.
+
+**Difficulty of Phases 18 and 19.**
+- Difficulty decides whether and how eagerly a tactic is used, never its geometry: cover, herding, hazard and mass distances stay untagged.
+- **Very Hard branches are config bools `[false, false, false, true]`**: `CarrierConfig.side_beam_answer`, `HeavyGunshipConfig.vent_takes_cover`. Both are Open Space or brain-driven only; level 1's share is extra cues in the layout.
+- Easy switches off `boost_takes_cover`, `herds`, `EnemyRocket.goes_round_cover` and `swaps_blocked_dumb`: on Easy a wreck always stops a missile.
+- `carrier_side_beam.tscn` stays untuned; `CarrierBrain` passes `side_beam_telegraph` to `start()`.
+
+**Changes earlier decisions, on purpose.**
+- **`HeavyGunship.rocket_difficulty_cap()` goes** (Phase 16 t8). Its reason, rockets hitting their own ship, ended with Phase 18's `rockets_pass_through()`.
+- **The broadside wall's warning is floored at 0.5 s** (it was 0.48 s at Very Hard; leaving the wall takes 0.475 s).
+- **Red (ARMED) on the Carrier and the Heavy Gunship means "may fire"**, not "is tracking" (Phases 10 and 18 lit it for held guns too). The Carrier's light moves out from under its core art.
+- **The Fortress and the Dreadnought lose their root `StateLight`**: their parts' lights are the cue. The core bullet ring never fires without its 0.5 s yellow cue, so its countdown waits at 0.5 s instead of 0.
+- **A ship's death branch runs once** (`BaseEnemy` latch); the double `died` recorded in Phases 17 to 19 ends.
+- `LowHealthSmoke` gets zero gravity, which also changes the player's Assault fighter (owner question).
+- `EncounterCatalog.hub_dynamic()` has thirteen entries (`carrier_missiles` appended), so a given roll can pick another encounter than before.
+- Level 1's 62 s jammer is a linked pair on Hard and Very Hard (`difficulty_mask` 12) and the lone tower on Easy and Normal (owner question).
+
+**Declined or left for after the rework.** Difficulty of mines, bombs, laser walls, fences and hazards; attack tokens and morale; switching a dark group back on; a third weapon at once on
+the two bosses (needs wider gun arcs); torpedoes and bombs against wrecks; Dreadnought U-turns and boss farming at a well (first play-test); the broken scene paths of the intro, Voeter K05M and Fortuna.
+
+**Test time.** 220.1 s before the phase; t1 saves at least 5 s, the other tasks may spend 9.0 s, ceiling 225 s (232 s if t1 falls short).

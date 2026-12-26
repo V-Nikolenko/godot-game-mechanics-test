@@ -1,0 +1,237 @@
+{
+  "tasks": [
+    {
+      "key": "t1",
+      "title": "The test run gets at least 5 seconds faster, so this phase's tests fit under the time limit",
+      "description": "Turn awaited frames into work in test_wreck_spawning.gd and test_enemy_ordnance.gd first (shared replays, hand-ticked rows), then other files whose wall time is far above their CPU time, and only last a proven bit-identical speed-up of the fighter tick. Touches test files and tests/README.md.",
+      "acceptanceCriteria": "GUT at 215 s or less in scripts/gate-time.sh, or the number reached and why. No assertion, tick count, sample count or bound changed. Before and after per file in tests/README.md.",
+      "type": "test",
+      "complexity": "medium",
+      "dependsOn": [],
+      "planSections": [
+        "2.1"
+      ]
+    },
+    {
+      "key": "t2",
+      "title": "A jamming tower linked to a turret nest makes its guns fire faster; destroying the tower stuns them for two seconds",
+      "description": "The link itself: TurretMount.cooldown_factor, DefenseTurret.set_cooldown_factor(), the JammingStructure provider side with its link lines and two config fields, and TurretGroup.link_jammer() / jammer_path / jammer_link_changed. The reactor's rule (its death darkens the group) is unchanged. Nothing is placed in a level yet. Updates jamming_structure/ENEMY.md and turret_group/STRUCTURE.md.",
+      "acceptanceCriteria": "The rows of the new tests/integration/test_jammer_link.gd pass in both harnesses, with factor 1.0 giving an identical list of shot ticks. A linked turret never runs out of rounds at Very Hard. test_turret_group.gd, test_defense_turret.gd and test_jamming_structure.gd stay green unedited; the jammer config has left EXEMPT in test_difficulty_roster.gd. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.2"
+      ]
+    },
+    {
+      "key": "t3",
+      "title": "The Open Space defence site's turrets are helped by the sector jammer beside them, and no longer shoot it down",
+      "description": "Set jammer_path on HubDefenseSite in sector_hub.tscn, and add the Assault preset jammed_pair.tscn with its WaveBuilder constant. The preset is not placed in a level here.",
+      "acceptanceCriteria": "In the real hub scene the sector jammer is linked, in the site's owner group and still a direct child of EnemyContainer; the site's beam costs it no HP. The preset spawns through a real WaveManager, is linked and scored, and drifts out without a stun. test_sector_hub_patrol.gd green unedited. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "feature",
+      "complexity": "small",
+      "dependsOn": [
+        "t2"
+      ],
+      "planSections": [
+        "2.3"
+      ]
+    },
+    {
+      "key": "t4",
+      "title": "The Fortress and the Dreadnought warn you before every shot: battery lights, a core glow before the bullet ring, a white light when the ram locks",
+      "description": "Yellow part lights while a battery or broadside telegraphs (drawn above the gun heads), a 0.5 s yellow core cue before each core bullet ring and never a ring without it, the Dreadnought's engine lights white from the freeze of its ram line, and the two hidden root lights removed. Touches the two boss scenes, their roots and brains, space_fortress_config, and NO_LIGHT in test_state_light_sizes.gd.",
+      "acceptanceCriteria": "For every battery and broadside the light is yellow on exactly its telegraph ticks; a wreck's stays off; an EMP turns it off at once. The core is yellow for 30 ticks before each ring, also when the fortress enters the view in its last phase. The ram's light is yellow one tick before the freeze and white on it. Both harnesses. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.4"
+      ]
+    },
+    {
+      "key": "t5",
+      "title": "The Carrier's warning light is visible again, and red on the big ships means a gun can really fire",
+      "description": "Move the Carrier's StateLight from under the opaque core art to bare hull, count a mount as armed on the Carrier and the Heavy Gunship only when it may fire, and add a gate that no light in any enemy scene is covered by opaque art drawn after it.",
+      "acceptanceCriteria": "The sweep in test_state_light_sizes.gd passes over every enemy scene and fails on its two synthetic scenes. With a wreck in every gun's line the hull light is not red; with a clear line it is. Every existing light row changed on purpose is named in the report. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "bug",
+      "complexity": "medium",
+      "dependsOn": [
+        "t4"
+      ],
+      "planSections": [
+        "2.5"
+      ]
+    },
+    {
+      "key": "t6",
+      "title": "A ship dies and pays out only once, the Bomber closes its bay when it changes its mind, and smoke stops falling",
+      "description": "A death latch in BaseEnemy (asked by the Salvage Drone before its payout), BomberBrain clears its bay cue when the line moves away, and LowHealthSmoke gets zero gravity. Skip the smoke part if the owner answered no to question 4.",
+      "acceptanceCriteria": "Two lethal hits in one frame give one death, at most one wreck roll and one payout on a fighter, a Salvage Drone, a Carrier and a Dreadnought, with a control that shows two. The bay closes on a re-plan that moves the start away and does not flicker inside the margin; every drop still has at least 0.25 s of yellow. The smoke has no gravity. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "bug",
+      "complexity": "medium",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.6"
+      ]
+    },
+    {
+      "key": "t7",
+      "title": "The Carrier gives longer warnings and openings on Easy and aims better on Hard",
+      "description": "Tune side_beam_telegraph (new), ram_lead_min / ram_lead_max, ram_recover_seconds and guard_seconds in CarrierConfig, pass the config's warning to the side beam, and add or change the two fairness rules in difficulty_inequalities.gd.",
+      "acceptanceCriteria": "The built Carrier has the plan's values at all four levels; the beam's measured warning matches them; Normal's beam ticks are identical to before. Both registry rules hold at all four levels and can fail. test_difficulty_identity.gd green unedited. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t5"
+      ],
+      "planSections": [
+        "2.7"
+      ]
+    },
+    {
+      "key": "t8",
+      "title": "On Very Hard the Carrier answers with its other side beam when you cross over while the first one burns",
+      "description": "side_beam_answer in CarrierConfig (Very Hard only) and its rule in CarrierBrain's beam clock, Open Space only: one answer per ordinary beam, always with the full warning and never while the first beam burns.",
+      "acceptanceCriteria": "A player carried across gets one answer after the first beam is out, with a 1.0 s warning. None at Normal or Hard, for a player who stays, from a dead gun, after an EMP, in Assault or on a route. Random draws at Normal and Hard are unchanged. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t7"
+      ],
+      "planSections": [
+        "2.8"
+      ]
+    },
+    {
+      "key": "t9",
+      "title": "The Heavy Gunship overheats sooner on Easy, its rockets steer better on Hard, and its broadside is always avoidable on Very Hard",
+      "description": "heat_limit and boost_takes_cover in HeavyGunshipConfig, a 0.5 s floor for the broadside wall's warning, rocket_difficulty_cap() removed, and the rule broadside_wall_leave in difficulty_inequalities.gd.",
+      "acceptanceCriteria": "Built values at all four levels match the plan. The Easy ship vents after three bursts and boosts straight away past a usable wreck; Normal claims it. The self-hit rows still show no rocket hitting its own ship at Very Hard. The registry rule holds and can fail. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t5"
+      ],
+      "planSections": [
+        "2.9"
+      ]
+    },
+    {
+      "key": "t10",
+      "title": "On Very Hard an overheated Heavy Gunship hides behind a wreck to cool down, so you have to fly round it",
+      "description": "vent_takes_cover (Very Hard only) and vent_cover_extra in HeavyGunshipConfig; HeavyGunshipBrain reuses the emergency boost's cover search and claim at the start of a vent.",
+      "acceptanceCriteria": "With a usable wreck the ship hides from a still player for the second half of a 2.76 s vent, its vents open on every tick, and a circling player has a line to it for at least 1.7 s. Coming close, freeing the wreck or entering the emergency phase releases the claim. Without a wreck, at Hard, or on a route it is today's vent. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t9"
+      ],
+      "planSections": [
+        "2.10"
+      ]
+    },
+    {
+      "key": "t11",
+      "title": "On Easy a wreck always stops missiles and the bosses do not push you towards danger zones; on Hard the Fortress uses them more",
+      "description": "danger_side_bonus per level (Fortress), herds (Dreadnought), goes_round_cover (EnemyRocket, also in its pool reset list) and swaps_blocked_dumb (RocketBatteryMount, MissileCorvetteConfig).",
+      "acceptanceCriteria": "Each Easy row stands beside a Normal control: Fortress station, Dreadnought side, a rocket dying on the wreck, both launchers keeping Dumb with the same number of random draws. A pooled rocket reused by a Normal ship curves again. Values at all four levels. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t4",
+        "t9"
+      ],
+      "planSections": [
+        "2.11"
+      ]
+    },
+    {
+      "key": "t12",
+      "title": "You can lead a Missile Corvette's guided rockets into a Carrier's drones, and meet the two together in Open Space",
+      "description": "Tests that pin the counterplay in both modes (no rocket code changes) and a thirteenth random encounter, carrier_missiles, in EncounterCatalog. Updates the encounter rows that pin twelve, docs/enemy-roster.md and the two ENEMY.md files.",
+      "acceptanceCriteria": "tests/integration/test_escort_bait.gd: a drone on the line takes rocket damage in both harnesses, two hits kill it, and both controls (no drones, 250 px off the line) show no escort hit. test_cover_detour.gd proves a rocket never steers round a ship. Thirteen encounter ids, the first twelve unchanged; threat 21 is refused at Easy's budget and accepted at Normal's. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.12"
+      ]
+    },
+    {
+      "key": "t13",
+      "title": "Level 1 has a linked jamming tower on Hard and Very Hard, a gentler Carrier on Easy and extra shots on Very Hard",
+      "description": "Edit level_1_layout.tscn only: JammedPair as the last child of PlanetApproach/W19_62_0s (Hard and Very Hard), the lone jammer kept for Easy and Normal, difficulty masks on Carrier cues and one extra cue each for the Carrier and the first Heavy Gunship of CloudDescent's 62 s wave. If the owner answered no to question 1, leave the pair out and keep the lone jammer everywhere.",
+      "acceptanceCriteria": "Zero lint errors at all four difficulties against the unchanged budget. Normal compiles to the same entries, cues and seed positions. One tower at every difficulty, two linked turrets only at Hard and Very Hard. No other ship's route meets a lit Carrier beam. test_assault_determinism.gd green unedited. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t3"
+      ],
+      "planSections": [
+        "2.13"
+      ]
+    },
+    {
+      "key": "t14",
+      "title": "Both bosses are proven to go through all their phases the same way in Open Space and in Assault",
+      "description": "Let a SPECS entry in tests/helpers/mode_specs.gd carry several phase runs, each naming its driver method, and add one for the Space Fortress and two (hull, engines) for the Dreadnought.",
+      "acceptanceCriteria": "The three new runs pass in both worlds with the same parameters; an unknown driver name is reported as a failure. The Carrier's and the Heavy Gunship's runs are unchanged. Report GUT time before and after (scripts/gate-time.sh).",
+      "type": "test",
+      "complexity": "small",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.14"
+      ]
+    },
+    {
+      "key": "t15",
+      "title": "The enemy design documents describe the roster as it really shipped",
+      "description": "Rerun the design audit over everything Phases 18 to 20 changed, correct the ENEMY.md files, the stale lines in CLAUDE.md, the two config comments and docs/enemy-roster.md, and put the final roster at the top of the idea's ENEMIES.md with the old text kept below as history. Code defects found here go to Follow-ups.",
+      "acceptanceCriteria": "Each audited ship is listed in the report with what was checked and changed. test_enemy_docs.gd, test_sprite_readability.gd, test_state_light_sizes.gd, test_mode_compatibility.gd and test_difficulty_roster.gd pass. ENEMIES.md opens with 28 rows and none of its old text is lost.",
+      "type": "chore",
+      "complexity": "medium",
+      "dependsOn": [
+        "t6",
+        "t8",
+        "t10",
+        "t11",
+        "t12",
+        "t13",
+        "t14"
+      ],
+      "planSections": [
+        "1.2",
+        "2.15"
+      ]
+    },
+    {
+      "key": "t16",
+      "title": "The enemy rework is closed with a report and one play-check list for the whole of it",
+      "description": "Write the epic dossier (PRD.md, SOURCES.md, REPORT.md) in docs/epics-done/cmug352ue00egm52wcypbbwit/ and append the as-built section to DECISIONS.md. No code changes.",
+      "acceptanceCriteria": "The three files exist; REPORT.md has the numbers, the deviations, the known gaps and the play-check list that also carries the open points of Phases 17 to 19. Final figures of scripts/gate-time.sh and scripts/check-test-leaks.sh are in it.",
+      "type": "chore",
+      "complexity": "small",
+      "dependsOn": [
+        "t15"
+      ],
+      "planSections": [
+        "1.2",
+        "2.16",
+        "5",
+        "6"
+      ]
+    }
+  ]
+}
