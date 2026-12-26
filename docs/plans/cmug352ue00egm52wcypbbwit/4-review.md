@@ -155,3 +155,115 @@ t7, t8, t11, t12). They run one at a time and touch different rows, so I do not 
 - A clean window for the extra Very Hard side beam, and the Gunship's extra `cannon` cue. The plan has a fallback for the first.
 - That t1 can reach 5 s. The two files idle for roughly 7 s of their 9.2 s by my estimate, so it is possible but tight.
 - The answer rates in 2.8 (the "answers per minute" figures).
+
+---
+
+# Round 2
+
+VERDICT: APPROVED
+
+Checked at commit `9043e0e5`. The new text of 2.2 to 2.5, 2.8, 2.10, 2.12 and 2.13 was built in a scratch copy (`/tmp/rv20b`, deleted) and run. Only minor
+findings remain. An agent following the text would build the right thing in every section.
+
+## The 13 findings of round 1
+
+| # | Status | How it was checked |
+|---|---|---|
+| 1 | Resolved | Built: exactly the three named assertions fail, and all pass with the three new rules |
+| 2 | Resolved | Built: 18 scenarios give the behaviour of the table in 2.8 |
+| 3 | Resolved | Built: 30 yellow ticks before every ring, 9 scenarios in both modes |
+| 4 | Resolved | Built on both ships: only the named row breaks, and it passes with the new expectation |
+| 5 | Resolved | Built: only the four named rows fail |
+| 6 | Resolved | `test_difficulty_director.gd:126-127`; 2.12, 2.16 and t16 now say it right |
+| 7 | Resolved | 2.2 uses `rockets_refused` |
+| 8 | Resolved | 0.49 in section 5 and in 2.17 |
+| 9 | Resolved | The 232 s rule is in *For every task* |
+| 10 | Resolved | t15, t16, t17; the stale reason in `test_difficulty_roster.gd` is in 2.15 |
+| 11 | Resolved | Named in 2.13 and on the play-check list |
+| 12 | Resolved | Built: 165 ticks with the claim kept, released by a close player, or the wreck freed |
+| 13 | Resolved | "No existing row edited" in 2.2 and section 4 |
+
+## Blocking
+
+None.
+
+## Minor
+
+1. **t8: the table in 2.8 uses a 9 s period, but Very Hard's is 6.75 s.** The difficulty is applied when the ship enters the tree
+   (`base_enemy.gd:108-111`, `_enter_tree()`), so a row that writes `side_beam_period = 9.0` before `add_child()`, as
+   `test_carrier_side_beam.gd::_spawn` does (line 60), gets 6.75 s and its numbers do not match the table. I hit this. Fix: write the period after
+   `add_child()`, or expect one built `config.side_beam_period` (405 ticks). With 405 the pattern is the same: port 59, starboard 278, 683, ...
+2. **t2: the hub's tower outlives its group.** A group frees itself when its last member leaves (`turret_group.gd::_on_member_exiting`), and the
+   path-linked sector jammer is not a member. If the player kills the nest and leaves the tower, its reference to the group is dead, and the
+   lines are refreshed every frame. `PowerSource._refresh_lines()` asks `is_instance_valid(group)`; keep that check, and add a row to `test_jammer_link.gd`:
+   all members dead, tower alive, no lines, no error.
+3. **t15: "the same phrase in `carrier/ENEMY.md` near its line 151" is not there.** "One more gun" stands only in `space_fortress/ENEMY.md:296` and
+   `dreadnought/ENEMY.md:390`. What is stale at `carrier/ENEMY.md:149-151` is "It never reaches a part (enemy energy weapons never target `enemy_parts`)":
+   true for the Carrier's own parts, wrong for another ship's since Phase 19.
+4. **t9, t12, t16: three stale places are not named.** `rocket_difficulty_cap()` is described as living code in `CLAUDE.md:126` and
+   `docs/architecture/modules/global.md:1448` (t9 removes it; line 1446 also says the Jamming Structure has no difficulty map), and `open_space.md:310` says "twelve, total weight 12.75". Add them to t16's list; t9 and
+   t12 update their own ship files only.
+5. **t4: say two things the test rows already force.** The cue flag is cleared by the same lift (EMP, not engaged), or the core stays yellow through
+   an EMP. And the blink restarts on the tick after the ring: `SpaceFortress._process()` returns early while `_blink_left` runs, so otherwise the
+   yellow lasts up to `core_blink_period` longer.
+6. **t16: `small` is optimistic.** A 28-row roster plus about eight documents fits `medium` better. The process is the same, so this does not block.
+
+## Verified as correct (run in the scratch copy)
+
+- **2.13, layout.** With `jammed_pair.tscn`, the masks and both Very Hard cues in place and the three rows changed as written: `test_level1_patterns` 11,
+  `test_difficulty_layouts` 12, `test_layout_lint` 71, `test_level1_layout_play` 6, `test_layout_compiler` 31, `test_level1_laser_columns` 12,
+  `test_layout_boss_tails` 2 and `test_assault_determinism` 11 pass. No ship meets a lit beam with the 88 px half size. Normal's seed row passes unedited.
+- **2.13, cues.** Both routes flown at Normal and Very Hard with the player at five places: the Carrier's added burst is at 7.1 to 7.5 s at x 1180, the Gunship's
+  shells at 3.3 and 3.7 s at x 100 and 370. No battery or beam cue is refused, and every other shot is unchanged. All as the plan says.
+- **2.8, the state machine.** Never crosses; stays; returns before or after the first beam ends; crosses in the fade; reaches the arc early and late; EMP during
+  the first beam, while the answer waits, and during the answer; far gun dead; burning gun dies (the answer starts at once, still with its full warning);
+  crosses back during the answer; player lost during the beam; a ram falling due while the answer waits (no beam until after RECOVER); real mounts with the attack cap; Hard, Normal and Assault
+  (none). Never two beams at once. `x >= 0` is port, as in `_beam_side()`. `_answer_earned` staying true after a cancel is harmless: a side is only
+  remembered while a beam is ACTIVE. `test_carrier_side_beam` 23 and `test_carrier_ram` 19 pass.
+- **2.4, core ring.** Plain, EMP at 0.1 / 0.4 / 0.5 / 0.52 / 1.0 s left, a very short EMP, the player lost for 1 s, and Very Hard: always 30 yellow ticks, none inside the
+  EMP. `test_fortress_weapons`, `test_space_fortress`, `test_boss_phase_rules` and `test_level1_fortress_section` pass unedited.
+- **2.5.** The five files that must stay green do, as do `test_heavy_hazards`, `test_route_actions_heavy` and `test_gun_line_of_sight`. Route ships already light up
+  only for a cued gun. A sweep of every enemy scene finds only the two root lights and the bosses' part lights under opaque art, so the new gate has no other hits.
+- **2.10.** Ten scenarios in both modes: 2.75 s with cover, 1.75 s without, with the flag off, or with a wreck already claimed; vents open on every tick; a still player sees the ship for 19 to 37
+  ticks, a circling one throughout; EMERGENCY in the middle gives exactly one boost. `test_heavy_gunship` and `test_heavy_gunship_phases` pass.
+- **2.2, 2.3.** Link, pool factor, stun and the hub path built: at Very Hard the gap between bursts falls from 142 to 108 ticks; killing the tower stuns both turrets in the
+  same call; in the real hub all four turret members have 0.75 and the tower is in the owner group. `test_turret_group` 25, `test_defense_turret` 47, `test_jamming_structure` 16,
+  `test_sector_hub_patrol` 80 and `test_laser_fence` 29 pass unedited; only the `EXEMPT` entry the plan removes fails.
+- **2.12.** With the thirteenth encounter, seven other encounter and difficulty files pass unedited.
+- **Read only.** 2.4's battery lights and ram light (round 1 built them), and 2.6, 2.7, 2.9, 2.11 and 2.14 against the code (round 1 built parts of 2.9 and 2.14): death branch and payout order, bay latch, untagged ram leads, the leads the Dreadnought already
+  tags, `phases()` reading `phase_driver`, `engine_driver()` present. 28 enemy scene directories. The time allotments add up to 9.0 s.
+
+## planSections, all 17 tasks
+
+Every heading exists; every dependency comes earlier in the list; no collisions that running one task at a time does not solve. "OK" = buildable from
+its sections plus *For every task*, with title, description and criteria agreeing with the section.
+
+| Task | Sections | Result |
+|---|---|---|
+| t1 | 2.1 | OK |
+| t2 | 2.2 | OK (minor 2) |
+| t3 | 2.3 | OK |
+| t4 | 2.4 | OK (minor 5) |
+| t5 | 2.5 | OK |
+| t6 | 2.6 | OK |
+| t7 | 2.7 | OK |
+| t8 | 2.8 | OK (minor 1) |
+| t9 | 2.9 | OK (minor 4) |
+| t10 | 2.10 | OK |
+| t11 | 2.11 | OK |
+| t12 | 2.12 | OK (minor 4) |
+| t13 | 2.13 | OK |
+| t14 | 2.14 | OK |
+| t15 | 1.2, 2.15 | OK (minor 3) |
+| t16 | 1.2, 2.16 | OK (minors 4, 6) |
+| t17 | 1.2, 2.17, 5, 6 | OK |
+
+The scope is covered: both §6 items, §29 with its Very Hard branches and no HP change, §21, §23, §43, §40 and the roster document. What is dropped is in section 6 with
+a reason.
+
+## Not verified
+
+- Anything on a screen, and whether the numbers are fun.
+- 2.8's "answers per minute" figures, 2.12's hit counts and 2.13's claim that no window exists for a third side beam. The plan no longer depends on the last one.
+- That t1 can save 5 s. The fallback is now known to every task.
+- The full gate with everything built at once; I ran the files named above one at a time.
