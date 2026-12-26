@@ -63,7 +63,8 @@ wreck scenes, and returns `wreck_explosive.tscn` for any size when `explosive` i
   - A medium wreck born on the idle Assault player drifts clear of it in about 1.3 s; a large one takes about 1.8 s.
 - **Hazard, not enemy.** It registers with `Hazards`, with `kind = &"wreck"`, `radius` = body radius,
   `avoid_weight` 0.6, `velocity` = the drift it applied, and no forces. `try_claim` / `release` / `is_claimed_by`
-  delegate to its `HazardInfo`, which gives one cover user at a time (t13 / t14). It is never in `enemies`, never
+  delegate to its `HazardInfo`, which gives one cover user at a time (the Sniper, a Fighter, and a nearly dead Heavy Gunship
+  behind its emergency boost). It is never in `enemies`, never
   scored, never a homing target and never in the enemy container.
 
 ## Lifetime (one owner)

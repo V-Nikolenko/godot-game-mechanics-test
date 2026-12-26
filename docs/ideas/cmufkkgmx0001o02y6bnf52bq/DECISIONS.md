@@ -6195,3 +6195,7 @@ Dreadnought; "the three armoured" = the last three.
 - The 176 px hull radius is a config value, `danger_clearance`. "Within `herd_range`" and "nearest" are measured to the danger's edge, not its centre.
 - Herding also runs in RECOVER (the loiter after a ram); not in the crippled HOLD.
 
+
+**As built, t14 (the Heavy Gunship's cover boost).**
+- As planned: `_find_cover()` in `HeavyGunshipBrain`, the claim in `cover_claim`, config `cover_search_range` / `cover_min_radius` / `cover_standoff` / `cover_reach`; 75 degrees and 100 px are brain constants.
+- It does not look for cover with the player already inside `min_range`: the claim would be given up on the next tick and the boost would have been bent for nothing.

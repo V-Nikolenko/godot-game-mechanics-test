@@ -27,6 +27,14 @@
 ##                            and curve toward the nearest projectile-rect edge; freed once outside it. Nothing is ticked: no fire.
 ##   IDLE / NOTICING / RETURNING [SEARCH / REPOSITION]  the Open Space hub idle through `AnchorIdle` (the corvette's), mounts scanning.
 ##
+## THE COVER BOOST (Phase 19 §2.14). Before an emergency boost it looks for a wreck to hide behind (`_find_cover()`): one big enough, not
+## claimed by another ship, whose cover point (behind it as the player sees it) is in reach, within `COVER_MAX_TURN_DEG` of today's direction,
+## reached on a path that stays clear of it and, with a corridor, inside it. It claims that wreck (so its own avoidance drops it), boosts to the
+## point with room left to brake, and until the missile window closes `arrive`s there instead of flying its arc, still side-on. Its guns fall
+## silent by their own sight rule; the rear missiles fire past cover. The claim is given up when the window closes, the wreck goes, the player
+## comes inside `min_range`, DISENGAGE is pending or the brain stops. Nothing usable: today's boost, bit for bit. Not on a route (the brain is
+## suspended there).
+##
 ## THE CHOSEN SIDE. Port is the hull's left: with the art nose-down (local +y), port is local +x. The side is chosen the first time one is needed
 ## as the side the player is on, and kept while its battery lives (so the hull never flips needlessly); when that battery dies it becomes the
 ## other side, and the mover's `max_turn_rate` swings the nose the shorter way (module death changes movement). No live battery: the nose (the
@@ -96,6 +104,10 @@ const MAX_IDLE_PHASE_OFFSET := 0.35
 const ORBIT_MAX_LEAD := 0.35
 ## Floating-point slack for the brain's own clocks (132 ticks of 1/60 s must reach 2.2 s).
 const CLOCK_EPS := 1e-6
+## The cover boost: a cover point further round than this from today's direction (degrees) is not used.
+const COVER_MAX_TURN_DEG := 75.0
+## The straight path to a cover point keeps this far from that wreck's edge (px): more than the hull's half-diagonal (91).
+const COVER_PATH_CLEARANCE := 100.0
 
 ## Set by `heavy_gunship.gd` before the first tick. A fresh default keeps a bare brain steppable.
 var config: HeavyGunshipConfig = HeavyGunshipConfig.new()
@@ -128,6 +140,8 @@ var vents_opened: int = 0
 var emergency_boosts: int = 0
 ## The last emergency boost's commanded unit direction (read by the rows; the corridor may filter the motion itself).
 var emergency_boost_dir: Vector2 = Vector2.ZERO
+## The wreck this gunship boosted behind and still holds (claimed by the hull); null when none.
+var cover_claim: HazardInfo
 ## Every gun mount's `telegraph_gate` (the root passes it to `ModularHull.build_mounts()`).
 var attack_gate: Callable = Callable(self, &"attack_gate_open")
 
@@ -185,6 +199,11 @@ func bind_mounts(hull: ModularHull, armed: Callable) -> void:
 		_shield = cannon.get_node_or_null(^"Shield") as EnemyShield
 
 
+## A hull freed in its window leaves the wreck free for another ship.
+func _exit_tree() -> void:
+	_release_cover()
+
+
 func tick(delta: float) -> void:
 	# The exit reads no player, ticks no mount, shows no light (OFF since entry) and no longer needs the budget or the break rearm: the short
 	# path keeps the exit probe cheap. A DISENGAGE entered later in this tick takes the branch below once.
@@ -239,6 +258,8 @@ func enter_phase(p: Phase) -> void:
 		_close_vents()
 	phase = p
 	_phase_time = 0.0
+	if p != Phase.EMERGENCY:
+		_release_cover()
 	if p == Phase.IDLE:
 		reset_idle_profile()
 	match p:
@@ -260,6 +281,7 @@ func enter_phase(p: Phase) -> void:
 ## at that moment is cancelled (`scan(0.0)`) rather than left frozen on the light, an open VENT closes and every light goes OFF.
 func on_suspended() -> void:
 	anchor_idle = null
+	_release_cover()
 	if phase == Phase.VENT:
 		_close_vents()
 	_scan_mounts(0.0)
@@ -576,28 +598,113 @@ func _tick_vent(delta: float, target: TargetInfo) -> void:
 
 
 ## EMERGENCY: a committed boost away every `emergency_period` (the first on entry), the arc at the emergency range and the broadside facing
-## between and through them, so the batteries keep firing; the rear missiles open after each boost (`_tick_weapons`).
+## between and through them, so the batteries keep firing; the rear missiles open after each boost (`_tick_weapons`). After a boost behind a
+## wreck it holds the cover point instead of the arc (header, THE COVER BOOST).
 func _tick_emergency(delta: float, target: TargetInfo) -> void:
 	_emergency_clock += delta
+	if cover_claim != null and _cover_over(target):
+		_release_cover()
 	if target.has_target and _emergency_clock >= config.emergency_period - CLOCK_EPS:
-		_try_emergency_boost(target)
-	_hold_arc(delta, target)
+		_try_emergency_boost(target, delta)
+	if cover_claim != null and not mover.is_boosting():
+		_orbit_synced = false  # the arc resumes from wherever the hold leaves the hull
+		mover.arrive(_cover_point(cover_claim, target.position), config.max_speed)
+		_face_broadside(target)
+	else:
+		_hold_arc(delta, target)
 	_tick_weapons(delta, target)
 
 
-## One emergency boost away from the player along `break_contact` (BREAK_AWAY's direction), unless one is running, DISENGAGE is pending or (Assault)
-## the boost would outlast the budget. A refused boost is retried every tick and opens no window.
-func _try_emergency_boost(target: TargetInfo) -> bool:
+## One emergency boost away from the player along `break_contact` (BREAK_AWAY's direction), or behind a wreck when one is usable, unless one is
+## running, DISENGAGE is pending or (Assault) the boost would outlast the budget. A refused boost is retried every tick and opens no window.
+## [param delta] is the tick: the shortest boost there is.
+func _try_emergency_boost(target: TargetInfo, delta: float) -> bool:
 	if mover.is_boosting() or _disengage_pending:
 		return false
 	if _assault() and (_expiry_seen or budget.remaining() < config.emergency_boost_seconds):
 		return false
 	var dir := Steering.break_contact(actor.global_position, target.position, target.velocity, -orbit_dir, 1.0)
-	mover.boost(dir, config.emergency_boost_speed, config.emergency_boost_seconds)
+	_release_cover()
 	_emergency_clock = 0.0
 	emergency_boosts += 1
-	emergency_boost_dir = dir.normalized()
+	var cover := _find_cover(target.position, dir)
+	if cover != null and cover.try_claim(actor):
+		cover_claim = cover
+		_boost_to(_cover_point(cover, target.position), delta)
+	else:
+		mover.boost(dir, config.emergency_boost_speed, config.emergency_boost_seconds)
+		emergency_boost_dir = dir.normalized()
 	return true
+
+
+## A boost that ends with room to brake before [param point]: after it the hull slows only at `braking`, so `distance / speed` seconds would
+## overshoot by hundreds of px.
+func _boost_to(point: Vector2, delta: float) -> void:
+	var to_point := point - actor.global_position
+	var distance := to_point.length()
+	var braking := mover.braking if mover.braking > 0.0 else mover.acceleration
+	var speed := config.emergency_boost_speed
+	var stop := 0.0
+	if braking > 0.0:
+		speed = minf(speed, sqrt(2.0 * braking * distance))
+		stop = speed * speed / (2.0 * braking)
+	mover.boost(to_point, speed, clampf((distance - stop) / speed, delta, config.emergency_boost_seconds))
+	emergency_boost_dir = to_point / distance
+
+
+# ── Cover ───────────────────────────────────────────────────────────────────────────────────────
+
+## The usable wreck that turns the boost least from [param away], or null. None with the player already inside `min_range` (the claim would be
+## given up on the next tick).
+func _find_cover(player: Vector2, away: Vector2) -> HazardInfo:
+	var pos := actor.global_position
+	if Hazards.count() == 0 or pos.distance_to(player) < config.min_range:
+		return null
+	var corridor := mover.constraint.inner_rect() if mover.constraint != null else Rect2()
+	var best: HazardInfo = null
+	var best_turn := deg_to_rad(COVER_MAX_TURN_DEG)
+	for info: HazardInfo in Hazards.around(pos, config.cover_search_range):
+		if not info.line_of_sight_blocker or info.radius < config.cover_min_radius or (info.is_claimed() and not info.is_claimed_by(actor)):
+			continue
+		var point := _cover_point(info, player)
+		var to_point := point - pos
+		var distance := to_point.length()
+		if distance < 1.0 or distance > config.cover_reach:
+			continue
+		var turn := absf(away.angle_to(to_point))
+		if turn > best_turn:
+			continue
+		if Geometry2D.get_closest_point_to_segment(info.position, pos, point).distance_to(info.position) < info.radius + COVER_PATH_CLEARANCE:
+			continue
+		if corridor.has_area() and not corridor.has_point(point):
+			continue
+		best = info
+		best_turn = turn
+	return best
+
+
+## Behind [param info] as [param player] sees it, `cover_standoff` beyond its edge. Read every tick: the player moves and a wreck drifts.
+func _cover_point(info: HazardInfo, player: Vector2) -> Vector2:
+	return info.position + (info.position - player).normalized() * (info.radius + config.cover_standoff)
+
+
+## True once the held wreck is no longer to be used: the missile window has closed, the wreck is gone (freed, retiring — which drops the claim —
+## or no longer blocking sight), the player is lost or inside `min_range`, or DISENGAGE is pending.
+func _cover_over(target: TargetInfo) -> bool:
+	if not target.has_target or _disengage_pending:
+		return true
+	if _emergency_clock >= config.emergency_boost_seconds + config.missile_window - CLOCK_EPS:
+		return true
+	if not cover_claim.is_claimed_by(actor) or not is_instance_valid(cover_claim.source) or cover_claim.source.is_queued_for_deletion() \
+			or not cover_claim.line_of_sight_blocker:
+		return true
+	return actor.global_position.distance_to(target.position) < config.min_range
+
+
+func _release_cover() -> void:
+	if cover_claim != null:
+		cover_claim.release(actor)
+		cover_claim = null
 
 
 ## The arc and the broadside facing; during a boost only the facing (the arc re-syncs from wherever the boost leaves the hull).

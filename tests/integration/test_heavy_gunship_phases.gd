@@ -25,12 +25,25 @@ const KEYS := {
 const ROUTE_AT := Vector2(500.0, 200.0)
 const PORT_SPOT := Vector2(656.3, 568.2)
 const ROUTE_DT := 1.0 / 64.0
+## The cover rows' wrecks: `wreck_large` scaled to a radius.
+const WRECK_LARGE: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_large.tscn")
+## A usable cover point lies this far round from "straight away" on the side the emergency boost takes (that boost itself is ~31 degrees).
+const COVER_BEARING_DEG := 80.0
+const _SPEEDUP := 16
 
 var _root: Node
+var _saved_idle_time_scale := 0.0  # > 0 while `_fresh_idle_delta()` holds the clock
+var _saved_clock: Array = []  # [time_scale, ticks, max_steps] while the physics row runs
 
 
 func after_each() -> void:
 	_root = null
+	_thaw_idle_clock()
+	if not _saved_clock.is_empty():
+		Engine.time_scale = _saved_clock[0]
+		Engine.physics_ticks_per_second = _saved_clock[1]
+		Engine.max_physics_steps_per_frame = _saved_clock[2]
+		_saved_clock = []
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -440,3 +453,275 @@ func test_a_wrecked_gun_sparks_and_an_intact_gun_or_wrecked_vent_does_not(mode: 
 	assert_true((hull.module(&"battery_port").get_node("WreckSparks") as WreckSparks).is_running(), "the wrecked battery")
 	assert_false((hull.module(&"cannon").get_node("WreckSparks") as WreckSparks).is_running(), "an intact gun")
 	assert_null(hull.module(&"vent_port").get_node_or_null("WreckSparks"), "a vent never sparks")
+
+
+# ══ The cover boost (Phase 19 §2.14, docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md) ═════════════
+# An emergency boost goes behind a wreck when one is usable. Hand-ticked, so the sight line is measured as geometry.
+
+## The `test_heavy_gunship.gd` helper: a hand-ticked `move_and_slide()` moves by the idle delta, so the idle clock is slowed to ≈ 0.
+func _fresh_idle_delta() -> void:
+	if _saved_idle_time_scale <= 0.0:
+		_saved_idle_time_scale = Engine.time_scale
+		Engine.time_scale *= 1e-6
+	await get_tree().process_frame
+
+
+func _thaw_idle_clock() -> void:
+	if _saved_idle_time_scale > 0.0:
+		Engine.time_scale = _saved_idle_time_scale
+		_saved_idle_time_scale = 0.0
+
+
+func _scale_clock() -> void:
+	_saved_clock = [Engine.time_scale, Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame]
+	Engine.physics_ticks_per_second *= _SPEEDUP
+	Engine.max_physics_steps_per_frame *= _SPEEDUP
+	Engine.time_scale *= _SPEEDUP
+
+
+## A started gunship at [param start] (default: its spawn), one hit and one tick from its first emergency boost.
+func _boost_ship(h, start := Vector2.INF) -> HeavyGunship:
+	var g := _spawn(h)
+	g.collision_mask = 0
+	var at := start if start.is_finite() else g.global_position
+	_tick(g)  # starts the brain, which draws the way round it goes
+	g.global_position = at
+	g.velocity = Vector2.ZERO
+	return g
+
+
+## The direction today's emergency boost takes from where [param g] is.
+func _today(h, g: HeavyGunship) -> Vector2:
+	return Steering.break_contact(g.global_position, h.player.global_position, Vector2.ZERO, -_brain(g).orbit_dir, 1.0).normalized()
+
+
+## A point [param d] px from [param g], [param deg] round from straight away from the player towards the side today's boost takes.
+func _spot(h, g: HeavyGunship, d: float, deg: float) -> Vector2:
+	var away: Vector2 = (g.global_position - h.player.global_position).normalized()
+	return g.global_position + away.rotated(signf(away.angle_to(_today(h, g))) * deg_to_rad(deg)) * d
+
+
+## A still wreck of radius [param r] placed so that its cover point is [param point].
+func _cover_wreck(h, point: Vector2, r: float) -> Wreck:
+	var wreck := WRECK_LARGE.instantiate() as Wreck
+	var s := r / ((wreck.get_node("CollisionShape2D") as CollisionShape2D).shape as CircleShape2D).radius
+	wreck.scale = Vector2(s, s)
+	h.root.add_child(wreck)
+	wreck.set_physics_process(false)  # after `add_child`: an Assault wreck drifts
+	var player: Vector2 = h.player.global_position
+	wreck.global_position = point - (point - player).normalized() * (r + SHIPPED.cover_standoff)
+	return wreck
+
+
+## True when [param wreck] stands between [param from] and the player.
+func _hides(h, wreck: Wreck, from: Vector2) -> bool:
+	var at := wreck.global_position
+	return Geometry2D.get_closest_point_to_segment(at, from, h.player.global_position).distance_to(at) <= wreck.body_radius()
+
+
+## Hits [param g] into `emergency` and runs the tick that boosts.
+func _boost(g: HeavyGunship) -> void:
+	_hit_to(g, 210)
+	_tick(g)
+	assert_eq(_brain(g).emergency_boosts, 1, "precondition: it boosted")
+
+
+func test_it_boosts_behind_a_wreck_and_stays_there_for_the_window(mode: String = use_parameters(MODES)) -> void:
+	for d: float in [200.0, 400.0]:
+		if d > 200.0 and mode == "assault":
+			continue  # 400 px from the spawn is out of the corridor
+		await _fresh_idle_delta()
+		var h = _world(mode)
+		var g := _boost_ship(h)
+		var point := _spot(h, g, d, COVER_BEARING_DEG)
+		var wreck := _cover_wreck(h, point, 40.0)
+		var label := "%s, %d px" % [mode, d]
+		var toward := (point - g.global_position).normalized()
+		assert_false(_hides(h, wreck, g.global_position), "%s: precondition: the player sees it" % label)
+		_boost(g)
+		assert_true(wreck.hazard_info().is_claimed_by(g), "%s: it claims the wreck" % label)
+		assert_almost_eq(_brain(g).emergency_boost_dir, toward, Vector2(0.01, 0.01), "%s: and reports the way it went" % label)
+		var worst := 0.0
+		var seen := 0
+		# The window closes 2.9 s (174 ticks) after the boost started.
+		for i in range(1, 174):
+			_tick(g)
+			if i >= 96:
+				worst = maxf(worst, g.global_position.distance_to(point))
+				seen += 0 if _hides(h, wreck, g.global_position) else 1
+		assert_lt(worst, 40.0, "%s: at the cover point from 1.6 s to the end of the window" % label)
+		assert_eq(seen, 0, "%s: ticks of that in the player's sight" % label)
+		assert_true(wreck.hazard_info().is_claimed_by(g), "%s: still claimed" % label)
+		_tick(g)
+		assert_false(wreck.hazard_info().is_claimed(), "%s: the window closed: released" % label)
+
+
+## The control of the row above: `distance / speed` seconds of boost leaves no room to brake.
+func test_a_boost_of_distance_over_speed_overshoots_the_cover_point() -> void:
+	await _fresh_idle_delta()
+	var h = _world("open_space")
+	var g := _boost_ship(h)
+	var point := _spot(h, g, 200.0, COVER_BEARING_DEG)
+	var speed := SHIPPED.emergency_boost_speed
+	_brain(g).mover.boost(point - g.global_position, speed, 200.0 / speed)
+	for i in 96:
+		if not _brain(g).mover.is_boosting():
+			_brain(g).mover.arrive(point, SHIPPED.max_speed)
+		var before := g.global_position
+		_brain(g).mover.step(DT)
+		g.global_position = before + g.velocity * DT
+	assert_gt(g.global_position.distance_to(point), 40.0)
+
+
+## Real physics, once: the salvo it fires from behind the wreck curves round it (every one a guided rocket, the line being blocked).
+func test_its_salvo_gets_past_the_wreck_it_hides_behind() -> void:
+	await _fresh_idle_delta()  # the starting tick by hand turns the hull alike on any machine
+	var h = _world("open_space")
+	var g := _boost_ship(h)
+	var wreck := _cover_wreck(h, _spot(h, g, 200.0, COVER_BEARING_DEG), 40.0)
+	var centre := wreck.global_position
+	var axis: Vector2 = (h.player.global_position - centre).normalized()
+	var flying: Array = []
+	var from_cover := [0]
+	g.modular_hull().mounts_of(HeavyGunshipBrain.MISSILES)[0].round_fired.connect(func(p: Node2D) -> void:
+		var live := {"rocket": p, "live": true}
+		p.connect(&"expired", func() -> void: live["live"] = false, CONNECT_ONE_SHOT)
+		flying.append(live)
+		if _brain(g).cover_claim != null:
+			from_cover[0] += 1)
+	_hit_to(g, 210)
+	_thaw_idle_clock()
+	_scale_clock()
+	g.set_physics_process(true)
+	var past := 0
+	for i in 420:
+		await get_tree().physics_frame
+		for live: Dictionary in flying:
+			if live["live"] and (live["rocket"].global_position - centre).dot(axis) > wreck.body_radius():
+				live["live"] = false
+				past += 1
+		if past > 0:
+			break
+	assert_gt(from_cover[0], 0, "precondition: rockets left while it held its cover")
+	assert_gt(past, 0, "rockets past the wreck")
+
+
+func test_two_gunships_do_not_share_a_wreck(mode: String = use_parameters(MODES)) -> void:
+	await _fresh_idle_delta()
+	var h = _world(mode)
+	var first := _boost_ship(h)
+	var second := _boost_ship(h)
+	var wreck := _cover_wreck(h, _spot(h, first, 200.0, COVER_BEARING_DEG), 40.0)
+	var today := _today(h, second)
+	_boost(first)
+	_boost(second)
+	assert_true(wreck.hazard_info().is_claimed_by(first), mode)
+	assert_null(_brain(second).cover_claim, mode)
+	assert_eq(_brain(second).emergency_boost_dir, today, "%s: the other one boosts as today" % mode)
+
+
+## Each row is the usable geometry with one rule broken: the boost is today's, direction and length.
+func test_an_unusable_wreck_leaves_the_boost_as_it_was(mode: String = use_parameters(MODES)) -> void:
+	# [why, cover point distance, bearing off straight-away, wreck radius]
+	var rows := [["the wrong side", 200.0, -COVER_BEARING_DEG, 40.0], ["a wreck too small to hide behind", 200.0, COVER_BEARING_DEG, 25.0],
+			["the wreck in the way of the path", 300.0, 31.0, 40.0]]
+	if mode == "open_space":
+		rows.append(["out of reach", 480.0, 85.0, 40.0])
+	for row: Array in rows:
+		await _fresh_idle_delta()
+		var h = _world(mode)
+		var g := _boost_ship(h)
+		var wreck := _cover_wreck(h, _spot(h, g, row[1], row[2]), row[3])
+		var label := "%s: %s" % [mode, row[0]]
+		var today := _today(h, g)
+		_boost(g)
+		assert_eq(_brain(g).emergency_boost_dir, today, label)
+		assert_false(wreck.hazard_info().is_claimed(), label)
+		var ticks := 0
+		while _brain(g).mover.is_boosting():
+			_tick(g)
+			ticks += 1
+		assert_between(ticks + 1, 54, 55, "%s: the whole 0.9 s of it" % label)
+
+
+## Assault only: a cover point outside the corridor. Open Space, with no corridor, takes the same wreck.
+func test_a_cover_point_outside_the_corridor_is_not_used(mode: String = use_parameters(MODES)) -> void:
+	await _fresh_idle_delta()
+	var h = _world(mode)
+	h.player.global_position = Vector2(640.0, 620.0)
+	var g := _boost_ship(h, Vector2(640.0, -330.0))
+	var point := _spot(h, g, 200.0, 60.0)
+	assert_lt(point.y, -380.0, "precondition: above the corridor")
+	var wreck := _cover_wreck(h, point, 40.0)
+	var today := _today(h, g)
+	_boost(g)
+	assert_eq(wreck.hazard_info().is_claimed(), mode == "open_space", mode)
+	assert_eq(_brain(g).emergency_boost_dir == today, mode == "assault", mode)
+
+
+func test_a_wreck_destroyed_in_the_window_hands_back_the_arc(mode: String = use_parameters(MODES)) -> void:
+	await _fresh_idle_delta()
+	var h = _world(mode)
+	var g := _boost_ship(h)
+	var point := _spot(h, g, 200.0, COVER_BEARING_DEG)
+	var wreck := _cover_wreck(h, point, 40.0)
+	_boost(g)
+	for i in 120:
+		_tick(g)
+	assert_lt(g.global_position.distance_to(point), 40.0, "%s: precondition: there" % mode)
+	assert_lt(g.velocity.length(), 45.0, "%s: precondition: and all but still" % mode)
+	wreck.free()
+	for i in 50:  # still inside the window
+		_tick(g)
+	assert_null(_brain(g).cover_claim, mode)
+	assert_gt(g.velocity.length(), 60.0, "%s: flying its arc again" % mode)
+
+
+func test_the_claim_is_given_up(mode: String = use_parameters(MODES)) -> void:
+	for why: String in ["the player closes in", "it disengages", "a rail takes it", "it dies"]:
+		await _fresh_idle_delta()
+		var h = _world(mode)
+		var g := _boost_ship(h)
+		var wreck := _cover_wreck(h, _spot(h, g, 200.0, COVER_BEARING_DEG), 40.0)
+		var info := wreck.hazard_info()
+		_boost(g)
+		_tick(g)
+		var label := "%s: %s" % [mode, why]
+		assert_true(info.is_claimed(), "%s: precondition" % label)
+		match why:
+			"the player closes in":
+				h.player.global_position = g.global_position + Vector2(0.0, SHIPPED.min_range - 10.0)
+				_tick(g)
+			"it disengages":
+				_brain(g).enter_phase(Phase.DISENGAGE)
+			"a rail takes it":
+				g.suspend_ai()
+			"it dies":
+				g.health.set_health(0)
+				await get_tree().process_frame
+		assert_false(info.is_claimed(), label)
+
+
+## No hazard at all: two boosts, each today's direction and length.
+func test_with_no_wreck_the_boosts_are_as_before(mode: String = use_parameters(MODES)) -> void:
+	await _fresh_idle_delta()
+	var h = _world(mode)
+	var g := _boost_ship(h)
+	var brain := _brain(g)
+	_hit_to(g, 210)
+	var lengths: Array = [0, 0]
+	var boosts := 0
+	for i in 7 * 60:
+		var today := _today(h, g)
+		_tick(g)
+		if brain.emergency_boosts != boosts:
+			boosts = brain.emergency_boosts
+			assert_eq(brain.emergency_boost_dir, today, "%s: boost %d" % [mode, boosts])
+			if mode == "open_space":
+				assert_almost_eq(g.velocity, today * SHIPPED.emergency_boost_speed, Vector2(0.01, 0.01), "%s: and its speed" % mode)
+		if _brain(g).mover.is_boosting():
+			lengths[boosts - 1] += 1
+		assert_null(brain.cover_claim, mode)
+	assert_eq(boosts, 2, mode)
+	for n: int in lengths:
+		assert_between(n + 1, 54, 55, "%s: each the whole 0.9 s" % mode)

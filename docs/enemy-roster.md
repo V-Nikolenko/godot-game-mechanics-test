@@ -341,6 +341,8 @@ reversing every 5–8 s; when that battery dies it swings the other side round, 
 **Phases:** at or below 60 % hull it overheats (each battery fires a wall of five rounds 28 px apart instead of its burst; bursts build heat,
 the fourth opens the vents; a heat glow on the hull), at or below 30 % it runs (two walls a burst, a boost every 5 s, rear missiles; cracks on
 the hull). The walls and the overlays happen on a route too; a `battery` cue fires whichever is armed when it starts.
+Off a route, an emergency boost goes **behind a wreck** when one is in reach (Phase 19): it claims it, holds 160 px behind it for the missile
+window, side-on, and its guided rockets come round it.
 
 **Assault:** inside the corridor, its arc held within ±70° of straight above the player; an `EngagementBudget` of 9.0 s, then a curved DISENGAGE
 exit (300 px/s) measured by `tests/helpers/ph10_exit_keys.gd`. A telegraph that would outlive the budget is refused, and it never opens fire from

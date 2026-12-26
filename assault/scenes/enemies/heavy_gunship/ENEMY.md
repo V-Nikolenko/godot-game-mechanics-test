@@ -101,6 +101,17 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
   or asteroid is Pursuit, which goes round it (`CoverDetour`). From each boost's end the **rear Missiles** pod may fire for
   2 s at a player behind the hull (inside the rear 200°: a pursuer), and only a salvo that fits in the window starts. The pod's own 5.5 s cooldown
   means it fires after every other boost. No break-away, no venting. **It never despawns because it is hurt**: in Open Space it fights until killed.
+- **The boost behind a wreck** (Phase 19 §2.14). Before an emergency boost it looks for cover within `cover_search_range` 650: a sight-blocking
+  hazard of radius `cover_min_radius` 36 or more (a smaller one hides nothing of this hull) that no other ship has claimed. The **cover point**
+  is behind it as the player sees it, `cover_standoff` 160 px beyond its radius (half the hull's diagonal is 91 px, and a guided rocket needs
+  the room to come round). It is usable within `cover_reach` 450 px, within 75° of the normal break-away direction, on a straight path that stays
+  100 px off that wreck's edge and, in Assault, inside the corridor. The smallest turn wins. The hull **claims** the wreck (so its own avoidance
+  drops it) and boosts with room to brake: speed `min(420, sqrt(2 × braking × distance))`, only as long as needed (at most 0.9 s). Then, until the
+  missile window closes (2.9 s after the boost started), it `arrive`s at the cover point, side-on, instead of flying its arc; the point follows
+  the player and a drifting wreck. Its guns fall silent behind the wreck (their own sight rule) and the guided rockets come round it. The claim is
+  given up when the window closes, the wreck goes, the player comes inside `min_range` 260, DISENGAGE is pending, or the hull dies or is
+  suspended; then the arc resumes. It does not look with the player already inside 260 px. With nothing usable the boost is exactly the old one.
+  Gate: the cover rows of `test_heavy_gunship_phases.gd`.
 - **Weapons:** the mounts are built by `ModularHull.build_mounts()`. Every gun mount is ticked with `can_fire` from its own
   `TurretMount.line_clear()` (a ray from that gun's muzzle: a wreck in one gun's way does not silence the others, and the missile pod fires past
   cover); in Assault nothing fires while the hull is outside the view. A destroyed part's mounts are unpowered for good and its light
@@ -244,7 +255,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 5 | Player approaches from behind? | Below `emergency_ratio` 0.3 the rear pod fires at a player inside `missile_rear_arc_deg` 200 for `missile_window` 2.0 s after a boost. Before that the rear is open, unless a battery is turned that way. |
 | 6 | Player boosts away? | In EMERGENCY it boosts and the pod reaches a chaser; otherwise it cannot catch a boost and goes home beyond `lose_radius` 1500 (`test_heavy_gunship.gd`). |
 | 7 | Fights off-screen? | Open Space: yes, by distance and sight, no camera. Assault: no mount fires while the hull is outside the view. |
-| 8 | Retreat or reposition? | BREAK_AWAY (`break_speed` 360 for 0.7 s, once per `break_rearm` 3 s); EMERGENCY boosts every `emergency_period` 5 s; DISENGAGE after `engage_seconds` 9 in Assault. It never leaves because it is hurt. |
+| 8 | Retreat or reposition? | BREAK_AWAY (`break_speed` 360 for 0.7 s, once per `break_rearm` 3 s); EMERGENCY boosts every `emergency_period` 5 s, behind a wreck when one is usable (`test_heavy_gunship_phases.gd`); DISENGAGE after `engage_seconds` 9 in Assault. It never leaves because it is hurt. |
 | 9 | Distinct telegraph? | The hull `StateLight` and the firing part's `Light` turn yellow for the mount's charge (0.6 s for a wall); orange vents mean it is venting. It never shows white. |
 | 10 | Does killing it change the encounter? | Per part: a destroyed battery, cannon or pod is silent for good and the ship turns its other side round (`test_heavy_gunship.gd`). Its death leaves a piece of hull as cover half the time (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space and the player's position only; the hub patrol idles on `AnchorIdle` (`test_heavy_gunship.gd`, `test_mode_compatibility.gd`). |
@@ -255,7 +266,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 16 | Better combined with? | The Missile Corvette and Fighters (`heavy_patrol`) or a swarm (`gunship_swarm`) in `open_space/systems/encounters/encounter_catalog.gd`. |
 | 17 | Deterministic tests? | Yes: `test_heavy_gunship.gd`, `test_heavy_gunship_phases.gd`, `test_route_actions_heavy.gd`, `test_difficulty_heavies.gd`, `test_mode_compatibility.gd`. Nothing was play-tested. |
 
-**Known gaps:** the rear is open until the last phase (accepted: it is the way in); the hull shows nothing above 60 %; no heat, VENT or boost on a route, so a route phase changes the broadside weapon and the overlays only; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the rear is open until the last phase (accepted: it is the way in); the hull shows nothing above 60 %; no heat, VENT or boost on a route, so a route phase changes the broadside weapon and the overlays only, and a level never shows the boost behind a wreck; that boost checks only its chosen wreck (not another hazard on the way or at the cover point), it is not tried with the player inside 260 px, and the hold wobbles by up to 10 px; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 

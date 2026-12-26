@@ -77,6 +77,17 @@ const DIFFICULTY_LEVERS := {
 @export var emergency_range: float = 800.0
 @export var emergency_assault_extra: float = 120.0
 
+@export_group("Cover")
+## Before an emergency boost it looks for a sight-blocking hazard this close (px) with at least `cover_min_radius` (px): a smaller wreck hides
+## nothing of a 112 x 144 hull.
+@export var cover_search_range: float = 650.0
+@export var cover_min_radius: float = 36.0
+## The cover point lies behind the wreck, seen from the player, this far beyond its radius (px). The hull's half-diagonal is 91 px and a
+## Pursuit rocket needs the room to come round: straight at a wreck of r 65 all pass from 160 px, 6 of 9 from 120.
+@export var cover_standoff: float = 160.0
+## A cover point further than this from the hull (px) is out of reach of one boost.
+@export var cover_reach: float = 450.0
+
 @export_group("Defense")
 ## The nose cannon's local `EnemyShield` (Ph5), written onto `Modules/Cannon/Shield`: a frontal arc that protects the cannon's own HP only.
 @export var shield_arc_deg: float = 120.0
