@@ -117,7 +117,7 @@ anchor sliding the hull sideways. Every number is in the config groups `Movement
   circle on its **engaged side** (it closes on a curve, never head-on); inside, it flies that circle's tangent turned toward the player by
   `clamp((d − 700) × radial_gain 0.002, ±0.6)` rad. Clockwise engages starboard, counter-clockwise port. 120 px/s at 0.35 rad/s: a full turn is ≈ 343 px, so
   a 420 px/s player out-circles it (the counterplay).
-- The engaged side prefers the side whose broadside lives (both or neither: keep), at most one switch per `side_switch_min` 6 s; seeded 50 / 50 at spawn
+- The engaged side prefers the side whose broadside lives (both or neither: keep, or *Herding* below), at most one switch per `side_switch_min` 6 s; seeded 50 / 50 at spawn
   (`engaged_side()`, +1 port / −1 starboard). In `listing` it is forced to the dead engine's side at once, even when that broadside is a wreck (its silent side
   then faces the player: the reward for that combination).
 - Jets: the player within ±40° of the stern and within 1000 px for 1.5 s, cooldown 8 s ready (counted from each firing) → turn rates × 2.5 for 1.5 s (the
@@ -149,6 +149,12 @@ wreck. Only the direction changes, never the speed, and the heading is replaced 
 ahead it keeps hull centre to edge at least 105 px (half its width is 104) past a wreck of r 25 or 65 or a well; listing, at least 55 px. Danger that appears
 inside its turning circle cannot be avoided. The ram (LINE_UP, WIND_UP, CHARGE) ignores hazards, so it can be baited into a well; the crippled HOLD cannot
 steer and is dragged; Assault does not steer at all.
+
+**Herding (Phase 19 t13), Open Space HUNT only** (RECOVER included). With both broadsides live, or both dead, and a danger reaching within `herd_range` 900 px of
+the player, it orbits the way that brings it sooner to the far side of the nearest one, with the player in between, so getting away from the ship means moving
+towards the danger. A hull already within `herd_settle_deg` 20° of that point keeps its side; `side_switch_min` still limits switches; `listing` and a single
+live broadside still decide. A danger is what `Hazards.dangers_around()` returns (wells, reactor fields, lit anomalies; not wrecks, jammers or any engine wake).
+Assault has no orbit to choose.
 
 **Assault: a stadium loop in the top half of the resting view.** ENTER straight down at 140 px/s to the upper leg (y 160), then HUNT flies a counter-clockwise
 stadium by pure pursuit (120 px ahead): legs at world y 160 (leftwards, port facing down) and 400 (rightwards, starboard facing down) over x = spawn x ± 380,
@@ -369,7 +375,7 @@ hurtbox and the hull's sockets are exact.
 | 5 | Player approaches from behind? | `jets_turn_factor` 2.5 for `jets_seconds` 1.5 swings the stern round after `jets_trigger` 1.5 s behind it; the engines lay a wake there. |
 | 6 | Player boosts away? | It cannot catch a boost: beyond `lose_radius` 1800 for `lose_seconds` 4, or past `hunt_leash_radius` 1400, it goes home cold. |
 | 7 | Fights off-screen? | Open Space: yes, no camera. Assault: each mount is silent while its own pivot is outside the view. |
-| 8 | Retreat or reposition? | The leash return, the jets and a side switch at most once per `side_switch_min` 6 s; no retreat in Assault. |
+| 8 | Retreat or reposition? | The leash return, the jets and a side switch at most once per `side_switch_min` 6 s; near a well it orbits to the far side of it (*Herding*); no retreat in Assault. |
 | 9 | Distinct telegraph? | The torpedo's 1.0 s lock lamp, the rack's glow, the ram's `RamLane` with engine lights yellow then white in the charge, and the core blinking orange in `critical`. The broadsides show none. |
 | 10 | Does killing it change the encounter? | Per part: a weapon silences its attack and releases two Gatling Interceptors, an engine changes its path, the generator drops the bubble, the core ends it (`test_dreadnought.gd`, `test_dreadnought_reinforcements.gd`) and leaves its broken hull as cover (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space only, the hub's draw 22 (`test_dreadnought_movement.gd`, `test_mode_compatibility.gd`). Turns away from wrecks and wells along its nose (*Steering round danger*). |
@@ -392,7 +398,7 @@ hurtbox and the hull's sockets are exact.
 - `tests/integration/test_dreadnought_movement.gd` (t7): turn radii fitted from positions (twin engines equal; one engine: the config ratio, the radii and the
   crab, both dead sides), crippled HOLD and thrusters (× critical), the Open Space approach on a curve, the 700 ± 150 orbit with the broadside abeam, the side
   switch, the forced listing side, jets, lose / leash / `start_engaged`, the Assault ENTER and two stadium laps (bands, alternating sides, hull corners in the
-  projectile rect), the listing loop shift and the isolated end-turn overshoot (with a control), config invariants; and (Phase 19 t8) steering round wrecks and a well from dead ahead (clearance, one side, no sideways slide; controls: the side forgotten, the mover's own stage), a bit-identical path among its own exhaust, listing, crippled drag, the ram and Assault ignoring a wreck.
+  projectile rect), the listing loop shift and the isolated end-turn overshoot (with a control), config invariants; and (Phase 19 t8) steering round wrecks and a well from dead ahead (clearance, one side, no sideways slide; controls: the side forgotten, the mover's own stage), a bit-identical path among its own exhaust, listing, crippled drag, the ram and Assault ignoring a wreck. (Phase 19 t13) herding: the danger rows of `tests/integration/test_heavy_hazards.gd`.
 - `tests/integration/test_dreadnought_ram.gd` (t10): the cycle in order, the freeze, the nose within 1° on every CHARGE tick and the overshoot, contact damage 25 / 35, no ram without an engine or before `critical`, the LINE_UP rates per side against the config formula, the six Assault dive positions inside the projectile rect, the fairness inequality, own fire (rocket-free cycle, the charge overtaking its torpedo), the §25 `ram_enabled` row, the cap and the abort.
 - `tests/integration/test_dreadnought_sprites.gd` (t13): every file's size / corners / opacity, the hull's empty sockets, hull and parts wired at scale 1 at hurtbox size, each part's smaller stump, plumes (children of the engines, freed with a wrecked engine), the smoke and overlay by phase, one deferred chunk per destroyed part (none for the core or while dying, harmless, self-freeing), no Carrier / fortress art left.
 - `tests/integration/test_dreadnought_density.gd` (t12): the measured Assault density in six phase states × five player positions against the frozen Ph11 bounds (see *Measured Assault density*).

@@ -6188,3 +6188,10 @@ Dreadnought; "the three armoured" = the last three.
   22 px behind a fighter at the hull's centre, and in Assault it (like the Dreadnought's stern) falls onto a fighter that stays there, within 0.4 s (Carrier).
   The hull appearing moves and hurts nobody and the player can fly straight out; the piece geometry and the ghost rule were not changed.
 - The Fortress's pieces are laid at the rotation its death spin ended on, so they match the corpse the player was looking at.
+
+**As built, t13 (danger zones).**
+- As planned: `Hazards.dangers_around()`, `danger_side_bonus` 250, `herd_range` 900, 20 degrees, the existing 6 s switch limit.
+- A danger is also an info with a swirl (`tangential_force`), not only a pull or damage: the plan names "active anomalies", and the anomaly has neither.
+- The 176 px hull radius is a config value, `danger_clearance`. "Within `herd_range`" and "nearest" are measured to the danger's edge, not its centre.
+- Herding also runs in RECOVER (the loiter after a ram); not in the crippled HOLD.
+

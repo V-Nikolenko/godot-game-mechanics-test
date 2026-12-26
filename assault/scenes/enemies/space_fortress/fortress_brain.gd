@@ -421,19 +421,46 @@ func sector_strength(side: StringName) -> float:
 ## The station point after [param current] with the player expected at [param player_ahead]: of the `STATION_CANDIDATES` points on the circle of
 ## `station_ring_factor` x `zone_radius` round the anchor, those at least `reposition_min_step` from [param current], the one farthest from
 ## [param player_ahead] (the lowest index on a tie); none: [param current].
+## DANGER ZONES (Phase 19 t13, §2.13; `Hazards.dangers_around()`): a candidate with a danger's edge within `danger_clearance` is out, and one with a
+## danger on its line to [param player_ahead] counts as `danger_side_bonus` px farther, so the player has to come through it.
 func pick_station_point(current: Vector2, player_ahead: Vector2) -> Vector2:
 	var best := current
 	var best_d := -INF
 	var radius := config.station_ring_factor * config.zone_radius
+	var dangers: Array = []
+	if Hazards.count() > 0:
+		var reach := maxf(radius + config.danger_clearance, patrol_anchor.distance_to(player_ahead))
+		dangers = Hazards.dangers_around(patrol_anchor, reach, actor)
 	for k in STATION_CANDIDATES:
 		var candidate := patrol_anchor + Vector2.from_angle(k * TAU / STATION_CANDIDATES) * radius
 		if candidate.distance_to(current) < config.reposition_min_step:
 			continue
 		var d := candidate.distance_to(player_ahead)
+		if not dangers.is_empty():
+			if _covered(candidate, dangers):
+				continue
+			if _danger_between(candidate, player_ahead, dangers):
+				d += config.danger_side_bonus
 		if d > best_d + PICK_EPS:
 			best = candidate
 			best_d = d
 	return best
+
+
+## A danger's edge lies within `danger_clearance` (the hull's radius) of [param point].
+func _covered(point: Vector2, dangers: Array) -> bool:
+	for info: HazardInfo in dangers:
+		if info.contains(point, config.danger_clearance):
+			return true
+	return false
+
+
+## The segment [param from] .. [param to] passes within some danger's radius of its centre.
+func _danger_between(from: Vector2, to: Vector2, dangers: Array) -> bool:
+	for info: HazardInfo in dangers:
+		if Geometry2D.get_closest_point_to_segment(info.position, from, to).distance_to(info.position) <= info.radius:
+			return true
+	return false
 
 
 ## Where an Open Space fortress holds (the anchor until the first reposition).

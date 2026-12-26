@@ -84,6 +84,10 @@ const DIFFICULTY_VALUES := {
 @export var station_ring_factor: float = 0.6
 @export var reposition_min_step: float = 250.0
 @export var reposition_lookahead: float = 1.0
+## Danger zones (Phase 19 t13): a station point with a danger's edge within `danger_clearance` px (the hull's radius) is skipped, and one with a danger
+## between it and the player's predicted position scores `danger_side_bonus` px farther.
+@export var danger_clearance: float = 176.0
+@export var danger_side_bonus: float = 250.0
 ## A new station point every this many seconds (`core_exposed` / `critical`), reached at this speed (px/s); also the speed home to the anchor.
 @export var reposition_period: float = 8.0
 @export var critical_reposition_period: float = 5.0

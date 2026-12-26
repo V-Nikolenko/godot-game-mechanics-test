@@ -161,6 +161,10 @@ const DIFFICULTY_VALUES := {
 @export var radial_correction_max: float = 0.6
 ## The engaged broadside switches side at most once per this many seconds (twin engines / critical; `listing` forces the dead side at once).
 @export var side_switch_min: float = 6.0
+## Herding (Phase 19 t13): with both broadsides live, or both dead, a danger reaching within `herd_range` px of the player sets the orbit direction, towards
+## the point across the player from it; a hull already within `herd_settle_deg` of that point keeps its side.
+@export var herd_range: float = 900.0
+@export var herd_settle_deg: float = 20.0
 ## Side jets: the player within ± `stern_arc_deg` of the stern and within `loiter_radius + close_band` for `jets_trigger` s fires them for `jets_seconds`, turn
 ## rates × `jets_turn_factor` (the listing asymmetry and bias kept); `jets_cooldown` s from one firing to the next. Never while crippled; Open Space only.
 @export var stern_arc_deg: float = 40.0

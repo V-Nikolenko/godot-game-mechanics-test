@@ -9,6 +9,9 @@
 ## overloaded Carrier staying inside its leash circle. Hand-ticked at 1/60; a ship's position is `before + velocity * DT`. Each such row has a control that
 ## breaks the rule with a probe brain or a mover value. The long travel rows step at 1/30 (`TRAVEL_DT`): half the ticks, the same motion.
 ##
+## Danger zones (t13, §2.13): the Fortress picks its station so a danger lies between it and the player, the Dreadnought orbits to the far side of one. Only
+## what `Hazards.dangers_around()` returns counts, so an engine wake never does.
+##
 ## Crushing (t12, §2.12): each hull's `HullCrusher` breaks every solid wreck a ship left that touches its hull, and a PLACED structure only while the
 ## ship answers `is_ramming()`. Hand-ticked by calling the crusher's own `_physics_process()`; the ghost and Bomber rows run on real physics.
 extends GutTest
@@ -849,6 +852,223 @@ func test_a_small_ship_crushes_nothing() -> void:
 		assert_false(w.is_queued_for_deletion(), "%s: only the four heavy hulls carry a crusher" % mode)
 		w.free()
 		bomber.free()
+
+
+# ── Danger zones (t13) ───────────────────────────────────────────────────────────────────────────
+
+## The Fortress's anchor, and the player's place from it, in the pick rows.
+const ANCHOR := Vector2(1000.0, 500.0)
+const PREY := Vector2(-600.0, 0.0)
+
+
+## A reactor field: a danger with no pull, so it moves no ship.
+func _reactor(h, at: Vector2, radius: float) -> HazardField:
+	var f := HazardField.new()
+	f.kind = &"reactor_field"
+	f.radius = radius
+	f.damage_radius = radius
+	f.stress_damage = 1
+	f.position = at
+	h.root.add_child(f)
+	return f
+
+
+## The Fortress's station candidate [param k] round `ANCHOR`; -1 is the anchor itself.
+func _station(k: int) -> Vector2:
+	return ANCHOR if k < 0 else ANCHOR + Vector2.from_angle(k * TAU / FortressBrain.STATION_CANDIDATES) * 360.0
+
+
+func _pick_fortress(h) -> FortressBrain:
+	var brain := _fortress(h, ANCHOR).get_node("Brain") as FortressBrain
+	brain.patrol_anchor = ANCHOR
+	return brain
+
+
+func _picks(brain: FortressBrain, current: int, prey: Vector2, expected: int, what: String) -> void:
+	var got := brain.pick_station_point(_station(current), ANCHOR + prey)
+	assert_almost_eq(got.distance_to(_station(expected)), 0.0, 0.01, "%s: candidate %d (got %s)" % [what, expected, got - ANCHOR])
+
+
+func test_the_fortress_picks_as_before_with_no_danger_or_only_exhaust() -> void:
+	var h = _world("open_space")
+	var brain := _pick_fortress(h)
+	# [current candidate, player from the anchor, pick], recorded from the rule before t13.
+	var recorded := [
+		[-1, Vector2(-1000, 0), 0], [-1, Vector2(1000, 0), 4], [-1, Vector2(0, -1000), 2], [-1, Vector2(0, 1000), 6],
+		[-1, Vector2(-700, -700), 1], [-1, Vector2(700, 700), 5], [-1, Vector2(700, -700), 3], [-1, Vector2(-700, 700), 7],
+		[0, Vector2(-1000, 0), 1], [4, Vector2(1000, 0), 3], [2, Vector2(0, -1000), 1], [-1, Vector2.ZERO, 0],
+	]
+	for row in recorded:
+		_picks(brain, row[0], row[1], row[2], "no hazard, %s" % [row])
+	for k in FortressBrain.STATION_CANDIDATES:
+		_wake(h, _station(k), &"another_boss")
+		_wake(h, _station(k), brain.actor.call(&"owner_group"))
+	for row in recorded:
+		_picks(brain, row[0], row[1], row[2], "exhaust only, %s" % [row])
+
+
+func test_the_fortress_keeps_out_of_a_well_and_puts_it_between() -> void:
+	var h = _world("open_space")
+	var brain := _pick_fortress(h)
+	_picks(brain, -1, PREY, 0, "precondition")
+	_well(h, _station(0))
+	_picks(brain, -1, PREY, 3, "a well on the point it would take")
+	h = _world("open_space")
+	brain = _pick_fortress(h)
+	_reactor(h, _station(1).lerp(ANCHOR + PREY, 0.5), 10.0)
+	_picks(brain, -1, PREY, 1, "a danger between it and the player tips a near tie")
+	h = _world("open_space")
+	brain = _pick_fortress(h)
+	_reactor(h, _station(3).lerp(ANCHOR + PREY, 0.5), 10.0)
+	_picks(brain, -1, PREY, 0, "but not 500 px of distance")
+	brain.config.danger_side_bonus = 700.0
+	_picks(brain, -1, PREY, 3, "control: it is on that line, a large enough bonus takes it")
+	h = _world("open_space")
+	brain = _pick_fortress(h)
+	_well(h, ANCHOR)
+	_picks(brain, 2, PREY, 2, "every point covered: it stays")
+
+
+## The Dreadnought's loiter centre in the herding rows.
+const QUARRY := Vector2(640.0, 2000.0)
+
+
+## An engaged Dreadnought `loiter_radius` from the player at `QUARRY`, on [param bearing] (rad) from them.
+func _herder(h, bearing: float = -PI / 2.0) -> Dreadnought:
+	h.player.global_position = QUARRY
+	var d := DREADNOUGHT.spawn(h, {"pos": QUARRY + Vector2.from_angle(bearing) * 700.0, "bare": true})
+	d.collision_mask = 0
+	return d
+
+
+## The unsigned angle (deg) from the hull's bearing round the player to the point across them from [param danger].
+func _from_opposite(d: Dreadnought, danger: Vector2) -> float:
+	return rad_to_deg(absf((d.global_position - QUARRY).angle_to(QUARRY - danger)))
+
+
+func test_the_dreadnought_orbits_to_put_the_player_between_it_and_a_well() -> void:
+	for dead_both in [false, true]:
+		var sides: Array[int] = []
+		for x: float in [-600.0, 600.0]:
+			var h = _world("open_space")
+			var d := _herder(h)
+			if dead_both:
+				DREADNOUGHT.kill_part(d, &"broadside_port")
+				DREADNOUGHT.kill_part(d, &"broadside_starboard")
+			var shown: Dictionary = d.phase_snapshot()
+			_well(h, QUARRY + Vector2(x, 0.0))
+			DREADNOUGHT.hand_tick(d, DT)
+			sides.append(d.brain().engaged_side())
+			var start := _from_opposite(d, QUARRY + Vector2(x, 0.0))
+			for i in roundi(10.0 / TRAVEL_DT):
+				DREADNOUGHT.hand_tick(d, TRAVEL_DT)
+			assert_lt(_from_opposite(d, QUARRY + Vector2(x, 0.0)), start - 20.0, "well at %.0f: it works round to the far side" % x)
+			assert_eq(d.phase_snapshot(), shown, "a hazard is not a boss phase")
+			d.free()
+		assert_eq(sides, [-1, 1] as Array[int], "a well left and right of the player: opposite sides (broadsides dead: %s)" % dead_both)
+
+
+func test_the_dreadnought_keeps_its_side_when_it_is_there_or_a_broadside_decides() -> void:
+	# [degrees short of the far side, whether it switches]
+	for row in [[10.0, false], [30.0, true]]:
+		var h = _world("open_space")
+		var d := _herder(h)
+		DREADNOUGHT.hand_tick(d, DT)
+		var side := d.brain().engaged_side()
+		# A well on the player's left: the far side is bearing 0, and the hull sits on the side of it where herding asks for the other direction.
+		d.global_position = QUARRY + Vector2.from_angle(deg_to_rad(-side * row[0])) * 700.0
+		_well(h, QUARRY + Vector2(-600.0, 0.0))
+		DREADNOUGHT.hand_tick(d, DT)
+		assert_eq(d.brain().engaged_side(), -side if row[1] else side, "%.0f degrees from the far side" % row[0])
+		d.free()
+	var h = _world("open_space")
+	var d := _herder(h)
+	_well(h, QUARRY + Vector2(600.0, 0.0))
+	DREADNOUGHT.hand_tick(d, DT)
+	assert_eq(d.brain().engaged_side(), 1, "precondition: the well asks for port")
+	DREADNOUGHT.kill_part(d, &"broadside_port")
+	for i in roundi(8.0 / TRAVEL_DT):
+		DREADNOUGHT.hand_tick(d, TRAVEL_DT)
+	assert_eq(d.brain().engaged_side(), -1, "the one live broadside wins over the well")
+
+
+func test_the_dreadnought_switches_at_most_once_in_side_switch_min() -> void:
+	var h = _world("open_space")
+	var d := _herder(h)
+	var danger := _reactor(h, QUARRY + Vector2(-900.0, 0.0), 90.0)
+	DREADNOUGHT.hand_tick(d, DT)
+	var side := d.brain().engaged_side()
+	var switches: Array[float] = []
+	for i in roundi(20.0 / TRAVEL_DT):
+		# Across the player from where the hull is now, then a quarter turn to either hand: the preferred direction flips every half second.
+		var hand := 1.0 if (i / 15) % 2 == 0 else -1.0
+		danger.global_position = QUARRY + (d.global_position - QUARRY).normalized().rotated(hand * PI / 2.0) * 900.0
+		DREADNOUGHT.hand_tick(d, TRAVEL_DT)
+		if d.brain().engaged_side() != side:
+			side = d.brain().engaged_side()
+			switches.append(i * TRAVEL_DT)
+	assert_gt(switches.size(), 1, "it does switch")
+	for i in range(1, switches.size()):
+		assert_gte(switches[i] - switches[i - 1], d.config.side_switch_min - TRAVEL_DT, "no sooner than side_switch_min: %s" % [switches])
+
+
+## 20 s of hunting; positions, headings and sides. [param exhaust]: a hazard container, so its own puffs burn.
+func _hunt_record(exhaust: bool) -> Dictionary:
+	var h = _world("open_space")
+	var container := Node2D.new()
+	if exhaust:
+		container.add_to_group(Hazards.CONTAINER_GROUP)
+	h.root.add_child(container)
+	var d := _herder(h)
+	var out := {"path": [], "puffs": 0}
+	for i in roundi(20.0 / TRAVEL_DT):
+		DREADNOUGHT.hand_tick(d, TRAVEL_DT)
+		out.path.append([d.global_position, d.brain().heading(), d.brain().engaged_side()])
+		if i % 30 == 29:
+			await get_tree().process_frame  # the puffs attach deferred
+	out.puffs = container.get_child_count()
+	d.free()
+	return out
+
+
+func test_exhaust_herds_the_dreadnought_nowhere() -> void:
+	var clean: Dictionary = await _hunt_record(false)
+	var burning: Dictionary = await _hunt_record(true)
+	assert_gt(burning.puffs, 20, "precondition: its own puffs are alive")
+	assert_eq(var_to_bytes(burning.path), var_to_bytes(clean.path), "today's choices, bit for bit")
+	for side: float in [-1.0, 1.0]:
+		var h = _world("open_space")
+		var d := _herder(h)
+		DREADNOUGHT.hand_tick(d, DT)
+		var seeded := d.brain().engaged_side()
+		var at := QUARRY + Vector2(side * 600.0, 0.0)
+		_wake(h, at, &"another_boss")
+		DREADNOUGHT.hand_tick(d, DT)
+		assert_eq(d.brain().engaged_side(), seeded, "another boss's exhaust at %.0f" % (side * 600.0))
+		_reactor(h, at, 40.0)
+		DREADNOUGHT.hand_tick(d, DT)
+		assert_eq(d.brain().engaged_side(), -1 if side < 0.0 else 1, "control: a danger there does herd")
+		d.free()
+
+
+func test_neither_choice_exists_in_assault() -> void:
+	for x: float in [-600.0, 600.0]:
+		var h = _world("assault")
+		var d := _herder(h)
+		DREADNOUGHT.hand_tick(d, DT)
+		var side := d.brain().engaged_side()
+		_well(h, QUARRY + Vector2(x, 0.0))
+		for i in roundi(5.0 / TRAVEL_DT):
+			DREADNOUGHT.hand_tick(d, TRAVEL_DT)
+		assert_eq(d.brain().engaged_side(), side, "well at %.0f: the side held" % x)
+		d.free()
+	var h = _world("assault")
+	var f := _fortress(h, Vector2(640.0, 180.0))
+	_well(h, Vector2(640.0, 540.0))
+	(f.get_node("Brain") as FortressBrain).on_boss_phase(&"core_exposed")
+	for i in roundi(5.0 / TRAVEL_DT):
+		_tick(f, TRAVEL_DT)
+	assert_eq((f.get_node("Brain") as FortressBrain).station_point(), Vector2(640.0, 180.0), "the Fortress bobs, it picks no station")
 
 
 # ── EMP ──────────────────────────────────────────────────────────────────────────────────────────

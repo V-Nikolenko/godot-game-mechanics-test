@@ -37,6 +37,20 @@ static func around(pos: Vector2, reach: float) -> Array:
 	return found
 
 
+## The `around()` infos that HURT: a pull, a swirl or damage (wells, reactor fields, lit anomalies; never a wreck or a jammer), without any engine wake and
+## without any that exempts [param asker] (the test `EnemyMover._avoid()` makes). Exhaust does damage and a puff is laid every 48 px, so with it a
+## ship that plays off a danger would follow its own trail. Phase 19 t13: the Space Fortress and Dreadnought choose by these. Allocates.
+static func dangers_around(pos: Vector2, reach: float, asker: Node) -> Array:
+	var found := around(pos, reach)
+	for i in range(found.size() - 1, -1, -1):
+		var info: HazardInfo = found[i]
+		var hurts := info.pull_force > 0.0 or info.tangential_force != 0.0 or info.damage_per_second > 0.0
+		var exempt := info.exempt_group != &"" and asker != null and asker.is_in_group(info.exempt_group)
+		if not hurts or exempt or info.kind == &"engine_wake":
+			found.remove_at(i)
+	return found
+
+
 ## Sum of every field's acceleration at [param pos], px/s².
 static func accel_at(pos: Vector2) -> Vector2:
 	var total := Vector2.ZERO

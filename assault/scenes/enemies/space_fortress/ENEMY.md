@@ -228,7 +228,10 @@ Space, 4 in Assault) run only then. It only requests (`face_toward`, `request_ve
   home_radius 8)`: IDLE holds the anchor and spins at `idle_spin_rate` 0.08; NOTICING; then HOLD at the station point (the anchor) in `batteries` /
   `shields_exposed`, ±`hold_tolerance` 24 at `hold_speed` 40. From `core_exposed` REPOSITION: every `reposition_period` 8 s (`critical` 5 s) a new station
   point, the one of 8 points on the 360 px circle round the anchor that is ≥ 250 px from the current point and farthest from the player 1 s ahead (lowest
-  index on a tie), reached at 60 px/s (`critical` 90). The player beyond `lose_radius` → RETURNING to the anchor at 60 → IDLE (boss phase and damage kept).
+  index on a tie), reached at 60 px/s (`critical` 90). **Danger zones (Phase 19 t13):** a point with a danger's edge
+  within `danger_clearance` 176 px (the hull) is skipped (all skipped: it stays), and a point with a danger on its line to that predicted position scores
+  `danger_side_bonus` 250 px farther, so the player has to come through it. A danger is what `Hazards.dangers_around()` returns (wells, reactor fields, lit
+  anomalies; not wrecks, which would block its own guns, jammers or any engine wake). The player beyond `lose_radius` → RETURNING to the anchor at 60 → IDLE (boss phase and damage kept).
   `start_engaged` (a test seam) skips the idle and so the leash.
 - **Assault**: no engagement budget, no exit. ENTER straight down at `assault_enter_speed` 90 to `assault_hold_y` 180, HOLD there; from `core_exposed` a
   vertical bob of ± `assault_bob_amplitude` 100 at `assault_bob_speed` 35 (`critical_bob_speed` 55), reversing on each end. x never moves: only a correction
@@ -273,7 +276,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 |---|---|---|
 | 1 | Unique silhouette? | A 384 × 384 ring hull with five battery mounts, a hangar, two generators and a central core; drawn 360 × 357 (class 320–512, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | It sets none for the player: it holds a combat zone of `zone_radius` 600 while its batteries reach from 400 px (sweep beam) to 900 px (artillery and rockets); the spread cannon reaches 420 px and the rapid pulse 760 px (each mount scene's `fire_range`). |
-| 3 | Movement signature? | It turns its stronger sector to the player at `turn_rate` 0.22 (`assault_turn_rate` 0.30); repositions from `core_exposed`, going wide of wrecks and hazards and barely moved by a gravity well; spins in `critical` at `critical_spin_rate` 0.6. |
+| 3 | Movement signature? | It turns its stronger sector to the player at `turn_rate` 0.22 (`assault_turn_rate` 0.30); repositions from `core_exposed`, keeping out of wells and putting them between itself and you, going wide of wrecks and hazards and barely moved by a gravity well; spins in `critical` at `critical_spin_rate` 0.6. |
 | 4 | How does it attack? | Five batteries (spread, pulse, artillery, rockets, sweep beam), then hull spoke beams, a ring pulse, a core bullet ring and escorts. |
 | 5 | Player approaches from behind? | There is no rear: batteries cover four diagonals and east. Circling out-turns it and reaches the weaker sector. |
 | 6 | Player boosts away? | It does not chase: past `lose_radius` 2600 it returns to its anchor and keeps its phase and damage. |
@@ -292,6 +295,8 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 **Known gaps:** the spread, pulse and artillery batteries have no visual telegraph, only the turning head, and the core bullet ring has no warning (Phase 20); the hull's root `StateLight` is never driven (Phase 20); the battery arcs let at most two see one point, so the raised Hard caps do nothing (Phase 18, the "one more gun" question); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull's centre out of view, which silences its weapons (Phase 20); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope); within 250 px of its station it flies into a wreck that stands there.
 
 ## Tests
+
+The danger-zone rows are in `tests/integration/test_heavy_hazards.gd` (Phase 19 t13).
 
 `tests/integration/test_fortress_sprites.gd` (every texture's size, corners and opacity, the light overlay, hull and part wiring with the hurtbox-sized art, wrecks, the hangar's three door states through the signal and the real door cycle, shutters and plating, thrusters pointing outward, no station art in the scene file), `tests/integration/test_fortress_weapons.gd` (rows A1–A6 and B7–B12 of plan §2.7.7, both harnesses: the five mounts, pools and gate, crossfire and dead lanes, when the guns may fire, the critical cooldowns and pools, 30 s of critical fire, EMP and death with a rocket outliving the fortress; the spokes and ring as authored, by phase / period / spin, hitting the real player and an outsider but never the owner set (real physics 8×), the core ring (critical only, 12 rounds, the 0.24 precession and its lane boundary, the parent container, 72-round pool), EMP and death cancelling them with the fade tick, the fairness rows with the 15° gap boundary, the measured Assault density in every phase at five positions, and the `attacks` / `arena` keys), `tests/integration/test_space_fortress.gd` (rows 1–11 of plan §2.5.7, both harnesses; the armour, lane and locked-part rows on real physics at 8×; the t6
 movement block: idle, facing at exactly the turn rate, halving and ties, circling wins (player speeds read from their scenes), hold, the reposition pick

@@ -761,7 +761,7 @@ func _hunt_desired(target: TargetInfo, pos: Vector2) -> Vector2:
 		return _stadium_point(_stadium_project(pos) + config.assault_track_lookahead) - pos
 	if not target.has_target:
 		return _circle_desired(pos, patrol_anchor, config.idle_radius)
-	_update_side()
+	_update_side(target)
 	return _circle_desired(pos, target.predicted_position(config.hunt_lead), config.loiter_radius)
 
 
@@ -780,9 +780,9 @@ func _circle_desired(pos: Vector2, centre: Vector2, radius: float) -> Vector2:
 	return dir.rotated(e * (PI / 2.0 - corr))
 
 
-## The engaged side (plan §2.7.1): `listing` forces the dead engine's side; otherwise prefer the side whose broadside lives (both or neither: keep), at
-## most one switch per `side_switch_min`.
-func _update_side() -> void:
+## The engaged side (plan §2.7.1): `listing` forces the dead engine's side; otherwise prefer the side whose broadside lives, at most one switch per
+## `side_switch_min`. Both or neither: keep, except in the Open Space hunt ([param hunted] given), where `_herd_side()` chooses.
+func _update_side(hunted: TargetInfo = null) -> void:
 	if _drift_side != 0:
 		_side = _drift_side
 		return
@@ -793,9 +793,36 @@ func _update_side() -> void:
 		want = 1
 	elif starboard_live and not port_live:
 		want = -1
+	elif hunted != null:
+		want = _herd_side(hunted)
 	if want != _side and _side_switch_left <= CLOCK_EPS:
 		_side = want
 		_side_switch_left = config.side_switch_min
+
+
+## HERDING (Phase 19 t13, docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md §2.13): the orbit direction that brings the hull sooner to the point across the
+## player from the nearest danger reaching within `herd_range` of them, so that getting away from the hull means moving towards the danger. `_side` with no
+## danger, or with the hull already within `herd_settle_deg` of that point.
+func _herd_side(hunted: TargetInfo) -> int:
+	if actor == null or Hazards.count() == 0:
+		return _side
+	var nearest: HazardInfo = null
+	var nearest_gap := INF
+	for info: HazardInfo in Hazards.dangers_around(hunted.position, config.herd_range, actor):
+		var gap := hunted.position.distance_to(info.closest_point(hunted.position)) - info.radius
+		if gap < nearest_gap:
+			nearest = info
+			nearest_gap = gap
+	if nearest == null:
+		return _side
+	var across := hunted.position - nearest.closest_point(hunted.position)
+	var from_player := actor.global_position - hunted.position
+	if across == Vector2.ZERO or from_player == Vector2.ZERO:
+		return _side
+	var turn := from_player.angle_to(across)
+	if absf(turn) <= deg_to_rad(config.herd_settle_deg):
+		return _side
+	return -1 if turn > 0.0 else 1  # clockwise (-1) raises the hull's bearing from the player
 
 
 func _broadside_live(side: int) -> bool:
