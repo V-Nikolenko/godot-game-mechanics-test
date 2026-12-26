@@ -144,3 +144,6 @@ const DIFFICULTY_VALUES := {
 @export var core_ring_speed: float = 210.0
 @export var core_ring_spawn_radius: float = 60.0
 @export var core_ring_step: float = 0.24
+## The core turns steady yellow this many seconds before each core bullet ring, and no ring comes without the whole cue (`FortressBrain`). Not
+## difficulty-tuned; the shortest `core_ring_period` is 1.5 s.
+@export var core_ring_cue_seconds: float = 0.5

@@ -337,6 +337,7 @@ func _on_door_changed(bay_id: StringName, open: bool) -> void:
 
 
 ## The core light blink in `critical` (VENTING / OFF every `core_blink_period`: orange, an overloading reactor): `StateLight.blink_once()` only flashes yellow.
+## Over it, the brain's core ring cue is steady yellow; the blink writes again on the first frame after it.
 func _process(delta: float) -> void:
 	var core := part(CORE)
 	if _dying or _core_light_mode != CORE_LIGHT_BLINK or core == null or core.is_destroyed():
@@ -344,6 +345,11 @@ func _process(delta: float) -> void:
 		return
 	var light := core.get_node_or_null(^"Light") as StateLight
 	if light == null:
+		return
+	if _fortress_brain.is_core_ring_cued():
+		_blink_left = 0.0
+		if light.get_state() != StateLight.State.CHARGING:
+			light.set_state(StateLight.State.CHARGING)
 		return
 	_blink_left -= delta
 	if _blink_left > 1e-6:

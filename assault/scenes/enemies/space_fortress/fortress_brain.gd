@@ -26,6 +26,10 @@
 ## The per-boss-phase settings written in `on_boss_phase()` are `movement_snapshot()` (the §25 key): phase-driven state only.
 ## Thrusters: `Thrusters.visible` is the root's phase flag (the snapshot's); this brain writes only its `modulate.a`, full while travelling, dimmed holding.
 ##
+## WARNINGS (Phase 20 t4). A battery part's `Light` is yellow exactly while its mount is in TELEGRAPH; an EMP, a suspension and the death turn it off. The core
+## ring has its own countdown step (`_tick_core_ring()`): A RING NEVER COMES WITHOUT ITS WHOLE CUE. The last `core_ring_cue_seconds` before it are cued
+## (`is_core_ring_cued()`, which the root draws as a steady yellow core); a brain that may not fire inside them, is not engaged or is EMP'd owes them again.
+##
 ## HAZARDS (Phase 19 t7, docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md §2.7). `_apply_avoidance()` every tick: the config's avoidance on the way to its station
 ## point (the anchor in IDLE / RETURNING), none within `STATION_KEEP` of it (a hull that avoided there would circle a wreck beside its station for good) and none
 ## in Assault (the bob is vertical and the hull fills the corridor). The resistance is the config's in both modes.
@@ -135,6 +139,10 @@ var _ring_left: float = 0.0
 var _core_ring_armed: bool = false
 var _core_ring_period: float = 0.0
 var _core_ring_left: float = 0.0
+## True on a tick inside the core ring's cue (`_tick_core_ring()`).
+var _core_ring_cued: bool = false
+## `[part, light, mounts]` of each battery, cached on the first tick (the root builds the mounts after `bind()`).
+var _battery_lights: Array = []
 ## The core ring's next base angle (absolute, world space: `RadialAttackPattern` ignores the hull's rotation by contract).
 var _core_ring_angle: float = 0.0
 ## The running volley's spokes (only those its `start()` actually moved to TELEGRAPH, kept while TELEGRAPH or ACTIVE) and whether its spin runs.
@@ -182,6 +190,7 @@ func tick(delta: float) -> void:
 		_face(target)
 		_show_thrust()
 		_tick_weapons(delta, target)
+		_update_battery_lights()
 		_tick_geometry(delta, target)
 	if _reinforcements != null:
 		_reinforcements.tick(delta, is_engaged())
@@ -300,11 +309,19 @@ func _set_attacks(phase_id: StringName) -> void:
 ## halts the mover; with no request it writes no motion and no rotation).
 func on_emp_started() -> void:
 	_scan_mounts()
+	_battery_lights_off()
+	_hold_core_cue()
 	_cancel_geometry()
 	if _reinforcements != null:
 		_reinforcements.tick(0.0, false)
 	_travelling = false
 	_show_thrust()
+
+
+## The brain is never ticked again (the death): no warning stays lit.
+func on_suspended() -> void:
+	_battery_lights_off()
+	_hold_core_cue()
 
 
 ## The fortress's death started (after `suspend_ai()`): every mount is already powered down by the root; the spokes and the ring are cancelled (the root
@@ -362,6 +379,11 @@ func ring_countdown() -> float:
 
 func core_ring_countdown() -> float:
 	return _core_ring_left
+
+
+## True while the core ring's cue runs: the root shows the core steady yellow over the `critical` blink.
+func is_core_ring_cued() -> bool:
+	return _core_ring_cued
 
 
 func reinforcements() -> BossReinforcements:
@@ -504,6 +526,7 @@ func _start() -> void:
 	_anchor_x = actor.global_position.x
 	_thrusters = actor.get_node_or_null(^"Thrusters") as CanvasItem
 	present_side()
+	_cache_battery_lights()
 	if assault:
 		_enter(Phase.ENTER if actor.global_position.y < config.assault_hold_y else _engaged_phase())
 	elif start_engaged:
@@ -697,11 +720,46 @@ func _hull_in_view() -> bool:
 	return not assault or not EnemyWorld.has_view_rect(tree) or EnemyWorld.view_rect(tree).has_point(actor.global_position)
 
 
+# ── Battery lights (Phase 20 t4) ─────────────────────────────────────────────────────────────────
+
+func _cache_battery_lights() -> void:
+	_battery_lights.clear()
+	if _hull == null:
+		return
+	for id in NORTH_BATTERIES + SOUTH_BATTERIES:
+		var part := _hull.module(id)
+		var light := part.get_node_or_null(^"Light") as StateLight if part != null else null
+		if light != null:
+			_battery_lights.append([part, light, part.mounts()])
+
+
+## Yellow while a battery's mount telegraphs, else off; written only on a change. A wreck is skipped (`EnemyModule.destroy()` turned it OFF).
+func _update_battery_lights() -> void:
+	for entry in _battery_lights:
+		var part := entry[0] as EnemyModule
+		if part.is_destroyed():
+			continue
+		var light := entry[1] as StateLight
+		var state: int = StateLight.State.OFF
+		for mount: TurretMount in entry[2]:
+			if mount.phase() == TurretMount.Phase.TELEGRAPH:
+				state = StateLight.State.CHARGING
+				break
+		if light.get_state() != state:
+			light.set_state(state)
+
+
+func _battery_lights_off() -> void:
+	for entry in _battery_lights:
+		(entry[1] as StateLight).set_state(StateLight.State.OFF)
+
+
 # ── Geometry weapons (t16, plan §2.7.2-§2.7.5) ───────────────────────────────────────────────────
 
 ## Every spoke and the ring are ticked first (their only clock: a running shot finishes whatever the brain phase), then each armed weapon's countdown
 ## runs while engaged and fires when it is due and the brain may fire (a target and, in Assault, the hull in view; otherwise it waits at 0), then the
-## volley spin follows its beams. An EMP never reaches here: the brain is not ticked for the window.
+## volley spin follows its beams. The core ring has its own countdown step (`_tick_core_ring()`). An EMP never reaches here: the brain is not ticked for the
+## window.
 func _tick_geometry(delta: float, target: TargetInfo) -> void:
 	for spoke in _spokes:
 		spoke.tick(delta)
@@ -709,15 +767,16 @@ func _tick_geometry(delta: float, target: TargetInfo) -> void:
 		_ring.tick(delta)
 	if is_engaged():
 		# The view lookup only on a tick where a weapon comes due (most ticks none does).
-		var due := (_spoke_count > 0 and _spoke_left - delta <= CLOCK_EPS) or (_ring_armed and _ring_left - delta <= CLOCK_EPS) \
-				or (_core_ring_armed and _core_ring_left - delta <= CLOCK_EPS)
+		var due := (_spoke_count > 0 and _spoke_left - delta <= CLOCK_EPS) or (_ring_armed and _ring_left - delta <= CLOCK_EPS)
 		var may_fire := due and target.has_target and _hull_in_view()
 		if _spoke_count > 0:
 			_spoke_left = _countdown(_spoke_left, _spoke_period, delta, may_fire, _start_volley)
 		if _ring_armed:
 			_ring_left = _countdown(_ring_left, _ring_period, delta, may_fire, _start_ring)
 		if _core_ring_armed:
-			_core_ring_left = _countdown(_core_ring_left, _core_ring_period, delta, may_fire, _fire_core_ring)
+			_tick_core_ring(delta, target)
+	else:
+		_hold_core_cue()
 	_update_volley_spin()
 
 
@@ -731,6 +790,30 @@ func _countdown(left: float, period: float, delta: float, may_fire: bool, fire: 
 		return 0.0
 	fire.call()
 	return maxf(left + period, 0.0)
+
+
+## The core ring's countdown. Until its cue is due it only counts down; inside the cue the brain must be able to fire on every tick (then it counts down,
+## cued, and fires at 0), else the whole cue is owed again.
+func _tick_core_ring(delta: float, target: TargetInfo) -> void:
+	_core_ring_cued = false
+	var left := _core_ring_left - delta
+	if left > config.core_ring_cue_seconds + CLOCK_EPS:
+		_core_ring_left = left
+	elif not (target.has_target and _hull_in_view()):
+		_hold_core_cue()
+	elif left > CLOCK_EPS:
+		_core_ring_left = left
+		_core_ring_cued = true
+	else:
+		_fire_core_ring()
+		_core_ring_left = maxf(left + _core_ring_period, 0.0)
+
+
+## The core ring waits at least its whole cue from here.
+func _hold_core_cue() -> void:
+	_core_ring_cued = false
+	if _core_ring_armed:
+		_core_ring_left = maxf(_core_ring_left, config.core_ring_cue_seconds)
 
 
 ## A volley: Spoke0 + Spoke1 (`spoke_count` 2) or all four. Only the spokes `start()` actually moved to TELEGRAPH join the volley (a running one ignores it).

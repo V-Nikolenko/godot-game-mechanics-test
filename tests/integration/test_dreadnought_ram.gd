@@ -418,6 +418,35 @@ func test_an_emp_cancels_a_charge_in_flight(mode: String = use_parameters(MODES)
 	assert_false(d.brain().ram_lane().is_shown())
 
 
+## Phase 20 t4: white = the aim is frozen, so the engines turn white on the tick the line freezes, not when the charge starts.
+func test_the_engine_lights_are_yellow_until_the_line_freezes_and_white_from_it(mode: String = use_parameters(MODES)) -> void:
+	await _fresh_idle_delta()
+	var built := _turn_setup(mode, -1)
+	var d: Dreadnought = built[1]
+	var log: Array = []
+	_until(d, 12.0, func() -> bool:
+		var lights: Array = [Dreadnought.ENGINE_PORT, Dreadnought.ENGINE_STARBOARD].map(
+				func(id: StringName) -> int: return (d.part(id).get_node("Light") as StateLight).get_state())
+		log.append([_phase(d), d.brain().ram_line_frozen(), lights])
+		return _phase(d) == BrainPhase.RECOVER)
+	var bad: Array[String] = []
+	var tracking := 0
+	var frozen := 0
+	for entry: Array in log:
+		var want: int = StateLight.State.OFF
+		if entry[0] == BrainPhase.WIND_UP:
+			want = StateLight.State.COMMIT if entry[1] else StateLight.State.CHARGING
+			tracking += 0 if entry[1] else 1
+			frozen += 1 if entry[1] else 0
+		elif entry[0] == BrainPhase.CHARGE:
+			want = StateLight.State.COMMIT
+		if entry[2] != [want, want]:
+			bad.append("phase %d frozen %s: %s, wants %d" % [entry[0], entry[1], entry[2], want])
+	assert_eq(bad, [] as Array[String], "%s: yellow while it tracks, white from the freeze" % mode)
+	assert_gt(tracking, 0, "%s: sanity: wind-up ticks before the freeze" % mode)
+	assert_gt(frozen, 0, "%s: sanity: wind-up ticks after it" % mode)
+
+
 # ══ 5. One engine: the LINE_UP rates per side ════════════════════════════════════════════════════
 
 func test_one_engine_line_up_turns_at_the_side_rates_times_the_jets_factor(params = use_parameters([

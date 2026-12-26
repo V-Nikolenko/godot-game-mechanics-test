@@ -30,6 +30,8 @@
 ## binds each to the per-part gate (`attack_gate_for`, five rules) and to the ripple and own-ordnance records. `_tick_weapons()` runs after the movement:
 ## engaged only, never under EMP, sight on physics frames (the rack and the tube fire past cover), in Assault only from a mount whose OWN pivot is in view,
 ## and broadsides held under jets or a commanded turn above `broadside_fire_turn_cap`. `crippled` / `critical` cut every live cooldown once each.
+## WARNINGS (Phase 20 t4): a broadside part's `Light` is yellow exactly while one of its mounts is in TELEGRAPH (the tube and the rack keep their own lamps);
+## an EMP, a suspension and the death turn it off. The ram's engine lights are yellow while the line still tracks and white from the tick it freezes.
 ## THE WAKE (t9; Phase 18 t9) is `WakeTrail` (`global/boss/wake_trail.gd`): it lays the puffs. This brain owns when it burns and its factors (`_tick_wake()`).
 ## THE RAM (t10; Phase 18 t8) is `RamCycle` (`global/boss/ram_cycle.gd`): it owns the aim, the freeze, the lane, the boost and the contact damage. This brain owns
 ## when it starts and its cooldowns, the turning, the speed in each step, the Assault dive cone and edge limit, the engine lights, and `phase` (`_on_ram_step()`).
@@ -117,6 +119,8 @@ var _clock: float = 0.0
 ## Every WEAPON part's mounts in tick order (`wire_mounts()`), and each mount's part id.
 var _weapon_mounts: Array[TurretMount] = []
 var _mount_part: Dictionary = {}
+## `[part, light, mounts]` of each broadside, cached by `wire_mounts()`.
+var _broadside_lights: Array = []
 ## Broadside part id -> `_clock` at a mount of that side's last TELEGRAPH entry (gate rule 3).
 var _last_telegraph: Dictionary = {}
 ## The Dreadnought's own fan rockets / torpedoes in flight (sets: launched by `round_fired`, erased on `expired`; gate rule 2).
@@ -163,6 +167,7 @@ func tick(delta: float) -> void:
 	_tick_movement(delta)
 	_commanded_turn_rate = absf(before.angle_to(_heading)) / delta if delta > 0.0 else 0.0
 	_tick_weapons(delta)
+	_update_broadside_lights()
 	_tick_wake()
 	if _reinforcements != null:
 		_reinforcements.tick(delta, is_engaged())
@@ -268,8 +273,14 @@ func stadium_centre_x() -> float:
 func on_emp_started() -> void:
 	_cancel_ram_cycle(config.ram_retry_delay)
 	_scan_mounts()
+	_broadside_lights_off()
 	if _reinforcements != null:
 		_reinforcements.tick(0.0, false)
+
+
+## The brain is never ticked again (the death): no warning stays lit.
+func on_suspended() -> void:
+	_broadside_lights_off()
 
 
 ## The Dreadnought's death started (after `suspend_ai()`; the root has powered every mount down).
@@ -351,6 +362,11 @@ func wire_mounts() -> void:
 				mount.cooldown_seconds = maxf(mount.cooldown_seconds, config.broadside_cooldown_seconds)
 			_weapon_mounts.append(mount)
 			_mount_part[mount] = id
+	for id in [BROADSIDE_PORT, BROADSIDE_STARBOARD]:
+		var part := _hull.module(id)
+		var light := part.get_node_or_null(^"Light") as StateLight if part != null else null
+		if light != null:
+			_broadside_lights.append([part, light, part.mounts()])
 
 
 ## The Dreadnought's own fan rockets in flight (launched, not yet `expired`).
@@ -466,6 +482,29 @@ func _live(record: Dictionary) -> int:
 		if not is_instance_valid(key):
 			record.erase(key)
 	return record.size()
+
+
+## Yellow while any of a broadside's mounts telegraphs, else off; written only on a change. A wreck is skipped (`EnemyModule.destroy()` turned it OFF, and
+## its bay's breach warning is `BossReinforcements`'s).
+func _update_broadside_lights() -> void:
+	for entry in _broadside_lights:
+		var part := entry[0] as EnemyModule
+		if part.is_destroyed():
+			continue
+		var light := entry[1] as StateLight
+		var state: int = StateLight.State.OFF
+		for mount: TurretMount in entry[2]:
+			if mount.phase() == TurretMount.Phase.TELEGRAPH:
+				state = StateLight.State.CHARGING
+				break
+		if light.get_state() != state:
+			light.set_state(state)
+
+
+func _broadside_lights_off() -> void:
+	for entry in _broadside_lights:
+		if not (entry[0] as EnemyModule).is_destroyed():
+			(entry[1] as StateLight).set_state(StateLight.State.OFF)
 
 
 static func _is_broadside(part_id: StringName) -> bool:
@@ -963,6 +1002,8 @@ func _ram_turn(from: Vector2, to: Vector2, delta: float) -> Vector2:
 func _tick_ram(delta: float, target: TargetInfo, pos: Vector2) -> void:
 	var began := phase
 	_heading = _step_ram(delta, target, pos)
+	if phase == Phase.WIND_UP and _ram.line_frozen():
+		_set_engine_lights(StateLight.State.COMMIT)  # white = the aim is frozen
 	if began == Phase.LINE_UP:
 		_request_motion(pos, _hunt_speed() * config.ram_line_up_speed_factor)
 	elif began == Phase.WIND_UP:

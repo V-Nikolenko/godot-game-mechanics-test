@@ -16,6 +16,8 @@ const NO_LIGHT: Dictionary = {
 	"power_source": "its glow is the cue",
 	"bonus_drone": "it never attacks",
 	"support_ship": "its projector and tether are the cue",
+	"space_fortress": "its parts' lights are the cue",
+	"dreadnought": "its parts' lights are the cue",
 }
 
 

@@ -39,8 +39,8 @@ t13 the art (see *Art*); t15 the docs (the checklist is in *Design checklist*).
 
 ## Parts (`Modules/*`, `EnemyModule`s; `ModularHull` beside them)
 
-Every part starts vulnerable (no locks), has `Sprite`, `HurtBox` (a rectangle), `HomingPoint` (its centre) and `Light` (`StateLight`), `hull_share` 0, and lies
-inside the hull rectangle. HP comes from the config (written by the root over the scene's values, part `Health` included).
+Every part starts vulnerable (no locks), has `Sprite`, `HurtBox` (a rectangle), `HomingPoint` (its centre) and `Light` (`StateLight`; a weapon part's is drawn
+after its `MountSlots`, over the gun heads), `hull_share` 0, and lies inside the hull rectangle. The hull itself has no `StateLight`: its parts' lights are the cue. HP comes from the config (written by the root over the scene's values, part `Health` included).
 
 | Part | id | Role | Centre | Hurtbox | HP | Bubble |
 |---|---|---|---|---|---|---|
@@ -193,6 +193,10 @@ abeam while the hull's own arc turn walks the lanes across the player. They **ho
 ≈ 0.14 (measured), so the orbit is the broadside's window; jets (0.875) and the Assault U-turns (0.75) are not. **Fairness:** the lane tip at range moves at
 most 0.30 × 900 = 270 px/s ≤ 0.8 × the slower player's `cruise_speed()` (fighter 360 → 288; Open Space ship 420 → 336).
 
+**Warning light** (Phase 20 t4): a broadside part's `Light` is yellow (CHARGING) while any of its three mounts is in TELEGRAPH, off otherwise
+(`_update_broadside_lights()`, written on a change; a wreck is skipped, its light then belongs to its bay's breach warning). An EMP, a suspension and the death
+turn it off. The torpedo tube and the missile rack keep their own lamps; their part lights stay off.
+
 **The torpedo tube is a bow-chaser.** Its 110° arc is centred on the nose, and **every angle and range is measured from the tube's own pivot**, the
 `torpedo_tube` part at local (0, +196), 196 px ahead of the hull centre — not from the hull centre (`TurretMount` tests the arc and `fire_range` from the
 mount's global position). In a steady orbit the player is abeam (≈ 90° off the nose) and the tube is silent. It fires:
@@ -277,7 +281,8 @@ Corvette's cycle: HUNT → LINE_UP → WIND_UP → CHARGE → RECOVER → HUNT. 
   unchanged, retry after `ram_retry_delay` (the cooldown is not charged). The cap is 6.5, not the plan's 5.5: the hull crawls at half speed while it turns, so the
   player abeam on a listing hull's *live* side needs 5.68 s measured (the plan sized it from the turn alone, 5.03 s); that long turn is still the way to deny the ram.
 - **WIND_UP** 1.2 s, speed × 0.3: a `RamLane` (`global/boss/ram_lane.gd`, a child of the hull: a code-drawn rectangle the hull's 208 px beam wide, from the bow along the nose,
-  `charge_length` long) and the engines' lights CHARGING. For the first `ram_track_fraction` 0.4 the heading keeps turning onto the aim; then the line **freezes**:
+  `charge_length` long) and the engines' lights CHARGING. For the first `ram_track_fraction` 0.4 the heading keeps turning onto the aim; then the line **freezes**
+  and the engines' lights turn **white** (COMMIT) on that tick (Phase 20 t4):
   `charge_dir` = the heading at that tick (Assault: clamped into the dive cone, the heading snaps onto it, ≤ 8°), `charge_point` = the aim's projection onto the line.
   Moving the player afterwards changes nothing. The charge always runs along the nose; it never follows an aim the nose is not on.
 - **CHARGE:** `mover.boost(charge_dir, ram_speed 560, …)` to a fixed end point `freeze position + charge_dir × charge_length`, `charge_length` = min(distance +
@@ -377,7 +382,7 @@ hurtbox and the hull's sockets are exact.
 | 6 | Player boosts away? | It cannot catch a boost: beyond `lose_radius` 1800 for `lose_seconds` 4, or past `hunt_leash_radius` 1400, it goes home cold. |
 | 7 | Fights off-screen? | Open Space: yes, no camera. Assault: each mount is silent while its own pivot is outside the view. |
 | 8 | Retreat or reposition? | The leash return, the jets and a side switch at most once per `side_switch_min` 6 s; near a well it orbits to the far side of it (*Herding*); no retreat in Assault. |
-| 9 | Distinct telegraph? | The torpedo's 1.0 s lock lamp, the rack's glow, the ram's `RamLane` with engine lights yellow then white in the charge, and the core blinking orange in `critical`. The broadsides show none. |
+| 9 | Distinct telegraph? | A yellow light on a broadside while its guns telegraph, the torpedo's 1.0 s lock lamp, the rack's glow, the ram's `RamLane` with engine lights yellow while it aims and white from the freeze of its line, and the core blinking orange in `critical`. |
 | 10 | Does killing it change the encounter? | Per part: a weapon silences its attack and releases two Gatling Interceptors, an engine changes its path, the generator drops the bubble, the core ends it (`test_dreadnought.gd`, `test_dreadnought_reinforcements.gd`) and leaves its broken hull as cover (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space only, the hub's draw 22 (`test_dreadnought_movement.gd`, `test_mode_compatibility.gd`). Turns away from wrecks and wells along its nose (*Steering round danger*). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): a stadium loop in the resting view and a ram stopped by an edge limit (`test_dreadnought_movement.gd`, `test_dreadnought_ram.gd`). |
@@ -387,7 +392,7 @@ hurtbox and the hull's sockets are exact.
 | 16 | Better combined with? | The interceptors its wrecked weapons release; no encounter adds allies to it. |
 | 17 | Deterministic tests? | Yes: `test_dreadnought.gd`, `test_dreadnought_weapons.gd`, `test_dreadnought_ram.gd`, `test_dreadnought_wake.gd`, `test_dreadnought_density.gd`, `test_dreadnought_movement.gd`, `test_heavy_hazards.gd`, `test_gun_line_of_sight.gd`. Nothing was play-tested. |
 
-**Known gaps:** the broadsides have no visual telegraph, only the turning head (Phase 20); the ram's line freezes 0.48 s into the 1.2 s wind-up but the engine lights turn white only when the charge starts, so the frozen aim is shown by the lane, not by white (Phase 20); the root `StateLight` is never driven (Phase 20); the raised Hard caps do nothing against one player (Phase 18, the "one more gun" question); it cannot steer round a danger that appears inside its turning circle, and its ram ignores hazards (both by design); the torpedo passes through a wreck or asteroid (`EnemyOrdnance` collides with neither, as for the Bomber's pursuit bomb), so cover never stops it; the fan is plain by design and dies on cover even at a player well behind it; beside a well or reactor field its herding cannot stop at the far point, so it turns back and forth about every 10 s and its broadsides stay quiet while it does (the plan reviewer's prototype: about half the broadside rounds at a moving player; not re-measured on the built ship); with one engine it clears a wreck only when the wreck is on its path (the prototype: 18-35 px from the hull centre with the wreck 60 px to one side); in Assault its stern piece can fall onto a fighter that stays at the hull's centre; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the raised Hard caps do nothing against one player (Phase 18, the "one more gun" question); it cannot steer round a danger that appears inside its turning circle, and its ram ignores hazards (both by design); the torpedo passes through a wreck or asteroid (`EnemyOrdnance` collides with neither, as for the Bomber's pursuit bomb), so cover never stops it; the fan is plain by design and dies on cover even at a player well behind it; beside a well or reactor field its herding cannot stop at the far point, so it turns back and forth about every 10 s and its broadsides stay quiet while it does (the plan reviewer's prototype: about half the broadside rounds at a moving player; not re-measured on the built ship); with one engine it clears a wreck only when the wreck is on its path (the prototype: 18-35 px from the hull centre with the wreck 60 px to one side); in Assault its stern piece can fall onto a fighter that stays at the hull's centre; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Tests
 

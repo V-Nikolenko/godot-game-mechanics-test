@@ -39,7 +39,8 @@ t9 the art (§Art).
 ## Parts (`Modules/*`, `EnemyModule`s; `ModularHull` beside them)
 
 Local bearing 0 degrees = +x, 90 = +y (screen-clockwise). Every part lies inside the hull circle. Each part has `Sprite`, `HurtBox`, `HomingPoint`
-(its centre) and `Light` (`StateLight`); `hull_share` 0 everywhere. HP comes from the config (written by the root over the scene's values).
+(its centre) and `Light` (`StateLight`; a battery's is drawn after its `MountSlots`, over the gun head); `hull_share` 0 everywhere. The hull itself has no
+`StateLight`: its parts' lights are the cue. HP comes from the config (written by the root over the scene's values).
 
 | Part | id | Role | Centre | Hurtbox | HP | Starts | Sector |
 |---|---|---|---|---|---|---|---|
@@ -126,7 +127,10 @@ Five battery mounts, one per battery part, built by `ModularHull.build_mounts(se
   **Pools are sized for that period**: each battery slot authors `TurretMountSlot.pool_period_factor` 0.6 (equal to the config factor, pinned by a row), the
   builder copies it onto `TurretMount.pool_period_factor` (default 1.0, bit-identical for every other mount) and every `pool_specs()` multiplies its period by it
   (the heavy cannon needs 10 shells at its 2.97 s critical period, not 6). 30 s of critical fire per battery refuses no shot (`shots_refused` / `rockets_refused` 0).
-- **EMP**: `on_emp_started()` scans every mount (`scan(0.0)`); nothing fires until the window ends. **Death**: every mount `power_down()`s.
+- **Warning light** (Phase 20 t4): each battery part's `Light` is yellow (CHARGING) on exactly the ticks its mount is in TELEGRAPH, off otherwise (written on a
+  change by `FortressBrain._update_battery_lights()`; a wreck is skipped, already off).
+- **EMP**: `on_emp_started()` scans every mount (`scan(0.0)`) and turns the battery lights off; nothing fires until the window ends. **Death**: every mount
+  `power_down()`s (`on_suspended()` turns the lights off).
 - **Persistent ordnance — the second bounded exception.** The `ROCKET_BATTERY` pools are `persist_after_owner_death`, so a rocket in flight outlives the fortress by at
   most its `max_time`. Like the Ph10 Heavy Gunship, the fortress is therefore an exception to the rule that persistent-ordnance enemies stay out of `ENEMIES_CLEARED`;
   its tail after death is `death_duration` + the rocket `max_time` (gate `tests/integration/test_layout_boss_tails.gd`).
@@ -138,7 +142,7 @@ Five battery mounts, one per battery part, built by `ModularHull.build_mounts(se
 All three are owner-ticked by `FortressBrain` (no `Timer`, no `_process`), fire only while `is_engaged()` with a target and, in Assault, the hull centre in
 `EnemyWorld.view_rect()`, and spare the owner set (the fortress and its owner group `fortress_<id>`, escorts included; parts are never victims: they are in
 `enemy_parts` only). **Clocks:** a weapon armed by a phase waits one full period before its first shot; a period that shortens (`critical`) keeps the countdown
-already run (min of the two); a due weapon that may not fire waits at 0. **Tick order** in `FortressBrain.tick()`: battery mounts, then every spoke and the ring
+already run (min of the two); a due spoke volley or ring pulse that may not fire waits at 0 (the core ring: below). **Tick order** in `FortressBrain.tick()`: battery mounts, then every spoke and the ring
 (`tick(delta)`, their only clock), then the countdowns (a new shot's first tick is the next frame), then the volley spin.
 
 | Weapon | Nodes / scene | From | Period | Tuning (authored in its own scene, gated from an instance) |
@@ -147,13 +151,18 @@ already run (min of the two); a due weapon that may not fire waits at 0. **Tick 
 | **Ring pulse** (arena control, §25 ARENA) | `PulseRing`, `fortress_pulse_ring.tscn` (inherits `enemy_beams/energy_ring.tscn`), centred on the hull at its start | `core_exposed` | `ring_period` 6.0 s; `critical` 3.5 s | `max_radius` 640, 300 px/s, band 24, two 50° gaps turning at 30°/s (start drawn from the brain's rng), damage 14, telegraph 1.0 s |
 | **Core bullet ring** (the station's, kept per IDEAS §39) | `CoreRingPool` (`BulletPool` of `rounds/ring_round.tscn`, `EnemyRounds.RING`, a stubby red-pink bead, a direct root child built in code in `_ready()`, so its rounds live in the fortress's parent container) + a runtime `RadialAttackPattern` | `critical` only | `core_ring_period` 2.0 s | 12 rounds (`core_ring_count`), 10 damage, 210 px/s, from 60 px off the centre; the base angle (absolute, world) advances `core_ring_step` 0.24 rad per ring, so five rings fall on five lanes with the widest gap 0.375 of the spacing |
 
+- **Core ring cue** (Phase 20 t4): **a ring never comes without its whole cue.** The last `core_ring_cue_seconds` 0.5 before each ring (30 ticks) the core is
+  steady yellow over the orange blink (`FortressBrain.is_core_ring_cued()`, drawn by `SpaceFortress._process()`; the blink writes again on the first frame after).
+  `_tick_core_ring()` asks "a target, and in Assault the hull in view" on **every** tick of the cue; if it may not fire, is not engaged, or an EMP starts (or the AI
+  is suspended), the countdown goes back to at least 0.5, not cued. So a fortress coming into view in `critical`, and one whose EMP began with 0.1 s left, both
+  show the whole cue first. Not difficulty-tuned (the shortest `core_ring_period` is 1.5 s).
 - **Volley spin** (edge-triggered): when a spoke the volley's `start()` actually moved to TELEGRAPH turns ACTIVE, the brain calls `begin_spin(0)` (alternating direction)
   and the hull sweeps the beams at `beam_spin_rate` 0.5 rad/s; when none of them is ACTIVE any more, `end_spin()`. A spin started by hand is never ended by it. In
   `critical` the continuous spin (0.6 rad/s) owns the facing.
 - **`CoreRingPool` size** = `EnemyRounds.pool_size_for(core_ring_count, life, core_ring_period)`, `life` = min(the round's `max_time` 18, `max_distance` 2400 / 210) = 11.43 s,
   read from the round scene (`SpaceFortress.core_ring_pool_size()`): **72** (a fixed 48 would run dry; sized on `max_time` alone it would need 108).
 - **EMP**: `on_emp_started()` also cancels every spoke and the ring (a telegraph goes OFF, a lit one fades) and ends the volley spin; the core ring is left alone (its rounds keep
-  flying; its clock freezes because the brain is not ticked). **Death**: `silence()` cancels the spokes and the ring and frees every core-ring round in flight
+  flying; its countdown freezes because the brain is not ticked, after `on_emp_started()` lifted it to the whole cue). **Death**: `silence()` cancels the spokes and the ring and frees every core-ring round in flight
   (`cancel_active()`). **The fade tick:** `SpaceFortress._physics_process` runs `BaseEnemy`'s tick and then, while the brain is not ticked (an EMP window or the death
   sequence), ticks each spoke and the ring that is in FADE (`FortressBrain.tick_fades()`) on to OFF.
 - **Fairness** (gated from instances): a spoke tip 250 px off the hull moves at `spin_rate × (176 + 250)` = 213 / 256 px/s ≤ 0.8 × either player's cruise speed;
@@ -283,7 +292,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 | 6 | Player boosts away? | It does not chase: past `lose_radius` 2600 it returns to its anchor and keeps its phase and damage. |
 | 7 | Fights off-screen? | Open Space: guns need sight or fire past cover, no camera. Assault: weapons fire only with the hull centre inside the view. |
 | 8 | Retreat or reposition? | It never retreats; `reposition_period` 8 s (`critical` 5 s) moves it inside its zone, and Assault bobs it ± `assault_bob_amplitude` 100. |
-| 9 | Distinct telegraph? | The warning lines of the sweep beam (0.9 s) and spokes (1.2 s), the ring's 1.0 s telegraph, the rocket tube glow and the hangar doors. The spread, pulse and artillery batteries and the core bullet ring show none. |
+| 9 | Distinct telegraph? | A yellow light on each battery while its mount telegraphs, the warning lines of the sweep beam (0.9 s) and spokes (1.2 s), the ring's 1.0 s telegraph, the rocket tube glow, the hangar doors, and the core steady yellow for 0.5 s before each core bullet ring. |
 | 10 | Does killing it change the encounter? | Per part: a battery's lane goes quiet, a generator bares its sector and ends its defenders, the hangar stops the drones, the core ends it (`test_space_fortress.gd`, `test_fortress_weapons.gd`) and leaves its broken hull as cover (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 21 on `AnchorIdle` (`test_space_fortress.gd`, `test_mode_compatibility.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): entry, hold at `assault_hold_y` 180, a vertical bob with x fixed; its defender escorts fly routes (`test_boss_escort_routes.gd`). |
@@ -293,7 +302,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 | 16 | Better combined with? | Its own fighters, Gatling Interceptors and swarm drones (`ReinforcementBay`s); no encounter adds allies to it. |
 | 17 | Deterministic tests? | Yes: `test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`, `test_boss_phase_rules.gd`, `test_heavy_hazards.gd`, `test_gun_line_of_sight.gd`. Nothing was play-tested. |
 
-**Known gaps:** the spread, pulse and artillery batteries have no visual telegraph, only the turning head, and the core bullet ring has no warning (Phase 20); the hull's root `StateLight` is never driven (Phase 20); the battery arcs let at most two see one point, so the raised Hard caps do nothing (Phase 18, the "one more gun" question); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull's centre out of view, which silences its weapons (Phase 20); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope); within 250 px of its station it flies into a wreck that stands there; a gravity well sitting on one of its 8 station points rules out 5 of them, so it moves much less freely beside one; its wreck pieces drift on into the next level section.
+**Known gaps:** the battery arcs let at most two see one point, so the raised Hard caps do nothing (Phase 18, the "one more gun" question); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull's centre out of view, which silences its weapons (Phase 20); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope); within 250 px of its station it flies into a wreck that stands there; a gravity well sitting on one of its 8 station points rules out 5 of them, so it moves much less freely beside one; its wreck pieces drift on into the next level section.
 
 ## Tests
 
