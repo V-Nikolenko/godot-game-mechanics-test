@@ -446,7 +446,9 @@ Detail and APIs: [global.md](modules/global.md).
   fragments, Gravity Fields and reactor fields call `spawn_into(container, at, rot)` (a `call_deferred` attach, because kills
   happen inside a physics flush); the container is the node in group `hazard_container` (level 1 and the hub), never the enemy
   container; no container means nothing spawns and no rng is drawn. Randomness only from the dying enemy's seeded `rng`.
-  Direct hazard damage is `Hazards.pulse_damage`. Details: [global.md](modules/global.md) → Hazards.
+  Direct hazard damage is `Hazards.pulse_damage`. **A big hull is reached at its hull, not its centre (Ph19):** the Heavy Gunship,
+  Carrier, Space Fortress and Dreadnought answer `hazard_hurt_box(at, radius)` / `hull_gap(at)` (`HullReach`), for `pulse_damage`
+  and for `EmpPulse`; a blast touching an armoured hull is paid by the nearest open part. Details: [global.md](modules/global.md) → Hazards.
 - **Mines, minefields and the Mine Layer (enemy rework phase 7):**
   1. **Mines are one family.** `EnemyMine extends EnemyOrdnance` (`assault/scenes/projectiles/enemy_ordnance/mines/enemy_mine.gd`),
      `enum Variant { PROXIMITY, DRIFTING, HOMING, CHAIN, PULSE, EMP }` (append-only). One scene per variant under `mines/`;

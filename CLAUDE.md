@@ -137,6 +137,9 @@ below know *why* — read the doc section the graph points you to, not the whole
   asteroids do not, so round behaviour against them is unchanged); the player's Sniper Shot ends on a parent answering
   `stops_piercing()` and spends its full damage. A runtime hazard (wreck, debris fragment, Gravity Field, reactor field) is
   spawned deferred through `spawn_into()` into `Hazards.container(tree)` — still exactly one owner, it frees itself.
+  **A big hull is reached at its hull (Phase 19 t6):** `Hazards.pulse_damage()` asks the Heavy Gunship, Carrier, Space Fortress and
+  Dreadnought `hazard_hurt_box(at, radius)` and `EmpPulse` asks `hull_gap(at)` (`HullReach`); a blast touching armour is paid by the
+  nearest open part, once per pulse (the Gunship: its hull). Gate `tests/integration/test_heavy_hazards.gd` (ship-against-hazard rows).
   **Hazards are sampled by the body, the mover owns enemy drift, runtime hazards spawn deferred into the `HazardContainer`** —
   [PROJECT.md](docs/architecture/PROJECT.md) → Conventions. **A laser wall is a segment hazard (Phase 8):** `HazardInfo.segment_half` (ZERO = circle,
   every earlier hazard, bit-identical) and `exempt_group` (its own pair ignores it); gated by the segment rows of `test_hazards.gd`,

@@ -230,6 +230,19 @@ func body_size() -> Vector2:
 	return shape.size if shape != null else Vector2.ZERO
 
 
+## Duck type for hazards, mines and EMP (Phase 19 t6): distance from [param at] to the hull rectangle, 0 inside.
+func hull_gap(at: Vector2) -> float:
+	return HullReach.gap(hurt_box, at)
+
+
+## Duck type for `Hazards.pulse_damage()`: a blast touching the hull is paid by the hull bar (it is this ship's life, and its parts lie inside
+## that rectangle). Null beyond [param radius] or once dead.
+func hazard_hurt_box(at: Vector2, radius: float) -> HurtBox:
+	if health.current_health <= 0 or hull_gap(at) > radius:
+		return null
+	return hurt_box
+
+
 ## The player's mining beam passes over the hull and burns the parts it crosses (a target, not a wall).
 func is_laser_blocking() -> bool:
 	return false

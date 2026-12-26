@@ -41,6 +41,8 @@ Shared: `arm_delay` 0.5 s, `warning_time` 0.25 s, `hazard_pad` 60, `body_radius`
   defuses it (a pop, no blast) except a CHAIN mine, which detonates.
 - **Hostility:** PLAYER (laid mines) — layer-128 hurtboxes only, `ContactBlast`. ALL (placed mines) — also a layer-512 area whose `get_parent()` is in group `enemies`, and
   `Hazards.pulse_damage` for the blast (it hurts both sides).
+  A big hull (Heavy Gunship, Carrier, Space Fortress, Dreadnought) is reached where the blast or EMP touches its hull, not its centre
+  (`HullReach`); on an armoured one the nearest open part pays.
 - **Hazard:** `kind = &"mine"`, `radius = trigger_radius + hazard_pad` 60 (140), `avoid_weight` 1.0, registered on `launch()`, unregistered in `_mark_done()` / `_exit_tree()` / `retire()` /
   when a fizzle starts, re-registered after a `reparent()`. `registers_hazard = false` and `hazard_pad = 0` are the pre-approved levers (neither was needed). No pull, slow or LOS.
 - **Lifetime:** `mine_life` 0 = never fizzles; `retire()` fades without a blast and emits `expired`. `placed = true` → self-owned, no backstop, `mine_life = placed_life` (0), set up by a

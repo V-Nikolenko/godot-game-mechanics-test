@@ -24,6 +24,7 @@ Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` ยง2.6 (Phase 10 t6) and ย
 | Speed (Open Space) | `max_speed` 70, `acceleration` / `braking` 40, `max_turn_rate` 0.35 rad/s |
 | Speed (Assault) | a constant `assault_cross_speed` 90 px/s down; `assault_max_speed` 110 on the mover |
 | Hazards | avoidance 0.5, margin 120, resistance 1.0 (Assault writes the mover's avoidance to 0) |
+| Mines, blasts, EMP reach | measured from the hull, not the centre (`HullReach`, Phase 19); a hazard, mine or wreck blast touching the armour is paid by the nearest open part, one per pulse (a part need not be inside the blast); nothing with every open part gone or while dying; its own exhaust never burns it |
 | Scene / config | `carrier.tscn`, `carrier_config.tres` (`CarrierConfig`, flat) |
 
 ## Parts (`Modules/*`, `EnemyModule`s; `ModularHull` beside them)

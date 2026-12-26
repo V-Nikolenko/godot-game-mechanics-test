@@ -1,5 +1,6 @@
 ## EmpPulse - the one EMP entry point (Phase 7 plan §2.8, extended by Phase 9 §2.6). Every target set uses one rule:
-## a node is reached when its CENTRE is within `radius` (the `Hazards.pulse_damage()` distance rule).
+## a node is reached when its CENTRE is within `radius` (the `Hazards.pulse_damage()` distance rule). The one exception (Phase 19 t6): an
+## enemy answering duck-typed `hull_gap(at) -> float` (the four heavy hulls) is measured from the nearest point of its hull, not its centre.
 ##
 ## `targets` is a bitmask, `TARGET_PLAYER` by default, so every Phase 7 call is unchanged:
 ## - `TARGET_PLAYER`: the duck-typed `apply_emp(seconds, source)` on every node in group `player`.
@@ -38,7 +39,8 @@ static func emit(tree: SceneTree, at: Vector2, radius: float, seconds: float, so
 				continue
 			if not enemy.has_method(&"answers_emp") or not enemy.has_method(&"apply_emp"):
 				continue
-			if enemy.global_position.distance_to(at) > radius or not enemy.answers_emp():
+			var gap: float = enemy.hull_gap(at) if enemy.has_method(&"hull_gap") else enemy.global_position.distance_to(at)
+			if gap > radius or not enemy.answers_emp():
 				continue
 			enemy.apply_emp(seconds, source)
 			reached += 1

@@ -29,6 +29,7 @@ t9 the art (§Art).
 | Score | 1500, `counts_toward_wave_clear` / `counts_as_escape` true, `wreck_chance` 0 |
 | Death | `death_sequence_duration` 2.4 s, `death_blast_count` 10, `DeathSequence` (`BossDeathSequence`) `blast_spread_radius` 150 |
 | EMP | every source's window × `emp_factor` 0.4; a no-op while dying |
+| Mines, blasts, EMP reach | measured from the hull, not the centre (`HullReach`, Phase 19); a hazard, mine or wreck blast touching the armour is paid by the nearest open part, one per pulse (a part need not be inside the blast); nothing with every open part gone or while dying |
 | Scene / config | `space_fortress.tscn`, `space_fortress_config.tres` (`SpaceFortressConfig`, flat) |
 
 ## Parts (`Modules/*`, `EnemyModule`s; `ModularHull` beside them)

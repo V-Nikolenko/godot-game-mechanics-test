@@ -108,6 +108,9 @@ static func hurt_box_of(ship: Node) -> HurtBox:
 ## node in groups `enemies` and `player` whose CENTRE is within [param radius] of [param at]. A direct
 ## emit, so it bypasses `EnemyShield`, and it adds no body, so it is safe inside a physics callback.
 ## A node in [param exempt_group] is skipped (`&""` = none: the default call is unchanged). Returns how many ships were hit.
+##
+## A BIG HULL (Phase 19 t6) answers duck-typed `hazard_hurt_box(at, radius) -> HurtBox` instead of the centre test: null (the blast does not
+## touch the hull, nothing is open, or it is dying) skips it and does not count. See `HullReach`. The `exempt_group` test on the ship is first.
 static func pulse_damage(tree: SceneTree, at: Vector2, radius: float, damage: int, exempt_group: StringName = &"") -> int:
 	if tree == null:
 		return 0
@@ -121,9 +124,11 @@ static func pulse_damage(tree: SceneTree, at: Vector2, radius: float, damage: in
 			seen[ship] = true
 			if exempt_group != &"" and ship.is_in_group(exempt_group):
 				continue
-			if ship.global_position.distance_to(at) > radius:
-				continue
-			var box := hurt_box_of(ship)
+			var box: HurtBox = null
+			if ship.has_method(&"hazard_hurt_box"):
+				box = ship.hazard_hurt_box(at, radius)
+			elif ship.global_position.distance_to(at) <= radius:
+				box = hurt_box_of(ship)
 			if box == null:
 				continue
 			box.received_damage.emit(damage)

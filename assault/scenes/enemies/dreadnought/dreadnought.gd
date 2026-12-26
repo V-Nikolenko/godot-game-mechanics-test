@@ -460,6 +460,20 @@ func homing_point(from: Vector2) -> Vector2:
 	return best
 
 
+## Duck type for hazards, mines and EMP (Phase 19 t6): distance from [param at] to the hull, 0 inside.
+func hull_gap(at: Vector2) -> float:
+	return HullReach.gap(hurt_box, at)
+
+
+## Duck type for `Hazards.pulse_damage()`: the hull is armour, so a blast touching it is paid by the nearest open part, one per pulse. Null
+## beyond [param radius], with no part open, or while dying.
+func hazard_hurt_box(at: Vector2, radius: float) -> HurtBox:
+	if _dying or hull_gap(at) > radius:
+		return null
+	var open := HullReach.nearest_open_part(modular_hull(), at)
+	return open.hurt_box if open != null else null
+
+
 ## The hull is armour: no player projectile is ever consumed by it (it flies on to the parts).
 func deflects_hit(_hit_box: HitBox) -> bool:
 	return true
