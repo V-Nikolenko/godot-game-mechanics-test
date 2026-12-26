@@ -955,3 +955,252 @@ func test_the_cue_is_refused_when_it_cannot_fire_and_nothing_fires_uncued() -> v
 	var above := _route_carrier(h, Vector2(640.0, -20.0), [], 1.0)
 	_fly(above, 2)
 	assert_false(_actions(above).start(&"side_beam", {"side": "port"}), "out of view")
+
+
+# ══ 9. The answer (Phase 20 t8): at Very Hard, crossing over while a beam burns brings the other one ═════════════════════════
+
+## Seconds from start to start in these rows (written after `add_child()`: difficulty has tuned the private copy by then).
+const PERIOD := 3.0
+## The player's places round the pin: on each side's normal, and on the starboard side but out of its arc.
+const ON_PORT := Vector2(600.0, 0.0)
+const ON_STARBOARD := Vector2(-600.0, 0.0)
+const ASTERN_OF_ARC := Vector2(-100.0, 600.0)
+
+var _now := 0
+## `[tick, gun]` of every side beam warning.
+var _log: Array = []
+
+
+## An underway carrier at [param level] with quiet mounts, the player on port and a beam due at once. [param active] shortens the lit time, so that a row is
+## cheap: warning 0..59 (Very Hard), lit to 89, out at about 99, the next ordinary beam due at 180.
+func _duel(h, level: int, active: float = 0.5, period: float = PERIOD) -> Carrier:
+	EnemyDifficulty.set_override(level)
+	var at := _pin(h)
+	var c := _spawn(h, at, {"side_beam_first_delay": 0.0})
+	c.config.side_beam_period = period
+	_quiet_mounts(c)
+	_get_underway(c)
+	_now = 0
+	_log = []
+	for id: StringName in GUNS:
+		c.side_beam(id).active_seconds = active
+		c.side_beam(id).phase_changed.connect(func(p: int) -> void:
+			if p == BeamPhase.TELEGRAPH:
+				_log.append([_now, id]))
+	h.player.global_position = at + ON_PORT
+	return c
+
+
+## Ticks up to and including [param tick].
+func _run(h, c: Carrier, tick: int) -> void:
+	while _now <= tick:
+		_tick_pinned(c, _pin(h))
+		_now += 1
+
+
+func _put(h, offset: Vector2) -> void:
+	h.player.global_position = _pin(h) + offset
+
+
+func test_only_very_hard_answers() -> void:
+	assert_false(SHIPPED.side_beam_answer, "carrier_config.tres")
+	var h = _world("open_space")
+	for level in 4:
+		var c := SCENE.instantiate() as Carrier
+		c.difficulty_override = level
+		h.root.add_child(c)
+		c.set_physics_process(false)
+		assert_eq(c.config.side_beam_answer, level == EnemyDifficulty.Level.VERY_HARD, EnemyDifficulty.NAMES[level])
+		c.free()
+
+
+## The whole story on the real beam: carried across at 700 px/s, answered once, and crossing back during the answer earns nothing. Assault never answers.
+func test_a_player_carried_across_is_answered_once(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var c := _duel(h, EnemyDifficulty.Level.VERY_HARD, 2.5, 6.0)
+	var port := c.side_beam(PORT)
+	var starboard := c.side_beam(STARBOARD)
+	var out_at := -1
+	var both := 0
+	var warned := 0
+	var angle := 0.0
+	var last := 600 if mode == "open_space" else 360  # Assault: up to the ordinary beam is the whole story
+	while _now <= last:
+		if not _log.is_empty() and port.phase() != BeamPhase.TELEGRAPH:
+			angle = minf(angle + 700.0 / 600.0 * DT, PI)
+		if _now < 320:
+			_put(h, ON_PORT.rotated(angle))
+		elif mode == "open_space":
+			_put(h, ON_PORT)  # back across, while the answer burns
+		_tick_pinned(c, _pin(h))
+		if out_at < 0 and _now > 60 and port.phase() == BeamPhase.OFF:
+			out_at = _now
+		if port.phase() != BeamPhase.OFF and starboard.phase() != BeamPhase.OFF:
+			both += 1
+		if _now < 320 and starboard.phase() == BeamPhase.TELEGRAPH:
+			warned += 1
+		_now += 1
+	assert_eq(both, 0, "%s: never both" % mode)
+	assert_between(out_at, 200, 240, "%s: precondition: the first beam went out" % mode)
+	if mode == "assault":
+		assert_eq(_log, [[0, PORT], [360, STARBOARD]], "assault: the ordinary clock only")
+		return
+	assert_eq(_log.map(func(e: Array) -> StringName: return e[1]), [PORT, STARBOARD, PORT], "one answer, then an ordinary beam")
+	if _log.size() != 3:
+		return
+	assert_between(_log[1][0] - out_at, 0, 1, "the answer warns as soon as the first is out")
+	assert_between(warned, 60, 61, "with its full 1.0 s warning")
+	assert_between(_log[2][0] - _log[1][0], 360, 361, "one full period from the answer's start")
+
+
+func test_a_player_who_crosses_and_returns_gets_nothing(how: String = use_parameters(["before_it_is_out", "after_it_is_out", "in_the_fade"])) -> void:
+	var h = _world("open_space")
+	var c := _duel(h, EnemyDifficulty.Level.VERY_HARD)
+	match how:
+		"before_it_is_out":
+			_run(h, c, 69)
+			_put(h, ON_STARBOARD)
+			_run(h, c, 79)
+			_put(h, ON_PORT)
+			_run(h, c, 180)
+			assert_eq(_log, [[0, PORT], [180, PORT]], how)
+		"after_it_is_out":
+			_run(h, c, 69)
+			_put(h, ASTERN_OF_ARC)  # across, where the other gun cannot bear: the answer waits
+			_run(h, c, 130)
+			assert_true(_is_out(c.side_beam(PORT)), "precondition: the first is out")
+			_put(h, ON_PORT)
+			_run(h, c, 139)
+			_put(h, ON_STARBOARD)
+			_run(h, c, 180)
+			assert_eq(_log, [[0, PORT], [180, STARBOARD]], how)
+		"in_the_fade":
+			_run(h, c, 60)
+			while c.side_beam(PORT).phase() != BeamPhase.FADE and _now < 120:
+				_run(h, c, _now)
+			assert_eq(c.side_beam(PORT).phase(), BeamPhase.FADE, "precondition: fading")
+			_put(h, ON_STARBOARD)
+			_run(h, c, 180)
+			assert_eq(_log, [[0, PORT], [180, STARBOARD]], how)
+
+
+func test_the_answer_waits_for_the_arc_until_the_ordinary_beam_is_due(arrives: int = use_parameters([140, 200])) -> void:
+	var h = _world("open_space")
+	var c := _duel(h, EnemyDifficulty.Level.VERY_HARD)
+	_run(h, c, 69)
+	_put(h, ASTERN_OF_ARC)
+	_run(h, c, arrives - 1)
+	assert_eq(_log.size(), 1, "precondition: nothing while the player is out of the arc")
+	_put(h, ON_STARBOARD)
+	_run(h, c, arrives + 180)
+	# At 140 it is the answer; at 200 the ordinary beam was already due, and the answer is dropped. Either way one beam, and the next a period later.
+	assert_eq(_log, [[0, PORT], [arrives, STARBOARD], [arrives + 180, STARBOARD]], "arrives at %d" % arrives)
+
+
+func test_no_answer_without_a_reason(why: String = use_parameters(["normal", "hard", "stays", "dead_gun", "gun_dies_waiting"])) -> void:
+	var h = _world("open_space")
+	var level: int = {"normal": EnemyDifficulty.Level.NORMAL, "hard": EnemyDifficulty.Level.HARD}.get(why, EnemyDifficulty.Level.VERY_HARD)
+	var c := _duel(h, level)
+	if why == "dead_gun":
+		_wreck(c, ["GunStarboard"])
+	_run(h, c, 79)
+	match why:
+		"normal", "hard", "dead_gun":
+			_put(h, ON_STARBOARD)
+		"gun_dies_waiting":
+			_put(h, ASTERN_OF_ARC)
+			_run(h, c, 130)
+			_wreck(c, ["GunStarboard"])
+			_put(h, ON_STARBOARD)
+	_run(h, c, 180)
+	var wanted: Array = [[0, PORT]]
+	if why in ["normal", "hard"]:
+		wanted.append([180, STARBOARD])
+	elif why == "stays":
+		wanted.append([180, PORT])
+	assert_eq(_log, wanted, "%s: the ordinary clock only" % why)
+
+
+func test_an_emp_drops_the_answer(when: String = use_parameters(["during_the_first_beam", "while_it_waits"])) -> void:
+	var h = _world("open_space")
+	var c := _duel(h, EnemyDifficulty.Level.VERY_HARD)
+	_run(h, c, 69)
+	if when == "during_the_first_beam":
+		_put(h, ON_STARBOARD)
+		_run(h, c, 75)
+		assert_eq(c.side_beam(PORT).phase(), BeamPhase.ACTIVE, "precondition: lit")
+	else:
+		_put(h, ASTERN_OF_ARC)
+		_run(h, c, 130)
+	c.apply_emp(1.0, null)
+	_put(h, ON_STARBOARD)
+	_run(h, c, 242)
+	assert_eq(_log.map(func(e: Array) -> StringName: return e[1]), [PORT, STARBOARD], "%s: one beam after it" % when)
+	if _log.size() == 2:
+		assert_between(_log[1][0], 239, 241, "%s: the ordinary one, a period plus the EMP after the first" % when)
+
+
+func test_a_ram_due_while_the_answer_waits_comes_first() -> void:
+	var h = _world("open_space")
+	var c := _duel(h, EnemyDifficulty.Level.VERY_HARD, 0.5, 20.0)
+	var params: RamCycle.Params = _brain(c).ram()._params
+	params.line_up_cap = 0.2
+	params.wind_up_seconds = 0.2
+	params.max_time = 0.2
+	params.recover_seconds = 0.2
+	_run(h, c, 69)
+	_put(h, ASTERN_OF_ARC)
+	_run(h, c, 130)
+	_wreck(c, ["EngineStarboard"])
+	_part(c, "Core").health.set_health(int(c.config.overload_ratio * _part(c, "Core").health.max_health))
+	assert_eq(c.phase_driver().current_id(), &"overload", "precondition")
+	while _brain(c).phase < CarrierBrain.Phase.RAM_LINE_UP and _now < 300:
+		_run(h, c, _now)
+	assert_gte(_brain(c).phase, CarrierBrain.Phase.RAM_LINE_UP, "precondition: ramming")
+	_put(h, ON_STARBOARD)
+	while _brain(c).phase >= CarrierBrain.Phase.RAM_LINE_UP and _now < 400:
+		_run(h, c, _now)
+	assert_eq(_brain(c).phase, CarrierBrain.Phase.PANIC, "precondition: recovered")
+	_run(h, c, _now + 30)
+	assert_eq(_log, [[0, PORT]], "no beam in the ram, and no answer left after it")
+
+
+func test_a_route_carrier_never_answers() -> void:
+	var h = _world("open_space")
+	var c := _duel(h, EnemyDifficulty.Level.VERY_HARD)
+	c.suspend_ai()  # what a RouteFollower does
+	var port := c.side_beam(PORT)
+	port.start()  # the `side_beam` cue; the route actions tick the beam
+	for i in 200:
+		if i == 80:
+			_put(h, ON_STARBOARD)
+		c._physics_process(DT)
+		port.tick(DT)
+		_now += 1
+	assert_eq(_log, [[0, PORT]], "only the cue's beam")
+
+
+## Twenty seconds with the player inside the pulse ring's range, so that the brain draws, crossing over while the first beam burns. The branch draws nothing:
+## the built carrier and one with the answer forced on end with the same generator state, at Normal and at Hard.
+func test_the_answer_draws_no_random_numbers() -> void:
+	for level: int in [EnemyDifficulty.Level.NORMAL, EnemyDifficulty.Level.HARD]:
+		var states: Array = []
+		var beams: Array = []
+		for forced in [false, true]:
+			var h = _world("open_space")
+			var c := _duel(h, level, 2.5, 9.0)
+			c.config.side_beam_answer = forced
+			_brain(c).rng.seed = 4242
+			var before := _brain(c).rng.state
+			for i in 200:
+				_put(h, ON_PORT * 0.5 if i < 20 else ON_STARBOARD * 0.5)
+				c._physics_process(0.1)
+				_return_rounds(c)
+				c.global_position = _pin(h)
+				c.rotation = 0.0
+				_now += 1
+			assert_ne(_brain(c).rng.state, before, "precondition: the pulse ring drew")
+			states.append(_brain(c).rng.state)
+			beams.append(_log.map(func(e: Array) -> int: return e[0]))
+		assert_lt(beams[1][1], beams[0][1], "%s: control: the forced one answered, long before the next ordinary beam" % EnemyDifficulty.NAMES[level])
+		assert_eq(states[0], states[1], "%s: and drew the same numbers" % EnemyDifficulty.NAMES[level])

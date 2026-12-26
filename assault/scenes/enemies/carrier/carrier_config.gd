@@ -38,6 +38,7 @@ const DIFFICULTY_FLOORS := {
 const DIFFICULTY_VALUES := {
 	&"max_concurrent_attacks": [1, 2, 3, 3],
 	&"guard_seconds": [3.0, 6.0, 7.0, 8.0],
+	&"side_beam_answer": [false, false, false, true],
 }
 
 @export_group("Movement")
@@ -136,6 +137,9 @@ const DIFFICULTY_VALUES := {
 @export var side_beam_period: float = 9.0
 ## The warning line before it lights (s), handed to `EnemyBeam.start()` (Phase 20 t7). The Normal value is the scene's own, which a route cue still uses.
 @export var side_beam_telegraph: float = 1.2
+## Very Hard only (Phase 20 t8): a player who crosses over while a side beam is lit is answered by the other side's beam once the first is out, if they are still
+## there (Open Space; `CarrierBrain._watch_crossing()`). The clock above is never touched by the crossing.
+@export var side_beam_answer: bool = false
 ## Open Space: it starts only at a player within this of the side's normal (degrees) and this close to the hull centre (px).
 @export var side_beam_arc_deg: float = 20.0
 @export var side_beam_range: float = 1000.0

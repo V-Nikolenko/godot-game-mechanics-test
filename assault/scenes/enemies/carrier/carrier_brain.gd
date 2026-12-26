@@ -12,6 +12,9 @@
 ## on, one `EnemyBeam` per gun part burns out of that part's flank, never both at once, every `side_beam_period` from start to start; a beam that may not start
 ## waits, due. The hull is its aim: while one warns or is lit `_face_broadside()` lays its LINE on the player, and while it is lit the turn rate is capped
 ## (`side_beam_turn_cap`) so its tip never outruns them. It ends with its gun, an EMP, a suspension and the ship, its fade finished on the spot.
+## THE ANSWER (Phase 20 t8, `side_beam_answer`: Very Hard; Open Space). A player on the other side when a lit beam goes out is remembered (`_watch_crossing()`),
+## and that side's beam starts as soon as it may, while they stay there: the clock is not touched, so crossing back changes nothing. An ordinary beam that comes due
+## first starts instead. One answer per ordinary beam. Dropped with the beams, during a ram, out of a fight and with its gun.
 ## THE ATTACK GATE (`attack_gate_for()`, every mount's `telegraph_gate`, bound per part): at most `max_concurrent_attacks` mounts and beams commit at once, and a
 ## battery never charges under its own side's beam nor takes the slot that beam is waiting for.
 ##
@@ -155,6 +158,10 @@ var _beam_armed: bool = false
 var _beam_left: float = 0.0
 ## The gun whose due beam only its own battery or the cap held back this tick: that battery may not charge first.
 var _beam_waiting: StringName = &""
+## The answer: the gun on the side the player crossed to (`&""` = none) ...
+var _answer_side: StringName = &""
+## ... and whether the last beam was an ordinary one, so that an answer never earns another.
+var _answer_earned: bool = false
 var _light: StateLight
 var _core_light: StateLight
 ## Each mount's last `can_fire`, for the light.
@@ -851,6 +858,8 @@ func _tick_weapons(delta: float, target: TargetInfo) -> void:
 	var fighting := target.has_target and (assault or phase == Phase.SCREEN or _panicking())
 	if fighting:
 		_tick_beam_clock(delta, target)
+	else:
+		_answer_side = &""
 	_apply_turn_rate()
 	if not fighting:
 		for mount in _mounts():
@@ -995,6 +1004,7 @@ func cancel_side_beams() -> void:
 	for beam: EnemyBeam in _beams.values():
 		_end_beam(beam)
 	_beam_waiting = &""
+	_answer_side = &""
 	_apply_turn_rate()
 
 
@@ -1041,14 +1051,18 @@ func _burning_side() -> StringName:
 	return &""
 
 
-## The beam clock, stepped before the mounts so that a due beam goes ahead of its own battery. A start sets the next one `side_beam_period` later.
+## The beam clock, stepped before the mounts so that a due beam goes ahead of its own battery. A start sets the next one `side_beam_period` later, an answer's
+## start too. Until the clock is due, only an answer may start.
 func _tick_beam_clock(delta: float, target: TargetInfo) -> void:
 	if not _beam_armed:
 		return
 	_beam_left = maxf(_beam_left - delta, 0.0)
-	if _beam_left > CLOCK_EPS or _ram_holds():
+	if _ram_holds():
+		_answer_side = &""
 		return
-	var gun := _beam_side(target)
+	_watch_crossing(target)
+	var due := _beam_left <= CLOCK_EPS
+	var gun := _beam_side(target) if due else _answer_side
 	if gun == &"" or not _beam_bears(gun, target):
 		return
 	var held := committed_attacks() >= config.max_concurrent_attacks
@@ -1059,11 +1073,36 @@ func _tick_beam_clock(delta: float, target: TargetInfo) -> void:
 		return
 	(_beams[gun] as EnemyBeam).start(config.side_beam_telegraph)
 	_beam_left = config.side_beam_period
+	_answer_side = &""
+	_answer_earned = due
+
+
+## Where the player is when a lit beam goes out is what counts, so it is read afresh on every lit tick; between beams a remembered side only lapses, when the
+## player leaves it or its gun dies. Never in Assault (the crossing has one short window), and it never touches `_beam_left`.
+func _watch_crossing(target: TargetInfo) -> void:
+	if not config.side_beam_answer or assault or not _answer_earned:
+		return
+	var side := _player_side(target)
+	var lit: StringName = &""
+	for id: StringName in _beams:
+		if (_beams[id] as EnemyBeam).phase() == EnemyBeam.Phase.ACTIVE:
+			lit = id
+	if lit != &"":
+		_answer_side = side if side != lit else &""
+	elif side != _answer_side:
+		_answer_side = &""
+	if _answer_side != &"" and not _part_live(_answer_side):
+		_answer_side = &""
+
+
+## The gun on the player's side of the hull, live or not.
+func _player_side(target: TargetInfo) -> StringName:
+	return GUN_PORT if actor.to_local(target.position).x >= 0.0 else GUN_STARBOARD
 
 
 ## The live gun on the player's side of the hull, else the other one, else `&""`.
 func _beam_side(target: TargetInfo) -> StringName:
-	var near := GUN_PORT if actor.to_local(target.position).x >= 0.0 else GUN_STARBOARD
+	var near := _player_side(target)
 	var far := GUN_STARBOARD if near == GUN_PORT else GUN_PORT
 	for id: StringName in [near, far]:
 		if _beams.has(id) and _part_live(id):

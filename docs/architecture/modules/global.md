@@ -1450,7 +1450,8 @@ Nothing here was play-tested; every number is judgement.
   rules added (all four): `dreadnought_broadside_cooldown`, `dreadnought_ram_lane`, `fortress_ring_fits_period`,
   `fortress_spoke_fits_period`, `heavy_gunship_emergency_boost`, `heavy_gunship_break_window`; Phase 18 t6 added `carrier_side_beam_fits_period` (`side_beam_period` floored at 4.0), t10 `carrier_ram_lane` (`ram_wind_up_seconds` floored at 1.0), and t6 gave the Carrier the
   bosses' `max_concurrent_attacks` values. Phase 20 t7 added `carrier_side_beam_leave` (`side_beam_telegraph`, floored at 1.0, leaves
-  time to step off the line) and tagged the Carrier's ram lead, ram recovery and drone screen. The other structure configs (Jamming
+  time to step off the line) and tagged the Carrier's ram lead, ram recovery and drone screen; t8 added the Very Hard bool
+  `side_beam_answer` (the Carrier's other side beam answers a player who crosses over; carrier `ENEMY.md`). The other structure configs (Jamming
   Structure, Laser Emitter, Power Source, Shield Generator) carry no map. **A host can hold its pod's rockets down:**
   `RocketBatteryMount` takes `min(host level, host.rocket_difficulty_cap())`; the Heavy Gunship answers NORMAL, because sharper
   rockets made it fly into its own far more often (heavy gunship `ENEMY.md`). Gate `tests/integration/test_difficulty_heavies.gd`.
