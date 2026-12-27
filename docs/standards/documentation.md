@@ -111,8 +111,8 @@ The status is exactly one of four labels. A note may follow after ` — `: `Impl
   without this marker means "true in the code today".
 - **Proposals** stand only in a last section `## Proposals`, never among facts.
 - **Discrepancies:** when a document disagrees with the code, or two documents disagree, add a row to
-  `docs/discrepancies.md`. Record both sides; do not choose silently. Updating a page that your own change made
-  wrong is not a discrepancy: just update it.
+  [discrepancies.md](../discrepancies.md). Record both sides; do not choose silently. Updating a page that your own
+  change made wrong is not a discrepancy: just update it.
 - **Keep knowledge.** Delete text only when it has a new home, and say where in your report.
 
 ## 8. Numbers
