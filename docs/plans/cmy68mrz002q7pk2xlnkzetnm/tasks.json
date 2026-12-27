@@ -1,0 +1,144 @@
+{
+  "tasks": [
+    {
+      "key": "t1",
+      "title": "Clear writing rules, a template for each kind of game element, and a map of the docs folder",
+      "description": "Write docs/standards/documentation.md (rules only, at most 200 lines), the seven templates in docs/standards/templates/, and docs/README.md, which separates current pages from history. Read the example documents each template is based on first. Nothing else changes yet.",
+      "acceptanceCriteria": "- The rules cover all eleven points of the plan and stay within 200 lines.\n- Seven templates exist: enemy, boss, structure_hazard, weapon, pickup, upgrade, system. Each keeps the order Design, Stats, Implementation, Proposals and stands inside one four-backtick fence.\n- The enemy template holds the exact headings and the 17 rows that test_enemy_docs.gd requires.\n- docs/README.md is at most 60 lines and links only to files that exist.\n- No phase numbers, task keys or history in the new files. The gate is green.",
+      "type": "chore",
+      "complexity": "medium",
+      "dependsOn": [],
+      "planSections": [
+        "2.1",
+        "2.2",
+        "2.3"
+      ]
+    },
+    {
+      "key": "t2",
+      "title": "A broken link in any current document fails the automatic check, and the two broken ones are fixed",
+      "description": "Write tests/integration/test_docs_integrity.gd with the link and heading check over all living documents, and the check that the enemy template still satisfies the enemy gate. Watch it fail on the two broken links in docs/architecture/modules/global.md, then fix those two links and nothing else in that file.",
+      "acceptanceCriteria": "- The test fails before the two fixes and passes after them.\n- Every row of the plan's link tests exists, including the made-up failing cases and the nested fences.\n- Records (docs/plans, epics-done, ideas, superpowers) are not checked.\n- It prints nothing when green and takes well under a second. The gate is green.",
+      "type": "test",
+      "complexity": "medium",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.7",
+        "4.1"
+      ]
+    },
+    {
+      "key": "t3",
+      "title": "One page lists every place where the documents and the game disagree",
+      "description": "Write docs/discrepancies.md with its short rules and two tables: the document is wrong, and undecided because the game may be wrong. Fill it from section 5 of docs/plans/cmy68mrz002q7pk2xlnkzetnm/1-context.md, checking every row again in the code. Fix none of them. Add the page to docs/README.md.",
+      "acceptanceCriteria": "- Every row of the audit's section 5 is on the page, or the report says why it was dropped.\n- The racers' shield charges and the six possible game bugs are under Undecided.\n- Rows name the file and setting, not a line number.\n- The two open points of the audit are settled. No other document and no code is changed. The gate is green.",
+      "type": "chore",
+      "complexity": "medium",
+      "dependsOn": [
+        "t1"
+      ],
+      "planSections": [
+        "2.9"
+      ]
+    },
+    {
+      "key": "t4",
+      "title": "The game reference lists every enemy, boss, hazard, structure, enemy weapon, ally and racer, with status and link",
+      "description": "Create docs/game-reference.md with its introduction and the part A sections. Write the check first: extend tests/integration/test_docs_integrity.gd with the index checks and the rosters of these sections, see it fail, then write the rows from the code. A mismatch you meet between a document and the code goes in docs/discrepancies.md. Add the page to docs/README.md.",
+      "acceptanceCriteria": "- Every folder of enemies, hazards, structures, allies and racers and every race track scene has exactly one row.\n- Each row has one sentence without numbers, one of the four statuses, and one link or 'not documented yet'.\n- The made-up failing cases of the plan's index tests exist.\n- The report lists ten rows checked against their source files. The gate is green.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t2",
+        "t3"
+      ],
+      "planSections": [
+        "2.4",
+        "2.5",
+        "2.8",
+        "4.2",
+        "4.4"
+      ]
+    },
+    {
+      "key": "t5",
+      "title": "The game reference also lists every weapon, module, upgrade, pickup, log, mission and gameplay system",
+      "description": "Add the part B sections to docs/game-reference.md. First extend the check in tests/integration/test_docs_integrity.gd with the remaining rosters (weapons, sub-weapons, modules, pickups, interactables) and the full lists of sections, see it fail, then write the rows from the code. Read the state of the weapon loadout from the code on the day. Mismatches go in docs/discrepancies.md.",
+      "acceptanceCriteria": "- All 5 main weapons, 15 modules, 12 pickups, both sub-weapons (or as many as the code has now), the 3 destinations, their 8 missions and the gameplay systems have a row.\n- Infiltration and the race carry the statuses named in the plan.\n- The whole page is at most 30 KB.\n- The report lists ten rows checked against their source files and the count of rows without a document. The gate is green.",
+      "type": "feature",
+      "complexity": "medium",
+      "dependsOn": [
+        "t4"
+      ],
+      "planSections": [
+        "2.4",
+        "2.6",
+        "2.8",
+        "4.2",
+        "4.4"
+      ]
+    },
+    {
+      "key": "t6",
+      "title": "One documentation skill creates, updates, audits and indexes game documents, and replaces the old one",
+      "description": "Write .claude/skills/game-documentation/SKILL.md, delete .claude/skills/updating-project-docs/, and change the name in the live places the plan lists, including one line in the running loadout epic's plan. Keep every trigger and every still-correct step of the old skill. Try the skill on one real case per ability.",
+      "acceptanceCriteria": "- The skill has one workflow for each of the six abilities, is at most 200 lines, and links to the rules instead of repeating them.\n- It names neither EnemyPathMover nor fang/RACER.md, and does not forbid commits.\n- Its name matches its folder, and it links only to files that exist.\n- 'updating-project-docs' is no longer named in CLAUDE.md, docs/architecture, global/, .claude/skills or the loadout plan's 'For every task'.\n- The report gives the result of each of the six trials. The gate is green.",
+      "type": "chore",
+      "complexity": "medium",
+      "dependsOn": [
+        "t5"
+      ],
+      "planSections": [
+        "2.10"
+      ]
+    },
+    {
+      "key": "t7",
+      "title": "The big asteroid document follows the new template and no longer says its shards fly faster",
+      "description": "Rewrite assault/scenes/hazards/big_asteroid/HAZARD.md in place with the structure and hazard template, using the game-documentation skill. Read every value from the code. Remove its row from docs/discrepancies.md. If the template does not fit, improve the template.",
+      "acceptanceCriteria": "- Every fact of the old document is still there, or the report says why not.\n- Numbers stand only in the Stats table, each with its setting.\n- The shard speed is right and the discrepancy row is gone.\n- The status equals the one in the game reference. The gate is green.",
+      "type": "chore",
+      "complexity": "small",
+      "dependsOn": [
+        "t6"
+      ],
+      "planSections": [
+        "2.3",
+        "2.11"
+      ]
+    },
+    {
+      "key": "t8",
+      "title": "The scoring rules are correct again, cover the whole roster, and fail the check when a point value changes",
+      "description": "Move docs/scoring_guide.md to docs/game/systems/scoring.md and rewrite it with the system template, using the game-documentation skill. Write the points check first in tests/integration/test_docs_integrity.gd. Fix the errors the audit found, in this page and the one in the internals page, change the live links, and remove the resolved rows from docs/discrepancies.md.",
+      "acceptanceCriteria": "- All rules and player tips of the old page are kept.\n- Every enemy worth points has a row with the value of its config; a wrong or missing row fails the check.\n- The two undecided scoring points are marked as undecided, not resolved.\n- No living document links to the old path, and no stub is left. The gate is green.",
+      "type": "chore",
+      "complexity": "medium",
+      "dependsOn": [
+        "t7"
+      ],
+      "planSections": [
+        "2.3",
+        "2.12",
+        "4.3"
+      ]
+    },
+    {
+      "key": "t9",
+      "title": "The main entry pages lead to the new index and rules, and the epic is closed with a report",
+      "description": "Add the pointers to CLAUDE.md, docs/architecture/PROJECT.md and docs/game-structure.md, correct the GUT patch count, bring docs/plans/README.md and docs/epics-done/README.md up to date, and add the entry for the new test to tests/README.md. Then write the epic dossier and the as-built section of the idea's decision log, with the counts the next phase needs.",
+      "acceptanceCriteria": "- CLAUDE.md gains at most 12 lines and loses none.\n- From CLAUDE.md the index and the rules are one link away.\n- docs/epics-done/README.md lists every dossier folder, including this one.\n- The dossier has PRD.md, SOURCES.md and REPORT.md, with rows per category, rows without a document, rows that link to a heading, and open discrepancies. The gate is green.",
+      "type": "chore",
+      "complexity": "medium",
+      "dependsOn": [
+        "t8"
+      ],
+      "planSections": [
+        "2.13",
+        "6"
+      ]
+    }
+  ]
+}
