@@ -3,7 +3,7 @@
 ## TELEGRAPH is the tube glow (`charge_seconds`; the host's light goes CHARGING and the muzzle lamp swells), then a salvo of `salvo_count` Phase 5
 ## `EnemyRocket`s `salvo_gap` apart from a `BurstClock`, the first on the tick the glow ends. Each rocket is PURSUIT with probability
 ## `pursuit_chance` (a draw from the mount's `rng`, the brain's), else DUMB; a PURSUIT draw at a player in a lit jammer field is DUMB, and a DUMB one
-## whose line is blocked is PURSUIT in a battery that draws any (`pick_kind()`). A rocket leaves along the barrel with the mount's predicted aim point
+## whose line is blocked is PURSUIT in a battery that draws any, except on Easy (`pick_kind()`). A rocket leaves along the barrel with the mount's predicted aim point
 ## (`launch(dir, aim_point, host)`): a DUMB one flies the barrel's line, a PURSUIT one steers on the aim point itself.
 ##
 ## **Fires past cover** (`fires_past_cover()` true): ordnance that curves round a wreck, the Missile Corvette's rule, so the brain never holds this
@@ -25,6 +25,9 @@ extends TurretMount
 const DIFFICULTY_LEVERS_ROCKET_BATTERY := {
 	&"charge_seconds": &"telegraph",
 }
+const DIFFICULTY_VALUES_ROCKET_BATTERY := {
+	&"swaps_blocked_dumb": [false, true, true, true],
+}
 
 const DUMB_POOL := &"DumbPool"
 const PURSUIT_POOL := &"PursuitPool"
@@ -37,6 +40,8 @@ const GLOW_COLOR := Color(1.0, 0.45, 0.2, 0.85)
 @export var salvo_gap: float = 0.35
 ## Chance each rocket of a salvo is a PURSUIT rocket; DUMB otherwise.
 @export_range(0.0, 1.0) var pursuit_chance: float = 1.0 / 3.0
+## A DUMB draw whose line is blocked launches PURSUIT (only with `pursuit_chance > 0`). False on Easy.
+@export var swaps_blocked_dumb: bool = true
 ## Rockets launched on one salvo step, spread evenly over `fan_spread_deg` about the barrel (1 / 0: the one rocket along the barrel, the original battery).
 @export var fan_count: int = 1
 @export var fan_spread_deg: float = 0.0
@@ -116,15 +121,15 @@ func _period() -> float:
 
 ## The kind of the next rocket: one draw from `rng` (PURSUIT with probability `pursuit_chance`, else DUMB). Public so a row can read the distribution.
 ## A seeker flies straight in a lit jammer, so a PURSUIT draw at a player standing in one is DUMB instead (Phase 19 §2.4). A DUMB rocket would die
-## on cover, so otherwise a battery that mixes in guided ones (`pursuit_chance > 0`) sends a PURSUIT one down a blocked line (§2.5). Both are decided
-## after the draw, so no seed moves. An ordered `kind_override` stays ordered.
+## on cover, so otherwise a battery that mixes in guided ones (`pursuit_chance > 0`) sends a PURSUIT one down a blocked line (§2.5), except on Easy
+## (`swaps_blocked_dumb`). Both are decided after the draw, so no seed moves. An ordered `kind_override` stays ordered.
 func pick_kind() -> EnemyRocket.Kind:
 	if kind_override >= 0:
 		return kind_override as EnemyRocket.Kind
 	var kind := EnemyRocket.Kind.PURSUIT if rng.randf() < pursuit_chance else EnemyRocket.Kind.DUMB
 	if _player_is_jammed():
 		return EnemyRocket.Kind.DUMB
-	if kind == EnemyRocket.Kind.DUMB and pursuit_chance > 0.0 and _line_is_blocked():
+	if kind == EnemyRocket.Kind.DUMB and pursuit_chance > 0.0 and swaps_blocked_dumb and _line_is_blocked():
 		return EnemyRocket.Kind.PURSUIT
 	return kind
 

@@ -96,6 +96,7 @@ alternates. `movement` is `[translation_mode, spin_mode, reposition_period, trav
 | `ring_period` / `critical_ring_period` | 7.8 / 4.55 | 6 / 3.5 | 4.8 / **3.2** | 4.5 / **3.2** |
 | `core_ring_period` (`CoreRingPool` is sized from it) | 2.6 | 2 | 1.6 | 1.5 |
 | `max_concurrent_attacks` / critical | 1 / 2 | 2 / 3 | 3 / 4 | 3 / 4 |
+| `danger_side_bonus` (px; Phase 20 t11) | 0 | 250 | 350 | 450 |
 
 `critical_ring_period` is floored at 3.2: the ring is busy 3.133 s, refuses a start meanwhile and the countdown re-arms anyway.
 **The raised caps have no effect against one player:** the battery arcs let at most two batteries see the same point (checked
@@ -240,7 +241,7 @@ Space, 4 in Assault) run only then. It only requests (`face_toward`, `request_ve
   point, the one of 8 points on the 360 px circle round the anchor that is ≥ 250 px from the current point and farthest from the player 1 s ahead (lowest
   index on a tie), reached at 60 px/s (`critical` 90). **Danger zones (Phase 19 t13):** a point with a danger's edge
   within `danger_clearance` 176 px (the hull) is skipped (all skipped: it stays), and a point with a danger on its line to that predicted position scores
-  `danger_side_bonus` 250 px farther, so the player has to come through it. A danger is what `Hazards.dangers_around()` returns (wells, reactor fields, lit
+  `danger_side_bonus` 250 px farther (by difficulty 0 / 250 / 350 / 450: on Easy it only keeps out of them), so the player has to come through it. A danger is what `Hazards.dangers_around()` returns (wells, reactor fields, lit
   anomalies; not wrecks, which would block its own guns, jammers or any engine wake). The player beyond `lose_radius` → RETURNING to the anchor at 60 → IDLE (boss phase and damage kept).
   `start_engaged` (a test seam) skips the idle and so the leash.
 - **Assault**: no engagement budget, no exit. ENTER straight down at `assault_enter_speed` 90 to `assault_hold_y` 180, HOLD there; from `core_exposed` a

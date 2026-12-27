@@ -67,6 +67,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.NORMAL)
 	_restore_clock()
 
 
@@ -127,14 +128,17 @@ func _scene(kind: EnemyRocket.Kind) -> PackedScene:
 	return EnemyRocketScenes.scene_for(kind)
 
 
-## An unpooled rocket in `parent`, physics on (real-physics rows): `expired -> queue_free`, counted in `ends`.
-func _live_rocket(parent: Node, kind: EnemyRocket.Kind, at: Vector2, dir: Vector2, ends: Array = []) -> EnemyRocket:
+## An unpooled rocket in `parent`, physics on (real-physics rows): `expired -> queue_free`, counted in `ends`. `level`: the launcher's
+## difficulty, applied between `reset()` and `launch()` as every launcher does.
+func _live_rocket(parent: Node, kind: EnemyRocket.Kind, at: Vector2, dir: Vector2, ends: Array = [],
+		level: int = EnemyDifficulty.Level.NORMAL) -> EnemyRocket:
 	var r: EnemyRocket = _scene(kind).instantiate()
 	parent.add_child(r)
 	r.global_position = at
 	r.reset()
 	r.expired.connect(func() -> void: ends.append(r))
 	r.expired.connect(r.queue_free)
+	EnemyDifficulty.apply_to_object(r, level)
 	r.launch(dir, at + dir * 400.0, null)
 	return r
 
@@ -1348,11 +1352,16 @@ func _fly(parent: Node, shots: Array) -> int:
 	await wait_physics_frames(2)
 	await get_tree().physics_frame
 	for s: Dictionary in shots:
-		var r := _live_rocket(parent, s.kind, s.from, s.dir)
+		var r := _live_rocket(parent, s.kind, s.from, s.dir, [], s.get("level", EnemyDifficulty.Level.NORMAL))
 		if r.kind == EnemyRocket.Kind.CLUSTER:
 			r.split_distance = 1.0  # the row measures the flight, not the split
 			r.split_time = 9.0
 		s["rocket"] = r
+	return await _follow(shots)
+
+
+## Follows launched shots until each is past its obstacle or dead: sets `passed` on each and returns how many got past.
+func _follow(shots: Array) -> int:
 	var flying := shots.duplicate()
 	var passed := 0
 	for i in 240:
@@ -1469,3 +1478,52 @@ func test_a_rocket_that_stops_steering_halfway_round_flies_straight_on() -> void
 		await get_tree().physics_frame
 	for i in 3:
 		assert_eq(rockets[i].heading(), held[i], "%s: straight on" % ["EMP'd", "out of guidance", "jammed"][i])
+
+
+## Phase 20 t11: on Easy a rocket steers straight at the player, so hiding behind a wreck always works. The layout of the rows above, each
+## guided kind once from an Easy ship and once from a Normal one (the control).
+func test_on_easy_a_guided_rocket_dies_on_the_wreck_it_goes_round_on_normal(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	var h = _harness(mode)
+	var p := Vector2(640, 700)
+	h.player.global_position = p
+	var shots: Array = []
+	for i in _GUIDED.size() * 2:
+		var shot := _shot(h.root, _GUIDED[i / 2], p, Vector2.UP.rotated(deg_to_rad(30.0 * i - 75.0)), 40.0, 0.0, 300.0, 350.0)
+		shot["level"] = EnemyDifficulty.Level.EASY if i % 2 == 0 else EnemyDifficulty.Level.NORMAL
+		shots.append(shot)
+	await _fly(h.root, shots)
+	for i in shots.size():
+		var easy: bool = i % 2 == 0
+		assert_eq(shots[i].passed, not easy, "%s %s at %s" % [mode, EnemyRocket.Kind.keys()[shots[i].kind], "Easy" if easy else "Normal"])
+
+
+## The pool hands the same rocket out again: `reset()` must put `goes_round_cover` back, since a Normal launcher writes nothing.
+func test_a_pooled_rocket_an_easy_ship_fired_goes_round_again_for_a_normal_one(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	var h = _harness(mode)
+	var p := Vector2(640, 700)
+	h.player.global_position = p
+	var pool := BulletPool.new()
+	pool.bullet_scene = _scene(EnemyRocket.Kind.PURSUIT)
+	pool.pool_size = 1
+	pool.container = h.root
+	h.root.add_child(pool)
+	var shot := _shot(h.root, EnemyRocket.Kind.PURSUIT, p, Vector2.UP, 40.0, 0.0, 300.0, 350.0)
+	await wait_physics_frames(2)
+	var first: EnemyRocket = null
+	for level in [EnemyDifficulty.Level.EASY, EnemyDifficulty.Level.NORMAL]:
+		await get_tree().physics_frame
+		var r := pool.acquire(shot.from) as EnemyRocket
+		assert_not_null(r, "%s: a rocket left the pool" % mode)
+		if first == null:
+			first = r
+		assert_same(r, first, "%s: the same rocket both times" % mode)
+		EnemyDifficulty.apply_to_object(r, level)
+		r.launch(shot.dir, p, null)
+		shot["rocket"] = r
+		assert_eq(await _follow([shot]), 0 if level == EnemyDifficulty.Level.EASY else 1,
+				"%s: %s" % [mode, "on Easy it dies on the wreck" if level == EnemyDifficulty.Level.EASY else "then it goes round"])
+		if level == EnemyDifficulty.Level.EASY:
+			await wait_physics_frames(5)  # `expired` two ticks after the blast, then the deferred recycle
+

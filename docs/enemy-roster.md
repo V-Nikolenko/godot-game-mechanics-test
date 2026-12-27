@@ -728,13 +728,14 @@ pass, and a Ram near a gravity well lines up its charge to shove the player in. 
 - A mine, well, exploding wreck or EMP counts from the **hull's edge**. On the three armoured ships the nearest open part pays, one
   part per blast; another ship's laser beam or ring pays the part it crosses.
 - Each gun holds fire when a wreck or asteroid is in **its own** way (rocket and torpedo launchers fire past cover). Guided
-  missiles bend round cover unless you hug it.
+  missiles bend round cover unless you hug it (on Easy they never do, so cover always works).
 - Each breaks any wreck a ship left that it runs into; a charging Carrier or Dreadnought, or a boosting Gunship, also breaks a
   placed derelict.
 - A dead one can leave large hull pieces as cover (Gunship 50 %, Carrier 75 %, the bosses always): ghostly until you are clear of
   them, then solid, gone after 45 s.
 - One trick each, in Open Space: the Gunship boosts behind a wreck when nearly dead, the Carrier's drones shield it from you until
-  its core opens, the Fortress keeps danger zones between itself and you, the Dreadnought drives you towards one.
+  its core opens, the Fortress keeps danger zones between itself and you (on Easy it only avoids them; harder levels try
+  harder), the Dreadnought drives you towards one (not on Easy).
 - A level's route ships (the Gunships and Carrier of level 1) feel no pull and keep their scripted flight and fire.
 
 ---
@@ -847,6 +848,8 @@ scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up
   `HurtBox` is on 512, mask 96. So the **impact** hurts enemies, enemy ordnance, Ram plates and asteroids; the **blast**
   (`ContactBlast`, layer 256) is the only thing that hurts the player or allies. A player bullet or missile and a rocket destroy
   each other with no blast; rockets ignore each other; an armoured hull lets a rocket through (`ArmorQuery`).
+- **Cover:** a steering rocket goes round a wreck or asteroid (`CoverDetour`); from an Easy ship (`goes_round_cover` false) it
+  flies straight at its aim and dies on it.
 - **Launcher contract:** `launch(dir, aim_point, launcher)`; the launcher answers `launch_velocity()` (inherited along `dir`) and
   `rocket_clear_radius()`. A launcher that counts `expired` must allow the two-tick lag after a detonation or shoot-down.
 - **Pools** are direct root children with `persist_after_owner_death`; submunitions are unpooled and own themselves. See

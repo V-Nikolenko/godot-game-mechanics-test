@@ -27,6 +27,8 @@ const DIFFICULTY_FLOORS := {
 const DIFFICULTY_VALUES := {
 	&"max_concurrent_attacks": [1, 2, 3, 3],
 	&"critical_max_concurrent_attacks": [2, 3, 4, 4],
+	# Phase 20 t11: Easy only avoids danger zones; the harder levels go further to keep one between it and the player.
+	&"danger_side_bonus": [0.0, 250.0, 350.0, 450.0],
 }
 
 @export_group("Parts")

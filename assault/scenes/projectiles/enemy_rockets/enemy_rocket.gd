@@ -52,6 +52,8 @@ enum Kind { DUMB, PURSUIT, CLUSTER, WARHEAD, SUBMUNITION }
 @export var guidance_seconds: float = 0.0
 ## Longest intercept (s) the rocket leads; beyond it, it aims at the player's position this far ahead.
 @export var lead_max: float = 0.8
+## Steering goes round a wreck or asteroid in the way (`CoverDetour`). False (an Easy launcher): straight at the aim, so cover always works.
+@export var goes_round_cover: bool = true
 
 @export_group("Damage")
 ## What the impact deals to enemies, ordnance, plates and asteroids. The player never takes it.
@@ -101,13 +103,16 @@ const DIFFICULTY_CEILINGS := {
 	&"turn_rate": 1.76,
 	&"lead_max": 1.0,
 }
+const DIFFICULTY_VALUES := {
+	&"goes_round_cover": [false, true, true, true],
+}
 
 ## Properties `reset()` restores. Captured once in `_ready()`.
 const _RESET_PROPS: Array[StringName] = [
 	&"launch_speed", &"cruise_speed", &"boost_seconds", &"accel", &"turn_rate", &"guidance_seconds",
 	&"lead_max", &"impact_damage", &"blast_radius", &"blast_damage", &"blast_frames", &"arm_clearance",
 	&"body_radius", &"max_time", &"max_distance", &"split_distance", &"split_time", &"cluster_count",
-	&"cluster_fan_deg", &"trigger_radius", &"prox_arm_seconds", &"warning_time",
+	&"cluster_fan_deg", &"trigger_radius", &"prox_arm_seconds", &"warning_time", &"goes_round_cover",
 ]
 
 var _authored: Dictionary = {}
@@ -271,7 +276,7 @@ func _in_lit_jammer() -> bool:
 	return Hazards.count() > 0 and Hazards.jammer_at(global_position) != null
 
 
-## The point the rocket is after: the launch aim until guidance replaces it. Cover in the way bends the turn (`CoverDetour`), not this.
+## The point the rocket is after: the launch aim until guidance replaces it. Cover in the way bends the turn (`goes_round_cover`), not this.
 func aim_point() -> Vector2:
 	return _aim
 
@@ -378,8 +383,8 @@ func _split() -> void:
 
 
 ## Lead pursuit with a turn cap: the intercept point, or the player's position `lead_max` ahead when the intercept
-## fails or lies further out than that. A wreck or asteroid in the way is gone round (`CoverDetour`). No player: no turn
-## at all (the heading is kept).
+## fails or lies further out than that. With `goes_round_cover`, a wreck or asteroid in the way is gone round
+## (`CoverDetour`). No player: no turn at all (the heading is kept).
 func _steer(delta: float) -> void:
 	var target := TargetInfo.player(get_tree())
 	if not target.has_target:
@@ -389,8 +394,10 @@ func _steer(delta: float) -> void:
 		_aim = result.point
 	else:
 		_aim = target.predicted_position(lead_max)
-	var towards := _detour.steer_point(global_position, _aim, target.position, body_radius, get_tree(),
-			get_world_2d().direct_space_state)
+	var towards := _aim
+	if goes_round_cover:
+		towards = _detour.steer_point(global_position, _aim, target.position, body_radius, get_tree(),
+				get_world_2d().direct_space_state)
 	_heading = Steering.turn_toward(_heading, towards - global_position, turn_rate, delta)
 
 

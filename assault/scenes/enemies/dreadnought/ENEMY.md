@@ -151,7 +151,7 @@ ahead it keeps hull centre to edge at least 105 px (half its width is 104) past 
 inside its turning circle cannot be avoided. The ram (LINE_UP, WIND_UP, CHARGE) ignores hazards, so it can be baited into a well; the crippled HOLD cannot
 steer and is dragged; Assault does not steer at all.
 
-**Herding (Phase 19 t13), Open Space HUNT only** (RECOVER included). With both broadsides live, or both dead, and a danger reaching within `herd_range` 900 px of
+**Herding (Phase 19 t13), Open Space HUNT only** (RECOVER included; not on Easy, `herds` false, Phase 20 t11). With both broadsides live, or both dead, and a danger reaching within `herd_range` 900 px of
 the player, it orbits the way that brings it sooner to the far side of the nearest one, with the player in between, so getting away from the ship means moving
 towards the danger. A hull already within `herd_settle_deg` 20° of that point keeps its side; `side_switch_min` still limits switches; `listing` and a single
 live broadside still decide. A danger is what `Hazards.dangers_around()` returns (wells, reactor fields, lit anomalies; not wrecks, jammers or any engine wake).
@@ -244,6 +244,7 @@ collision, a fan rocket on its own torpedo, is what gate rule 2 prevents.
 factor as the mounts it is written onto), `ram_wind_up_seconds` 1.56 / 1.2 / 1.02 / **1.0** s (floored: the frozen lane
 `wind_up × (1 − ram_track_fraction)` must stay ≥ 0.576 s for the Assault fighter; `ram_track_fraction` is never tuned),
 `ram_cooldown` and `jets_cooldown` 10.4 / 8 / 6.4 / 6 s, `ram_lead_min` / `max` and `hunt_lead` × 0.6 / 1 / 1.2 / 1.2,
+`herds` (*Herding*) off / on / on / on,
 `max_concurrent_attacks` 1 / 2 / 3 / 3, critical 2 / 3 / 4 / 4. **The raised caps have no effect against one player:** the two
 broadsides face opposite ways and the rack and tube take turns, so at most two parts (one side + rack or tube) can commit on one
 target; only Easy's 1 before `critical` / `crippled` changes what the player meets. Gate `test_difficulty_heavies.gd`.

@@ -164,6 +164,9 @@ below know *why* — read the doc section the graph points you to, not the whole
   **Danger zones (Phase 19 t13):** `Hazards.dangers_around()` (a pull, swirl or damage; never a wreck, jammer or engine wake) feeds `FortressBrain.pick_station_point()`
   (out of them, one between it and the player) and `DreadnoughtBrain._herd_side()` (Open Space HUNT: orbit to the far side of one). Gate: the danger rows of
   `tests/integration/test_heavy_hazards.gd`.
+  **Hazard tactics by difficulty (Phase 20 t11):** `danger_side_bonus` 0 / 250 / 350 / 450 (Fortress), `herds` off on Easy
+  (Dreadnought), and on Easy `EnemyRocket.goes_round_cover` (in `_RESET_PROPS`) and `swaps_blocked_dumb` (`RocketBatteryMount`,
+  `MissileCorvetteConfig`) are off, so cover always works; the random draws are the same either way. Distances are never tuned.
   **The rest of Phase 19:** a Support Ship feeds its shield only while it can see its ward (`shield_sight_grace` 0.5 s; a `ward` cue is
   unchanged); the nine capital piece textures (`assault/assets/sprites/wrecks/capital/`, the picture is the collision) are gated by
   `test_capital_wreck_sprites.gd`; a plain ship with 40+ max HP smokes at 35 % (`BaseEnemy`, `LowHealthSmoke`; never structures or

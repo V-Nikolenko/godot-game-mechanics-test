@@ -40,7 +40,7 @@
   - **Kind:** `choose_kind(distance, player_speed, radial_speed)`: closer than `warhead_range` 420 → WARHEAD; fleeing at ≥ `pursuit_flee_speed`
     300 → PURSUIT; beyond `cluster_min_range` 700 and crossing → CLUSTER; else DUMB, swapped for PURSUIT one time in four (rng).
     **Blocked line (Phase 19):** a DUMB roll with a wreck or asteroid between the hull centre and the player is PURSUIT, which goes round
-    (`CoverDetour`); at a player in a lit jammer it stays DUMB, a forced kind stays as forced, and the draws are the same either way.
+    (`CoverDetour`), except on Easy (`swaps_blocked_dumb`); at a player in a lit jammer it stays DUMB, a forced kind stays as forced, and the draws are the same either way.
     `salvo_size(kind)`: 2 Warheads, else 3 rockets.
   - **TELEGRAPH** (`salvo_telegraph` 0.7 s): `StateLight` CHARGING, tube lamps ramp 0 → 1, arc at half speed. Open Space cancels it if the player
     gets more than 45° off the nose; Assault never does.
@@ -164,6 +164,7 @@ Actions draw no RNG, aim when they fire and release rounds only with the hull in
 | `salvo_period_min` – `salvo_period_max` (s) | 5.2–6.5 | 4.0–5.0 | 3.2–4.0 | 3.0–3.75 |
 | `boost_salvo_cooldown` (s) | 1.3 | 1.0 | 0.8 | 0.75 |
 | `salvo_lead_step` (s) | 0.15 | 0.25 | 0.3 | 0.3 |
+| `swaps_blocked_dumb` (Phase 20 t11) | off | on | on | on |
 
 The four rocket pools grow with the shorter period (`MissileCorvette.difficulty_pool_sizes()`, the root's
 `_on_difficulty_applied()`): 3 / 6 / 3 / 4 at Easy and Normal, 6 / 6 / 6 / 6 at Hard and Very Hard. Salvo counts and `salvo_gap`
@@ -178,6 +179,10 @@ is registered Normal-only (`corvette_assault_deferral`). Gate `test_difficulty_s
 | PURSUIT `turn_rate` (rad/s, ceiling 1.76) | 1.2 | 1.6 | 1.76 | 1.76 |
 | CLUSTER / WARHEAD `turn_rate` | 0.525 / 0.45 | 0.7 / 0.6 | 0.805 / 0.69 | 0.84 / 0.72 |
 | `lead_max` (s, ceiling 1.0) | 0.48 | 0.8 | 0.96 | 0.96 |
+| `goes_round_cover` (Phase 20 t11) | off | on | on | on |
+
+On Easy a rocket steers straight at its aim, so hiding behind a wreck or asteroid always works, and a blocked launcher keeps its
+plain salvo.
 
 The steering window (`guidance_seconds`), the warhead's `warning_time`, speeds, damage and blast never move. Registry rules
 `pursuit_turn_radius` and `rocket_launcher_speed`; gate `test_difficulty_weapons.gd`.

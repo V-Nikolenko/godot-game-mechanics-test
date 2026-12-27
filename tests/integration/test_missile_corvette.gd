@@ -31,6 +31,10 @@ const ROCKET_FIELDS: Array[StringName] = [
 ]
 
 
+func after_each() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.NORMAL)
+
+
 func _spawn(harness, pos: Vector2) -> MissileCorvette:
 	var corvette := CORVETTE_SCENE.instantiate() as MissileCorvette
 	(corvette.get_node("Brain") as MissileCorvetteBrain).start_engaged = true
@@ -1296,3 +1300,64 @@ func test_a_wreck_in_the_way_turns_dumb_rolls_pursuit(mode: String = use_paramet
 	_jammer_field(harness.root, harness.player.global_position)
 	var jammed: Array = rolls.call()
 	assert_eq(jammed.slice(0, 200).count(EnemyRocket.Kind.DUMB), 200, "%s: blocked and jammed: Dumb" % mode)
+
+
+# ── Phase 20 t11: difficulty and cover ───────────────────────────────────────────────────────────────
+
+## On Easy a blocked line no longer swaps a plain salvo for a guided one, so hiding behind a wreck works. Normal is the control, and both
+## make the same draws.
+func test_on_easy_a_wreck_in_the_way_leaves_dumb_rolls_dumb(mode: String = use_parameters(MODES)) -> void:
+	var draws := {}
+	for level in [EnemyDifficulty.Level.EASY, EnemyDifficulty.Level.NORMAL]:
+		EnemyDifficulty.set_override(level)
+		_retire_players()
+		var harness = _harness(mode)
+		add_child_autofree(harness.root)
+		var corvette := _seeded(harness, Vector2(640.0, 0.0))
+		var brain := corvette.get_node("Brain") as MissileCorvetteBrain
+		harness.player.global_position = corvette.global_position + Vector2(0.0, 600.0)
+		var wreck := load("res://assault/scenes/hazards/wreck/wreck_small.tscn").instantiate() as Wreck
+		harness.root.add_child(wreck)
+		wreck.set_physics_process(false)
+		wreck.global_position = corvette.global_position + Vector2(400.0, 0.0)  # out of the way
+		await wait_physics_frames(2)
+		brain.enter_phase(MissileCorvetteBrain.Phase.TELEGRAPH)  # the brain's start-up draws are behind it
+		var start: int = brain.rng.state
+		var rolls := func() -> Array:
+			brain.rng.state = start
+			var out: Array = []
+			for i in 200:
+				brain.enter_phase(MissileCorvetteBrain.Phase.TELEGRAPH)
+				out.append(brain.salvo_kind)
+			out.append(brain.rng.randf())  # equal only when as many draws were made
+			return out
+		await get_tree().physics_frame
+		var clear: Array = rolls.call()
+		assert_gt(clear.count(EnemyRocket.Kind.DUMB), 0, "%s: precondition: a clear line rolls Dumb" % mode)
+		wreck.global_position = corvette.global_position + Vector2(0.0, 300.0)
+		await wait_physics_frames(2)
+		await get_tree().physics_frame
+		var blocked: Array = rolls.call()
+		if level == EnemyDifficulty.Level.EASY:
+			assert_eq(blocked, clear, "%s: Easy: the wreck changes no salvo and no draw" % mode)
+		else:
+			assert_eq(blocked.slice(0, 200).count(EnemyRocket.Kind.PURSUIT), 200, "%s: Normal: every salvo is guided" % mode)
+		draws[level] = blocked[200]
+		harness.root.free()
+	assert_eq(draws[EnemyDifficulty.Level.EASY], draws[EnemyDifficulty.Level.NORMAL], "%s: the same draws at both" % mode)
+
+
+## Read off a built corvette and the rockets it launches.
+func test_difficulty_sets_the_cover_tactics_of_the_corvette_and_its_rockets() -> void:
+	var harness = _harness("open_space")
+	add_child_autofree(harness.root)
+	for level in EnemyDifficulty.NAMES.size():
+		EnemyDifficulty.set_override(level)
+		var want: bool = level != EnemyDifficulty.Level.EASY
+		var at: StringName = EnemyDifficulty.NAMES[level]
+		var corvette := _seeded(harness, Vector2(640.0, 400.0 * level))
+		assert_eq(corvette.config.get(&"swaps_blocked_dumb"), want, "swaps_blocked_dumb at %s" % at)
+		for kind: EnemyRocket.Kind in POOLS.values():
+			var rocket := corvette.fire(kind, corvette.global_position + Vector2(0.0, 400.0))
+			assert_eq(rocket.get(&"goes_round_cover"), want, "%s goes_round_cover at %s" % [EnemyRocket.Kind.keys()[kind], at])
+

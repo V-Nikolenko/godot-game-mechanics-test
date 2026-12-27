@@ -841,9 +841,9 @@ func _update_side(hunted: TargetInfo = null) -> void:
 
 ## HERDING (Phase 19 t13, docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md §2.13): the orbit direction that brings the hull sooner to the point across the
 ## player from the nearest danger reaching within `herd_range` of them, so that getting away from the hull means moving towards the danger. `_side` with no
-## danger, or with the hull already within `herd_settle_deg` of that point.
+## danger, with the hull already within `herd_settle_deg` of that point, or without `config.herds` (Easy).
 func _herd_side(hunted: TargetInfo) -> int:
-	if actor == null or Hazards.count() == 0:
+	if not config.herds or actor == null or Hazards.count() == 0:
 		return _side
 	var nearest: HazardInfo = null
 	var nearest_gap := INF

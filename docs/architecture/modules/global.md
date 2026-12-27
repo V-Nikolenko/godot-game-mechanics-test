@@ -931,7 +931,7 @@ line clears it by `body_radius` + 12. The point is beside it (radius + 24 + `bod
 the life; with the player within `HUG_RANGE` 90 of its edge the goal is returned, so hugging cover still works. The blocker's size is
 `LineOfSight.blocker_radius()` (`hazard_info().radius`, else the `CollisionShape2D` circle × scale, else 40). A launcher asks the static
 `shot_is_blocked(tree, space, from, to, exclude)` (false outside a physics frame). Users: `EnemyRocket._steer()`, `RocketBatteryMount.pick_kind()`,
-`MissileCorvetteBrain._roll_kind()`. Tests: `tests/unit/test_cover_detour.gd`, the cover rows of `tests/integration/test_enemy_rockets.gd`. `Steering.break_contact(pos, threat_pos,
+`MissileCorvetteBrain._roll_kind()`; each is off on Easy (`goes_round_cover` / `swaps_blocked_dumb`, Phase 20 t11). Tests: `tests/unit/test_cover_detour.gd`, the cover rows of `tests/integration/test_enemy_rockets.gd`. `Steering.break_contact(pos, threat_pos,
 threat_vel, side, max_speed, lateral_weight := 0.6)` flees the threat with a sideways share that doubles when
 the threat is closing (`EnemyMover.break_contact` wraps it). First users: the Sniper (`SniperBrain` — its
 firing-point choice, SETTLE and LOCK line-of-sight checks, and its BREAK_CONTACT phase). `EnemyBrain.can_see_player()` (Phase 6) wraps `TargetInfo.line_of_sight` from the enemy's body to the player: false with no player, false behind a wreck or asteroid, true behind a `DebrisFragment`. It is one ray from the body's centre, so it serves enemies that shoot from there; **turret guns ask `TurretMount.line_clear()` instead**, one ray per muzzle (Phase 19 t2).

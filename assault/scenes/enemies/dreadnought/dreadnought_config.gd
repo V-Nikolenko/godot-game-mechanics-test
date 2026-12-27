@@ -28,6 +28,8 @@ const DIFFICULTY_FLOORS := {
 const DIFFICULTY_VALUES := {
 	&"max_concurrent_attacks": [1, 2, 3, 3],
 	&"critical_max_concurrent_attacks": [2, 3, 4, 4],
+	# Phase 20 t11: on Easy it does not drive the player towards a danger.
+	&"herds": [false, true, true, true],
 }
 
 @export_group("Parts")
@@ -162,7 +164,8 @@ const DIFFICULTY_VALUES := {
 ## The engaged broadside switches side at most once per this many seconds (twin engines / critical; `listing` forces the dead side at once).
 @export var side_switch_min: float = 6.0
 ## Herding (Phase 19 t13): with both broadsides live, or both dead, a danger reaching within `herd_range` px of the player sets the orbit direction, towards
-## the point across the player from it; a hull already within `herd_settle_deg` of that point keeps its side.
+## the point across the player from it; a hull already within `herd_settle_deg` of that point keeps its side. `herds` false (Easy): never.
+@export var herds: bool = true
 @export var herd_range: float = 900.0
 @export var herd_settle_deg: float = 20.0
 ## Side jets: the player within ± `stern_arc_deg` of the stern and within `loiter_radius + close_band` for `jets_trigger` s fires them for `jets_seconds`, turn

@@ -89,6 +89,7 @@ class NoStationKeepFortressBrain extends FortressBrain:
 
 
 func after_each() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.NORMAL)
 	_restore_clock()
 	if _idle_frozen:
 		_idle_frozen = false
@@ -1069,6 +1070,49 @@ func test_neither_choice_exists_in_assault() -> void:
 	for i in roundi(5.0 / TRAVEL_DT):
 		_tick(f, TRAVEL_DT)
 	assert_eq((f.get_node("Brain") as FortressBrain).station_point(), Vector2(640.0, 180.0), "the Fortress bobs, it picks no station")
+
+
+# ── Difficulty (Phase 20 t11): how eagerly they use the danger zones ─────────────────────────────
+
+## Open Space (Assault holds no station). Candidate 0 is the farthest from the player; 1 is 68 px nearer to them and 2 is 260 px nearer, so
+## a danger on either one's line to the player is taken only by a fortress whose bonus covers the difference.
+func test_difficulty_decides_how_far_the_fortress_goes_to_put_a_danger_between() -> void:
+	var bonus := [0.0, 250.0, 350.0, 450.0]
+	for level in EnemyDifficulty.NAMES.size():
+		EnemyDifficulty.set_override(level)
+		var at: StringName = EnemyDifficulty.NAMES[level]
+		# [candidate with a danger on its line to the player, the pick]
+		for row in [[1, 0 if level == EnemyDifficulty.Level.EASY else 1], [2, 0 if level <= EnemyDifficulty.Level.NORMAL else 2]]:
+			var h = _world("open_space")
+			var brain := _pick_fortress(h)
+			assert_eq(brain.config.danger_side_bonus, bonus[level], "danger_side_bonus at %s" % at)
+			_reactor(h, _station(row[0]).lerp(ANCHOR + PREY, 0.5), 10.0)
+			_picks(brain, -1, PREY, row[1], "%s: a danger behind candidate %d" % [at, row[0]])
+		var h = _world("open_space")
+		var brain := _pick_fortress(h)
+		_well(h, _station(0))
+		_picks(brain, -1, PREY, 3, "%s: a point inside a danger is refused at every level" % at)
+
+
+## Open Space: the herding rows' layout. On Easy the well changes nothing; Normal up is the control, one side per hand.
+func test_on_easy_the_dreadnought_does_not_drive_the_player_towards_a_well() -> void:
+	for level in EnemyDifficulty.NAMES.size():
+		EnemyDifficulty.set_override(level)
+		var at: StringName = EnemyDifficulty.NAMES[level]
+		var before: Array[int] = []
+		var after: Array[int] = []
+		for x: float in [-600.0, 600.0]:
+			var h = _world("open_space")
+			var d := _herder(h)
+			assert_eq(d.config.get(&"herds"), level != EnemyDifficulty.Level.EASY, "herds at %s" % at)
+			DREADNOUGHT.hand_tick(d, DT)
+			before.append(d.brain().engaged_side())
+			_well(h, QUARRY + Vector2(x, 0.0))
+			DREADNOUGHT.hand_tick(d, DT)
+			after.append(d.brain().engaged_side())
+			d.free()
+		var herded: Array[int] = [-1, 1]
+		assert_eq(after, before if level == EnemyDifficulty.Level.EASY else herded, "%s: the sides with a well left and right of the player" % at)
 
 
 # ── EMP ──────────────────────────────────────────────────────────────────────────────────────────

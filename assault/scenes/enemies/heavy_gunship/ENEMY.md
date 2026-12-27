@@ -105,7 +105,7 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
 - **EMERGENCY:** a committed boost away from the player (420 px/s for 0.9 s along `break_contact`) on entry and every 5 s after; between boosts the
   arc at 800 px (Assault 540) with the broadside facing, so the batteries keep firing. At a player in a lit jammer field the pod's Pursuit draws are Dumb
   rockets (`RocketBatteryMount.pick_kind()`, Phase 19; a route cue's `kind` stays as ordered), and otherwise a Dumb draw down a line blocked by a wreck
-  or asteroid is Pursuit, which goes round it (`CoverDetour`). From each boost's end the **rear Missiles** pod may fire for
+  or asteroid is Pursuit, which goes round it (`CoverDetour`; on Easy it stays Dumb and no rocket goes round cover). From each boost's end the **rear Missiles** pod may fire for
   2 s at a player behind the hull (inside the rear 200°: a pursuer), and only a salvo that fits in the window starts. The pod's own 5.5 s cooldown
   means it fires after every other boost. No break-away, no venting. **It never despawns because it is hurt**: in Open Space it fights until killed.
 - **The boost behind a wreck** (Phase 19 §2.14; not on Easy, `boost_takes_cover` false, where it always boosts straight away). Before an emergency boost it looks for cover within `cover_search_range` 650: a sight-blocking

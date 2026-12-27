@@ -24,6 +24,9 @@ const DIFFICULTY_LEVERS := {
 const DIFFICULTY_FLOORS := {
 	&"salvo_telegraph": 0.5,
 }
+const DIFFICULTY_VALUES := {
+	&"swaps_blocked_dumb": [false, true, true, true],
+}
 
 @export_group("Movement")
 ## Transit speed (px/s): APPROACH, and the mover's cap.
@@ -66,6 +69,8 @@ const DIFFICULTY_FLOORS := {
 @export var salvo_period_max: float = 5.0
 ## Each rocket of a salvo leads the player by this much more (s), so the salvo covers where it is heading.
 @export var salvo_lead_step: float = 0.25
+## A DUMB salvo at a player behind cover becomes PURSUIT, which goes round it. False on Easy.
+@export var swaps_blocked_dumb: bool = true
 ## Open Space: a player boosting away (`PLAYER_BOOSTING`) cuts the wait to the next salvo to at most this (s); that salvo is Dumb.
 @export var boost_salvo_cooldown: float = 1.0
 ## A warhead is aimed this far to either side of the player (px) and is chosen inside `warhead_range`.
