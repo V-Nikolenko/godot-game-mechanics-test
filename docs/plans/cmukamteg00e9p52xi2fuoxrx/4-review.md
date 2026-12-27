@@ -189,3 +189,88 @@ so those quotes were not confirmed. Neither carries a decision the attached spec
   No display or Xvfb exists here, so the mock-up approach is reasonable.
 - **Tasks:** the order t1 -> t5 has no cycles or collisions, and the sizes (four `medium`, t5 `large`) are right once the layout
   numbers of finding 6 are in the plan. The `LoadoutState` unit test cases are strong and can fail.
+
+---
+
+# Round 2
+
+VERDICT: APPROVED
+
+2026-12-27, at HEAD `9e1cb81c`. All eight round-1 findings are resolved. I built a throwaway copy of the repo outside the tree with a
+simplified `LoadoutState`, the sub-weapon ids, the pre-run hook and the plan's firing test, and ran the whole suite on it.
+What is left is four minor points. **Finding 1 is worth fixing in the text before the tasks start**, because
+an acceptance criterion cannot be met as written. The builder would find and fix it in one line, so it does not block.
+
+## Round-1 findings
+
+| # | Finding | Status | Checked |
+|---|---|---|---|
+| 1 | Plan contract, `planSections` | Resolved | Owner summary (under 20 lines, five questions with defaults), *For every task* (under 60 lines), numbered headings, tests split per task. Every listed section exists, and each task can be built from its own sections |
+| 2 | Three existing test files | Resolved | The four edits in 2.1 match the real lines. With them applied, all three files pass in the spike |
+| 3 | Suite depends on the saved loadout | Resolved | 2.4. In the spike the boot loadout was Mining Laser + Homing Missile; the hook pinned the live autoload before the first test and no existing test failed |
+| 4 | Seed and load rules | Resolved | 2.2 and 2.3 define every case. The `ConfigFile` claims are right: cut-off value = error 43, empty or garbage text = OK with no section |
+| 5 | Invisible empty and selected states | Resolved | Contrasts measured again and equal to the table (5.0 / 3.2 / 13.6 / 6.9 / 16.8); state colours 0.62 to 1.02 apart; the 6.2 checks reject the old picture (1.2) and the old pink (2.2) |
+| 6 | Layout does not fit, module list on top | Resolved | Arithmetic checked against the PNGs: frames 17-169 and 185-337, lists y 93-291, inner height 172, six rows 167, first row 2 px under the header. 3.2 hides the panel with the lists |
+| 7 | New weapon unusable between tasks | Resolved | 2.6, with tests in 6.4 and its removal in 3.4 and 6.6 |
+| 8 | Input order and Esc test | Resolved | 2.1 and 2.5 give the order; the Esc row in 6.6 has a control and works headless (below) |
+
+## New findings
+
+### 1. MINOR - `test_rocket_state_launch.gd` cannot stay green in t3 "without edits"
+Tasks: t2, t3 (6.1, 6.4)
+
+- **Evidence:** from t3 on, Q changes the shared `LoadoutState`, and that outlives the ship. The file is written in t1, before
+  `LoadoutFixture` exists, so nothing resets it. I ran the 6.1 rows on the spike: `test_b_one_q` passes on the fighter and fails on
+  the open-space ship (0 homing rockets, 3 expected), because that ship starts on the homing missile and Q goes back to warheads.
+  t3's criterion and 6.4 both say "green without edits". The loadout would also leak into later test files.
+- **Fix:** add to 2.4 and to t2's description: "`test_rocket_state_launch.gd` and `test_player_ability_lock.gd` call
+  `LoadoutFixture.pin()` in `after_each`." Then t3's criterion is true as written. Otherwise change t3's criterion and the last line of
+  6.4 to: "`test_rocket_state_launch.gd` is green; its only edit is `LoadoutFixture.pin()` in `after_each`."
+
+### 2. MINOR - Three test rows need a setup step the plan does not mention
+Tasks: t2, t3, t4, t5 (6.3, 6.4, 6.5, 6.6)
+
+- **Sniper (6.4):** "60 hand-ticked steps with `shoot` held" gives an empty log for Sniper Shot, because it fires on release
+  (`weapon_state.gd:120-125`). Two empty logs are equal, so the row proves nothing for that weapon. Write: "hold for 60 ticks, release,
+  tick 60 more, and assert that each log is not empty", as `test_primary_fire_is_identical_inside_a_lit_field` does.
+- **Guard boundary row (6.3):** a saved `mining_laser` loads as an empty slot unless it is unlocked. Add: "with `mining_laser` in
+  `UpgradeState._unlocked`, snapshotted and restored".
+- **Module list (6.5, 6.6):** confirming a module calls `ShipModuleState.equip()` on the live autoload and saves it
+  (`player_menu.gd:185-189`). Add: "use `SaveSandbox` and restore `ShipModuleState._equipped`, as `test_player_ability_lock.gd` does".
+
+### 3. MINOR - The pictures and the text disagree on dimmed and highlighted rows
+Tasks: t4, t5 (3.2, 3.4)
+
+- **Evidence:** 3.4 dims a refused row with the module list's locked tint, which is a `modulate` on the whole row, icon and frame included
+  (`module_list_item.gd:58-68`). `mockup/assign.png` greys only the text. 3.4 also keeps the pink highlight on the row of the weapon now
+  flown, and neither picture shows it. 3.2 calls the pictures "the target look".
+- **Fix:** add to 3.2: "Where the pictures and the text differ, the text wins: refused rows are dimmed as a whole, and the row of the
+  weapon now flown keeps today's highlight, which the pictures leave out."
+
+### 4. MINOR - The longest caption is not 224 px
+Tasks: t5 (3.4)
+
+- **Evidence:** measured at font 10, `SUB 3: Missiles Barrage  -  Space: equip   Esc: back` is 238 px. It still fits in 320.
+- **Fix:** replace "the longest measures 224" with "the longest today measures 238".
+
+## Checked and sound
+
+- **Autoload and hook:** an autoload placed after `UpgradeState` sees the loaded unlocks in `_ready()` and can use a `class_name` script.
+  The GUT pre-run hook sees and pins the live instance.
+- **Freed ships:** freeing a ship removes its connection to `active_changed` (0 left), and a later cycle raises no error.
+- **Input tests in headless GUT:** `push_input()` with an `InputEventAction` opens, moves in and closes a real `player_menu.tscn`, with the
+  tree paused. A probe with `PROCESS_MODE_ALWAYS` sees an unhandled Esc and does not see a handled one.
+- **Firing comparison:** two ships can live side by side on one shared loadout. E on the second does not disturb the first, because
+  `_switch_to()` ignores the id already active.
+- **Full suite on the spike:** 4729 tests in 221 s, no leak lines. The only failures were finding 1 and a mistake in my own probe.
+  Nothing in `tests/` depends on `_cycle`, `select_weapon`, `MAX_ITEMS` or the menu's cursor fields.
+- **Rules, interface, load table, tests, `tasks.json` and DECISIONS.md** agree with each other. The focus table fits the real menu code, and
+  every way out of the module list goes through `_close_module_list()`.
+- **Scope, order and sizes:** every section of the spec maps to a task. Dependencies are complete and have no cycle. t1 to t4 and art are
+  buildable directly from the plan, and t5 as `large` is right.
+
+## Not verified
+
+- **The real menu on screen:** there is no display here. The mock-up draws text at double font size, while the game may scale up small text
+  inside `ShipLayout`, so real text can look coarser than in the pictures. The owner's look after t4 covers this.
+- **Slots panel, scrolling lists and the t5 flow:** checked by reading and arithmetic only; I did not build them.
