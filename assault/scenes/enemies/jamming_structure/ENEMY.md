@@ -9,7 +9,7 @@ EMP Blast, which switches the field off for 5 s (from inside the press is refuse
 
 > **Build state (Phase 9, t7).** Three variants share these scripts: `jamming_structure/` (local), `sector_jammer/` and `pulsed_jammer/` (each a
 > scene and a config only, the `heavy_emplacement/` precedent). **Art (t12):** `Hull` is a `Sprite2D` per variant (`jamming_structure.png` a triangular 3-emitter tower, `pulsed_jammer.png` a disc with a crown of vanes, `sector_jammer.png` a 4-boom star; 64 / 64 / 96 px), the amber lens is baked in and the `StateLight` sits on it; the field ring stays code-drawn. Gate `tests/integration/test_ph9_sprites.gd`.
-> Placed in the hub (t13): a `SectorJammer` beside `HubDefenseSite` and a `PulsedJammer`, both under `EnemyContainer` and covered by sweep C of `test_sector_hub_patrol.gd`. **Level 1 (t14):** one local jammer in planet_approach's 62.0 s wave, carried into `level_1_layout.tscn`. Plan: `docs/plans/cmug23onr001pm52w9swwophy/3-plan.md` §2.8 / §2.9; task plan
+> Placed in the hub (t13): a `SectorJammer` beside `HubDefenseSite` and a `PulsedJammer`, both under `EnemyContainer` and covered by sweep C of `test_sector_hub_patrol.gd`. **Level 1 (t14):** one local jammer in planet_approach's 62.0 s wave, carried into `level_1_layout.tscn`; on Hard and Very Hard that tower is the `jammed_pair` preset's (Phase 20 t13). Plan: `docs/plans/cmug23onr001pm52w9swwophy/3-plan.md` §2.8 / §2.9; task plan
 > `docs/plans/cmw5k4yk100aeqs2xwrdu7hwz/3-plan.md`.
 
 ---
@@ -27,8 +27,8 @@ after `_ready()`; the tower joins the group's `owner_group`, so its beams and ri
 - A tower with no group behaves exactly as before.
 
 **Linked (Phase 20 t3):** the hub's `SectorJammer` helps `HubDefenseSite` (`jammer_path` in `sector_hub.tscn`; it stays a direct child of
-`EnemyContainer`, and as a path link gets no generator bubble), and the `jammed_pair.tscn` turret preset has a local jammer as a member (not placed
-in a level).
+`EnemyContainer`, and as a path link gets no generator bubble), and the `jammed_pair.tscn` turret preset has a local jammer as a member (level 1,
+Hard and Very Hard).
 
 ## Variants
 
@@ -158,4 +158,4 @@ and `tests/unit/test_hazard_field.gd` (`suppress`).
 | 16 | Better combined with? | A turret group it is linked to (faster guns, `test_jammer_link.gd`) and any ships that punish a player without dodging tools; enemy paths ignore the field (`test_a_fighters_path_through_a_jammer_field_is_unchanged`). |
 | 17 | Deterministic tests? | `test_jamming_structure.gd`, `test_mode_compatibility.gd`, `test_ph9_sprites.gd`. |
 
-**Known gaps:** it has no attack, movement or retreat and is no threat alone (accepted: it is a support field); the always-on towers have no "about to" cue (accepted: the field is already drawn); no damage state on the hull (accepted: a structure does not smoke); a sniper may pick a firing point on the tower's body (Phase 19); no level or preset links a turret group to a tower yet (Phase 20).
+**Known gaps:** it has no attack, movement or retreat and is no threat alone (accepted: it is a support field); the always-on towers have no "about to" cue (accepted: the field is already drawn); no damage state on the hull (accepted: a structure does not smoke); a sniper may pick a firing point on the tower's body (Phase 19).

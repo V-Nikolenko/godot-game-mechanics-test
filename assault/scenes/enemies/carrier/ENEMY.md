@@ -358,7 +358,8 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 - **Level 1** (`assault/scenes/levels/edelia/1/level_1_layout.tscn`): one Carrier in Planet Approach's 65.0 s wave on a drawn `WORLD_X_VIEW_Y`
   route (90 px/s, a 13 s hold, then 130 px/s). Cues, in seconds into the hold: port `battery` 0.5, port `launch` 1.5, starboard `side_beam`
   1.9, starboard `battery` 5.9, starboard `launch` 6.5, port `side_beam` 8.7, `bow_cannon` 9.0, `pulse_ring` 10.5, `missiles` 11.0 (each
-  `launch` is 2 drones onto its `Drones` launch path). It is gone before the 98.0 s laser columns. The beams lie at view y 160, beside the hull:
+  `launch` is 2 drones onto its `Drones` launch path). **By difficulty (Phase 20 t13):** Easy has no port `side_beam`; Very Hard adds a one-burst
+  port `battery` at 6.7, while the starboard battery is firing. It is gone before the 98.0 s laser columns. The beams lie at view y 160, beside the hull:
   a warning not to climb past it. Their times are clean windows measured against the other ships' routes at all four difficulties (starboard
   starts 1.84–2.14 or from 8.62, port 2.14–2.44 or from 7.10): **retime a neighbouring wave and `test_level1_patterns.gd` fails**. `missiles` is refused
   until the player has opened the core, and spares one who has climbed within 450 px of the hull centre. No `stern_gun` cue: the hull hangs

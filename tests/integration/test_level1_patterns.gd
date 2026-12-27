@@ -2,6 +2,7 @@
 ## `level_1_layout.tscn`. Layout data plus one hand-ticked slice each, in an Assault harness (an `ArenaCamera`, a player stub), the real enemy
 ## scenes flown by a `RouteFollower` whose physics is off, on the route the real layout compiles to. Phase 18 t15 adds the Carrier's side
 ## beams and missiles cue (plan docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.15, §4.13) and the damaged Heavy Gunships' walls.
+## Phase 20 t13 (plan docs/plans/cmug352ue00egm52wcypbbwit/3-plan.md §2.13) adds one Very Hard cue each for the Carrier and a Heavy Gunship.
 ##
 ## - **Sniper + fighters (deep_space 11.0 s / 13.5 s / 14.0 s):** each sniper of the pair fires >= 2 rail rounds, every one released with the
 ##   hull in the view, and is out of the view between its two stops; the fighters' fire cues lie in the lower corridor (view y >= 480).
@@ -29,6 +30,11 @@ const STUB_RADIUS := 13.5
 const COLUMN_SET_AT := 98.0
 const CARRIER_ACTIONS := "res://assault/scenes/enemies/carrier/carrier_route_actions.gd"
 const CARRIER_BEAM := "res://assault/scenes/enemies/carrier/carrier_side_beam.tscn"
+const DEFENSE_TURRET := "res://assault/scenes/enemies/defense_turret/defense_turret.tscn"
+const GUNSHIP_ACTIONS := "res://assault/scenes/enemies/heavy_gunship/heavy_gunship_route_actions.gd"
+## Side beam cues the Carrier flies per difficulty: Easy drops the port one.
+const BEAM_CUES := {EnemyDifficulty.Level.EASY: 1, EnemyDifficulty.Level.NORMAL: 2, EnemyDifficulty.Level.HARD: 2,
+		EnemyDifficulty.Level.VERY_HARD: 2}
 const JAMMER_CONFIG := "res://assault/scenes/enemies/jamming_structure/jamming_structure_config.tres"
 const GUNSHIP := "res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn"
 const GUNSHIPS: Array[StringName] = [&"deep_space/W04_3_5s/HeavyGunship", &"cloud_descent/W15_50_0s/HeavyGunship",
@@ -324,9 +330,11 @@ func test_every_ram_charge_leads_a_sideways_and_a_diagonal_player() -> void:
 
 # --- the carrier's side beams and missiles (Phase 18 t15) ------------------------------------------------------------------
 
-## The compiled Carrier spawn flown with every cue and its launch routes; returns the ship (its follower hand-ticked).
-func _level_carrier(h: RefCounted) -> Carrier:
-	var entry := _entry(CARRIER_SPAWN)
+## The compiled Carrier spawn (Normal's unless `entry` is given) flown with every cue and its launch routes; returns the ship (its follower
+## hand-ticked).
+func _level_carrier(h: RefCounted, entry: SpawnEntryResource = null) -> Carrier:
+	if entry == null:
+		entry = _entry(CARRIER_SPAWN)
 	var c := (load(CARRIER) as PackedScene).instantiate() as Carrier
 	var f := RouteFollower.new()
 	f.name = &"RouteFollower"
@@ -469,7 +477,8 @@ func _level_position(timeline: RouteTimeline, at_rest: Vector2, age: float, half
 
 
 ## The names of the other ships of the Carrier's section that are inside `band` at some instant of `from` ... `to` (section time). A ship
-## anchored to the view at its spawn is widened by the camera's horizontal pan (the Carrier's x is world-anchored).
+## anchored to the view at its spawn is widened by the camera's horizontal pan (the Carrier's x is world-anchored). A spawn without a route is
+## the jamming tower, alone or in its turret group.
 func _ships_in_band(section: LevelSection, band: Rect2, from: float, to: float) -> Array[String]:
 	var drift := (load(JAMMER_CONFIG) as JammingStructureConfig).assault_drift_speed
 	var found: Array[String] = []
@@ -478,11 +487,15 @@ func _ships_in_band(section: LevelSection, band: Rect2, from: float, to: float) 
 			if entry.spawn_name == CARRIER_SPAWN:
 				continue
 			var own := entry.motion == SpawnEntryResource.LayoutMotion.OWN
-			if own:
-				assert_true(LayoutLint.root_classes(entry.ship_scene).has(&"JammingStructure"),
-						"%s flies no route and only the jamming tower's drift is modelled" % entry.spawn_name)
-			var hull := LayoutLint.hull_rect(entry.ship_scene)
-			var half := maxf(hull.size.x, hull.size.y) * 0.5
+			var half := 0.0
+			if own and LayoutLint.root_classes(entry.ship_scene).has(&"TurretGroup"):
+				half = _group_half(entry.ship_scene)
+			else:
+				if own:
+					assert_true(LayoutLint.root_classes(entry.ship_scene).has(&"JammingStructure"),
+							"%s flies no route and only the jamming tower's drift is modelled" % entry.spawn_name)
+				var hull := LayoutLint.hull_rect(entry.ship_scene)
+				half = maxf(hull.size.x, hull.size.y) * 0.5
 			var pan := LayoutSection.PAN.x if entry.anchor == AssaultFrame.RouteSpawnAnchor.VIEW_AT_SPAWN else 0.0
 			var wide := band.grow_individual(pan, 0.0, pan, 0.0)
 			for copy: Dictionary in LayoutCompiler.copies(entry, wave.trigger_time + entry.spawn_delay):
@@ -498,6 +511,23 @@ func _ships_in_band(section: LevelSection, band: Rect2, from: float, to: float) 
 						break
 					t += 1.0 / 32.0
 	return found
+
+
+## The half size of a turret group: its farthest slot on either axis plus a turret's hurtbox radius (`hull_rect()` knows nothing of a group's
+## members). The members drift at the tower's speed.
+func _group_half(scene: PackedScene) -> float:
+	var group := scene.instantiate()
+	var reach := 0.0
+	for child in group.get_children():
+		if child is TurretGroupSlot:
+			var at := (child as TurretGroupSlot).position
+			reach = maxf(reach, maxf(absf(at.x), absf(at.y)))
+	group.free()
+	var turret := (load(DEFENSE_TURRET) as PackedScene).instantiate()
+	var shape := (turret.get_node("HurtBox/CollisionShape2D") as CollisionShape2D).shape as CircleShape2D
+	var half := reach + shape.radius
+	turret.free()
+	return half
 
 
 func test_no_other_ship_meets_a_lit_carrier_beam_at_any_difficulty() -> void:
@@ -527,7 +557,67 @@ func test_no_other_ship_meets_a_lit_carrier_beam_at_any_difficulty() -> void:
 					var crossing := spawned + timeline.time_at_stop(0).x + 2.6
 					assert_false(_ships_in_band(section, bands[&"gun_starboard"], crossing, crossing + 0.3).is_empty(),
 							"difficulty %d: control" % difficulty)
-		assert_eq(checked, 2, "difficulty %d: both beam cues were checked" % difficulty)
+		assert_eq(checked, BEAM_CUES[difficulty], "difficulty %d: every beam cue was checked" % difficulty)
+
+
+# --- the Very Hard cues (Phase 20 t13) -------------------------------------------------------------------------------------
+
+func _entry_at(spawn: StringName, difficulty: int) -> SpawnEntryResource:
+	for section: LevelSection in LayoutCompiler.compile(_layout, [], difficulty):
+		for wave in section.waves:
+			for entry: SpawnEntryResource in wave.entries:
+				if entry.spawn_name == spawn:
+					return entry
+	return null
+
+
+## Flies `entry` into its hold and to `until` s of it with the player parked at `spot`; returns the rounds `part` released from `from` s of
+## the hold on, and whether the cue at `from` was accepted (false with no such cue).
+func _hold_shots(entry: SpawnEntryResource, spot: Vector2, part: StringName, from: float, until: float) -> Array:
+	var h := _world(spot)
+	var ship: BaseEnemy = _level_carrier(h, entry) if entry.spawn_name == CARRIER_SPAWN else _ship(h, GUNSHIP, entry.route)
+	var f := _follower(ship)
+	var actions = f.actions()
+	var took := [false]
+	f.cue_fired.connect(func(index: int) -> void:
+		if is_equal_approx(entry.route.cues[index].offset, from):
+			took[0] = actions.is_active(part))
+	var hold := RouteTimeline.new(entry.route).time_at_stop(0)
+	f._physics_process(hold.x)  # the entry in one tick: no cue runs before the hold
+	while f.route_time() < hold.x + until and not ship.is_queued_for_deletion():
+		f._physics_process(GUNSHIP_DT)
+	var rounds := 0
+	for shot: Array in actions.fired:
+		if shot[1] == part and float(shot[0]) >= hold.x + from:
+			rounds += 1
+	_drop(h)
+	return [rounds, took[0]]
+
+
+func test_the_very_hard_cues_are_accepted_fire_and_end_inside_their_holds() -> void:
+	var cases := [
+		[CARRIER_SPAWN, CARRIER_ACTIONS, &"gun_port", &"battery", 6.7, 1180.0],
+		[GUNSHIPS[2], GUNSHIP_ACTIONS, &"cannon", &"cannon", 2.6, 370.0],
+	]
+	for case: Array in cases:
+		var spawn: StringName = case[0]
+		var part: StringName = case[2]
+		var from: float = case[4]
+		var normal := _entry(spawn)
+		var very_hard := _entry_at(spawn, EnemyDifficulty.Level.VERY_HARD)
+		var added := very_hard.route.cues.filter(func(c: RouteCue) -> bool: return is_equal_approx(c.offset, from))
+		assert_eq(added.size(), 1, "%s has one Very Hard cue at %.1f s" % [spawn, from])
+		assert_eq(very_hard.route.cues.size(), normal.route.cues.size() + 1, "%s: and no other" % spawn)
+		if added.size() != 1:
+			continue
+		assert_eq((added[0] as RouteCue).action, case[3])
+		var long: float = (load(case[1]) as GDScript).cue_duration(part, int((added[0] as RouteCue).params.get("bursts", 1)))
+		assert_lte(from + long, very_hard.route.stops[0].hold, "%s ends inside the hold" % spawn)
+		var spot := Vector2(case[5], GUNSHIP_PLAYER_Y)
+		var got := _hold_shots(very_hard, spot, part, from, from + long)
+		assert_true(got[1], "%s accepts it" % spawn)
+		assert_gt(got[0], 0, "%s fires %s at a player at x %.0f" % [spawn, part, spot.x])
+		assert_eq(_hold_shots(normal, spot, part, from, from + long)[0], 0, "control: %s does not at Normal" % spawn)
 
 
 # --- the gunships still fire once damaged ----------------------------------------------------------------------------------

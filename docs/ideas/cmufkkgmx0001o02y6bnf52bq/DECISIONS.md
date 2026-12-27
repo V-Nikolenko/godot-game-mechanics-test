@@ -6311,3 +6311,8 @@ the two bosses (needs wider gun arcs); torpedoes and bombs against wrecks; Dread
 - **t6 (dying twice, the bay cue, smoke).** Built as planned (the smoke too: no answer against question 4 was recorded). One addition: `BomberBrain._solve_arrival()`'s
   no-feasible-arrival case now reports the flight time to the fallback wall, not the fallback's own `t` (which could be 0 with the start 1400 px off, so the bay
   would never close). Only the bay cue reads that value. Some AI drops still have under 0.25 s of yellow, as before the task (a line that lands under the bomber).
+
+- **t13 (level 1).** Built as planned; owner question 1 had no "no", so the pair is in. Normal's compile is identical to the one before
+  (entries, cues, seeds, events). Three existing assertions took the plan's new rules. No new lint row: `test_layout_lint.gd`'s sweep already
+  covers all four difficulties. **For t17's play-check list:** for about ten seconds after `JammedPair` appears (Hard and Very Hard, ~62-72 s of
+  planet_approach) its pulse ring can reach the 65 s Carrier's hull and cost the parts it crosses 12 HP.

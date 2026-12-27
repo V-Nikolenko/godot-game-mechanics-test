@@ -11,6 +11,9 @@
 ##
 ## Level 1's own variants (t12, §2.15 / §4.13) are at the end: which content each difficulty flies, compared against Normal. No row
 ## names a variant, so the owner may move them; lint cleanliness at all four is `test_layout_lint.gd`'s sweep.
+##
+## Phase 20 t13 (plan docs/plans/cmug352ue00egm52wcypbbwit/3-plan.md §2.13) is the exception: its rows name the linked pair that takes the
+## lone jamming tower's place on Hard and Very Hard. Its two added cues are flown in `test_level1_patterns.gd`.
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
@@ -27,6 +30,15 @@ const LEVEL_1_WAVES: Array = [["deep_space", 32], ["asteroid_belt", 7], ["statio
 		["cloud_descent", 24]]
 const TURRET_GROUP := "res://assault/scenes/structures/turret_group/presets/assault_pair.tscn"
 const DT := 1.0 / 64.0
+## The one Normal spawn Hard does not keep, and what stands in its place: level 1's 62 s jamming tower comes with two linked turrets on
+## Hard and Very Hard, and the pair's slot is that same tower (Phase 20 t13). Not a general exemption.
+const LEVEL_1_SWAPPED := {"planet_approach/W19_62_0s/JammingStructure": "planet_approach/W19_62_0s/JammedPair"}
+const LONE_TOWER := &"planet_approach/W19_62_0s/JammingStructure"
+const LINKED_PAIR := &"planet_approach/W19_62_0s/JammedPair"
+## Everything Phase 20 t13 added to the layout, and everything whose mask it narrowed.
+const T13_ADDED := ["PlanetApproach/W19_62_0s/JammedPair", "PlanetApproach/W20_65_0s/Carrier/CueVeryHard",
+		"CloudDescent/W19_62_0s/HeavyGunship/CueVeryHard"]
+const T13_MASKED := ["PlanetApproach/W19_62_0s/JammingStructure", "PlanetApproach/W20_65_0s/Carrier/Cue7"]
 
 var _level_1_cache := {}
 var _wm: WaveManager
@@ -295,11 +307,12 @@ func _cue_count(copies: Dictionary) -> int:
 	return n
 
 
-## Asserts every copy of `less` is in `more` with at least as many cues.
-func _assert_contains(more: Dictionary, less: Dictionary, label: String) -> void:
+## Asserts every copy of `less` is in `more` with at least as many cues. A copy `more` lacks may stand in it under its `swapped` name.
+func _assert_contains(more: Dictionary, less: Dictionary, label: String, swapped: Dictionary = {}) -> void:
 	var missing: Array[String] = []
 	for key: String in less:
-		if not more.has(key) or (more[key] as Array).size() < (less[key] as Array).size():
+		var at := key if more.has(key) else String(swapped.get(key, key))
+		if not more.has(at) or (more[at] as Array).size() < (less[key] as Array).size():
 			missing.append(key)
 	assert_eq(missing, [] as Array[String], label)
 
@@ -357,7 +370,7 @@ func test_level_1_is_lighter_on_easy_and_busier_on_hard_and_very_hard() -> void:
 	var hard := _level_1_copies(EnemyDifficulty.Level.HARD)
 	var very_hard := _level_1_copies(EnemyDifficulty.Level.VERY_HARD)
 	_assert_contains(normal, easy, "Easy adds nothing")
-	_assert_contains(hard, normal, "Hard keeps everything Normal has")
+	_assert_contains(hard, normal, "Hard keeps everything Normal has", LEVEL_1_SWAPPED)
 	_assert_contains(very_hard, hard, "Very Hard keeps everything Hard has")
 	var silenced := 0
 	for key: String in normal:
@@ -368,3 +381,96 @@ func test_level_1_is_lighter_on_easy_and_busier_on_hard_and_very_hard() -> void:
 	assert_gt(very_hard.size() + _cue_count(very_hard), hard.size() + _cue_count(hard), "Very Hard adds one more")
 	gut.p("level 1 ships/cues: easy %d/%d, normal %d/%d, hard %d/%d, very hard %d/%d" % [easy.size(), _cue_count(easy),
 			normal.size(), _cue_count(normal), hard.size(), _cue_count(hard), very_hard.size(), _cue_count(very_hard)])
+
+
+# ── Level 1's linked jamming tower (Phase 20 t13) ────────────────────────────────────────────────────────────────────
+
+## Spawn name -> everything a compile fixes about it: scene, seed position, delay and the route with its cues.
+func _describe(sections: Array[LevelSection]) -> Array:
+	var out: Array = []
+	for section in sections:
+		for wave: WaveResource in section.waves:
+			for entry: SpawnEntryResource in wave.entries:
+				var row: Array = [String(entry.spawn_name), entry.ship_scene.resource_path, entry.seed_index, entry.spawn_delay, entry.motion]
+				if entry.route != null:
+					row.append(_route_data(entry.route))
+					row.append(entry.route.cues.map(func(cue: RouteCue) -> Dictionary: return cue.params))
+				out.append(row)
+	return out
+
+
+func test_level_1_normal_is_the_layout_without_the_phase_20_additions() -> void:
+	var layout := (load(LEVEL_1) as PackedScene).instantiate() as AssaultLayout
+	for path: String in T13_ADDED:
+		var node := layout.get_node_or_null(path)
+		assert_not_null(node, path)
+		if node != null:
+			node.get_parent().remove_child(node)
+			node.free()
+	for path: String in T13_MASKED:
+		var node := layout.get_node(path)
+		assert_ne(int(node.get(&"difficulty_mask")), EnemyDifficulty.MASK_ALL, "precondition: %s is masked" % path)
+		node.set(&"difficulty_mask", EnemyDifficulty.MASK_ALL)
+	var without := _describe(LayoutCompiler.compile(layout, [], EnemyDifficulty.Level.NORMAL))
+	layout.free()
+	var got := _describe(_level_1(EnemyDifficulty.Level.NORMAL))
+	assert_eq(got.size(), without.size(), "no spawn more or less")
+	var moved: Array[String] = []
+	for i in mini(got.size(), without.size()):
+		if str(got[i]) != str(without[i]):
+			moved.append(String(got[i][0]))
+	assert_eq(moved, [] as Array[String], "same entries, cues and seed positions")
+
+
+## The compiled wave of `spawn` at `level` (the one that holds the tower, whichever of the two it is).
+func _tower_wave(level: int) -> WaveResource:
+	for section in _level_1(level):
+		for wave: WaveResource in section.waves:
+			for entry: SpawnEntryResource in wave.entries:
+				if entry.spawn_name == LONE_TOWER or entry.spawn_name == LINKED_PAIR:
+					return wave
+	return null
+
+
+func test_level_1_has_one_tower_at_every_difficulty_and_two_linked_turrets_on_hard_and_very_hard() -> void:
+	var lone_at := Vector2.INF
+	for level: int in EnemyDifficulty.Level.values():
+		var linked := level >= EnemyDifficulty.Level.HARD
+		var wave := _tower_wave(level)
+		assert_not_null(wave, "difficulty %d" % level)
+		if wave == null:
+			continue
+		var names: Array[StringName] = []
+		var tower: SpawnEntryResource = null
+		for entry: SpawnEntryResource in wave.entries:
+			if entry.spawn_name == LONE_TOWER or entry.spawn_name == LINKED_PAIR:
+				names.append(entry.spawn_name)
+				tower = entry
+		assert_eq(names, [LINKED_PAIR if linked else LONE_TOWER] as Array[StringName], "difficulty %d" % level)
+		var at := tower.route.curve.get_point_position(0)
+		if not linked:
+			lone_at = at
+		else:
+			assert_eq(at, lone_at, "the pair stands at the lone tower's point")
+			assert_eq(wave.entries[wave.entries.size() - 1].spawn_name, LINKED_PAIR, "last in its wave: no seed moves")
+
+		# The wave flown: what is really alive.
+		var container := Node2D.new()
+		_harness.root.add_child(container)
+		_wm.enemy_container = container
+		var at_once := wave.duplicate() as WaveResource
+		at_once.trigger_time = 0.0
+		_wm.load_section([at_once])
+		_wm.advance(DT)
+		for child in container.get_children():
+			if child is TurretGroup:
+				(child as TurretGroup).spawn_members()
+		var towers := container.get_children().filter(func(n: Node) -> bool: return n is JammingStructure)
+		var turrets := container.get_children().filter(func(n: Node) -> bool: return n is DefenseTurret)
+		assert_eq(towers.size(), 1, "difficulty %d: one tower" % level)
+		assert_eq(turrets.size(), 2 if linked else 0, "difficulty %d: turrets" % level)
+		for child in container.get_children():
+			if child is TurretGroup:
+				assert_true((child as TurretGroup).is_jammer_linked(), "difficulty %d: the tower helps them" % level)
+		_harness.root.remove_child(container)
+		container.free()

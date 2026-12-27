@@ -42,6 +42,7 @@
 [ext_resource type="PackedScene" path="res://assault/scenes/enemies/jamming_structure/jamming_structure.tscn" id="40_t344j"]
 [ext_resource type="PackedScene" path="res://assault/scenes/enemies/carrier/carrier.tscn" id="41_4nd5n"]
 [ext_resource type="Resource" path="res://assault/scenes/levels/edelia/1/phases/phase_cloud_descent.tres" id="42_smv83"]
+[ext_resource type="PackedScene" path="res://assault/scenes/structures/turret_group/presets/jammed_pair.tscn" id="43_jpair"]
 
 [sub_resource type="Curve2D" id="Curve2D_esvm5"]
 _data = {
@@ -1213,6 +1214,12 @@ _data = {
 point_count = 3
 
 [sub_resource type="Curve2D" id="Curve2D_0sasn"]
+_data = {
+"points": PackedVector2Array(0, 0, 0, 0, 480, -80)
+}
+point_count = 1
+
+[sub_resource type="Curve2D" id="Curve2D_jammedpair"]
 _data = {
 "points": PackedVector2Array(0, 0, 0, 0, 480, -80)
 }
@@ -5073,6 +5080,14 @@ curve = SubResource("Curve2D_0sasn")
 script = ExtResource("6_7yl8e")
 enemy = ExtResource("40_t344j")
 motion = 1
+difficulty_mask = 3
+
+[node name="JammedPair" type="Path2D" parent="PlanetApproach/W19_62_0s"]
+curve = SubResource("Curve2D_jammedpair")
+script = ExtResource("6_7yl8e")
+enemy = ExtResource("43_jpair")
+motion = 1
+difficulty_mask = 12
 
 [node name="W20_65_0s" type="Node2D" parent="PlanetApproach" unique_id=500031715]
 script = ExtResource("5_d4aij")
@@ -5246,12 +5261,24 @@ action = &"side_beam"
 params = {
 "side": &"port"
 }
+difficulty_mask = 14
 
 [node name="Cue8" type="Node" parent="PlanetApproach/W20_65_0s/Carrier"]
 script = ExtResource("9_uxkvq")
 stop = 0
 offset = 11.0
 action = &"missiles"
+
+[node name="CueVeryHard" type="Node" parent="PlanetApproach/W20_65_0s/Carrier"]
+script = ExtResource("9_uxkvq")
+stop = 0
+offset = 6.7
+action = &"battery"
+params = {
+"bursts": 1,
+"side": &"port"
+}
+difficulty_mask = 8
 
 [node name="W21_68_0s" type="Node2D" parent="PlanetApproach" unique_id=25886514]
 script = ExtResource("5_d4aij")
@@ -7160,6 +7187,13 @@ action = &"battery"
 params = {
 "side": &"starboard"
 }
+
+[node name="CueVeryHard" type="Node" parent="CloudDescent/W19_62_0s/HeavyGunship"]
+script = ExtResource("9_uxkvq")
+stop = 0
+offset = 2.6
+action = &"cannon"
+difficulty_mask = 8
 
 [node name="HeavyGunship2" type="Path2D" parent="CloudDescent/W19_62_0s" unique_id=16014533]
 curve = SubResource("Curve2D_n63s7")

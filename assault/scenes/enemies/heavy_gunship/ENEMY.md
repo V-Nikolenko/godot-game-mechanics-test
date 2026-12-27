@@ -244,8 +244,8 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 - `b.heavy_gunship().at(x, y)` in code; in a level it is a route spawn of an `AssaultLayout`, where it fires only on cues (above).
 - **Level 1** (`assault/scenes/levels/edelia/1/level_1_layout.tscn`): Deep Space 3.5 s, Cloud Descent 50.0 s and a pair at 62.0 s (the second
   0.8 s later). Each flies a drawn route at 140 px/s, holds 8.6 s with a `battery` cue for the port side and then the starboard side, and leaves at
-  200 px/s. No level 1 cue uses the cannon or the rear missiles, and below Normal the second ship of the pair has no port cue
-  (`difficulty_mask` 14). The `battery` cues follow the hull's phase, so a damaged ship fires walls with no layout change: at 60 % hull each of
+  200 px/s. No level 1 cue uses the rear missiles, and only Very Hard uses the cannon: the first ship of the pair fires it at 2.6 s into its
+  hold (Phase 20 t13). Below Normal the second ship of the pair has no port cue (`difficulty_mask` 14). The `battery` cues follow the hull's phase, so a damaged ship fires walls with no layout change: at 60 % hull each of
   the four fires a wall from every player spot (view y 600) where the healthy ship fires (`test_level1_patterns.gd`). In `emergency` the
   starboard cue loses its last wall, because the ship is already leaving. Gates `tests/integration/test_layout_lint.gd`,
   `tests/integration/test_level1_patterns.gd`.

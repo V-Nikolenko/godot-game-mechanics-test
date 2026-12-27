@@ -64,7 +64,7 @@ rule above is unchanged.
 
 **Linked today (Phase 20 t3):** the hub's `HubDefenseSite` names the `SectorJammer` beside it (`jammer_path = ../SectorJammer`, set in
 `sector_hub.tscn`, not in the preset), so its four turrets cool down faster and its beams and rings no longer hurt the tower (before the link the
-sweep turret's beam burnt it); and the `jammed_pair` preset, placed in no level. Gate: `tests/integration/test_jammer_link.gd`.
+sweep turret's beam burnt it); and the `jammed_pair` preset, in level 1 on Hard and Very Hard. Gate: `tests/integration/test_jammer_link.gd`.
 
 ## Exports
 
@@ -91,7 +91,8 @@ clear of the level-start `LaserWallWave` (x 0–672, lethal while the group spaw
 but sat inside that wall, where both turrets died. Level lasers hit only the player since Phase 15 t5. The members drift out by 29.7–31.7 s (no rocket battery, so no ordnance tail).
 
 `jammed_pair` (Phase 20 t3) is the Assault jammer preset: with no reactor, killing the tower stuns the pair and ends the bonus but does not switch
-it off. The tower drifts with the turrets at 60 px/s; drifting out is not a kill, so it stuns nobody. **Not placed in a level yet.**
+it off. The tower drifts with the turrets at 60 px/s; drifting out is not a kill, so it stuns nobody. **Level 1** places it (Phase 20 t13) as
+`planet_approach/W19_62_0s/JammedPair` (`difficulty_mask` 12) at world x 480, where the lone tower (mask 3) stands on Easy and Normal.
 
 `hub_defense_site` guards the Open Space hub's TacticalSpace derelicts from (2520, 1040) (plan §2.17; task plan `docs/plans/cmvqw0voe0197qs2xrgvobaky/3-plan.md`). Four
 shooters and every structure rule once: the generator bubbles the five `BaseEnemy` members other than itself, never the barrier's posts, and the source

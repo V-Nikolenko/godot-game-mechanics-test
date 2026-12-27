@@ -469,7 +469,7 @@ Route ships always fly Normal numbers, so Assault difficulty is what a layout **
 - Gates: the mask rows of `test_layout_compiler.gd`, `tests/integration/test_difficulty_layouts.gd` (seeds, stamp, turret group,
   director) and the Easy rows of `test_assault_determinism.gd`, on `tests/fixtures/layout/difficulty_variant_layout.tscn`.
 
-**Level 1's variants (Phase 16 t12; judgement, not play-tested).** In `level_1_layout.tscn`; Normal flies what it flew before.
+**Level 1's variants (Phase 16 t12, Phase 20 t13; judgement, not play-tested).** In `level_1_layout.tscn`; Normal flies what it flew before.
 
 | Difficulty | Change | Where (`<section>/<wave>/<spawn>`) |
 |---|---|---|
@@ -477,14 +477,25 @@ Route ships always fly Normal numbers, so Assault difficulty is what a layout **
 | Not on Easy | the diagonal five flies the corridor without firing | `deep_space/W16_14_0s/Fighter`, `aimed_burst` |
 | Not on Easy | the third ram passes without charging | `planet_approach/W08_28_0s/RamCorvette3`, `charge` |
 | Not on Easy | the second gunship holds its opening broadside | `cloud_descent/W19_62_0s/HeavyGunship2`, port `battery` |
+| Not on Easy | the Carrier flies one side beam, not two | `planet_approach/W20_65_0s/Carrier`, port `side_beam` at 8.7 s |
 | Hard and up (mask 12) | a third drone dives down the centre | `deep_space/W02_1_0s/SwarmDroneHard` |
 | Hard and up | a fighter crosses against the left one | `planet_approach/W03_11_0s/FighterHard` |
 | Very Hard (mask 8) | a second ram beside the 15.5 s one | `deep_space/W17_15_5s/RamCorvetteVeryHard` |
+| Hard and up (mask 12; the lone tower mask 3) | the 62 s jamming tower comes with its two linked turrets | `planet_approach/W19_62_0s/JammedPair` in place of `…/JammingStructure` |
+| Very Hard | the Carrier's port battery fires one burst while the starboard one is firing | `planet_approach/W20_65_0s/Carrier`, `battery` at 6.7 s |
+| Very Hard | a gunship fires its nose cannon between its two broadsides | `cloud_descent/W19_62_0s/HeavyGunship`, `cannon` at 2.6 s |
 
 The three added spawns are family templates placed with `LayoutTimelineModel.place()` and are the last child of their wave, so no
 Normal seed moves. Rows in `test_difficulty_layouts.gd` compare the content of the four difficulties, pin the wave counts and
 seed positions, and check each added spawn against its placed template (points, handles, speed, holds, cue actions). That row
 lists the added spawns in `LEVEL_1_ADDED`, so adding, renaming or re-templating one needs that edit; moving a cue mask does not.
+
+`JammedPair` is an OWN spawn (`turret_group/presets/jammed_pair.tscn`) with no template, the one Normal spawn Hard replaces
+(`LEVEL_1_SWAPPED`); its own rows check that there is one tower at every difficulty, two linked turrets only at Hard and Very Hard,
+the lone tower's point and the last place in the wave. The two Very Hard cues are flown in `test_level1_patterns.gd` (accepted, a
+round at a player at view y 600, over inside the hold). Level 1 has no window for a third Carrier side beam (measured). The pair's
+pulse ring (280 px, with a player within 300 px of that turret) can reach the Carrier's hull for about ten seconds and cost the
+parts it crosses 12 HP: a play-check item, not a bug.
 
 ### Layout lint — `LayoutLint`, `LintIssue`, `LayoutBudget` (Phase 15 t8)
 
@@ -1020,7 +1031,7 @@ stop at view y 560 / 580 with an `aimed_burst` and fire at y >= 480 while the sn
 (750, 120) for 13 s (hull 176 x 280, bottom edge 260: a player at y 330 clears it by 56.5 px), launches two swarm drones from each hangar
 (`launch` cues at 1.5 s and 6.5 s onto the `Drones` `RouteLaunchPath`, mirrored for the starboard hangar), fires its batteries, bow cannon and pulse
 ring, and has left by about 85 s (before the 98.0 s column set). **Its beams and missiles (Phase 18 t15):** a starboard `side_beam` at 1.9 s into the
-hold (the starboard `battery` moved 4.7 → 5.9 s to make room), a port one at 8.7 s, both lying at view y 160 beside the hull, and a
+hold (the starboard `battery` moved 4.7 → 5.9 s to make room), a port one at 8.7 s (not on Easy), both lying at view y 160 beside the hull, and a
 `missiles` cue at 11.0 s that does nothing until the player has opened the core; no `stern_gun` cue (the stern points off the top). No other
 level ship's compiled route meets a lit beam at any difficulty (with the camera's ±100 px horizontal pan; vertical pan is not covered), so
 retiming a neighbouring wave can fail `test_level1_patterns.gd`. The 7.5 s and 15.5 s rams are `ram_line_charge_top` (x 640 and x 400, both from the
