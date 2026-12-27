@@ -155,3 +155,100 @@ paragraph), and the status comparison skips documents without a status line.
   honestly marked as not watched. Tradeoffs are given for each choice.
 
 **Not checked:** most single rows of the audit's section 5 (t3 re-checks each one), and the GUT time figure.
+
+# Round 2
+
+VERDICT: APPROVED
+
+Reviewed: commit `f6ac7e8c`. All nine findings of round 1 are resolved, in the plan and in `tasks.json`. I walked every task with only the sections it
+gets, and each can be built and leaves the gate green. The changes brought in one wrong detail (finding 1 below). It would not stop a task, but it is
+worth one edited sentence before t8 runs. The other three findings are small improvements.
+
+## Round 1 findings
+
+| # | Status | Evidence |
+|---|---|---|
+| 1 t1 lacks the index section | Resolved | t1 now gets `2.4`; point 10 (`3-plan.md:139`) names the four columns; t1's criteria ask for them |
+| 2 links to later pages | Resolved | rule at `:25`, exception in point 6 (`:135`), steps in 2.1, 2.4, 2.7 and 2.9, and in the texts of t1, t3 and t4. t2 stays green, because a name in backticks is not a link |
+| 3 size limit | Resolved | 40 KB in 2.4 and t5. Row count recomputed: 28+11+2+7+1+6+7 = 62 and 3+5+2+15+2+12+1+3+11+27 = 81. My estimate is about 35 KB |
+| 4 elements without a home | Resolved | table at `:144-158`. Every section heading of 2.5 and 2.6 has a row; the three player folders, `allies/ally_fighter` and the track folder exist; the three destination ids are the hub file names |
+| 5 mission statuses | Resolved | table at `:245-254`. Every number, `scene_path`, `required_mission` and description agrees with the 8 `.tres` files. The assault mission's level file does not exist |
+| 6 numbers of the scoring page | Resolved, with one wrong detail | third table in 2.12; see finding 1 below |
+| 7 links to the scoring page | Resolved | both new pages and a search in 2.12; t8's criteria ask for zero hits. Today's four hits are the ones the plan lists |
+| 8 the old skill's parts | Resolved, one word short | all three items are at `:333-349`; see finding 2 below |
+| 9 trap in the link reader | Resolved | note at `:265`, test row at `:426`. It matters: 73 of today's 345 links have only code as their text |
+
+The changes do not contradict each other, `CLAUDE.md` or `DECISIONS.md`, which was updated in the same commit.
+
+## New findings
+
+### 1. Minor: the start time of a skill challenge is not in `SkillChallengeResource`. Task: t8
+
+- **Checked:** `3-plan.md:379`; `assault/scenes/levels/edelia/1/level_1_layout.tscn:597-599`, `:1521-1527`, `:3670-3675`, `:6057-6062`;
+  `assault/layout/layout_compiler.gd:53`; `level_1_director.gd` (`_schedules_from`).
+- **Evidence:** The plan lists `trigger_time` among the fields of `SkillChallengeResource`, and says a field the scene does not write has the script's
+  default. The level writes no `trigger_time` in either challenge resource, so by that rule the page would say 0 seconds. The game does not use that
+  field. The time is `trigger_time` of the `LayoutEvent` nodes `SkillChallenge_10_0s` (10.0) and `SkillChallenge_70_0s` (70.0). No check would notice
+  a wrong setting here. It is minor because t8 must read the code first, and the old page already says about 10 and 70 seconds.
+- **Fix:** In 2.12, table 3: "`clean_bonus`, `partial_bonus`, `duration` of `SkillChallengeResource`; the start time is `trigger_time` of the
+  `LayoutEvent` that holds it". The default rule is right for the other three: the first challenge has 500, 150 and 4.0 from the script.
+
+### 2. Minor: the trigger "reworked mechanic" is missing. Task: t6
+
+- **Checked:** `3-plan.md:333`; `.claude/skills/updating-project-docs/SKILL.md`, *When to use*.
+- **Evidence:** The old skill says "added, reworked, or removed a game mechanic". The new list says adding, renaming, moving or deleting. t6's
+  criteria say every trigger is kept, so its agent will probably find it.
+- **Fix:** Add "reworking a mechanic" to the list in 2.10.
+
+### 3. Minor: the links of the new skill are checked once, by hand. Task: t6
+
+- **Checked:** `3-plan.md:64`, `:262`, `:331`; a small Godot run.
+- **Evidence:** Dot-folders are skipped, so no automatic check reads `SKILL.md`. The whole skill rests on its link to the rules page, and the old
+  skill went stale in just this way (`1-context.md` 1.4). The file can be read by its path: `FileAccess` opens `res://.claude/skills/…/SKILL.md`.
+- **Fix:** In t6, add this one path to `_living_docs()`. One line.
+
+### 4. Minor: the weapon template has no good example to name. Task: t1
+
+- **Checked:** `3-plan.md:164`, `:171`, `:177`; `assault/scenes/player/weapons/` holds only scripts and resources.
+- **Evidence:** Every template must name "which existing document is a good example", as a working link. No weapon has a document.
+- **Fix:** Say "or that there is none yet" in 2.3.
+
+## Per task
+
+| Task | Sections enough? | Gate green at its end? | Size and dependencies |
+|---|---|---|---|
+| t1 | yes, with 2.4 | yes, there is no check yet | right |
+| t2 | yes | yes: my own reader finds only the two broken links it fixes | right |
+| t3 | yes, the audit file is named | yes | right |
+| t4 | yes | yes: only its own sections are required | right |
+| t5 | yes | yes: full section list, 40 KB | right, the largest medium one |
+| t6 | yes | yes: the old folder has no link to it, only names | right |
+| t7 | yes | yes: no living document has a real link to this file yet but the index; the status equals the index row | right, small |
+| t8 | yes | yes: a moved page with a forgotten link fails the check | right |
+| t9 | yes; 6.1 comes along and does no harm | yes | right |
+
+The summary has 9 paragraphs and points, without task keys. `For every task` has 53 lines. Every heading in `planSections` exists.
+
+## Checked and right
+
+- **Links:** 75 living files, 345 links, exactly `global.md:1275` and `:1309` broken, and `open_space.md` is the right target for both.
+- **Status lines:** no living document has a line starting `**Status:**` today, so the equality check starts
+  clean. `fighter/ENEMY.md:7` starts `> **Status:**` with free text; the check must not match a quoted line, which is what 2.8 says.
+- **Points:** 28 configs write `score_value`; only `salvage_drone` is 0. The asteroid values stand in their scenes (15 and 5).
+- **Folder rosters:** 28 enemies, 11 hazards, 2 structures, 1 ally, 6 racers, 7 track scenes, 12 pickups, 1 interactable, 3 logs, 15 modules, 5
+  main weapons; every minimum in 2.8 is below its count.
+- **Enemy gate constants:** `HEADING` and `ROWS` (17) were read from the loaded script; `VERB_PREFIX` and `GAPS_PREFIX` stand in the same file.
+- **Score fields:** `ScoreConfig`, `clean_bonus`, `partial_bonus`, `duration`, `star_2_score`, `star_3_score`, `required_score`,
+  `required_score_mission` and `required_mission` exist where the plan says.
+- **Old skill name:** exactly the places in 2.10. The loadout plan names it on line 64 in its own `For every task`, its `tasks.json` does not, and the
+  epic has no dossier yet.
+- **Dossiers:** 22 folders, 12 in the index.
+- **The idea:** nothing in the phase scope is dropped without a reason, and nothing is built twice. A simpler way (no index check) would lose the
+  protection against stale pages that the audit asks for.
+
+## Not checked
+
+- Most single rows of the audit's section 5; t3 checks each one again.
+- The worked examples of the scoring page, the combo at kill 50 and the time to hit a Bonus Drone; t8 checks them.
+- The exact final size of the index: I estimated it and did not build it again.
+- GUT time and the gate; neither was run. The board texts of the running loadout tasks were not visible to me.
