@@ -1134,6 +1134,14 @@ A *module* is a `RefCounted` strategy object (not a node) that mutates the playe
 
 In the ship menu, `ModuleList` shows locked modules greyed rather than hiding them, prefixes their description with `LOCKED — recover this module's unlocker to install it.`, and makes `confirm()` a defined no-op on a locked row — the same shape `MissionSelectMenu` already uses for a locked mission. Row 0 (`&""`/None) is never locked.
 
+### Ship menu — `player_menu/player_menu.gd` (`PlayerMenu`)
+
+Tab opens it and pauses the game. Three columns, WASD to move and Space / F to pick: main weapons, sub-weapons and
+ship modules (the last opens `ModuleList`). `connect_states(weapon, rocket)` is called by `MissionHud`. The main column is
+`UpgradeState.unlocked_ids()`, each row's name and icon from the mode's `.tres`, and rebuilds on `unlocked_changed`. The
+sub column is `SubWeaponResource.ALL_IDS` (name and icon from its `.tres`, [assault.md](./assault.md)): picking row `i`
+calls `RocketState.select_sub_weapon(ALL_IDS[i])`, and the highlighted row is the one `get_active_id()` names.
+
 ### Lore Logs reader — `pause_menu/lore_log_list.gd` (`LoreLogList`), `lore_log_list_item.gd`
 
 A fourth `PauseMenu` option (`Option3`, present in both `mission_mode` states) opens a full-catalogue

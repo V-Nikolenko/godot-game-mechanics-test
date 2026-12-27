@@ -216,11 +216,11 @@ func _rocket_state(p: PlayerBase) -> RocketState:
 	return p.get_node("AttackStateMachine/WarheadMissileShootingState") as RocketState
 
 
-## Launches a real salvo through the player's `RocketState` (type 0 warhead, 1 homing) and returns the new rockets.
-func _salvo(p: PlayerBase, type: int) -> Array[Node2D]:
+## Launches a real salvo through the player's `RocketState` (a `SubWeaponResource` id) and returns the new rockets.
+func _salvo(p: PlayerBase, id: StringName) -> Array[Node2D]:
 	var rs := _rocket_state(p)
 	var before := rs.get_children()
-	rs._type = type
+	rs.select_sub_weapon(id)
 	rs._launch()
 	var fresh: Array[Node2D] = []
 	for child in rs.get_children():
@@ -868,7 +868,7 @@ func test_a_claimed_rocket_never_hits_itself_or_its_salvo(mode: String = use_par
 	var h := _harness(mode)
 	var p := _real_player(h, mode)
 	await _frames(2)
-	var salvo := _salvo(p, 1)
+	var salvo := _salvo(p, &"homing_missile")
 	assert_eq(salvo.size(), 3, "%s: a real 3-rocket homing salvo" % mode)
 	var claimed := salvo[1] as homing_missile
 	assert_true(claimed.retarget(p, -1.0, _claimer(h.root, START + Vector2(0, -500))))
@@ -890,7 +890,7 @@ func test_a_claimed_rocket_never_hits_itself_or_its_salvo(mode: String = use_par
 	for i in salvo.size():
 		assert_true(_alive(salvo[i]), "%s: rocket %d ignores the claimed HurtBox (the self-hit guard)" % [mode, i])
 	# And a warhead's HitBox ignores it too (the warhead guard), the same way.
-	var warheads := _salvo(p, 0)
+	var warheads := _salvo(p, &"missile_barrage")
 	for w in warheads:
 		(w as WarheadMissile)._on_hit_box_area_entered(hurt)
 		assert_true(_alive(w), "%s: a warhead ignores the claimed HurtBox" % mode)
@@ -905,8 +905,8 @@ func test_player_rockets_cross_a_hijacked_rocket_unharmed(mode: String = use_par
 	var hijacked := _live_rocket(h.root, at + Vector2(0, -420), Vector2.DOWN)
 	assert_true(hijacked.retarget(p, -1.0, _claimer(h.root, at + Vector2(0, -600))))
 	var mates: Array[Node2D] = []
-	mates.append_array(_salvo(p, 1))
-	mates.append_array(_salvo(p, 0))
+	mates.append_array(_salvo(p, &"homing_missile"))
+	mates.append_array(_salvo(p, &"missile_barrage"))
 	assert_eq(mates.size(), 6, "%s: a homing and a warhead salvo" % mode)
 	var crossed_at := -1
 	for f in 60:

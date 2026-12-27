@@ -564,8 +564,8 @@ Detail and APIs: [global.md](modules/global.md).
      for that field's `stabilise_seconds` after the exit tick, and while a timed `apply_ability_lock(seconds, source)` runs (longest wins, never
      added, no stabilisation after it). Signals `ability_lock_changed(locked: bool)` (edges only) and `ability_press_refused()`;
      `ability_lock_fill()` for a HUD. It is checked in exactly three seams, each through `allow_ability_press()`: both ships' `_input` H
-     loops (a locked press is refused, consumed, and spends nothing) and `RocketState._on_action` for `special_weapon` (after the cooldown
-     check, before the launch). **Never locked:** thrust, turn, Shift boost and the Open Space Boost Drive on Shift, dash, warp, primary fire
+     loops (a locked press is refused, consumed, and spends nothing) and `RocketState._on_action` for `special_weapon` (after the empty
+     sub-weapon and cooldown checks, before the launch). **Never locked:** thrust, turn, Shift boost and the Open Space Boost Drive on Shift, dash, warp, primary fire
      (`WeaponState` is not touched), `switch_weapon`, passive modules, effects already running, module `tick()` (cooldowns keep counting).
      **Clock rule:** every lock clock is `x -= delta`, over at `x <= 1e-6` (`PlayerBase._tick_clock`), so a lock of `s` seconds at 1/60 ends on
      tick `round(s · 60)`. A jammer is a `HazardField` with `disables_abilities` (written into its info **only while ACTIVE**, so a pulsed field's

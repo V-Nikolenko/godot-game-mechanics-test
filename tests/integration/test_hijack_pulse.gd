@@ -274,11 +274,11 @@ func _rocket_state(p: PlayerBase) -> RocketState:
 	return p.get_node("AttackStateMachine/WarheadMissileShootingState") as RocketState
 
 
-## A real salvo through the player's `RocketState` (type 0 warhead, 1 homing); the new rockets, their own physics off.
-func _salvo(p: PlayerBase, type: int) -> Array[Node2D]:
+## A real salvo through the player's `RocketState` (a `SubWeaponResource` id); the new rockets, their own physics off.
+func _salvo(p: PlayerBase, id: StringName) -> Array[Node2D]:
 	var rs := _rocket_state(p)
 	var before := rs.get_children()
-	rs._type = type
+	rs.select_sub_weapon(id)
 	rs._launch()
 	var fresh: Array[Node2D] = []
 	for child in rs.get_children():
@@ -767,14 +767,14 @@ func _newly(mode: String, variant: String) -> Dictionary:
 	var early_lock := false
 	for i in range(1, 60 * 6):
 		if i == 85:
-			for r in _salvo(p, 1):
+			for r in _salvo(p, &"homing_missile"):
 				rockets.append(r)
 				(r as homing_missile).retargeted.connect(func(_s: Node) -> void:
 					claims[0] += 1
 					if variant == "placed" and claims[0] == 1:
 						p.global_position = (r as Node2D).global_position + _heading(r as Node2D) * 300.0)
 		if variant == "late" and pulse_end > 0 and i == pulse_end + 12:
-			late = _salvo(p, 1)
+			late = _salvo(p, &"homing_missile")
 			rockets.append_array(late)
 			darts_at_late = brain.darts_fired
 		_tick(hacker, rockets)
@@ -927,14 +927,14 @@ func test_the_pulse_end_hook_locks_for_pulse_lock_seconds_and_the_base_hacker_ne
 # ── 17. Warheads are never darted ────────────────────────────────────────────────────────────────
 
 func test_a_warhead_salvo_is_never_darted_and_a_homing_salvo_is(mode: String = use_parameters(MODES)) -> void:
-	for type in [0, 1]:
+	for id: StringName in SubWeaponResource.ALL_IDS:
 		var h = _world(mode)
 		var p := _real_player(h, mode, h.player.global_position)
 		var hacker := _spawn(h, p.global_position + Vector2(0.0, -500.0))
 		var brain := _brain(hacker)
 		brain.enter_phase(Phase.PULSE)
-		var salvo := _salvo(p, type)
-		assert_eq(salvo.size(), 3, "%s: a real 3-rocket salvo (type %d)" % [mode, type])
+		var salvo := _salvo(p, id)
+		assert_eq(salvo.size(), 3, "%s: a real 3-rocket salvo (%s)" % [mode, id])
 		var rot: Array = []
 		var pos: Array = []
 		for w in salvo:
@@ -943,14 +943,14 @@ func test_a_warhead_salvo_is_never_darted_and_a_homing_salvo_is(mode: String = u
 		var steady := true
 		for _i in PULSE_TICKS:
 			_tick(hacker, salvo, true)
-			if type != 0:
+			if id != &"missile_barrage":
 				continue
 			for k in salvo.size():
 				var w := salvo[k] as WarheadMissile
 				steady = steady and w.rotation == rot[k] \
 						and absf(w.global_position.distance_to(pos[k]) - w.speed * DT) < 1e-3
 				pos[k] = w.global_position
-		if type == 0:
+		if id == &"missile_barrage":
 			assert_eq(brain.darts_fired, 0, "%s: no dart at a warhead" % mode)
 			assert_true(steady, "%s: each warhead flies straight at its own speed" % mode)
 		else:
@@ -1012,7 +1012,7 @@ func test_primary_fire_is_identical_while_a_hacker_hijacks(mode: String = use_pa
 				Input.action_release("shoot")
 			if t == 50:
 				for i in 2:
-					salvos[i] = _salvo(ships[i], 1)
+					salvos[i] = _salvo(ships[i], &"homing_missile")
 				for r in salvos[1]:
 					(r as homing_missile).retargeted.connect(func(_s: Node) -> void: claims[0] += 1)
 			_tick(hacker, salvos[1])
