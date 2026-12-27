@@ -41,6 +41,7 @@
     300 → PURSUIT; beyond `cluster_min_range` 700 and crossing → CLUSTER; else DUMB, swapped for PURSUIT one time in four (rng).
     **Blocked line (Phase 19):** a DUMB roll with a wreck or asteroid between the hull centre and the player is PURSUIT, which goes round
     (`CoverDetour`), except on Easy (`swaps_blocked_dumb`); at a player in a lit jammer it stays DUMB, a forced kind stays as forced, and the draws are the same either way.
+    **In a lit jammer** (Phase 9) a PURSUIT or CLUSTER roll at a player standing in one becomes DUMB.
     `salvo_size(kind)`: 2 Warheads, else 3 rockets.
   - **TELEGRAPH** (`salvo_telegraph` 0.7 s): `StateLight` CHARGING, tube lamps ramp 0 → 1, arc at half speed. Open Space cancels it if the player
     gets more than 45° off the nose; Assault never does.
@@ -63,7 +64,7 @@
 - **Counterplay, bait it into an escort (IDEAS §6.1):** a rocket's impact hurts any enemy hull, shield or part it meets (an armoured hull lets
   it cross), and `CoverDetour` goes round wrecks and asteroids, never round a ship. So a player who keeps a Carrier's drone between this ship and
   themself feeds it the salvo (Pursuit 18, Dumb 16; two kill a 30 HP drone). Positional: 50 px beside the line still hits, 250 px does not. Both
-  modes; in Open Space the `carrier_missiles` encounter brings the pair together. Gates `tests/integration/test_escort_bait.gd`,
+  modes; in Open Space the `carrier_missiles` encounter (threat 21, never rolled on Easy) brings the pair together. Gates `tests/integration/test_escort_bait.gd`,
   `tests/unit/test_cover_detour.gd` (never round a ship).
 
 ---
@@ -98,6 +99,7 @@ missile_corvette/
 ├── ENEMY.md
 ├── missile_corvette.tscn / .gd           MissileCorvette (fire, launch_velocity, rocket_clear_radius)
 ├── missile_corvette_brain.gd             MissileCorvetteBrain (APPROACH, HOLD_ARC, TELEGRAPH, SALVO, DISENGAGE, IDLE, NOTICING, RETURNING)
+├── missile_corvette_route_actions.gd     MissileCorvetteRouteActions (the `salvo` cue)
 └── missile_corvette_config.gd / .tres    MissileCorvetteConfig
 ```
 
@@ -114,13 +116,13 @@ Tests: `tests/integration/test_missile_corvette.gd`, `test_enemy_rockets.gd`, `t
 
 | # | Question | Answer |
 |---|---|---|
-| 1 | Unique silhouette? | A T-shaped hull with a wide shoulder and two tube mouths, drawn 82 × 81 (class 80–112, `test_missile_corvette.gd`). |
+| 1 | Unique silhouette? | A T-shaped hull with a wide shoulder and two tube mouths, drawn 82 × 81 (class 80–112, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | 620 px (`preferred_range`), 460 in Assault; breaks contact inside `min_range` 380. |
 | 3 | Movement signature? | Slow broad arcs (`orbit_angular_speed` 0.22) with reversals every 4–7 s. |
 | 4 | How does it attack? | Telegraphed salvos of 2–3 Dumb, Pursuit, Cluster or Delayed Warhead rockets (`salvo_count` 3, `salvo_gap` 0.22). |
 | 5 | Player approaches from behind? | It cannot launch outside `launch_cone_deg` 45 and turns at `max_turn_rate` 1.2: stay behind it (`test_missile_corvette.gd`). |
 | 6 | Player boosts away? | A player fleeing at 300 px/s gets Pursuit rockets (`pursuit_flee_speed`); in the hub a boost brings a Dumb salvo after `boost_salvo_cooldown` 1.0. |
-| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: held inside the corridor; rockets need no line of sight (`test_a_wreck_between_the_corvette_and_the_player_does_not_stop_the_salvo` in `test_missile_corvette.gd`), and a salvo that would be plain at a covered player is guided round the cover (`test_a_wreck_in_the_way_turns_dumb_rolls_pursuit`). |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: held inside the corridor; rockets need no line of sight (`test_a_wreck_between_the_corvette_and_the_player_does_not_stop_the_salvo` in `test_missile_corvette.gd`), and a salvo that would be plain at a covered player is guided round the cover, except on Easy (`test_a_wreck_in_the_way_turns_dumb_rolls_pursuit`). |
 | 8 | Retreat or reposition? | Break-off inside `min_range` 380; DISENGAGE at `engage_seconds` 7 (`test_a_faster_rusher_gets_inside_and_is_sidestepped` in `test_missile_corvette.gd`). |
 | 9 | Distinct telegraph? | Yellow and glowing tube lamps for `salvo_telegraph` 0.7, red while firing. Never white: aim points are spread along the path and rockets steer, so there is no frozen aim. |
 | 10 | Does killing it change the encounter? | No more salvos; rockets already in flight persist (`test_a_rocket_in_flight_survives_its_corvette_dying` in `test_missile_corvette.gd`). |

@@ -41,7 +41,7 @@ var _scenes: Array[PackedScene] = []
 const EXEMPT: Dictionary = {
 	"res://assault/scenes/enemies/bonus_drone/bonus_drone_config.gd": "a score target: it never attacks",
 	"res://assault/scenes/enemies/salvage_drone/salvage_drone_config.gd": "the salvage event's target: it never attacks",
-	"res://assault/scenes/enemies/laser_emitter/laser_emitter_config.gd": "a fence post with no fields of its own: beam difficulty is Phase 20",
+	"res://assault/scenes/enemies/laser_emitter/laser_emitter_config.gd": "a fence post with no fields of its own; laser walls have no difficulty",
 	"res://assault/scenes/enemies/power_source/power_source_config.gd": "it has no attack",
 	"res://assault/scenes/enemies/shield_generator/shield_generator_config.gd": "it has no attack, and shield numbers are hit points",
 }

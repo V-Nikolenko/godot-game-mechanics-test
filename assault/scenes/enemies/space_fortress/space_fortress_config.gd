@@ -54,7 +54,7 @@ const DIFFICULTY_VALUES := {
 @export var shields_exposed_battery_losses: int = 2
 ## `critical` is entered once the core is at or below this share of its health. Equal to the scene's `BossPhase.health_ratio`.
 @export var critical_core_ratio: float = 0.4
-## In `critical` the core light alternates COMMIT / OFF every this many seconds (`StateLight` has no COMMIT blink).
+## In `critical` the core light alternates VENTING (orange) / OFF every this many seconds (`StateLight.blink_once()` only flashes yellow).
 @export var core_blink_period: float = 0.25
 
 @export_group("Death")

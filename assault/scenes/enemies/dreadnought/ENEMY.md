@@ -57,7 +57,7 @@ Each engine has a `WakePoint` (`Marker2D`) at hull-local (±56, −264), outside
 
 **The bubble** is one `ShieldSector` (`global/boss/shield_sector.gd`): generator `shield_generator`, protected core and both engines, from the config
 (`shield_capacity` 120, `shield_regen_delay` 3.0 s, `shield_regen_seconds` 4.0 s, `shield_reboot_seconds` 6.0 s, `shield_pad` 10 px over the part's half-diagonal).
-The generator's death bares all three for good, in the same call.
+The generator's light shows `SHIELDED` (cyan) while it lives. The generator's death bares all three for good, in the same call.
 
 | Target | Gain | Cost |
 |---|---|---|
@@ -211,7 +211,7 @@ It fills the broadsides' silences, never a steady stream (7.0 s cooldown: ≤ 0.
 shots to defuse and lives ≤ 10 s.
 
 **The per-part gate** (`attack_gate_for(part_id)`, bound per mount as `attack_gate_for.bind(id)`; asked only on a mount's TRACK → TELEGRAPH step), in order:
-1. **Ram:** nothing in WIND_UP or CHARGE, no fan in LINE_UP (inert until t10 drives those phases).
+1. **Ram:** nothing in WIND_UP or CHARGE, no fan in LINE_UP (see *The critical ram*).
 2. **Own ordnance apart in time:** the rack waits while the tube is committed or an own torpedo flies; the tube while the rack is committed or an own fan rocket
    flies (`live_own_rockets()` / `live_own_torpedoes()`, counted from each mount's `round_fired` to the projectile's `expired`). Why: a fan rocket's HitBox
    (32, mask 128 | 512) sees its own torpedo's HurtBox (512) and detonates on it for its 16 impact damage, and a rocket-side owner skip would not help (the
@@ -245,7 +245,8 @@ factor as the mounts it is written onto), `ram_wind_up_seconds` 1.56 / 1.2 / 1.0
 `wind_up × (1 − ram_track_fraction)` must stay ≥ 0.576 s for the Assault fighter; `ram_track_fraction` is never tuned),
 `ram_cooldown` and `jets_cooldown` 10.4 / 8 / 6.4 / 6 s, `ram_lead_min` / `max` and `hunt_lead` × 0.6 / 1 / 1.2 / 1.2,
 `herds` (*Herding*) off / on / on / on,
-`max_concurrent_attacks` 1 / 2 / 3 / 3, critical 2 / 3 / 4 / 4. **The raised caps have no effect against one player:** the two
+`max_concurrent_attacks` 1 / 2 / 3 / 3, critical 2 / 3 / 4 / 4. The eight mounts and their rockets also follow the
+[mount table](../defense_turret/ENEMY.md). **The raised caps have no effect against one player:** the two
 broadsides face opposite ways and the rack and tube take turns, so at most two parts (one side + rack or tube) can commit on one
 target; only Easy's 1 before `critical` / `crippled` changes what the player meets. Gate `test_difficulty_heavies.gd`.
 
@@ -382,18 +383,18 @@ hurtbox and the hull's sockets are exact.
 | 5 | Player approaches from behind? | `jets_turn_factor` 2.5 for `jets_seconds` 1.5 swings the stern round after `jets_trigger` 1.5 s behind it; the engines lay a wake there. |
 | 6 | Player boosts away? | It cannot catch a boost: beyond `lose_radius` 1800 for `lose_seconds` 4, or past `hunt_leash_radius` 1400, it goes home cold. |
 | 7 | Fights off-screen? | Open Space: yes, no camera. Assault: each mount is silent while its own pivot is outside the view. |
-| 8 | Retreat or reposition? | The leash return, the jets and a side switch at most once per `side_switch_min` 6 s; near a well it orbits to the far side of it (*Herding*); no retreat in Assault. |
-| 9 | Distinct telegraph? | A yellow light on a broadside while its guns telegraph, the torpedo's 1.0 s lock lamp, the rack's glow, the ram's `RamLane` with engine lights yellow while it aims and white from the freeze of its line, and the core blinking orange in `critical`. |
+| 8 | Retreat or reposition? | The leash return, the jets and a side switch at most once per `side_switch_min` 6 s; near a well it orbits to the far side of it (*Herding*, not on Easy); no retreat in Assault. |
+| 9 | Distinct telegraph? | A yellow light on a broadside while its guns telegraph, the torpedo's 1.0 s lock lamp, the rack's glow, the ram's `RamLane` with engine lights yellow while the lane tracks and white from the freeze of its line, and the core blinking orange in `critical`. |
 | 10 | Does killing it change the encounter? | Per part: a weapon silences its attack and releases two Gatling Interceptors, an engine changes its path, the generator drops the bubble, the core ends it (`test_dreadnought.gd`, `test_dreadnought_reinforcements.gd`) and leaves its broken hull as cover (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space only, the hub's draw 22 (`test_dreadnought_movement.gd`, `test_mode_compatibility.gd`). Turns away from wrecks and wells along its nose (*Steering round danger*). |
-| 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): a stadium loop in the resting view and a ram stopped by an edge limit (`test_dreadnought_movement.gd`, `test_dreadnought_ram.gd`). |
-| 13 | Does its sprite communicate its state? | Yes: wreck stumps and chunks, list smoke on the dead side, an emergency strobe, critical cracks and the orange core light (`test_dreadnought_sprites.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): a stadium loop in the resting view and a ram stopped by an edge limit (`test_dreadnought_movement.gd`, `test_dreadnought_ram.gd`); every rung of both tracks is reached by damage in both worlds (`test_mode_compatibility.gd`). |
+| 13 | Does its sprite communicate its state? | Yes: wreck stumps and chunks, sparks on a damaged part, list smoke on the dead side, an emergency strobe, critical cracks and the orange core light (`test_dreadnought_sprites.gd`). |
 | 14 | Armour, shields, weak points? | An armoured hull refuses all damage; a generator bubble of `shield_capacity` 120 covers the core and engines; no locks and no weak-point prompt. |
 | 15 | Works alone? | Yes: a boss. |
 | 16 | Better combined with? | The interceptors its wrecked weapons release; no encounter adds allies to it. |
 | 17 | Deterministic tests? | Yes: `test_dreadnought.gd`, `test_dreadnought_weapons.gd`, `test_dreadnought_ram.gd`, `test_dreadnought_wake.gd`, `test_dreadnought_density.gd`, `test_dreadnought_movement.gd`, `test_heavy_hazards.gd`, `test_gun_line_of_sight.gd`. Nothing was play-tested. |
 
-**Known gaps:** the raised Hard caps do nothing against one player (Phase 18, the "one more gun" question); it cannot steer round a danger that appears inside its turning circle, and its ram ignores hazards (both by design); the torpedo passes through a wreck or asteroid (`EnemyOrdnance` collides with neither, as for the Bomber's pursuit bomb), so cover never stops it; the fan is plain by design and dies on cover even at a player well behind it; beside a well or reactor field its herding cannot stop at the far point, so it turns back and forth about every 10 s and its broadsides stay quiet while it does (the plan reviewer's prototype: about half the broadside rounds at a moving player; not re-measured on the built ship); with one engine it clears a wreck only when the wreck is on its path (the prototype: 18-35 px from the hull centre with the wreck 60 px to one side); in Assault its stern piece can fall onto a fighter that stays at the hull's centre; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the raised Hard caps do nothing against one player (a third weapon at once needs wider gun arcs and is not planned); it cannot steer round a danger that appears inside its turning circle, and its ram ignores hazards (both by design); the torpedo passes through a wreck or asteroid (`EnemyOrdnance` collides with neither, as for the Bomber's pursuit bomb), so cover never stops it; the fan is plain by design and dies on cover even at a player well behind it; beside a well or reactor field its herding cannot stop at the far point, so it turns back and forth about every 10 s and its broadsides stay quiet while it does (the plan reviewer's prototype: about half the broadside rounds at a moving player; not re-measured on the built ship); with one engine it clears a wreck only when the wreck is on its path (the prototype: 18-35 px from the hull centre with the wreck 60 px to one side); in Assault its stern piece can fall onto a fighter that stays at the hull's centre; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Tests
 
@@ -406,7 +407,7 @@ hurtbox and the hull's sockets are exact.
   crab, both dead sides), crippled HOLD and thrusters (× critical), the Open Space approach on a curve, the 700 ± 150 orbit with the broadside abeam, the side
   switch, the forced listing side, jets, lose / leash / `start_engaged`, the Assault ENTER and two stadium laps (bands, alternating sides, hull corners in the
   projectile rect), the listing loop shift and the isolated end-turn overshoot (with a control), config invariants; and (Phase 19 t8) steering round wrecks and a well from dead ahead (clearance, one side, no sideways slide; controls: the side forgotten, the mover's own stage), a bit-identical path among its own exhaust, listing, crippled drag, the ram and Assault ignoring a wreck. (Phase 19 t13) herding: the danger rows of `tests/integration/test_heavy_hazards.gd`.
-- `tests/integration/test_dreadnought_ram.gd` (t10): the cycle in order, the freeze, the nose within 1° on every CHARGE tick and the overshoot, contact damage 25 / 35, no ram without an engine or before `critical`, the LINE_UP rates per side against the config formula, the six Assault dive positions inside the projectile rect, the fairness inequality, own fire (rocket-free cycle, the charge overtaking its torpedo), the §25 `ram_enabled` row, the cap and the abort.
+- `tests/integration/test_dreadnought_ram.gd` (t10): the cycle in order, the freeze, the nose within 1° on every CHARGE tick and the overshoot, contact damage 25 / 35, no ram without an engine or before `critical`, the engine lights yellow until the freeze and white from it (Phase 20 t4), the LINE_UP rates per side against the config formula, the six Assault dive positions inside the projectile rect, the fairness inequality, own fire (rocket-free cycle, the charge overtaking its torpedo), the §25 `ram_enabled` row, the cap and the abort.
 - `tests/integration/test_dreadnought_sprites.gd` (t13): every file's size / corners / opacity, the hull's empty sockets, hull and parts wired at scale 1 at hurtbox size, each part's smaller stump, plumes (children of the engines, freed with a wrecked engine), the smoke and overlay by phase, one deferred chunk per destroyed part (none for the core or while dying, harmless, self-freeing), no Carrier / fortress art left.
 - `tests/integration/test_dreadnought_density.gd` (t12): the measured Assault density in six phase states × five player positions against the frozen Ph11 bounds (see *Measured Assault density*).
 - `tests/integration/test_dreadnought_incoming_damage_paths.gd`: homing rocket, warhead, asteroid (refused and on a bare part), mining laser (not blocked, burns a
@@ -414,6 +415,7 @@ hurtbox and the hull's sockets are exact.
 - Roster / invariant gates: contact damage, contact-hitbox geometry, hurtbox geometry, base enemy, config isolation, boss phase rules (two drivers), explosion
   placement, plus every automatic sweep.
 - `tests/integration/test_heavy_hazards.gd` (blasts, EMP, crushing, herding) and `tests/integration/test_gun_line_of_sight.gd` (per-gun sight), Phase 19.
+- `tests/integration/test_mode_compatibility.gd`: every rung of the hull and engine tracks reached by damage in both modes (Phase 20 t14).
 - `tests/integration/test_dreadnought_reinforcements.gd` (t11, both harnesses, brain-ticked through `hand_tick`): the four bays as authored (trigger, payload, counts, door times, Mouths outside the hull; none on the generator / engines / core), each weapon's death launching 2 Gatling Interceptors at its own Mouth after 0.8 s, the light CHARGING through the breach and OFF after, the cap (4 weapons in 1 s), nothing launched during the death sequence, the core killed mid-breach (scuttle, no launch), an EMP holding a breach, `boss_escort_spawned` and the score path, the owner group, and (Assault, 16×) a launched pair's first round inside 3 s.
 - `tests/integration/test_dreadnought_wake.gd` (t9, both harnesses, hand-ticked, bare): puffs every 48 px behind each live engine on its own trail, none inside
   the hull rectangle, none in IDLE / RETURNING / ENTER / HOLD, `listing` one engine's worth at radius, damage radius and life × 1.3, `crippled` none, no container
@@ -424,4 +426,4 @@ hurtbox and the hull's sockets are exact.
   cooldown; 30 s of worst-case fire with no pool dry; the jets and turn holds (0.31 / 0.29 boundary) and a telegraph dropping back; fairness; own fire static;
   the `attacks` key per phase; rack / tube separation both orders, the shoot-down release, 60 s of alternation (parked, strafing, jinking; both harnesses)
   and the claim lapsing within its grace; gate rule 1; the rocket
-  that does detonate on its own torpedo (real physics, 16×); the per-mount Assault view rule, ENTER and Open Space IDLE silence; the measured orbit firing.
+  that does detonate on its own torpedo (real physics, 16×); the per-mount Assault view rule, ENTER and Open Space IDLE silence; the measured orbit firing; each broadside's warning light on exactly its telegraph ticks (Phase 20 t4).

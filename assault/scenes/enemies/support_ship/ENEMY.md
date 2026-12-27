@@ -31,7 +31,8 @@
 - **Brain:** `SupportShipBrain` (`Phase { SEEK_WARD, FOLLOW, ESCORT, DISENGAGE, IDLE, NOTICING, RETURNING }`, append-only; `enter_phase()` seam).
   It plays SEEK_WARD, FOLLOW, ESCORT and DISENGAGE, plus the hub idle (t15, Open Space only): IDLE = a slow `idle_radius` ring orbit round `patrol_anchor` (default: the spawn point) with no ward and the dish folded; NOTICING = stop and face the player for `notice_time`, then SEEK_WARD; RETURNING = `arrive` at the anchor, then IDLE. `AnchorIdle` runs ahead of the phase dispatch on the support-player distance (`perceive_radius` 600, `lose_radius` 1300 > `escort_safe_distance + follow_distance + interpose_distance` = 940). It has no protected phase, so RETURNING interrupts anything, an ESCORT included (the bubble is undone, the ward dropped). `start_engaged` skips the idle (tests; Assault ignores it).
 - **Ward choice (t11):** a candidate is a `BaseEnemy` in group `enemies`, not a `SupportShip`, `is_ai_driven()` (brain + mover,
-  not on a route — so never the Gunship, Bonus Drone or Space Fortress), alive and not queued, `counts_toward_wave_clear`, `score_value`
+  not on a route — so never the Bonus Drone or a structure), not answering `accepts_ward()` false (the Carrier, the Space Fortress, the
+  Dreadnought; a Heavy Gunship is a legal ward), alive and not queued, `counts_toward_wave_clear`, `score_value`
   >= `ward_min_score` 20 (so never a Swarm Drone), within `ward_search_radius` 900, in Assault inside
   `view_rect().grow(ward_view_band 120)`, and not claimed by another live support (meta `support_claim` = the claimer's instance
   id). Threat = `score_value × 1 / (1 + d_player / 600) × (1 + (1 − hp_fraction))`. The ward is kept `min_ward_seconds` 2.0, then
@@ -73,8 +74,8 @@
   plate fight is unchanged; once exposed, the arc absorbs the player's frontal fire and pulses refill the hull.
 - **Escort (t13):** in FOLLOW, a ward at or below `escort_hp_ratio` 0.35 of its HP (and past its per-ward `escort_cooldown` 6 s) starts ESCORT.
   Each tick the support offers `ward.accept_tow(away × 1.25 × the ward's max speed)` — a nudge on the ward's own mover, refused while the
-  ward boosts or its brain is in a telegraphed phase (so a Sniper's LOCK or a Ram's WIND_UP land where they showed; the support then only
-  interposes). It sits on the interpose point 90 px from the ward toward the player (view-clamped in Assault), without jink or evasion,
+  ward boosts or its brain is in a telegraphed phase (so a Sniper's LOCK or a Ram's WIND_UP land where they showed), and always by a Heavy
+  Gunship; the support then only interposes. It sits on the interpose point 90 px from the ward toward the player (view-clamped in Assault), without jink or evasion,
   and the ward's `ProjectedShield` becomes a 360° bubble; the tether is drawn 2.5× thick. Ends at 50 % HP, a lost ward, 700 px from the
   player or 4 s, back to FOLLOW with the shield arc restored; the budget is never deferred by an escort.
 - **Suspended:** `on_suspended()` drops the ward, folds the projector and hides the tether. There is no weapon.
@@ -116,6 +117,7 @@ support_ship/
 ├── support_ship.tscn
 ├── support_ship.gd              ← SupportShip: config, can_be_repaired() false, projector / tether drivers
 ├── support_ship_brain.gd        ← SupportShipBrain
+├── support_ship_route_actions.gd ← the `ward` / `unward` cues
 └── support_ship_config.gd / .tres
 ```
 
@@ -136,7 +138,7 @@ facing and the Assault view clamp, dual-mode; Phase 19: the shield behind a wrec
 | 1 | Unique silhouette? | A slim hull with a ring-emitter mount and a dish, drawn 48 × 75 (class 72–104, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | 150 px behind its ward (`follow_distance`). |
 | 3 | Movement signature? | Shadows its ward, jinks (`jink_strength` 60), interposes (`interpose_distance` 90, `test_support_ship.gd`). |
-| 4 | How does it attack? | It does not: it repairs 6 % (`repair_fraction`), projects a shield (`shield_capacity` 40) and tows a badly hurt ally. |
+| 4 | How does it attack? | It does not: it repairs 6 % (`repair_fraction`), projects a shield (`shield_capacity` 40) and tows a badly hurt ally. The repair and the shield need a clear line to the ward (the shield after `shield_sight_grace` 0.5 s), so a wreck or asteroid between them stops both (`test_support_ship.gd`). |
 | 5 | Player approaches from behind? | It evades inside `evade_radius` 300 at `evade_speed` 240 (`test_support_ship.gd`). |
 | 6 | Player boosts away? | It stays with its ward, not the player; a ward beyond `ward_keep_radius` 1100 is dropped. |
 | 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: clamped into the view (`view_margin` 48), with no effect outside it. |
@@ -148,7 +150,7 @@ facing and the Assault view clamp, dual-mode; Phase 19: the shield behind a wrec
 | 13 | Does its sprite communicate its state? | Yes: the folded or open `Projector` and the `Tether` are its state; it has no `StateLight`. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | No armour of its own: `max_health` 55; it projects an `EnemyShield` onto its ward (`shield_capacity` 40). |
 | 15 | Works alone? | Weak: alone it only drifts and evades (`test_with_no_ally_it_drifts_in_place` in `test_support_ship.gd`). |
-| 16 | Better combined with? | A Ram Corvette, a Bomber or a Carrier: the `support_ram`, `strike_group` and `convoy` encounters (`test_encounter_dynamic.gd`). |
+| 16 | Better combined with? | A Ram Corvette or a Bomber it can ward, or a Carrier (never its ward; a living Support Ship speeds its hangars): the `support_ram`, `carrier_escort`, `strike_group` and `convoy` encounters (`test_encounter_dynamic.gd`). |
 | 17 | Deterministic tests? | `test_support_ship.gd`, `test_route_actions_heavy.gd`, `test_mode_compatibility.gd`. |
 
 **Known gaps:** inert alone (accepted); no repair or escort on a route (accepted: a cue only wards).
@@ -191,5 +193,6 @@ Actions draw no RNG, aim when they fire and release rounds only with the hull in
 | `no_ward_grace` (s) | 2.1 | 1.5 | 1.2 | 1.05 |
 | `escort_cooldown` (s) | 7.8 | 6.0 | 4.8 | 4.5 |
 
-`repair_period`, `repair_fraction`, `repair_budget` and the shield numbers are HP-like and the same at every level. Gate
+`repair_period`, `repair_fraction`, `repair_budget` and the shield numbers are HP-like and the same at every level, as is
+`shield_sight_grace`. Gate
 `test_difficulty_specialists_b.gd`.

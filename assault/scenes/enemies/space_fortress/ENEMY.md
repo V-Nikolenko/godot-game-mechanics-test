@@ -123,7 +123,8 @@ Five battery mounts, one per battery part, built by `ModularHull.build_mounts(se
   3 in `critical`) battery mounts are in TELEGRAPH or FIRE (the asking mount is still in TRACK). Never a wall of five bursts.
 - **Who may fire** (`FortressBrain._tick_weapons`, the Carrier's rule): only `is_engaged()` (HOLD / REPOSITION, both modes), not inside an EMP window, in Assault only with
   the hull centre inside `EnemyWorld.view_rect()`, and with that battery's own `TurretMount.line_clear()` (a ray from its muzzle, not from the hull
-  centre; physics frame only, a hand-ticked row counts it clear; the rocket battery fires past cover). Otherwise every mount scans.
+  centre; physics frame only, a hand-ticked row counts it clear; the rocket battery fires past cover). Not engaged or no player: every mount scans; out of view, in
+  an EMP window or with no line it is ticked with `can_fire` false.
 - **`critical`**: every live battery mount's `cooldown_seconds` x `critical_cooldown_factor` 0.6, once, on the instanced nodes (the shipped mount scenes are untouched).
   **Pools are sized for that period**: each battery slot authors `TurretMountSlot.pool_period_factor` 0.6 (equal to the config factor, pinned by a row), the
   builder copies it onto `TurretMount.pool_period_factor` (default 1.0, bit-identical for every other mount) and every `pool_specs()` multiplies its period by it
@@ -287,7 +288,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 |---|---|---|
 | 1 | Unique silhouette? | A 384 × 384 ring hull with five battery mounts, a hangar, two generators and a central core; drawn 360 × 357 (class 320–512, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | It sets none for the player: it holds a combat zone of `zone_radius` 600 while its batteries reach from 400 px (sweep beam) to 900 px (artillery and rockets); the spread cannon reaches 420 px and the rapid pulse 760 px (each mount scene's `fire_range`). |
-| 3 | Movement signature? | It turns its stronger sector to the player at `turn_rate` 0.22 (`assault_turn_rate` 0.30); repositions from `core_exposed`, keeping out of wells and putting them between itself and you, going wide of wrecks and hazards and barely moved by a gravity well; spins in `critical` at `critical_spin_rate` 0.6. |
+| 3 | Movement signature? | It turns its stronger sector to the player at `turn_rate` 0.22 (`assault_turn_rate` 0.30); repositions from `core_exposed`, keeping out of wells and (not on Easy) putting them between itself and you, going wide of wrecks and hazards and barely moved by a gravity well; spins in `critical` at `critical_spin_rate` 0.6. |
 | 4 | How does it attack? | Five batteries (spread, pulse, artillery, rockets, sweep beam), then hull spoke beams, a ring pulse, a core bullet ring and escorts. |
 | 5 | Player approaches from behind? | There is no rear: batteries cover four diagonals and east. Circling out-turns it and reaches the weaker sector. |
 | 6 | Player boosts away? | It does not chase: past `lose_radius` 2600 it returns to its anchor and keeps its phase and damage. |
@@ -296,18 +297,18 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 | 9 | Distinct telegraph? | A yellow light on each battery while its mount telegraphs, the warning lines of the sweep beam (0.9 s) and spokes (1.2 s), the ring's 1.0 s telegraph, the rocket tube glow, the hangar doors, and the core steady yellow for 0.5 s before each core bullet ring. |
 | 10 | Does killing it change the encounter? | Per part: a battery's lane goes quiet, a generator bares its sector and ends its defenders, the hangar stops the drones, the core ends it (`test_space_fortress.gd`, `test_fortress_weapons.gd`) and leaves its broken hull as cover (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 21 on `AnchorIdle` (`test_space_fortress.gd`, `test_mode_compatibility.gd`). |
-| 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): entry, hold at `assault_hold_y` 180, a vertical bob with x fixed; its defender escorts fly routes (`test_boss_escort_routes.gd`). |
-| 13 | Does its sprite communicate its state? | Yes: wreck art, door, shutter and plating states, thrusters, cracks in `critical`, an orange blinking core light (`test_fortress_sprites.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Constrained by its own brain (`OWN` motion, no route): entry, hold at `assault_hold_y` 180, a vertical bob with x fixed; its defender escorts fly routes (`test_boss_escort_routes.gd`); every phase rung is reached by damage in both worlds (`test_mode_compatibility.gd`). |
+| 13 | Does its sprite communicate its state? | Yes: wreck art, door, shutter and plating states, sparks on a damaged part, thrusters, cracks in `critical`, an orange blinking core light (`test_fortress_sprites.gd`). |
 | 14 | Armour, shields, weak points? | An armoured hull refuses all damage; `sector_shield_capacity` 120 bubbles by sector; the hangar opens only to launch; the core is locked until both generators die. |
 | 15 | Works alone? | Yes: a boss with its own escorts. |
 | 16 | Better combined with? | Its own fighters, Gatling Interceptors and swarm drones (`ReinforcementBay`s); no encounter adds allies to it. |
 | 17 | Deterministic tests? | Yes: `test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`, `test_boss_phase_rules.gd`, `test_heavy_hazards.gd`, `test_gun_line_of_sight.gd`. Nothing was play-tested. |
 
-**Known gaps:** the battery arcs let at most two see one point, so the raised Hard caps do nothing (Phase 18, the "one more gun" question); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull's centre out of view, which silences its weapons (Phase 20); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope); within 250 px of its station it flies into a wreck that stands there; a gravity well sitting on one of its 8 station points rules out 5 of them, so it moves much less freely beside one; its wreck pieces drift on into the next level section.
+**Known gaps:** the battery arcs let at most two see one point, so the raised Hard caps do nothing (a third weapon at once needs wider gun arcs and is not planned); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull's centre out of view, which silences its weapons (not fixed, and no phase plans it); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope); within 250 px of its station it steers round no wreck (it breaks one a ship left, and passes over a placed one); a gravity well sitting on one of its 8 station points rules out 5 of them, so it moves much less freely beside one; its wreck pieces drift on into the next level section.
 
 ## Tests
 
-The danger-zone rows are in `tests/integration/test_heavy_hazards.gd` (Phase 19 t13), with its mass, blast and crushing rows; the per-gun sight rows are in `tests/integration/test_gun_line_of_sight.gd`.
+The danger-zone rows are in `tests/integration/test_heavy_hazards.gd` (Phase 19 t13), with its mass, blast and crushing rows; the per-gun sight rows are in `tests/integration/test_gun_line_of_sight.gd`. The battery-light and core-ring-cue rows (Phase 20 t4) are in `tests/integration/test_fortress_weapons.gd`, and `tests/integration/test_mode_compatibility.gd` reaches every ladder rung in both modes (Phase 20 t14).
 
 `tests/integration/test_fortress_sprites.gd` (every texture's size, corners and opacity, the light overlay, hull and part wiring with the hurtbox-sized art, wrecks, the hangar's three door states through the signal and the real door cycle, shutters and plating, thrusters pointing outward, no station art in the scene file), `tests/integration/test_fortress_weapons.gd` (rows A1–A6 and B7–B12 of plan §2.7.7, both harnesses: the five mounts, pools and gate, crossfire and dead lanes, when the guns may fire, the critical cooldowns and pools, 30 s of critical fire, EMP and death with a rocket outliving the fortress; the spokes and ring as authored, by phase / period / spin, hitting the real player and an outsider but never the owner set (real physics 8×), the core ring (critical only, 12 rounds, the 0.24 precession and its lane boundary, the parent container, 72-round pool), EMP and death cancelling them with the fade tick, the fairness rows with the 15° gap boundary, the measured Assault density in every phase at five positions, and the `attacks` / `arena` keys), `tests/integration/test_space_fortress.gd` (rows 1–11 of plan §2.5.7, both harnesses; the armour, lane and locked-part rows on real physics at 8×; the t6
 movement block: idle, facing at exactly the turn rate, halving and ties, circling wins (player speeds read from their scenes), hold, the reposition pick
@@ -326,7 +327,7 @@ and the core ring as the slowest shipped bullet source (210 px/s) in `test_enemy
 ```
 space_fortress/
 ├── ENEMY.md                     ← this file
-├── space_fortress.tscn          root SpaceFortress, Modules/* (nine EnemyModules), ModularHull, PhaseDriver, DeathSequence, Thrusters, CriticalOverlay, HullBeams/Spoke0..3, PulseRing
+├── space_fortress.tscn          root SpaceFortress, Modules/* (nine EnemyModules), ModularHull, PhaseDriver, HullCrusher, DeathSequence, Thrusters, CriticalOverlay, HullBeams/Spoke0..3, PulseRing
 ├── fortress_spoke_beam.tscn     the hull spoke (inherits enemy_beams/beam.tscn, authors every gated value)
 ├── fortress_pulse_ring.tscn     the ring pulse (inherits enemy_beams/energy_ring.tscn, authors every gated value)
 ├── space_fortress.gd            SpaceFortress (armour, sectors, ladder consequences, phase_snapshot, death, EMP, homing, CoreRingPool, the fade tick)

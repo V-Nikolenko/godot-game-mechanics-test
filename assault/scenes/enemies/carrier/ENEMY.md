@@ -129,7 +129,7 @@ Gate `tests/integration/test_heavy_hazards.gd`.
 
 The brain ticks every weapon after its movement, in every phase that fights (Open Space SCREEN / PANIC, Assault always). **In Assault nothing
 fires, and no pulse starts, while the hull centre is outside the view** (the Ph8 turret rule). Each gun needs its own line of
-sight, a ray from its muzzle (`TurretMount.line_clear()`, on the physics step); the bank fires past cover, and its guided rockets go round a wreck or asteroid (`CoverDetour`, Phase 19).
+sight, a ray from its muzzle (`TurretMount.line_clear()`, on the physics step); the bank fires past cover, and its guided rockets go round a wreck or asteroid (`CoverDetour`, Phase 19; not on Easy, Phase 20 t11).
 
 | Weapon | Where | Mount | Rule |
 |---|---|---|---|
@@ -148,16 +148,17 @@ Pools are root children built by `ModularHull.build_mounts()` (module slots: `Pu
 for one that is due and held back only by that battery or by the cap (`_beam_waiting`), so the battery cannot starve the beam. A beam that is held back by
 anything else (out of its arc, too low in the crossing) never silences a gun. What has started always finishes.
 
-**The ring's victims** are `EnergyHitScan`'s: the player, allies, and enemies and asteroids **outside** the carrier's owner group
-(`owner_group()`, which the launched children join, so it passes them). It never reaches a part (enemy energy weapons never target
-`enemy_parts`), so it cannot hurt its own hull or parts; it **does** hurt another enemy it sweeps (Ph8 friendly fire, owner choice 8).
+**The ring's victims** are `EnergyHitScan`'s: the player, allies, asteroids and enemies, except the carrier itself and its owner group
+(`owner_group()`, which the launched children join, so it passes them). Parts are not victims of their own: they are reached through their
+ship, and the carrier is exempt, so the ring cannot hurt its own hull or parts. It **does** hurt another enemy it sweeps (Ph8 friendly
+fire, owner choice 8), another armoured capital ship on one of its open parts (`beam_hurt_boxes()`, Phase 19 t17).
 
 **`core_exposed`** sets, in the hit itself: each side battery's `cooldown_seconds` × `panic_battery_factor` 0.7 (2.2 → 1.54 s; the bow and the bank keep
 theirs), the pulse cooldown × `panic_pulse_factor` 0.5 (2.5 s; a ring lasts 2.32 s) and the bank and the stern gun armed (`CarrierBrain.weapon_armed(id)`). The brain's next tick enters **PANIC** and orders the emergency
 deployment (every live hangar launches once more after its door warning, below). Assault: the crossing is unchanged.
 
 **Lights (§2.9):** the hull `StateLight` is CHARGING (yellow) while any mount, a side beam or the ring telegraphs, ARMED (red) while a mount fires, or tracks or
-cools down with a shot it may take, a beam is lit or the band expands, else OFF. A gun with a wreck in its line, out of the view, the bank inside
+cools down with a shot it may take (its arc and range are not asked), a beam is lit or the band expands, else OFF. A gun with a wreck in its line, out of the view, the bank inside
 `missile_min_range` and the bank and stern gun before the core opens do not count (`CarrierBrain._can_fire`, the `can_fire` last given to each mount); in PANIC it strobes (0.25 s, ARMED / OFF) but never hides a telegraph. `Modules/Core/Light` (a
 `StateLight`) flashes red on the same strobe in PANIC, orange (VENTING) once overloaded. A ram is yellow while it takes aim and white from the freeze to the end of the charge, over everything else.
 The hull light stands at (0, -64), on bare hull between the core and the stern gun, and comes after `Modules` in the tree, so no part covers it.
@@ -231,6 +232,9 @@ counts, live caps and `starboard_launch_delay` never move; a route Carrier stays
 | `ram_recover_seconds` | 2.6 / 2.0 / 1.7 / 1.6 s | the standstill after a charge |
 | `guard_seconds` | 3 / 6 / 7 / 8 s | how long a launched drone screens the ship |
 | `side_beam_answer` (Phase 20 t8) | off / off / off / on | a Very Hard branch: the other side's beam answers a player who crosses over (*Side beam*, above) |
+
+The bank's rockets are tuned like any enemy rocket, so on Easy they do not go round cover (`EnemyRocket.goes_round_cover`, Phase 20 t11): a
+wreck always stops them.
 
 Shields, phase thresholds, the turn cap, the beam's arc and range, the exhaust and the live caps are not tuned. Rules `carrier_side_beam_fits_period` (now reading the config's warning) and
 `carrier_side_beam_leave` (warning ≥ 0.25 s + (12 + 20.1) px / 360 px/s = 0.34 s: time to step off the line). Gates `test_difficulty_heavies.gd`, `test_carrier_side_beam.gd`, `test_carrier_hangars.gd`.
@@ -343,7 +347,9 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 - **`side_beam`** (Phase 18 t6): that gun's beam, in **any** phase; no phase lights one uncued. It burns where the hull points, so draw no turn under it. **Refused**: an unknown side, a wreck, a
   hull out of view, a beam still running on either side, or that side's `battery` cue running; `battery` is refused while its side's beam runs. `setup()` clears the mounts' attack gate: the cue is the gate.
 - `cancel()` (route end, an EMP's start, leaving the tree) silences every mount, **ends the ring and the side beams at once** and seals every cue-opened hangar
-  (closed, not hittable, nothing more comes out). Only the hull `StateLight` is driven; the hangar lights stay `CarrierHangars`'.
+  (closed, not hittable, nothing more comes out). Only the hull `StateLight` is driven; the hangar lights stay `CarrierHangars`'. It is red
+  for any cued gun that tracks, fires or cools, without asking whether it may shoot (a bank cued at a player within 450 px lights it and
+  launches nothing).
 - **Anchor:** author a carrier spawn with `WORLD_X_VIEW_Y` (x in world pixels, y in the view): the follower places the hull after its
   `_ready()`, so `world_anchored_x` is overwritten and harmless.
 - **A mirrored carrier copy** (`mirror` on its spawn) gets mirrored launch routes but unchanged cue params on an unflipped hull, so its drones
@@ -374,12 +380,12 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 | 1 | Unique silhouette? | A 192 × 288 capital hull with sockets for two engines, two guns, two hangars and a core; drawn 185 × 288 (class 192–320, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | Long: holds the player in `screen_range_min` 600 – `screen_range_max` 950, never further than `leash_radius` 900 from its anchor. |
 | 3 | Movement signature? | A slow gun platform (`max_speed` 70, `max_turn_rate` 0.35) that lists when an engine dies, steers wide of wrecks and hazards and heaves itself out of a gravity well unless both engines are gone; in Assault a constant `assault_cross_speed` 90 crossing. Overloaded, in Open Space, it stops, turns three times as fast and charges at `ram_speed` 560. |
-| 4 | How does it attack? | Two side batteries (faster in each phase), from `underway` a 900 px beam out of the side facing you (`side_beam_period` 9), at most `max_concurrent_attacks` 2 attacks at once, a bow Heavy Cannon, once the core is open a dorsal rocket bank beyond `missile_min_range` 450 and a stern gun, an anti-approach pulse ring inside `pulse_trigger_range` 340, launched drones and fighters (the drones screen it first), and once overloaded a ram for `ram_damage` 35 and a burning exhaust. |
-| 5 | Player approaches from behind? | The stern is the soft side until the core opens. Then a stern gun answers a player within 30° of dead astern, the bank covers 360° beyond 450 px and the ring covers close range; the batteries never reach behind (150° on their own side) (`test_carrier_phases.gd`). |
+| 4 | How does it attack? | Two side batteries (faster in each phase), from `underway` a 900 px beam out of the side facing you (`side_beam_period` 9), at most `max_concurrent_attacks` 2 attacks at once (1 on Easy, 3 from Hard), a bow Heavy Cannon, once the core is open a dorsal rocket bank beyond `missile_min_range` 450 and a stern gun, an anti-approach pulse ring inside `pulse_trigger_range` 340, launched drones and fighters (the drones screen it first), and once overloaded a ram for `ram_damage` 35 and a burning exhaust. |
+| 5 | Player approaches from behind? | The stern is the soft side until the core opens. Then a stern gun answers a player within 30° of dead astern and the bank covers 360° beyond 450 px; the ring covers close range in every phase; the batteries never reach behind (150° on their own side) (`test_carrier_phases.gd`). |
 | 6 | Player boosts away? | It does not chase: it closes only from beyond the band and goes home past `lose_radius` 1800 (`carrier_config.tres`). |
 | 7 | Fights off-screen? | Open Space: the guns need sight, not a camera. Assault: nothing fires while the hull centre is outside the view; its schedule launches start once it has been in view. |
 | 8 | Retreat or reposition? | In the `screen` phase it backs off at half speed; two lost parts free it (`underway_count`). PANIC (core exposed) backs to the far side of its anchor, fires faster and deploys its hangars once more; in Assault it only crosses, with no budget or exit. Between rams it goes back to the far side, so the next charge crosses the middle. |
-| 9 | Distinct telegraph? | Yellow hull light for a gun, beam or ring charge, a 1.2 s warning line on the side beam's exact path, the ring's own telegraph, hangar doors sliding for `door_open_seconds` 0.8 with a yellow light (yellow there means doors opening or open), and a red strobe in PANIC. The ram draws its whole lane for 1.2 s and turns the light white when the line is frozen (`test_carrier_ram.gd`). |
+| 9 | Distinct telegraph? | Yellow hull light for a gun, beam or ring charge, a warning line on the side beam's exact path (1.2 s on Normal), the ring's own telegraph, hangar doors sliding for `door_open_seconds` 0.8 with a yellow light (yellow there means doors opening or open), and a red strobe in PANIC. The ram draws its whole lane for its wind-up (1.2 s on Normal) and turns the light white when the line is frozen (`test_carrier_ram.gd`). |
 | 10 | Does killing it change the encounter? | Per part: a dead battery leaves its side safe, from its beam too, and makes the hangar beside it launch once, a dead hangar never launches, a dead engine slows and lists it; the core is the kill and takes every live drone with it (`test_carrier.gd`, `test_carrier_hangars.gd`), and three deaths in four leave two pieces of hull as cover (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space round `patrol_anchor`, hub draw 20 on `AnchorIdle` (`test_carrier.gd`, `test_mode_compatibility.gd`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain crosses the corridor; on a route the `launch`, `battery`, `bow_cannon`, `pulse_ring`, `side_beam`, `missiles` and `stern_gun` cues drive the same parts (`test_route_actions_carrier.gd`, `test_carrier_side_beam.gd`). Every ladder step reached by damage changes at least two things the same way in both worlds (the `phases` spec of `test_mode_compatibility.gd`). |

@@ -129,13 +129,15 @@ Phases are an `enum` in `swarm_drone_brain.gd` (no `states/` folder); every tran
 ## Screening its Carrier (Phase 19 §2.15)
 
 A Carrier's port hangar drones shield it from your fire before they attack. `guard(host, seconds)` is called on the drone by `CarrierHangars` as it
-comes out (`guard_seconds` 6.0, only while `Carrier.guard_wanted()`); the brain asks its host `guard_wanted()` and `guard_index(child)` duck-typed and
+comes out (`guard_seconds` 6.0 on Normal; 3 / 6 / 7 / 8 by difficulty, `CarrierConfig`), only while `Carrier.guard_wanted()` (Open Space, the
+Carrier in SCREEN with its missile bank not yet armed); the brain asks its host `guard_wanted()` and `guard_index(child)` duck-typed and
 names no Carrier class. A drone nobody told to guard behaves exactly as before.
 
 - **Where:** on the line from the host's centre to the player, `GUARD_DISTANCE` 230 px out, facing the player. Across the line, by its place among
   the drones guarding now: 0, +28, −28, +56 ... px (`GUARD_SPACING`). The hurtbox radius is 13, so the first covers the line itself and neighbours leave
   no gap a bullet fits; when the first dies the next closes the centre. The launch boost runs first, then `mover.arrive` at `max_speed`.
 - **It is a shield made of bodies:** no nudge, no attack, no squad window, contact unarmed, light off. A player bullet that meets it is spent on it.
+- **Enemy rockets do not go round it:** a Missile Corvette rocket led into a guarding drone hurts it (Phase 20; `test_escort_bait.gd`).
 - **Ends, for that drone alone:** `seconds` after the launch, on any health lost, with the player within `GUARD_BREAK_RADIUS` 200 px of it, or with the
   host gone or wanting no guard. Then APPROACH and the ordinary attack.
 - While it lasts `AnchorIdle.hold_combat` is true and the idle's answer moves no phase (a drone at its carrier is often farther from the player
@@ -157,6 +159,7 @@ names no Carrier class. A drone nobody told to guard behaves exactly as before.
 | `windup_seconds` | 0.4 | telegraph |
 | `burst_speed` / `burst_seconds` | 480 / 0.45 | the ram |
 | `lead_time_min` / `lead_time_max` | 0.4 / 0.8 | prediction clamp |
+| `boost_lead` | 0.6 | seconds a boosting player is led by (*Squad reactions*) |
 | `overshoot_seconds` / `overshoot_turn_rate` / `second_passes` | 0.8 / 2.4 / 1 | the miss curve |
 | `blast_radius` / `blast_damage` | 48 / 15 | EXPLOSIVE blast |
 | `engage_seconds` / `exit_speed` | 5.5 / 320 | Assault exit |
@@ -166,6 +169,22 @@ names no Carrier class. A drone nobody told to guard behaves exactly as before.
 | `rear_engage_seconds` | 5.5 | Assault: a REAR leaves after this; ≤ `engage_seconds` (t15 lever) |
 | `perceive_radius` / `lose_radius` / `notice_time` | 380 / 620 / 0.35 | Open Space idle: enter / drop combat, and the NOTICING beat |
 | `idle_radius` / `idle_speed` | 140 / 0.6 | Open Space patrol ring radius (px) and angular speed (rad/s) |
+| `escort_radius` | 220 | a Carrier's hangar child circles its carrier here while idle |
+| `route_dash_telegraph` / `_speed` / `_seconds` / `_lead` | 0.3 / 520 / 1.6 / 0.4 | the route `dash` cue (*Route dash*) |
+
+## Difficulty (Phase 16 t4)
+
+`SwarmDroneConfig`'s map, applied to the private copy (route drones stay Normal). Judgement numbers, not play-tested.
+
+| Field | Easy | Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| `windup_seconds` (s) | 0.52 | 0.4 | 0.34 | 0.32 |
+| `lead_time_min` – `lead_time_max` (s) | 0.24–0.48 | 0.4–0.8 | 0.48–0.96 | 0.48–0.96 |
+| `boost_lead` (s) | 0.36 | 0.6 | 0.72 | 0.72 |
+| `notice_time` (s) | 0.49 | 0.35 | 0.28 | 0.245 |
+
+HP, damage, speeds, radii and the engagement deadlines never move. How long it screens a Carrier is the Carrier's lever
+(*Screening its Carrier*). Gate `test_difficulty_small_craft.gd`.
 
 ---
 
@@ -193,6 +212,7 @@ swarm_drone/
 ├── swarm_drone.tscn
 ├── swarm_drone.gd            (SwarmDrone extends BaseEnemy)
 ├── swarm_drone_brain.gd      (SwarmDroneBrain extends EnemyBrain)
+├── swarm_drone_route_actions.gd (SwarmDroneRouteActions, the `dash` cue)
 └── swarm_drone_config.gd / .tres
 ```
 
@@ -213,14 +233,14 @@ swarm_drone/
 | 9 | Distinct telegraph? | `StateLight` yellow for `windup_seconds` 0.4, white as the burst's direction freezes, red 0.12 s later (`test_swarm_drone.gd`). |
 | 10 | Does killing it change the encounter? | Yes: a fallen LEAD hands the lead to the next drone, and a kill while armed detonates it (`test_the_lead_freed_mid_burst_hands_over_and_the_flank_is_refilled`, `test_an_armed_drone_shot_within_blast_radius_hurts_the_player_by_blast_damage` in `test_swarm_drone.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo` and a world-space `patrol_anchor` (`test_patrol_anchor_defaults_to_the_spawn_position` in `test_swarm_drone.gd`). |
-| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain under the corridor (`test_mode_compatibility.gd`); on a route a `dash` cue (`SwarmDroneRouteActions`, `test_route_actions_dash.gd`). |
-| 13 | Does its sprite communicate its state? | Only the `StateLight` (yellow, white, red); the sprite itself does not change. |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain under the corridor (`test_mode_compatibility.gd`); on a route a `dash` cue (`SwarmDroneRouteActions`, `test_route_actions_dash.gd`). The Carrier screen is Open Space only (`test_assault_drones_never_guard`). |
+| 13 | Does its sprite communicate its state? | Only the `StateLight` (yellow, white, red; off while it screens a Carrier); the sprite itself does not change. |
 | 14 | Armour, shields, weak points? | None: `max_health` 30, one `HurtBox`. |
 | 15 | Works alone? | Yes: a lone drone is its own LEAD (`test_a_sole_squad_member_claims_releases_and_keeps_its_lead` in `test_swarm_drone.gd`). |
 | 16 | Better combined with? | Its own squad: two FLANKs follow the LEAD (`flank_angle_deg` 70, `test_flanks_wind_up_only_after_the_leads_burst` in `test_swarm_drone.gd`), and the dynamic encounters `swarm_sniper` and `gunship_swarm` (`test_encounter_dynamic.gd`), and a Carrier it screens (`test_carrier_hangars.gd`). |
 | 17 | Deterministic tests? | `test_swarm_drone.gd`, `test_route_actions_dash.gd`, `test_mode_compatibility.gd`, the screen rows of `test_carrier_hangars.gd`. |
 
-**Known gaps:** state shows on the light only, never the hull (accepted: a 26 px drone); no rule for a player behind it (accepted: the lunge aims at the predicted point from any side); the hull never looks damaged (accepted: under 40 HP it dies in one or two hits, so it does not smoke). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). A guarding LEAD opens no attack window, so a squad mate that already left the screen holds its flank until the lead's guard ends; nothing in the screen was play-tested.
+**Known gaps:** state shows on the light only, never the hull (accepted: a 26 px drone); no rule for a player behind it (accepted: the lunge aims at the predicted point from any side); the hull never looks damaged (accepted: under 40 HP it dies in one or two hits, so it does not smoke). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). A drone screening its Carrier shows no light (on purpose: it is not attacking and its contact is unarmed). A guarding LEAD opens no attack window, so a squad mate that already left the screen holds its flank until the lead's guard ends; nothing in the screen was play-tested.
 
 ## Encounter lifecycle (Phase 13)
 

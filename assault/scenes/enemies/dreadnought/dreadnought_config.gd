@@ -55,7 +55,7 @@ const DIFFICULTY_VALUES := {
 @export_group("Phases")
 ## `critical` is entered once the core is at or below this share of its health. Equal to the scene's `BossPhase.health_ratio`.
 @export var critical_core_ratio: float = 0.35
-## In `critical` the core light alternates COMMIT / OFF every this many seconds [fortress].
+## In `critical` the core light alternates VENTING (orange) / OFF every this many seconds [fortress].
 @export var core_blink_period: float = 0.25
 ## In `crippled` the emergency lights toggle every this many seconds (judgement: visibly faster than the core blink).
 @export var emergency_strobe_period: float = 0.2

@@ -114,6 +114,7 @@ bomber/
 ├── bomber.tscn
 ├── bomber.gd
 ├── bomber_brain.gd
+├── bomber_route_actions.gd
 └── bomber_config.gd / .tres
 ```
 
@@ -141,7 +142,7 @@ bomber/
 | 16 | Better combined with? | Fighters (`bomber_fighters`, `strike_group`): they take the far side of its run (`test_fighter_reactions.gd`). |
 | 17 | Deterministic tests? | `test_bomber.gd`, `test_route_actions_ordnance.gd`, `test_enemy_ordnance.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** no rear defence (accepted: it is the slow target); an AI bomber already on its line at its first APPROACH tick, one whose re-chosen line lands under it (`approach_cap`), and a route bay warning cut by an EMP, drop with less than 0.25 s of yellow (accepted: fixing either would delay a drop). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
+**Known gaps:** no rear defence (accepted: it is the slow target); an AI bomber already on its line at its first APPROACH tick, one whose re-chosen line lands under it (`approach_cap`), and a route bay warning cut by an EMP, drop with less than 0.25 s of yellow (accepted: fixing either would delay a drop). Its gravity and pursuit bombs pass through wrecks, so a wreck is no cover from them (Phase 19, recorded there); its mines and bombs have no difficulty of their own (declined in Phase 20: their timings are fairness-bound). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 

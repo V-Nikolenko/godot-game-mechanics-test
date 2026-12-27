@@ -2,10 +2,11 @@
 
 **Role:** A static field structure. It never moves or fires; inside its visible static ring the player's **H abilities and K rockets are
 refused** (the Phase 9 ability lock). Movement, Shift boost, dash, warp and the main gun are never affected.
-**Fantasy / threat:** An interference tower on the enemy's ground. It is no threat in itself; the threat is fighting the ships around it with
-half your kit gone. Enemy ships fly through its field as if it were empty space, and seeking rockets (yours and theirs) fly straight inside it.
+**Fantasy / threat:** An interference tower on the enemy's ground. It does no damage itself; the threat is fighting the ships around it with
+half your kit gone, and a linked turret group that fires more often (*Turret link*). Enemy ships fly through its field as if it were empty space, and seeking rockets (yours and theirs) fly straight inside it.
 **Counterplay:** shoot it (the main gun always works, even from inside), step out (the lock lifts 0.75 s after you leave), or step out and fire
-EMP Blast, which switches the field off for 5 s (from inside the press is refused like every H press).
+EMP Blast, which switches the field off for 5 s (from inside the press is refused like every H press). Killing a linked tower also stuns
+its turret group for 2 s.
 
 > **Build state (Phase 9, t7).** Three variants share these scripts: `jamming_structure/` (local), `sector_jammer/` and `pulsed_jammer/` (each a
 > scene and a config only, the `heavy_emplacement/` precedent). **Art (t12):** `Hull` is a `Sprite2D` per variant (`jamming_structure.png` a triangular 3-emitter tower, `pulsed_jammer.png` a disc with a crown of vanes, `sector_jammer.png` a 4-boom star; 64 / 64 / 96 px), the amber lens is baked in and the `StateLight` sits on it; the field ring stays code-drawn. Gate `tests/integration/test_ph9_sprites.gd`.
@@ -22,13 +23,14 @@ after `_ready()`; the tower joins the group's `owner_group`, so its beams and ri
 
 - **While the link is on** the group's guns cool down faster (`link_cooldown_factor`), and the tower draws one amber-white line (2 px,
   `Color(1.0, 0.92, 0.7, 0.6)`, paler than the reactor's) to every member turret (`link_lines()`). No line while the link is off or the group dark.
-- **Killing it** ends the bonus and stuns the group for `link_shock_seconds`. A dark group (reactor dead) is not stunned, and the tower goes on
-  jamming the player.
+- **Killing it** ends the bonus and stuns every member that answers EMP (turrets, emplacements, shield generators; never another tower, never a
+  laser fence) for `link_shock_seconds`. A dark group (reactor dead) is not stunned, and the tower goes on jamming the player. A tower that
+  drifts out of Assault without dying is only forgotten: no stun.
 - A tower with no group behaves exactly as before.
 
 **Linked (Phase 20 t3):** the hub's `SectorJammer` helps `HubDefenseSite` (`jammer_path` in `sector_hub.tscn`; it stays a direct child of
 `EnemyContainer`, and as a path link gets no generator bubble), and the `jammed_pair.tscn` turret preset has a local jammer as a member (level 1,
-Hard and Very Hard).
+Hard and Very Hard; no reactor, so killing its tower stuns the pair and does not switch it off).
 
 ## Variants
 
@@ -143,19 +145,19 @@ and `tests/unit/test_hazard_field.gd` (`suppress`).
 | 1 | Unique silhouette? | A triangular three-emitter tower, drawn 54 × 48; the sector jammer is a four-boom star (71 × 74), the pulsed one a vaned disc (56 × 56) (class 32–96 px, `test_sprite_readability.gd`). |
 | 2 | Preferred combat distance? | N/A: it never moves or fires. It matters inside `field_radius` 240 (sector 640, pulsed 300). |
 | 3 | Movement signature? | None: no mover. In Assault it drifts at `assault_drift_speed` 60. |
-| 4 | How does it attack? | It does not damage: its `Field` refuses H abilities and K rockets (`test_a_real_ship_inside_is_locked_and_unlocks_0_75_s_after_the_jammer_is_shot_dead`). |
+| 4 | How does it attack? | It does not damage: its `Field` refuses H abilities and K rockets (`test_a_real_ship_inside_is_locked_and_unlocks_0_75_s_after_the_jammer_is_shot_dead`), and a linked turret group cools down faster (`link_cooldown_factor`, `test_jammer_link.gd`). |
 | 5 | Player approaches from behind? | No rear: the field is a circle (`field_radius`). |
 | 6 | Player boosts away? | Leaving the field ends the lock `stabilise_seconds` 0.75 later (sector 1.25). |
 | 7 | Fights off-screen? | No attack to carry off-screen; the field is a world-space circle that stays on while the tower lives (`Field`). |
 | 8 | Retreat or reposition? | None (no `EnemyMover`). |
 | 9 | Distinct telegraph? | The dashed field ring is always visible. A linked tower also draws lines to the guns it helps. The pulsed tower flickers it and blinks yellow for `cycle_telegraph` 0.8 s; the two always-on towers give no "about to" warning. |
-| 10 | Does killing it change the encounter? | Yes: your abilities return, and Missile Corvettes and seeking rockets in the field steer again (`test_jamming_structure.gd`). |
+| 10 | Does killing it change the encounter? | Yes: your abilities return, Missile Corvettes and seeking rockets in the field steer again (`test_jamming_structure.gd`), and a linked turret group loses its bonus and is stunned (`link_shock_seconds`, `test_jammer_link.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: a world-space radius (`test_open_space_neither_drifts_nor_shifts_x`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: it drifts, world-anchored in x (`test_assault_drift_is_60_px_s_and_frees_below_the_world_rect_and_x_is_world_anchored`). No brain or route. The sector jammer is Open Space only (`no_emp_in_assault`, `test_layout_lint.gd`). |
-| 13 | Does its sprite communicate its state? | The `StateLight` is red while lit, yellow in the pulsed warning, off when quiet or EMP'd; the ring follows it (`test_the_ring_alpha_per_look`). The hull never changes. |
+| 13 | Does its sprite communicate its state? | The `StateLight` is red while lit, yellow in the pulsed warning, off when quiet or EMP'd; the ring follows it (`test_the_ring_alpha_per_look`). A linked tower's lines show while the link is on. The hull never changes. |
 | 14 | Armour, shields, weak points? | None: `max_health` 140 (sector 260, pulsed 160). EMP suppresses the field but leaves it shootable (`test_an_emp_suppresses_the_field_for_its_window_and_the_tower_stays_tangible`). |
 | 15 | Works alone? | It is no threat alone. It only has the `Field`. |
 | 16 | Better combined with? | A turret group it is linked to (faster guns, `test_jammer_link.gd`) and any ships that punish a player without dodging tools; enemy paths ignore the field (`test_a_fighters_path_through_a_jammer_field_is_unchanged`). |
-| 17 | Deterministic tests? | `test_jamming_structure.gd`, `test_mode_compatibility.gd`, `test_ph9_sprites.gd`. |
+| 17 | Deterministic tests? | `test_jamming_structure.gd`, `test_jammer_link.gd`, `test_mode_compatibility.gd`, `test_ph9_sprites.gd`. |
 
 **Known gaps:** it has no attack, movement or retreat and is no threat alone (accepted: it is a support field); the always-on towers have no "about to" cue (accepted: the field is already drawn); no damage state on the hull (accepted: a structure does not smoke); a sniper may pick a firing point on the tower's body (Phase 19).

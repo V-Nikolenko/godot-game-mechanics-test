@@ -3,8 +3,8 @@
 **Role:** A heavy that keeps its distance, turns a battery side-on to the player, strafes wide arcs and boosts away when rushed. It never parks at
 the top of the screen and never leaves the fight because it is hurt.
 **Fantasy / threat:** A slow, armed hull you take apart. Each gun is a separate part, so killing a battery removes that attack for good and the
-ship turns its other side to you. The parts sit on the hull's edges, so you aim at them by looking. Hurt it and it overheats: it has to stop
-and vent through two glowing weak points. Hurt it more and it panics, boosting away and firing rear missiles at whoever chases it.
+ship turns its other side to you. The parts sit on the hull's edges, so you aim at them by looking. Hurt it and it overheats: it has to slow
+down and vent through two glowing weak points. Hurt it more and it panics, boosting away and firing rear missiles at whoever chases it.
 
 Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` §2.4 (Phase 10 t4) and §2.5 / §2.9 (t5); task plans `docs/plans/cmwafsrb100a7qs2yvre9y1o2/3-plan.md`
 (t4) and `docs/plans/cmwafsrb400abqs2yt38khcyu/3-plan.md` (t5); the phase ladder and overlays `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` §2.12
@@ -24,7 +24,7 @@ Plan: `docs/plans/cmug23oo90029m52wae4clve0/3-plan.md` §2.4 (Phase 10 t4) and �
 | Speed | `max_speed` 140 (84 while venting), `acceleration` 120, `max_turn_rate` 0.9 rad/s; break-away boost 360 px/s for 0.7 s; emergency boost 420 px/s for 0.9 s |
 | Hazards | avoidance 1.0, margin 90, resistance 0.6 |
 | Mines, blasts, EMP reach | measured from the hull rectangle, not the centre (`HullReach`, Phase 19); a hazard, mine or wreck blast touching it comes off the **hull** bar, never a part |
-| Wrecks in its path | `HullCrusher` (Phase 19 t12): the hull breaks any wreck a ship left that touches it, at no cost to itself (an explosive one still blows up); **while boosting** it breaks placed structures too. Not on a route; a ghost piece is left until solid |
+| Wrecks in its path | `HullCrusher` (Phase 19 t12): the hull breaks any wreck a ship left that touches it; the crushing costs it nothing, but an explosive one detonates and its blast comes off the hull bar; **while boosting** it breaks placed structures too. Not on a route; a ghost piece is left until solid |
 | Scene / config | `heavy_gunship.tscn`, `heavy_gunship_config.tres` (`HeavyGunshipConfig`, flat) |
 
 ## Parts (`Modules/*`, `EnemyModule`s; `ModularHull` beside them)
@@ -106,8 +106,8 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
   arc at 800 px (Assault 540) with the broadside facing, so the batteries keep firing. At a player in a lit jammer field the pod's Pursuit draws are Dumb
   rockets (`RocketBatteryMount.pick_kind()`, Phase 19; a route cue's `kind` stays as ordered), and otherwise a Dumb draw down a line blocked by a wreck
   or asteroid is Pursuit, which goes round it (`CoverDetour`; on Easy it stays Dumb and no rocket goes round cover). From each boost's end the **rear Missiles** pod may fire for
-  2 s at a player behind the hull (inside the rear 200°: a pursuer), and only a salvo that fits in the window starts. The pod's own 5.5 s cooldown
-  means it fires after every other boost. No break-away, no venting. **It never despawns because it is hurt**: in Open Space it fights until killed.
+  2 s at a player behind the hull (inside the rear 200°: a pursuer), and only a salvo that fits in the window starts. At Normal the pod's own 5.5 s
+  cooldown means it fires after every other boost (with Very Hard's shorter cooldown the next window can just fit one too). No break-away, no venting. **It never despawns because it is hurt**: in Open Space it fights until killed.
 - **The boost behind a wreck** (Phase 19 §2.14; not on Easy, `boost_takes_cover` false, where it always boosts straight away). Before an emergency boost it looks for cover within `cover_search_range` 650: a sight-blocking
   hazard of radius `cover_min_radius` 36 or more (a smaller one hides nothing of this hull) that no other ship has claimed. The **cover point**
   is behind it as the player sees it, `cover_standoff` 160 px beyond its radius (half the hull's diagonal is 91 px, and a guided rocket needs
@@ -234,8 +234,8 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 - **No heat, no VENT, no EMERGENCY boost on a route** (the brain's defensive fight); the brain's `HullPhase` is not advanced there. The
   phase ladder is: the hit that enters `overheat` / `emergency` switches the hull overlay on and arms the wall (one, then two a burst), so each
   route phase changes the attacks and the look, and never where the ship flies. Lights:
-  the hull `StateLight` CHARGING while a mount telegraphs, ARMED while a cued mount tracks / fires / cools; a weapon part's `Light`
-  CHARGING while its mount telegraphs. The cannon shield is faced along the nose each tick.
+  the hull `StateLight` CHARGING while a mount telegraphs, ARMED while a cued mount tracks / fires / cools (unlike the brain's light, it does not ask
+  `can_fire`); a weapon part's `Light` CHARGING while its mount telegraphs. The cannon shield is faced along the nose each tick.
 - A destroyed part's mount is UNPOWERED and stays silent; `cancel()` (route end, EMP) `scan(0.0)`s every mount.
 - Gate `tests/integration/test_route_actions_heavy.gd`.
 
@@ -289,7 +289,8 @@ heavy_gunship/
 └── heavy_gunship_config.gd / .tres (HeavyGunshipConfig)
 ```
 
-Hub (t10): the sector hub places one on draw 19, the 2600 ring at 157.5 degrees (anchor about (-2402, 995); -67.5 is the pre-approved fallback, 22.5 is about 120 px from the site and the sector jammer), idling on `AnchorIdle`.
+Hub (t10): the sector hub places one on draw 19, the 2600 ring at 157.5 degrees (anchor about (-2402, 995); -67.5 is the pre-approved fallback, 22.5 is about 120 px from the site and the sector jammer), idling on `AnchorIdle`. `HeavyGround` in `sector_hub.tscn` (Phase 19 t16) puts a Gravity
+Well and a permanent derelict near that anchor, so the hub fight has a well and cover.
 
 Gates: `tests/integration/test_heavy_gunship.gd`, `tests/integration/test_heavy_gunship_phases.gd`, `tests/integration/test_route_actions_heavy.gd`, `tests/integration/test_mode_compatibility.gd` (both modes, the ladder included), `tests/integration/test_gun_line_of_sight.gd` and `tests/integration/test_heavy_hazards.gd` (Phase 19).
 
@@ -303,5 +304,5 @@ The shipped `heavy_gunship_config.tres` sets **LOOP** at the config's slow `idle
 
 ## Assault: route actions (Phase 15)
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **battery, cannon, rear_missiles**. `HeavyGunshipRouteActions`; each action ticks only the cued mount; no heat or VENT on a route.
+In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **battery, cannon, rear_missiles**. `HeavyGunshipRouteActions`; every mount is ticked each tick and only the cued one may fire; no heat or VENT on a route.
 Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

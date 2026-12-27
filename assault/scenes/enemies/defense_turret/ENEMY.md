@@ -5,7 +5,8 @@ consumer of the Phase 8 weapon mounts.
 **Fantasy / threat:** A fixed gun covering a lane. The danger is where its fire lanes cross, not the gun chasing you: you can see it turning
 and you can out-strafe its partial lead.
 
-> **Build state (Phase 8, t8).** Shell, `TurretMount` cycle, all six mounts (BURST_CANNON, SWEEP_BEAM, ROCKET_BATTERY, PULSE_RING, LANCE, BEAM_CANNON) and `AssaultDrift` are
+> **Build state (Phase 8, t8).** Shell, `TurretMount` cycle, all six mounts (BURST_CANNON, SWEEP_BEAM, ROCKET_BATTERY, PULSE_RING, LANCE, BEAM_CANNON; six more came later for the
+> large ships, below) and `AssaultDrift` are
 > built, and so are turret groups and the power source (t9, `assault/scenes/structures/turret_group/`). The shield generator (t9s) and the heavy emplacement (t11, [`heavy_emplacement/`](../heavy_emplacement/ENEMY.md)) are built too. The art is built too (t15). Placed (t18, t19): level 1's `assault_pair` group in Deep Space's 3.0 s wave and the hub's `HubDefenseSite`. The same mounts arm the large ships
 > (`ModularHull.build_mounts()`). Plan: `docs/plans/cmug23ona0015m52w4t1m73bc/3-plan.md` §2.7; the task plan is `docs/plans/cmvqw0vnb017rqs2xsyursu5d/3-plan.md`.
 
@@ -47,13 +48,16 @@ and you can out-strafe its partial lead.
   - a burst stops with no further `acquire()`;
   - rounds already in flight live on in their pool;
   - the head eases to `rest_bearing_deg` and stays there ("droop").
-  - Re-powering is ignored in this phase.
+  - Re-powering is ignored; switching a dark group back on is not planned (it would undo the reward for killing the reactor).
 - **Groups (t9).** A `TurretGroup` spawns turrets from `TurretGroupSlot`s: the slot's `variant` and `rest_bearing_deg` (-> `rest_bearing_override`, the first
   slot's scan centre) are set before `add_child`, the turret joins the group's owner group, and its mounts' `telegraph_gate` becomes the group's
   `request_telegraph()` (TELEGRAPH starts at least 0.3 s apart across the group). The group's power source dying calls `set_powered(false)`.
 - **Jammer link (Phase 20).** A group linked to a jamming tower calls `set_cooldown_factor()` (`TurretMount.cooldown_factor`: the cooldown counts
-  down by `delta / factor`; 1.0 is today's pace) and stuns the turret for 2 s when that tower is killed. A turret whose group
+  down by `delta / factor`; 1.0 is today's pace) while the tower is lit, on every mount, and stuns the turret for 2 s when that tower is killed
+  (a group that is already dark is not stunned). The factor is 0.9 / 0.75 / 0.7 / 0.65 by difficulty (the tower's `link_cooldown_factor`). A turret whose group
   `expects_jammer_link()` sizes its pools for `TurretGroup.LINK_POOL_FACTOR` 0.65. Gate `test_jammer_link.gd`.
+- **EMP.** `answers_emp()` is true although the turret has no mover: every mount `scan(0.0)`s (a telegraph never lands), the light goes OFF and the
+  brain is not ticked for the window. The turret stays tangible.
 - **Brain (`DefenseTurretBrain`, `Phase { SCAN, NOTICING, ENGAGED, UNPOWERED }`).** It runs one tick per physics frame through
   `BaseEnemy._physics_process`.
   - Perception in Open Space: the player within `perceive_radius` 900 px, kept until beyond `lose_radius` 1100.
@@ -83,6 +87,15 @@ and you can out-strafe its partial lead.
   - `cooldown_seconds` 2.2.
   - A due round outside the cone is held (`shots_held`), never fired wide.
   - Pool `PulsePool_0`: size `EnemyRounds.pool_size_for(4, 8 s, 2.96 s)` = 12.
+  - **HEAVY_CANNON** (Ph10 t3, for ship hulls; `heavy_cannon_mount.tscn` on `BurstCannonMount`) - 0.7 s charge, 2 Heavy Shells 0.35 s apart at 220 px/s, range 900, cooldown 3.2, `turn_rate` 0.9, cone 6°, `traverse_deg` 70. No placed turret uses it yet.
+  - **BROADSIDE_WALL** (Ph18 t13, the Heavy Gunship's batteries; `broadside_wall_mount.tscn` on `BroadsideWallMount extends BurstCannonMount`) - 0.6 s charge, 2 walls 0.35 s apart, each `wall_count` 5 Pulse rounds leaving at once `wall_spacing` 28 px apart across the aim at 300 px/s, range 700, cooldown 2.6, `turn_rate` 2.0, cone 8°. The pool holds `burst_count × wall_count` rounds per period. No `Head` sprite (its host part draws the gun; `test_ph8_sprites.gd`'s `HEADLESS`). No placed turret uses it.
+  - **SPREAD_CANNON** (Ph11 t3, a Space Fortress battery; `spread_cannon_mount.tscn`, a standalone scene on `BurstCannonMount`) - 0.5 s charge, 2 volleys 0.45 s apart of `pellets` 5 Scatter rounds fanned over `pellet_spread_deg` 40° (outer pellets ±20° from the aim, one cone check per volley) at 260 px/s, `fire_range` 420 (inside the Scatter round's 450 px reach + the 28 px muzzle), cooldown 2.8. The pool holds `burst_count × pellets` rounds.
+  - **RAPID_PULSE** (Ph11 t3; `rapid_pulse_mount.tscn`, standalone) - 0.3 s charge, 10 Pulse rounds 0.07 s apart at 340 px/s, range 760, cooldown 2.6, `turn_rate` 2.6.
+  `BurstCannonMount.pellets` (default 1) / `pellet_spread_deg` (default 0) are what make a volley: at `pellets` 1 every older mount is bit-identical (`test_turret_mount_variants.gd` re-checks the traverse gate's `TRACE_360`). Gate: `tests/integration/test_turret_mount_variants.gd` (incl. the reach row: every bullet-firing variant has `fire_range <= its round's max_distance`).
+  - **MISSILE_FAN** (Ph12, the Dreadnought; `missile_fan_mount.tscn` on `RocketBatteryMount`) - 0.5 s glow, then `fan_count` 5 Dumb rockets at once over
+    `fan_spread_deg` 40° (`salvo_count` 1, `pursuit_chance` 0), range 900, cooldown 6.0.
+  - **TORPEDO_TUBE** (Ph12, the Dreadnought; `torpedo_tube_mount.tscn`, `TorpedoTubeMount`) - 1.0 s lock glow, then one energy torpedo at
+    `launch_speed` 160 from a persistent `TorpedoPool`, range 1100, `turn_rate` 1.2, cone 10°, cooldown 7.0. Fires past cover.
 - **Beam mounts** (`mounts/beam_turret_mount.gd`, `sweep_beam_mount.gd`; scenes `sweep_beam_mount`, `lance_mount`, `beam_cannon_mount`). Each fires one `EnemyBeam`
   that is a **mount child at the muzzle**, set up with the turret as host and its owner group (a turret group never burns its own members; killing the turret
   frees the beam). The mount ticks the beam from `_pre_tick`, **before** the phase step, so the mount and the host's light change on the beam's own tick.
@@ -91,25 +104,21 @@ and you can out-strafe its partial lead.
   The Beam and Sweep cannons freeze at TELEGRAPH start and their light stays yellow on purpose: the warning line is drawn on the exact path, so
   the line is the lock cue. Raising `commit_seconds` to get a white light would let them re-aim (`beam_turret_mount.gd` uses it as the lock time).
   - **BEAM_CANNON** - `beam.tscn`, range 700, cooldown 3.0: bearing frozen at TELEGRAPH start; 0.9 s warning, 1.2 s lit.
-  - **HEAVY_CANNON** (Ph10 t3, for ship hulls; `heavy_cannon_mount.tscn` on `BurstCannonMount`) - 0.7 s charge, 2 Heavy Shells 0.35 s apart at 220 px/s, range 900, cooldown 3.2, `turn_rate` 0.9, cone 6°, `traverse_deg` 70. No placed turret uses it yet.
-  - **BROADSIDE_WALL** (Ph18 t13, the Heavy Gunship's batteries; `broadside_wall_mount.tscn` on `BroadsideWallMount extends BurstCannonMount`) - 0.6 s charge, 2 walls 0.35 s apart, each `wall_count` 5 Pulse rounds leaving at once `wall_spacing` 28 px apart across the aim at 300 px/s, range 700, cooldown 2.6, `turn_rate` 2.0, cone 8°. The pool holds `burst_count × wall_count` rounds per period. No `Head` sprite (its host part draws the gun; `test_ph8_sprites.gd`'s `HEADLESS`). No placed turret uses it.
-  - **SPREAD_CANNON** (Ph11 t3, a Space Fortress battery; `spread_cannon_mount.tscn`, a standalone scene on `BurstCannonMount`) - 0.5 s charge, 2 volleys 0.45 s apart of `pellets` 5 Scatter rounds fanned over `pellet_spread_deg` 40° (outer pellets ±20° from the aim, one cone check per volley) at 260 px/s, `fire_range` 420 (inside the Scatter round's 450 px reach + the 28 px muzzle), cooldown 2.8. The pool holds `burst_count × pellets` rounds.
-  - **RAPID_PULSE** (Ph11 t3; `rapid_pulse_mount.tscn`, standalone) - 0.3 s charge, 10 Pulse rounds 0.07 s apart at 340 px/s, range 760, cooldown 2.6, `turn_rate` 2.6.
-  `BurstCannonMount.pellets` (default 1) / `pellet_spread_deg` (default 0) are what make a volley: at `pellets` 1 every older mount is bit-identical (`test_turret_mount_variants.gd` re-checks the traverse gate's `TRACE_360`). Gate: `tests/integration/test_turret_mount_variants.gd` (incl. the reach row: every bullet-firing variant has `fire_range <= its round's max_distance`).
   - **LANCE** - `lance.tscn`, range 1100, cooldown 4.0: tracks for the first 0.5 s of its 1.0 s TELEGRAPH, frozen for the last 0.5 s (light COMMIT, white line), then one 24-damage hit.
   - **SWEEP_BEAM** - `sweep_beam.tscn`, range 400, cooldown 3.5: the mount aims at the **start bearing** `aim - s * 50`° (`s` = sign of the player's angular velocity about the
     turret; a still player draws `s` from the brain's rng once per shot), shows the line there, then ACTIVE turns the mount `s * sweep_rate` (0.8727 rad/s, 100° in 2.0 s)
     toward and through the player. **No turn-rate cap during ACTIVE** - the sweep rate is the weapon's, read from the beam scene.
-  - `power_down()` cancels a telegraph (never lethal) or fades a lit beam within the tick; it never restarts. The light: CHARGING in TELEGRAPH, COMMIT beats CHARGING in a lance's commit, ARMED while lit.
+  - `power_down()` cancels a telegraph (never lethal) or fades a lit beam within the tick; it never restarts. The light: CHARGING in TELEGRAPH, COMMIT beats CHARGING in a lance's commit, ARMED while lit and the line to the
+    player is clear (a lit beam runs on if cover comes between, but the light goes OFF).
 - **ROCKET_BATTERY** (`mounts/rocket_battery_mount.gd`, `rocket_battery_mount.tscn`). TRACK -> 0.5 s tube glow (light CHARGING, a lamp swells at the muzzle) -> a salvo of 2 Phase 5
-  `EnemyRocket`s 0.35 s apart (`BurstClock`) -> 5.5 s cooldown; range 900. Each rocket is PURSUIT with probability 1/3 (`pick_kind()`, one draw from the brain's rng), else DUMB (Phase 19, for every host of this mount: after the draw, Dumb at a player in a lit jammer field, else PURSUIT when `pursuit_chance > 0` and a wreck or asteroid stands between the muzzle and the player, so the rocket can go round it (`CoverDetour`); a route cue's ordered kind stays), launched along
+  `EnemyRocket`s 0.35 s apart (`BurstClock`) -> 5.5 s cooldown; range 900. Each rocket is PURSUIT with probability 1/3 (`pick_kind()`, one draw from the brain's rng), else DUMB (Phase 19, for every host of this mount: after the draw, Dumb at a player in a lit jammer field, else (not on Easy) PURSUIT when `pursuit_chance > 0` and a wreck or asteroid stands between the muzzle and the player, so the rocket can go round it (`CoverDetour`); a route cue's ordered kind stays), launched along
   the barrel with the mount's predicted aim point. **Fires without line of sight** (`fires_past_cover()`, the Missile Corvette rule); never from off-screen in Assault. Two pools,
   `DumbPool_0` / `PursuitPool_0`, root children of the turret with `persist_after_owner_death` (a rocket outlives its turret and frees itself on `expired`), each
   `EnemyRocketScenes.pool_size_for()` over a stand-in (`salvo_count`, period = glow + salvo + cooldown) = 2. The turret answers the launcher contract: `launch_velocity()` ZERO and
   `rocket_clear_radius()` = body radius 28 + 4, so a rocket opens its impact box only once clear and never hits its own turret.
 - **PULSE_RING** (`mounts/pulse_ring_mount.gd`, `pulse_ring_mount.tscn`). Idle until the player is within `trigger_range` 300 of the mount, then one `EnergyRing` (a mount child centred on the
   mount, owner-ticked from `_pre_tick`, gaps from the rng): 0.8 s TELEGRAPH, expansion to 280, FADE, then 3.5 s cooldown counted from the end of the expansion. The mount does not aim
-  (`_tracks()` false, `fire_cone` ignored) and, like every non-rocket mount, holds fire without line of sight. The ring never hurts the turret or its group. `power_down()` cancels a
+  (`_tracks()` false, `fire_cone` ignored) and, like every mount but the rocket batteries and the torpedo tube, holds fire without line of sight. The ring never hurts the turret or its group. `power_down()` cancels a
   telegraph and fades an expanding band.
 - **Assault.** `AssaultDrift` moves it down 60 px/s and frees it below `EnemyWorld.projectile_world_rect()`. It does nothing in Open Space.
 - **Death / scoring:** standard `BaseEnemy` death, score 60, `wreck_chance` 0 (Phase 19 declined wreckage of structures: they already explode).
@@ -155,6 +164,8 @@ Weapon tuning is **not** in the config. It lives in the mount scenes' exports (`
 
 - WaveBuilder method: `b.defense_turret()` (const `DEFENSE_TURRET`); `.prop("variant", TurretMount.Variant.BURST_CANNON)` picks the weapon.
 - **Never in an `ENEMIES_CLEARED` section** (persistent fire; the phase rule). Placed (t18, t19): level 1's `assault_pair` group (Deep Space 3.0 s wave, `.at(64, -220)`) and the hub `HubDefenseSite` (sweep, rocket and lance turrets).
+- **Jamming towers (Phase 20):** the hub site is linked to the `SectorJammer` (`jammer_path`), and level 1 places the `jammed_pair` preset (a burst
+  turret, a pulse-ring turret and a local jammer) at 62.0 s on Hard and Very Hard.
 
 ---
 
@@ -180,12 +191,14 @@ defense_turret/
     ├── rocket_battery_mount.gd / .tscn   RocketBatteryMount (salvo of 2, root pools, fires past cover)
     ├── pulse_ring_mount.gd / .tscn       PulseRingMount (EnergyRing child, trigger_range)
     ├── sweep_beam_mount.tscn / lance_mount.tscn / beam_cannon_mount.tscn
+    ├── missile_fan_mount.tscn            MISSILE_FAN (RocketBatteryMount, 5 rockets in a fan)
+    ├── torpedo_tube_mount.gd / .tscn     TORPEDO_TUBE (TorpedoTubeMount, one energy torpedo)
     └── burst_cannon_mount.gd / .tscn     BurstCannonMount
 ```
 
 Shared: `global/components/assault_drift.gd` (`AssaultDrift`).
 Tests: `tests/integration/test_defense_turret.gd` (both harnesses), the turret case in `test_enemy_dual_mode.gd`, the tow row in
-`test_base_enemy.gd`, the burst speed in `test_enemy_bullet_lifetime.gd`, and the roster rows in `test_enemy_contact_damage.gd`,
+`test_base_enemy.gd`, the jammer link in `test_jammer_link.gd`, the burst speed in `test_enemy_bullet_lifetime.gd`, and the roster rows in `test_enemy_contact_damage.gd`,
 `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd` and `test_wreck.gd`. Fixture: `tests/helpers/fixture_turret_mount.gd`.
 
 ---
@@ -202,16 +215,16 @@ Tests: `tests/integration/test_defense_turret.gd` (both harnesses), the turret c
 | 4 | How does it attack? | Its mount: by default a 4-round burst (`burst_count` 4) with `lead_blend` 0.6; `variant` swaps in beam, sweep, lance, rocket or pulse-ring mounts (`test_defense_turret.gd`). |
 | 5 | Player approaches from behind? | No rear: the head turns all round. A half turn takes about 1.6 s at 2.0 rad/s, so circling it is the counterplay (`turn_rate`). |
 | 6 | Player boosts away? | Open Space: it drops the player beyond `lose_radius` 1100. Assault: it stops once it is outside the view. |
-| 7 | Fights off-screen? | No. Assault gates on `EnemyWorld.view_rect()` (`test_assault_no_round_while_the_turret_is_above_the_view`), Open Space on `perceive_radius` 900; no line of sight holds every mount but the rocket battery. |
+| 7 | Fights off-screen? | No. Assault gates on `EnemyWorld.view_rect()` (`test_assault_no_round_while_the_turret_is_above_the_view`), Open Space on `perceive_radius` 900; no line of sight holds every mount but the rocket batteries and the torpedo tube. |
 | 8 | Retreat or reposition? | None: it is fixed. In Assault `AssaultDrift` scrolls it off at `assault_drift_speed` 60. |
 | 9 | Distinct telegraph? | A NOTICING blink, then the head turns onto you and the `StateLight` goes yellow (`charge_seconds` 0.4 on the burst). The lance turns white for its frozen last 0.5 s; the beam and sweep stay yellow, their drawn line being the lock cue. |
-| 10 | Does killing it change the encounter? | Yes: its fire lane opens. In a group the choice is turret or `PowerSource` first (`test_killing_the_power_source_shuts_every_member_down_in_the_same_call`). |
+| 10 | Does killing it change the encounter? | Yes: its fire lane opens. In a group the choice is turret or `PowerSource` first (`test_killing_the_power_source_shuts_every_member_down_in_the_same_call`); with a linked jamming tower, killing the tower ends the faster fire and stuns the group (`test_jammer_link.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: perception is by distance (`test_open_space_perception_notices_at_899_px_ignores_901_and_keeps_to_1100`). |
 | 12 | Same behaviour in Assault, constrained and on a route? | Yes: the same brain, drifting with the corridor. It has no mover, so it has no route actions (`test_mode_compatibility.gd`). |
 | 13 | Does its sprite communicate its state? | The `StateLight` and the head's aim; unpowered heads darken and droop to `rest_bearing_deg` (`test_power_down_stops_the_burst_and_droops_the_mount`). The base never changes. |
 | 14 | Armour, shields, weak points? | None of its own: `max_health` 90. A `ShieldGenerator` in its group gives it a bubble. |
 | 15 | Works alone? | Yes: a lone turret is a lane to avoid (`MountSlots` holds its own gun). |
-| 16 | Better combined with? | A turret group: overlapping lanes, a `PowerSource` and a `ShieldGenerator` (`test_turret_group.gd`). |
-| 17 | Deterministic tests? | `test_defense_turret.gd`, `test_turret_mount_variants.gd`, `test_turret_mount_traverse.gd`, `test_mode_compatibility.gd`. |
+| 16 | Better combined with? | A turret group: overlapping lanes, a `PowerSource` and a `ShieldGenerator` (`test_turret_group.gd`); a linked jamming tower (`test_jammer_link.gd`). |
+| 17 | Deterministic tests? | `test_defense_turret.gd`, `test_turret_mount_variants.gd`, `test_turret_mount_traverse.gd`, `test_jammer_link.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** it has no rear answer and no retreat (accepted: a fixed structure); the base shows no damage or destroyed state (accepted: a structure does not smoke); beam and sweep turrets never turn white (accepted: the line is the cue).
+**Known gaps:** it has no rear answer and no retreat (accepted: a fixed structure); the base shows no damage or destroyed state (accepted: a structure does not smoke); beam and sweep turrets never turn white (accepted: the line is the cue); a dark group is never switched back on (not planned: it would undo the reward for killing the reactor); beam, sweep, lance and pulse-ring turrets do not change with the difficulty (not planned: their fairness rules read the scene values and each would need its own).
