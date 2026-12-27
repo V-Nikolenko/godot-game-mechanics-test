@@ -37,6 +37,20 @@ static func around(pos: Vector2, reach: float) -> Array:
 	return found
 
 
+## The `around()` infos that HURT: a pull, a swirl or damage (wells, reactor fields, lit anomalies; never a wreck or a jammer), without any engine wake and
+## without any that exempts [param asker] (the test `EnemyMover._avoid()` makes). Exhaust does damage and a puff is laid every 48 px, so with it a
+## ship that plays off a danger would follow its own trail. Phase 19 t13: the Space Fortress and Dreadnought choose by these. Allocates.
+static func dangers_around(pos: Vector2, reach: float, asker: Node) -> Array:
+	var found := around(pos, reach)
+	for i in range(found.size() - 1, -1, -1):
+		var info: HazardInfo = found[i]
+		var hurts := info.pull_force > 0.0 or info.tangential_force != 0.0 or info.damage_per_second > 0.0
+		var exempt := info.exempt_group != &"" and asker != null and asker.is_in_group(info.exempt_group)
+		if not hurts or exempt or info.kind == &"engine_wake":
+			found.remove_at(i)
+	return found
+
+
 ## Sum of every field's acceleration at [param pos], px/s².
 static func accel_at(pos: Vector2) -> Vector2:
 	var total := Vector2.ZERO
@@ -108,6 +122,9 @@ static func hurt_box_of(ship: Node) -> HurtBox:
 ## node in groups `enemies` and `player` whose CENTRE is within [param radius] of [param at]. A direct
 ## emit, so it bypasses `EnemyShield`, and it adds no body, so it is safe inside a physics callback.
 ## A node in [param exempt_group] is skipped (`&""` = none: the default call is unchanged). Returns how many ships were hit.
+##
+## A BIG HULL (Phase 19 t6) answers duck-typed `hazard_hurt_box(at, radius) -> HurtBox` instead of the centre test: null (the blast does not
+## touch the hull, nothing is open, or it is dying) skips it and does not count. See `HullReach`. The `exempt_group` test on the ship is first.
 static func pulse_damage(tree: SceneTree, at: Vector2, radius: float, damage: int, exempt_group: StringName = &"") -> int:
 	if tree == null:
 		return 0
@@ -121,9 +138,11 @@ static func pulse_damage(tree: SceneTree, at: Vector2, radius: float, damage: in
 			seen[ship] = true
 			if exempt_group != &"" and ship.is_in_group(exempt_group):
 				continue
-			if ship.global_position.distance_to(at) > radius:
-				continue
-			var box := hurt_box_of(ship)
+			var box: HurtBox = null
+			if ship.has_method(&"hazard_hurt_box"):
+				box = ship.hazard_hurt_box(at, radius)
+			elif ship.global_position.distance_to(at) <= radius:
+				box = hurt_box_of(ship)
 			if box == null:
 				continue
 			box.received_damage.emit(damage)

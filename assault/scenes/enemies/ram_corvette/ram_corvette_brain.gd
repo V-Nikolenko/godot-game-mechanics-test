@@ -13,7 +13,7 @@
 ##   WIND_UP    [TELEGRAPH]  a crawl along the aim, light CHARGING, every live plate's glow ramping to 1 (from
 ##                           whatever the last charge's fading glow left, so it never snaps). The aim
 ##                           tracks P̂ for the first `windup_track_fraction`, then FREEZES (`charge_dir`,
-##                           `charge_point`); nothing re-aims it after that.
+##                           `charge_point`); nothing re-aims it after that. Light COMMIT from the freeze.
 ##   CHARGE     [ATTACK]     `mover.boost` along `charge_dir` to `overshoot` past `charge_point`, never
 ##                           longer than `charge_max_time`. Light COMMIT. Exposed: contact armed.
 ##   WIDE_TURN  [REPOSITION] the heading turns toward the player at `wide_turn_rate` while cruising.
@@ -539,6 +539,7 @@ func _tick_wind_up(delta: float) -> void:
 			aim_frozen = true
 			charge_dir = aim_dir
 			charge_point = pos + aim_dir * _aim_distance
+			_set_light(StateLight.State.COMMIT)
 	mover.request_velocity(aim_dir * config.crawl_speed)
 	mover.face_toward(pos + aim_dir * 100.0)
 	_set_glow(lerpf(_wind_up_glow_from, 1.0, _phase_time / config.wind_up_seconds))

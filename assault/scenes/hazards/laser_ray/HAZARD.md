@@ -47,7 +47,7 @@ instance). Level 1's columns and all 12 rays of `laser_wall.tscn` set it; the ra
 
 **On contact.** When a `HurtBox` enters the live zone (`_on_area_entered`) the laser emits `received_damage(9999)` directly into it — an instant kill — and flashes `laser_damage` once. The repeating `_continuous_timer` (`_on_continuous_tick`, every 0.1 s during IDLE) re-emits the kill into every HurtBox still overlapping, handling targets that entered while invincible (PlayerBase has 0.5 s i-frames) or with shield charges to deplete.
 
-**How it is destroyed.** The laser is never killed by damage — it self-terminates: either `active_duration` elapses, or an external `LevelDirector` calls `dissolve()` while IDLE. Both route through `_begin_dissolve` → dissolve animation → `queue_free()`.
+**How it is destroyed.** The laser is never killed by damage — it self-terminates: either `active_duration` elapses, or `dissolve()` is called while IDLE (only tests call it today). Both route through `_begin_dissolve` → dissolve animation → `queue_free()`.
 
 **`laser_wall.tscn` variant.** Composes 12 `laser_ray` instances spaced 56 px apart (positions 28 → 644 px), each with `warn_duration = 3.0`, forming a solid wall of beams across the play-field that telegraphs for 3 seconds before going live — a dodge-the-gap set-piece rather than a single ray. Since Phase 15 t5 every ray also sets `physics_clock = true` and `hit_mask_override = 128` (the player only).
 
@@ -69,7 +69,7 @@ Pinned by `tests/integration/test_laser_ray_hit_mask.gd`, which exists mainly to
 
 ## `registers_hazard` — an opt-in "steer round me" for level 1's columns (Phase 8, t17)
 
-`@export var registers_hazard := false` (default off: the race gauntlet and the station are byte-identical). When on, the ray is in `Hazards` as one `&"laser_wall"` segment `HazardInfo` (`hazard_info()`: centre and `segment_half` of the hit strip's long axis, `radius` = half the 56 px strip + 24 = 52, `avoid_weight` 1.0, `source` = the ray) from **`start()`** — the warning line — until **`_begin_dissolve()`** (end of active), and not after `_exit_tree()`. A looping ray registers again on each pulse. Enemy steering (`Steering.context_avoid`'s segment branch) therefore routes round a column before and while it is lit.
+`@export var registers_hazard := false` (default off: the race gauntlet is byte-identical). When on, the ray is in `Hazards` as one `&"laser_wall"` segment `HazardInfo` (`hazard_info()`: centre and `segment_half` of the hit strip's long axis, `radius` = half the 56 px strip + 24 = 52, `avoid_weight` 1.0, `source` = the ray) from **`start()`** — the warning line — until **`_begin_dissolve()`** (end of active), and not after `_exit_tree()`. A looping ray registers again on each pulse. Enemy steering (`Steering.context_avoid`'s segment branch) therefore routes round a column before and while it is lit.
 
 Level 1 sets it on every column `Level1Director._spawn_laser_columns()` lights and on all 12 rays of `laser_wall.tscn` (the `LaserWallWave`). They killed AI enemies (mask `128 | 256 | 512`) until Phase 15 t5, which narrowed them to the player (above); the pre- and post-placement counts are in `docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECISIONS.md` ("Phase 8, built in t17"). The schedule is data: `Level1Director.laser_column_schedule()`. Re-measure with `scripts/measure-level1-columns.sh` *(retired in Phase 15 t20b)* (manual, not part of the gate). Gate rows: `tests/integration/test_level1_laser_columns.gd`.
 

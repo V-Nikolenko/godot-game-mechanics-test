@@ -6,6 +6,11 @@
 class_name JammingStructureConfig
 extends ShipConfig
 
+## Phase 20: only the turret bonus is tuned, never the field. Absolute values, Easy / Normal / Hard / Very Hard.
+const DIFFICULTY_VALUES := {
+	&"link_cooldown_factor": [0.9, 0.75, 0.7, 0.65],
+}
+
 @export_group("Assault")
 ## Downward drift in Assault, px/s (copied onto the `AssaultDrift` child).
 @export var assault_drift_speed: float = 60.0
@@ -19,3 +24,9 @@ extends ShipConfig
 @export var cycle_telegraph: float = 0.0
 @export var cycle_active: float = 0.0
 @export var cycle_quiet: float = 0.0
+
+@export_group("Turret link")
+## While this tower is lit, a linked turret group's cooldowns are multiplied by this (never below `TurretGroup.LINK_POOL_FACTOR`).
+@export var link_cooldown_factor: float = 0.75
+## Seconds the linked group is stunned when this tower is killed.
+@export var link_shock_seconds: float = 2.0

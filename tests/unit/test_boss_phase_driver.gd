@@ -321,3 +321,35 @@ func test_change_count_counts_set_bits() -> void:
 	assert_eq(BossPhase.change_count(BossPhase.Change.MOVEMENT), 1)
 	assert_eq(BossPhase.change_count(BossPhase.Change.ARENA | BossPhase.Change.VISUALS | BossPhase.Change.REINFORCEMENTS), 3)
 	assert_eq(BossPhase.change_count(63), 6)
+
+
+# ---------------------------------------------------------------------------------------------
+# own_phase(): a host applies its config to a private copy (Phase 17 §2.2)
+# ---------------------------------------------------------------------------------------------
+
+func test_own_phase_writes_reach_this_driver_only() -> void:
+	var scene: PackedScene = load("res://assault/scenes/enemies/dreadnought/dreadnought.tscn")
+	var a: Node = autofree(scene.instantiate())
+	var b: Node = autofree(scene.instantiate())
+	var da := a.get_node("PhaseDriver") as BossPhaseDriver
+	var db := b.get_node("PhaseDriver") as BossPhaseDriver
+	var authored := db.phase(1).health_ratio
+	var shared := db.phase(1)
+	var mine := da.own_phase(&"critical")
+	mine.health_ratio = 0.9
+	assert_eq(da.phase(1), mine, "the driver reads its copy")
+	assert_eq(da.phase(1).health_ratio, 0.9)
+	assert_eq(db.phase(1), shared, "the other instance's ladder is untouched")
+	assert_eq(shared.health_ratio, authored, "the scene's sub-resource is never written")
+	assert_eq(da.own_phase(&"critical"), mine, "copied once per phase")
+	assert_eq(da.phase(1).health_ratio, 0.9, "a second call keeps the write")
+
+
+func test_own_phase_refuses_an_unknown_id_and_a_bound_driver() -> void:
+	var host := _host()
+	var d := _driver(host, [_start(), _health_phase(&"low", &"", 0.3)] as Array[BossPhase])
+	assert_null(d.own_phase(&"nope"), "unknown id")
+	_bind(d, host)
+	var before := d.phase(1)
+	assert_null(d.own_phase(&"low"), "after bind()")
+	assert_eq(d.phase(1), before, "nothing was replaced")

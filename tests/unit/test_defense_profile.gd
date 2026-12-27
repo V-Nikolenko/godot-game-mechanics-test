@@ -87,48 +87,6 @@ func test_apply_to_writes_the_mask_and_damage_types_onto_the_hurt_box() -> void:
 	assert_eq(hb.accepted_damage_types, [HitBox.DamageType.LASER])
 
 
-# ── apply_alternate() ──────────────────────────────────────────────────────
-
-func test_apply_alternate_switches_to_the_alternate_flags_and_reapplies() -> void:
-	var p := _make()
-	# An example shape (the legacy ram ship's): primary 33 (rockets + environment), alternate 97 (+ bullets).
-	p.accepts_player_bullets = false
-	p.accepts_hazard_contact = false
-	p.alternate_accepts_hazard_contact = false
-	var hb := HurtBox.new()
-	add_child_autofree(hb)
-	p.apply_to(hb)
-	assert_eq(hb.collision_mask, 33, "primary mask before apply_alternate()")
-
-	p.apply_alternate()
-
-	assert_eq(hb.collision_mask, 97, "alternate mask re-applied to the same hurt box")
-	assert_true(p.accepts_player_bullets)
-
-
-func test_apply_alternate_is_one_way_and_idempotent() -> void:
-	var p := _make()
-	p.accepts_player_bullets = false
-	var hb := HurtBox.new()
-	add_child_autofree(hb)
-	p.apply_to(hb)
-
-	p.apply_alternate()
-	var mask_after_first := hb.collision_mask
-
-	# A second call must not revert or change anything further.
-	p.apply_alternate()
-	assert_eq(hb.collision_mask, mask_after_first, "a second apply_alternate() must be a no-op")
-
-
-## Boundary: apply_alternate() before apply_to() has been called must not crash — there is no
-## hurt box to re-apply to yet.
-func test_apply_alternate_without_a_prior_apply_to_does_not_crash() -> void:
-	var p := _make()
-	p.apply_alternate()
-	assert_true(p.accepts_player_bullets)
-
-
 # ── BaseEnemy resolution: a scene-authored profile is not duplicated ────────
 
 func test_scene_authored_profile_is_not_duplicated_by_base_enemy() -> void:

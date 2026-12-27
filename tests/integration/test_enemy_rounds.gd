@@ -1,4 +1,4 @@
-## Integration tests for the enemy bullet family: Pulse, Scatter, Gatling Stream and Heavy Shell.
+## Integration tests for the enemy bullet family: Pulse, Scatter, Gatling Stream, Heavy Shell and Ring.
 ## Plan §2.2, task t2-rounds (docs/plans/cmufs7ekv000lnm2x7nbswijy/3-plan.md, Revision 2).
 ##
 ## Each round is an inherited scene of enemy_bullet.tscn (rounds/*.tscn) — same script, same
@@ -37,6 +37,8 @@ func _every_round_spec() -> Array[_RoundSpec]:
 		_spec(EnemyRounds.SCATTER, 420.0, 6, 2.0, 450.0, 0),
 		_spec(EnemyRounds.GATLING_STREAM, 240.0, 4, 8.0, 1400.0, 1),
 		_spec(EnemyRounds.HEAVY_SHELL, 160.0, 20, 12.0, 1800.0, -1),
+		# The Fortress core ring's bead (Phase 17 t9): the base round's numbers, only the look differs.
+		_spec(EnemyRounds.RING, 250.0, 10, 18.0, 2400.0, 0),
 	]
 
 
@@ -64,6 +66,85 @@ func test_every_round_is_an_enemy_bullet_with_the_tables_values() -> void:
 		assert_not_null(lifetime, "%s must carry a ProjectileLifetime" % path)
 		assert_almost_eq(lifetime.max_time, spec.max_time, 0.001, path)
 		assert_almost_eq(lifetime.max_distance, spec.max_distance, 0.001, path)
+
+
+func test_the_ring_round_is_the_one_the_fortress_core_fires() -> void:
+	assert_same(SpaceFortress.CORE_RING_ROUND, EnemyRounds.RING)
+
+
+# ---------------------------------------------------------------------------------------------
+# No enemy fires the pre-rework orange bolt (Phase 17 t9). Racers still do, so the base scene stays.
+# ---------------------------------------------------------------------------------------------
+
+const _LEGACY_PATH := "res://assault/scenes/projectiles/enemy_bullet/enemy_bullet.tscn"
+
+
+func _legacy_uid() -> String:
+	return ResourceUID.id_to_text(ResourceLoader.get_resource_uid(_LEGACY_PATH))
+
+
+## [param line] without its `#` comment; a `#` inside a string stays.
+func _without_comment(line: String) -> String:
+	var quote := ""
+	var i := 0
+	while i < line.length():
+		var c := line[i]
+		if quote != "":
+			if c == "\\":
+				i += 1
+			elif c == quote:
+				quote = ""
+		elif c == "\"" or c == "'":
+			quote = c
+		elif c == "#":
+			return line.substr(0, i)
+		i += 1
+	return line
+
+
+## The lines of one file that use the legacy bolt. A scene or resource does so through an `ext_resource` line, a script by
+## naming it in code; both by path or by the scene's uid.
+func _legacy_uses(path: String, text: String) -> Array[String]:
+	var out: Array[String] = []
+	var uid := _legacy_uid()
+	var lines := text.split("\n")
+	for i in lines.size():
+		var line: String = lines[i]
+		if path.get_extension() == "gd":
+			line = _without_comment(line)
+		elif not line.begins_with("[ext_resource"):
+			continue
+		if line.contains(_LEGACY_PATH) or line.contains(uid):
+			out.append("%s:%d uses enemy_bullet.tscn" % [path, i + 1])
+	return out
+
+
+func _files_under(root: String) -> Array[String]:
+	var out: Array[String] = []
+	for sub in DirAccess.get_directories_at(root):
+		out.append_array(_files_under(root.path_join(sub)))
+	for file in DirAccess.get_files_at(root):
+		if file.get_extension() in ["gd", "tscn", "tres"]:
+			out.append(root.path_join(file))
+	return out
+
+
+func test_no_enemy_uses_the_legacy_orange_bolt() -> void:
+	var files := _files_under("res://assault/scenes/enemies")
+	assert_gt(files.size(), 100, "the enemy walk collapsed")
+	var found: Array[String] = []
+	for path: String in files:
+		found.append_array(_legacy_uses(path, FileAccess.get_file_as_string(path)))
+	assert_eq(found, [] as Array[String], "pick a round from EnemyRounds")
+
+
+func test_the_legacy_bolt_sweep_can_fail() -> void:
+	assert_true(_legacy_uid().begins_with("uid://"))
+	assert_eq(_legacy_uses("a.gd", 'const B := preload("%s")' % _LEGACY_PATH).size(), 1, "a preload fails")
+	assert_eq(_legacy_uses("a.gd", 'const B := preload("%s")  # why' % _legacy_uid()).size(), 1, "so does one by uid")
+	assert_eq(_legacy_uses("a.tscn", '[ext_resource type="PackedScene" path="%s" id="1"]' % _LEGACY_PATH).size(), 1)
+	assert_eq(_legacy_uses("a.tres", '[ext_resource type="PackedScene" uid="%s" id="1"]' % _legacy_uid()).size(), 1)
+	assert_eq(_legacy_uses("a.gd", '## the `%s` default' % _LEGACY_PATH), [] as Array[String], "a comment passes")
 
 
 # ---------------------------------------------------------------------------------------------

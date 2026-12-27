@@ -27,6 +27,7 @@ salvo_gap = 0.22
 salvo_period_min = 4.0
 salvo_period_max = 5.0
 salvo_lead_step = 0.25
+swaps_blocked_dumb = true
 warhead_offset = 90.0
 warhead_range = 420.0
 cluster_min_range = 700.0

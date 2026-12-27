@@ -25,6 +25,8 @@ var _hull: ModularHull
 var _host_health: Health
 var _index: int = -1
 var _evaluating: bool = false
+## phase_id -> this driver's private copy (`own_phase()`).
+var _owned: Dictionary = {}
 
 
 ## Enters phase 0 (emitting `phase_entered`), then `evaluate()`s. [param host_health] may be null when no rule reads the root.
@@ -45,6 +47,25 @@ func bind(hull: ModularHull, host_health: Health) -> void:
 	if _index < 0 and not phases.is_empty():
 		_enter(0)
 	evaluate()
+
+
+## A private, writable copy of the phase, so a host can apply its config before `bind()`. The scene's sub-resource is shared by every
+## instance and is never written. Null for an unknown id. After `bind()` it warns and returns null.
+func own_phase(phase_id: StringName) -> BossPhase:
+	if _index >= 0:
+		push_warning("BossPhaseDriver.own_phase(&\"%s\") after bind(): the ladder is already running" % phase_id)
+		return null
+	if _owned.has(phase_id):
+		return _owned[phase_id]
+	for i in phases.size():
+		if phases[i] != null and phases[i].phase_id == phase_id:
+			if _owned.is_empty():
+				phases = phases.duplicate()
+			var copy := phases[i].duplicate() as BossPhase
+			phases[i] = copy
+			_owned[phase_id] = copy
+			return copy
+	return null
 
 
 ## Enters every consecutive next phase whose condition holds. Safe to call from any listener (a host reacting to `phase_entered`

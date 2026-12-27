@@ -260,7 +260,7 @@ func test_the_windup_swings_the_nose_round_from_180_degrees(mode: String = use_p
 
 # ── Lights, arming, hold ─────────────────────────────────────────────────────────────────────────
 
-func test_windup_holds_yellow_then_burst_is_red_and_armed(mode: String = use_parameters(["open_space", "assault"])) -> void:
+func test_windup_holds_yellow_then_burst_is_white_then_red_and_armed(mode: String = use_parameters(["open_space", "assault"])) -> void:
 	var h := _harness(mode)
 	h.player.global_position = MID
 	var drone := _spawn(h, MID + Vector2(-250, 0))
@@ -277,13 +277,30 @@ func test_windup_holds_yellow_then_burst_is_red_and_armed(mode: String = use_par
 		_tick(drone)
 	assert_eq(brain.phase, P.BURST)
 	assert_lte(speed_at_burst[0], 5.0, "%s: the hold has stopped the drone by the end of the wind-up" % mode)
+	var burst_ticks := 0
 	while brain.phase == P.BURST:
-		assert_eq(_light(drone).get_state(), StateLight.State.ARMED, "%s: red while bursting" % mode)
+		# Phase 17 t3: white for the first 0.12 s of the burst (the tick that entered it counts), red after.
+		burst_ticks += 1
+		var want := StateLight.State.COMMIT if burst_ticks * DT < 0.12 else StateLight.State.ARMED
+		assert_eq(_light(drone).get_state(), want, "%s: burst tick %d" % [mode, burst_ticks])
 		assert_true(drone.contact_profile.is_armed(), "%s: armed while bursting" % mode)
 		_tick(drone)
+	assert_gt(burst_ticks, 10, "%s: sanity: the burst outlasts the white" % mode)
 	assert_eq(brain.phase, P.OVERSHOOT)
 	assert_eq(_light(drone).get_state(), StateLight.State.OFF, "%s: light off on the overshoot" % mode)
 	assert_false(drone.contact_profile.is_armed(), "%s: disarmed on the overshoot" % mode)
+
+
+func test_an_emp_in_the_white_of_a_burst_leaves_the_stopped_drone_red(mode: String = use_parameters(["open_space", "assault"])) -> void:
+	var h := _harness(mode)
+	h.player.global_position = MID
+	var drone := _spawn(h, MID + Vector2(-250, 0))
+	var brain := _brain(drone)
+	brain.enter_phase(P.WINDUP)
+	assert_gt(_tick_until(drone, P.BURST, 60), 0, "%s: bursts" % mode)
+	assert_eq(_light(drone).get_state(), StateLight.State.COMMIT, "%s: precondition: white" % mode)
+	drone.apply_emp(1.0, null)
+	assert_eq(_light(drone).get_state(), StateLight.State.ARMED, "%s: the cut burst is not left white" % mode)
 
 
 # ── OVERSHOOT: the curve, and exactly one second pass ────────────────────────────────────────────

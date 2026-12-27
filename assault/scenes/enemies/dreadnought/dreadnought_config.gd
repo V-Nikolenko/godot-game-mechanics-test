@@ -4,7 +4,8 @@
 ##
 ## Flat by design (test_config_instance_isolation.gd): every field is a plain number, so the shallow `ShipConfig.privatise()` copy is complete.
 ## Values are §2.16's unless marked [fortress] (the Space Fortress's, where §2.16 is silent). The phase rules themselves are `BossPhase` sub-resources on the
-## scene's `PhaseDriver` / `EngineDriver`; `critical_core_ratio` must stay equal to the scene's `critical` ratio (pinned by test_dreadnought.gd).
+## scene's `PhaseDriver` / `EngineDriver`; `critical_core_ratio` WINS over the scene's `critical`
+## ratio (`Dreadnought._ready()`, `BossPhaseDriver.own_phase()`); the scene value is the authored default, kept equal (pinned by test_dreadnought.gd).
 ## Movement (t7), weapons (t8), wake (t9), ram (t10) and bays (t11) append their own groups.
 class_name DreadnoughtConfig
 extends ShipConfig
@@ -27,6 +28,8 @@ const DIFFICULTY_FLOORS := {
 const DIFFICULTY_VALUES := {
 	&"max_concurrent_attacks": [1, 2, 3, 3],
 	&"critical_max_concurrent_attacks": [2, 3, 4, 4],
+	# Phase 20 t11: on Easy it does not drive the player towards a danger.
+	&"herds": [false, true, true, true],
 }
 
 @export_group("Parts")
@@ -52,7 +55,7 @@ const DIFFICULTY_VALUES := {
 @export_group("Phases")
 ## `critical` is entered once the core is at or below this share of its health. Equal to the scene's `BossPhase.health_ratio`.
 @export var critical_core_ratio: float = 0.35
-## In `critical` the core light alternates COMMIT / OFF every this many seconds [fortress].
+## In `critical` the core light alternates VENTING (orange) / OFF every this many seconds [fortress].
 @export var core_blink_period: float = 0.25
 ## In `crippled` the emergency lights toggle every this many seconds (judgement: visibly faster than the core blink).
 @export var emergency_strobe_period: float = 0.2
@@ -160,6 +163,11 @@ const DIFFICULTY_VALUES := {
 @export var radial_correction_max: float = 0.6
 ## The engaged broadside switches side at most once per this many seconds (twin engines / critical; `listing` forces the dead side at once).
 @export var side_switch_min: float = 6.0
+## Herding (Phase 19 t13): with both broadsides live, or both dead, a danger reaching within `herd_range` px of the player sets the orbit direction, towards
+## the point across the player from it; a hull already within `herd_settle_deg` of that point keeps its side. `herds` false (Easy): never.
+@export var herds: bool = true
+@export var herd_range: float = 900.0
+@export var herd_settle_deg: float = 20.0
 ## Side jets: the player within ± `stern_arc_deg` of the stern and within `loiter_radius + close_band` for `jets_trigger` s fires them for `jets_seconds`, turn
 ## rates × `jets_turn_factor` (the listing asymmetry and bias kept); `jets_cooldown` s from one firing to the next. Never while crippled; Open Space only.
 @export var stern_arc_deg: float = 40.0
@@ -167,6 +175,11 @@ const DIFFICULTY_VALUES := {
 @export var jets_seconds: float = 1.5
 @export var jets_cooldown: float = 8.0
 @export var jets_turn_factor: float = 2.5
+
+@export_group("Hazards")
+## Open Space: how far ahead, in seconds of flight, the hunt looks for wrecks and wells to turn away from (`EnemyMover.steer_clear`). Long, because a full turn
+## is a circle of ≈ 343 px radius. With `ShipConfig.hazard_avoidance` 1.0 (a wreck's danger is at most 0.6, so anything lower reacts too late).
+@export var avoid_lookahead: float = 4.0
 
 @export_group("Engine loss")
 ## One engine (`listing`): speed × `one_engine_speed`; turning toward the dead side × 1.0, toward the live side × `one_engine_live_turn`; the heading yaws

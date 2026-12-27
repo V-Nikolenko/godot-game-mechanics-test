@@ -18,6 +18,9 @@ extends BaseEnemy
 ## Routes: a route bomber's brain is suspended and it drops ordnance only on a cue (`BomberRouteActions`:
 ## `mines`, `gravity_bomb`, `pursuit_bomb`, through `drop()`; Phase 15 t14). Nothing here runs a clock.
 ##
+## `BayOpen` (Phase 17 t5) is the overlay of the two open wing bays, hidden until something drops: `set_bay_open()` is its only
+## writer, called by the brain on the way into a run and by the route actions on a cue.
+##
 ## Spawn with b.bomber().at(x, y).
 
 @export var config: BomberConfig = load("res://assault/scenes/enemies/bomber/bomber_config.tres")
@@ -27,6 +30,7 @@ extends BaseEnemy
 @onready var _gravity_pool: BulletPool = $GravityBombPool
 @onready var _mine_pool: BulletPool = $MinePool
 @onready var _pursuit_pool: BulletPool = $PursuitBombPool
+@onready var _bay_open: Sprite2D = $BayOpen
 
 
 ## The pool sizes (node path -> size) [param cfg] needs: mines by `EnemyOrdnanceScenes.pool_size_for()`, each bomb pool one bomb
@@ -73,6 +77,21 @@ func _apply_config(cfg: BomberConfig) -> void:
 	_bomber_mover.max_turn_rate = cfg.max_turn_rate
 
 	_bomber_brain.config = cfg
+
+
+## Opens or closes the bay doors: the only writer of `BayOpen.visible`.
+func set_bay_open(open: bool) -> void:
+	_bay_open.visible = open
+
+
+func is_bay_open() -> bool:
+	return _bay_open.visible
+
+
+## A route takes the ship over: the doors close; from here only a cue opens them.
+func suspend_ai() -> void:
+	super.suspend_ai()
+	set_bay_open(false)
 
 
 ## Takes ordnance of `kind` from its pool, sets its trigger and blast from the config, and launches it

@@ -101,6 +101,7 @@ script = ExtResource("7_lt")
 
 [node name="StateLight" type="Node2D" parent="."]
 position = Vector2(0, 10)
+scale = Vector2(1.5, 1.5)
 script = ExtResource("8_lt")
 
 [node name="CradleL" type="Marker2D" parent="."]

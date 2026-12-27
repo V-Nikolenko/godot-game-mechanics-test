@@ -266,12 +266,6 @@ func path_points() -> PackedVector2Array:
 	return _path
 
 
-## This layer's live mines, oldest first.
-func live_mines() -> Array:
-	_prune()
-	return _live.duplicate()
-
-
 func live_mine_count() -> int:
 	_prune()
 	return _live.size()

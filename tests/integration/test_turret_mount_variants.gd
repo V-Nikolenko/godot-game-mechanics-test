@@ -525,3 +525,135 @@ func test_torpedo_tube_exports_read_without_instantiating_and_the_variant_is_app
 	assert_not_null(m)
 	assert_eq(TurretMountScenes.reach_of(v), 1100.0)
 	m.free()
+
+
+# ── BROADSIDE_WALL and BroadsideWallMount (Phase 18 t13, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.13 / §4.11) ────────────────────────────
+
+const WALL := TurretMount.Variant.BROADSIDE_WALL
+const FIGHTER_SCENE: PackedScene = preload("res://assault/scenes/player/player_fighter.tscn")
+const SHIP_SCENE: PackedScene = preload("res://open_space/scenes/entities/player/player_ship.tscn")
+const GUNSHIP_CONFIG: HeavyGunshipConfig = preload("res://assault/scenes/enemies/heavy_gunship/heavy_gunship_config.tres")  # read only
+## The reaction time of the enemy beams' fairness rows (BEAMS.md).
+const REACTION := 0.25
+
+
+func test_a_wall_is_five_parallel_rounds_at_once_28_px_apart_centred_on_the_aim() -> void:
+	var r := _rig(WALL)
+	var m := r.mount as BroadsideWallMount
+	assert_not_null(m, "the variant builds a BroadsideWallMount")
+	assert_eq([m.wall_count, m.wall_spacing, m.burst_count, m.burst_gap, m.round_speed], [5, 28.0, 2, 0.35, 300.0])
+	assert_eq([m.charge_seconds, m.cooldown_seconds, m.fire_range, m.turn_rate, m.fire_cone_deg], [0.6, 2.6, 700.0, 2.0, 8.0])
+	assert_null(m.get_node_or_null(^"Head"), "the battery part's art is the visible gun")
+	var spots: Array[Vector2] = []
+	var muzzles: Array[Vector2] = []
+	r.mount.round_fired.connect(func(p: Node2D) -> void:
+		spots.append(p.global_position)
+		muzzles.append(r.mount.muzzle_position()))
+	_fire_until(r, 5)
+	assert_eq(r.rounds.size(), 5, "one wall, on one tick")
+	if r.rounds.size() < 5:
+		return
+	var aim := r.mount.global_rotation
+	var along := Vector2.from_angle(aim)
+	var across := along.orthogonal()
+	var offsets: Array[float] = []
+	for i in 5:
+		assert_eq(r.rounds[i].scene_file_path, PULSE_PATH, "a Pulse round")
+		assert_eq((r.rounds[i] as EnemyBullet).speed, 300.0)
+		assert_almost_eq(angle_difference(r.directions[i], aim), 0.0, 1e-4, "round %d flies along the aim" % i)
+		assert_almost_eq((spots[i] - muzzles[i]).dot(along), 0.0, 1e-3, "round %d starts on the line across the muzzle" % i)
+		offsets.append((spots[i] - muzzles[i]).dot(across))
+	offsets.sort()
+	for i in 5:
+		assert_almost_eq(offsets[i], float(i - 2) * 28.0, 1e-3, "28 px apart, centred on the aim")
+
+
+func test_the_two_walls_of_a_burst_are_a_burst_gap_apart() -> void:
+	var r := _rig(WALL)
+	_fire_until(r, 10)
+	assert_eq(r.rounds.size(), 10)
+	if r.rounds.size() < 10:
+		return
+	assert_almost_eq(r.times[4] - r.times[0], 0.0, 1e-9, "a wall leaves on one tick")
+	assert_almost_eq(r.times[5] - r.times[0], 0.35, DT * 1.5)
+	assert_almost_eq(r.times[9] - r.times[5], 0.0, 1e-9)
+
+
+## Rounds are hand-ticked so they expire on their own lifetime and go back to the pool.
+func test_a_walls_pool_never_refuses_a_round_over_60_s() -> void:
+	var r := _rig(WALL)
+	var m := r.mount as BroadsideWallMount
+	var max_time := float(EnemyBeamScenes.export_of_scene(m.round_scene, &"max_time", 18.0, ^"ProjectileLifetime"))
+	var period := m.charge_seconds + (m.burst_count - 1) * m.burst_gap + m.cooldown_seconds
+	assert_eq(int(m.pool_specs()[0]["size"]), EnemyRounds.pool_size_for(m.burst_count * m.wall_count, max_time, period), "wall_count rounds per shot")
+	var live: Array = []
+	var fired := [0]
+	r.mount.round_fired.connect(func(p: Node2D) -> void:
+		fired[0] += 1
+		p.set_physics_process(false)
+		(p.get_node("ProjectileLifetime") as Node).set_physics_process(false)
+		live.append(p))
+	var t := _target(Vector2(RANGE, 0.0))
+	for i in int(60.0 / DT):
+		r.mount.tick(DT, t, true)
+		var expired := false
+		for k in range(live.size() - 1, -1, -1):
+			var p := live[k] as EnemyBullet
+			var life := p.get_node("ProjectileLifetime") as ProjectileLifetime
+			p._physics_process(DT)
+			var done := [false]
+			var on_expired := func() -> void: done[0] = true
+			p.expired.connect(on_expired)
+			life._physics_process(DT)
+			p.expired.disconnect(on_expired)
+			if done[0]:
+				live.remove_at(k)
+				expired = true
+		if expired:
+			await get_tree().process_frame  # the pool's deferred recycle
+	assert_eq(m.shots_refused, 0, "the pool never ran dry")
+	assert_gte(fired[0], 150, "control: it kept firing walls (%d rounds)" % fired[0])
+
+
+## Seconds from the warning until a player at the wall's centre is clear of its outermost round: react, then fly half the wall, the round's
+## half extent and the ship's radius at the slower player's cruise speed.
+func _leave_seconds(count: int, spacing: float) -> float:
+	var terms := _player_terms()
+	var round_ := (load(PULSE_PATH) as PackedScene).instantiate()
+	var shape := (round_.get_node("HitBox/CollisionShape2D") as CollisionShape2D).shape
+	var round_half: float = maxf(shape.get_rect().size.x, shape.get_rect().size.y) * 0.5
+	round_.free()
+	return REACTION + (float(count - 1) * 0.5 * spacing + round_half + float(terms["r_p"])) / float(terms["v_c"])
+
+
+## The larger player hurtbox's circumscribed radius and the slower `cruise_speed()` (as `test_enemy_beams.gd` reads them).
+func _player_terms() -> Dictionary:
+	var r_p := 0.0
+	var v_c := INF
+	for scene: PackedScene in [FIGHTER_SCENE, SHIP_SCENE]:
+		var p := scene.instantiate() as PlayerBase
+		v_c = minf(v_c, p.cruise_speed())
+		var hurt := p.get_node("HurtBox") as Node2D
+		for child in hurt.get_children():
+			var cs := child as CollisionShape2D
+			if cs == null or cs.disabled or cs.shape == null:
+				continue
+			var xf := hurt.transform * cs.transform
+			var rect := cs.shape.get_rect()
+			var far := 0.0
+			for corner: Vector2 in [rect.position, rect.position + Vector2(rect.size.x, 0.0), rect.position + Vector2(0.0, rect.size.y), rect.end]:
+				far = maxf(far, corner.length())
+			r_p = maxf(r_p, xf.origin.length() + far * maxf(absf(xf.get_scale().x), absf(xf.get_scale().y)))
+		p.free()
+	return {"r_p": r_p, "v_c": v_c}
+
+
+## The plan's bound is warning + flight at the closest held range; the gate asks for the warning alone, which is the stricter of the two.
+func test_the_slower_player_can_leave_a_wall_while_it_is_still_warning() -> void:
+	var m := TurretMountScenes.scene_for(WALL).instantiate() as BroadsideWallMount
+	var leave := _leave_seconds(m.wall_count, m.wall_spacing)
+	var flight := GUNSHIP_CONFIG.assault_preferred_range / m.round_speed
+	assert_lte(leave, m.charge_seconds, "%.2f s to leave, %.2f s of warning" % [leave, m.charge_seconds])
+	assert_lte(leave, m.charge_seconds + flight)
+	assert_gt(_leave_seconds(m.wall_count, 80.0), m.charge_seconds, "a synthetic 80 px spacing fails the rule")
+	m.free()

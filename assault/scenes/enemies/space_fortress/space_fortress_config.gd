@@ -4,7 +4,8 @@
 ##
 ## Flat by design (test_config_instance_isolation.gd): every field is a plain number, so the shallow `ShipConfig.privatise()` copy is complete.
 ## Values are §2.16's [judgement] unless marked. The phase rules themselves are `BossPhase` sub-resources on the scene's `PhaseDriver`; the two numbers
-## they share with this file (`shields_exposed_battery_losses`, `critical_core_ratio`) must stay equal to the scene's (pinned by test_space_fortress.gd).
+## they share with this file (`shields_exposed_battery_losses`, `critical_core_ratio`) WIN over the scene's (`SpaceFortress._ready()` writes them on its own copy
+## of the phase, `BossPhaseDriver.own_phase()`); the scene values are authored defaults, kept equal (pinned by test_space_fortress.gd).
 ## Movement (t6), batteries (t7), geometry weapons (t16) and bays (t8) append their own groups.
 class_name SpaceFortressConfig
 extends ShipConfig
@@ -26,6 +27,8 @@ const DIFFICULTY_FLOORS := {
 const DIFFICULTY_VALUES := {
 	&"max_concurrent_attacks": [1, 2, 3, 3],
 	&"critical_max_concurrent_attacks": [2, 3, 4, 4],
+	# Phase 20 t11: Easy only avoids danger zones; the harder levels go further to keep one between it and the player.
+	&"danger_side_bonus": [0.0, 250.0, 350.0, 450.0],
 }
 
 @export_group("Parts")
@@ -51,7 +54,7 @@ const DIFFICULTY_VALUES := {
 @export var shields_exposed_battery_losses: int = 2
 ## `critical` is entered once the core is at or below this share of its health. Equal to the scene's `BossPhase.health_ratio`.
 @export var critical_core_ratio: float = 0.4
-## In `critical` the core light alternates COMMIT / OFF every this many seconds (`StateLight` has no COMMIT blink).
+## In `critical` the core light alternates VENTING (orange) / OFF every this many seconds (`StateLight.blink_once()` only flashes yellow).
 @export var core_blink_period: float = 0.25
 
 @export_group("Death")
@@ -83,6 +86,10 @@ const DIFFICULTY_VALUES := {
 @export var station_ring_factor: float = 0.6
 @export var reposition_min_step: float = 250.0
 @export var reposition_lookahead: float = 1.0
+## Danger zones (Phase 19 t13): a station point with a danger's edge within `danger_clearance` px (the hull's radius) is skipped, and one with a danger
+## between it and the player's predicted position scores `danger_side_bonus` px farther.
+@export var danger_clearance: float = 176.0
+@export var danger_side_bonus: float = 250.0
 ## A new station point every this many seconds (`core_exposed` / `critical`), reached at this speed (px/s); also the speed home to the anchor.
 @export var reposition_period: float = 8.0
 @export var critical_reposition_period: float = 5.0
@@ -139,3 +146,6 @@ const DIFFICULTY_VALUES := {
 @export var core_ring_speed: float = 210.0
 @export var core_ring_spawn_radius: float = 60.0
 @export var core_ring_step: float = 0.24
+## The core turns steady yellow this many seconds before each core bullet ring, and no ring comes without the whole cue (`FortressBrain`). Not
+## difficulty-tuned; the shortest `core_ring_period` is 1.5 s.
+@export var core_ring_cue_seconds: float = 0.5

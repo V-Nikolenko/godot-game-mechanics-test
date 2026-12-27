@@ -176,7 +176,8 @@ static func hub_ambient(hub: Node) -> Array[EncounterDefinition]:
 	return defs
 
 
-## The twelve DYNAMIC encounters in roll order: the four of §2.11 / IDEAS §19, then the eight of Phase 14 (§2.9 / IDEAS §37). Every one starts inbound (`engage_on_spawn`), keeps a 2 s
+## The thirteen DYNAMIC encounters in roll order: the four of §2.11 / IDEAS §19, the eight of Phase 14 (§2.9 / IDEAS §37), then
+## Phase 20's `carrier_missiles`. Append only: the roll walks this order. Every one starts inbound (`engage_on_spawn`), keeps a 2 s
 ## track grace and a 5 s search, and takes the definition leash `leash_for()` over its non-bespoke scenes; `Encounter.
 ## leash_for_placement()` widens it per instance. The convoy's Carrier is bespoke, so `tether_for()` gives it none of that.
 ## An ANCHOR entry's spread is the full circle: its exact point lies on the player's side of the anchor, which can sit under the
@@ -251,6 +252,12 @@ static func hub_dynamic() -> Array[EncounterDefinition]:
 	])
 	strike.reinforcement = carrier_reinforcement()
 	defs.append(strike)
+	# Phase 20: the escort bait (IDEAS §6.1) - a Corvette's guided rockets can be led into the Carrier's own drones. Threat 21, one over
+	# Easy's budget, so Easy never rolls it.
+	defs.append(_dynamic(&"carrier_missiles", 0.5, ahead, 1600.0, 40.0, [
+		_placed(CARRIER, 1, &"", round_anchor, 0.0),
+		_placed(MISSILE_CORVETTE, 1, &"", round_anchor, 160.0),
+	]))
 	return defs
 
 

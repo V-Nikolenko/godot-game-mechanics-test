@@ -193,7 +193,7 @@ func _phase_of(d: Dreadnought, step) -> BossPhase:
 func test_the_armoured_hull_and_its_eight_parts_as_authored(mode: String = use_parameters(MODES)) -> void:
 	var expected := {
 		"max_health": 900, "collision_damage": 25, "score_value": 1500, "counts_toward_wave_clear": true, "counts_as_escape": true,
-		"hazard_avoidance": 0.3, "hazard_margin": 60.0, "hazard_resistance": 0.85, "wreck_chance": 0.0,
+		"hazard_avoidance": 1.0, "hazard_margin": 60.0, "avoid_lookahead": 4.0, "hazard_resistance": 0.85, "wreck_chance": 1.0, "capital_wreck": &"dreadnought",
 		"torpedo_tube_health": 200, "missile_rack_health": 220, "broadside_health": 260, "shield_generator_health": 160, "core_health": 900,
 		"engine_health": 240, "shield_capacity": 120, "shield_regen_delay": 3.0, "shield_regen_seconds": 4.0, "shield_reboot_seconds": 6.0,
 		"shield_pad": 10.0, "critical_core_ratio": 0.35, "core_blink_period": 0.25, "emergency_strobe_period": 0.2, "death_sequence_duration": 2.4,
@@ -239,7 +239,7 @@ func test_the_armoured_hull_and_its_eight_parts_as_authored(mode: String = use_p
 	assert_eq([d.contact_profile.mode, d.contact_profile.shove_speed], [ContactProfile.Mode.ARMOR, 260.0], "%s: ARMOR, 260" % mode)
 	var mover := d.get_node("EnemyMover") as EnemyMover
 	assert_eq([mover.turn_lerp, mover.acceleration, mover.braking, mover.max_turn_rate], [0.0, 0.0, 0.0, 2.5], "%s: the mover as authored" % mode)
-	assert_almost_eq(mover.hazard_avoidance, 0.3, 0.0001, "%s: hazard avoidance from the config" % mode)
+	assert_almost_eq(mover.hazard_avoidance, 1.0, 0.0001, "%s: hazard avoidance from the config" % mode)
 	assert_almost_eq(mover.hazard_resistance, 0.85, 0.0001, "%s: a heavy dreadnought partially resists (IDEAS §18.6)" % mode)
 
 	# The config wins over the scene, and the children read the private copy.
@@ -378,6 +378,19 @@ func test_the_cores_death_is_the_dreadnoughts_with_a_timed_wreck(mode: String = 
 
 # ══ 5. Two drivers ══════════════════════════════════════════════════════════════════════════════
 
+func test_the_config_critical_ratio_wins_over_the_scenes(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var d := _spawn(h, {"props": {"critical_core_ratio": 0.6}})
+	var other := _spawn(h, {"pos": Vector2(640.0, -900.0)})
+	var core := d.part(&"core")
+	var threshold := floori(0.6 * core.health.max_health)
+	FIXTURE.damage_part(d, &"core", core.health.current_health - threshold - 1)
+	assert_eq(d.phase_driver().current_id(), &"hunting", "%s: boundary: one point above 60 %%" % mode)
+	FIXTURE.damage_part(d, &"core", 1)
+	assert_eq(d.phase_driver().current_id(), &"critical", "%s: exactly 60 %% enters critical" % mode)
+	assert_eq(other.phase_driver().phase(1).health_ratio, SHIPPED.critical_core_ratio, "%s: a second boss keeps its own" % mode)
+
+
 func test_two_tracks_hull_and_engines(mode: String = use_parameters(MODES)) -> void:
 	var h = _world(mode)
 	var d := _spawn(h, {"quiet": false})
@@ -502,7 +515,7 @@ func test_the_core_blink_and_the_emergency_strobe_never_touch_the_snapshot(mode:
 		d._process(0.0 if i == 0 else 0.05)
 		blink.append(light.get_state())
 		strobe.append(lights.visible)
-	var on := StateLight.State.COMMIT
+	var on := StateLight.State.VENTING
 	var off := StateLight.State.OFF
 	assert_eq(blink, [on, on, on, on, on, off, off, off, off, off], "%s: the core blinks on %.2f s" % [mode, blink_period])
 	assert_eq(strobe, [true, true, true, true, false, false, false, false, true, true], "%s: the lights strobe on %.2f s" % [mode, strobe_period])

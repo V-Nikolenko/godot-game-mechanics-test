@@ -22,7 +22,7 @@ const AT := Vector2(640.0, 300.0)
 const LETHAL := 10000
 const FIXTURE_RADIUS := 14.0
 const FIXTURE_HP := 100
-const _SPEEDUP := 8
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1; the step cap below stays at its default
 
 var _saved_time_scale: float = 1.0
 var _saved_ticks: int = 60
@@ -42,7 +42,8 @@ func _scale_clock() -> void:
 	_saved_ticks = Engine.physics_ticks_per_second
 	_saved_max_steps = Engine.max_physics_steps_per_frame
 	Engine.physics_ticks_per_second = _saved_ticks * _SPEEDUP
-	Engine.max_physics_steps_per_frame = _saved_max_steps * _SPEEDUP
+	## The step cap is left alone: an idle frame is never longer in game time than at 1x (8 steps), and the player's i-frame `Timer` runs on idle frames.
+	Engine.max_physics_steps_per_frame = _saved_max_steps
 	Engine.time_scale = _saved_time_scale * _SPEEDUP
 
 

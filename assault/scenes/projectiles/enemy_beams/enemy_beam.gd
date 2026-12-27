@@ -14,7 +14,7 @@
 ## **Hits.** Each lethal tick tests the band (`hit_half_width` either side of the hit segment) and the triangles swept since the previous
 ## lethal tick against every `EnergyHitScan.candidates()` target outside the owner set, by exact hurtbox shape. At most one hit per target
 ## per `rehit_interval` (keyed by instance id, cleared by `start()`; INF = once per activation, the Lance); each delivered hit emits
-## `target_hit`.
+## `target_hit`. An armoured capital ship is hit on the part the band crosses, or only flashes (`EnergyHitScan`), and a flash is no hit.
 ##
 ## **Drawing.** Three code-built `Line2D` children (no PNG; the `PiercingBeam` / `MineWake` precedent), `top_level`, in global space, not
 ## anti-aliased: `Telegraph` (`telegraph_width` px on the exact path, yellow, white while `is_committed()`), then `Glow` (red, `2 *
@@ -104,6 +104,8 @@ var _endpoint_a: Vector2 = Vector2.ZERO
 var _endpoint_b: Vector2 = Vector2.ZERO
 ## Instance id -> `_clock` of its last hit.
 var _last_hit: Dictionary = {}
+## Instance id -> `_clock` of its last armour flash (`EnergyHitScan.flash_armour`), limited like a hit but never spending one.
+var _last_flash: Dictionary = {}
 ## The previous lethal tick's hit parts; empty when the previous tick was not lethal.
 var _prev_hit: Array[PackedVector2Array] = []
 ## Cover: the first blocker met from `a` (an emitter's origin), and (endpoint beams) from `b`. Only set on a physics-step tick.
@@ -159,6 +161,7 @@ func start(telegraph_override: float = -1.0, active_override: float = -1.0) -> v
 	_t = 0.0
 	_clock = 0.0
 	_last_hit.clear()
+	_last_flash.clear()
 	_prev_hit = []
 	_clip_a = false
 	_clip_b = false
@@ -402,11 +405,14 @@ func _scan() -> void:
 				break
 		if not hit:
 			continue
-		_last_hit[id] = _clock
-		if EnergyHitScan.deliver(target, damage):
+		if EnergyHitScan.deliver(target, damage, shapes, xforms, parts[0][0]):
+			_last_hit[id] = _clock
 			if OS.is_stdout_verbose():
 				print("[EnemyBeam] %s hit %s for %d" % [name, target.name, damage])
 			target_hit.emit(target, damage)
+		elif not _last_flash.has(id) or _clock - float(_last_flash[id]) + EPS >= rehit_interval:
+			_last_flash[id] = _clock
+			EnergyHitScan.flash_armour(target, damage)
 	_prev_hit = parts
 
 

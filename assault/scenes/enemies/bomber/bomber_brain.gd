@@ -4,10 +4,12 @@
 ## Phases (IDEAS §4 vocabulary in brackets):
 ##   APPROACH   [APPROACH]   chooses the ordnance, lays a bombing line across where the player is heading and flies
 ##                           a Dubins lead-in that arrives on it pointing along it, re-planned from a fresh prediction
-##                           every `replan_interval` until RUN entry.
+##                           every `replan_interval` until RUN entry. In its last `bay_open_seconds` before the line
+##                           the bay doors open and the StateLight turns CHARGING (Phase 17 t5); a re-plan that moves the
+##                           start `BAY_CLOSE_MARGIN` further off than that takes the cue back (Phase 20 t6).
 ##   RUN        [ATTACK]     the slow straight run along the frozen line at `run_speed`: mines dropped by distance,
 ##                           a gravity bomb released short of the aim point, or a pursuit bomb launched at it.
-##                           StateLight ARMED.
+##                           StateLight ARMED, bay open.
 ##   ESCAPE     [REPOSITION] turns away from the player on an arc for `escape_time`.
 ##   REPOSITION [REPOSITION] Open Space: orbits at `standoff` for a moment, then APPROACHes again.
 ##   DISENGAGE  [DISENGAGE]  Assault only: the budget ran out (a running run finishes first), or the one run of
@@ -24,6 +26,9 @@
 ## player will be when they get there — and the Dubins goal is planned to where that wall will be on ARRIVAL (the
 ## Fighter's arrival prediction), so for a constant-velocity player the line does not move during the approach.
 ## The gravity bomb and the pursuit aim keep the damped, aimed-shot lead (`lead_factor`, `horizon`).
+##
+## The bay is closed and the light off in every phase but APPROACH's cue and RUN. An EMP outside RUN takes the cue back for
+## its window (`on_emp_started()`); in RUN both stay, because the paused run resumes and drops.
 ##
 ## Routes: `on_suspended()` only switches the light off. A route bomber's brain is never ticked; it drops ordnance only on
 ## a cue (`BomberRouteActions`, Phase 15 t14).
@@ -82,6 +87,9 @@ const ANGLE_STEPS := 4
 const CLAMP_EPS := 0.5
 ## `idle_phase_offset` is drawn from ±this (rad).
 const MAX_IDLE_PHASE_OFFSET := 0.35
+## The bay cue is taken back once the line's start is more than `bay_open_seconds` plus this away (s). The margin keeps a
+## jittering estimate from flickering it.
+const BAY_CLOSE_MARGIN := 0.25
 
 ## Set by `bomber.gd` before the first tick. A fresh default keeps a bare brain steppable.
 var config: BomberConfig = BomberConfig.new()
@@ -140,6 +148,9 @@ var _t_approach_left: float = 0.0
 var _path_pts: PackedVector2Array = PackedVector2Array()
 var _path_idx: int = 0
 var _path_goal: Vector2 = Vector2.INF
+## The bay cue of this APPROACH is on: until the phase changes, a new `_choose()`, an EMP, or the start moving away
+## (`BAY_CLOSE_MARGIN`).
+var _bay_cued: bool = false
 
 # RUN
 var _rest_s: Array[float] = []
@@ -199,6 +210,8 @@ func enter_phase(p: Phase) -> void:
 		_start()
 	phase = p
 	_phase_time = 0.0
+	_bay_cued = false
+	_set_bay(p == Phase.RUN)
 	if p == Phase.IDLE:
 		reset_idle_profile()
 	match p:
@@ -225,6 +238,14 @@ func enter_phase(p: Phase) -> void:
 func on_suspended() -> void:
 	anchor_idle = null  # a route owns the motion: no idle
 	_set_light(StateLight.State.OFF)
+
+
+## The brain is not ticked through an EMP window, so a cue would hang through it: take it back. The first APPROACH tick after
+## the window asks the rule again. Touches no clock, path, prediction or random draw.
+func on_emp_started() -> void:
+	if phase == Phase.RUN:
+		return
+	_clear_bay_cue()
 
 
 # ── Read-only seams ──────────────────────────────────────────────────────────────────────────────
@@ -362,6 +383,7 @@ func _enter_approach() -> void:
 
 ## Ordnance choice, line side and the angled direction: once per APPROACH (and again after `approach_cap`).
 func _choose(target: TargetInfo, kind: int) -> void:
+	_clear_bay_cue()  # a new line: whether it is close enough to announce is asked again
 	var pos := actor.global_position
 	ordnance_kind = kind
 	if _v_bar.length() >= config.min_lead_speed:
@@ -466,7 +488,30 @@ func _tick_approach(delta: float, target: TargetInfo) -> void:
 		enter_phase(Phase.RUN)
 		_tick_run(delta, target)
 		return
+	_tick_bay_cue()
 	_track(delta)
+
+
+## Opens the bay and shows CHARGING once the line's start is at most `bay_open_seconds` away: the time along the line in the
+## capture stretch, the lead-in's planned time less the time since it was planned before that. Takes both back once the start
+## is more than `BAY_CLOSE_MARGIN` further off than that; the cue may then open again. Writes only the light and the doors.
+func _tick_bay_cue() -> void:
+	var left := _time_to_start() if _capturing() else _t_approach_left - _replan_clock
+	if _bay_cued:
+		if left > config.bay_open_seconds + BAY_CLOSE_MARGIN:
+			_clear_bay_cue()
+		return
+	if left > config.bay_open_seconds:
+		return
+	_bay_cued = true
+	_set_light(StateLight.State.CHARGING)
+	_set_bay(true)
+
+
+func _clear_bay_cue() -> void:
+	_bay_cued = false
+	_set_light(StateLight.State.OFF)
+	_set_bay(false)
 
 
 ## A fresh prediction, line and Dubins lead-in. For a moving player's mine wall the arrival time and the goal
@@ -535,8 +580,11 @@ func _solve_arrival(target: TargetInfo, pos: Vector2) -> DubinsPath:
 		prev = t
 		t += ARRIVAL_SCAN_STEP
 	_build_line(target, fallback_t)
-	_t_approach_left = fallback_t
-	return _plan_path(pos)
+	var fallback := _plan_path(pos)
+	# `fallback_t` places the wall; it is not how long the flight takes (it can be 0 with the start 1400 px off). Only the bay
+	# cue reads this time outside the capture stretch.
+	_t_approach_left = _flight_time(fallback.length) if fallback != null else config.approach_cap
+	return fallback
 
 
 func _is_moving_wall() -> bool:
@@ -945,6 +993,11 @@ func _set_light(state: int) -> void:
 	var light := actor.get_node_or_null("StateLight") as StateLight if actor != null else null
 	if light != null:
 		light.set_state(state)
+
+
+func _set_bay(open: bool) -> void:
+	if actor != null and actor.has_method(&"set_bay_open"):
+		actor.call(&"set_bay_open", open)
 
 
 ## A committed or telegraphed phase is never moved by an ally (`BaseEnemy.accept_tow`).

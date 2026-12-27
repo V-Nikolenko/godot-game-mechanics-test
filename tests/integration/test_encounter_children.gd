@@ -100,6 +100,14 @@ func _carrier_children(c: Node) -> Array[Node2D]:
 	return out
 
 
+## An emergency deployment run to its launch: only the hangars are ticked, through the door warning.
+func _deploy(carrier: Node2D) -> Array[Node2D]:
+	carrier.hangars().emergency_deploy()
+	for i in ceili(carrier.config.door_open_seconds / DT) + 2:
+		carrier.hangars().tick(DT, true)
+	return _carrier_children(carrier)
+
+
 ## Number of `amount_changed` connections whose target is [param enc] (its damage wiring).
 func _wired_to(node: Node, enc: Encounter) -> int:
 	var n := 0
@@ -115,8 +123,7 @@ func test_ambient_carrier_children_join_fight_at_once_and_return_within_a_second
 	var w := _world()
 	var enc := _spawn(w, _def(&"carrier", ANCHOR, [EncounterCatalog.CARRIER]))
 	var carrier: Node2D = enc.live_members()[0]
-	carrier.hangars().emergency_deploy()
-	var kids := _carrier_children(carrier)
+	var kids := _deploy(carrier)
 	assert_eq(kids.size(), 2 * carrier.config.launch_count, "precondition: both hangars launched")
 	_quiet(kids)
 	for k: Node2D in kids:
@@ -125,6 +132,9 @@ func test_ambient_carrier_children_join_fight_at_once_and_return_within_a_second
 		var brain := k.get_node("Brain")
 		assert_eq(brain.get("patrol_anchor"), ANCHOR, "the encounter anchor, before the first tick")
 		assert_not_null(brain.get("tether"))
+		assert_eq(k.get_parent(), EscortContainer.of(carrier), "in the carrier's escort container")
+		assert_eq(brain.get("idle_host"), carrier, "it idles round the carrier that launched it")
+		assert_false(enc.tether_of(k).idle_tier, "and thinks on every tick while it does")
 	for i in 5:
 		for k: Node2D in kids:
 			_tick(k)
@@ -163,6 +173,7 @@ func test_a_boss_escort_joins_the_boss_encounter_and_cleanup_frees_boss_and_esco
 	for e: Node2D in escorts:
 		assert_true(enc.has_member(e), "the escort joined the boss's encounter")
 		assert_true(enc.is_adopted(e))
+		assert_null(e.get_node("Brain").get("idle_host"), "a boss that offers no dock is no idle host")
 	enc.cleanup()
 	assert_true(boss.is_queued_for_deletion(), "boss freed")
 	for e: Node2D in escorts:
@@ -235,8 +246,7 @@ func test_children_of_a_bespoke_only_encounter_get_a_zero_tether_and_no_damage_w
 	var w := _world()
 	var enc := _spawn(w, _def(&"carrier", ANCHOR, [EncounterCatalog.CARRIER]))
 	var carrier: Node2D = enc.live_members()[0]
-	carrier.hangars().emergency_deploy()
-	var kids := _carrier_children(carrier)
+	var kids := _deploy(carrier)
 	assert_false(kids.is_empty())
 	for k: Node2D in kids:
 		var t := enc.tether_of(k)
@@ -263,8 +273,7 @@ func test_children_of_a_carrier_in_an_encounter_with_numbers_get_those_numbers_a
 	var carrier: Node2D = enc.live_members()[0]
 	var ct := enc.tether_of(carrier)
 	assert_eq([ct.leash_radius, ct.track_grace, ct.search_seconds], [0.0, 0.0, 0.0], "the carrier itself stays bespoke")
-	carrier.hangars().emergency_deploy()
-	var kids := _carrier_children(carrier)
+	var kids := _deploy(carrier)
 	assert_false(kids.is_empty())
 	for k: Node2D in kids:
 		var t := enc.tether_of(k)

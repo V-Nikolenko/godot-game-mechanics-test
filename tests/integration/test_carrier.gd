@@ -14,6 +14,7 @@
 extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
+const JAMMER: GDScript = preload("res://tests/helpers/jammer_fixture.gd")
 const SCENE: PackedScene = preload("res://assault/scenes/enemies/carrier/carrier.tscn")
 const SHIPPED: CarrierConfig = preload("res://assault/scenes/enemies/carrier/carrier_config.tres")  # read only
 const BULLET_SCENE: PackedScene = preload("res://assault/scenes/projectiles/bullets/bullet.tscn")
@@ -24,6 +25,8 @@ const Phase := CarrierBrain.Phase
 const Role := EnemyModule.Role
 
 const DT := 1.0 / 60.0
+## Every part hurtbox stays this close to the hull centre in x (px): level 1's lane maths (Phase 10 §2.13).
+const MODULE_X_EXTENT := 100.0
 const MODES := ["open_space", "assault"]
 const ASSAULT_PLAYER := Vector2(640.0, 620.0)
 ## (node name, id, role, max_health, starts_vulnerable) in tree order.
@@ -437,8 +440,7 @@ func test_seven_parts_as_authored_within_the_module_x_extent(mode: String = use_
 		assert_eq(part.get_parent().name, &"Modules", "%s: under Modules" % mode)
 	assert_eq(c.contact_hit_box.damage, SHIPPED.collision_damage, "%s: contact 15" % mode)
 	assert_eq([c.contact_profile.mode, c.contact_profile.shove_speed], [ContactProfile.Mode.ARMOR, 220.0], "%s: ARMOR, 220" % mode)
-	assert_eq(SHIPPED.module_x_extent, 100.0)
-	assert_eq(_x_extent_violations(c, SHIPPED.module_x_extent), [], "%s: every part within x +-module_x_extent" % mode)
+	assert_eq(_x_extent_violations(c, MODULE_X_EXTENT), [], "%s: every part within x +-MODULE_X_EXTENT" % mode)
 	assert_true(c.deflects_hit(null) and c.is_armored(), "%s: the hull is armour" % mode)
 	assert_false(c.is_laser_blocking(), "%s: the beam passes over it" % mode)
 	assert_false(c.can_be_repaired() or c.accepts_ward() or c.accept_tow(Vector2(50.0, 0.0)), "%s: never repaired, warded or towed" % mode)
@@ -458,18 +460,18 @@ func test_seven_parts_as_authored_within_the_module_x_extent(mode: String = use_
 	_part(moved, "GunPort").position.x = 120.0
 	h.root.add_child(moved)
 	moved.set_physics_process(false)
-	assert_eq(_x_extent_violations(moved, SHIPPED.module_x_extent), [&"gun_port"], "%s: boundary: a part past the extent is reported" % mode)
+	assert_eq(_x_extent_violations(moved, MODULE_X_EXTENT), [&"gun_port"], "%s: boundary: a part past the extent is reported" % mode)
 
 
 ## 8. Config and builder.
 func test_the_config_the_builder_and_the_phase_order() -> void:
 	var expected := {
-		"max_health": 600, "collision_damage": 15, "score_value": 600, "counts_as_escape": true, "hazard_avoidance": 0.5, "hazard_margin": 120.0,
-		"hazard_resistance": 1.0, "wreck_chance": 0.0, "max_speed": 70.0, "acceleration": 40.0, "braking": 40.0, "max_turn_rate": 0.35,
+		"max_health": 600, "collision_damage": 15, "score_value": 600, "counts_as_escape": true, "hazard_avoidance": 1.0, "hazard_margin": 140.0,
+		"hazard_resistance": 0.8, "wreck_chance": 0.75, "capital_wreck": &"carrier", "max_speed": 70.0, "acceleration": 40.0, "braking": 40.0, "max_turn_rate": 0.35,
 		"one_engine_turn": 0.5, "no_engine_turn": 0.15, "one_engine_speed": 0.8, "no_engine_speed": 0.4, "list_rate": 0.06, "list_hold_deg": 10.0,
 		"screen_range_min": 600.0, "screen_range_max": 950.0, "leash_radius": 900.0, "core_exposure_count": 3, "assault_cross_speed": 90.0,
 		"assault_max_speed": 110.0, "assault_sway_speed": 30.0, "one_engine_sway": 0.5, "no_engine_sway": 0.1, "assault_sway_leash": 30.0,
-		"module_x_extent": 100.0, "perceive_radius": 1100.0, "lose_radius": 1800.0, "notice_time": 0.6, "idle_radius": 220.0, "idle_speed": 0.12,
+		"perceive_radius": 1100.0, "lose_radius": 1800.0, "notice_time": 0.6, "idle_radius": 220.0, "idle_speed": 0.12,
 		"pulse_trigger_range": 340.0, "pulse_cooldown": 5.0, "missile_min_range": 450.0, "missile_cooldown": 7.0, "missile_pursuit_chance": 1.0,
 		"panic_pulse_factor": 0.5, "panic_battery_factor": 0.7,
 	}
@@ -481,7 +483,8 @@ func test_the_config_the_builder_and_the_phase_order() -> void:
 	var probe := (load(WaveBuilder.CARRIER) as PackedScene).instantiate()
 	assert_true(probe is Carrier, "CARRIER loads a Carrier")
 	probe.free()
-	assert_eq(Phase.keys(), ["CRUISE", "SCREEN", "PANIC", "CROSS", "IDLE", "NOTICING", "RETURNING"], "the append-only phase order")
+	assert_eq(Phase.keys(), ["CRUISE", "SCREEN", "PANIC", "CROSS", "IDLE", "NOTICING", "RETURNING", "RAM_LINE_UP", "RAM_WIND_UP", "RAM_CHARGE",
+		"RAM_RECOVER"], "the append-only phase order")
 	var c := SCENE.instantiate() as Carrier
 	assert_true(c.world_anchored_x, "a wave spawn is world-anchored by default")
 	c.free()
@@ -755,7 +758,7 @@ func test_the_assault_crossing_holds_90_px_s_through_everything() -> void:
 		assert_eq(_brain(cars[k]).phase, Phase.PANIC if k == 3 else Phase.CROSS, "%s: phase" % labels[k])
 		assert_eq([_mover(cars[k]).hazard_avoidance, _mover(cars[k]).acceleration, _mover(cars[k]).max_speed], [0.0, 0.0, SHIPPED.assault_max_speed],
 				"%s: the crossing's mover limits in every phase" % labels[k])
-	assert_eq(cars[0].config.hazard_avoidance, 0.5, "the config's own avoidance is 0.5")
+	assert_eq(cars[0].config.hazard_avoidance, 1.0, "the config's own avoidance is 1.0")
 
 
 ## 16. Sway: leashed to +-30 px of the anchored spawn x with the player held at either view edge for a whole crossing; capped 30 / 15 / 3 px/s.
@@ -993,13 +996,18 @@ func test_the_bow_cannon_fires_only_inside_its_70_degree_arc(mode: String = use_
 			assert_lte(off, half_arc + bow.fire_cone_deg * 0.5 + 0.01, "%s: a shell leaves inside the arc (%.1f degrees)" % [mode, off])
 
 
-## W3. The missile bank fires only at a player beyond `missile_min_range` (10 px either side), PURSUIT rockets only, at the configured cooldown.
+## W3. The missile bank fires only with the core open (Phase 18 t5; held before, `test_carrier_phases.gd`) at a player beyond `missile_min_range` (10 px either side),
+## PURSUIT rockets only, at the configured cooldown.
 func test_the_missile_bank_fires_only_beyond_its_min_range(mode: String = use_parameters(MODES)) -> void:
 	assert_gt(SHIPPED.missile_min_range - 10.0, SHIPPED.pulse_trigger_range, "precondition: the inside case does not trigger the pulse")
-	for dist in [SHIPPED.missile_min_range - 10.0, SHIPPED.missile_min_range + 10.0]:
+	for row in [[SHIPPED.missile_min_range - 10.0, true], [SHIPPED.missile_min_range + 10.0, true], [SHIPPED.missile_min_range + 10.0, false]]:
+		var dist: float = row[0]
+		var core_open: bool = row[1]
 		var h = _world(mode)
 		var at := _pin_at(h)
 		var c := _armed(h, at)
+		if core_open:
+			_expose_core(c)
 		var bank := c.missile_mount()
 		assert_eq(bank.cooldown_seconds, SHIPPED.missile_cooldown, "%s: the bank's cooldown is the config's" % mode)
 		assert_eq(bank.get(&"pursuit_chance"), SHIPPED.missile_pursuit_chance, "%s: and so is its pursuit chance" % mode)
@@ -1009,13 +1017,38 @@ func test_the_missile_bank_fires_only_beyond_its_min_range(mode: String = use_pa
 			_tick_pinned(c, at, 0.0)
 			if not log.is_empty():
 				break
-		if dist < SHIPPED.missile_min_range:
+		if not core_open:
+			assert_eq(log.size(), 0, "%s: held: no rocket while the core is plated" % mode)
+		elif dist < SHIPPED.missile_min_range:
 			assert_eq(log.size(), 0, "%s: no rocket at a player %.0f px off" % [mode, dist])
 		else:
 			assert_gt(log.size(), 0, "%s: rockets at a player %.0f px off" % [mode, dist])
 		for rec in log:
 			assert_eq((rec[0] as EnemyRocket).kind, EnemyRocket.Kind.PURSUIT, "%s: a PURSUIT rocket" % mode)
 			assert_gt((rec[3] as Vector2).distance_to(at), SHIPPED.missile_min_range, "%s: launched only beyond the min range" % mode)
+
+
+## W3b. Phase 19 §2.4: the bank's `missile_pursuit_chance` is a chance and not an order, so at a player in a lit jammer field it launches Dumb
+## rockets. Control: no field, the same player draws a PURSUIT one.
+func test_the_missile_bank_launches_dumb_at_a_jammed_player(mode: String = use_parameters(MODES)) -> void:
+	for jammed in [false, true]:
+		var h = _world(mode)
+		var at := _pin_at(h)
+		var c := _armed(h, at)
+		_expose_core(c)
+		var player_at := at + Vector2.DOWN * (SHIPPED.missile_min_range + 10.0)
+		if jammed:
+			JAMMER.lit(h.root, player_at, 100.0)
+		var log := _launch_log(h, c.missile_mount())
+		for i in int(8.0 / DT):
+			h.player.global_position = player_at
+			_tick_pinned(c, at, 0.0)
+			if not log.is_empty():
+				break
+		assert_gt(log.size(), 0, "%s: the bank still fires (jammed: %s)" % [mode, jammed])
+		for rec in log:
+			var kind := EnemyRocket.Kind.DUMB if jammed else EnemyRocket.Kind.PURSUIT
+			assert_eq((rec[0] as EnemyRocket).kind, kind, "%s: jammed: %s" % [mode, jammed])
 
 
 ## W4. The pulse starts on the tick the player comes strictly inside `pulse_trigger_range` (not 10 px outside it), restarts exactly `pulse_cooldown` after

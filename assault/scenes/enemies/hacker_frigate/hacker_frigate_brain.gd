@@ -246,11 +246,6 @@ func orbit_speed(dir: float) -> float:
 	return config.orbit_speed_cw if dir > 0.0 else config.orbit_speed_ccw
 
 
-## The arc's target angle (rad): the bearing of the orbit's anchor from the player. Read-only.
-func orbit_angle() -> float:
-	return _orbit_angle
-
-
 ## The telegraphed phases are never moved by an ally (`BaseEnemy.accept_tow`): the dish is charging or pulsing at what the player was shown.
 func accepts_tow() -> bool:
 	match phase:

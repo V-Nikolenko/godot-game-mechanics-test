@@ -27,6 +27,14 @@ const GUNSHIP_SCENE: PackedScene = preload("res://assault/scenes/enemies/heavy_g
 ## Six racers today. A sweep that finds fewer has broken, and a broken sweep passes every
 ## assertion below vacuously.
 const _MIN_ROSTER: int = 6
+const SCALED_CLOCK := preload("res://tests/helpers/scaled_clock.gd")  # tests/README.md -> Gate time rule 1
+
+var _clock: SCALED_CLOCK = null
+
+
+func after_each() -> void:
+	if _clock != null:
+		_clock.restore()
 
 
 func _particles_in(node: Node) -> Array:
@@ -122,7 +130,9 @@ func test_a_race_wall_under_the_real_track_offset_explodes_at_the_wall() -> void
 	## returns first, add_child_autofree frees `track` (and the wall with it) while that
 	## coroutine is still suspended, stranding the timer — the trap tests/README.md documents
 	## for LevelDirector, here on RaceWall's own death cleanup.
-	await wait_seconds(0.75)
+	## Waited for by the free itself, not a time: the wall's timer runs on idle time, which a scaled clock steps far coarser.
+	_clock = SCALED_CLOCK.new()
+	await wait_for_signal(wall.tree_exited, 5.0)
 
 
 ## Defect 2: a hazard-eliminated racer used to blast at the world origin because the call site

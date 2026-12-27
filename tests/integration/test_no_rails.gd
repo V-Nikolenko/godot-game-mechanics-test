@@ -30,6 +30,8 @@ const WORLD_SCALE_ALLOWED := {
 }
 
 var _files: Array[String] = []
+## Path -> its blanked text: blanking walks every character, and three sweeps read the same files (gate-time rule 2, compute once).
+var _code: Dictionary = {}
 
 
 func before_all() -> void:
@@ -53,17 +55,27 @@ func _collect(dir_path: String) -> void:
 	dir.list_dir_end()
 
 
-## Blanks `#` comments and string literals of GDScript source (newlines kept).
+## Blanks `#` comments and string literals of GDScript source (newlines kept). It jumps from one `#` or quote to the next and copies the code
+## between in one piece (gate-time rule 4): walking and appending every character was most of this file's time.
 static func blank(src: String) -> String:
-	var out := ""
+	var special := RegEx.create_from_string("[#\"']")
+	var out := PackedStringArray()
 	var i := 0
 	var n := src.length()
 	while i < n:
+		var m := special.search(src, i)
+		if m == null:
+			out.append(src.substr(i))
+			break
+		var at := m.get_start()
+		out.append(src.substr(i, at - i))
+		i = at
 		var c := src[i]
 		if c == "#":
-			while i < n and src[i] != "\n":
-				i += 1
-		elif c == '"' or c == "'":
+			i = src.find("\n", i)
+			if i < 0:
+				break
+		else:
 			var triple := src.substr(i, 3) == c.repeat(3)
 			var q := c.repeat(3) if triple else c
 			i += q.length()
@@ -71,14 +83,11 @@ static func blank(src: String) -> String:
 				if src[i] == "\\" and not triple:
 					i += 1
 				if i < n and src[i] == "\n":
-					out += "\n"
+					out.append("\n")
 				i += 1
 			i += q.length()
-			out += " "
-		else:
-			out += c
-			i += 1
-	return out
+			out.append(" ")
+	return "".join(out)
 
 
 static func _code_of(path: String, text: String) -> String:
@@ -100,7 +109,13 @@ static func builder_hits(code: String) -> Array[String]:
 
 
 func _read(path: String) -> String:
-	return _code_of(path, FileAccess.get_file_as_string(path))
+	if not _code.has(path):
+		_code[path] = _code_of(path, FileAccess.get_file_as_string(path))
+	return _code[path]
+
+
+func after_all() -> void:
+	_code.clear()
 
 
 func test_the_sweep_finds_files() -> void:

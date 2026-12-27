@@ -62,6 +62,18 @@ func _gatling_speeds() -> Dictionary:
 	return {"stream": cfg.round_speed}
 
 
+## The speed of the Razor Drone's one Pulse Round, the AI shot and the route fan alike (Phase 17 t9).
+func _razor_pulse_speed() -> float:
+	var cfg: RazorDroneConfig = load("res://assault/scenes/enemies/razor_drone/razor_drone_config.tres")
+	return cfg.pulse_speed
+
+
+## The Space Fortress's core ring speed, off its shipped `.tres`.
+func _core_ring_speed() -> float:
+	var cfg: SpaceFortressConfig = load("res://assault/scenes/enemies/space_fortress/space_fortress_config.tres")
+	return cfg.core_ring_speed
+
+
 ## The speed the defense turret's burst-cannon mount fires Pulse rounds at (Phase 8 t6): the mount scene's
 ## `round_speed` export, read through `TurretMountScenes.export_of` with the script default as the fallback.
 func _turret_burst_speed() -> float:
@@ -140,8 +152,9 @@ func _named_speed_sources() -> Array:
 	out.append(["spread cannon mount", _spread_cannon_speed()])
 	out.append(["rapid pulse mount", _rapid_pulse_speed()])
 	# The Space Fortress's core bullet ring (Phase 11 t16): a config field on the shipped .tres.
-	var fortress_cfg: SpaceFortressConfig = load("res://assault/scenes/enemies/space_fortress/space_fortress_config.tres")
-	out.append(["fortress core_ring_speed", fortress_cfg.core_ring_speed])
+	out.append(["fortress core_ring_speed", _core_ring_speed()])
+	# The Razor Drone's Pulse Round (Phase 17 t9).
+	out.append(["razor pulse_speed", _razor_pulse_speed()])
 
 	return out
 
@@ -227,7 +240,8 @@ func test_every_round_clears_its_own_lifetime_at_its_slowest_fired_speed() -> vo
 	var ss := _sniper_speeds()
 	var entries: Array[Dictionary] = [
 		{"scene": EnemyRounds.PULSE, "floor": _ROUNDS_RANGE_FLOOR_PX,
-			"speeds": [fs["aimed"], _turret_burst_speed(), _rapid_pulse_speed()]},
+			"speeds": [fs["aimed"], _turret_burst_speed(), _rapid_pulse_speed(), _razor_pulse_speed()]},
+		{"scene": EnemyRounds.RING, "floor": _ROUNDS_RANGE_FLOOR_PX, "speeds": [_core_ring_speed()]},
 		{"scene": EnemyRounds.GATLING_STREAM, "floor": _ROUNDS_RANGE_FLOOR_PX,
 			"speeds": [gs["stream"]]},
 		{"scene": EnemyRounds.RAIL, "floor": _ROUNDS_RANGE_FLOOR_PX,

@@ -766,8 +766,16 @@ func test_the_wind_up_crawls_and_glows_for_its_full_length(mode: String = use_pa
 	var max_speed := ram.velocity.length()
 	var last_glow := -1.0
 	var rising := true
+	var tracking_ticks := 0
+	var frozen_ticks := 0
 	while brain.phase == Phase.WIND_UP and ticks < 200:
-		assert_eq(light.get_state(), StateLight.State.CHARGING, "%s: CHARGING through the wind-up" % mode)
+		# Phase 17 t3: yellow while the aim still tracks, white from the tick it freezes.
+		if brain.aim_frozen:
+			frozen_ticks += 1
+			assert_eq(light.get_state(), StateLight.State.COMMIT, "%s: COMMIT once the aim is frozen" % mode)
+		else:
+			tracking_ticks += 1
+			assert_eq(light.get_state(), StateLight.State.CHARGING, "%s: CHARGING while the aim tracks" % mode)
 		if brain.glow < last_glow:
 			rising = false
 		last_glow = brain.glow
@@ -776,6 +784,8 @@ func test_the_wind_up_crawls_and_glows_for_its_full_length(mode: String = use_pa
 		if brain.phase == Phase.WIND_UP:
 			max_speed = maxf(max_speed, ram.velocity.length())
 	assert_almost_eq(ticks * DT, RAM_CONFIG.wind_up_seconds, DT + 0.0001, "%s: 0.65 s +- a tick" % mode)
+	assert_gt(tracking_ticks, 0, "%s: the wind-up starts tracking" % mode)
+	assert_gt(frozen_ticks, 0, "%s: and ends frozen" % mode)
 	assert_lte(max_speed, 30.0, "%s: at most a crawl" % mode)
 	assert_true(rising, "%s: the glow only rises" % mode)
 	assert_gt(last_glow, 0.9, "%s: nearly full at the last wind-up tick" % mode)

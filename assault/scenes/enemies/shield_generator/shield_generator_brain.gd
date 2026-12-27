@@ -7,6 +7,9 @@
 ## member is skipped and retried next tick - a ward is never displaced. Unpowered (`power_down()`), dead, or freed: no more `sustain()`, so every
 ## bubble lapses after its `heartbeat` and fades. Bubbles absorb bullets and rockets, never beams (direct emitters).
 ##
+## It drives the host's `StateLight` (Phase 17 t3): SHIELDED while PROJECTING, OFF while IDLE or UNPOWERED, and OFF through an EMP window
+## (`on_emp_started()`; the first tick after it restores the light).
+##
 ## It owns the cyan tethers (`Line2D`, `top_level`, `SupportShip.TETHER_COLOR`) to every member it shields. A tow is always refused (moot: no mover).
 class_name ShieldGeneratorBrain
 extends EnemyBrain
@@ -44,6 +47,7 @@ func power_down() -> void:
 	if phase == Phase.UNPOWERED:
 		return
 	enter_phase(Phase.UNPOWERED)
+	_apply_light()
 	_shields.clear()
 	_refresh_tethers()
 
@@ -71,7 +75,14 @@ func tick(_delta: float) -> void:
 			_shields[member] = shield
 		shield.sustain(target.position if target.has_target else member.global_position + Vector2.DOWN * IDLE_FACING_DISTANCE)
 	enter_phase(Phase.PROJECTING if not _shields.is_empty() else Phase.IDLE)
+	# Every tick, not on a phase change: an EMP window darkens the light without changing the phase.
+	_apply_light()
 	_refresh_tethers()
+
+
+## Not ticked through the window, so no bubble is fed: the light goes dark with them.
+func on_emp_started() -> void:
+	_set_light(StateLight.State.OFF)
 
 
 ## The tethers, refreshed now (a member killed since the last tick loses its line at once).
@@ -128,6 +139,16 @@ func _hull_radius(e: BaseEnemy) -> float:
 	if body.shape is CircleShape2D:
 		return (body.shape as CircleShape2D).radius * scale_max
 	return body.shape.get_rect().size.length() * 0.5 * scale_max
+
+
+func _apply_light() -> void:
+	_set_light(StateLight.State.SHIELDED if phase == Phase.PROJECTING else StateLight.State.OFF)
+
+
+func _set_light(state: int) -> void:
+	var light := actor.get_node_or_null("StateLight") as StateLight if actor != null else null
+	if light != null:
+		light.set_state(state)
 
 
 func _refresh_tethers() -> void:

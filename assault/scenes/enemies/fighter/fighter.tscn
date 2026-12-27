@@ -121,6 +121,7 @@ script = ExtResource("10_brain")
 
 [node name="StateLight" type="Node2D" parent="."]
 position = Vector2(0, 12)
+scale = Vector2(1.5, 1.5)
 script = ExtResource("11_light")
 
 [node name="AimedPool" type="Node" parent="."]

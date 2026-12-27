@@ -168,13 +168,14 @@ var idle_host: Node2D = null:
 		idle_host = value
 		if value != null:
 			has_idle_host = true
-## True once an `idle_host` was set, and still true after it died: the child keeps circling the host's last position.
+## True once an `idle_host` was set, and still true after it is gone. A Carrier's children go with it (Phase 18 t2), so no shipped ship outlives its host;
+## a child that did would keep circling the host's last position.
 var has_idle_host: bool = false
 
 
 ## The top of a hangar child's tick (swarm, fighter, Gatling): while `idle_host` lives, puts [param idle]'s anchor on it and returns
 ## its position (the caller writes its own `patrol_anchor` from it), so RETURNING goes to the carrier and IDLE circles it. With no
-## host, or once it is gone, returns `Vector2.INF` and moves nothing: the children keep the carrier's last position.
+## host, or once it is gone, returns `Vector2.INF` and moves nothing: the child keeps the host's last position.
 func follow_idle_host(idle: AnchorIdle) -> Vector2:
 	if not has_idle_host or not is_instance_valid(idle_host) or idle_host.is_queued_for_deletion():
 		return Vector2.INF

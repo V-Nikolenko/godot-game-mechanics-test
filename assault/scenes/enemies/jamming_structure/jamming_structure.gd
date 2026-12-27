@@ -10,11 +10,18 @@
 ## EMP: `answers_emp()` is true. `apply_emp()` runs BaseEnemy's window (the `EmpStatic` overlay, `is_emp_disrupted()`, counted in
 ## `BaseEnemy._physics_process` ahead of the no-brain return) and suppresses the field for the window, so an EMP switches the tower off while
 ## it stays in physics and shootable.
+##
+## Turret link (Phase 20 t2): a `TurretGroup` may link this tower (`set_turret_group()`, then the group reads `is_link_lit()` and the
+## config's `link_*` fields). While the link is on it draws one pale amber `Line2D` to every member turret of the group. The group, not the
+## tower, speeds the guns up and stuns them when the tower dies.
 class_name JammingStructure
 extends BaseEnemy
 
 ## The light blinks this fast in TELEGRAPH (CHARGING / OFF halves).
 const BLINK_PERIOD := 0.2
+const LINK_LINE_WIDTH := 2.0
+## Amber-white, paler than the reactor's amber lines.
+const LINK_LINE_COLOR := Color(1.0, 0.92, 0.7, 0.6)
 
 @export var config: JammingStructureConfig = load("res://assault/scenes/enemies/jamming_structure/jamming_structure_config.tres")
 ## A wave spawn lands at a camera-relative point; this removes the camera's pan from x once in `_ready()` (the `TurretGroup` rule), so
@@ -22,6 +29,9 @@ const BLINK_PERIOD := 0.2
 @export var world_anchored_x: bool = true
 
 var _blink_clock: float = 0.0
+var _turret_group: Object = null
+## Member turret -> its `Line2D`.
+var _link_lines: Dictionary = {}
 
 @onready var _drift: AssaultDrift = $AssaultDrift
 @onready var _field: HazardField = $Field
@@ -49,11 +59,44 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_light(delta)
+	_refresh_link_lines()
 
 
 ## The jamming field (a `HazardField`).
 func field() -> HazardField:
 	return _field if _field != null else get_node("Field") as HazardField
+
+
+## Duck-typed link question (`TurretGroup.link_jammer`).
+func provides_jammer_link() -> bool:
+	return true
+
+
+## The group this tower helps. Before or after `_ready()` (the hub links a tower already in the tree): it joins `group.owner_group` (read
+## duck-typed), so the group's beams and rings spare it.
+func set_turret_group(group: Object) -> void:
+	_turret_group = group
+	if group == null:
+		return
+	var named: Variant = group.get("owner_group")
+	if named != null and StringName(named) != &"" and not is_in_group(StringName(named)):
+		add_to_group(StringName(named))
+
+
+## Alive and jamming: the field is ACTIVE and not suppressed (a pulsed field's warning and quiet parts do not count).
+func is_link_lit() -> bool:
+	if not is_node_ready() or is_queued_for_deletion() or health.current_health <= 0:
+		return false
+	return field().phase() == HazardField.Phase.ACTIVE and not field().is_suppressed()
+
+
+## The link lines, refreshed now: one per live member turret while the link is on, else none.
+func link_lines() -> Array[Line2D]:
+	_refresh_link_lines()
+	var out: Array[Line2D] = []
+	for line: Line2D in _link_lines.values():
+		out.append(line)
+	return out
 
 
 ## The player's mining beam passes over the tower and burns it (a target, not a wall).
@@ -93,3 +136,29 @@ func _update_light(delta: float) -> void:
 		_blink_clock = 0.0
 	if _light.get_state() != state:
 		_light.set_state(state)
+
+
+func _refresh_link_lines() -> void:
+	var wanted: Array = []
+	var group := _turret_group
+	if group != null and is_instance_valid(group) and group.has_method("members") and bool(group.call("is_powered")) and is_link_lit():
+		for member: Node2D in group.call("members"):
+			if member.has_method("set_cooldown_factor"):
+				wanted.append(member)
+	for member in _link_lines.keys():
+		if not wanted.has(member):
+			(_link_lines[member] as Line2D).free()
+			_link_lines.erase(member)
+	for member: Node2D in wanted:
+		var line := _link_lines.get(member) as Line2D
+		if line == null:
+			line = Line2D.new()
+			line.name = "LinkLine"
+			line.top_level = true
+			line.width = LINK_LINE_WIDTH
+			line.default_color = LINK_LINE_COLOR
+			line.points = PackedVector2Array([Vector2.ZERO, Vector2.ZERO])
+			add_child(line)
+			_link_lines[member] = line
+		line.set_point_position(0, global_position)
+		line.set_point_position(1, member.global_position)

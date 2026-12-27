@@ -4,7 +4,7 @@ extends RouteDash
 ## brain's LINE_UP rule, `Steering.clamped_lead_time(distance, charge_speed, lead_min, lead_max)`, evaluated at the lock on the
 ## player's own velocity: this is §20's "the ram predicts horizontal and diagonal movement" (an authored `lead` > 0 overrides the
 ## rule). Every live plate glows up to 1.0 across the telegraph and stays lit through the flight (the brain's `set_plate_glow()` hook),
-## the light is CHARGING, then ARMED. The ARMOR contact is armed for life on a route, so it deals `config.collision_damage` during the
+## the light is CHARGING, then COMMIT from the lock for the whole charge (as the brain's CHARGE is). The ARMOR contact is armed for life on a route, so it deals `config.collision_damage` during the
 ## charge as it does the rest of the time (an exposed hull's `exposed_collision_damage` is set by `RamCorvette._expose()`).
 ## A missing / non-positive param means the config's value. `describe()` is static.
 
@@ -44,6 +44,11 @@ func _lead_for(distance: float, params_lead: float) -> float:
 	if cfg == null:
 		return 0.0
 	return Steering.clamped_lead_time(distance, speed, cfg.lead_min, cfg.lead_max)
+
+
+## A ram stays white until it ends.
+func _commit_light_seconds() -> float:
+	return INF
 
 
 func _on_telegraph_tick(progress: float) -> void:

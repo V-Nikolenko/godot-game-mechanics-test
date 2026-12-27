@@ -2,9 +2,9 @@
 ## the mine and the pursuit bomb. Intent tests, driven by a fixture dropper that does what the
 ## Bomber's brain will do in t9/t10: acquire/instantiate, set the config-derived exports, `launch()`.
 ##
-## Every case runs through real physics: a player stand-in carries a real layer-128 area, so the
-## ordnance's proximity trigger, and a player `HitBox` standing in for a bullet or rocket, go through
-## the same overlap queries the game uses. The blast is counted as the `ContactBlast` nodes that
+## Every case whose outcome the physics server decides runs through real physics: a player stand-in carries a real layer-128
+## area, so the ordnance's proximity trigger, and a player `HitBox` standing in for a bullet or rocket, go through
+## the same overlap queries the game uses. A row about flight or a clock only is flown by hand (`_fly()`). The blast is counted as the `ContactBlast` nodes that
 ## enter the container.
 ##
 ## Config values come from the shipped `BomberConfig` (bomber_config.tres), read only, never a typed number.
@@ -16,6 +16,7 @@
 ## 50 s of wall clock, which the verification gate cannot spare.
 extends GutTest
 
+const JAMMER: GDScript = preload("res://tests/helpers/jammer_fixture.gd")
 const CFG: BomberConfig = preload("res://assault/scenes/enemies/bomber/bomber_config.tres")
 
 const KINDS: Array[EnemyOrdnance.Kind] = [
@@ -91,6 +92,25 @@ func _on_container_child(node: Node) -> void:
 
 func _seconds(s: float) -> void:
 	await wait_physics_frames(roundi(s / _game_step()))
+
+
+signal _deferred_flushed
+
+
+## Flies `o` and its backstop for `s` game seconds by hand: the ticks `_seconds(s)` would wait for, in no wall time. Only for a
+## row that asserts nothing the physics server decides (no trigger, no shot). The deferred emit resumes the row once a blast's
+## own deferred attach has run.
+func _fly(o: EnemyOrdnance, s: float) -> void:
+	var lifetime := o.get_node("ProjectileLifetime") as ProjectileLifetime
+	o.set_physics_process(false)
+	lifetime.set_physics_process(false)
+	var dt := _game_step()
+	for i in roundi(s / dt):
+		o._physics_process(dt)
+		if _expired[o] == 0:  # `_mark_done()` stops the backstop's tick; a hand tick has to stop with it
+			lifetime._physics_process(dt)
+	_deferred_flushed.emit.call_deferred()
+	await _deferred_flushed
 
 
 ## Config-derived exports and the launch, per kind - the dropper's whole job.
@@ -234,9 +254,9 @@ func test_a_gravity_bomb_with_nobody_near_detonates_at_the_end_of_its_drop() -> 
 	var drop := 100.0
 	var o := _drop(EnemyOrdnance.Kind.GRAVITY_BOMB, Vector2.ZERO, Vector2.DOWN, Vector2(0, drop))
 	var travel_time: float = (drop + o.max_travel_margin) / _cfg.gravity_bomb_speed
-	await _seconds(travel_time * 0.8)
+	await _fly(o, travel_time * 0.8)
 	assert_eq(_blasts.size(), 0, "still falling")
-	await _seconds(travel_time * 0.4)
+	await _fly(o, travel_time * 0.4)
 	assert_eq(_blasts.size(), 1, "it detonates when it has travelled to its aim point plus the margin")
 	assert_eq(_expired[o], 1)
 
@@ -326,19 +346,19 @@ func test_a_shot_after_the_warning_started_still_defuses() -> void:
 
 func test_a_mine_is_stationary_after_its_ejection() -> void:
 	var o := _drop(EnemyOrdnance.Kind.MINE, Vector2.ZERO, Vector2.DOWN, Vector2.ZERO)
-	await _seconds(o.eject_time + 0.1)
+	await _fly(o, o.eject_time + 0.1)
 	var rest := o.global_position
 	assert_gt(rest.y, 1.0, "it was ejected along its launch direction")
-	await _seconds(2.0)
+	await _fly(o, 2.0)
 	assert_lt(o.global_position.distance_to(rest), 1.0, "drift under 1 px over 2 s")
 
 
 func test_a_mine_fizzles_at_the_end_of_its_life_with_no_blast() -> void:
 	var o := _drop(EnemyOrdnance.Kind.MINE, Vector2.ZERO, Vector2.DOWN, Vector2.ZERO)
 	o.mine_life = 1.0
-	await _seconds(o.mine_life * 0.8)
+	await _fly(o, o.mine_life * 0.8)
 	assert_eq(_expired[o], 0, "still live")
-	await _seconds(0.2 + o.fizzle_time + 0.2)
+	await _fly(o, 0.2 + o.fizzle_time + 0.2)
 	assert_eq(_expired[o], 1, "fizzled and expired once")
 	assert_eq(_blasts.size(), 0, "a fizzle is not a blast")
 
@@ -351,7 +371,7 @@ func test_a_gravity_bomb_keeps_its_launch_direction_and_speed() -> void:
 	var dir := Vector2(1, 2).normalized()
 	var o := _drop(EnemyOrdnance.Kind.GRAVITY_BOMB, Vector2.ZERO, dir, Vector2(500, 1000))
 	_player(Vector2(-900, 0))
-	await _seconds(1.0)
+	await _fly(o, 1.0)
 	assert_almost_eq(o.heading().dot(dir), 1.0, 0.0001)
 	var expected: Vector2 = dir * _cfg.gravity_bomb_speed * 1.0
 	assert_lt(o.global_position.distance_to(expected), _cfg.gravity_bomb_speed * 0.1,
@@ -377,18 +397,19 @@ func test_a_pursuit_bomb_turns_no_faster_than_its_rate_then_freezes_its_heading(
 	var prev := o.heading()
 	var worst_step := 0.0
 	var window_frames := roundi(_cfg.pursuit_steer_window / dt)
+	o.set_physics_process(false)
 	for i in window_frames:
-		await get_tree().physics_frame
+		o._physics_process(dt)
 		worst_step = maxf(worst_step, absf(prev.angle_to(o.heading())))
 		prev = o.heading()
 	assert_lte(worst_step, _cfg.pursuit_turn_rate * dt + 0.001, "never turns faster than pursuit_turn_rate")
 	assert_gt(absf(Vector2.RIGHT.angle_to(o.heading())), 0.5, "it did steer toward the player below it")
-	await wait_physics_frames(3)
+	await _fly(o, 3 * dt)
 	var frozen := o.heading()
 	# Now the target moves somewhere else entirely: the heading must not follow.
 	p.position = Vector2(-600, 100)
 	p.velocity = Vector2(-300, 0)
-	await _seconds(0.8)
+	await _fly(o, 0.8)
 	assert_almost_eq(o.heading().dot(frozen), 1.0, 0.0001, "heading frozen after the steer window")
 
 
@@ -417,7 +438,7 @@ func test_a_player_who_turns_at_full_rate_after_the_window_escapes_a_pursuit_bom
 func test_the_lifetime_backstop_expires_ordnance_without_a_blast() -> void:
 	var o := _drop(EnemyOrdnance.Kind.GRAVITY_BOMB, Vector2.ZERO, Vector2.DOWN, Vector2(0, 5000))
 	(o.get_node("ProjectileLifetime") as ProjectileLifetime).max_time = 0.5
-	await _seconds(0.9)
+	await _fly(o, 0.9)
 	assert_eq(_expired[o], 1, "the backstop expired it exactly once")
 	assert_eq(_blasts.size(), 0, "a timed-out bomb does not blast")
 
@@ -815,17 +836,18 @@ func test_a_torpedo_steers_for_its_window_then_flies_straight() -> void:
 	var dt := _game_step()
 	var prev := o.heading()
 	var worst_step := 0.0
+	o.set_physics_process(false)
 	for i in roundi(o.steer_window / dt):
-		await get_tree().physics_frame
+		o._physics_process(dt)
 		worst_step = maxf(worst_step, absf(prev.angle_to(o.heading())))
 		prev = o.heading()
 	assert_lte(worst_step, o.turn_rate * dt + 0.001, "never turns faster than turn_rate")
 	assert_gt(absf(Vector2.RIGHT.angle_to(o.heading())), 0.5, "it steered toward the player")
-	await wait_physics_frames(3)
+	await _fly(o, 3 * dt)
 	var frozen := o.heading()
 	p.position = Vector2(-3000, 100)
 	p.velocity = Vector2(-300, 0)
-	await _seconds(0.8)
+	await _fly(o, 0.8)
 	assert_almost_eq(o.heading().dot(frozen), 1.0, 0.0001, "frozen after the window")
 
 
@@ -837,3 +859,62 @@ func test_a_torpedo_blasts_once_with_the_scenes_radius_and_damage() -> void:
 	assert_eq(_expired[o], 1)
 	assert_eq(_blast_info[0]["radius"], 72.0)
 	assert_eq(_blast_info[0]["damage"], 25)
+
+
+# ---------------------------------------------------------------------------------------------
+# Jammer fields (Phase 19 §2.4): a pursuit bomb is a seeker, so it flies straight inside a lit one
+# ---------------------------------------------------------------------------------------------
+
+## A torpedo launched east at a player far to the south, ticked by hand so no frame passes (both take the same path every run).
+func _hand_torpedo() -> EnemyOrdnance:
+	var o := _torpedo(Vector2.ZERO, Vector2.RIGHT, Vector2(0, 3000))
+	o.set_physics_process(false)
+	return o
+
+
+## Ticks `o` `n` times; returns how far its heading turned, in radians.
+func _turned(o: EnemyOrdnance, n: int) -> float:
+	var total := 0.0
+	for i in n:
+		var before := o.heading()
+		o._physics_process(_game_step())
+		total += absf(before.angle_to(o.heading()))
+	return total
+
+
+func test_a_torpedo_crossing_a_lit_jammer_holds_its_heading_inside_and_turns_again_outside() -> void:
+	_player(Vector2(0, 3000))
+	var o := _hand_torpedo()
+	assert_gt(_turned(o, 30), 0.1, "precondition: it steers before the field")
+	var field: HazardField = JAMMER.lit(_container, o.global_position, 60.0)
+	var held := o.heading()
+	var inside := 0
+	while Hazards.jammer_at(o.global_position) != null and inside < 60:
+		var at := o.global_position
+		o._physics_process(_game_step())
+		inside += 1
+		assert_eq(o.heading(), held, "inside tick %d: the heading is held" % inside)
+		assert_almost_eq(o.global_position.distance_to(at), 160.0 * _game_step(), 0.001, "and so is the launch speed")
+	assert_between(inside, 15, 40, "it flew the field's 60 px radius")
+	assert_gt(_turned(o, 30), 0.1, "outside again, inside its window: it steers")
+	field.free()
+
+	# The window keeps running inside a field: one that covers the whole of it leaves the bomb on its launch heading for good.
+	var covered := _hand_torpedo()
+	field = JAMMER.lit(_container, Vector2.ZERO, 2000.0)
+	assert_eq(_turned(covered, ceili(covered.steer_window / _game_step()) + 1), 0.0, "no steering in the field")
+	field.free()
+	assert_eq(_turned(covered, 30), 0.0, "the window is over: leaving the field gives it no more")
+
+
+func test_a_suppressed_jammer_changes_nothing_for_a_torpedo() -> void:
+	_player(Vector2(0, 3000))
+	var control := _hand_torpedo()
+	_turned(control, 90)
+	var field: HazardField = JAMMER.lit(_container, Vector2.ZERO, 2000.0)
+	field.suppress(10.0)
+	var o := _hand_torpedo()
+	_turned(o, 90)
+	assert_eq(o.heading(), control.heading(), "the same heading, bit for bit")
+	assert_eq(o.global_position, control.global_position, "on the same path")
+	field.free()

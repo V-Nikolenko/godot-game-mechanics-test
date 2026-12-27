@@ -9,7 +9,7 @@ claimed rockets fizzle), lure a claimed rocket into another enemy, or chase it d
 
 > **Build state (Phase 9, t9).** Built: the scene and shell, the flat config, `HackerFrigateBrain` (the full append-only `Phase` enum, every phase
 > played), the Hijack Pulse (TELEGRAPH, PULSE, the `HijackPulse` dart, the Disruptor hook with `pulse_lock_seconds` 0 here),
-> `WaveBuilder.hacker_frigate()`, the measured Assault exit (`tests/helpers/ph9_exit_keys.gd`). **Disruptor (t10):** `assault/scenes/enemies/hacker_disruptor/` reuses these scripts with `pulse_lock_seconds` 1.5 (lock at PULSE end), 130 HP, score 110; not placed. **Art (t12):** `Hull` is `hacker_frigate.png` (96 x 96, nose-down), `Dish/Antenna` is `hacker_dish.png` (32 x 32) and the Disruptor alone wears an `Accent` fin (`hacker_disruptor_fin.png`, 32 x 32); gate `tests/integration/test_ph9_sprites.gd`. **Level 1 (t14):** one Hacker in planet_approach's 42.0 s wave, `.at(-400, -180)` (alive 42.00–58.30 s, gone before the jammer arrives at 62.0 s); pinned as `EXPECTED_PH9`, its pulse replayed in `test_level1_ph9_attacks.gd`. Plan:
+> `WaveBuilder.hacker_frigate()`, the measured Assault exit (`tests/helpers/ph9_exit_keys.gd`). **Disruptor (t10):** `assault/scenes/enemies/hacker_disruptor/` reuses these scripts with `pulse_lock_seconds` 1.5 (lock at PULSE end), 130 HP, score 110; not placed. **Art (t12):** `Hull` is `hacker_frigate.png` (96 x 96, nose-down), `Dish/Antenna` is `hacker_dish.png` (32 x 32) and the Disruptor alone wears an `Accent` fin (`hacker_disruptor_fin.png`, 32 x 32); gate `tests/integration/test_ph9_sprites.gd`. **Level 1:** one Hacker, a route spawn of `level_1_layout.tscn` with a `hijack_pulse` cue. Plan:
 > `docs/plans/cmug23onr001pm52w9swwophy/3-plan.md` §2.10, §2.11; task plans `docs/plans/cmw5k4yk400aiqs2xujalkqzf/3-plan.md` (t8) and
 > `docs/plans/cmw5k4yk700amqs2xuk3t1oge/3-plan.md` (t9).
 
@@ -26,7 +26,7 @@ claimed rockets fizzle), lure a claimed rocket into another enemy, or chase it d
 | Dish | `Dish` (`Node2D` at (0, -8)) with an `Antenna` `Sprite2D` (`hacker_dish.png`, 32 x 32): folded at scale 0.6, it unfolds to 1.0 through TELEGRAPH and stays open in PULSE; the `StateLight` is its child |
 | Light | `Dish/StateLight`: CHARGING (yellow) in TELEGRAPH, COMMIT (white) in PULSE, OFF otherwise |
 | Darts | `DartPool` (`BulletPool`, `pool_size` 4, no `persist_after_owner_death`) of `HijackPulse` (`assault/scenes/projectiles/hijack_pulse/`) |
-| Hull | `Hull` `Sprite2D` (`hacker_frigate.png`, 96 x 96, nose-down, narrow: about 36 px wide); the Disruptor adds an `Accent` fin sprite at (14, -6) turned 90 degrees; the hit flash animates `Hull:self_modulate` |
+| Hull | `Hull` `Sprite2D` (`hacker_frigate.png`, 96 x 96, nose-down, narrow: about 36 px wide); the Disruptor adds an `Accent` fin sprite at (14, -6) turned 90 degrees; the hit flash animates `Hull:self_modulate`. Hull and fin carry a steel-blue edge light (`scripts/rim-sprite.sh`, Phase 17); the dish lens is unlit slate, so only the `StateLight` on it shines (no baked cyan, which reads as a shield) |
 | Scene / config | `hacker_frigate.tscn` / `hacker_frigate_config.tres` (flat `HackerFrigateConfig`) |
 | Hazards | `hazard_avoidance` 0.7, `hazard_margin` 80, `hazard_resistance` 0.4 (the corvette's); `wreck_chance` 0.4, `wreck_size` 1; score 90 |
 
@@ -70,7 +70,7 @@ whether the last clamp moved its point. An `EngagementBudget(engage_seconds 9.0)
 corridor, `exit_speed` 300, curve toward the nearest edge of the projectile world rect at `min(max_turn_rate, acceleration / exit_speed)`, free
 once strictly outside). A TELEGRAPH is cancelled on the expiry tick; a PULSE finishes its window (the lock hook still fires), then DISENGAGE. **Measured exit:** worst 5.67 s over `corridor_starts()` at [230, 10] px/s (2166
 runs, 0 capped), through `PH9.hacker_exit()` only (`tests/helpers/ph9_exit_keys.gd`). Never in an ENEMIES_CLEARED section
-(`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
+(lint `clears_in_time`, `test_layout_lint.gd`).
 
 ### Hub idle
 
@@ -140,7 +140,7 @@ cooldown draw (the cue decides; no rng). `cancel()` folds the tell; darts in fli
 
 ### Test seams
 
-`force_orbit_direction(dir)` (±1; a cone still overrides it while inside), `orbit_angle()`, `orbit_speed(dir)`, `held_range()`, `in_cone`,
+`force_orbit_direction(dir)` (±1; a cone still overrides it while inside), `orbit_speed(dir)`, `held_range()`, `in_cone`,
 `cone_kind`, `view_clamp_bound`, `break_offs`, `start_engaged`, `patrol_anchor`. The pulse (read-only): `pulse_cooldown`, `pulses_fired`, `telegraphs`,
 `telegraph_cancels`, `darts_fired`, `claims_this_pulse`, `live_darts()`; on the ship `dart_pool()`, `dish_open()`, `tell_kind()`, `charge_ring_radius()`,
 `ripple_count()`. **A long movement row must switch the pulse off** (`first_pulse_delay = 1000`, as `test_hacker_frigate.gd::_spawn()` does).
@@ -175,15 +175,41 @@ the 869 / 871 px trigger and 649 / 651 px claim reach, the cadence, the Disrupto
 per Assault life, EMP, fairness on both real player scenes and the arc through the window. `test_enemy_bullet_lifetime.gd` has the dart's row.
 Roster gates: `test_enemy_contact_damage.gd`, `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd`,
 `test_base_enemy.gd` (tow table: TELEGRAPH / PULSE refuse), `test_enemy_dual_mode.gd` (hazard profile, closes to its range in both modes),
-`test_engagement_deadline.gd` *(retired in Phase 15 t20b)* (no ENEMIES_CLEARED section), plus the automatic sweeps.
+plus the automatic sweeps.
 
-## Design checklist (IDEAS §6.4, recorded at the Phase 9 close)
+## Design checklist (IDEAS §43)
 
-- **Approach from behind / rushing it:** inside `min_range` (420 px) the brain commits a `mover.boost` BREAK_OFF at 360 px/s, which beats a 300 px/s rusher radially and loses to the 420 px/s player cruise.
-- **Boosting away:** the player outrunning it just leaves the held 720 px (Assault 520 px) band; the Hacker follows at `max_speed` 230 and never pulses beyond `pulse_trigger_range` 870.
-- **Off-screen / out of sight:** the pulse needs line of sight (`can_see_player()`, physics step only); an asteroid or wreck between the two blocks it, an enemy ship does not (Ph19 / Ph14).
-- **Counterplay:** kill it, hit it while it charges (cancels the TELEGRAPH), hold K rockets during the pulse, shoot a hijacked rocket down with primary fire, or lure it into another enemy.
-- **Known limit:** a still player who fires at it loses the salvo but is not hit (measured in t9; hijack tuning left to the owner).
+**Combat verb:** Can you stop it from turning your weapons against you?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A narrow 96 px spine with a dish, drawn 36 × 90 (class 80–120, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | 720 px (`preferred_range`), 520 in Assault; breaks off inside `min_range` 420. |
+| 3 | Movement signature? | A lopsided arc (`orbit_speed_cw` 0.18, `ccw` 0.30) that slides out of the player's nose and route cones. |
+| 4 | How does it attack? | The Hijack Pulse: up to 3 darts turn the player's homing rockets (`max_claims_per_pulse`, `hijack_range` 650). No gun; 15 contact. |
+| 5 | Player approaches from behind? | It leaves the nose cone (`nose_cone_deg` 30); rushed, it bursts away at `break_speed` 360, which loses to a 420 px/s cruise (`test_hacker_frigate.gd`). |
+| 6 | Player boosts away? | It follows at `max_speed` 230 and never pulses beyond `pulse_trigger_range` 870. |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: clamped into the view (`view_margin` 60). The pulse needs line of sight. |
+| 8 | Retreat or reposition? | BREAK_OFF when rushed; DISENGAGE at `engage_seconds` 9. |
+| 9 | Distinct telegraph? | Yellow, an unfolding dish and a charge ring for `pulse_telegraph` 0.9; any damage cancels it. White for the whole `pulse_seconds` 1.6 means the pulse is out: a recorded exception to white meaning a frozen aim. |
+| 10 | Does killing it change the encounter? | Yes: its darts vanish and its claimed rockets fizzle (`test_hijack_pulse.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: cones and ranges from `TargetInfo` (`test_hub_idle_then_notice_at_760_px` in `test_hacker_frigate.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain with one pulse a life (`assault_pulses_per_life`); on a route a `hijack_pulse` cue (`test_route_actions_heavy.gd`). |
+| 13 | Does its sprite communicate its state? | Yes: the `Dish` unfolds and the light sits on it. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
+| 14 | Armour, shields, weak points? | None: `max_health` 120, one circle of r 40 (`test_the_scene_shares_one_40_px_circle_and_collides_for_15`). |
+| 15 | Works alone? | Weak: alone it only threatens a player who fires homing rockets (`test_a_warhead_salvo_is_never_darted_and_a_homing_salvo_is`, `test_primary_fire_is_identical_while_a_hacker_hijacks` in `test_hijack_pulse.gd`). |
+| 16 | Better combined with? | Anything that makes the player fire homing rockets, or an enemy a claimed rocket (`max_claims_per_pulse` 3) can be lured into. No dynamic encounter lists it; the hub has one ambient ship (`test_sector_hub_patrol.gd`). |
+| 17 | Deterministic tests? | `test_hacker_frigate.gd`, `test_hijack_pulse.gd`, `test_route_actions_heavy.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** alone it is no threat to a player who fires no homing rockets (accepted: it is a support specialist by design); a player at cruise speed outruns both its burst and its follow speed (accepted: closing in is the counterplay); a still player who fires at it loses the salvo but is not hit (accepted here; the hijack tuning is the owner's); line of sight ignores enemy bodies (Phase 19); in the hub it is only an ambient ship, in no dynamic encounter (accepted); the Disruptor variant is placed nowhere (owner's decision).
+
+## Variants
+
+`hacker_disruptor` (`assault/scenes/enemies/hacker_disruptor/`) is this frigate with its own config and a fin (`Accent`
+sprite): 130 HP, score 110, `threat_cost` 7, and `pulse_lock_seconds` 1.5, so a finished pulse also locks the player's
+abilities. Its question is "Can you interrupt it before your abilities lock?" It is built and tested
+(`test_hijack_pulse.gd`, `test_mode_compatibility.gd`) and placed nowhere: the owner decides where it goes. The checklist
+above holds for it otherwise.
 
 ## Encounter lifecycle (Phase 13)
 

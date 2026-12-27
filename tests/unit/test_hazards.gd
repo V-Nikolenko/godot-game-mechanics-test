@@ -507,3 +507,29 @@ func test_jammer_at_is_null_while_a_pulsed_field_telegraphs_or_is_quiet() -> voi
 		f._physics_process(0.25)
 	assert_eq(f.phase(), HazardField.Phase.QUIET)
 	assert_null(Hazards.jammer_at(Vector2.ZERO), "QUIET: not lit")
+
+
+# --- dangers_around (Phase 19 t13) ----------------------------------------------------------------
+
+func test_dangers_around_keeps_what_hurts_and_nothing_else() -> void:
+	var asker := Node2D.new()
+	asker.add_to_group(&"own_group")
+	add_child_autofree(asker)
+	var props: Array[Dictionary] = [
+		{"kind": &"gravity_well", "pull_force": 520.0},
+		{"kind": &"reactor_field", "damage_per_second": 4.0},
+		{"kind": &"anomaly", "tangential_force": -260.0},
+		{"kind": &"wreck", "avoid_weight": 0.6, "line_of_sight_blocker": true},
+		{"kind": &"jammer", "disables_abilities": true},
+		{"kind": &"engine_wake", "damage_per_second": 10.0},
+		{"kind": &"reactor_field", "damage_per_second": 4.0, "exempt_group": &"own_group"},
+	]
+	var infos: Array = []
+	for p in props:
+		var h := _hazard(Vector2.ZERO)
+		for key in p:
+			h.info.set(key, p[key])
+		infos.append(h.info)
+	assert_eq(Hazards.dangers_around(Vector2.ZERO, 0.0, asker), infos.slice(0, 3), "a pull, a damage and a swirl")
+	assert_eq(Hazards.dangers_around(Vector2.ZERO, 0.0, null), infos.slice(0, 3) + [infos[6]], "nobody to exempt")
+	assert_eq(Hazards.dangers_around(Vector2(150.0, 0.0), 49.0, asker), [], "out of reach, like around()")

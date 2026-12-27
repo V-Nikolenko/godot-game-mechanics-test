@@ -34,6 +34,7 @@
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/broadside_wreck.png" id="art_broadside_wreck"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/engine_plume.png" id="art_plume"]
 [ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/dreadnought/list_smoke.png" id="art_smoke"]
+[ext_resource type="Script" path="res://global/components/hull_crusher.gd" id="90_crush"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_dn"]
 resource_local_to_scene = true
@@ -183,12 +184,13 @@ max_turn_rate = 2.5
 turn_lerp = 0.0
 acceleration = 0.0
 braking = 0.0
+hazard_fine_drift = true
 
 [node name="Brain" type="Node" parent="."]
 script = ExtResource("7_dn")
 
-[node name="StateLight" type="Node2D" parent="."]
-script = ExtResource("11_dn")
+[node name="HullCrusher" type="Node" parent="."]
+script = ExtResource("90_crush")
 
 [node name="ModularHull" type="Node" parent="."]
 script = ExtResource("9_dn")
@@ -260,9 +262,6 @@ shape = SubResource("RectangleShape2D_tube")
 
 [node name="HomingPoint" type="Marker2D" parent="Modules/TorpedoTube"]
 
-[node name="Light" type="Node2D" parent="Modules/TorpedoTube"]
-script = ExtResource("11_dn")
-
 [node name="MissileRack" type="Node2D" parent="Modules"]
 position = Vector2(0, 110)
 script = ExtResource("10_dn")
@@ -285,9 +284,6 @@ script = ExtResource("4_dn")
 shape = SubResource("RectangleShape2D_rack")
 
 [node name="HomingPoint" type="Marker2D" parent="Modules/MissileRack"]
-
-[node name="Light" type="Node2D" parent="Modules/MissileRack"]
-script = ExtResource("11_dn")
 
 [node name="BroadsidePort" type="Node2D" parent="Modules"]
 position = Vector2(84, 20)
@@ -312,9 +308,6 @@ shape = SubResource("RectangleShape2D_broadside")
 
 [node name="HomingPoint" type="Marker2D" parent="Modules/BroadsidePort"]
 
-[node name="Light" type="Node2D" parent="Modules/BroadsidePort"]
-script = ExtResource("11_dn")
-
 [node name="BroadsideStarboard" type="Node2D" parent="Modules"]
 position = Vector2(-84, 20)
 script = ExtResource("10_dn")
@@ -338,9 +331,6 @@ script = ExtResource("4_dn")
 shape = SubResource("RectangleShape2D_broadside")
 
 [node name="HomingPoint" type="Marker2D" parent="Modules/BroadsideStarboard"]
-
-[node name="Light" type="Node2D" parent="Modules/BroadsideStarboard"]
-script = ExtResource("11_dn")
 
 [node name="ShieldGenerator" type="Node2D" parent="Modules"]
 position = Vector2(0, 30)
@@ -472,6 +462,9 @@ rest_bearing_deg = 90.0
 traverse_deg_override = 110.0
 pool_period_factor = 0.45
 
+[node name="Light" type="Node2D" parent="Modules/TorpedoTube"]
+script = ExtResource("11_dn")
+
 [node name="MountSlots" type="Node2D" parent="Modules/MissileRack"]
 
 [node name="Slot0" type="Marker2D" parent="Modules/MissileRack/MountSlots"]
@@ -479,6 +472,9 @@ script = ExtResource("16_dn")
 variant = 9
 rest_bearing_deg = 90.0
 pool_period_factor = 0.45
+
+[node name="Light" type="Node2D" parent="Modules/MissileRack"]
+script = ExtResource("11_dn")
 
 [node name="MountSlots" type="Node2D" parent="Modules/BroadsidePort"]
 
@@ -505,6 +501,9 @@ rest_bearing_deg = 0.0
 traverse_deg_override = 40.0
 pool_period_factor = 0.45
 
+[node name="Light" type="Node2D" parent="Modules/BroadsidePort"]
+script = ExtResource("11_dn")
+
 [node name="MountSlots" type="Node2D" parent="Modules/BroadsideStarboard"]
 
 [node name="Bow" type="Marker2D" parent="Modules/BroadsideStarboard/MountSlots"]
@@ -529,6 +528,9 @@ variant = 6
 rest_bearing_deg = 180.0
 traverse_deg_override = 40.0
 pool_period_factor = 0.45
+
+[node name="Light" type="Node2D" parent="Modules/BroadsideStarboard"]
+script = ExtResource("11_dn")
 
 [node name="Bay" type="Node2D" parent="Modules/TorpedoTube"]
 script = ExtResource("17_dn")

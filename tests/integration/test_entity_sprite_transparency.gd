@@ -27,17 +27,15 @@
 ##
 ## Fully-opaque-pixel fraction < `MAX_OPAQUE_FRACTION` (0.90) per texture. Deliberately loose, not
 ## an art-direction rule: the sprite that is wrong measures 100.00%, and the highest legitimate
-## value in the sweep is `assault.png` at 58.03%, then `ram_corvette.png` at 55.21% (it was the old 32 px Ram Ship sprite at 67.19%
-## before the Ram Corvette got its own hull) — 32 points of headroom. This file has no opinion on any sprite
-## between 59% and 90%.
+## values in the sweep (re-measured in Phase 17 t1, 133 textures) are `minefield_beacon.png` at 87.50%,
+## the gunship `hull.png` at 86.97% and `shield_generator.png` at 86.46%: large hulls drawn to their
+## hurtbox. This file has no opinion on any sprite below 90%.
 ##
 ## The four-corners-at-alpha-0 assertion is scoped to the boss hull (`fortress_hull.png` today) **alone, deliberately.
 ## Do not generalise it into the sweep.** Corner alpha measured across the set this walk collects:
-## 3 of 16 legitimate textures have fully opaque corners — `h_assault_fighter.png`,
-## `Rocket_blue.png`, `rocket.png` — plus `drones.png` at 2 of 4, plus 2 more
-## (`big_asteroid_tileset.png`, `small_asteroid_tileset.png`) among the atlas sheets this walk
-## does not reach. They are atlas sheets whose cells butt against the sheet edge, and they are
-## correct. A generalised corner rule would be a false-positive machine.
+## 5 textures have fully opaque corners — `h_assault_fighter.png`, `Rocket_blue.png`, `rocket.png`,
+## `big_asteroid_tileset.png`, `small_asteroid_tileset.png`. They are sheets whose cells butt against
+## the sheet edge, and they are correct. A generalised corner rule would be a false-positive machine.
 ##
 ## ── What the walk reaches, and what it knowingly does not ────────────────────────────────────
 ##
@@ -60,14 +58,6 @@
 ## merely intended: `SceneState.get_node_type()` returns `""` for an instanced node, so the walk
 ## *cannot* accidentally recurse into an instanced child (the fortress's `HullBeams/Spoke0..3/Beam`); a scene that lives under a
 ## scope root is walked in its own right.
-##
-## **Both asteroid hazards are uncovered, and the gap is not self-healing.**
-## `big_asteroid.tscn:27` and `small_asteroid.tscn:30` each carry a bare `Sprite2D` with no stored
-## `texture`; each sheet is assigned at runtime from the root's `tileset_texture` export, and
-## `small_asteroid.tscn` points at `small_asteroid_tileset.png`, not the big one — so it is the
-## same gap, not a mitigation for the other. The race scenes reference them but are out of scope.
-## The two sheets measure 65.82% and 37.11% opaque today and are correct. Covering them would mean
-## instantiating entities, which is the thing this walk exists to avoid.
 ##
 ## `assault/scenes/race/` and `assault/scenes/levels/` are out of scope on purpose: racers are
 ## drawn on an opaque track surface, and level scenes legitimately hold full-bleed backdrops —

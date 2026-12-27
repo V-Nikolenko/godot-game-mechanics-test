@@ -485,6 +485,30 @@ func test_the_ladder_batteries_shields_core_critical(mode: String = use_paramete
 	assert_eq(driver.current_id(), &"critical", "%s: exactly 40 %% enters critical" % mode)
 
 
+func test_the_config_critical_ratio_wins_over_the_scenes(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var f := _spawn(h, SPAWN, {"critical_core_ratio": 0.6})
+	var other := _spawn(h, Vector2(640.0, -600.0))
+	for id in [&"battery_sweep", &"battery_missiles", &"shield_north", &"shield_south"]:
+		_part(f, id).destroy()
+		await _settle()
+	var core := _part(f, &"core")
+	var threshold := roundi(0.6 * SHIPPED.core_health)
+	core.hurt_box.received_damage.emit(SHIPPED.core_health - threshold - 1)
+	assert_eq(f.phase_driver().current_id(), &"core_exposed", "%s: boundary: one point above 60 %%" % mode)
+	core.hurt_box.received_damage.emit(1)
+	assert_eq(f.phase_driver().current_id(), &"critical", "%s: exactly 60 %% enters critical" % mode)
+	assert_eq(other.phase_driver().phase(3).health_ratio, SHIPPED.critical_core_ratio, "%s: a second fortress keeps its own" % mode)
+
+
+func test_the_config_battery_losses_win_over_the_scenes(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var f := _spawn(h, SPAWN, {"shields_exposed_battery_losses": 1})
+	_part(f, &"battery_sweep").destroy()
+	await _settle()
+	assert_eq(f.phase_driver().current_id(), &"shields_exposed", "%s: one battery is enough" % mode)
+
+
 # ══ 6. §25: every declared change shows in phase_snapshot() ═════════════════════════════════════
 
 func test_each_phase_shows_its_declared_changes(mode: String = use_parameters(MODES)) -> void:
@@ -541,7 +565,7 @@ func test_each_phase_shows_its_declared_changes(mode: String = use_parameters(MO
 	assert_eq(before[&"reinforcements"], [[&"hangar", &"north_defenders", &"south_defenders"], 0], "%s: the bays activated, no surge before critical" % mode)
 	assert_eq(f.phase_snapshot()[&"reinforcements"], [[&"hangar", &"north_defenders", &"south_defenders"], 4], "%s: the hangar surge of 4 is queued on critical" % mode)
 
-	# The critical core light blinks COMMIT / OFF on the config period (hand-stepped; nothing awaited in between).
+	# The critical core light blinks VENTING / OFF on the config period (hand-stepped; nothing awaited in between).
 	var light := core.get_node("Light") as StateLight
 	var period := SHIPPED.core_blink_period
 	f.set_process(false)  # the real idle tick toggled it while the frames above ran: start the hand-stepped blink from its entry state
@@ -555,7 +579,7 @@ func test_each_phase_shows_its_declared_changes(mode: String = use_parameters(MO
 	states.append(light.get_state())
 	f._process(period)
 	states.append(light.get_state())
-	assert_eq(states, [StateLight.State.COMMIT, StateLight.State.COMMIT, StateLight.State.OFF, StateLight.State.COMMIT], "%s: the blink" % mode)
+	assert_eq(states, [StateLight.State.VENTING, StateLight.State.VENTING, StateLight.State.OFF, StateLight.State.VENTING], "%s: the blink" % mode)
 	var during := f.phase_snapshot()
 	f._process(period)
 	assert_eq(f.phase_snapshot(), during, "%s: the blink itself never changes the snapshot" % mode)
@@ -700,7 +724,7 @@ func test_homing_steers_at_the_nearest_live_vulnerable_part(mode: String = use_p
 func test_the_config_wins_and_the_children_read_the_private_copy(mode: String = use_parameters(MODES)) -> void:
 	var expected := {
 		"max_health": 1500, "collision_damage": 40, "score_value": 1500, "counts_toward_wave_clear": true, "counts_as_escape": true,
-		"wreck_chance": 0.0, "battery_health": 260, "hangar_health": 300, "shield_node_health": 360, "core_health": 1500,
+		"wreck_chance": 1.0, "capital_wreck": &"space_fortress", "battery_health": 260, "hangar_health": 300, "shield_node_health": 360, "core_health": 1500,
 		"sector_shield_capacity": 120, "sector_shield_regen_delay": 3.0, "sector_shield_regen_seconds": 2.0, "sector_shield_reboot_seconds": 5.0,
 		"sector_shield_pad": 8.0, "shields_exposed_battery_losses": 2, "critical_core_ratio": 0.4, "core_blink_period": 0.25,
 		"death_sequence_duration": 2.4, "death_blast_count": 10, "emp_factor": 0.4, "escort_cap_open_space": 6, "escort_cap_assault": 4,

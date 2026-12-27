@@ -3,9 +3,9 @@
 **Role:** Heavy charger wearing three breakable armour plates. Bullets glance off it; rockets knock the plates off one at a time, and only then does the hull take damage.
 **Fantasy / threat:** A battering ram you have to *open* before you can kill it. Touching it hurts and shoves you away.
 
-> **Build state (Phase 4, complete).** The armour and its ARMOR contact profile (t16), the predicted-intercept charge,
-> plate glow, stagger, faster exposed hull and Assault budget rules (t17), the hull and plate sprites (t18), the hub idle
-> (t19), the hub patrol (t20) and level 1 off rails in every section (Deep Space and Planet Approach t21, Cloud Descent t22) are built.
+> **Build state:** the armour and its ARMOR contact profile, the predicted-intercept charge, plate glow, stagger, faster
+> exposed hull and Assault budget rules, the sprites, the hub idle and hub patrol are built. Level 1's rams fly routes and
+> charge on cues.
 > Plan: `docs/plans/cmufs7ele0015nm2xvag3vrwc/3-plan.md` §2.6; task plans `docs/plans/cmuyk2qq8008xoa2xxoq1frgn/3-plan.md`
 > (armour) and `docs/plans/cmuyk2qqb0091oa2xy7yn9sxa/3-plan.md` (charge).
 > Known gaps: see `docs/epics-done/cmufs7ele0015nm2xvag3vrwc/REPORT.md`.
@@ -21,7 +21,7 @@
 | Contact | 50 armoured (`collision_damage`), any phase, with a 260 px/s shove (`armor_shove_speed`); 60 exposed (`exposed_collision_damage`), during CHARGE only, no shove |
 | Speed | `cruise_speed` 280 (exposed 340), `acceleration` 500, `charge_speed` 620 (exposed 700), `exit_speed` 560 (Assault DISENGAGE; 500 until t22, raised as a pre-approved lever for Cloud Descent's deadline) |
 | Body | `CircleShape2D` r 34, shared by the body, the root `HurtBox` (default `DefenseProfile`, mask 1121) and `ContactHitBox`; the plates reach 42 px (an 84 px ship) |
-| Sprite | `ram_corvette.png` (84 x 84, nose-down, no plates painted on; `Sprite2D`, no rotation or scale). Each plate's `Sprite` shows `ram_plate_front.png` (front) or `ram_plate_side.png` (right; the left plate sets `flip_h`), tinted by `ArmorPlate.set_glow()`. The old Ram Ship PNGs are deleted |
+| Sprite | `ram_corvette.png` (84 x 84, nose-down, no plates painted on; `Sprite2D`, no rotation or scale). Each plate's `Sprite` shows `ram_plate_front.png` (front) or `ram_plate_side.png` (right; the left plate sets `flip_h`), tinted by `ArmorPlate.set_glow()`. Steel-blue edge light on the outline (`scripts/rim-sprite.sh`, Phase 17) so it reads against space |
 | Scene / config | `ram_corvette.tscn` / `ram_corvette_config.tres` (flat `RamCorvetteConfig`) |
 
 ---
@@ -66,7 +66,7 @@ Signals: `armor_deflected(damage: int)`, `plate_broken(plate_name: StringName)`,
   `phase_changed(new_phase: int)`.
   - **APPROACH** at `cruise_speed` until within `engage_range` (420). Open Space: an intercept 0.5 s ahead. Assault: the
     same intercept point offset `assault_side_offset` (240) beside the player (the side it is on; a centred spawn
-    takes the roomier corridor half, then a seeded coin) and above/below it, so the charge is diagonal (level-1
+    takes the roomier corridor half, then a seeded coin) and above/below it, so the charge is diagonal (above-screen
     spawns: 28-43° off vertical).
   - **Attack gate:** LINE_UP only with `budget.remaining() >= line_up_cap + ATTACK_GATE_MARGIN` (0.5 + 0.05 s; INF
     in Open Space), so a line-up always becomes a wind-up before the budget expires.
@@ -90,7 +90,8 @@ Signals: `armor_deflected(damage: int)`, `plate_broken(plate_name: StringName)`,
     / STAGGER) and turns its nose onto the aim, P̂ = the player `clamped_lead_time(d, charge speed, 0.15, 0.6)` ahead,
     clamped to the corridor. Ends early once within 8° and at a crawl.
   - **WIND_UP** (0.65 s): a 20 px/s creep along the aim, every live plate's glow ramps to 1, `StateLight` CHARGING.
-    The aim tracks P̂ at ≤ 0.8 rad/s for the first 60 %, then freezes (`charge_dir`, `charge_point`).
+    The aim tracks P̂ at ≤ 0.8 rad/s for the first 60 %, then freezes (`charge_dir`, `charge_point`) and the light turns COMMIT
+    (white) for the rest of the wind-up and the charge.
   - **CHARGE:** `mover.boost` along the frozen aim to `overshoot` (220 px) past the point, never longer than
     `charge_max_time` (1.45 s). `StateLight` COMMIT. Never re-aimed.
   - **WIDE_TURN:** the heading turns toward the player at `wide_turn_rate` (1.4 rad/s) at cruise; the glow fades over
@@ -107,10 +108,10 @@ Signals: `armor_deflected(damage: int)`, `plate_broken(plate_name: StringName)`,
 - **Mover:** `EnemyMover` AUTO (`acceleration` 500, `max_turn_rate` 2.2). The script has no `_physics_process`.
 - **Contact:** `ContactProfile` mode ARMOR — armed at setup and never detonates or hurts its owner. Armoured it stays
   armed in every phase; exposed, the brain arms it only during CHARGE.
-- **Rails:** `suspend_ai()` keeps the ARMOR contact armed for life; the brain switches its `StateLight` off and latches
-  `suspended`, so a plate break or exposure on a rail changes no phase and never disarms it. Nothing fires.
-- **Group:** `enemies` (homing locks, beam, boost, EMP checks). The legacy `ram_ships` group is gone, and with it
-  `bullet.gd`'s rule that stopped the Sniper Shot on a ram.
+- **Routes:** `suspend_ai()` keeps the ARMOR contact armed for life; the brain switches its `StateLight` off and latches
+  `suspended`, so a plate break or exposure on a route changes no phase and never disarms it. A route Ram charges only on a
+  `charge` cue (below).
+- **Group:** `enemies` (homing locks, beam, boost, EMP checks).
 - **Death / scoring:** `BaseEnemy` emits `died`, awards `score_value` 35.
 
 ---
@@ -150,21 +151,17 @@ Open Space only (`budget.active == false` and not `start_engaged`); Assault star
 
 ## Spawn notes
 
-- WaveBuilder method: `b.ram()` — see `docs/enemy-roster.md`. Level 1 spawns it with no rail in every section (t21, t22). Cloud Descent's
-  73.2 s ram is the tightest row of its ENEMIES_CLEARED deadline (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*): it took both
-  pre-approved levers, `exit_speed` 500 -> 560 and `engage_seconds` 4.5 -> 4.0 (still one charge per life;
-  latest WIND_UP 3.07 s of 4.0).
+- WaveBuilder method: `b.ram()` — see `docs/enemy-roster.md`. Level 1's rams are route spawns of `level_1_layout.tscn`: brain
+  suspended, each charge a `charge` cue.
 
 ## Tests
 
 - `tests/integration/test_ram_corvette.gd` — plate-by-plate vulnerability with real bullets, warheads, homing and
   warhead volleys through a real `RocketState`, the Sniper Shot, the beam, engine boost / EMP, contact, deferred
-  exposure, `homing_point`, rails; real-projectile rows in both harnesses.
+  exposure, `homing_point`, a suspended brain; real-projectile rows in both harnesses.
   The t17 rows (both harnesses unless noted): charge direction against the frozen P̂, wind-up length / crawl / glow,
   overshoot, the boost and LINE_UP caps, the miss and wide turn, contact and braking by phase, stagger, exposed stats
-  and evasion, the Assault diagonal, the gate margin, expiry by state, Open Space repeat charges, and the
-  attack-in-budget row over every level-1 ram offset through a real `WaveManager` (times printed) with its
-  cruise-160 boundary.
+  and evasion, the Assault diagonal, the gate margin, expiry by state and Open Space repeat charges.
 - `tests/integration/test_enemy_dual_mode.gd` — APPROACH identical in both modes (Assault side offset zeroed); DISENGAGE frees it in Assault only.
 - `tests/integration/test_player_bullet_lifetime.gd` — a launched bullet is not consumed by a live plate, is by an
   exposed hull; an armoured Corvette no longer stops a Sniper Shot.
@@ -182,6 +179,32 @@ ram_corvette/
 └── ram_corvette_config.gd / .tres
 ```
 
+## Design checklist (IDEAS §43)
+
+**Combat verb:** Can you open the armour, then sidestep?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A heavy round hull with three glowing plates, 84 px across with them, hull drawn 74 × 79 (class 72–96, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | Charges from inside `engage_range` 420. |
+| 3 | Movement signature? | Brakes, aims, a straight charge at `charge_speed` 620, a wide turn (`wide_turn_rate` 1.4). |
+| 4 | How does it attack? | Contact: 50 armoured with a 260 px/s shove (`collision_damage`, `armor_shove_speed`), 60 exposed, only in the charge. |
+| 5 | Player approaches from behind? | Weak: it only turns toward the player (`max_turn_rate` 2.2); an exposed one strafes out of the player's aim (`evade_speed` 180). |
+| 6 | Player boosts away? | It leads the charge by up to `lead_max` 0.6 s and goes home beyond `lose_radius` 1300. |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: an approach beside the player (`assault_side_offset` 240), one charge per `engage_seconds` 4. |
+| 8 | Retreat or reposition? | WIDE_TURN after a charge, then lines up again; DISENGAGE at `exit_speed` 560 in Assault. |
+| 9 | Distinct telegraph? | Plates glow and yellow for `wind_up_seconds` 0.65, white from the tick the aim freezes (`windup_track_fraction` 0.6) through the charge (`test_ram_corvette.gd`). |
+| 10 | Does killing it change the encounter? | Its `Plates` throw debris as they break (`test_a_broken_plate_spawns_one_fragment_moving_away_from_the_hull`), and killing it removes the shove (`armor_shove_speed` 260) that pushes the player into wells (`test_the_armor_shove_pushes_the_player_toward_the_well`, both in `test_ram_corvette.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: a player-relative intercept, no camera (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_ram_corvette.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain's diagonal approach; on a route a `charge` cue with the same lead rule (`test_route_actions_dash.gd`). |
+| 13 | Does its sprite communicate its state? | Yes: each plate's `Sprite` under `Plates` glows and disappears when broken; the `StateLight` shows the charge. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
+| 14 | Armour, shields, weak points? | Three plates of `plate_health` 50 under `Plates`: bullets deflect, rockets or two Sniper Shots break them (`test_bullets_glance_off_hull_and_plates`, `test_a_sniper_shot_chips_a_plate_and_passes_the_armoured_hull` in `test_ram_corvette.gd`); hull `max_health` 120. |
+| 15 | Works alone? | Yes: the plate fight and the charge need no ally (`test_plates_fall_one_by_one_and_only_then_the_hull_is_hurt` in `test_ram_corvette.gd`). |
+| 16 | Better combined with? | The Support Ship (`support_ram` encounter and the ambient pair, `test_encounter_dynamic.gd`): it shields and repairs the exposed hull. |
+| 17 | Deterministic tests? | `test_ram_corvette.gd`, `test_route_actions_dash.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** a route Ram always charges at `charge_speed`, never the faster exposed speed (accepted: the cue owns the timing); no rear defence, it can only turn to face a player behind it (accepted: getting behind it between charges is the counterplay). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
+
 ## Encounter lifecycle (Phase 13)
 
 In the Open Space hub this ship is a member of an `Encounter` (`open_space/systems/encounters/`), and its brain builds its idle through `EnemyBrain.new_anchor_idle()`. When the director gives the brain an `EncounterTether` it gains, on top of the hub idle above: a 2.0 s **track grace** after losing the player (it keeps chasing), a 5.0 s **search** at the last-seen point (cut short by the player re-entering `perceive_radius`: REENGAGE, a notice of `notice_time` x 0.5), a **leash** round the encounter anchor (past it the ship is LEASHED, goes home and ignores re-notice until it arrives; the group is ordered home on the tick a member enters LEASHED, and a hit re-engages members inside 0.75 x leash) and a **regroup slot**: RETURNING goes through `EnemyBrain.return_home()` -> `mover.regroup()`, so a squad spreads on a ring round its post instead of stacking. It is never despawned by the camera; only a dynamic encounter's cleanup frees it. With `tether == null` (Assault, any test that builds the brain alone) it behaves exactly as before. Gates: `tests/integration/test_encounter_lifecycle_brains.gd`, `test_encounter.gd`. Nothing here was play-tested.
@@ -192,7 +215,7 @@ The shipped `ram_corvette_config.tres` sets **BURSTS** with `idle_burst_preset` 
 
 ## Route charge (Phase 15 t12)
 
-A route Ram Corvette acts through `RamCorvetteRouteActions`: `charge(telegraph = wind_up_seconds, speed = charge_speed, seconds = charge_max_time, lead)`, the shared `RouteDash`. The lead is the brain's LINE_UP rule, `Steering.clamped_lead_time(distance, charge_speed, lead_min, lead_max)`, evaluated at the lock on the player's velocity: this is §20's "the ram predicts horizontal and diagonal movement" (an authored `lead` > 0 overrides it). Plates glow 0 to 1 across the telegraph and stay lit through the flight (`set_plate_glow()`); the light is CHARGING, then ARMED, then OFF. The ARMOR contact is armed for life on a route, so the config's `collision_damage` applies during the charge (an exposed hull's `exposed_collision_damage` comes from `_expose()`); the charge speed is always `charge_speed` (not `exposed_charge_speed`). The Ram stays immune to EMP. Gate `tests/integration/test_route_actions_dash.gd`.
+A route Ram Corvette acts through `RamCorvetteRouteActions`: `charge(telegraph = wind_up_seconds, speed = charge_speed, seconds = charge_max_time, lead)`, the shared `RouteDash`. The lead is the brain's LINE_UP rule, `Steering.clamped_lead_time(distance, charge_speed, lead_min, lead_max)`, evaluated at the lock on the player's velocity: this is §20's "the ram predicts horizontal and diagonal movement" (an authored `lead` > 0 overrides it). Plates glow 0 to 1 across the telegraph and stay lit through the flight (`set_plate_glow()`); the light is CHARGING, then COMMIT from the lock for the whole charge, then OFF. The ARMOR contact is armed for life on a route, so the config's `collision_damage` applies during the charge (an exposed hull's `exposed_collision_damage` comes from `_expose()`); the charge speed is always `charge_speed` (not `exposed_charge_speed`). The Ram stays immune to EMP. Gate `tests/integration/test_route_actions_dash.gd`.
 
 ## Assault: route actions (Phase 15)
 

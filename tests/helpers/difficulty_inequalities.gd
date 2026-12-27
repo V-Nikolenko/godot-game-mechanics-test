@@ -23,7 +23,8 @@ extends RefCounted
 
 
 ## Every registered rule (t4 added the first two, t5 the Ram's four and the Sniper's one, t6 the corvette's, the Mine Layer's and
-## the Hacker's, t7 the two rocket rules, t8 the Dreadnought's two, the Fortress's two and the Heavy Gunship's two).
+## the Hacker's, t7 the two rocket rules, t8 the Dreadnought's two, the Fortress's two and the Heavy Gunship's two;
+## Phase 18 t6 the Carrier's side beam, t10 its ram; Phase 20 t7 the beam's warning, t9 the Gunship's broadside wall).
 static func rules() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append({
@@ -151,6 +152,34 @@ static func rules() -> Array[Dictionary]:
 		"levels": EnemyDifficulty.MASK_ALL,
 		"check": _check_heavy_gunship_break_window,
 		"reason": "A break-away never defers DISENGAGE past the attack window: break_seconds <= brain.attack_window() (test_heavy_gunship.gd:293). The window is the built cannon mount's, whose charge is a telegraph field.",
+	})
+	out.append({
+		"name": "broadside_wall_leave",
+		"scene": "res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_broadside_wall_leave,
+		"reason": "The broadside wall can be left while it still warns: charge_seconds >= 0.25 s + (half the wall + the round's half extent + the larger player hurt radius) / the slower player's cruise, about 0.475 s (test_turret_mount_variants.gd _leave_seconds()). charge_seconds is a telegraph field, floored at 0.5.",
+	})
+	out.append({
+		"name": "carrier_side_beam_fits_period",
+		"scene": "res://assault/scenes/enemies/carrier/carrier.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_carrier_side_beam_fits_period,
+		"reason": "A side beam refuses start() while it warns or is lit: side_beam_period >= side_beam_telegraph + commit_seconds + active_seconds + 1/60 (3.72 s at Normal, 4.08 s at Easy). side_beam_period is a cooldown field, floored at 4.0; side_beam_telegraph a telegraph field.",
+	})
+	out.append({
+		"name": "carrier_side_beam_leave",
+		"scene": "res://assault/scenes/enemies/carrier/carrier.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_carrier_side_beam_leave,
+		"reason": "The beam's warning leaves time to step off its line: side_beam_telegraph >= 0.25 s + (beam half width + the larger player hurt radius) / the slower player's cruise, about 0.34 s. side_beam_telegraph is a telegraph field, floored at 1.0.",
+	})
+	out.append({
+		"name": "carrier_ram_lane",
+		"scene": "res://assault/scenes/enemies/carrier/carrier.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_carrier_ram_lane,
+		"reason": "The frozen ram lane leaves time to step out: ram_wind_up_seconds x (1 - ram_track_fraction) >= (88 + player hurt radius) / cruise + 0.25 for both player ships (test_carrier_ram.gd). ram_wind_up_seconds is a telegraph field, floored at 1.0; ram_track_fraction stays untagged.",
 	})
 	return out
 
@@ -317,8 +346,19 @@ static func _check_dreadnought_ram_lane(entity: Object) -> String:
 	var ship := entity as Dreadnought
 	if ship == null or ship.config == null:
 		return "the entity is not a configured Dreadnought"
+	return _lane_error(ship, ship.config.ram_wind_up_seconds * (1.0 - ship.config.ram_track_fraction))
+
+
+static func _check_carrier_ram_lane(entity: Object) -> String:
+	var ship := entity as Carrier
+	if ship == null or ship.config == null:
+		return "the entity is not a configured Carrier"
+	return _lane_error(ship, ship.config.ram_wind_up_seconds * (1.0 - ship.config.ram_track_fraction))
+
+
+## A ram lane as wide as [param ship]'s hull, frozen for [param window] s: both player ships must get from its middle to clear of it, 0.25 s of reaction included.
+static func _lane_error(ship: Node, window: float) -> String:
 	var hull := (ship.get_node(^"CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D
-	var window: float = ship.config.ram_wind_up_seconds * (1.0 - ship.config.ram_track_fraction)
 	for path: String in ["res://assault/scenes/player/player_fighter.tscn", "res://open_space/scenes/entities/player/player_ship.tscn"]:
 		var player := (load(path) as PackedScene).instantiate()
 		var radius := 0.0
@@ -332,6 +372,62 @@ static func _check_dreadnought_ram_lane(entity: Object) -> String:
 		var need: float = (hull.size.x * 0.5 + radius) / cruise + 0.25
 		if radius <= 0.0 or window < need - 1e-6:
 			return "%s: %.4f s of frozen lane, %.4f s needed to clear it" % [path.get_file(), window, need]
+	return ""
+
+
+## The beam family's terms (BEAMS.md, `test_enemy_beams.gd`): the larger player hurtbox's circumscribed radius about the body origin and the slower cruise speed.
+static func _check_carrier_side_beam_leave(entity: Object) -> String:
+	var carrier := entity as Carrier
+	if carrier == null or carrier.config == null:
+		return "the entity is not a built Carrier"
+	var half := 0.0
+	for id: StringName in [CarrierBrain.GUN_PORT, CarrierBrain.GUN_STARBOARD]:
+		half = maxf(half, carrier.side_beam(id).hit_half_width)
+	var terms := _player_terms()
+	var radius: float = terms["radius"]
+	var need: float = (half + radius) / float(terms["cruise"]) + 0.25
+	if radius <= 0.0 or carrier.config.side_beam_telegraph < need - 1e-6:
+		return "%.4f s of warning, %.4f s needed to leave the line" % [carrier.config.side_beam_telegraph, need]
+	return ""
+
+
+## Both player ships' worst case: `radius`, the larger hurt radius, and `cruise`, the slower `cruise_speed()`.
+static func _player_terms() -> Dictionary:
+	var radius := 0.0
+	var cruise := INF
+	for path: String in ["res://assault/scenes/player/player_fighter.tscn", "res://open_space/scenes/entities/player/player_ship.tscn"]:
+		var player := (load(path) as PackedScene).instantiate() as PlayerBase
+		var hurt := player.get_node(^"HurtBox") as Node2D
+		for cs: CollisionShape2D in hurt.find_children("*", "CollisionShape2D", false, false):
+			var at := hurt.transform * cs.transform
+			var far := cs.shape.get_rect().end.length()  # player hurt shapes are centred circles
+			radius = maxf(radius, at.origin.length() + far * maxf(absf(at.get_scale().x), absf(at.get_scale().y)))
+		cruise = minf(cruise, player.cruise_speed())
+		player.free()
+	return {"radius": radius, "cruise": cruise}
+
+
+static func _check_broadside_wall_leave(entity: Object) -> String:
+	var gunship := entity as HeavyGunship
+	if gunship == null or gunship.modular_hull() == null:
+		return "the entity is not a built HeavyGunship"
+	var terms := _player_terms()
+	var walls := 0
+	for part in gunship.modular_hull().modules():
+		for mount in part.mounts():
+			var wall := mount as BroadsideWallMount
+			if wall == null:
+				continue
+			walls += 1
+			var round_ := wall.round_scene.instantiate()
+			var size := (round_.get_node("HitBox/CollisionShape2D") as CollisionShape2D).shape.get_rect().size
+			round_.free()
+			var reach: float = float(wall.wall_count - 1) * 0.5 * wall.wall_spacing + maxf(size.x, size.y) * 0.5 + float(terms["radius"])
+			var need: float = 0.25 + reach / float(terms["cruise"])
+			if float(terms["radius"]) <= 0.0 or wall.charge_seconds < need - 1e-6:
+				return "%.4f s of warning, %.4f s needed to leave the wall" % [wall.charge_seconds, need]
+	if walls == 0:
+		return "no BroadsideWallMount on the entity"
 	return ""
 
 
@@ -356,6 +452,18 @@ static func _check_fortress_spoke_fits_period(entity: Object) -> String:
 		for field: StringName in [&"spoke_period", &"critical_spoke_period"]:
 			if float(fortress.config.get(field)) < busy - 1e-6:
 				return "%s %.3f s is under the spoke's busy time %.3f s" % [field, fortress.config.get(field), busy]
+	return ""
+
+
+static func _check_carrier_side_beam_fits_period(entity: Object) -> String:
+	var carrier := entity as Carrier
+	if carrier == null or carrier.config == null:
+		return "the entity is not a built Carrier"
+	for id: StringName in [CarrierBrain.GUN_PORT, CarrierBrain.GUN_STARBOARD]:
+		var beam := carrier.side_beam(id)
+		var busy: float = carrier.config.side_beam_telegraph + beam.commit_seconds + beam.active_seconds + 1.0 / 60.0
+		if carrier.config.side_beam_period < busy - 1e-6:
+			return "side_beam_period %.3f s is under the busy time %.3f s of the beam on %s" % [carrier.config.side_beam_period, busy, id]
 	return ""
 
 

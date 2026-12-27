@@ -155,6 +155,7 @@ func _ready() -> void:
 		p.destroyed.connect(_on_part_destroyed)
 	_driver.phase_entered.connect(_on_phase_entered.bind(TRACK_HULL))
 	_engine_driver.phase_entered.connect(_on_phase_entered.bind(TRACK_ENGINES))
+	_driver.own_phase(&"critical").health_ratio = cfg.critical_core_ratio
 	_driver.bind(_hull, health)
 	_engine_driver.bind(_hull, health)
 	set_process(false)
@@ -318,7 +319,7 @@ func _show_list_smoke(side: int) -> void:
 		starboard.visible = side < 0
 
 
-## The `critical` core blink (COMMIT / OFF every `core_blink_period`, never over a wreck: `StateLight` has no COMMIT blink) and the `crippled` emergency
+## The `critical` core blink (VENTING / OFF every `core_blink_period`, orange: an overloading reactor; never over a wreck) and the `crippled` emergency
 ## strobe (`EmergencyLights.visible` every `emergency_strobe_period`), independently; off once neither runs or dying.
 func _process(delta: float) -> void:
 	var blinking := _step_blink(delta)
@@ -339,7 +340,7 @@ func _step_blink(delta: float) -> bool:
 		return true
 	_blink_left = maxf(_blink_left + (config.core_blink_period if config != null else 0.25), 0.0)
 	_blink_lit = not _blink_lit
-	light.set_state(StateLight.State.COMMIT if _blink_lit else StateLight.State.OFF)
+	light.set_state(StateLight.State.VENTING if _blink_lit else StateLight.State.OFF)
 	return true
 
 
@@ -427,6 +428,7 @@ func _finish_death() -> void:
 	var escorts := EscortContainer.of(self)
 	if escorts != null:
 		escorts.queue_free()
+	_maybe_leave_wreck()  # only now: solid pieces would stand under the explosions
 	queue_free()
 
 
@@ -457,6 +459,31 @@ func homing_point(from: Vector2) -> Vector2:
 			best_d = d
 			best = at
 	return best
+
+
+## Duck type for `HullCrusher` (Phase 19 t12): true only while the ram charges.
+func is_ramming() -> bool:
+	return _brain_node.phase == DreadnoughtBrain.Phase.CHARGE
+
+
+## Duck type for hazards, mines and EMP (Phase 19 t6): distance from [param at] to the hull, 0 inside.
+func hull_gap(at: Vector2) -> float:
+	return HullReach.gap(hurt_box, at)
+
+
+## Duck type for `Hazards.pulse_damage()`: the hull is armour, so a blast touching it is paid by the nearest open part, one per pulse. Null
+## beyond [param radius], with no part open, or while dying.
+func hazard_hurt_box(at: Vector2, radius: float) -> HurtBox:
+	if _dying or hull_gap(at) > radius:
+		return null
+	var open := HullReach.nearest_open_part(modular_hull(), at)
+	return open.hurt_box if open != null else null
+
+
+## Duck-typed energy question (`EnergyHitScan`, Phase 19 t17): the hurtboxes an enemy beam or ring crossing the hull can damage. None while dying.
+func beam_hurt_boxes() -> Array[HurtBox]:
+	var none: Array[HurtBox] = []
+	return none if _dying else HullReach.open_hurt_boxes(modular_hull())
 
 
 ## The hull is armour: no player projectile is ever consumed by it (it flies on to the parts).

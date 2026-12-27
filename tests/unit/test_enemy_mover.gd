@@ -817,6 +817,29 @@ func test_a_los_blocker_claimed_by_the_actor_is_dropped_and_nothing_else_is() ->
 	assert_ne(holder.actor.velocity, request, "a well is never dropped, claimed or not")
 
 
+## Phase 19 t8 (the Dreadnought): with `avoid_by_heading` the brain bends its own heading through `steer_clear()`; `step()` neither bends the request
+## nor forgets the side chosen (a boost does).
+func test_avoid_by_heading_leaves_the_request_and_keeps_the_side_until_a_boost() -> void:
+	var request := Vector2(120.0, 0.0)
+	var obstacle := _obstacle(Vector2(300.0, 0.0), 100.0)
+	var mover := _rig(func(m: EnemyMover) -> void:
+		_avoider(m)
+		m.avoid_by_heading = true)
+	assert_eq(mover.steer_clear(request, Steering.CONTEXT_LOOKAHEAD), request, "control: out of the ordinary lookahead's reach")
+	var out := mover.steer_clear(request, 4.0)
+	assert_ne(out, request, "a long lookahead bends it")
+	_advance(mover, request)
+	assert_eq(mover.actor.velocity, request, "step() does not bend it")
+	assert_eq(mover._avoid_prev, out.normalized(), "and keeps the side chosen")
+	mover.boost(Vector2.RIGHT, 100.0, DT_EXACT)
+	_advance(mover, request)
+	assert_eq(mover._avoid_prev, Vector2.ZERO, "a boost clears it")
+	mover.steer_clear(request, 4.0)
+	obstacle.free()
+	assert_eq(mover.steer_clear(request, 4.0), request, "no hazard: the request itself")
+	assert_eq(mover._avoid_prev, Vector2.ZERO, "and no memory")
+
+
 ## A registered laser wall (Phase 8 §2.6), duck-typed: an `EnemyBeam`'s own registration is the endpoint-beam task's.
 class FixtureWall extends Node2D:
 	var info := HazardInfo.new()

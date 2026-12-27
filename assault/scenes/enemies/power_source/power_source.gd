@@ -47,7 +47,7 @@ func _process(_delta: float) -> void:
 	_refresh_lines()
 
 
-## Duck-typed provider question (`TurretGroup.add_power_provider`, the Ph20 seam): a source powers its group while it lives.
+## Duck-typed provider question (`TurretGroup.add_power_provider`): a source powers its group while it lives.
 func provides_power() -> bool:
 	return true
 

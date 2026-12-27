@@ -68,7 +68,7 @@ const ROCKET_CLEARANCE := 8.0
 const CORE_LIGHT_OFF := &"off"
 const CORE_LIGHT_BLINK := &"blink"
 ## The core ring's round (plan §2.7.4): the shared enemy bullet; its life sizes `CoreRingPool`.
-const CORE_RING_ROUND: PackedScene = preload("res://assault/scenes/projectiles/enemy_bullet/enemy_bullet.tscn")
+const CORE_RING_ROUND: PackedScene = EnemyRounds.RING
 
 ## Seconds the wreck stays in the tree after the core's death, copied from `config.death_sequence_duration`. Public: the override point (a test
 ## shortens it after `_ready()`, the station's rule). 0 frees in the same call, like `BaseEnemy`.
@@ -145,6 +145,8 @@ func _ready() -> void:
 	if core != null:
 		core.destroyed.connect(_on_core_destroyed)
 	_driver.phase_entered.connect(_on_phase_entered)
+	_driver.own_phase(&"shields_exposed").count = cfg.shields_exposed_battery_losses
+	_driver.own_phase(&"critical").health_ratio = cfg.critical_core_ratio
 	_driver.bind(_hull, health)
 	set_process(false)
 
@@ -334,7 +336,8 @@ func _on_door_changed(bay_id: StringName, open: bool) -> void:
 	hangar.sprite.texture = hangar_open_texture if open else hangar.intact_texture
 
 
-## The core light blink in `critical` (COMMIT / OFF every `core_blink_period`): `StateLight` has no COMMIT blink.
+## The core light blink in `critical` (VENTING / OFF every `core_blink_period`: orange, an overloading reactor): `StateLight.blink_once()` only flashes yellow.
+## Over it, the brain's core ring cue is steady yellow; the blink writes again on the first frame after it.
 func _process(delta: float) -> void:
 	var core := part(CORE)
 	if _dying or _core_light_mode != CORE_LIGHT_BLINK or core == null or core.is_destroyed():
@@ -343,13 +346,18 @@ func _process(delta: float) -> void:
 	var light := core.get_node_or_null(^"Light") as StateLight
 	if light == null:
 		return
+	if _fortress_brain.is_core_ring_cued():
+		_blink_left = 0.0
+		if light.get_state() != StateLight.State.CHARGING:
+			light.set_state(StateLight.State.CHARGING)
+		return
 	_blink_left -= delta
 	if _blink_left > 1e-6:
 		return
 	_blink_left += config.core_blink_period if config != null else 0.25
 	_blink_left = maxf(_blink_left, 0.0)
 	_blink_lit = not _blink_lit
-	light.set_state(StateLight.State.COMMIT if _blink_lit else StateLight.State.OFF)
+	light.set_state(StateLight.State.VENTING if _blink_lit else StateLight.State.OFF)
 
 
 ## IDEAS §25 as a gate: six keys, each built ONLY from phase-driven state (what `_on_phase_entered` and the brain's per-phase settings set), never from
@@ -442,6 +450,7 @@ func _finish_death() -> void:
 	var escorts := EscortContainer.of(self)
 	if escorts != null:
 		escorts.queue_free()
+	_maybe_leave_wreck()  # only now: solid pieces would stand under the explosions
 	queue_free()
 
 
@@ -475,6 +484,31 @@ func homing_point(from: Vector2) -> Vector2:
 		return best
 	var core := part(CORE)
 	return core.homing_point() if core != null else global_position
+
+
+## Duck type for `HullCrusher` (Phase 19 t12): the Fortress has no ram, so placed structures stand against it.
+func is_ramming() -> bool:
+	return false
+
+
+## Duck type for hazards, mines and EMP (Phase 19 t6): distance from [param at] to the hull, 0 inside.
+func hull_gap(at: Vector2) -> float:
+	return HullReach.gap(hurt_box, at)
+
+
+## Duck type for `Hazards.pulse_damage()`: the hull is armour, so a blast touching it is paid by the nearest open part, one per pulse. Null
+## beyond [param radius], with no part open, or while dying.
+func hazard_hurt_box(at: Vector2, radius: float) -> HurtBox:
+	if _dying or hull_gap(at) > radius:
+		return null
+	var open := HullReach.nearest_open_part(modular_hull(), at)
+	return open.hurt_box if open != null else null
+
+
+## Duck-typed energy question (`EnergyHitScan`, Phase 19 t17): the hurtboxes an enemy beam or ring crossing the hull can damage. None while dying.
+func beam_hurt_boxes() -> Array[HurtBox]:
+	var none: Array[HurtBox] = []
+	return none if _dying else HullReach.open_hurt_boxes(modular_hull())
 
 
 ## The hull is armour: no player projectile is ever consumed by it (it flies on to the parts).

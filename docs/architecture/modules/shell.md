@@ -62,7 +62,7 @@ cutscenes/
 │   └── dialog_presenter.tscn
 ├── intro/
 │   ├── intro_cutscene.gd          # IntroCutscene extends CutsceneBase
-│   └── intro_cutscene.tscn        # next_scene → assault level_1; persistence_id "intro_to_assault"
+│   └── intro_cutscene.tscn        # next_scene → assault level_1 (stale path, see below); persistence_id "intro_to_assault"
 └── level_exit/
     ├── level_exit_cutscene.gd     # LevelExitCutscene extends CutsceneBase
     └── level_exit_cutscene.tscn
@@ -93,14 +93,15 @@ remains available for simpler captions.)
 setup → ship flies in while the camera zooms/recenters → a mission-briefing exchange
 (`await DialogPlayer.play(preload("res://dialog/scripts/intro_briefing.tres"))`) →
 camera/ship rotate to top-down → ship drifts forward, then `_on_finish()`. Its `.tscn`
-sets `next_scene_path = assault/.../level_1.tscn` and `persistence_id =
-"intro_to_assault"` — the exact id Boot checks. All distances/durations are exported
+sets `next_scene_path = res://assault/scenes/levels/level_1.tscn` and `persistence_id =
+"intro_to_assault"` — the exact id Boot checks. **That scene path is broken today:** level 1 is
+`assault/scenes/levels/edelia/1/level_1.tscn`. All distances/durations are exported
 for designer re-timing.
 
 **`level_exit/level_exit_cutscene.gd` — `LevelExitCutscene`.** Plays after Assault
 Level 1 waves complete: a brief thruster warm-up, then ship boosts upward while the
 screen fades to black, then `_on_finish()`. Routing is decided at runtime via a
-`static var go_to_hub` flag set by the caller (`level_1_waves.gd`) *before* the
+`static var go_to_hub` flag set by the caller (`Level1Director`) *before* the
 transition: first clear → infiltration scene, replay → hub. The flag resets to `false`
 after it is read.
 

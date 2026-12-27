@@ -371,3 +371,59 @@ func test_state_light_values_are_append_only() -> void:
 	assert_eq(StateLight.State.COMMIT, 3)
 	assert_eq(StateLight.State.VENTING, 4)
 	assert_eq(StateLight.State.SHIELDED, 5, "appended after VENTING")
+
+
+# ---------------------------------------------------------------------------------------------
+# 8. Without a generator (Phase 18 t5, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.5)
+# ---------------------------------------------------------------------------------------------
+
+func test_a_standalone_sector_shields_its_parts_without_a_generator() -> void:
+	var host := _host()
+	var p1 := _part(host, &"p1", Vector2.ZERO)
+	var p2 := _part(host, &"p2", Vector2(80, 0))
+	var wreck := _part(host, &"wreck", Vector2(-80, 0))
+	wreck.destroy()
+	var sector := ShieldSector.new(null, _typed([p1, p2, wreck]), PARAMS, true)
+	assert_false(sector.is_exposed())
+	assert_null(sector.generator())
+	assert_eq(sector.shields().size(), 2, "a bubble per live part, none on the wreck")
+	for id in [&"p1", &"p2"]:
+		assert_eq([sector.shield_of(id).capacity, sector.shield_of(id).regen_delay, sector.shield_of(id).reboot_seconds], [100, 2.5, 100.0], "%s: the params" % id)
+	assert_eq((p1.get_node("Light") as StateLight).get_state(), StateLight.State.OFF, "no light is touched")
+	_hit(p1, 30)
+	assert_eq(sector.shield_of(&"p1").points(), 70, "the bubble absorbs")
+	assert_eq(_hp(p1), PART_HP)
+	# A part's own death still frees its own bubble only.
+	p1.destroy()
+	assert_eq(sector.shields().size(), 1)
+	assert_false(sector.is_exposed(), "and the sector stands")
+
+	# Control: a null generator without the flag is today's exposed sector.
+	var p3 := _part(host, &"p3", Vector2(160, 0))
+	var bare := ShieldSector.new(null, _typed([p3]), PARAMS)
+	assert_true(bare.is_exposed())
+	assert_false(p3.hurt_box.has_absorber())
+
+
+func test_collapse_frees_every_bubble_in_the_call_for_good() -> void:
+	var host := _host()
+	var p1 := _part(host, &"p1", Vector2.ZERO)
+	var p2 := _part(host, &"p2", Vector2(80, 0))
+	var sector := ShieldSector.new(null, _typed([p1, p2]), PARAMS, true)
+	var bubbles := sector.shields()
+	sector.collapse()
+	assert_true(sector.is_exposed())
+	assert_eq(sector.shields().size(), 0)
+	for b: EnemyShield in bubbles:
+		assert_true(b.is_queued_for_deletion(), "freed")
+	assert_false(p1.hurt_box.has_absorber() or p2.hurt_box.has_absorber(), "both slots free this instant")
+	_hit(p1, 30)
+	assert_eq(_hp(p1), PART_HP - 30, "the next hit lands on the part")
+	# A second collapse, and a protected part lost afterwards, change nothing: another absorber that took the slot since stays.
+	var own := EnemyShield.new()
+	p2.add_child(own)
+	assert_true(own.attach(p2.hurt_box))
+	sector.collapse()
+	p1.destroy()
+	assert_eq(p2.hurt_box._absorber, own, "a repeated collapse touches nobody else's shield")
+	assert_true(sector.is_exposed())

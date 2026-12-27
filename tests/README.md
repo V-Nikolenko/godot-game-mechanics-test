@@ -406,12 +406,14 @@ after its first time, as `BulletPool`'s "Pool exhausted" does since t5 (a hand-t
 fly, so its pool runs dry).
 
 **Rules (the only ways time is cut — never by lowering a tick count, duration, sample count or start grid, never by
-widening a bound, never by removing an assertion):**
+widening a bound, never by removing an assertion):** (the measured examples name some `test_level1_*` AI replay files
+that Phase 15 t1 / t20b retired; they are kept for what was measured, not as files to open.)
 
 1. **A test that awaits real physics runs on the 8× clock.** `Engine.time_scale`, `physics_ticks_per_second` and
    `max_physics_steps_per_frame` are scaled together, so a physics tick stays 1/60 game-second; the originals are
    captured first and restored in `after_each`. Copy the `_scale_clock()` / `_restore_clock()` pair from
-   `integration/test_level1_drone_exit.gd`. Game time is still summed physics delta. One idle frame at 8× is about
+   `integration/test_bomber.gd`, or take a `helpers/scaled_clock.gd` (Phase 20 t1: `.new()` scales by 16, `restore()` puts
+   the clock back). Game time is still summed physics delta. One idle frame at 8× is about
    0.13 game-seconds, so a row that compares against a fixed tolerance tighter than that (a wave's trigger time within
    0.1 s) stays at a lower multiplier rather than widening the tolerance (`test_waves_trigger_on_the_shipped_schedule`
    runs at 4×; `test_level1_specialist_exit.gd` instead derives its tolerance from the largest idle delta it saw).
@@ -812,11 +814,11 @@ which already moved between the two HEAD runs), and no file's assert count chang
 - `test_hijack_pulse.gd` (Ph10 t1 left it there; its real-physics blast row needs the player's idle-frame i-frame `Timer`);
 - `test_seeking_ordnance.gd` — red 2 of 3 rounds under load at 16× (`test_the_real_player_takes_only_the_blast`, "one charge spent"): an idle frame at 16× may
   hold up to 128 physics steps (2.13 game s), so the first blast, the 60-frame wait and the second blast fit in one idle frame and the i-frame `Timer` never moves;
-- `test_level1_drone_exit.gd` — red once in 10 plain rounds at 16× (one drone left at 10.00 s): `WaveManager`'s spawn timers run on idle frames and a 2.13 s idle
+- `test_level1_drone_exit.gd` (retired since) — red once in 10 plain rounds at 16× (one drone left at 10.00 s): `WaveManager`'s spawn timers run on idle frames and a 2.13 s idle
   frame is more than its 1.5 s margin (at 8× the cap is 64 steps, 1.07 s). It also went red 3 of 3 under eight busy loops **at 8×**, HEAD's behaviour, unchanged;
-- `test_enemy_beams.gd` `COVER_SPEEDUP` (red in both trial runs), `test_laser_fence.gd` (red in one of two), `test_level1_fighter_exit.gd` (rule 1 above), and the
+- `test_enemy_beams.gd` `COVER_SPEEDUP` (red in both trial runs), `test_laser_fence.gd` (red in one of two), `test_level1_fighter_exit.gd` (rule 1 above; retired since), and the
   files worth < 0.1 s (`test_emp_blast_module.gd`, `test_enemy_emp.gd`, `test_jamming_structure.gd`).
-**The rule this adds to rule 1:** a row whose outcome rests on an idle-time timer (the player's i-frames, `WaveManager` delays, anything on `_process`) takes 16× only
+**The rule this adds to rule 1:** a row whose outcome rests on an idle-time timer (the player's i-frames, anything on `_process`; `WaveManager` delays count physics ticks since Phase 15 t5) takes 16× only
 if its margin covers a 128-step idle frame (2.13 game s); otherwise it stays at 8× (64 steps, 1.07 s).
 Ph10 t1's trial listed eight of these files as "no faster" at 16×; five of them are byte-identical to what it measured (`test_missile_corvette.gd` among them),
 yet this task measured 0.04 – 1.8 s each (the table; alone, `test_missile_corvette.gd` 5.77 → 4.01 s), so the difference is in the measurement, which Ph10 did not
@@ -947,10 +949,126 @@ Required: F ≥ 13 s and F ≥ B + 13.5 − 237 = 10.97 s: both met (the plan ex
 **Phase 15 t5 (the deterministic level clock, 2026-12-21).** Interleaved B, A pairs (GUT `Time`; B on a clean `git archive HEAD` copy under `/tmp`): B 189.578 / 189.827 / 190.142 s (`scripts/gate-time.sh` ×2, plain GUT with junit), mean 189.85 s, 3856 tests; A 191.029 (`/agent/verify.sh`) / 191.107 (`scripts/check-test-leaks.sh`) / 191.214 (`/agent/verify.sh`, final tree) / 191.294 s (plain GUT with junit), mean 191.16 s, 3877 tests. Δ ≈ +1.31 s on the means against the 0.9 s allotment (× 1.5 = 1.35 s): inside the hard limit, over the allotment. The junit pair (B3 / A4) attributes it: `tests/integration/test_level_clock.gd` +0.91 s of testcase time, every other file within ±0.1 s (noise), so the rest of the mean Δ is run-to-run noise plus the new script's load. The file's real-physics rows are the cost: the `physics_clock` ray at 4× and 16× (0.23 s; the acceptance criteria name both speeds), the two ENEMIES_CLEARED rows at 16× with the criteria's 2.0 s pending spawn (≈ 0.3 s; the timeout row was trimmed from 2.5 to 2.1 s), the ENEMIES_CLEARED → DURATION boundary at 4× and 16× (0.13 s), the level-laser row at 16× (0.06 s). `check-test-leaks.sh` clean; gate output 474 KB.
 
 **Phase 5 helpers.** `tests/helpers/rocket_launcher_fixture.gd` (a launcher with pools for every rocket kind),
-`tests/helpers/level1_slice_replay.gd` (replays one window of a level-1 section through a real `WaveManager`, stops on a condition
-and waits until every spawn of a triggered wave has arrived before freeing the world; see *The third half* below), `tests/helpers/fixture_enemy_unrepairable.gd` (`can_be_repaired()` false),
+`tests/helpers/level1_slice_replay.gd` (it replayed one window of a level-1 section; since Phase 15 t20b it keeps only the data helpers
+`section()` / `placed()`), `tests/helpers/fixture_enemy_unrepairable.gd` (`can_be_repaired()` false),
 and `SpecialistExitProbe`'s optional `prepare` callable. A rocket's `expired` goes out two physics ticks after a detonation, so a
 test that counts `expired` or recycles a pool must wait them.
+
+**Phase 17 (roster readability, checklists and cleanup) — close (2026-12-24, `scripts/gate-time.sh`).** GUT `Time` 203.65 s at the
+Phase 16 close → **206.6 s**, 4329 tests in 245 scripts, all passing, wall 218.1 s, total 225.0 s, output 487089 bytes. Under the
+phase's 215 s line, so Phases 18-20 have about 33 s to the 240 s ceiling. Slowest: `test_fighter_squad.gd` 35.9 s,
+`test_no_rails.gd` 15.2 s, `test_bomber.gd` 5.3 s. New files and their cost when built: `test_mode_compatibility.gd` ≈ 2.6 s,
+`test_enemy_docs.gd` ≈ 2 s on its own, the readability and light-size gates smaller.
+
+**Phase 18 t8 (the shared ram cycle, 2026-12-24).** New `tests/unit/test_ram_cycle.gd` (12 tests, 0.4 s alone; a bare rig ticked by hand, no await); no existing row edited. GUT `Time`
+210.56 → 210.96 s (`scripts/gate-time.sh`, one run each, 4366 → 4378 tests), under the epic's 219 s line. A rig whose signal lambda captures the rig itself leaks (rig → cycle → lambda →
+rig): connect a method instead. `test_hijack_pulse.gd` failed 1 of 6 parallel suite runs on a freed Hacker: read what a
+ship knows **before** an `await`, because a physics step inside it can kill and free the ship (12 of 12 green since).
+
+**Phase 18 t9 (the shared exhaust trail, 2026-12-25).** New `tests/unit/test_wake_trail.gd` (8 tests; a bare rig moved by hand, one idle frame where puffs are counted); no existing row edited. GUT `Time`
+212.14 → 212.19 s (`scripts/gate-time.sh`, one run each, 4397 → 4405 tests), under the 219 s line.
+
+**Phase 18 t5 (the Carrier's phase ladder, 2026-12-24).** New `tests/integration/test_carrier_phases.gd` (12 functions, 1.5 s alone; hand-ticked, one bullet row on real physics at 16x) and two standalone rows in
+`test_shield_sector.gd`. Changed on purpose: the bank row of `test_carrier.gd` (held until the core opens), and in `test_carrier_hangars.gd` the bullet row (the bubble takes the first shot) and the wrecked-hangar row
+(a battery, not the bank, proves the ship fights; its hulls stand 740 px off because the gun reaches 700). GUT `Time` 211.51 → 212.00 s (`scripts/gate-time.sh`, one run each, 4383 → 4397 tests), under the 219 s line.
+`watch_signals()` on a Carrier that is freed inside the same test hung the suite: count the signal with a lambda instead.
+
+**Phase 18 t6 (the Carrier's side beam, 2026-12-25).** New `tests/integration/test_carrier_side_beam.gd` (23 functions, 6.0 s; hand-ticked, 60 s rows in both harnesses for the attack cap; rounds go back to their
+pools at once, so no pool warnings); new values in the Carrier row of `test_difficulty_heavies.gd`; no other row edited. The suite had reached the line before it: GUT `Time` 218.69 → 225.23 s with the new file (4437 → 4460
+tests), then **217.27 s** after `test_no_rails.gd` got a memo for the text it blanks (rule 2: three sweeps parsed the same files; 16.1 → 7.7 s, no assertion changed). About 1.7 s are left under the 219 s line. A Carrier
+row that stands at the ship's side from `underway` on meets a beam: write `side_beam_first_delay = 1e6` to keep it out.
+
+**Phase 18 t7 (the Carrier's stern gun and missiles, 2026-12-25).** New `tests/integration/test_carrier_density.gd` (1.0 s); new rows in
+`test_carrier_phases.gd` (0.5 s) and `test_route_actions_carrier.gd`; `test_carrier_side_beam.gd`'s snapshot rows and mount helper gained the stern gun.
+GUT `Time` 216.85 → 220.06 s with them (4460 → 4469 tests), so `test_no_rails.gd`'s `blank()` was made to copy code in runs instead of one character at a
+time (rule 4; the same text for all 826 `.gd` files and the edge cases, by a differential run): that file 7.4 → 0.7 s. After: GUT `Time` 213.45 s, about 5.5 s under the 219 s line.
+
+**Phase 18 t10 (the Carrier's overload and ram, 2026-12-25).** New `tests/integration/test_carrier_ram.gd` (19 functions, 3.5 s; hand-ticked with the idle clock frozen, 30 s and 60 s rows); new rows in
+`test_carrier_phases.gd` (0.4 s); `Phase.keys()` in `test_carrier.gd` and the Carrier table of `test_difficulty_heavies.gd` extended. GUT `Time` 214.24 → 218.15 s (`scripts/gate-time.sh`, one run each,
+4469 → 4492 tests): under the 219 s line with about 0.9 s left: the next task that adds rows must buy its room first. A row that lowers a Carrier's core to 240 HP in Open Space meets a ram.
+
+**Phase 18 t15 (level 1's Carrier beams and missiles, 2026-12-25).** Four rows in `test_level1_patterns.gd` (≈ 1.7 s: the gunship row flies 4 spawns × 5 player spots, full and damaged, entry in one tick),
+bought first with rule 1: `test_wreck.gd` and `test_hijack_pulse.gd` 8× → 16× (tick-paced: 5.3 → 3.3 s and 3.7 → 2.4 s alone; green on repeat and with twelve busy loops; no row or bound changed). GUT `Time` 218.16 → 215.78 s
+(`scripts/gate-time.sh`, one run each, 4492 → 4496 tests).
+
+**Phase 18 — close (2026-12-25, `scripts/gate-time.sh`).** The `phases` rows of `test_mode_compatibility.gd` (both heavy ships, both harnesses) brought the
+suite to 4500 tests in 253 scripts, GUT `Time` **216.77 s** (215.78 s before), total 236.0 s, output 478650 bytes. Under the epic's 219 s line with about
+2 s left; Phases 19 and 20 must buy room before they add rows.
+
+**Phase 19 (hazards, line of sight and wrecks for the heavy ships and bosses) — t1 gate room (2026-12-26).** The phase starts at GUT ≈ 216.5 s, its ceiling is 225 s
+and the plan's other tasks may spend about 18 s, so t1 had to reach ≤ 207 s. **GUT `Time` 216.81 → 204.14 / 203.35 / 203.49 s** (one plain run before; `scripts/gate-time.sh` and two
+plain runs after), **≈ −13 s**. 4500 tests in 253 scripts before and after; 323 916 asserts, per test identical. No tick count, duration, sample count, start set
+or bound was changed, no assertion was touched and no production code changed: all of it is rule 1. Rules 2 and 4 were not needed.
+
+A total of 323 914 or 323 915 is not a lost assertion: `test_sniper.gd::test_a_swarm_attack_settles_a_relocating_sniper_at_a_legal_spot_and_it_still_brakes_before_aim`
+(untouched here) asserts once per braking tick, and its hand-ticked `move_and_slide()` moves by the idle delta, so it counts 23 – 25 (alone:
+23 under `--fixed-fps 60`, 25 under `--fixed-fps 1000`).
+
+Most of it was rows that still ran at **1×** because a `LevelDirector` wait used to be a wall-clock deadline (Phase 7 t1 above, "not convertible"). Since Phase 15 t5
+it counts physics time, so those rows take a scaled clock. **To find the next ones, compare wall time with CPU time per test, not per file:** read GUT's output line
+by line and sample `/proc/<godot pid>/stat` at each `* test_…` line; the whole suite idled ≈ 50 of 228 s.
+
+| File (summed testcase time, full suite) | Before | After | Means |
+|---|---|---|---|
+| `test_station_assault_section.gd` | 4.24 s | 0.41 s | 1× → 16×, the three gate rows |
+| `test_level1_fortress_section.gd` | 3.73 s | 0.37 s | 1× → 8× with the step cap left alone (the death row), 16× (the timeout row) |
+| `test_level_1_sequence.gd` | 1.77 s | 0.15 s | 1× → 16×, step cap left alone |
+| `test_boss_reinforcements.gd` | 2.05 s | 0.56 s | 1× → 16×: the director row and the linger row |
+| `test_wreck_spawning.gd` | 4.41 s | 3.18 s | `_SPEEDUP` 8 → 16; the fade row (1×) now takes it, step cap left alone. The rest is `process_frame` waits, which no clock shortens |
+| `test_boss_death_sequence.gd` | 1.61 s | 1.08 s | 1× → 4× for three timed rows, step cap left alone |
+| `test_seeking_ordnance.gd` | 1.31 s | 0.81 s | 8× → 16×, step cap left alone |
+| `test_laser_fence.gd` | 1.13 s | 0.86 s | 8× → 16×, step cap left alone |
+
+- **The step cap is what makes these safe.** Leaving `max_physics_steps_per_frame` at its default (8) while the time scale and the tick rate are multiplied keeps an
+  idle frame at most 8 physics steps of 1/60 game s, the same worst case as at 1×, so an idle-time `Timer`, particle or `queue_free` is never later than it could be
+  before. A normal idle frame does get longer in game time (≈ 0.11 s at 16×), so a row with less margin than that takes a smaller multiplier or none. This is why
+  `test_seeking_ordnance.gd` (red under load at 16× in Phase 12 t1, with a 128-step cap) and `test_laser_fence.gd` could now convert.
+- **Two elapsed-time bounds now read physics ticks instead of `Time.get_ticks_msec()`** (`test_level1_fortress_section.gd`, `test_level_1_sequence.gd`). The bounds are
+  unchanged and mean the same game seconds; on a scaled clock a wall-clock reading would have loosened them by the multiplier.
+- **Left alone:** `test_emp_blast_module.gd`, `test_enemy_emp.gd` and `test_jamming_structure.gd` (no faster at 16×); the spin-decay row of
+  `test_boss_death_sequence.gd` (0.05 s of margin over four idle timers, stays 1×; it already fails under twelve busy loops on the unchanged tree, 3 runs of 14);
+  `test_explosion_effect_placement.gd`'s race wall (0.05 s of margin); `test_assault_determinism.gd` (the plan forbids editing it).
+- **Robustness.** The changed files ran 30 rounds together (3855 asserts each, all green, no leak lines) and, without the death file, 12 rounds against twelve busy loops.
+
+**Phase 19 t2 (each gun checks its own line) — cost.** Allotment 2.0 s; added `test_gun_line_of_sight.gd` (8 tests, 13 rows over both harnesses; real physics at 16×,
+each ship hand-ticked once per physics frame; ≈ 1.4 s the file alone). GUT `Time` 204.128 → 206.428 s (`scripts/gate-time.sh`, one run each, same machine; the
+"before" run on a copy of the previous commit), 4500 → 4508 tests.
+
+**Phase 19 — close (2026-12-26, `scripts/gate-time.sh`).** 4637 tests in 257 scripts, 327 266 asserts, GUT `Time` **219.23 s** against the 225 s
+ceiling (216.81 s when the phase began, about 204 s after t1), total 239.2 s, output 491640 bytes. New files: `test_gun_line_of_sight.gd`,
+`test_heavy_hazards.gd`, `unit/test_cover_detour.gd`, `test_capital_wreck_sprites.gd`. Phase 20 has under 6 s before it must buy room.
+
+**Phase 20 t1 (room for the phase's tests) — 2026-12-26.** The phase starts over the line it can afford (ceiling 225 s, the other tasks may spend about 9 s), so t1
+had to save at least 5 s. **GUT `Time` 219.35 s → 211.40 / 210.44 s** (`scripts/gate-time.sh`: one run before on the untouched tree, two after; mean **210.9 s,
+−8.4 s**). 4637 tests in 257 scripts before and after; per test, the changed files count the same assertions (327 265 → 327 268 in total, the run-to-run spread
+below). No tick count, duration, sample count or bound changed and no production code did, so the fighter tick (rule 4) was not needed. The phase's ceiling stays
+**225 s**, with about 14 s of room.
+
+| File (summed testcase time, full suite → the changed files run together) | Before | After | Means |
+|---|---|---|---|
+| `test_wreck_spawning.gd` | 4.91 s | 2.28 s | the three loops of kills wait one deferred call, not two idle frames a kill (`_settle()`) |
+| `test_contact_profile.gd` | 1.21 s | 0.03 s | 1× → 16× |
+| `test_enemy_ordnance.gd` | 4.28 s | 3.45 s | seven rows about flight or a clock are flown by hand (`_fly()`); the trigger and shot rows stay on real physics |
+| `test_contact_blast_damage.gd` | 0.80 s | 0.01 s | 1× → 16× |
+| `test_razor_drone.gd` | 1.29 s | 0.52 s | 1× → 16× on the three real-physics rows only; the hand-ticked rows keep the plain clock |
+| `test_cover_detour.gd` | 0.60 s | 0.04 s | 1× → 16× |
+| `test_bullet_pool.gd` | 0.60 s | 0.04 s | 1× → 16× |
+| `test_explosion_effect_placement.gd` | 0.84 s | 0.29 s | the race wall row waits for the wall's `tree_exited` on a 16× clock instead of 0.75 s at 1× |
+
+- **A loop that only needs deferred attaches does not need a frame.** A headless idle frame sleeps ~6.9 ms whatever the clock. `signal.emit.call_deferred()` and
+  then `await signal` resumes the row in the same message flush, behind every attach already queued. It passes no time and frees nothing queued, so keep the frame
+  wait wherever a row reads either, or asserts that something did *not* appear after a timer.
+- **A wait on an idle-time timer is a wait on its event** once the clock is scaled: the race wall's 0.7 s `SceneTreeTimer` had 0.05 s of margin, less than one 16×
+  idle frame (why Phase 19 left it at 1×).
+- **The assertion total moves by a few between runs without a changed test:** `test_wreck_spawning.gd::test_a_boss_leaves_its_hull_at_the_end_of_the_death_sequence`
+  counts 76 – 79 on the untouched file (12 runs), besides the Sniper row noted under Phase 19 t1.
+- **Left alone:** `test_explosion_effect.gd`'s particle row (0.3 s is its bound), `test_level_director_polling.gd` (it times the poll), `test_assault_determinism.gd`
+  (the plan forbids editing it) and `test_fighter_squad.gd`.
+- **Robustness.** The eight changed files ran 15 rounds together and 6 rounds against twelve busy loops (189 tests each, all green, no leak lines).
+
+**Phase 20 t12 (the escort bait) — cost.** Allotment 1.6 s; added `test_escort_bait.gd` (3 rows over both harnesses, real physics at 16×, ≈ 1.35 s alone), one
+row in `unit/test_cover_detour.gd` and three in `test_encounter_dynamic.gd`. GUT `Time` 217.199 → 217.493 s (`scripts/gate-time.sh`, one run each, same machine),
+4694 → 4701 tests.
 
 ## These are characterization tests
 
@@ -1001,7 +1119,7 @@ point of the suite is that a behaviour change is a *visible* change.
   10 s of game time is 10 s of gate. The AI-Kanban harness gives up on verification at about
   5:00 and reverts the work with every test green; that is what happened to the Bomber's bombing
   runs four times. When a test has to step the engine, scale the clock the way
-  `integration/test_level1_fighter_fire_density.gd`, `integration/test_bomber.gd` and
+  `integration/test_bomber.gd` and
   `integration/test_enemy_ordnance.gd` do: scale `Engine.time_scale`, `physics_ticks_per_second`
   and `max_physics_steps_per_frame` together, so the step stays 1/60 game-second, and restore them
   in `after_each`. Count frames at the **unscaled** tick rate. Check the gate's `real` time
@@ -1049,6 +1167,16 @@ may be 90%+ fully opaque. Reads scenes via `PackedScene.get_state()` (never inst
 resolves `Sprite2D.texture`, `AnimatedSprite2D.sprite_frames` and `AtlasTexture.atlas`; walks 25
 scenes to 16 distinct textures. Two knowingly uncovered: both asteroid hazards assign their sheet
 at runtime from a `tileset_texture` export, so no node property holds it.
+Art: readability and size (`integration/test_sprite_readability.gd`, rules in `scripts/lib/sprite_edge.gd`, unit rows in
+`unit/test_sprite_edge.gd`): every enemy hull, rocket and mine has ≥ 60 % of its outline readable on the hub's background and
+on the clouds, and every hull is the size of its class (`SIZE_CLASSES`; a new enemy directory owes an entry). A sprite it rejects
+is fixed with `scripts/rim-sprite.sh`; there is no list of exceptions.
+Docs: the design checklists and the roster page (`integration/test_enemy_docs.gd`): every `BaseEnemy` directory has an `ENEMY.md`
+with a unique combat verb, the 17-row checklist and a *Known gaps* line, names no deleted thing or missing test, and has a row with
+the same verb in `docs/enemy-roster.md` → *Roster at a glance*. It cannot tell whether an answer is true.
+Art and light (Phase 17): every host `StateLight` is scaled to its hull (`integration/test_state_light_sizes.gd`). The same file
+checks that no light in any enemy scene is covered by opaque art drawn after it (Phase 20 t5); the honest-red rows of the Carrier and the
+Heavy Gunship are in `integration/test_gun_line_of_sight.gd`.
 Entities: the Space Fortress (`integration/test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`,
 `test_fortress_sprites.gd`) — its own ENEMY.md lists every row.
 Entities, the layers: every way damage reaches the boss (`integration/test_fortress_incoming_damage_paths.gd`, above).
@@ -1062,6 +1190,29 @@ Hazards: `LaserRay.hit_mask_override` (`integration/test_laser_ray_hit_mask.gd`)
 the race hazards and Level 1's laser columns cannot be silently narrowed, and pins that `0` means "use the default" rather than
 "collide with nothing". Plus the shared ring pattern (`integration/test_radial_attack_pattern.gd`) — ring vs fan spacing, aiming,
 `spawn_radius`, that it ignores `ship.rotation`, and that `bullet_count <= 0` fires nothing.
+
+### Both modes (Phase 17): a new enemy owes an entry
+
+`integration/test_mode_compatibility.gd` fails any scene under `assault/scenes/enemies/` with a `BaseEnemy` root that has no
+entry in `helpers/mode_specs.gd::SPECS` (and any entry whose scene is gone). Each entry runs twice, in
+`EnemyAIHarness.open_space()` and `assault()`, **with the same params and no branch on the mode**:
+
+- the shared spec: spawn at (640, 200), player at (640, 560), 60 hand ticks, group `enemies`, finite, not self-freed, then one
+  lethal hit and `died` exactly once;
+- its family spec `{spec, params, kill}`: `engages` (a brain phase within `seconds`, which must be under `engage_seconds`),
+  `pair`, `wards`, `aims`, `structure` (`params.job`) or `target`. `kill` is `hull` (default), `core` (bosses, the Carrier) or
+  `plates` (the Ram).
+
+The Carrier, the Heavy Gunship (Phase 18), the Space Fortress and the Dreadnought (Phase 20) also carry `phases` params: one
+`{target: health ratio}` step per ladder rung after the first, `hull` or a part's id. Each step must enter exactly one rung and
+change at least two `phase_snapshot()` keys (IDEAS §25 / §40), and a ladder with a rung no step reaches fails. `phases` is one
+dictionary or an array of them, one per ladder, each from a fresh ship; `driver` names the root method returning its
+`BossPhaseDriver` (default `phase_driver`; a method the root lacks fails). The Dreadnought has two, `phase_driver` (hull) and
+`engine_driver` (engines).
+
+It also requires every `WaveBuilder` scene with an `EnemyMover` to have its own `<family>_route_actions.gd` (the routed half
+of Assault; `ROUTE_EXEMPT` takes a reason). The "assault" harness is the *constrained brain*, not a route ship. Hand ticks
+only; behaviour detail stays in the family's own suite.
 
 ### Difficulty in tests (Phase 16)
 
@@ -1139,7 +1290,11 @@ and current both emit exactly one. Do not go hunting for it in the tests.
 
 ### The third half — never free a `WaveManager` before its delayed spawns have arrived (Phase 9 t1)
 
-`tests/helpers/level1_slice_replay.gd` stops a replay as soon as the caller's claim holds and then
+(History: the replay half of this helper and the file named below are retired. Delayed spawns are now a list counted on
+physics ticks, `WaveManager.pending_count()`, not timers; the rule to wait for every delayed spawn before freeing the
+world, and the way the leak was found, still apply.)
+
+`tests/helpers/level1_slice_replay.gd` stopped a replay as soon as the caller's claim holds and then
 waited `_pending + 0.1` s of **physics** time before freeing the world. A `_spawn_with_delay()`
 timer runs on **idle** time, and at the 16× clock one idle frame is ≈ 0.3 game s, so about one run
 in four freed the `WaveManager` with a delayed spawn still waiting; the stranded timer kept that
@@ -1268,9 +1423,8 @@ committed.
 
 Files: `integration/test_fighter.gd`, `test_fighter_squad.gd`, `test_gatling_interceptor.gd`,
 `test_gatling_convergence.gd`, `test_enemy_rounds.gd`, `test_enemy_bullet_lifetime.gd`,
-`test_wave_builder_formations.gd`, the level-1 files `test_level1_fighter_spawns.gd`,
-`test_level1_fighter_fire_density.gd`, `test_level1_fighter_exit.gd`, `test_engagement_deadline.gd` (Phase 4 t22 added its
-sniper / ram rows; the Phase 4 replay `test_level1_specialist_exit.gd` uses the same 8x clock traps below), plus
+`test_wave_builder_formations.gd`, `test_route_actions_guns.gd` (their bursts on a route; level 1 itself is gated by
+`test_layout_lint.gd`, `test_level1_layout_play.gd` and `test_level1_patterns.gd`), plus
 `unit/test_burst_clock.gd`, `test_dubins_path.gd`, `test_attack_patterns_forward.gd`, and the Gatling/fighter cases in
 `test_enemy_dual_mode.gd` (both harnesses) and `test_sector_hub_patrol.gd`. Unlike the older characterization suite these
 **assert intent**. Four traps they hit:
@@ -1282,7 +1436,7 @@ sniper / ram rows; the Phase 4 replay `test_level1_specialist_exit.gd` uses the 
   *unstepped* spawn positions and becomes non-deterministic — call `add_collision_exception_with()` between members.
 - **Seed every brain** (`EnemyBrain.rng_seed`) and read pool sizes, speeds and ranges from the config fields; a typed
   number goes stale the first time a shooter is retuned (the round-lifetime sweep refuses a regex).
-- **The measured level-1 run scales the clock.** `test_level1_fighter_fire_density.gd` speeds a real `WaveManager` run up
+- **A measured real-`WaveManager` run scales the clock.** The retired level-1 fire-density replay sped one up
   4× by scaling `time_scale`, `physics_ticks_per_second` and `max_physics_steps_per_frame` together (physics step held
   at 1/60 s) and restores all three in `after_each`; it also waits three *idle* frames before `load_section()`, or wave 0
   triggers after a catch-up burst. Judge `waves_complete` on `WaveManager`'s own clock, not the summed physics clock.

@@ -19,6 +19,8 @@ const LAUNCHER: GDScript = preload("res://tests/helpers/rocket_launcher_fixture.
 const FIXTURE_ENEMY: PackedScene = preload("res://tests/helpers/fixture_enemy.tscn")
 const BULLET_SCENE: PackedScene = preload("res://assault/scenes/projectiles/bullets/bullet.tscn")
 const HOMING_SCENE: PackedScene = preload("res://assault/scenes/projectiles/missiles/homing/homing_missile.tscn")
+const GUNSHIP_SCENE: PackedScene = preload("res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn")
+const CARRIER_SCENE: PackedScene = preload("res://assault/scenes/enemies/carrier/carrier.tscn")
 const RAM_SCENE: PackedScene = preload("res://assault/scenes/enemies/ram_corvette/ram_corvette.tscn")
 const ASTEROID_SCENE: PackedScene = preload("res://assault/scenes/hazards/big_asteroid/big_asteroid.tscn")
 const SHIP_SCENE: PackedScene = preload("res://open_space/scenes/entities/player/player_ship.tscn")
@@ -65,6 +67,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.NORMAL)
 	_restore_clock()
 
 
@@ -125,14 +128,17 @@ func _scene(kind: EnemyRocket.Kind) -> PackedScene:
 	return EnemyRocketScenes.scene_for(kind)
 
 
-## An unpooled rocket in `parent`, physics on (real-physics rows): `expired -> queue_free`, counted in `ends`.
-func _live_rocket(parent: Node, kind: EnemyRocket.Kind, at: Vector2, dir: Vector2, ends: Array = []) -> EnemyRocket:
+## An unpooled rocket in `parent`, physics on (real-physics rows): `expired -> queue_free`, counted in `ends`. `level`: the launcher's
+## difficulty, applied between `reset()` and `launch()` as every launcher does.
+func _live_rocket(parent: Node, kind: EnemyRocket.Kind, at: Vector2, dir: Vector2, ends: Array = [],
+		level: int = EnemyDifficulty.Level.NORMAL) -> EnemyRocket:
 	var r: EnemyRocket = _scene(kind).instantiate()
 	parent.add_child(r)
 	r.global_position = at
 	r.reset()
 	r.expired.connect(func() -> void: ends.append(r))
 	r.expired.connect(r.queue_free)
+	EnemyDifficulty.apply_to_object(r, level)
 	r.launch(dir, at + dir * 400.0, null)
 	return r
 
@@ -714,6 +720,166 @@ func test_rockets_wear_down_ram_plates_through_the_armoured_hull_and_hurt_astero
 
 
 # ---------------------------------------------------------------------------------------------
+# A heavy ship's own rockets pass through it (Phase 18, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.11, §4.9). Real physics.
+# A ship that answers `rockets_pass_through()` is spared by its rockets' HitBox (`HitBox.exempt_host`): no damage, no detonation.
+# ---------------------------------------------------------------------------------------------
+
+const _SHIP_AT := Vector2(600, 600)
+## How far from the ship's centre a pass starts and ends: well past the Carrier's arming distance (about 184 px).
+const _PASS := 320.0
+
+
+## A heavy ship held still (no brain, no mover), in `parent`.
+func _held_ship(parent: Node, scene: PackedScene) -> BaseEnemy:
+	var ship: BaseEnemy = scene.instantiate()
+	parent.add_child(ship)
+	ship.global_position = _SHIP_AT
+	ship.set_physics_process(false)
+	return ship
+
+
+## A launcher that does not opt in (it has no `rockets_pass_through()`), far from every row's ship.
+func _plain_launcher(parent: Node) -> CharacterBody2D:
+	var launcher: CharacterBody2D = LAUNCHER.build(Vector2(4000, 4000))
+	parent.add_child(launcher)
+	return launcher
+
+
+## Every hurt box of the ship reports into `reports`; the values a hit could move are read by `_values()`.
+func _watch_ship(ship: BaseEnemy, reports: Array) -> void:
+	for node in ship.find_children("*", "Area2D", true, false):
+		if node is HurtBox:
+			(node as HurtBox).received_damage.connect(func(d: int) -> void: reports.append([node.get_parent().name, d]))
+			(node as HurtBox).hit_absorbed.connect(func(hb: HitBox) -> void: reports.append([node.get_parent().name, hb.damage]))
+
+
+## Hull HP, every part's HP, then the cannon shield's points (a Heavy Gunship only).
+func _values(ship: BaseEnemy) -> Dictionary:
+	var out := {&"hull": ship.health.current_health}
+	for part: EnemyModule in ship.call(&"modular_hull").modules():
+		if part.health != null:
+			out[part.module_id] = part.health.current_health
+	var shield := ship.get_node_or_null("Modules/Cannon/Shield") as EnemyShield
+	if shield != null:
+		out[&"shield"] = shield.points()
+	return out
+
+
+## An armed DUMB rocket from `_PASS` px before the ship along [param dir], through the point `_SHIP_AT + offset`.
+func _through(parent: Node, offset: Vector2, dir: Vector2, launcher: Node, ends: Array) -> EnemyRocket:
+	var at := _SHIP_AT + offset - dir * _PASS
+	var r: EnemyRocket = _scene(EnemyRocket.Kind.DUMB).instantiate()
+	parent.add_child(r)
+	r.global_position = at
+	r.reset()
+	r.expired.connect(func() -> void: ends.append(r))
+	r.launch(dir, at + dir * 2000.0, launcher)
+	return r
+
+
+func _assert_flew_through(r: EnemyRocket, dir: Vector2, case: String) -> void:
+	assert_true(r.is_armed(), "%s: the rocket was armed" % case)
+	assert_gt((r.global_position - _SHIP_AT).dot(dir), 180.0, "%s: it came out the other side" % case)
+	assert_true(r.visible, "%s: still alive" % case)
+	assert_eq(_blasts.size(), 0, "%s: no detonation" % case)
+
+
+## name -> [ship scene, rocket line offset from the ship's centre, rocket heading].
+const _OWN_PASSES := {
+	"Gunship, hull alone": [GUNSHIP_SCENE, Vector2(0, 40), Vector2.RIGHT],
+	"Gunship, both batteries": [GUNSHIP_SCENE, Vector2(0, 10), Vector2.RIGHT],
+	"Gunship, cannon shield and missile pod": [GUNSHIP_SCENE, Vector2(0, 0), Vector2.UP],
+	"Carrier, both guns": [CARRIER_SCENE, Vector2(0, 40), Vector2.RIGHT],
+}
+
+
+func test_a_heavy_ships_own_rocket_flies_through_its_hull_and_parts(case: String = use_parameters(_OWN_PASSES.keys())) -> void:
+	var row: Array = _OWN_PASSES[case]
+	var c := _real_container()
+	var ship := _held_ship(c, row[0])
+	var reports: Array = []
+	_watch_ship(ship, reports)
+	await _seconds(0.1)
+	var before := _values(ship)
+	var r := _through(c, row[1], row[2], ship, [])
+	await _seconds(2.0)
+	assert_eq(reports, [], "%s: no hurt box reported anything" % case)
+	assert_eq(_values(ship), before, "%s: hull, parts and cannon shield unchanged" % case)
+	_assert_flew_through(r, row[2], case)
+
+
+## The control of the row above: the same line with a launcher that does not opt in hurts the ship and detonates.
+func test_a_strangers_rocket_on_the_same_line_hurts_the_ship_and_detonates(case: String = use_parameters(_OWN_PASSES.keys())) -> void:
+	var row: Array = _OWN_PASSES[case]
+	var c := _real_container()
+	var ship := _held_ship(c, row[0])
+	var reports: Array = []
+	_watch_ship(ship, reports)
+	await _seconds(0.1)
+	var before := _values(ship)
+	var ends: Array = []
+	var r := _through(c, row[1], row[2], _plain_launcher(c), ends)
+	var impact := r.impact_damage
+	await _seconds(2.0)
+	var after := _values(ship)
+	var lost := 0
+	for key in before:
+		lost = maxi(lost, int(before[key]) - int(after[key]))
+	assert_eq(lost, impact, "%s: something lost impact_damage (%s -> %s)" % [case, before, after])
+	assert_false(reports.is_empty(), "%s: a hurt box reported it" % case)
+	assert_eq(ends.size(), 1, "%s: the rocket ended" % case)
+	assert_eq(_blasts.size(), 1, "%s: by detonating" % case)
+
+
+func test_a_heavy_ships_rocket_still_hurts_another_enemy_even_after_the_ship_is_gone() -> void:
+	var c := _real_container()
+	var gunship := _held_ship(c, GUNSHIP_SCENE)
+	var near := _fixture_enemy(_SHIP_AT + Vector2(250, 40))
+	var far := _fixture_enemy(_SHIP_AT + Vector2(250, 300))
+	await _seconds(0.1)
+	var ends: Array = []
+	var a := _through(c, Vector2(0, 40), Vector2.RIGHT, gunship, ends)
+	var impact := a.impact_damage
+	await _seconds(1.5)
+	assert_eq(_hp(near), FIXTURE_HP - impact, "the other enemy is damaged once")
+	_through(c, Vector2(0, 300), Vector2.RIGHT, gunship, ends)
+	gunship.queue_free()
+	await _seconds(1.5)
+	assert_false(is_instance_valid(gunship), "the launcher is gone")
+	assert_eq(_hp(far), FIXTURE_HP - impact, "a freed launcher's rocket damages it once too")
+	assert_eq(ends.size(), 2)
+
+
+func test_a_pooled_rocket_forgets_the_ship_it_spared() -> void:
+	var c := _real_container()
+	var gunship := _held_ship(c, GUNSHIP_SCENE)
+	var target := _fixture_enemy(_SHIP_AT + Vector2(250, 40))
+	var owner := Node2D.new()
+	c.add_child(owner)
+	var pool := BulletPool.new()
+	pool.bullet_scene = _scene(EnemyRocket.Kind.DUMB)
+	pool.pool_size = 1
+	pool.container = c
+	owner.add_child(pool)
+	await _seconds(0.1)
+	var before := _values(gunship)
+
+	var first := pool.acquire(_SHIP_AT + Vector2(-_PASS, 40)) as EnemyRocket
+	first.launch(Vector2.RIGHT, target.global_position, gunship)
+	await _seconds(1.5)
+	assert_eq(_hp(target), FIXTURE_HP - first.impact_damage, "it passed the gunship and hit the enemy beyond")
+	assert_eq(_values(gunship), before, "the gunship is untouched")
+
+	_blasts.clear()
+	var again := pool.acquire(_SHIP_AT + Vector2(-_PASS, 40)) as EnemyRocket
+	assert_same(again, first, "the same rocket, recycled")
+	again.launch(Vector2.RIGHT, _SHIP_AT, _plain_launcher(c))
+	await _seconds(1.5)
+	assert_eq(gunship.health.current_health, before[&"hull"] - again.impact_damage, "now it hurts the gunship")
+	assert_eq(_blasts.size(), 1, "and detonates on it")
+
+
+# ---------------------------------------------------------------------------------------------
 # The player takes the blast only (real physics, real player scenes, both modes)
 # ---------------------------------------------------------------------------------------------
 
@@ -1143,3 +1309,221 @@ func test_a_warhead_costs_the_player_the_blast_alone_by_impact_or_by_proximity(m
 	r2.launch(Vector2.RIGHT, p, null)
 	await _seconds(1.6)
 	assert_eq(received, [blast, blast] as Array[int], "%s: a proximity detonation costs the same 30, once" % mode)
+
+
+# ---------------------------------------------------------------------------------------------
+# Guided rockets go round cover (Phase 19 §2.5, docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md). Real physics: `CoverDetour` casts
+# on the physics step only, so a hand-ticked row (every dodge row above) never sees a blocker. Every row launches its rockets together,
+# on evenly spaced bearings round one player, each with its own obstacle. The detour's own rules: tests/unit/test_cover_detour.gd.
+# ---------------------------------------------------------------------------------------------
+
+const WRECK_LARGE: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_large.tscn")
+const JAMMER: GDScript = preload("res://tests/helpers/jammer_fixture.gd")
+const _GUIDED: Array[EnemyRocket.Kind] = [EnemyRocket.Kind.PURSUIT, EnemyRocket.Kind.CLUSTER, EnemyRocket.Kind.WARHEAD]
+## The rows' wrecks, `[radius, px off the line at the launch point]`: three each of r 25, 40 and 80, the grazing launches among them.
+const _NINE := [
+	[25.0, -60.0], [40.0, -45.0], [80.0, -30.0], [25.0, -15.0], [40.0, 0.0], [80.0, 15.0], [25.0, 30.0], [40.0, 45.0], [80.0, 60.0]]
+
+
+## A still wreck of body radius `r` (the large wreck, scaled).
+func _wreck(parent: Node, at: Vector2, r: float) -> Wreck:
+	var wreck := WRECK_LARGE.instantiate() as Wreck
+	var s := r / ((wreck.get_node("CollisionShape2D") as CollisionShape2D).shape as CircleShape2D).radius
+	wreck.scale = Vector2(s, s)
+	parent.add_child(wreck)
+	wreck.set_physics_process(false)
+	wreck.global_position = at
+	return wreck
+
+
+## One launch of a ring round `player_at`: an obstacle of radius `r` `wreck_out` px out on `bearing`, the rocket `launch_out` px beyond
+## it and `off` px to the side, aimed at the player.
+func _shot(parent: Node, kind: EnemyRocket.Kind, player_at: Vector2, bearing: Vector2, r: float, off: float,
+		wreck_out: float, launch_out: float) -> Dictionary:
+	var centre := player_at + bearing * wreck_out
+	var from := centre + bearing * launch_out + bearing.orthogonal() * off
+	_wreck(parent, centre, r)
+	return {"centre": centre, "r": r, "axis": -bearing, "from": from, "kind": kind, "dir": (player_at - from).normalized()}
+
+
+## Waits for the obstacles to reach the physics server, launches every shot at once and flies them until each is past its obstacle or
+## dead. Sets `passed` on each shot and returns how many got past.
+func _fly(parent: Node, shots: Array) -> int:
+	await wait_physics_frames(2)
+	await get_tree().physics_frame
+	for s: Dictionary in shots:
+		var r := _live_rocket(parent, s.kind, s.from, s.dir, [], s.get("level", EnemyDifficulty.Level.NORMAL))
+		if r.kind == EnemyRocket.Kind.CLUSTER:
+			r.split_distance = 1.0  # the row measures the flight, not the split
+			r.split_time = 9.0
+		s["rocket"] = r
+	return await _follow(shots)
+
+
+## Follows launched shots until each is past its obstacle or dead: sets `passed` on each and returns how many got past.
+func _follow(shots: Array) -> int:
+	var flying := shots.duplicate()
+	var passed := 0
+	for i in 240:
+		await get_tree().physics_frame
+		for s: Dictionary in flying.duplicate():
+			var r = s.rocket  # untyped: it may be freed
+			if not is_instance_valid(r) or r._done:
+				s["passed"] = false
+				flying.erase(s)
+			elif (r.global_position - (s.centre as Vector2)).dot(s.axis) > float(s.r) + 12.0:
+				s["passed"] = true
+				passed += 1
+				flying.erase(s)
+		if flying.is_empty():
+			break
+	assert_eq(flying.size(), 0, "every rocket passed or died within 4 s")
+	return passed
+
+
+func _ring(parent: Node, kind: EnemyRocket.Kind, player_at: Vector2, offsets: bool, wreck_out: Callable,
+		launch_out: float) -> Array:
+	var shots: Array = []
+	for i in _NINE.size():
+		var r: float = _NINE[i][0]
+		shots.append(_shot(parent, kind, player_at, Vector2.RIGHT.rotated(TAU * i / _NINE.size()), r,
+				_NINE[i][1] if offsets else 0.0, wreck_out.call(r), launch_out))
+	return shots
+
+
+func test_guided_rockets_go_round_a_wreck_in_their_way(kind: EnemyRocket.Kind = use_parameters(_GUIDED)) -> void:
+	_scale_clock()
+	var h = _harness("open_space")
+	var p := Vector2(640, 360)
+	h.player.global_position = p
+	var passed := await _fly(h.root, _ring(h.root, kind, p, true, func(_r: float) -> float: return 350.0, 350.0))
+	assert_gte(passed, 8, "%s: at least 8 of 9 got past (%d)" % [EnemyRocket.Kind.keys()[kind], passed])
+
+
+func test_every_guided_kind_goes_round_a_wreck_down_the_assault_corridor() -> void:
+	_scale_clock()
+	var h = _harness("assault")
+	var p := Vector2(640, 700)
+	h.player.global_position = p
+	var shots: Array = []
+	for i in _GUIDED.size():
+		shots.append(_shot(h.root, _GUIDED[i], p, Vector2.UP.rotated(deg_to_rad(30.0 * (i - 1))), 40.0, 0.0, 300.0, 350.0))
+	var passed := await _fly(h.root, shots)
+	assert_eq(passed, _GUIDED.size(), "one of each kind, all past: %s" % str(shots.map(func(s: Dictionary) -> bool: return s.passed)))
+
+
+## The control for the rows above: the same geometry without guidance never gets through.
+func test_plain_rockets_on_the_line_all_hit_the_wreck() -> void:
+	_scale_clock()
+	var h = _harness("open_space")
+	var p := Vector2(640, 360)
+	h.player.global_position = p
+	var shots := _ring(h.root, EnemyRocket.Kind.DUMB, p, false, func(_r: float) -> float: return 350.0, 350.0)
+	assert_eq(await _fly(h.root, shots), 0, "no plain rocket got past")
+
+
+func test_a_player_hugging_the_wreck_is_safe_behind_it() -> void:
+	_scale_clock()
+	var h = _harness("open_space")
+	var p := Vector2(640, 360)
+	h.player.global_position = p
+	var shots := _ring(h.root, EnemyRocket.Kind.PURSUIT, p, true, func(r: float) -> float: return r + 60.0, 350.0)
+	assert_eq(await _fly(h.root, shots), 0, "60 px behind the wreck's edge: every Pursuit rocket dies on it")
+	await wait_physics_frames(3)
+	assert_eq(_blasts.size(), shots.size(), "each blew up")
+	var reach: float = float(EnemyRocketScenes.export_of(EnemyRocket.Kind.PURSUIT, &"blast_radius", 36.0)) + PLAYER_HURT_RADIUS
+	for at in _blasts:
+		assert_gt(at.distance_to(p), reach, "and no blast reached the player")
+
+
+func test_a_guided_rocket_goes_round_an_asteroid_too() -> void:
+	_scale_clock()
+	var h = _harness("open_space")
+	var p := Vector2(640, 360)
+	h.player.global_position = p
+	var rock: Node2D = ASTEROID_SCENE.instantiate()
+	h.root.add_child(rock)
+	rock.set_physics_process(false)
+	rock.global_position = p + Vector2(0, -350)
+	var shot := {"centre": rock.global_position, "r": LineOfSight.blocker_radius(rock), "axis": Vector2.DOWN,
+			"from": p + Vector2(0, -700), "kind": EnemyRocket.Kind.PURSUIT, "dir": Vector2.DOWN}
+	assert_eq(await _fly(h.root, [shot]), 1, "past the asteroid")
+	assert_true(is_instance_valid(rock), "which was never touched")
+
+
+## The detour lives in the steering, so whatever stops the steering stops it: each rocket is part way round its wreck when it loses it.
+func test_a_rocket_that_stops_steering_halfway_round_flies_straight_on() -> void:
+	_scale_clock()
+	var h = _harness("open_space")
+	var p := Vector2(640, 360)
+	h.player.global_position = p
+	var rockets: Array[EnemyRocket] = []
+	var shots: Array = []
+	for i in 3:
+		shots.append(_shot(h.root, EnemyRocket.Kind.PURSUIT, p, Vector2.RIGHT.rotated(TAU * i / 3.0), 40.0, 0.0, 350.0, 350.0))
+	await wait_physics_frames(2)
+	await get_tree().physics_frame
+	for s: Dictionary in shots:
+		rockets.append(_live_rocket(h.root, s.kind, s.from, s.dir))
+	for i in 30:  # 0.5 s: past the boost, turning
+		await get_tree().physics_frame
+	for i in 3:
+		assert_gt(absf(rockets[i].heading().angle_to(shots[i].dir)), 0.05, "precondition: rocket %d is turning round its wreck" % i)
+
+	rockets[0].jam_guidance(self)  # an EMP
+	rockets[1].guidance_seconds = 0.0  # out of guidance
+	JAMMER.lit(h.root, rockets[2].global_position, 120.0)
+	var held := rockets.map(func(r: EnemyRocket) -> Vector2: return r.heading())
+	for i in 8:
+		await get_tree().physics_frame
+	for i in 3:
+		assert_eq(rockets[i].heading(), held[i], "%s: straight on" % ["EMP'd", "out of guidance", "jammed"][i])
+
+
+## Phase 20 t11: on Easy a rocket steers straight at the player, so hiding behind a wreck always works. The layout of the rows above, each
+## guided kind once from an Easy ship and once from a Normal one (the control).
+func test_on_easy_a_guided_rocket_dies_on_the_wreck_it_goes_round_on_normal(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	var h = _harness(mode)
+	var p := Vector2(640, 700)
+	h.player.global_position = p
+	var shots: Array = []
+	for i in _GUIDED.size() * 2:
+		var shot := _shot(h.root, _GUIDED[i / 2], p, Vector2.UP.rotated(deg_to_rad(30.0 * i - 75.0)), 40.0, 0.0, 300.0, 350.0)
+		shot["level"] = EnemyDifficulty.Level.EASY if i % 2 == 0 else EnemyDifficulty.Level.NORMAL
+		shots.append(shot)
+	await _fly(h.root, shots)
+	for i in shots.size():
+		var easy: bool = i % 2 == 0
+		assert_eq(shots[i].passed, not easy, "%s %s at %s" % [mode, EnemyRocket.Kind.keys()[shots[i].kind], "Easy" if easy else "Normal"])
+
+
+## The pool hands the same rocket out again: `reset()` must put `goes_round_cover` back, since a Normal launcher writes nothing.
+func test_a_pooled_rocket_an_easy_ship_fired_goes_round_again_for_a_normal_one(mode: String = use_parameters(_MODES)) -> void:
+	_scale_clock()
+	var h = _harness(mode)
+	var p := Vector2(640, 700)
+	h.player.global_position = p
+	var pool := BulletPool.new()
+	pool.bullet_scene = _scene(EnemyRocket.Kind.PURSUIT)
+	pool.pool_size = 1
+	pool.container = h.root
+	h.root.add_child(pool)
+	var shot := _shot(h.root, EnemyRocket.Kind.PURSUIT, p, Vector2.UP, 40.0, 0.0, 300.0, 350.0)
+	await wait_physics_frames(2)
+	var first: EnemyRocket = null
+	for level in [EnemyDifficulty.Level.EASY, EnemyDifficulty.Level.NORMAL]:
+		await get_tree().physics_frame
+		var r := pool.acquire(shot.from) as EnemyRocket
+		assert_not_null(r, "%s: a rocket left the pool" % mode)
+		if first == null:
+			first = r
+		assert_same(r, first, "%s: the same rocket both times" % mode)
+		EnemyDifficulty.apply_to_object(r, level)
+		r.launch(shot.dir, p, null)
+		shot["rocket"] = r
+		assert_eq(await _follow([shot]), 0 if level == EnemyDifficulty.Level.EASY else 1,
+				"%s: %s" % [mode, "on Easy it dies on the wreck" if level == EnemyDifficulty.Level.EASY else "then it goes round"])
+		if level == EnemyDifficulty.Level.EASY:
+			await wait_physics_frames(5)  # `expired` two ticks after the blast, then the deferred recycle
+

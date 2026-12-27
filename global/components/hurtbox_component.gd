@@ -39,6 +39,9 @@ func _on_area_entered(area: Area2D) -> void:
 	var hb := area as HitBox
 	if not hb:
 		return
+	# Ahead of the filter, the absorber and every signal: a spared host takes no damage, flashes nothing and its shield loses nothing.
+	if hb.spares(get_parent()):
+		return
 	if not accepted_damage_types.is_empty() and hb.damage_type not in accepted_damage_types:
 		return
 	if has_absorber() and _absorber.absorbs_hit(hb):

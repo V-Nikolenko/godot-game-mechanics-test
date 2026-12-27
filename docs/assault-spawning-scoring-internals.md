@@ -45,83 +45,58 @@ immediately at start). It calls:
 wave_manager.load_section(section.waves)
 ```
 
-`load_section` resets the wave clock to zero and re-indexes waves from 0:
-
-```gdscript
-func load_section(waves: Array[WaveResource]) -> void:
-    _waves.clear()
-    _next_wave_index = 0   # ← always resets to 0
-    _time_elapsed    = 0.0
-    ...
-    section_loaded.emit()  # ScoreTracker listens to this
-    set_process(not _waves.is_empty())
-```
+`load_section` resets the section clock to zero and re-indexes the section's
+waves from 0, clears the squad and named-ship maps, emits `section_loaded`
+(`ScoreTracker` listens to it, see §6) and **keeps** the list of delayed spawns
+that are still pending, so a spawn delayed across a section boundary still
+appears.
 
 **Important:** wave indices are section-local. Section 1's wave 0 and section
 2's wave 0 are completely separate waves. See §6 for why this matters.
 
+Level 1's sections and waves are not written in code: `Level1Director` compiles
+them from `level_1_layout.tscn` (`LayoutCompiler`), see
+[assault.md](architecture/modules/assault.md) → *Levels are layouts*.
+
 ### 2.2 Wave timing
 
-`WaveManager._process(delta)` advances `_time_elapsed` each frame and
-fires any wave whose `trigger_time <= _time_elapsed`:
+Level time advances only on physics ticks. `WaveManager._physics_process(delta)`
+calls `advance(delta)`, which first counts down the pending delayed spawns and
+then fires any wave whose trigger the section clock has reached:
 
 ```
-t = 0.0 s   → wave 0 triggers (5 fighters in V formation)
-t = 2.0 s   → wave 1 triggers (2 drones)
-t = 5.0 s   → wave 2 triggers (3 fighters U-sweep)
+t = 0.0 s   → wave 0 triggers
+t = 0.5 s   → wave 1 triggers
 ...
 ```
 
 When a wave triggers, `_trigger_wave(wave, index)` iterates its spawn
-descriptors, expands any formation into one descriptor per slot, then calls
-`_spawn_with_delay(spawn)` for each. Spawns inside a wave can have an
-individual `delay:` float, so a V-formation of 5 can stagger its arrivals by
-`0.0, 0.1, 0.2, 0.3, 0.4 s`.
+descriptors, expands any formation into one descriptor per slot (and a route
+entry's train members and mirrored copy), then calls `_spawn_with_delay()` for
+each. A spawn with a delay joins the pending list, so a V-formation of 5 can
+stagger its arrivals by `0.0, 0.1, 0.2, 0.3, 0.4 s`.
 
-### 2.3 _spawn_ship in detail
+### 2.3 _spawn_ship in order
 
-```gdscript
-func _spawn_ship(spawn: Dictionary) -> void:
-    var cam  := get_viewport().get_camera_2d()
-    # cam.global_position is pinned at the level origin forever; all camera panning happens
-    # through cam.offset, so a spawn meant to land off the visible edge has to add both.
-    var pos  := cam.global_position + cam.offset + spawn.get("offset", Vector2.ZERO) * ArenaCamera.WORLD_SCALE
-    var entity: Node = scene.instantiate()
-    entity.global_position = pos
+1. The start position: `AssaultFrame.origin(anchor)` plus the route's point 0 for
+   a route entry, otherwise `WaveManager.spawn_position(offset)` (the offset
+   scaled by `ArenaCamera.WORLD_SCALE` from the camera's current view, shake
+   excluded).
+2. `instantiate()`, then the seed, the mission difficulty, the entry's initial
+   properties and the squad board, all **before** `add_child()`.
+3. A route entry gets its `RouteFollower` child, also before `add_child()`. The
+   follower is the only writer of that ship's position and rotation.
+4. `enemy_container.add_child(entity)`: `_ready()` runs.
+5. `enemy_spawned.emit(entity, wave_index)`: `ScoreTracker` connects to `died`
+   and `tree_exited` **after** the enemy is fully initialised.
 
-    if spawn.has("on_spawned"):          # initial property overrides
-        spawn.on_spawned.call(entity)
+### 2.4 How a ship leaves
 
-    enemy_container.add_child(entity)   # _ready() fires here
-
-    enemy_spawned.emit(entity, wave_idx) # ScoreTracker hooks up here
-
-    if spawn.has("movement"):           # attach EnemyPathMover
-        var mover := EnemyPathMover.new()
-        mover.movement  = spawn["movement"]
-        mover.exit_mode = spawn.get("exit_mode", FREE_ON_SCREEN_EXIT)
-        ...
-        entity.add_child(mover)
-```
-
-Key ordering:
-1. `add_child` — `_ready()` runs on the enemy; health, hurtbox, stats all set up.
-2. `enemy_spawned.emit` — ScoreTracker connects to `died` and `tree_exited`
-   AFTER the enemy is fully initialised.
-3. `EnemyPathMover.add_child` — starts driving position next physics frame.
-
-### 2.4 EnemyPathMover exit modes
-
-`EnemyPathMover` has two exit strategies:
-
-| Mode | Behaviour |
-|------|-----------|
-| `FREE_ON_SCREEN_EXIT` (default) | Watches viewport bounds; frees the actor when it has been on-screen and then crosses the margin (80 px). Guards against culling pre-entry enemies with `_has_been_on_screen` flag. |
-| `FREE_ON_DURATION` | Frees after `exit_time` seconds (or `movement.total_duration()` if `exit_time == 0`). Used for enemies that follow a fixed-length path regardless of screen position. |
-
-Both exit modes call `_actor.queue_free()` on the **actor** (the enemy
-CharacterBody2D), not on the mover itself. The mover is a child, so it is freed
-with the actor.
+A route ship is freed by its `RouteFollower`'s end rule: at the end of the route
+it is freed at once if its hull is out of the view, otherwise it keeps its last
+heading until it is. A ship with no route (brain-driven, or a boss with its own
+motion) leaves by its own logic: an engagement budget, or death. There is no
+camera-margin cull.
 
 ### 2.5 Orphan enemies (asteroid splits)
 
@@ -148,13 +123,9 @@ individual kill score only.
 
 ### 2.6 Bonus drone spawning
 
-Bonus drones bypass `WaveManager` entirely and are spawned directly by
-`Level1Director._spawn_bonus_drone()`. After `add_child` the director manually
-emits the signal:
-
-```gdscript
-wave_manager.enemy_spawned.emit(entity, -1)
-```
+Bonus drones are not part of any wave. `Level1Director._spawn_bonus_drone()`
+spawns one through `WaveManager.spawn_now(spawn, -1)` on a straight 4.0 s route,
+so `enemy_spawned` fires as for any ship.
 
 Wave index −1 again — bonus drones have `counts_toward_wave_clear = false`
 on their config so they are excluded from wave tallies. They also have
@@ -252,8 +223,8 @@ if counts_in_wave:
 ### 3.4 Escape flow
 
 ```
-EnemyPathMover._check_off_screen → _actor.queue_free()
-  (or enemy's own _check_off_screen → queue_free)
+RouteFollower's end rule → actor.queue_free()
+  (or a brain-driven enemy leaving by its own logic)
 
 end-of-frame: actor freed → tree_exited
   → ScoreTracker._on_enemy_freed:
@@ -376,12 +347,12 @@ does not touch the multiplier.
 
 ### 4.4 Level 1 challenges
 
-Two challenges are defined in `level_1_director.gd`:
+Two challenges are `SKILL_CHALLENGE` events of `level_1_layout.tscn`:
 
 | Name | Trigger | Duration | Clean | Partial | Hazard |
 |------|---------|----------|-------|---------|--------|
-| ASTEROID CORRIDOR | 10 s into section 1 | 4 s | +500 | +150 | None — window overlaps wave asteroids |
-| BULLET WEAVE | 70 s into section 1 | 5 s | +700 | +200 | None — window overlaps wave enemies |
+| ASTEROID CORRIDOR | 10 s into `deep_space` | 4 s | +500 | +150 | None — the window overlaps wave enemies |
+| BULLET WEAVE | 70 s into `planet_approach` | 5 s | +700 | +200 | None — the window overlaps wave enemies |
 
 Both currently have `hazard_pattern = null`. The field exists for future
 challenges that want to spawn a dedicated obstacle scene (e.g. a mine corridor,
@@ -427,6 +398,9 @@ satisfying rather than snapping instantly.
 
 ## 6. The wave-index collision bug (and fix)
 
+_History: the bug and how it was fixed. The code excerpts show the fix, not today's whole method
+(`load_section()` no longer toggles processing)._
+
 ### What went wrong
 
 `WaveManager.load_section()` resets `_next_wave_index = 0` on every section
@@ -463,8 +437,7 @@ signal section_loaded   # added at class level
 
 func load_section(...) -> void:
     ...
-    section_loaded.emit()   # before set_process, before any new spawns
-    set_process(...)
+    section_loaded.emit()   # before any new spawns
 ```
 
 **2. `ScoreTracker.start_tracking()` connects to `section_loaded`**
@@ -536,7 +509,7 @@ after the player has moved on to another part of the screen. A kill popup from a
 missile the player has forgotten about will appear to come "from nowhere".
 
 ### No longer: wave-index collision (fixed)
-Before the fix described in §5, Case B could cause a wave-clear bonus popup
+Before the fix described in §6, Case B could cause a wave-clear bonus popup
 to fire at an unexpected moment — the player might have been in the middle of
 section 2 combat when a cross-section tally accidentally resolved. This is the
 most likely cause of the reported "score added without killing enemies" bug.
@@ -553,7 +526,8 @@ most likely cause of the reported "score added without killing enemies" bug.
 | `assault/scenes/enemies/base_enemy.gd` | Base class; sets `was_killed`, emits `died` |
 | `assault/scenes/hazards/asteroid_base.gd` | Same pattern for asteroids |
 | `assault/scenes/hazards/big_asteroid/big_asteroid.gd` | Spawns split shards, emits orphan signal deferred |
-| `assault/scenes/enemies/enemy_path_mover.gd` | Drives enemy positions along paths; calls `queue_free()` on off-screen/duration exit |
+| `assault/scenes/systems/routes/route_follower.gd` | Flies a route ship along its drawn path; frees it by the end rule |
+| `assault/scenes/levels/edelia/1/level_1_director.gd` | Compiles level 1's layout; schedules its events; spawns bonus drones |
 | `assault/scenes/gui/score_popup_spawner.gd` | Listens to `EventBus.score_event`; spawns floating labels |
 | `assault/scenes/gui/score_popup.gd` | One floating "+N" label; tweens and frees itself |
 | `assault/scenes/gui/hud_score_widget.gd` | Score total + combo bar in HUD corner |

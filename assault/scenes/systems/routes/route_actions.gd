@@ -107,6 +107,12 @@ func cue_tail(action: StringName, _params: Dictionary, _launch_routes: Dictionar
 	return float((info as Dictionary).get("ordnance_tail", 0.0)) if info is Dictionary else 0.0
 
 
+## True when the ships [param action] launches are destroyed or removed with their launcher, so lint L15 makes the cue's
+## `cue_tail()` end inside the launcher's route. False when nothing is launched or the children outlive it (the Laser Tender's).
+func children_die_with_ship(_action: StringName) -> bool:
+	return false
+
+
 ## Starts an action. False = refused (an unknown action, a busy one-at-a-time action, no light on the ship): the follower skips
 ## it and never retries.
 func start(action: StringName, params: Dictionary) -> bool:

@@ -13,16 +13,21 @@
 ## counts physics time and bounds each `_wait_for_child_exit_or_timeout()` poll by what is left of the
 ## timeout, so a 0.3 s timeout expires on the tick 0.3 s of physics time is used up and `_advance()`
 ## runs after a further 0.2 s settle — ~0.5 s (it used to be ~1.2 s, when every poll burned a full
-## 1.0 s). The budgets below were sized off the old ~1.2 s and still hold; at 1x physics time keeps
-## pace with GUT's `wait_seconds()`.
+## 1.0 s). The budgets below were sized off the old ~1.2 s and still hold; GUT's `wait_seconds()` sums
+## physics delta too, so both sides read the same clock and the gate rows run it at 16x (`_scale_clock()`).
 extends GutTest
 
 const DIRECTOR_SCRIPT := preload("res://assault/scenes/levels/edelia/1/level_1_director.gd")
+const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: the three gate rows wait on physics time
 
 var _container: Node2D
 var _wave_manager: WaveManager
 var _director: LevelDirector
 var _started: Array = []
+var _clock_scaled: bool = false
+var _saved_time_scale: float = 1.0
+var _saved_ticks: int = 60
+var _saved_max_steps: int = 8
 
 
 func before_each() -> void:
@@ -41,6 +46,32 @@ func before_each() -> void:
 	_director.section_started.connect(
 		func(index: int, _section_name: StringName) -> void: _started.append(index)
 	)
+
+
+func after_each() -> void:
+	_restore_clock()
+
+
+## Rule 1 (tests/README.md -> Gate time): a physics step stays 1/60 game-second.
+func _scale_clock() -> void:
+	if _clock_scaled:
+		return
+	_saved_time_scale = Engine.time_scale
+	_saved_ticks = Engine.physics_ticks_per_second
+	_saved_max_steps = Engine.max_physics_steps_per_frame
+	_clock_scaled = true
+	Engine.physics_ticks_per_second = _saved_ticks * _SPEEDUP
+	Engine.max_physics_steps_per_frame = _saved_max_steps * _SPEEDUP
+	Engine.time_scale = _saved_time_scale * _SPEEDUP
+
+
+func _restore_clock() -> void:
+	if not _clock_scaled:
+		return
+	_clock_scaled = false
+	Engine.time_scale = _saved_time_scale
+	Engine.physics_ticks_per_second = _saved_ticks
+	Engine.max_physics_steps_per_frame = _saved_max_steps
 
 
 ## Section 0 is the gated one; section 1 exists only so "did it advance?" is observable.
@@ -86,6 +117,7 @@ func test_enemies_cleared_timeout_defaults_to_ten_seconds() -> void:
 # ── 5-7. The gate ─────────────────────────────────────────────────────────────
 
 func test_section_does_not_advance_while_an_enemy_lives() -> void:
+	_scale_clock()
 	_add_two_sections(30.0)
 	var enemy := _add_live_enemy()
 
@@ -111,6 +143,7 @@ func test_section_does_not_advance_while_an_enemy_lives() -> void:
 
 
 func test_section_advances_when_the_last_enemy_is_freed() -> void:
+	_scale_clock()
 	_add_two_sections(30.0)
 	var enemy := _add_live_enemy()
 
@@ -136,6 +169,7 @@ func test_section_advances_when_the_last_enemy_is_freed() -> void:
 ## ScoreTracker takes its escape path (`score_tracker.gd:197-215`) and multiplies the combo by
 ## `escape_combo_multiplier` (0.75).
 func test_timeout_frees_leftover_enemies_then_advances() -> void:
+	_scale_clock()
 	_add_two_sections(0.3)
 
 	var tracker := ScoreTracker.new()

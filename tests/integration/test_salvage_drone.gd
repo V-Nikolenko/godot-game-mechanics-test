@@ -347,6 +347,26 @@ func test_with_no_reward_parent_the_pickups_land_in_the_drones_parent() -> void:
 	assert_between(pickups.size(), 1, 2)
 
 
+## Two lethal hits in one frame (Phase 20 t6): one death, one payout drawn and delivered.
+func test_two_lethal_hits_in_one_frame_pay_out_once(mode: String = use_parameters(["open_space", "assault"])) -> void:
+	var harness = _harness(mode)
+	var rewards := Node2D.new()
+	harness.root.add_child(rewards)
+	harness.player.global_position = Vector2(5000.0, 0.0)
+	var drone := _spawn(harness, Vector2.ZERO, rewards, 3)
+	_tick(drone)
+	var rng := RandomNumberGenerator.new()
+	rng.state = _brain(drone).rng.state
+	var count := rng.randi_range(SHIPPED.payout_min, SHIPPED.payout_max)
+	var deaths := [0]
+	drone.died.connect(func() -> void: deaths[0] += 1)
+	drone.health.decrease(drone.health.max_health)
+	drone.health.decrease(drone.health.max_health)
+	await get_tree().process_frame
+	assert_eq(deaths[0], 1, "%s: one death" % mode)
+	assert_eq(rewards.get_child_count(), count, "%s: one payout" % mode)
+
+
 # ── Assault (a dual-mode row only: the director never places it there) ──────────────────────────
 
 func test_assault_the_brain_runs_never_hurts_and_warps_out_on_its_timers() -> void:

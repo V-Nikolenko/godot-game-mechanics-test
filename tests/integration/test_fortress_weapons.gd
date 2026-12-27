@@ -116,7 +116,7 @@ func _total(rec: Dictionary, key: String) -> int:
 	return n
 
 
-## The core ring's round life: min(`max_time`, `max_distance` / `core_ring_speed`), read off `enemy_bullet.tscn` the way the root sizes its pool (t16).
+## The core ring's round life: min(`max_time`, `max_distance` / `core_ring_speed`), read off `ring_round.tscn` the way the root sizes its pool (t16).
 func _core_life() -> float:
 	var scene := SpaceFortress.CORE_RING_ROUND
 	var max_time := float(EnemyBeamScenes.export_of_scene(scene, &"max_time", 18.0, ^"ProjectileLifetime"))
@@ -1177,3 +1177,216 @@ func test_assault_density_in_every_phase_at_five_positions() -> void:
 			print("[density] %s worst: %s mean %.2f, peak %d" % [phase_id, worst["at"], worst["mean"], worst["peak"]])
 		f.queue_free()
 		await get_tree().process_frame
+
+
+# ── Part lights and the core cue (Phase 20 t4) ──────────────────────────────────────────────────
+
+func _part_light(f: SpaceFortress, id: StringName) -> StateLight:
+	return f.part(id).get_node("Light") as StateLight
+
+
+## The batteries whose light is not what its mount asks for: yellow in TELEGRAPH, off otherwise and on a wreck. [param seen] counts telegraph ticks per id.
+func _wrong_lights(f: SpaceFortress, seen: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	for b in BATTERIES:
+		var id: StringName = b[0]
+		var telegraphing := not f.part(id).is_destroyed() and _mount(f, id).phase() == Phase.TELEGRAPH
+		if telegraphing:
+			seen[id] = int(seen.get(id, 0)) + 1
+		var want: int = StateLight.State.CHARGING if telegraphing else StateLight.State.OFF
+		if _part_light(f, id).get_state() != want:
+			out.append("%s is %d, wants %d" % [id, _part_light(f, id).get_state(), want])
+	return out
+
+
+func _lit_batteries(f: SpaceFortress) -> Array:
+	return BATTERIES.map(func(b: Array) -> StringName: return b[0]).filter(
+			func(id: StringName) -> bool: return _part_light(f, id).get_state() != StateLight.State.OFF)
+
+
+func test_each_battery_light_is_yellow_on_exactly_its_telegraph_ticks(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var f := _spawn(h)
+	_open_arcs(f)
+	_stub(h, f, 0.0, 300.0)
+	for b in BATTERIES:
+		assert_gt(_part_light(f, b[0]).get_index(), f.part(b[0]).get_node("MountSlots").get_index(), "%s: %s's light is over its gun" % [mode, b[0]])
+	var rec := _watch(f)
+	var seen := {}
+	var bad := PackedStringArray()
+	var check := func() -> bool:
+		bad.append_array(_wrong_lights(f, seen))
+		return false
+	_run(f, rec, 20.0, func() -> bool:
+		check.call()
+		return seen.size() == BATTERIES.size())
+	assert_eq(seen.size(), BATTERIES.size(), "%s: every battery telegraphed %s" % [mode, seen])
+	var lit := func() -> bool:
+		check.call()
+		return not _lit_batteries(f).is_empty()
+	_run(f, rec, 10.0, lit)
+	var killed: StringName = _lit_batteries(f)[0]
+	f.part(killed).destroy()
+	_run(f, rec, 2.0, check)
+	assert_eq(bad, PackedStringArray(), "%s: yellow on the telegraph ticks only, a wreck (%s) off" % [mode, killed])
+
+	_run(f, rec, 10.0, lit)
+	assert_false(_lit_batteries(f).is_empty(), "%s: sanity: a light is on before the EMP" % mode)
+	f.apply_emp(1.0, null)
+	assert_eq(_lit_batteries(f), [], "%s: an EMP turns every light off in the same call" % mode)
+	f.step_emp(100.0)
+	_run(f, rec, 10.0, lit)
+	assert_false(_lit_batteries(f).is_empty(), "%s: sanity: a light is on before the suspension" % mode)
+	f.suspend_ai()
+	assert_eq(_lit_batteries(f), [], "%s: so does a suspension" % mode)
+
+
+## One tick (the whole fortress while an EMP window runs, else the brain), then the root's blink step. Logs `[yellow, a core ring fired, state, in EMP]`.
+func _cue_tick(f: SpaceFortress, rec: Dictionary, log: Array) -> void:
+	var rounds: int = rec["core_rounds"]
+	if f.is_emp_disrupted():
+		f._physics_process(DT)
+	else:
+		_brain(f).tick(DT)
+	rec["t"] += DT
+	_expire(f, rec)
+	f._process(DT)
+	var state := _part_light(f, &"core").get_state()
+	log.append([state == StateLight.State.CHARGING, rec["core_rounds"] > rounds, state, f.is_emp_disrupted()])
+
+
+## Ticks until a core ring fires (false past [param seconds]).
+func _cue_to_ring(f: SpaceFortress, rec: Dictionary, log: Array, seconds: float = 4.0) -> bool:
+	for i in int(seconds / DT):
+		_cue_tick(f, rec, log)
+		if log[-1][1]:
+			return true
+	return false
+
+
+## `runs`: the yellow ticks right before each ring of [param log]. `stray`: yellow ticks no ring followed.
+func _cue_runs(log: Array) -> Dictionary:
+	var runs: Array[int] = []
+	var streak := 0
+	var stray := 0
+	for entry: Array in log:
+		if entry[1]:
+			runs.append(streak)
+			streak = 0
+		if entry[0]:
+			streak += 1
+		else:
+			stray += streak
+			streak = 0
+	return {"runs": runs, "stray": stray}
+
+
+## A fortress in `critical`, its blink hand-stepped.
+func _critical_cue(h, pos: Vector2 = Vector2.INF) -> SpaceFortress:
+	var f := _spawn(h, {}, pos)
+	_ladder_to(f, &"critical")
+	f.set_process(false)
+	return f
+
+
+func _assert_full_cue(log: Array, rings: int, label: String) -> void:
+	var cue := _cue_runs(log)
+	assert_eq(cue["runs"].size(), rings, "%s: rings %s" % [label, cue])
+	for run: int in cue["runs"]:
+		assert_between(run, 29, 31, "%s: yellow ticks before a ring %s" % [label, cue])
+	assert_eq(cue["stray"], 0, "%s: yellow nowhere else" % label)
+
+
+func test_the_core_is_yellow_for_30_ticks_before_each_ring(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var f := _spawn(h)
+	f.set_process(false)
+	var rec := _watch(f)
+	var early: Array = []
+	_ladder_to(f, &"core_exposed")
+	for i in int(3.0 / DT):
+		_cue_tick(f, rec, early)
+	assert_eq(early.filter(func(e: Array) -> bool: return e[0]), [], "%s: never yellow before critical" % mode)
+
+	_ladder_to(f, &"critical")
+	var log: Array = []
+	for i in 2:
+		assert_true(_cue_to_ring(f, rec, log), "%s: ring %d" % [mode, i])
+		assert_ne(log[-1][2], StateLight.State.CHARGING, "%s: the blink is back as the ring fires" % mode)
+	_assert_full_cue(log, 2, mode)
+	var states := {}
+	for entry: Array in log:
+		states[entry[2]] = true
+	states.erase(StateLight.State.CHARGING)
+	var rest := states.keys()
+	rest.sort()
+	assert_eq(rest, [StateLight.State.OFF, StateLight.State.VENTING], "%s: otherwise the orange blink" % mode)
+
+
+func test_no_core_ring_without_its_whole_cue_out_of_view_or_with_the_player_lost(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var inside := Vector2(640.0, SHIPPED.assault_hold_y) if h.is_assault else SPAWN
+	# Assault: it enters the view in its last phase. Open Space has no view: its player is not there yet.
+	var f := _critical_cue(h, Vector2(3000.0, inside.y) if h.is_assault else inside)
+	if not h.is_assault:
+		h.player.remove_from_group("player")
+	var rec := _watch(f)
+	var hidden: Array = []
+	for i in int(3.0 / DT):
+		_cue_tick(f, rec, hidden)
+	assert_eq(hidden.filter(func(e: Array) -> bool: return e[0] or e[1]), [], "%s: neither yellow nor a ring unseen" % mode)
+	if h.is_assault:
+		f.global_position = inside
+	else:
+		h.player.add_to_group("player")
+	var entering: Array = []
+	assert_true(_cue_to_ring(f, rec, entering), "%s: it fires once it may" % mode)
+	_assert_full_cue(entering, 1, "%s: coming into view" % mode)
+
+	var log: Array = []
+	for i in int(3.0 / DT):
+		_cue_tick(f, rec, log)
+		if log[-1][0] and _brain(f).core_ring_countdown() < 0.3:
+			break
+	assert_true(log[-1][0], "%s: sanity: in the middle of the cue" % mode)
+	h.player.remove_from_group("player")
+	var lost: Array = []
+	for i in int(1.0 / DT):
+		_cue_tick(f, rec, lost)
+	assert_eq(lost.filter(func(e: Array) -> bool: return e[0] or e[1]), [], "%s: neither yellow nor a ring with the player lost" % mode)
+	h.player.add_to_group("player")
+	var back: Array = []
+	assert_true(_cue_to_ring(f, rec, back), "%s: it fires again" % mode)
+	_assert_full_cue(back, 1, "%s: the player back" % mode)
+
+	if not h.is_assault:  # Assault never leaves the engaged phases
+		for i in int(3.0 / DT):
+			_cue_tick(f, rec, log)
+			if log[-1][0] and _brain(f).core_ring_countdown() < 0.2:
+				break
+		var engaged: FortressBrain.Phase = _brain(f).phase
+		_brain(f).phase = FortressBrain.Phase.IDLE
+		_brain(f).tick(DT)
+		assert_false(_brain(f).is_core_ring_cued(), "not engaged: not cued")
+		assert_gte(_brain(f).core_ring_countdown(), SHIPPED.core_ring_cue_seconds - 1e-6, "not engaged: the whole cue is due again")
+		_brain(f).phase = engaged
+
+
+func test_an_emp_late_in_the_countdown_is_followed_by_the_whole_cue(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var f := _critical_cue(h)
+	var rec := _watch(f)
+	var log: Array = []
+	assert_true(_cue_to_ring(f, rec, log), "%s: sanity: it fires" % mode)
+	for left: float in [0.1, 0.4]:
+		for i in int(3.0 / DT):
+			_cue_tick(f, rec, log)
+			if _brain(f).core_ring_countdown() <= left + 1e-6:
+				break
+		assert_true(log[-1][0], "%s: sanity: cued %.1f s before the ring" % [mode, left])
+		f.apply_emp(1.0, null)
+		var after: Array = []
+		assert_true(_cue_to_ring(f, rec, after), "%s: it fires after the window" % mode)
+		assert_gt(after.filter(func(e: Array) -> bool: return e[3]).size(), 10, "%s: sanity: the window ran" % mode)
+		assert_eq(after.filter(func(e: Array) -> bool: return e[3] and e[0]), [], "%s: no yellow during the window" % mode)
+		_assert_full_cue(after, 1, "%s: EMP with %.1f s left" % [mode, left])

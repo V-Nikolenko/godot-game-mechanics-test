@@ -129,16 +129,6 @@ func _advance_pending(delta: float) -> void:
 func register_wave(trigger_time: float, spawns: Array) -> void:
 	_waves.append({"trigger": trigger_time, "spawns": spawns})
 
-## Loads all waves from a LevelResource. Call this from a level node's _ready()
-## as a replacement for manual register_wave() calls.
-func load_level(level: LevelResource) -> void:
-	for wave: WaveResource in level.waves:
-		var spawns: Array = []
-		for entry: SpawnEntryResource in wave.entries:
-			spawns.append(_entry_to_dict(entry))
-		register_wave(wave.trigger_time, spawns)
-	_trace("[WaveManager] Loaded '%s' — %d waves" % [level.level_name, level.waves.size()])
-
 ## Clears current waves and loads a new batch with a reset clock.
 ## Call this when LevelDirector advances to a new section.
 ## trigger_time on each WaveResource is SECTION-RELATIVE.

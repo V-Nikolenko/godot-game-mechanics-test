@@ -5906,3 +5906,448 @@ t7. Otherwise the plan's names, numbers and scope.
 - Phase 20: beams, rings, mines, bombs, laser walls, jammer fields and hazards are untuned; so are the per-drop mine warnings. A
   wave-spawned laser fence's posts and a twin pair's drones do not take the mission's difficulty.
 - The phase that places the Dreadnought runs its "own fire never hits it" row at Very Hard.
+
+## Phase 17 - Enemy rework, phase 17: roster readability pass, design checklist audit and cleanup (2026-12-23)
+
+Plan: `docs/plans/cmug256vl006dm52w4lr1k3yt/3-plan.md` (17 tasks, t1-t17). Proposed; the owner has not approved it yet.
+
+**Scope changes against the epic text.**
+- The edge pass covers every hull or ordnance sprite that fails a measured contrast rule, not only sprites "not redone in their own phase" (that is only the Bonus Drone).
+- Retired enemy scenes and configs were already gone; what is left is art, dead members, dead or mirror config fields, and prose.
+- 27 of 28 enemies already had a both-modes row, so §40 becomes one gate plus the Bonus Drone.
+
+**Decisions later phases must respect.**
+- **The brains' Assault code stays** (closes Phase 15's open question). It drives Fortress hangar drones and `OWN`-motion ships, and the both-modes rule needs a constrained brain.
+- **State language:** COMMIT (white) = the aim is frozen, from that tick, in brains **and** on routes (`RouteDash._commit_light_seconds()`; the Ram is white for its whole charge). A `critical` boss core blinks VENTING (orange), no
+  longer COMMIT. `SHIELDED` is also the Shield Generator's light. Exceptions: beams (the drawn line is the lock cue; never raise `commit_seconds` for a colour, it is also the aim-lock time), Fighter / Gatling / Missile Corvette (never white). This widens Phase 2's
+  "white only before a real dash" to every frozen aim; a feint still never shows white. Two whites have no aim to freeze and stay: an explosive wreck's fuse blink and the Hacker's whole Hijack Pulse.
+- **Light scale by drawn hull length:** <= 40 px 1.0, <= 120 px 1.5, above 2.0 (host lights only; part lights are authored). Gate `test_state_light_sizes.gd`; no light: Power Source, Bonus Drone, Support Ship.
+- **Edge rule:** `scripts/lib/sprite_edge.gd` is the one home of the contrast numbers (hub (0.04, 0.04, 0.08), clouds (0.81, 0.87, 0.94), 3:1 within 2 px, floor 60 % of the outline; rims (0.33, 0.45, 0.62) for hulls, (0.80, 0.30, 0.30) for rockets).
+  `scripts/rim-sprite.sh` recolours only failing outermost pixels, never alpha. Never rim wrecks, parts or overlays. Gate `test_sprite_readability.gd` (also the size classes: no tolerance, read from the scene file; the hull is the first root-level sprite in tree order; the Twin-Laser Drone has its own range, 22-36 px).
+- **A new enemy owes:** a readable outline, a size class, a light scale (or a reason), a `mode_specs.gd` entry, an `ENEMY.md` with a unique verb and the 17-row checklist, a roster-table row, besides the difficulty roster of Phase 16.
+- **`BossPhaseDriver.own_phase(id)`** gives a host a private phase to write its config's thresholds into before `bind()`; the scene's `BossPhase` sub-resources are shared and are defaults only. Phase 18 uses it for any boss-machinery threshold.
+- The Bomber gets `set_bay_open()`, `bay_open_seconds` and a `bay` route action; an authored Bomber drop cue owes a `bay` cue 0.3-0.6 s before it. An EMP outside its run closes the bay and turns the light off (`BomberBrain.on_emp_started()`).
+- The Razor Drone's hurtbox grows to r 18 (body and contact stay 12.5 px). The Razor fires the Pulse Round; `EnemyRounds.RING` is the Fortress core's round; only racers use the legacy `enemy_bullet.tscn`.
+- An `ENEMY.md` may not name a test that does not exist, bare file names included (`test_enemy_docs.gd`).
+- The four heavy / boss checklists are the baseline for Phase 20's audit.
+
+**Deferred.**
+- Separate ideas (the owner's call): all audio (`EventBus` seams stay), the off-screen attacker marker (the largest readability gap left) and Salvage indicator, boss / part / cooldown HUD, barks, per-part score, placing the Hacker Disruptor, unused racer / menu / icon images.
+- Phase 18: Heavy Gunship self-hits, overlapping boss arcs ("one more gun"), Carrier / Gunship behaviour. Phase 19: damaged looks for plain hulls. Phase 20: attack tokens, morale, beam / mine / hazard difficulty.
+- Not taken: muzzle flash, spin-up particles, spinning barrels, `spawn_offset` turning with the nose, the drifting mine's nozzle, the `Hazards` pre-filter, a shader outline (possible high-contrast option later).
+- Declined hand-overs of Phases 4, 7 and 14 (new behaviour or encounters, which this phase does not change): defense-site encounters, squad beams and re-pairing lone Twin-Laser Drones stay with Phase 18, which Phase 14 also named; an
+  idle ring around an actual structure and player knockback from anything but armour contact are the owner's call. Play-testing the mine, minefield and EMP starting values goes on the owner's play-check list.
+
+### Phase 17, built in t11
+
+- **The Phase 6 rule "no ship hurtbox is larger than its body" now has one exception, the Razor Drone** (hurtbox r 18, body 12.5). The plan's §2.11 did not mention the rule. Consequence: a Razor flown into a **still** wreck takes the wreck's contact damage (10 of its 25 HP) once; before, a still wreck hurt no ship. Its hazard avoidance is unchanged, and a dash skips avoidance as before. Pinned in `test_wreck.gd` (`_WIDER_HURTBOX` + `test_a_still_wreck_reaches_the_razor_drones_wings`). Another ship may only join that list by an explicit decision (Phase 19 touches wrecks).
+
+### Phase 17, found by the heavy / boss checklists (t16)
+
+Recorded as open gaps, not fixed (Phase 17 changes no attack timing); Phase 20 audits them.
+- Burst-cannon mounts draw no telegraph; on a Defense Turret the host light carries it, but the Space Fortress and Dreadnought hosts light nothing for it. So the fortress's spread, pulse and artillery batteries and the
+  Dreadnought's broadsides warn only by the turning head. The fortress core bullet ring has no warning, and both bosses' root `StateLight` is never driven.
+- The Dreadnought's ram line freezes at `ram_track_fraction` of the wind-up, but its engine lights turn COMMIT (white) only when the charge starts, unlike the state-language rule above.
+
+## Phase 17 - as built (2026-12-24)
+
+Dossier: `docs/epics-done/cmug256vl006dm52w4lr1k3yt/` (REPORT.md, with the declined hand-overs and the owner's play-check list). The
+*Phase 17* section above, with its "built in" and "found by" notes, is the detail. **Nothing was play-tested.**
+
+**Built.** Orphan art, unused members, dead and mirror config fields gone. `BossPhaseDriver.own_phase()`. The state language (white =
+aim frozen, orange = critical core), light sizes, the Bomber's bay warning and `bay` route action. `scripts/lib/sprite_edge.gd`,
+`scripts/rim-sprite.sh`, rimmed hulls, rockets and mines, a new Bonus Drone, bigger Razor Drone and Missile Corvette.
+`tests/helpers/mode_specs.gd`, a verb and 17-row checklist per enemy, the roster page (`docs/enemy-roster.md` → *Roster at a glance*),
+a rewritten `docs/game-structure.md`. Gates: `test_sprite_readability.gd`, `test_state_light_sizes.gd`, `test_mode_compatibility.gd`,
+`test_enemy_docs.gd`; neither of the last-added sweeps keeps a `PENDING` list.
+
+**Deviations from the plan.** Two minor review findings were not built: the Bomber's bay warning stays latched until the phase changes
+or the line is re-chosen (it can show with no drop), and the Dreadnought's ram lights turn white at the charge, not at the line freeze.
+The roster gate reads a variant's own question from its *Variants* paragraph, else its base's verb.
+
+**What later phases owe.** A new enemy: a readable outline, a size class, a light scale or a reason, a `mode_specs.gd` entry, a
+difficulty map or `EXEMPT` reason, an `ENEMY.md` with a unique verb and the checklist, and a roster-table row whose verb matches. A
+changed verb changes both files. A Phase 18 / 19 change to a ship's cue, distance, movement or state updates its checklist rows and its
+table row; Phase 20 audits them.
+
+**Gaps left.**
+- Phase 18: Heavy Gunship self-hits, overlapping boss arcs, defense-site encounters, squad beams, re-pairing lone Twin-Laser Drones.
+- Phase 19: damaged looks for plain hulls, capital wrecks, hull line of sight.
+- Phase 20: the missing telegraphs listed above, the two unbuilt review findings, a `BaseEnemy` guard against dying twice (two lethal
+  hits in one frame would emit `died` twice; from reading the code).
+- No phase owns, found by t17 and older than this epic: `intro_cutscene.tscn` and the Voeter K05M assault mission point at
+  `res://assault/scenes/levels/level_1.tscn`, which does not exist; the Fortuna race mission's `scene_path` is an absolute Windows path.
+  A route big asteroid never applies its 9999 one-shot (`velocity` is never written on a route), so it deals 40.
+
+## Phase 18 - Enemy rework, phase 18: Carrier and Heavy Gunship on the shared boss machinery (module-tied launches, geometry weapons, phase rules) (2026-12-24)
+
+Plan: `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` (16 tasks, t1-t16). Proposed, revised twice after the AI reviews; the owner has not approved it yet. Every number is a first guess.
+
+**Reverses earlier decisions, on purpose.**
+- **Carrier hangar children are boss escorts now** (Phase 10 t8 made them siblings that outlive the hull; Phase 11 left them "as they are until Ph18"). They live in `<carrier>Escorts`, are announced only on
+  `EventBus.boss_escort_spawned`, pay kill score and combo only, and die unpaid with the Carrier (`Carrier.is_dying()`). A Carrier that leaves takes them with it, so lint **L15 `launch_outlives_ship`** (ERROR) guards levels.
+- **The emergency launch is telegraphed** (0.8 s of doors), no longer on the same tick.
+- **The missile bank is held until the core opens** (it fired from the start).
+- **A Heavy Gunship band is entered at or below its threshold** (420 / 700 is OVERHEAT, 210 is EMERGENCY; it was strictly below).
+- **Its own rockets pass through it** (`rockets_pass_through()`, duck-typed, also the Carrier; every other launcher unchanged). The exemption is `HitBox.exempt_host` / `spares(node)` (null by default), read by the target's `HurtBox` as well as by the
+  rocket: a target's `HurtBox` deals the damage, so a rule in the projectile's handler alone only stops the detonation. `rocket_difficulty_cap()` stays: raising it is Phase 20's.
+
+**Architecture and names later phases build on.**
+- `CarrierHangars` is a front over `BossReinforcements` and holds no launch logic. New opt-in bay fields: `live_cap`, `wait_for_room`, `finish_cycle`, `outward_from_part`, `loss_count` (a lost part among `watch_ids` queues a launch
+  on a bay of any trigger). New launcher methods: `set_tempo`, `pull_forward`, `cue_launch`, `seal_cue_bays`, `hold_open`, `children_of`, `door_progress`. `EscortContainer.linger(host, seconds)`. Defaults are bit-identical.
+- A destroyed hangar never launches again; losing a gun makes the hangar on that side launch once. One `Bay` per part stays the rule.
+- Ladders: Carrier `screen` / `underway` (2 outer parts) / `core_exposed` (3) / `overload` (core <= 40 %); Heavy Gunship `controlled` / `overheat` / `emergency`. Both answer `phase_snapshot()` with the six fortress keys, from phase state only. `CarrierBrain.Phase`
+  and `HeavyGunshipBrain.HullPhase` stay beside them, append-only.
+- **On an Assault route a phase changes what a cue does, what is vulnerable and what is drawn. It never adds an uncued action and never moves the ship.** So no ram, no emergency launch and no vent on a route; each phase still changes at least two aspects there.
+- The Carrier's shield is `ShieldSector` without a generator (`standalone`, `collapse()`); it locks nothing.
+- `carrier_side_beam.tscn` on each gun part: a dead battery still leaves its side safe. One side at a time, turn capped at 0.25 rad/s while lit (tip 311 px/s <= 360). `CarrierBrain.attack_gate_for(part_id)` is the Carrier's first concurrency gate (cap 2; the pulse ring does not count).
+- `global/boss/ram_cycle.gd` (`RamCycle`), `ram_lane.gd` (moved there) and `wake_trail.gd` (`WakeTrail`) are extracted from the Dreadnought with no behaviour change. The Carrier's charge ends on its leash circle, so the hub clearance promise holds.
+- `TurretMount.Variant.BROADSIDE_WALL` (appended): parallel rounds across the aim, along the flank when side-on. Its slot has the 160° arc of the battery gun it replaces: a route hull hangs nose-down and cannot
+  turn, so a narrower arc leaves a damaged level 1 Gunship silent. **Test a route weapon with the player where players fly (view y 450-650), not at the ship's side.**
+- `global/components/wreck_sparks.gd` on weapon wrecks of the two ships.
+- Difficulty tags: `side_beam_period`, `ram_cooldown`, `ram_wind_up_seconds`, `max_concurrent_attacks`, as on the two bosses. Nothing else new is tagged.
+
+- **A gun mount added to an existing ship gets its own seeded generator** (`TurretMountSlot.rng`, null = the host's; or the builder's `rng` argument): `TurretMount.setup()` draws twice, and sharing the brain's stream moves every later draw.
+- A launch bay is "busy" for `cue_launch()` only while its doors are not closed; a queued launch does not count, and one that finds no room is skipped.
+- The Carrier's ram is due only in Open Space with a live engine. A battery waits for its side's beam only when that beam would start on the same tick, so a blocked beam never silences a gun.
+- A hangar with a launch already queued is skipped by `emergency_deploy()`. No ram lines up while a side beam warns or is lit. A route `battery` cue keeps the weapon it started with when the phase changes under it.
+
+**Deferred or declined.**
+- Phase 19: enemy beams and rings hurting enemy parts, hull line of sight, capital wrecks, damaged looks for plain hulls.
+- Phase 20: difficulty of every other new number, the Gunship's rocket guidance on Hard, burst-cannon warnings, the dying-twice guard.
+- Declined, each needs its own idea or an owner request: defence-site encounters, squad beams, re-pairing lone Twin-Laser Drones, the anti-approach pulse as an EMP, EMP dropping boss shields, overlapping arcs of the Fortress and Dreadnought.
+
+**As built, t2 (the Carrier's hangars on the shared launcher).**
+- As planned: `CarrierHangars.new(host, hull, driver, config, rng, owner_group)` (driver null until t4), `launcher()`, `Carrier.is_dying()`, `EncounterDirector._adopt(enemy, enc, boss)`; `Mouth` is now `Modules/Hangar*/Bay/Mouth`.
+- `loss_count` is not authored in the scene as 2: the front writes the mode's own launch count onto the bay (2 as shipped in both modes), so a config with launch count 0 stays silent when a gun is lost.
+- In Assault both live caps now apply too (they did not before); 2 per hangar and 4 in all stay under 3 / 6.
+- `boss_reinforcements.gd` still names `RouteFollower` statically: no leak, so the runtime `load()` fallback was not needed.
+
+**As built, t8 (the ram, shared).**
+- `RamCycle` and `RamLane` in `global/boss/` as planned, with these signature details: `length_limit` and `clamp_dir` may be an invalid `Callable()` (no boundary / no cone). An identity `clamp_dir` would have changed
+  the aim's last float bits. `clamp_dir(v)` returns a **unit** direction. `charge_limit()` and `lane()` are added; `is_active()` is any step but IDLE, RECOVER included.
+- `RamCycle.Params` has no defaults (all 0) and is read once: the Carrier must fill every field. A `min_length` abort goes WIND_UP -> IDLE, so a ship that lights its engines in WIND_UP must switch them off on IDLE.
+- The frozen flag and the last line stay readable after a cycle, so a light that means "line frozen or charging" must also ask `step()`.
+- The boundary is measured from where the line froze, so the Carrier's leash promise holds through the wind-up's crawl (with a charge longer than that crawl, which `min_length` 240 guarantees).
+
+**As built, t9 (the exhaust trail, shared).**
+- `WakeTrail` in `global/boss/` with the signature the plan gives; no departure. `spacing` and `max_live` are read once, in `new()`: write a ship's config before its brain is bound.
+
+**As built, t5 (the Carrier's phase ladder).**
+- As planned: `PhaseDriver` in `carrier.tscn`, `Carrier.phase_driver()` / `part_shield()` / `phase_snapshot()`, `CarrierBrain.on_boss_phase(id)` with the rung names `SCREEN_RUNG` / `UNDERWAY` / `CORE_EXPOSED`, `ShieldSector.new(null, parts, params, true)` and `collapse()`.
+- `core_exposed` also declares MOVEMENT (the plan's table left it out): its snapshot holds the brain mode, and the ship does start to run away there. In the hub declared and changed aspects are equal, and the test asks for that.
+- On a route `arena` is constant too, besides `movement` and `reinforcements`, and the core light mode stays `off`: a route pulse is a cue with no cooldown and nothing drives that light. Entries later tasks append must say the
+  same truth per context (`phase_snapshot()` takes the route from `is_ai_suspended()` and the crossing from `Carrier._assault`).
+- The battery factor is written when the rung is entered, not at PANIC, because a route never ticks the brain. It multiplies the cooldown each mount had when `bind_weapons()` ran.
+- The slow `screen` is seen only while the ship backs off or returns to its leash: inside the band it stands still, as before.
+
+**As built, t6 (the Carrier's side beam and its attack gate).**
+- As planned: `carrier_side_beam.tscn` under `Modules/Gun*/BeamSlot/SideBeam`, `Carrier.side_beam(id)`, `CarrierBrain.attack_gate_for(part_id)` (`gun_port`, `gun_starboard`, `bow`, `dorsal`), the `side_beam(side)` cue, the two
+  difficulty tags. The stern gun joins the gate by binding its mount to a new id. New seams: `Carrier.cancel_side_beams()` (a route's end, death), `CarrierBrain.committed_attacks()`; `attacks_snapshot(autonomous)` takes the route.
+- **Aim, an addition to §2.6:** the beam lies 40 px nose-ward of the hull centre, so turning the side's normal at the player (today's facing) would send it past everyone who stands still. While a beam warns or is lit the hull lays the
+  beam's line on the player instead, and this wins over the list of a hull with one engine. The turn cap still bounds the tip. The ram (t10) must take the facing over only when no beam warns or is lit, as already decided.
+- In the crossing the beam has no arc test, so with one gun left its beam still comes, on its own side, even with the player on the dead one.
+- The starboard lens uses `flip_v`, not `flip_h`: its slot is turned by a half turn.
+- A beam started by a cue burns where the route points the hull; nothing caps a route's turn, so an author must not turn the ship under one.
+
+**As built, t13 (the Heavy Gunship's broadside wall).**
+- As planned: `TurretMount.Variant.BROADSIDE_WALL` = 11 (`BroadsideWallMount`), `TurretMountSlot.rng`, `Slot1` on both batteries, the `attacks` snapshot's weapon and walls a burst.
+- The seam every walk of a battery's mounts goes through is `HeavyGunship.armed_mount(part)`; `HeavyGunshipBrain.bind_mounts(hull, armed)` takes it as a second argument.
+- The fairness gate is stricter than §4.11's words: the leaving time must fit the warning alone (0.6 s), not warning plus flight, which no 80 px spacing could fail. At Very Hard the tuned warning is 0.48 s, about the leaving time: Phase 20 should check it before cutting it further.
+- A route cue on the wall takes its window from the two-wall burst even in `overheat`, so an `emergency` entered in the middle of a cue cuts no wall short.
+
+**As built, t7 (the Carrier's missiles and stern gun).**
+- As planned: `HullMounts/Stern` (0, -132), RAPID_PULSE, 60 deg aft, its own generator (`rng_seed ^ Carrier.STERN_SEED_SALT`); `CarrierBrain.weapon_armed(id)` (`dorsal`, `stern`); route cues `missiles(bursts)` and
+  `stern_gun(bursts)`, refused until the core is open. New: `Carrier.stern_mount()`, gate id `stern`. `CarrierBrain.bind_weapons()` takes `(bow, bank, stern, ring)`.
+- The Carrier's `attacks` snapshot is [battery factor, bank armed, beam armed, stern armed]: append, never reorder.
+- On a route the bank's `kind_override` is set to PURSUIT once, at the actions' `setup()` (not per cue): the brain never takes a route ship back.
+- A held or out-of-arc stern gun in TRACK lights the hull ARMED, as the held bank and the batteries already do.
+- Density (worst mean / 2 s peak): 2.2 / 6, 2.0 / 7, 2.6 / 10 against 13.3 / 30. No cooldown was lengthened.
+- Gate time: `test_no_rails.gd`'s `blank()` copies code in runs (same output; 7.4 -> 0.7 s).
+
+**As built, t10 (the Carrier's overload and final ram).**
+- As planned: rung `overload` (`CarrierConfig.overload_ratio` 0.4), `CriticalOverlay`, `WakePoint` on each engine, `CarrierBrain.Phase` + `RAM_LINE_UP` / `RAM_WIND_UP` / `RAM_CHARGE` / `RAM_RECOVER`, `RamCycle` and `WakeTrail` used
+  unchanged, tags and `carrier_ram_lane`. Seams: `Carrier.ram()`, `Carrier.route_tick(delta)`, `CarrierBrain.cancel_ram()`. Snapshot entries appended: `movement` [2] ram armed (hub only), `arena` [1] exhaust burning,
+  `visuals` [2] overlay shown, and the light mode `&"venting"`.
+- **The pulse ring and the bank's salvo are treated like the side beam** (the plan names only mounts and beams): a due ram waits them out and holds new ones, and no beam or ring starts until the recovery is over. The ring is a child of the hull and grows to
+  r 420, so a charge would carry it over a player who had stepped out of the lane, and its clock would set it off on the first tick of nearly every recovery.
+- **The hull stands still in every step but the charge** (`mover.halt()`): at its own braking a charge would coast 3.9 km, and the frozen lane would slide.
+- **A ram the leash would refuse is not due** (line to the player under `ram_min_length` 240 inside the circle), so it holds no weapon back. The check at the freeze stays for a player who moves during the line-up.
+- **From the overload on the circle is a promise between rams too:** the retreat point lies one stopping distance (61 px) inside it. Before the overload PANIC still runs about 9 px past the circle, as shipped; a hull caught in that overshoot when the overload
+  comes coasts at most about as far before it turns back.
+- With no engine left an overloaded Carrier stays put (§2.10); before the overload PANIC still creeps at 28 px/s.
+- A player who circles at about the hull's own line-up turn rate can keep it lining up until the 5 s cap, and no ring starts in that time.
+- The exhaust is ticked by the root, not the brain, because a route never ticks the brain; `route_tick()` also runs in the flight out.
+- For the owner's play check: 24 live puffs run out partway through a long charge; the dead stop at the charge's end may look abrupt.
+
+## Phase 18 - as built (2026-12-25)
+
+All 16 tasks done. **Nothing was play-tested; every number is a first guess.** Full report, numbers and commits:
+`docs/epics-done/cmug2hsil009dm52w5pl4ohvk/REPORT.md`. The deviations are in the section above ("As built, ..."); these are the ones
+it does not list.
+
+**What was built.**
+- **Launcher:** opt-in bay fields and launcher methods on `global/boss/` (`ReinforcementBay`, `BossReinforcements`, `EscortContainer.linger`). `CarrierHangars` is a front over it; Carrier drones are escorts that die with the hull. Lint L15.
+- **Carrier:** `PhaseDriver` `screen` / `underway` / `core_exposed` / `overload`, `phase_snapshot()`, part shields, a side beam on each gun part, an attack gate, a stern gun, missiles held until the core opens, an exhaust trail and an Open Space ram. Route cues `side_beam`, `missiles`, `stern_gun`.
+- **Heavy Gunship:** `PhaseDriver` `controlled` / `overheat` / `emergency`, `phase_snapshot()`, heat and crack overlays, the broadside wall, rockets that pass through the ship.
+- **Shared:** `RamCycle`, `RamLane`, `WakeTrail` (cut out of the Dreadnought unchanged), `WreckSparks`, `HitBox.exempt_host`, `TurretMount.Variant.BROADSIDE_WALL`.
+- **Level 1:** the Carrier cues `side_beam` starboard 1.9 s and port 8.7 s into its hold, `missiles` 11.0 s; its starboard `battery` moved 4.7 -> 5.9 s.
+- **t16:** `tests/helpers/mode_specs.gd` `phases` spec (optional `phases` key of a `SPECS` entry: `pos`, `player`, `steps` of `{part id or hull: health ratio}`), run by `test_mode_compatibility.gd` for both ships.
+
+**Deviations not listed above.**
+- `test_level1_patterns.gd` made room with `test_wreck.gd` and `test_hijack_pulse.gd` at 16x (no assertion changed).
+- The `phases` spec is opt-in per entry, not owed by every ship with a ladder: the Space Fortress and Dreadnought do not have it.
+
+**Left for later phases.**
+- **Phase 19:** no hull line of sight, capital wrecks or damaged looks for plain hulls (the Carrier looks unhurt until `overload`, the Gunship until 60 %); enemy beams and rings still never damage enemy parts; the ram needs no line of sight to start and, with body mask 0, flies through asteroids and wrecks.
+- **Phase 20:** difficulty of everything but `side_beam_period`, `ram_cooldown`, `ram_wind_up_seconds` and `max_concurrent_attacks`; the Gunship's rocket guidance on Hard; burst-cannon warnings; the dying-twice guard; the wall's 0.48 s warning at Very Hard.
+- **Test time:** GUT 216.77 s at the close (4500 tests), against the phase's 219 s ceiling. Buy room before adding rows.
+
+**Play-check list for the owner** (each is a number or a look nobody has seen in a running game).
+1. Carrier, first phase: do the 90-point bubbles on engines and hangars read as something to break? Is the half speed ever visible?
+2. Side beam: is the 1.2 s warning enough, and does a beam that turns at 0.25 rad/s still threaten? The hull lays the line on you, so standing still is punished.
+3. Attack density: at most two mounts and beams at once, plus the pulse ring and drones. Too much, too little?
+4. Core open: stern gun and missiles. Standing far away is safe until then; is that too safe?
+5. Overload: the last phase is about 5 s of focused fire. Do you meet a ram at all? (`overload_ratio` 0.4 is the number to raise.)
+6. Ram: is 0.72 s of white light readable at 560 px/s? Does the dead stop after a charge look abrupt? Does the line-up feel stuck if you circle it?
+7. Exhaust: it runs out partway through a long charge (24 puffs).
+8. Gunship wall: can you get round it at mid range, and straight under a level 1 Gunship (about 130 px, where it arrives in about 0.35 s)? Is Very Hard's 0.48 s warning fair?
+9. Gunship heat glow and cracks, Carrier cracks and beam lens: visible and top-down in motion?
+10. Wreck sparks: size, colour, frequency.
+11. Gunship rockets passing through their own ship: does it look like a bug?
+12. Drones dying with the Carrier, and a lost gun making the hangar beside it launch: does it read?
+13. Level 1: the Carrier's beams at view y 160 and missiles at 11.0 s; move the camera up and down and watch whether a beam cuts another ship.
+14. Level 1, damaged Gunships: the walls in place of bursts; in `emergency` the starboard side loses its last wall as it leaves.
+
+## Phase 19 - Enemy rework, phase 19: hazards, line of sight and wrecks for the heavy ships and bosses (2026-12-26)
+
+Plan: `docs/plans/cmug2tp2h00abm52wh93kw10d/3-plan.md` (19 tasks, t1-t19). Proposed, revised once after the plan review; the owner has not approved it yet. Movement and missile numbers were
+measured on prototypes; how they feel is a first guess. "The four" = Heavy Gunship, Carrier, Space Fortress,
+Dreadnought; "the three armoured" = the last three.
+
+**Scope re-read against the epic text.**
+- The guns' sight rule already existed (from the hull centre); this phase moves it to each gun. The Sniper needs nothing.
+- "Carriers position escorts between themselves and turrets": no turret is hostile to a Carrier, so its drones screen it from the **player** (owner question 1).
+- Taken from earlier phases' hand-overs: enemy beams and rings against parts (t17) and a damaged look for plain hulls (t18). Both are marked as the first to cut.
+
+**Changes earlier decisions, on purpose.**
+- **Hazard resistance:** Carrier 1.0 -> 0.8, Space Fortress 1.0 -> 0.95 (Phases 10 and 11 made both immune). The Carrier stays at 1.0 in its Assault crossing (90 +/- 1 px/s) and while its ram is armed with a live engine (Phase 18's leash promise). Before the
+  overload a well may carry it past its circle; it comes back by itself.
+- **Avoidance:** 1.0 for the three armoured (Carrier margin 140, Fortress 190, Dreadnought 60 with a 4 s lookahead). 1.0 only means "reacts to any danger": below it a ship ignores a wreck in the outer part of its reach and clips it. How much a
+  ship resists a pull is `hazard_resistance` alone. In Assault avoidance is off for all three, and for the Carrier also while its ram is armed with a live engine.
+- **Within 250 px of a fixed destination** (Fortress station and anchor, Carrier retreat point and way home) avoidance is off, or the ship circles a wreck near it for ever.
+- **The Carrier pushes out of a well** in every Open Space phase but the ram, at whole engine speed, instead of holding or correcting its range.
+- **Enemy weapons may reach `enemy_parts`** (Phase 10 left that open): hazard pulses (t6) and beams / rings (t17), only through the ship's own answer, one part per pulse. `enemy_parts` is never added to a victim group.
+- **"Ordnance that steers fires past cover" now also arrives:** guided rockets curve round one blocker, found at their body's width and held until there is room for the body. Hugging the cover (90 px) still works; Dumb rockets, submunitions and a rocket launched
+  right in front of a big wreck still hit it. A blocked line turns Dumb into Pursuit only on a launcher with `pursuit_chance` > 0, so the Dreadnought's fan stays Dumb.
+- **A pursuit bomb and the torpedo fly straight inside a lit jammer**, like every other seeker.
+- `wreck_chance` of the four is no longer 0.
+
+**Architecture and names later phases build on.**
+- `TurretMount.line_clear(target)`: asked by the host brain, **never inside `tick()`**, so a route cue always fires.
+- `CoverDetour` (`global/enemy_ai/cover_detour.gd`), `LineOfSight.blocker_radius()`.
+- `HullReach` (`global/hazards/hull_reach.gd`); duck types `hull_gap(at)`, `hazard_hurt_box(at, radius)`, `beam_hurt_boxes()`. A blast that touches the hull hurts the nearest live, vulnerable part, wherever that part is; the Heavy Gunship answers its hull.
+- `EnemyMover.avoid_by_heading` / `steer_clear(desired, lookahead)` for a ship that flies along its nose. With it on, only `steer_clear()` writes the mover's memory of the chosen side.
+- `Hazards.dangers_around(pos, reach, asker)`: pull or damage only; never wrecks, jammers, engine wakes or a field that exempts the asker.
+- `ShipConfig.capital_wreck`; `WreckScenes.capital_pieces()` / `spawn_capital()`; `Wreck.solid_once_clear` (a ghost while any ship is on it, and then not reported as cover), `Wreck.piece_group` (the alive cap counts a ship's pieces as one), `Wreck.crush()`. Each piece stays an ordinary one-circle wreck. Pieces
+  are not explosive. The bosses leave theirs at the end of the 2.4 s sequence.
+- `HullCrusher` on the four: any wreck a ship left is crushed on touch, a placed structure only by a ram or boost (`is_ramming()`).
+- `SwarmDroneBrain.Phase.GUARD` and `guard(host, seconds)`: set by the launcher on its child, not a `SquadComms` order. The host answers `guard_wanted()` (Open Space, and only while the Carrier's missile bank is not armed: its rockets would
+  hit the drones) and `guard_index(child)` (0 = on the line, then +/-28 px). Off in Assault: the crossing closes too fast for a screen.
+- A boost to a point must leave braking room (`v² / (2 x braking)`): the Heavy Gunship overshot by 290 px without it.
+- **None of this is a boss phase:** `phase_snapshot()` gets no new entry.
+- **Route ships** feel no pull, avoidance or sight rule and crush nothing; damage, EMP, wrecks and projectile rules reach them.
+- The hub gets `HeavyGround` (a gravity well and a derelict) beside `TacticalSpace`, with its own clearance sweep and one named exception, the Heavy Gunship.
+
+**Deferred or declined.**
+- Phase 20: difficulty of every number here (nothing is tagged), and the checklist audit of the changed rows.
+- Known gap, left alone: the energy torpedo and the Bomber's bombs (`EnemyOrdnance`) pass through wrecks.
+- Declined: enemy hulls blocking sight, squad-shared cover, wreckage of turrets and jammers, route ships feeling hazards, torque or multi-point sampling, solid hulls, the Razor Drone inspecting debris while idle (§18.5, passed on by Phase 14; unbuilt unless the owner asks).
+- Test time: t1 brings GUT from 216.5 s to 207 s or less; the phase's ceiling is 225 s.
+
+**As built, t7 (the Carrier's and the Fortress's mass).**
+- **`HazardDrift` needed an opt-in** (not in the plan): it snaps a drift under 0.5 px/s to zero each tick, and one tick's pull on a hull of resistance 0.95 is
+  0.43 px/s at a well's core, so the Fortress would have felt nothing (the Carrier nothing beyond about 320 px). New `EnemyMover.hazard_fine_drift` (default
+  false, so every other ship is bit-identical; true in `carrier.tscn` and `space_fortress.tscn`) sets `HazardDrift.keeps_small_feed`: the snap waits until
+  nothing feeds the drift. **The Dreadnought (0.85) loses a well's pull beyond about 230 px for the same reason** until it sets the flag (t8).
+- `CarrierBrain._apply_hazard_profile()` and `FortressBrain._apply_avoidance()` write the mover's hazard fields every tick, so a test that sets one on a ticked
+  Carrier or Fortress is overwritten (set the config, or drive the mover without the brain).
+
+**As built, t8 (the Dreadnought steers).**
+- As planned: `EnemyMover.steer_clear()` / `avoid_by_heading`, `DreadnoughtConfig.avoid_lookahead` 4.0, avoidance 1.0; `hazard_fine_drift` is now set on the
+  Dreadnought too.
+- **A still or far-off player never makes it flip sides, even with the memory cleared** (the plan's control expected the head-on run to go through the wreck). The
+  memory matters when the wanted heading moves from side to side: the control uses a player jinking ±2° dead ahead, where the forgetful hull changes its mind and
+  clips the wreck.
+
+**As built, t11 (the four leave their wrecks).**
+- As planned: `ShipConfig.capital_wreck`, the four chances, one roll on the brain's rng, the bosses call `_maybe_leave_wreck()` from `_finish_death()`.
+- **A capital ship rolls at most once** (not in the plan): `Health` re-emits on a second hit in the same frame, which would have left two hulls or given the
+  Gunship a second 50 % roll. Ordinary ships are unchanged and can still roll twice that way.
+- **The plan's "the player is 64 px wide" holds for the Open Space ship only.** The Assault fighter's body is r 14, so the Carrier's rear piece is born solid
+  22 px behind a fighter at the hull's centre, and in Assault it (like the Dreadnought's stern) falls onto a fighter that stays there, within 0.4 s (Carrier).
+  The hull appearing moves and hurts nobody and the player can fly straight out; the piece geometry and the ghost rule were not changed.
+- The Fortress's pieces are laid at the rotation its death spin ended on, so they match the corpse the player was looking at.
+
+**As built, t13 (danger zones).**
+- As planned: `Hazards.dangers_around()`, `danger_side_bonus` 250, `herd_range` 900, 20 degrees, the existing 6 s switch limit.
+- A danger is also an info with a swirl (`tangential_force`), not only a pull or damage: the plan names "active anomalies", and the anomaly has neither.
+- The 176 px hull radius is a config value, `danger_clearance`. "Within `herd_range`" and "nearest" are measured to the danger's edge, not its centre.
+- Herding also runs in RECOVER (the loiter after a ram); not in the crippled HOLD.
+
+
+**As built, t14 (the Heavy Gunship's cover boost).**
+- As planned: `_find_cover()` in `HeavyGunshipBrain`, the claim in `cover_claim`, config `cover_search_range` / `cover_min_radius` / `cover_standoff` / `cover_reach`; 75 degrees and 100 px are brain constants.
+- It does not look for cover with the player already inside `min_range`: the claim would be given up on the next tick and the boost would have been bent for nothing.
+
+**As built, t15 (the drone screen).**
+- As planned: `SwarmDroneBrain.Phase.GUARD`, `guard(host, seconds)`, `is_guarding()`, `Carrier.guard_wanted()` / `guard_index(child)`, `CarrierConfig.guard_seconds` 6.0. 230 px, 28 px and 200 px are brain constants.
+- From the plan review's N1, not copied into the plan: `guard_wanted()` also needs the Carrier in SCREEN (an idle or returning Carrier's drones do not guard), and `AnchorIdle.hold_combat` is set before the idle's update as well as after it; while GUARD lasts the idle's answer moves no phase at all.
+
+
+**As built, t17 (enemy beams and rings hurt parts).**
+- As planned: `beam_hurt_boxes()` on the Carrier, Space Fortress and Dreadnought; `EnergyHitScan.deliver(target, damage, bands, xforms, origin, reach)` (`reach` = a ring's swept (inner, outer) distance).
+- One change: **an armour flash is not a hit.** It does not spend the ship's `rehit_interval` window or the ring's one hit (it is limited on its own, `flash_armour()`), and `target_hit` is not emitted. A ring meets a big hull long before any part, so counting the flash would have meant it never damaged one.
+- A ring's armour flashes when the band reaches the hull shape, not the ship's bounding circle.
+- `HullReach.gap()`'s maths moved to a leaf, `ShapeGap.to_box()` (`global/hazards/shape_gap.gd`; `gap()` delegates). Enemy weapon scripts must not name `HullReach`: it names `ModularHull`, which leads through the turret mounts back to the weapons, and the import fails with "Parse Error: Busy".
+
+## Phase 19 - as built (2026-12-26)
+
+Full report: `docs/epics-done/cmug2tp2h00abm52wh93kw10d/REPORT.md`. All 19 tasks are built. **Nothing was play-tested.**
+
+**What exists now.**
+- Sight: `TurretMount.line_clear(target)` (from the muzzle, asked by the brain, never by `tick()`); the Support Ship's shield needs it too
+  (`shield_sight_grace`).
+- Missiles: `CoverDetour` (`global/enemy_ai/cover_detour.gd`) in `EnemyRocket`; launchers with guided rockets pick one for a blocked line;
+  jammed players get Dumb rockets, and torpedoes / pursuit bombs fly straight in a lit field.
+- Hazards on big hulls: `HullReach`, `ShapeGap` (`global/hazards/`), `hull_gap()` / `hazard_hurt_box()` on the four, `beam_hurt_boxes()` on the
+  three armoured. Mass is `hazard_resistance` (Gunship 0.6, Carrier 0.8, Fortress 0.95, Dreadnought 0.85), avoidance 1.0 for all.
+- Steering: `EnemyMover.hazard_fine_drift`, `avoid_by_heading` / `steer_clear()`, `Hazards.dangers_around()`.
+- Capital wrecks: `ShipConfig.capital_wreck`, `WreckScenes.spawn_capital()`, nine scenes and textures, `Wreck.solid_once_clear` / `piece_group` /
+  `crush()`, `HullCrusher` with `is_ramming()`.
+- Tactics: the Gunship's cover boost, `SwarmDroneBrain.Phase.GUARD`, Fortress station scoring, Dreadnought herding.
+- Hub: `HeavyGround` (a gravity well and a derelict). Plain ships smoke at 35 %.
+
+**Deviations from the plan.** The as-built notes above (t7, t8, t11, t13, t14, t15, t17) are the full list. The one review point left unbuilt:
+the Dreadnought still stops correcting its orbit at 20 degrees (`herd_settle_deg`), so beside a well it U-turns about every 10 s; the plan
+reviewer's prototype measured about half the broadside rounds at a moving player. Not re-measured on the built ship.
+
+**Gaps.** Torpedoes and bombs pass through wrecks. Route ships feel no pull, sight or avoidance rule. Almost no drone screen inside about
+510 px. A Carrier with no engines stays in a well. The smoke probably falls (`LowHealthSmoke` keeps default gravity, as it already did).
+One gate run during t14 failed 1 test of 4607 that was never identified; every later run passed. Declined items: see the Phase 19 list above.
+
+**Test time.** GUT `Time` 219.23 s at the close (4637 tests, 257 scripts, output 491640 bytes); the ceiling was 225 s. Phase 20 has under 6 s
+before it must buy room.
+
+**What Phase 20 must tune** (nothing is difficulty-tagged):
+- `LINE_REFRESH_TICKS` 12; `shield_sight_grace` 0.5.
+- `CoverDetour`: 3 ticks, 4 / 12 / 24 px margins, `HUG_RANGE` 90.
+- Mass and steering: the four resistances, margins 90 / 140 / 190 / 60, `avoid_lookahead` 4.0, `STATION_KEEP` 250.
+- Wrecks: chances 0.5 / 0.75 / 1.0 / 1.0, pieces 500 HP / contact 10 / 45 s / r 50-65, `CLEAR_MARGIN` 8, caps 8 / 4.
+- `danger_clearance` 176, `danger_side_bonus` 250, `herd_range` 900, `herd_settle_deg` 20.
+- `cover_search_range` 650, `cover_min_radius` 36, `cover_standoff` 160, `cover_reach` 450, turn 75 degrees, path 100 px.
+- `guard_seconds` 6.0, guard distance 230, spacing 28, break radius 200.
+- Smoke: ratio 0.35, smallest ship 40 HP.
+
+**The owner's play-check list.**
+1. Does a ghost wreck piece read as "not solid yet", and is it fair when a ship dies under you?
+2. Do you understand that hugging a wreck saves you from guided missiles, and that standing further back does not?
+3. Can you farm the Carrier or a boss with a gravity well? Is a Carrier stuck in one with no engines a reward or a dull end?
+4. Do the Carrier's drones read as a shield, or as drones that are slow to attack?
+5. In level 1, are the capital wreck pieces in the way (the Fortress's drift into the next section)?
+6. Does the Dreadnought beside the hub well look like it is herding you, or just turning round and round? Does it still shoot enough?
+7. Does the Fortress still move enough beside a well?
+8. Does the Gunship's boost behind the hub derelict read as taking cover?
+9. Do guns that fall silent behind a wreck look deliberate or broken?
+10. Does the low-health smoke look right (it likely falls rather than rises)?
+
+## Phase 20 - Enemy rework, phase 20: late-system integration — jammer-linked turret groups, difficulty tiers and checklist audit for the phase 18–19 behaviour (2026-12-26)
+
+Plan: `docs/plans/cmug352ue00egm52wcypbbwit/3-plan.md` (17 tasks, t1-t17; revised once after the review, section 7 of the plan). Proposed; the owner has not approved it yet. The two Very Hard branches
+were measured on prototypes; how they feel is a first guess. This is the last phase: "later" below means after the rework.
+
+**Scope re-read against the epic text.**
+- "Make a steering rocket strike the Carrier's escorts": it already does, in both modes (measured). The phase adds tests and an encounter where it can happen; no rocket code changes.
+- Phase 18's part of the difficulty was partly done (periods, ram cooldown and warning, attack cap, every gun mount). Its report says the wall and the stern gun are untuned; that is
+  wrong, they inherit the gun mounts' tuning. Nothing of Phase 19 was tuned.
+- "No HP inflation" is already gated by `test_difficulty_identity.gd`.
+
+**Jammer link.**
+- **A jammer is not a power provider** (the seam Phase 8 left in `add_power_provider()`): the hub group would then need two kills to go dark. It is a second, separate link:
+  `TurretGroup.link_jammer(node)`, `jammer_path`, duck types `provides_jammer_link()` / `is_link_lit()`, signal `jammer_link_changed(active)`.
+- Effect: the members' cooldown only (`TurretMount.cooldown_factor`, `JammingStructureConfig.link_cooldown_factor` 0.9 / 0.75 / 0.7 / 0.65). Telegraph, damage, range and aim never change.
+  Several jammers: the smallest factor, never a product.
+- Killing a linked jammer stuns the group for `link_shock_seconds` 2.0 through `apply_emp()` and ends the bonus for good. Only the reactor darkens a group. A jammer that leaves without dying is forgotten, without a stun.
+- A linked jammer joins the group's `owner_group`, so the group's beams and rings stop hurting it. In the hub it stays a direct child of `EnemyContainer`.
+- Pools of a turret whose group expects a jammer are sized for `TurretGroup.LINK_POOL_FACTOR` 0.65; every other pool is unchanged.
+
+**Difficulty of Phases 18 and 19.**
+- Difficulty decides whether and how eagerly a tactic is used, never its geometry: cover, herding, hazard and mass distances stay untagged.
+- **Very Hard branches are config bools `[false, false, false, true]`**: `CarrierConfig.side_beam_answer`, `HeavyGunshipConfig.vent_takes_cover`. Both are Open Space or brain-driven only; level 1's share is extra cues in the layout.
+- **The Carrier's answer never touches the ordinary beam clock.** `CarrierBrain._answer_side` remembers the side the player crossed to, only while the player is still there; an EMP, a dead gun, a due ram or an
+  ordinary beam that comes due first drops it. A start of either kind sets one full `side_beam_period`.
+- The extra second of a Heavy Gunship's covered vent is decided once, when the cover is claimed, and stays if the cover is given up.
+- Easy switches off `boost_takes_cover`, `herds`, `EnemyRocket.goes_round_cover` and `swaps_blocked_dumb`: on Easy a wreck always stops a missile.
+- `carrier_side_beam.tscn` stays untuned; `CarrierBrain` passes `side_beam_telegraph` to `start()`.
+
+**Changes earlier decisions, on purpose.**
+- **`HeavyGunship.rocket_difficulty_cap()` goes** (Phase 16 t8). Its reason, rockets hitting their own ship, ended with Phase 18's `rockets_pass_through()`.
+- **The broadside wall's warning is floored at 0.5 s** (it was 0.48 s at Very Hard; leaving the wall takes 0.475 s).
+- **Red (ARMED) on the Carrier and the Heavy Gunship means "may fire"**, not "is tracking" (Phases 10 and 18 lit it for held guns too). The Carrier's light moves out from under its core art.
+- **The Fortress and the Dreadnought lose their root `StateLight`**: their parts' lights are the cue. The core bullet ring never fires without its 0.5 s yellow cue, so its countdown waits at 0.5 s instead of 0
+  and is lifted back to 0.5 s by an EMP and while the Fortress is not engaged.
+- **A ship's death branch runs once** (`BaseEnemy` latch); the double `died` recorded in Phases 17 to 19 ends.
+- `LowHealthSmoke` gets zero gravity, which also changes the player's Assault fighter (owner question).
+- `EncounterCatalog.hub_dynamic()` has thirteen entries (`carrier_missiles` appended), so a given roll can pick another encounter than before.
+- Level 1's 62 s jammer is a linked pair on Hard and Very Hard (`difficulty_mask` 12) and the lone tower on Easy and Normal (owner question).
+  `test_difficulty_layouts.gd` allows this one named swap; every other Normal spawn must still be there on Hard.
+- Level 1 has no window for a third Carrier side beam (measured): Very Hard gets a `battery` cue on the Carrier (6.7 s into the hold) and a `cannon` cue on a Heavy Gunship (2.6 s).
+
+**Declined or left for after the rework.** Difficulty of mines, bombs, laser walls, fences and hazards; attack tokens and morale; switching a dark group back on; a third weapon at once on
+the two bosses (needs wider gun arcs); torpedoes and bombs against wrecks; Dreadnought U-turns and boss farming at a well (first play-test); the broken scene paths of the intro, Voeter K05M and Fortuna.
+
+**Test time.** 220.1 s before the phase; t1 saves at least 5 s, the other tasks may spend 9.0 s, ceiling 225 s (232 s if t1 falls short).
+
+- **t6 (dying twice, the bay cue, smoke).** Built as planned (the smoke too: no answer against question 4 was recorded). One addition: `BomberBrain._solve_arrival()`'s
+  no-feasible-arrival case now reports the flight time to the fallback wall, not the fallback's own `t` (which could be 0 with the start 1400 px off, so the bay
+  would never close). Only the bay cue reads that value. Some AI drops still have under 0.25 s of yellow, as before the task (a line that lands under the bomber).
+
+- **t13 (level 1).** Built as planned; owner question 1 had no "no", so the pair is in. Normal's compile is identical to the one before
+  (entries, cues, seeds, events). Three existing assertions took the plan's new rules. No new lint row: `test_layout_lint.gd`'s sweep already
+  covers all four difficulties. **For t17's play-check list:** for about ten seconds after `JammedPair` appears (Hard and Very Hard, ~62-72 s of
+  planet_approach) its pulse ring can reach the 65 s Carrier's hull and cost the parts it crosses 12 HP.
+
+## Phase 20 - as built (2026-12-27)
+
+All 17 tasks are built. **Nothing was play-tested.** Full report, numbers and the one play-check list for the whole rework:
+`docs/epics-done/cmug352ue00egm52wcypbbwit/REPORT.md`. This is the last phase: "gaps" below are for after the rework.
+
+**What exists now.**
+- Jammer link: `TurretGroup.link_jammer()` / `jammer_path` / `is_jammer_linked()` / `expects_jammer_link()`, signal
+  `jammer_link_changed(active)`, `LINK_POOL_FACTOR`; `TurretMount.cooldown_factor`, `DefenseTurret.set_cooldown_factor()`;
+  `JammingStructure.set_turret_group()` / `provides_jammer_link()` / `is_link_lit()` with link lines; config `link_cooldown_factor`,
+  `link_shock_seconds`. Placed: the hub site (path link to `SectorJammer`) and `turret_group/presets/jammed_pair.tscn`
+  (`WaveBuilder.TURRET_GROUP_JAMMED_PAIR`) in level 1 on Hard and Very Hard.
+- Warnings: part lights on the Fortress's batteries and the Dreadnought's broadsides, the Fortress core ring cue
+  (`core_ring_cue_seconds`), ram lights white from the freeze, no root light on either boss, the Carrier's light at (0, -64),
+  red only for a brain-driven gun that may fire, a covered-light gate in `test_state_light_sizes.gd`.
+- Difficulty: `CarrierConfig.side_beam_telegraph` / `side_beam_answer`, tuned `ram_lead_*`, `ram_recover_seconds`, `guard_seconds`;
+  `HeavyGunshipConfig.heat_limit` / `boost_takes_cover` / `vent_takes_cover` / `vent_cover_extra`; the wall's 0.5 s floor;
+  `danger_side_bonus`, `DreadnoughtConfig.herds`, `EnemyRocket.goes_round_cover`, `swaps_blocked_dumb`. Rules
+  `carrier_side_beam_leave`, `broadside_wall_leave`.
+- Level 1: `JammedPair` (mask 12) beside the lone jammer (mask 3) in `W19_62_0s`; the Carrier's port `side_beam` off on Easy; Very Hard
+  `battery` (Carrier, 6.7 s) and `cannon` (first Heavy Gunship of the 62 s wave, 2.6 s).
+- Encounter `carrier_missiles` (thirteenth, threat 21). `SPECS` `phases` may be an array of runs with a `driver`; the Fortress and the
+  Dreadnought have theirs. Death latch in `BaseEnemy`. Zero gravity on `LowHealthSmoke`.
+- `ENEMIES.md` opens with the final 28-row roster; the living page stays `docs/enemy-roster.md`.
+
+**Deviations from the plan.** The `t6` note above (`BomberBrain._solve_arrival()`); otherwise built as planned. One review point has no
+test: a linked tower outliving its killed group (the code guards it). The plan's five owner questions got no recorded answer, so every
+default was built.
+
+**Gaps.** On a route the Gunship's and Carrier's hull lights do not ask `can_fire`. A level never shows the answering beam or the covered
+vent. The broken scene paths (intro, Voeter K05M, Fortuna) are still broken, so a first launch cannot get from the intro into level 1.
+Declined items: see the Phase 20 list above.
+
+**Test time.** GUT `Time` 221.05 s at the close (4721 tests, 259 scripts, output 502988 bytes, total 241.3 s); the ceiling was 225 s.
+`scripts/check-test-leaks.sh` passes. About 4 s of room is left: the next epic that adds tests must buy time first.

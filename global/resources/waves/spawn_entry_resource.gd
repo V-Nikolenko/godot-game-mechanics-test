@@ -1,5 +1,5 @@
 ## SpawnEntryResource — data for one ship (or formation) in a wave.
-## WaveManager reads these when loading a LevelResource.
+## WaveManager reads these when loading a LevelSection.
 class_name SpawnEntryResource
 extends Resource
 

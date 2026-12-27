@@ -175,11 +175,12 @@ func test_each_scene_resolves_to_its_actions_file_and_describes_its_actions() ->
 	assert_true(bool(hk[&"hijack_pulse"]["fires"]))
 	assert_false(bool(sp[&"ward"]["fires"]), "a ward releases nothing")
 	# Durations from the mount scenes (recomputed) and pinned.
-	var bc := TurretMount.Variant.BURST_CANNON
-	var battery := 2.0 * (float(TurretMountScenes.export_of(bc, &"charge_seconds", 0.0))
-			+ 3.0 * float(TurretMountScenes.export_of(bc, &"burst_gap", 0.0)) + 0.1) + float(TurretMountScenes.export_of(bc, &"cooldown_seconds", 0.0))
+	# The battery's is the wall's (Phase 18 t13), the longer of its two weapons: two bursts of two walls.
+	var wall := TurretMount.Variant.BROADSIDE_WALL
+	var battery := 2.0 * (float(TurretMountScenes.export_of(wall, &"charge_seconds", 0.0))
+			+ float(TurretMountScenes.export_of(wall, &"burst_gap", 0.0)) + 0.1) + float(TurretMountScenes.export_of(wall, &"cooldown_seconds", 0.0))
 	assert_almost_eq(float(g[&"battery"]["duration"]), battery, 1e-6)
-	assert_almost_eq(float(g[&"battery"]["duration"]), 3.92, 1e-6)
+	assert_almost_eq(float(g[&"battery"]["duration"]), 4.7, 1e-6)
 	assert_almost_eq(float(g[&"cannon"]["duration"]), 1.15, 1e-6)
 	assert_almost_eq(float(g[&"rear_missiles"]["duration"]), 0.95, 1e-6)
 	var hcfg := load(HACKER_CONFIG_PATH) as HackerFrigateConfig
@@ -281,16 +282,16 @@ func test_rear_missiles_fire_their_kind_behind_without_a_draw_and_never_forward(
 	assert_false(_actions(g2).start(&"battery", {"side": "aft"}), "only port or starboard")
 
 
-## A regression guard (the brain is never ticked on a route): an OVERHEAT-band hull firing four bursts never vents.
+## A regression guard (the brain is never ticked on a route): an OVERHEAT-band hull firing four bursts never vents. Its bursts are walls.
 func test_no_heat_and_no_vent_on_a_route() -> void:
 	var h := _world(PORT_SPOT)
 	var g := _gunship(h, [_cue(1.5, &"battery", {"side": "port", "bursts": 4})])
-	g.health.current_health = int(g.health.max_health * 0.5)
+	g.health.set_health(int(g.health.max_health * 0.5))
 	var brain := g.get_node("Brain") as HeavyGunshipBrain
-	_run_to(_follower(g), 1.5 + 4.0 * 0.76 + 3.0 * 2.2 + 0.5)
-	# Hand-ticked rounds never fly off and expire, so the pool runs dry: a refused round still counts as a shot of the burst.
-	var port := _part(g, HeavyGunshipBrain.BATTERY_PORT).mounts()[0]
-	assert_eq(_count(_actions(g).get(&"fired"), HeavyGunshipBrain.BATTERY_PORT) + int(port.get(&"shots_refused")), 16, "four bursts")
+	_run_to(_follower(g), 1.5 + 4.0 * 0.6 + 3.0 * 2.6 + 0.6)
+	# Hand-ticked rounds never fly off and expire, so the pool could run dry: a refused round still counts as a shot of the burst.
+	var port := _part(g, HeavyGunshipBrain.BATTERY_PORT).mounts()[1]
+	assert_eq(_count(_actions(g).get(&"fired"), HeavyGunshipBrain.BATTERY_PORT) + int(port.get(&"shots_refused")), 20, "four walls of five")
 	assert_eq(brain.heat, 0)
 	assert_ne(brain.phase, HeavyGunshipBrain.Phase.VENT)
 	for id: StringName in HeavyGunshipBrain.VENT_PARTS:
@@ -332,6 +333,73 @@ func test_a_battery_cue_is_deterministic() -> void:
 		runs.append(log)
 	assert_eq((runs[0] as Array).size(), 8)
 	assert_eq(runs[0], runs[1], "same seed, start and player: same launch ticks, points and directions")
+
+
+# --- the broadside wall on a route (Phase 18 t13, docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md §2.13 / §4.11) ------------
+
+## Counts every round each of a battery's two mounts releases, from now on: `[slot 0, slot 1]`.
+func _battery_counter(g: HeavyGunship, id: StringName) -> Array[int]:
+	var n: Array[int] = [0, 0]
+	var mounts := _part(g, id).mounts()
+	for i in mini(mounts.size(), 2):
+		var k := i
+		mounts[i].round_fired.connect(func(_p: Node2D) -> void: n[k] += 1)
+	return n
+
+
+## Runs a battery cue placed at 1.5 s to its end (its last burst, or its window: 4.7 s at most), and no further.
+func _run_cue(g: HeavyGunship, id: StringName) -> void:
+	_run_to(_follower(g), 1.5 + DT)
+	assert_true(_actions(g).call(&"is_active", id), "precondition: the cue started")
+	while _actions(g).call(&"is_active", id) and _follower(g).route_time() < 1.5 + 4.7 + 0.5:
+		_follower(g)._physics_process(DT)
+
+
+## A battery cue fires the weapon the hull's band arms, exactly its burst count (two), and keeps it to its end.
+func test_a_route_battery_cue_fires_the_armed_weapon_exactly_its_bursts() -> void:
+	# health fraction -> [rounds from the burst slot, rounds from the wall slot]
+	for row: Array in [[1.0, [8, 0]], [0.6, [0, 10]], [0.3, [0, 20]]]:
+		var h := _world(PORT_SPOT)
+		var g := _gunship(h, [_cue(1.5, &"battery", {"side": "port"})])
+		var n := _battery_counter(g, HeavyGunshipBrain.BATTERY_PORT)
+		if row[0] < 1.0:
+			g.health.set_health(int(g.health.max_health * row[0]))
+		_run_cue(g, HeavyGunshipBrain.BATTERY_PORT)
+		_run_to(_follower(g), _follower(g).route_time() + 0.5)
+		assert_eq(n, row[1] as Array[int], "%d %% hull" % int(row[0] * 100.0))
+		assert_false(_actions(g).call(&"is_active", HeavyGunshipBrain.BATTERY_PORT), "%d %%: the cue ended after its bursts" % int(row[0] * 100.0))
+
+
+func test_a_band_change_in_the_middle_of_a_cue_keeps_its_weapon_to_the_end() -> void:
+	var h := _world(PORT_SPOT)
+	var g := _gunship(h, [_cue(1.5, &"battery", {"side": "port"}), _cue(8.0, &"battery", {"side": "port"})])
+	var n := _battery_counter(g, HeavyGunshipBrain.BATTERY_PORT)
+	_run_to(_follower(g), 8.0 - DT, func(_t: float) -> void:
+		if g.health.current_health == g.health.max_health and n[0] >= 1:
+			g.hurt_box.received_damage.emit(int(g.health.max_health * 0.4)))
+	assert_eq(n, [8, 0] as Array[int], "the cue that started at full health ends with its bursts")
+	_run_to(_follower(g), 8.0 + 4.7 + 0.3)
+	assert_eq(n, [8, 10] as Array[int], "the next cue fires the wall")
+
+
+## Where players fly: a hull parked nose down at view (560, 200), as in level 1, and the player below it. Wherever the healthy hull fires
+## its two bursts, a damaged one fires its walls.
+func test_from_every_spot_a_healthy_hull_fires_at_a_damaged_one_fires_its_walls() -> void:
+	var at := Vector2(560.0, 200.0)
+	for spot: Vector2 in [Vector2(160, 560), Vector2(360, 560), Vector2(760, 560), Vector2(960, 560),
+			Vector2(160, 650), Vector2(360, 650), Vector2(760, 650), Vector2(960, 650)]:
+		var side := "port" if spot.x > at.x else "starboard"
+		var id := HeavyGunshipBrain.BATTERY_PORT if side == "port" else HeavyGunshipBrain.BATTERY_STARBOARD
+		var totals: Array[int] = []
+		for hp: float in [1.0, 0.6, 0.3]:
+			var h := _world(spot)
+			var g := _gunship(h, [_cue(1.5, &"battery", {"side": side})], at)
+			var n := _battery_counter(g, id)
+			if hp < 1.0:
+				g.health.set_health(int(g.health.max_health * hp))
+			_run_cue(g, id)
+			totals.append(n[0] + n[1])
+		assert_eq(totals, [8, 10, 20] as Array[int], "player at %s" % spot)
 
 
 # --- Hacker Frigate --------------------------------------------------------------------------------------------------------

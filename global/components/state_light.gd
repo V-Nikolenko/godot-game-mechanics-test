@@ -1,15 +1,22 @@
 ## global/components/state_light.gd
 ## StateLight — the single small light an enemy shows to telegraph its attack intent.
 ##
-## Red (ARMED) marks a threat that is live but not yet acting, yellow (CHARGING) marks a
-## wind-up, white (COMMIT) marks the one moment worth reacting to — the real dash, the real
-## ram — so it must read as rarer than either colour before it (docs/plans/
-## cmufs7ek60001nm2x6d0bt2et/3-plan.md §2.9, R2.11: "the real dash's cue is stronger than the
-## fake's"). OFF is invisible. `blink_once()` flashes CHARGING for BLINK_SECONDS and restores
+## The state language (Phase 17 t3, docs/plans/cmug256vl006dm52w4lr1k3yt/3-plan.md): red (ARMED) = the threat is live;
+## yellow (CHARGING) = winding up; **white (COMMIT) = the aim is frozen**, shown from the tick the attack direction can no longer
+## change ("locked on, move now"), so it must read as rarer than either colour before it (docs/plans/
+## cmufs7ek60001nm2x6d0bt2et/3-plan.md §2.9, R2.11); orange (VENTING) = overheating or a critical reactor; cyan (SHIELDED) =
+## sustaining a shield; OFF = destroyed, unpowered or harmless. A hull is never tinted by state. A beam's own drawn line is its
+## lock cue (its light stays yellow); a gun that re-aims or fans while firing goes yellow → red and never white.
+##
+## **Two exceptions** show white with no aim to freeze: an explosive wreck's burning fuse blinks white / yellow ("about to
+## explode", `assault/scenes/hazards/wreck/wreck.gd`), and the Hacker Frigate is white for its whole Hijack Pulse ("the pulse is
+## out", `hacker_frigate_brain.gd`, `hacker_frigate_route_actions.gd`).
+##
+## OFF is invisible. `blink_once()` flashes CHARGING for BLINK_SECONDS and restores
 ## whatever state was active before the call — used for NOTICING, which is a beat, not a
-## threat level of its own. Orange (VENTING, Phase 10 t5) marks a hull cooling with its weak
-## points open: the Heavy Gunship's vents (docs/plans/cmug23oo90029m52wae4clve0/3-plan.md §2.9).
-## Cyan (SHIELDED, Phase 11 t15) marks a shield generator still sustaining its sector's bubbles (`ShieldSector`).
+## threat level of its own. Orange first marked the Heavy Gunship's open vents (Phase 10 t5, docs/plans/
+## cmug23oo90029m52wae4clve0/3-plan.md §2.9) and is also the critical boss core's blink; cyan is a Space Fortress generator
+## still feeding its sector's bubbles (`ShieldSector`) and the Shield Generator while it holds one.
 ##
 ## The texture is a radial GradientTexture2D built in code in _ready(), never scene-authored,
 ## so test_entity_sprite_transparency.gd's sweep of .tscn files never sees it (rev 2, N8). The

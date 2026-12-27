@@ -30,8 +30,16 @@ const MID := Vector2(640.0, 360.0)
 ## `player_fighter.tscn`'s hurtbox radius (5 × 2.7), for the feint's clearance (task review B3).
 const PLAYER_HURTBOX_RADIUS := 13.5
 
+const SCALED_CLOCK := preload("res://tests/helpers/scaled_clock.gd")  # tests/README.md -> Gate time rule 1
 const P := RazorDroneBrain.Phase
 const L := StateLight.State
+
+var _clock: SCALED_CLOCK = null
+
+
+func after_each() -> void:
+	if _clock != null:
+		_clock.restore()
 
 
 func _harness(mode: String) -> RefCounted:
@@ -565,6 +573,7 @@ func test_the_drone_survives_its_dash(mode: String = use_parameters(["open_space
 # ── Real physics: the contact profile against a real player hurtbox ──────────────────────────────
 
 func test_a_real_dash_hurts_a_real_player_and_orbit_contact_does_not() -> void:
+	_clock = SCALED_CLOCK.new()
 	var world := Node2D.new()
 	world.position = Vector2(120, 80)
 	add_child_autofree(world)
@@ -1094,3 +1103,64 @@ func test_a_quiet_channel_leaves_the_razor_bit_identical() -> void:
 		traces.append("\n".join(trace).hash())
 		h.root.free()
 	assert_eq(traces[0], traces[1])
+
+
+# ── Size and hit area (Phase 17 t11; epic plan docs/plans/cmug256vl006dm52w4lr1k3yt/3-plan.md §2.11) ───────────────────────────
+# The drone is drawn at its class (44-48 px long), so shots at its wings count: the hurtbox has its own radius-18 circle. The body
+# and contact circles stay at 12.5 px, so it is no harder to dodge.
+
+const _EDGE: GDScript = preload("res://scripts/lib/sprite_edge.gd")
+const _PLAYER_BULLET: PackedScene = preload("res://assault/scenes/projectiles/bullets/bullet.tscn")
+
+
+func _effective_radius(shape_node: CollisionShape2D) -> float:
+	return (shape_node.shape as CircleShape2D).radius * shape_node.scale.x
+
+
+## How often a real player bullet flying straight up, [param offset] px right of the drone's centre, hits its hurtbox.
+func _player_bullet_hits(offset: float) -> int:
+	_clock = SCALED_CLOCK.new()
+	var h := _harness("open_space")
+	var at := MID + Vector2(0, -300)
+	var drone := _spawn(h, at)
+	var hits: Array[int] = []
+	(drone.get_node("HurtBox") as HurtBox).received_damage.connect(func(damage: int) -> void: hits.append(damage))
+	var bullet := _PLAYER_BULLET.instantiate() as Bullet
+	bullet.position = at + Vector2(offset, 60.0)
+	h.root.add_child(bullet)
+	for _i in 12:
+		await get_tree().physics_frame
+	if is_instance_valid(bullet):
+		assert_lt(bullet.global_position.y, at.y - 30.0, "the bullet flew right past the drone")
+		bullet.free()
+	return hits.size()
+
+
+func test_the_drone_is_drawn_at_the_size_of_its_class() -> void:
+	var drone := SCENE.instantiate() as RazorDrone
+	autofree(drone)
+	var sprite := drone.get_node("Sprite2D") as Sprite2D
+	var drawn: Vector2 = Vector2(_EDGE.drawn_size(sprite.texture.get_image())) * sprite.scale.abs() * drone.scale.abs()
+	assert_eq(sprite.texture.get_size(), Vector2(48, 48), "the canvas did not change")
+	assert_between(maxf(drawn.x, drawn.y), 44.0, 48.0, "the longest drawn side")
+	assert_gte(drawn.x, 34.0, "the drawn width")
+
+
+func test_the_hurtbox_has_its_own_circle_and_the_body_and_contact_keep_theirs() -> void:
+	var drone := SCENE.instantiate() as RazorDrone
+	autofree(drone)
+	var body := drone.get_node("CollisionShape2D") as CollisionShape2D
+	var hurt := drone.get_node("HurtBox/CollisionShape2D") as CollisionShape2D
+	var contact := drone.get_node("ContactHitBox/CollisionShape2D") as CollisionShape2D
+	assert_almost_eq(_effective_radius(hurt), 18.0, 0.001, "hurtbox")
+	assert_almost_eq(_effective_radius(body), 12.5, 0.001, "body")
+	assert_almost_eq(_effective_radius(contact), 12.5, 0.001, "contact")
+	assert_ne(hurt.shape, body.shape, "the hurtbox does not share the body's shape resource")
+
+
+func test_a_player_bullet_18_px_off_centre_hits_the_wing() -> void:
+	assert_eq(await _player_bullet_hits(18.0), 1)
+
+
+func test_a_player_bullet_22_px_off_centre_misses() -> void:
+	assert_eq(await _player_bullet_hits(22.0), 0)

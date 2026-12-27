@@ -36,6 +36,7 @@ const STARBOARD_ABEAM := Vector2(-600.0, 20.0)
 ## 600 px dead ahead of the tube's pivot (local (0, 196)).
 const AHEAD := Vector2(0.0, 796.0)
 ## The port bow quarter, 600 px from the hull centre: every mount wants it once the arcs are opened.
+const WRECK_MEDIUM: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_medium.tscn")
 const PORT_BOW_QUARTER := Vector2(424.0, 424.0)
 const _SPEEDUP := 16  # tests/README.md -> Gate time rule 1: tick-paced
 
@@ -405,6 +406,30 @@ func test_one_rack_salvo_is_five_rockets_over_forty_degrees() -> void:
 	offsets.sort()
 	for k in fan:
 		assert_almost_eq(offsets[k], -spread * 0.5 + spread * k / (fan - 1), 0.01, "rocket %d's heading about the barrel" % k)
+
+
+## Phase 19 §2.5: the other launchers swap a blocked plain rocket for a guided one. The fan never does: its "own fire never hits me" rule
+## needs rockets that never turn.
+func test_a_blocked_rack_salvo_is_still_five_plain_rockets() -> void:
+	var h = _world("open_space")
+	var d := _spawn(h)
+	_kill_others(d, [RACK])
+	_place(h, d, PORT_BOW_QUARTER)
+	var rack: TurretMount = _mounts(d, RACK)[0]
+	var wreck := WRECK_MEDIUM.instantiate() as Wreck
+	h.root.add_child(wreck)
+	wreck.set_physics_process(false)
+	wreck.global_position = rack.global_position.lerp(h.player.global_position, 0.6)
+	await wait_physics_frames(2)
+	await get_tree().physics_frame  # the whole run below is this physics step, so the launch casts for real
+	assert_false(LineOfSight.clear(d.get_world_2d().direct_space_state, rack.global_position, h.player.global_position, [d.get_rid()]),
+			"precondition: the line from the rack is blocked")
+	var kinds: Array = []
+	rack.round_fired.connect(func(r: Node2D) -> void: kinds.append((r as EnemyRocket).kind))
+	var rec := _watch(d)
+	_run(d, rec, 10.0, func() -> bool: return rec["fired"][RACK] > 0)
+	assert_eq(kinds.size(), 5, "the fan left")
+	assert_eq(kinds.count(EnemyRocket.Kind.DUMB), 5, "all plain")
 
 
 func _same_tick(shots: Array) -> Array:
@@ -957,3 +982,60 @@ func test_the_engaged_broadside_fires_in_the_settled_orbit(dead_engine: StringNa
 	assert_lte(peak, d.config.broadside_fire_turn_cap, "%s: the settled orbit's commanded turn %.3f rad/s stays under the cap" % [label, peak])
 	assert_gt(rec["tele"][id].size(), before, "%s: the engaged %s telegraphs in the orbit" % [label, id])
 	assert_gt(rec["shots"][id].size(), 0, "%s: and fires" % label)
+
+
+# ── Part lights (Phase 20 t4) ────────────────────────────────────────────────────────────────────
+
+func _part_light(d: Dreadnought, id: StringName) -> StateLight:
+	return d.part(id).get_node("Light") as StateLight
+
+
+## The parts whose light is wrong: a broadside is yellow while any of its mounts telegraphs, the tube and the rack keep their own lamps (part light off).
+## [param seen] counts telegraph ticks per side.
+func _wrong_lights(d: Dreadnought, seen: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	for id in WEAPONS:
+		var telegraphing := false
+		if (id == PORT or id == STARBOARD) and not d.part(id).is_destroyed():
+			telegraphing = _mounts(d, id).any(func(m: TurretMount) -> bool: return m.phase() == Phase.TELEGRAPH)
+		if telegraphing:
+			seen[id] = int(seen.get(id, 0)) + 1
+		var want: int = StateLight.State.CHARGING if telegraphing else StateLight.State.OFF
+		if _part_light(d, id).get_state() != want:
+			out.append("%s is %d, wants %d" % [id, _part_light(d, id).get_state(), want])
+	return out
+
+
+func test_each_broadside_light_is_yellow_on_exactly_its_telegraph_ticks(mode: String = use_parameters(MODES)) -> void:
+	var h = _world(mode)
+	var d := _spawn(h)
+	_open_arcs(d)
+	_place(h, d, PORT_ABEAM)
+	for id in WEAPONS:
+		assert_gt(_part_light(d, id).get_index(), d.part(id).get_node("MountSlots").get_index(), "%s: %s's light is over its guns" % [mode, id])
+	var rec := _watch(d)
+	var seen := {}
+	var bad := PackedStringArray()
+	var both := func() -> bool:
+		bad.append_array(_wrong_lights(d, seen))
+		return seen.size() == 2
+	assert_true(_run(d, rec, 20.0, both), "%s: both broadsides telegraphed %s" % [mode, seen])
+	var port_lit := func() -> bool:
+		bad.append_array(_wrong_lights(d, seen))
+		return _part_light(d, PORT).get_state() == StateLight.State.CHARGING
+	assert_true(_run(d, rec, 10.0, func() -> bool:
+		port_lit.call()
+		return _part_light(d, STARBOARD).get_state() == StateLight.State.CHARGING), "%s: starboard telegraphs again" % mode)
+	FIXTURE.kill_part(d, STARBOARD)
+	_run(d, rec, 2.0, func() -> bool:
+		port_lit.call()
+		return false)
+	assert_eq(bad, PackedStringArray(), "%s: yellow on the telegraph ticks only, the wreck off" % mode)
+
+	assert_true(_run(d, rec, 10.0, port_lit), "%s: sanity: port is yellow before the EMP" % mode)
+	d.apply_emp(1.0, null)
+	assert_eq(_part_light(d, PORT).get_state(), StateLight.State.OFF, "%s: an EMP turns it off in the same call" % mode)
+	d.step_emp(100.0)
+	assert_true(_run(d, rec, 10.0, port_lit), "%s: sanity: yellow before the suspension" % mode)
+	d.suspend_ai()
+	assert_eq(_part_light(d, PORT).get_state(), StateLight.State.OFF, "%s: so does a suspension" % mode)

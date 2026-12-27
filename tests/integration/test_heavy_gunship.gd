@@ -53,6 +53,11 @@ const MOUNTS := {
 	&"cannon": [TurretMount.Variant.HEAVY_CANNON, 70.0, 90.0],
 	&"missiles": [TurretMount.Variant.ROCKET_BATTERY, 360.0, 270.0],
 }
+## The second mount of each battery (Phase 18 t13: the broadside wall), same shape as `MOUNTS`.
+const WALL_MOUNTS := {
+	&"battery_port": [TurretMount.Variant.BROADSIDE_WALL, 160.0, 0.0],
+	&"battery_starboard": [TurretMount.Variant.BROADSIDE_WALL, 160.0, 180.0],
+}
 const _SPEEDUP := 16  # rule 1: the two real-physics rows wait a count of physics frames, never seconds (tests/README.md -> Gate time)
 const _FROZEN_TIME_SCALE := 1e-6  # `_fresh_idle_delta()`: the clock while a hand-ticked boost row runs
 
@@ -228,7 +233,7 @@ func _mount_variant(mount: TurretMount) -> int:
 
 # ── Structure ────────────────────────────────────────────────────────────────────────────────────
 
-func test_the_hull_is_six_parts_four_mounts_and_a_700_hp_phase_bar(mode: String = use_parameters(MODES)) -> void:
+func test_the_hull_is_six_parts_six_mounts_and_a_700_hp_phase_bar(mode: String = use_parameters(MODES)) -> void:
 	var h = _world(mode)
 	var g := _spawn(h, Vector2(640.0, 200.0))
 	var parts := g.modular_hull().modules()
@@ -246,14 +251,17 @@ func test_the_hull_is_six_parts_four_mounts_and_a_700_hp_phase_bar(mode: String 
 	for id in MOUNTS:
 		var mounts := g.modular_hull().mounts_of(id)
 		total += mounts.size()
-		assert_eq(mounts.size(), 1, "%s: one mount on %s" % [mode, id])
-		if mounts.size() == 1:
-			var spec: Array = MOUNTS[id]
-			assert_eq(_mount_variant(mounts[0]), spec[0], "%s: %s variant" % [mode, id])
-			assert_eq(mounts[0].traverse_deg, spec[1], "%s: %s traverse" % [mode, id])
-			assert_eq(mounts[0].rest_bearing_deg, spec[2], "%s: %s rest bearing" % [mode, id])
-			assert_eq(mounts[0].owner_group(), g.owner_group(), "%s: %s exempts its own hull" % [mode, id])
-	assert_eq(total, 4, "%s: four mounts" % mode)
+		var specs: Array = [MOUNTS[id]]
+		if WALL_MOUNTS.has(id):
+			specs.append(WALL_MOUNTS[id])
+		assert_eq(mounts.size(), specs.size(), "%s: %d mounts on %s" % [mode, specs.size(), id])
+		for i in mini(mounts.size(), specs.size()):
+			var spec: Array = specs[i]
+			assert_eq(_mount_variant(mounts[i]), spec[0], "%s: %s variant %d" % [mode, id, i])
+			assert_eq(mounts[i].traverse_deg, spec[1], "%s: %s traverse %d" % [mode, id, i])
+			assert_eq(mounts[i].rest_bearing_deg, spec[2], "%s: %s rest bearing %d" % [mode, id, i])
+			assert_eq(mounts[i].owner_group(), g.owner_group(), "%s: %s exempts its own hull" % [mode, id])
+	assert_eq(total, 6, "%s: six mounts" % mode)
 	assert_eq(g.health.max_health, 700, "%s: the hull's phase bar" % mode)
 	assert_eq(g.health.current_health, 700)
 	assert_eq(g.contact_hit_box.damage, 30, "%s: contact damage" % mode)
@@ -278,7 +286,7 @@ func test_the_config_is_applied_and_carries_the_plan_values() -> void:
 	assert_eq([mover.hazard_avoidance, mover.hazard_margin, mover.hazard_resistance], [1.0, 90.0, 0.6])
 	assert_same(_brain(g).config, g.config)
 	var c := SHIPPED
-	assert_eq([c.max_health, c.collision_damage, c.score_value, c.wreck_chance], [700, 30, 300, 0.0])
+	assert_eq([c.max_health, c.collision_damage, c.score_value, c.wreck_chance, c.capital_wreck], [700, 30, 300, 0.5, &"heavy_gunship"])
 	assert_eq([c.preferred_range, c.assault_preferred_range, c.range_drift, c.range_tolerance, c.min_range], [560.0, 420.0, 90.0, 100.0, 260.0])
 	assert_eq([c.orbit_angular_speed, c.assault_orbit_angular_speed, c.assault_arc_half_deg, c.reversal_min, c.reversal_max],
 			[0.16, 0.26, 70.0, 5.0, 8.0])
@@ -939,8 +947,10 @@ func test_the_port_battery_fires_at_a_player_off_its_beam_and_the_rear_missiles_
 	h.player.global_position = Vector2(SHIPPED.preferred_range, 0.0)
 	var counts := {}
 	for part in g.modular_hull().modules():
+		var n: Array[int] = [0]
+		counts[part.module_id] = n
 		for mount in part.mounts():
-			counts[part.module_id] = _count(mount.round_fired)
+			mount.round_fired.connect(func(_p: Node2D) -> void: n[0] += 1)
 	var first_port := -1.0
 	for i in int(20.0 / DT):
 		_tick(g)
@@ -1149,16 +1159,31 @@ func _is_gun(id: StringName) -> bool:
 	return id in HeavyGunshipBrain.GUN_PARTS
 
 
-## [phase, hull_phase, heat, vent_port open, vent_starboard open, max_speed, hull light, 6 part lights (tree order), 4 mount phases (tree order)].
+## [phase, hull_phase, heat, vent_port open, vent_starboard open, max_speed, hull light, 6 part lights (tree order), 4 mount phases (tree order),
+## the last `can_fire` of each of the first three mounts].
+## One phase per weapon part: its telegraphing mount, else its firing one, else the armed one (`_shown_mount()`).
 func _snapshot(g: HeavyGunship, brain: HeavyGunshipBrain, mover: EnemyMover) -> Array:
 	var row: Array = [brain.phase, brain.hull_phase, brain.heat, _part(g, &"vent_port").is_vulnerable(),
 			_part(g, &"vent_starboard").is_vulnerable(), mover.max_speed, _light(g)]
 	for part in g.modular_hull().modules():
 		row.append((part.get_node("Light") as StateLight).get_state())
+	var can_fire: Array = []
 	for part in g.modular_hull().modules():
-		for mount in part.mounts():
+		var mount := _shown_mount(g, part)
+		if mount != null:
 			row.append(mount.phase())
+			if can_fire.size() < 3:
+				can_fire.append(brain._can_fire.get(mount, false))
+	row.append(can_fire)
 	return row
+
+
+func _shown_mount(g: HeavyGunship, part: EnemyModule) -> TurretMount:
+	for want: int in [TurretMount.Phase.TELEGRAPH, TurretMount.Phase.FIRE]:
+		for mount in part.mounts():
+			if mount.phase() == want:
+				return mount
+	return g.armed_mount(part)
 
 
 ## The heat run (rows 1-5, memo per mode). The hull held at `_held_at()` with rotation 0, the player still at hull-local bearing 67.5 degrees
@@ -1311,13 +1336,14 @@ func test_a_gun_parts_light_is_yellow_exactly_while_its_mount_charges(mode: Stri
 			if m < 3:  # the hull light reads the guns outside EMERGENCY
 				if mp == TurretMount.Phase.TELEGRAPH:
 					hull_want = StateLight.State.CHARGING
-				elif hull_want != StateLight.State.CHARGING and mp in [TurretMount.Phase.TRACK, TurretMount.Phase.FIRE, TurretMount.Phase.COOLDOWN]:
+				elif hull_want != StateLight.State.CHARGING and (mp == TurretMount.Phase.FIRE
+						or (mp in [TurretMount.Phase.TRACK, TurretMount.Phase.COOLDOWN] and row.back()[m])):
 					hull_want = StateLight.State.ARMED
 		if bad == "" and row[6] != hull_want:
 			bad = "tick %d: hull light %d, want %d" % [k, row[6], hull_want]
 		if bad != "":
 			break
-	assert_eq(bad, "", "%s: each weapon part's light is CHARGING exactly while its mount telegraphs; the hull light keeps t4's mapping" % mode)
+	assert_eq(bad, "", "%s: each weapon part's light is CHARGING exactly while its mount telegraphs; the hull light is red only for a gun that may fire" % mode)
 	assert_gt(charging, 0, "%s: precondition: a mount telegraphed" % mode)
 
 
@@ -1397,7 +1423,8 @@ func test_hull_bands_are_read_off_the_bar_and_never_step_back(mode: String = use
 	var C := HeavyGunshipBrain.HullPhase.CONTROLLED
 	var O := HeavyGunshipBrain.HullPhase.OVERHEAT
 	var E := HeavyGunshipBrain.HullPhase.EMERGENCY
-	for row in [[427, C], [420, C], [419, O], [413, O], [210, O], [209, E], [203, E]]:
+	# A band starts AT its ratio (Phase 18 t12, `BossPhaseDriver`'s rule): 420 is OVERHEAT and 210 is EMERGENCY.
+	for row in [[427, C], [421, C], [420, O], [413, O], [211, O], [210, E], [203, E]]:
 		g.health.set_health(row[0])
 		_tick(g)
 		assert_eq(brain.hull_phase, row[1], "%s: %d / 700 reads band %d" % [mode, row[0], row[1]])
@@ -1718,13 +1745,16 @@ func test_a_destroyed_battery_or_missile_pod_never_fires_again(mode: String = us
 
 ## The 60 s Open Space emergency chase (row 15's body; Phase 16 t7 moved it here to run it at two difficulties). `parts_hit` is the
 ## damaged count per part in module order; `rocket_turn_rate` / `rocket_lead_max` are 0 when no PURSUIT rocket left.
-func _emergency_chase() -> Dictionary:
+##
+## Rockets are hand-ticked, so no `area_entered` fires: the row delivers each contact itself. On the first tick of an overlap of an armed
+## rocket with the hull or a live part it calls that hurt box's handler and then the rocket's, as the physics step would. `overlaps` counts
+## those first ticks (the hull flying into its own rocket is allowed since Phase 18: the rocket passes through).
+func _emergency_chase(rng_seed: int = 1) -> Dictionary:
 	await _fresh_idle_delta()
 	var h = _world("open_space")
-	var g := _spawn(h, Vector2(0.0, -PURSUIT_RANGE))
+	var g := _spawn(h, Vector2(0.0, -PURSUIT_RANGE), {}, rng_seed)
 	g.health.set_health(200)
 	var brain := _brain(g)
-	var hull_shape := g.get_node("HurtBox/CollisionShape2D") as CollisionShape2D
 	var rockets: Array[EnemyRocket] = []
 	var launched := [0]
 	var expired := [false]
@@ -1746,6 +1776,8 @@ func _emergency_chase() -> Dictionary:
 		part_hits.append(_count(part.damaged))
 	var hp := g.health.current_health
 	var overlaps := 0
+	var detonations := 0
+	var touching := {}  # [rocket, hurt box] pairs overlapping on the last tick
 	var closest := INF
 	var farthest := 0.0
 	for _i in int(60.0 / DT):
@@ -1761,13 +1793,15 @@ func _emergency_chase() -> Dictionary:
 			rocket._tick(DT)
 			rocket.get_node("ProjectileLifetime")._physics_process(DT)
 			if rocket.is_armed() and not rocket.get(&"_done"):
-				var hit_shape := rocket.get_node("HitBox/CollisionShape2D") as CollisionShape2D
 				closest = minf(closest, rocket.global_position.distance_to(g.global_position))
-				if hit_shape.shape.collide(hit_shape.global_transform, hull_shape.shape, hull_shape.global_transform):
-					overlaps += 1
+				var met := _deliver_contacts(g, rocket, touching)
+				overlaps += met
+				if met > 0 and rocket.get(&"_done"):
+					detonations += 1
 		if expired[0]:
 			await get_tree().process_frame
-	gut.p("open-space emergency chase: %d rockets launched, an open rocket came within %.1f px of the hull centre" % [launched[0], closest])
+	gut.p("open-space emergency chase: %d rockets launched, an open rocket came within %.1f px of the hull centre, %d overlaps" % [
+			launched[0], closest, overlaps])
 	var alive := is_instance_valid(g) and not g.is_queued_for_deletion()
 	return {
 		"alive": alive,
@@ -1775,6 +1809,7 @@ func _emergency_chase() -> Dictionary:
 		"farthest": farthest,
 		"launched": launched[0],
 		"overlaps": overlaps,
+		"detonations": detonations,
 		"hull_lost": hp - g.health.current_health if alive else hp,
 		"parts_hit": part_hits.map(func(c: Array) -> int: return c[0]),
 		"rocket_turn_rate": pursuit[0],
@@ -1782,34 +1817,60 @@ func _emergency_chase() -> Dictionary:
 	}
 
 
+## The physics step a hand-ticked rocket never gets: for the hull's hurt box and every live part's that the rocket's HitBox overlaps and did
+## not on the last tick ([param touching]), the hurt box's handler, then the rocket's. Returns how many such first ticks there were.
+func _deliver_contacts(g: HeavyGunship, rocket: EnemyRocket, touching: Dictionary) -> int:
+	var hit_box := rocket.get_node("HitBox") as HitBox
+	var hit_shape := hit_box.get_node("CollisionShape2D") as CollisionShape2D
+	var hurt_boxes: Array[HurtBox] = [g.get_node("HurtBox") as HurtBox]
+	for part in g.modular_hull().modules():
+		if not part.is_destroyed():
+			hurt_boxes.append(part.hurt_box)
+	var met: Array[HurtBox] = []
+	for hurt in hurt_boxes:
+		var key := [rocket.get_instance_id(), hurt.get_instance_id()]
+		var shape := hurt.get_node("CollisionShape2D") as CollisionShape2D
+		if not hit_shape.shape.collide(hit_shape.global_transform, shape.shape, shape.global_transform):
+			touching.erase(key)
+		elif not touching.has(key):
+			touching[key] = true
+			met.append(hurt)
+	# Every hurt box of this step takes its hit before the rocket hears of any (the flush-edge rule: part and hull together).
+	for hurt in met:
+		hurt._on_area_entered(hit_box)
+	for hurt in met:
+		rocket._on_hit_box_area_entered(hurt)
+	return met.size()
+
+
 ## Row 15 (Open Space only). The gunship's rockets are hand-ticked with it (their own physics and their lifetime's off, re-applied on every launch:
 ## a pool's `reset()` turns the lifetime back on); a tick on which one expired is followed by one awaited frame so the pool's deferred recycle runs.
-## A self-hit is an OPEN rocket HitBox whose shape overlaps the hull's root hurtbox shape (every part lies inside it): the overlap the physics
-## step would report, on the same 1/60 steps (review round 1, finding 2).
+## A self-hit is HP lost by the hull or a part, or a rocket detonating on them, through the contacts `_emergency_chase()` delivers.
+## Seed 18 (Very Hard row: seed 5) because the hull does cross its own rockets there; on a seed with no overlap the row could not fail.
 func test_in_open_space_it_stays_in_the_fight_60_s_into_emergency_and_never_hits_itself() -> void:
-	var run: Dictionary = await _emergency_chase()
+	var run: Dictionary = await _emergency_chase(18)
 	assert_true(run["alive"], "it is still alive")
 	assert_eq(run["phase"], Phase.EMERGENCY, "still in EMERGENCY after 60 s")
 	assert_lt(run["farthest"], SHIPPED.lose_radius, "never further than lose_radius from its pursuer (%.0f px)" % run["farthest"])
 	assert_gte(run["launched"], 4, "it fired its rear missiles")
-	assert_eq(run["overlaps"], 0, "no open rocket ever overlapped its own hull")
+	assert_eq(run["detonations"], 0, "no rocket detonated on its own hull or parts")
 	assert_eq(run["hull_lost"], 0, "its hull took nothing")
 	var parts: Array = run["parts_hit"]
 	for k in parts.size():
 		assert_eq(parts[k], 0, "part %d took nothing" % k)
 
 
-## Phase 16 t7 / t8: the same chase at Very Hard (shorter boost period and pod cooldown). The gunship's own rockets keep Normal's
-## guidance (`rocket_difficulty_cap()`: at 1.76 rad/s with t8's 3.75 s period the hull flew into them). Only the self-hit set is
-## asserted, on this one seed; the rest of the fight is Normal-tuned and only reported.
+## Phase 16 t7 / t8, Phase 20 t9: the same chase at Very Hard (shorter boost period and pod cooldown, sharper rockets). Its rockets pass
+## through it since Phase 18, so their guidance is no longer capped. Only the self-hit set is asserted, on this one seed; the rest of the
+## fight is only reported.
 func test_at_very_hard_its_own_rockets_still_never_hit_it() -> void:
 	EnemyDifficulty.set_override(EnemyDifficulty.Level.VERY_HARD)
-	var run: Dictionary = await _emergency_chase()
+	var run: Dictionary = await _emergency_chase(5)
 	gut.p("very hard chase: EMERGENCY %s, farthest %.0f px, %d rockets launched" % [run["phase"] == Phase.EMERGENCY, run["farthest"], run["launched"]])
-	assert_almost_eq(run["rocket_turn_rate"], 1.6, 1e-5, "its rockets turn no harder than Normal's")
-	assert_almost_eq(run["rocket_lead_max"], 0.8, 1e-5, "nor lead further")
+	assert_almost_eq(run["rocket_turn_rate"], 1.76, 1e-5, "its rockets turn harder than Normal's")
+	assert_almost_eq(run["rocket_lead_max"], 0.96, 1e-5, "and lead further")
 	assert_gte(run["launched"], 1, "it fired, so the row proves something")
-	assert_eq(run["overlaps"], 0, "no open rocket ever overlapped its own hull")
+	assert_eq(run["detonations"], 0, "no rocket detonated on its own hull or parts")
 	assert_eq(run["hull_lost"], 0, "its hull took nothing")
 	var parts: Array = run["parts_hit"]
 	for k in parts.size():
@@ -1905,6 +1966,32 @@ func test_a_deferred_expiry_cuts_a_rear_salvo_at_the_budget() -> void:
 	assert_eq(run["phase_at_expiry"], Phase.EMERGENCY, "precondition: the expiry is deferred (still EMERGENCY on that tick)")
 	assert_eq(_pod_events(run, TurretMount.Phase.FIRE).size(), 0, "no rear FIRE at or after the expiry")
 	assert_eq(_pod_events(run, -1).size(), 0, "and no rocket")
+
+
+## Phase 20 t9: on Easy the hull overheats a burst sooner. In OVERHEAT from the first tick, the hull held and the player still on the port
+## battery's and the cannon's bearing (the heat run's spot): VENT comes on the tick of the 3rd gun burst end on Easy, the 4th on Normal.
+func test_on_easy_the_third_burst_vents(mode: String = use_parameters(MODES)) -> void:
+	for row: Array in [[EnemyDifficulty.Level.EASY, 3], [EnemyDifficulty.Level.NORMAL, 4]]:
+		EnemyDifficulty.set_override(row[0])
+		var h = _world(mode)
+		var at := _held_at(h)
+		h.player.global_position = at + Vector2.RIGHT.rotated(deg_to_rad(HEAT_BEARING_DEG)) * HEAT_RANGE
+		var g := _spawn(h, at)
+		g.health.set_health(400)
+		var brain := _brain(g)
+		var log := _phase_log(g)
+		var tick: Array = log["tick"]
+		var i := 0
+		while brain.phase != Phase.VENT and i < int(round(20.0 / DT)):
+			tick[0] = i
+			_held_tick(g, at, 0.0)
+			i += 1
+		var ends := _burst_end_ticks(log, 0)
+		var label := "%s at %s" % [mode, EnemyDifficulty.NAMES[row[0]]]
+		assert_eq(brain.phase, Phase.VENT, "%s: it vented" % label)
+		assert_between(ends.size(), int(row[1]), int(row[1]) + 1, "%s: burst ends by then (two guns may end on one tick)" % label)
+		if ends.size() >= int(row[1]):
+			assert_eq(ends[int(row[1]) - 1], i - 1, "%s: on the tick of burst end %d" % [label, row[1]])
 
 
 ## Review round 3, R3-1 (epic §2.5 "venting stops in EMERGENCY"): a hull cut into EMERGENCY while it vents closes its vents through the exit hook

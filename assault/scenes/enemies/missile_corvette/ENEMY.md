@@ -19,7 +19,7 @@
 | Damage | 30 contact (`ContactHitBox`, COLLISION); rockets deal their own impact / blast damage |
 | Speed | `max_speed` 210, `acceleration` 240, `max_turn_rate` 1.2 |
 | Body | one `CircleShape2D` r 40 shared by the body, `HurtBox` and `ContactHitBox` |
-| Sprite | `missile_corvette.png` (96 x 96, PixelLab hull + hand-drawn launch tubes at the `Tubes/TubeL` / `TubeR` markers; the `TubeLight*` lamps are separate code-glow sprites); nose-down (`sprite_forward_angle = PI / 2`) |
+| Sprite | `missile_corvette.png` (96 x 96 canvas, drawn 82 x 81 so it fills the r 40 circle, at most 4 px outside it; PixelLab, with the two launch tube mouths at the `Tubes/TubeL` / `TubeR` markers and a rimmed outline; the `TubeLight*` lamps are separate code-glow sprites); nose-down (`sprite_forward_angle = PI / 2`) |
 | Scene / config | `missile_corvette.tscn` / `missile_corvette_config.tres` (flat `MissileCorvetteConfig`) |
 
 ---
@@ -39,6 +39,9 @@
     `salvo_period_min`–`max`, 4–5 s, from spawn and after each salvo) run out. Get behind it faster than it turns and it cannot shoot.
   - **Kind:** `choose_kind(distance, player_speed, radial_speed)`: closer than `warhead_range` 420 → WARHEAD; fleeing at ≥ `pursuit_flee_speed`
     300 → PURSUIT; beyond `cluster_min_range` 700 and crossing → CLUSTER; else DUMB, swapped for PURSUIT one time in four (rng).
+    **Blocked line (Phase 19):** a DUMB roll with a wreck or asteroid between the hull centre and the player is PURSUIT, which goes round
+    (`CoverDetour`), except on Easy (`swaps_blocked_dumb`); at a player in a lit jammer it stays DUMB, a forced kind stays as forced, and the draws are the same either way.
+    **In a lit jammer** (Phase 9) a PURSUIT or CLUSTER roll at a player standing in one becomes DUMB.
     `salvo_size(kind)`: 2 Warheads, else 3 rockets.
   - **TELEGRAPH** (`salvo_telegraph` 0.7 s): `StateLight` CHARGING, tube lamps ramp 0 → 1, arc at half speed. Open Space cancels it if the player
     gets more than 45° off the nose; Assault never does.
@@ -53,11 +56,16 @@
 - **Launcher API:** `MissileCorvette.fire(kind, aim_point) -> EnemyRocket` takes a rocket from that kind's pool at the next tube (`Tubes/TubeL`, `TubeR`,
   local (±18, 30), alternating) and calls `launch(dir, aim_point, self)`. It sets **no** rocket field; arming, speeds and damage are the rocket's own.
   Null (counted in `rockets_refused`) when the pool is exhausted. `launch_velocity()` is `velocity` under AI and the position change observed per physics
-  tick (`SceneTree.physics_frame`) while a rail or a route drives it; `rocket_clear_radius()` is 40, so a rocket arms only once clear of the hull.
+  tick (`SceneTree.physics_frame`) while a route drives it; `rocket_clear_radius()` is 40, so a rocket arms only once clear of the hull.
 - **Pools:** `DumbPool` 3, `PursuitPool` 6, `ClusterPool` 3, `WarheadPool` 4 — direct root children, `persist_after_owner_death`, sized by
   `EnemyRocketScenes.pool_size_for(kind, config)`; rockets in flight outlive the corvette.
-- **On a route (Phase 15 t14):** a route corvette (`RouteFollower`) is suspended and fires only on a `salvo` cue (`missile_corvette_route_actions.gd`) through `MissileCorvette.fire()`: `salvo(kind DUMB | PURSUIT | CLUSTER | WARHEAD, count 0 = the brain's `salvo_size(kind)`, gap −1 = `salvo_gap`, telegraph −1 = `salvo_telegraph`, lead 0)`. CHARGING light and brightening tube lamps through the telegraph; at its end the aim **locks** on `aim_point(lead)` (ARMED), and rocket i leaves at telegraph + i × gap from alternating tubes, every one at the locked point (a WARHEAD pair ± `warhead_offset` across the hull-to-lock line). Light OFF and lamps dark after or on cancel. Nothing leaves with the hull outside the shake-free view. `launch_velocity()` still reads the observed per-tick motion, so a moving route corvette never hits itself. `ordnance_tail` 7 s (the Delayed Warhead's life). The old rail fallback (`_process` clock, `rail_rocket_interval`, `RAIL_AIM_RANGE`) is deleted. Gate `tests/integration/test_route_actions_ordnance.gd`.
+- **On a route (Phase 15 t14):** a route corvette (`RouteFollower`) is suspended and fires only on a `salvo` cue (`missile_corvette_route_actions.gd`) through `MissileCorvette.fire()`: `salvo(kind DUMB | PURSUIT | CLUSTER | WARHEAD, count 0 = the brain's `salvo_size(kind)`, gap −1 = `salvo_gap`, telegraph −1 = `salvo_telegraph`, lead 0)`. CHARGING light and brightening tube lamps through the telegraph; at its end the aim **locks** on `aim_point(lead)` (ARMED), and rocket i leaves at telegraph + i × gap from alternating tubes, every one at the locked point (a WARHEAD pair ± `warhead_offset` across the hull-to-lock line). Light OFF and lamps dark after or on cancel. Nothing leaves with the hull outside the shake-free view. `launch_velocity()` still reads the observed per-tick motion, so a moving route corvette never hits itself. `ordnance_tail` 7 s (the Delayed Warhead's life). Gate `tests/integration/test_route_actions_ordnance.gd`.
 - **Death / scoring:** score 70, standard `BaseEnemy` death. Rockets are never in group `enemies` and never scored.
+- **Counterplay, bait it into an escort (IDEAS §6.1):** a rocket's impact hurts any enemy hull, shield or part it meets (an armoured hull lets
+  it cross), and `CoverDetour` goes round wrecks and asteroids, never round a ship. So a player who keeps a Carrier's drone between this ship and
+  themself feeds it the salvo (Pursuit 18, Dumb 16; two kill a 30 HP drone). Positional: 50 px beside the line still hits, 250 px does not. Both
+  modes; in Open Space the `carrier_missiles` encounter (threat 21, never rolled on Easy) brings the pair together. Gates `tests/integration/test_escort_bait.gd`,
+  `tests/unit/test_cover_detour.gd` (never round a ship).
 
 ---
 
@@ -78,13 +86,9 @@
 ## Spawn notes
 
 - WaveBuilder method: `b.missile_corvette()` (const `MISSILE_CORVETTE`) — see `docs/enemy-roster.md`.
-- **Level 1 (t17):** three AI spawns with no rail, only in DURATION sections — deep_space at 12.0 s (1.0 s after the
-  11.0 s sniper wave, offset (0, -400)) and planet_approach at 40.0 s and 85.0 s (1.0 s after the 39.0 s and 84.0 s waves).
-  **Never in an `ENEMIES_CLEARED` section:** its rockets persist in the enemy container and hold the section open
-  (`rel + 7.0 + 1.14 + rocket life 7.0 + 0.5` = 15.64 s even at delay 0 in cloud_descent; `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
-  Its Assault life for the specialist count gate is `engage 7.0 + 1.14 + 2 ticks + 8.72 s` measured over the corridor
-  (`test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*); every placed spawn telegraphs and fires a salvo with 1.25–2.0 s of budget left
-  (`test_missile_corvette.gd`, replayed through a real `WaveManager`).
+- **Level 1:** route spawns of `level_1_layout.tscn`: brain suspended, firing on `salvo` cues. **Never in an
+  `ENEMIES_CLEARED` section:** its rockets persist in the enemy container and hold the section open (lint
+  `clears_in_time`, `test_layout_lint.gd`).
 
 ---
 
@@ -93,35 +97,44 @@
 ```
 missile_corvette/
 ├── ENEMY.md
-├── missile_corvette.tscn / .gd           MissileCorvette (fire, launch_velocity, rocket_clear_radius, rail fallback)
+├── missile_corvette.tscn / .gd           MissileCorvette (fire, launch_velocity, rocket_clear_radius)
 ├── missile_corvette_brain.gd             MissileCorvetteBrain (APPROACH, HOLD_ARC, TELEGRAPH, SALVO, DISENGAGE, IDLE, NOTICING, RETURNING)
+├── missile_corvette_route_actions.gd     MissileCorvetteRouteActions (the `salvo` cue)
 └── missile_corvette_config.gd / .tres    MissileCorvetteConfig
 ```
 
 Rockets: `assault/scenes/projectiles/enemy_rockets/` (`EnemyRocket`, `EnemyRocketScenes`, five scenes).
 Tests: `tests/integration/test_missile_corvette.gd`, `test_enemy_rockets.gd`, `test_enemy_dual_mode.gd`,
-`test_sector_hub_patrol.gd`, `test_level1_specialist_spawns.gd` *(retired in Phase 15 t20b)*, plus the roster rows in `test_enemy_contact_damage.gd`,
+`test_sector_hub_patrol.gd`, `test_route_actions_ordnance.gd`, plus the roster rows in `test_enemy_contact_damage.gd`,
 `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd` and `test_base_enemy.gd`.
 
 ---
 
-## Design checklist (ideas §43)
+## Design checklist (IDEAS §43)
 
-| Question | Answer |
-|---|---|
-| Silhouette | Wide hull, two forward launch tubes |
-| Preferred distance | 620 px (Assault 460) |
-| Movement signature | Slow broad arcs with reversals |
-| Attack | Telegraphed predicted salvos, four rocket kinds |
-| Player behind it | It cannot launch outside its 45° cone; the nose turns 1.2 rad/s |
-| Player boosts away | Pursuit rockets; it holds range |
-| Off-screen | Rockets need no line of sight; in Assault they are corridor-limited |
-| Retreat / reposition | Breaks contact inside 380 px; Assault DISENGAGE |
-| Telegraph | CHARGING light plus tube glow for 0.7 s |
-| Destroying it changes the encounter | No more rockets (rockets already in flight persist) |
-| Armour / shields | None |
-| Alone / combined | Alone: area denial; with fighters (§37) a path-covering salvo is possible, composition is Ph13/Ph14 |
-| Deterministic tests | Yes (seeded rng, hand-ticked in both harnesses) |
+**Combat verb:** Can you survive the salvo and get behind it?
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Unique silhouette? | A T-shaped hull with a wide shoulder and two tube mouths, drawn 82 × 81 (class 80–112, `test_sprite_readability.gd`). |
+| 2 | Preferred combat distance? | 620 px (`preferred_range`), 460 in Assault; breaks contact inside `min_range` 380. |
+| 3 | Movement signature? | Slow broad arcs (`orbit_angular_speed` 0.22) with reversals every 4–7 s. |
+| 4 | How does it attack? | Telegraphed salvos of 2–3 Dumb, Pursuit, Cluster or Delayed Warhead rockets (`salvo_count` 3, `salvo_gap` 0.22). |
+| 5 | Player approaches from behind? | It cannot launch outside `launch_cone_deg` 45 and turns at `max_turn_rate` 1.2: stay behind it (`test_missile_corvette.gd`). |
+| 6 | Player boosts away? | A player fleeing at 300 px/s gets Pursuit rockets (`pursuit_flee_speed`); in the hub a boost brings a Dumb salvo after `boost_salvo_cooldown` 1.0. |
+| 7 | Fights off-screen? | Open Space: yes, by distance alone, no camera. Assault: held inside the corridor; rockets need no line of sight (`test_a_wreck_between_the_corvette_and_the_player_does_not_stop_the_salvo` in `test_missile_corvette.gd`), and a salvo that would be plain at a covered player is guided round the cover, except on Easy (`test_a_wreck_in_the_way_turns_dumb_rolls_pursuit`). |
+| 8 | Retreat or reposition? | Break-off inside `min_range` 380; DISENGAGE at `engage_seconds` 7 (`test_a_faster_rusher_gets_inside_and_is_sidestepped` in `test_missile_corvette.gd`). |
+| 9 | Distinct telegraph? | Yellow and glowing tube lamps for `salvo_telegraph` 0.7, red while firing. Never white: aim points are spread along the path and rockets steer, so there is no frozen aim. |
+| 10 | Does killing it change the encounter? | No more salvos; rockets already in flight persist (`test_a_rocket_in_flight_survives_its_corvette_dying` in `test_missile_corvette.gd`). |
+| 11 | Works in Open Space without camera coordinates? | Yes: `TargetInfo`, a world-space patrol anchor (`test_open_space_cold_start_begins_idle_and_assault_starts_in_combat` in `test_missile_corvette.gd`). |
+| 12 | Same behaviour in Assault, constrained and on a route? | Yes: the brain at 460 px; on a route a `salvo` cue that locks the aim at the telegraph's end (`test_route_actions_ordnance.gd`). |
+| 13 | Does its sprite communicate its state? | The `TubeLightL` / `TubeLightR` lamps and the `StateLight` (`test_the_tubes_glow_up_through_the_telegraph_and_flash_per_launch` in `test_missile_corvette.gd`); the hull sprite does not change. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
+| 14 | Armour, shields, weak points? | None: `max_health` 160, one circle of r 40. |
+| 15 | Works alone? | Yes: area denial by itself, with no ally (`test_a_player_in_front_draws_a_telegraph_in_time` in `test_missile_corvette.gd`). |
+| 16 | Better combined with? | Fighters (`corvette_fighters`, `heavy_patrol`): they hold their run for its salvo (`test_fighter_reactions.gd`). A Carrier (`carrier_missiles`): its rockets cover the Carrier, and the Carrier's drones are what you can bait them into (`test_escort_bait.gd`). |
+| 17 | Deterministic tests? | `test_missile_corvette.gd`, `test_route_actions_ordnance.gd`, `test_mode_compatibility.gd`. |
+
+**Known gaps:** never white (accepted, as above; a route salvo does lock its aim point and shows red from then). Nobody has played the escort bait: the drones hold the line only while they screen (`guard_seconds` after a launch, Open Space) or happen to cross it. An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 
@@ -153,6 +166,7 @@ Actions draw no RNG, aim when they fire and release rounds only with the hull in
 | `salvo_period_min` – `salvo_period_max` (s) | 5.2–6.5 | 4.0–5.0 | 3.2–4.0 | 3.0–3.75 |
 | `boost_salvo_cooldown` (s) | 1.3 | 1.0 | 0.8 | 0.75 |
 | `salvo_lead_step` (s) | 0.15 | 0.25 | 0.3 | 0.3 |
+| `swaps_blocked_dumb` (Phase 20 t11) | off | on | on | on |
 
 The four rocket pools grow with the shorter period (`MissileCorvette.difficulty_pool_sizes()`, the root's
 `_on_difficulty_applied()`): 3 / 6 / 3 / 4 at Easy and Normal, 6 / 6 / 6 / 6 at Hard and Very Hard. Salvo counts and `salvo_gap`
@@ -167,6 +181,10 @@ is registered Normal-only (`corvette_assault_deferral`). Gate `test_difficulty_s
 | PURSUIT `turn_rate` (rad/s, ceiling 1.76) | 1.2 | 1.6 | 1.76 | 1.76 |
 | CLUSTER / WARHEAD `turn_rate` | 0.525 / 0.45 | 0.7 / 0.6 | 0.805 / 0.69 | 0.84 / 0.72 |
 | `lead_max` (s, ceiling 1.0) | 0.48 | 0.8 | 0.96 | 0.96 |
+| `goes_round_cover` (Phase 20 t11) | off | on | on | on |
+
+On Easy a rocket steers straight at its aim, so hiding behind a wreck or asteroid always works, and a blocked launcher keeps its
+plain salvo.
 
 The steering window (`guidance_seconds`), the warhead's `warning_time`, speeds, damage and blast never move. Registry rules
 `pursuit_turn_radius` and `rocket_launcher_speed`; gate `test_difficulty_weapons.gd`.

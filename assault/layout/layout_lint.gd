@@ -4,7 +4,7 @@ extends RefCounted
 ## The rules every Assault layout is checked by (Phase 15 t8, docs/plans/cmug256uq0059m52wv34kmb52/3-plan.md §2.9): no pop-in or
 ## pop-out, valid cues, fire only inside the frame, strict motion only, ENEMIES_CLEARED sections that clear in time, a readability
 ## warning for a path through a lit level laser, density inside the `LayoutBudget`, resolvable names, section time, no EMP
-## threat in Assault, and well-formed difficulty masks. `check()` returns `LintIssue`s; the gate fails on an ERROR (`test_layout_lint.gd` sweeps every
+## threat in Assault, well-formed difficulty masks, and no launched ship that would vanish with its launcher. `check()` returns `LintIssue`s; the gate fails on an ERROR (`test_layout_lint.gd` sweeps every
 ## `*_layout.tscn`) and the editor dock (t9) shows both severities. Static and pure: it works on a freshly instantiated,
 ## off-tree layout and modifies nothing.
 ##
@@ -37,6 +37,7 @@ const RULE_IDS := {
 	&"route_shape": "L1", &"no_pop_in": "L2", &"no_pop_out": "L3", &"cue_valid": "L4", &"stop_fits": "L5",
 	&"fire_in_frame": "L6", &"strict_only": "L7", &"clears_in_time": "L8", &"laser_crossing": "L9", &"density": "L10",
 	&"names": "L11", &"section_time": "L12", &"no_emp_in_assault": "L13", &"difficulty_mask": "L14",
+	&"launch_outlives_ship": "L15",
 }
 ## Cue params that name another spawn (§2.16's ward `target`, §2.17's twin `partner`): L11 resolves them. The value is the
 ## other copy's **full compiled name**, the key `WaveManager.live_spawn()` takes: `<section>/<wave>/<spawn>[_t<k>][_m]`.
@@ -263,13 +264,15 @@ static func _check_ends(out: Array[LintIssue], budget: LayoutBudget, where: Node
 				% [name, timeline.exit_speed(), budget.min_exit_speed]))
 
 
-## L4, L5 and L6 for one spawn's cues (L6 per copy).
+## L4, L5, L6 and L15 for one spawn's cues (L6 and L15 per copy).
 static func _check_cues(out: Array[LintIssue], budget: LayoutBudget, where: NodePath, spawn: LayoutSpawn,
 		entry: SpawnEntryResource, copies: Array, timeline: RouteTimeline) -> void:
 	var cues := entry.route.cues
 	if cues.is_empty():
 		return
-	var described := RouteActions.describe_scene(entry.ship_scene)
+	var script := RouteActions.script_for_scene(entry.ship_scene)
+	var actions: RouteActions = script.new() if script != null else null
+	var described := actions.describe() if actions != null else {}
 	var total := timeline.total_time()
 	var launch_names: Dictionary = {}
 	for lp in spawn.launch_paths():
@@ -303,6 +306,8 @@ static func _check_cues(out: Array[LintIssue], budget: LayoutBudget, where: Node
 					out.append(_err(&"stop_fits", where, "cue %d '%s' ends the route before cue %d '%s' fires"
 							% [i, cue.action, j, cues[j].action]))
 					break
+		if actions.children_die_with_ship(cue.action):
+			_check_launch_outlives(out, where, i, cue, actions.cue_tail(cue.action, cue.params, entry.launch_routes), copies)
 		if bool(info.get("fires", false)):
 			var frame := Rect2(Vector2.ZERO, AssaultFrame.VIEW_SIZE).grow(-budget.fire_margin)
 			for copy: Dictionary in copies:
@@ -318,6 +323,17 @@ static func _check_cues(out: Array[LintIssue], budget: LayoutBudget, where: Node
 					if t >= t_end - EPS:
 						break
 					t = minf(t + budget.sweep_step, t_end)
+
+
+## L15 for one cue whose launched ships go with their launcher: cue time + their tail <= each copy's route total.
+static func _check_launch_outlives(out: Array[LintIssue], where: NodePath, index: int, cue: RouteCue, tail: float,
+		copies: Array) -> void:
+	for copy: Dictionary in copies:
+		var tl: RouteTimeline = copy["timeline"]
+		var over := tl.cue_time(cue) + tail - tl.total_time()
+		if over > EPS:
+			out.append(_err(&"launch_outlives_ship", where, "%s leaves %.2f s before the ships of cue %d '%s' are done; they would vanish with it"
+					% [copy["name"], over, index, cue.action]))
 
 
 static func _cue_valid(out: Array[LintIssue], where: NodePath, cue: RouteCue, at: float, total: float, described: Dictionary,

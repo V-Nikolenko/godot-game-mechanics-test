@@ -122,7 +122,7 @@ func test_a_dash_locks_its_direction_at_telegraph_end_and_keeps_it() -> void:
 	assert_eq(a.dir, locked_dir, "the locked direction never changes")
 
 
-func test_a_dash_faces_along_its_flight_and_lights_charging_then_armed() -> void:
+func test_a_dash_faces_along_its_flight_and_lights_charging_commit_then_armed() -> void:
 	var h := _world()
 	var e := _ship(h, SWARM, _route(150.0, [_cue(&"dash", 0.5)]))
 	var f := _follower(e)
@@ -132,10 +132,64 @@ func test_a_dash_faces_along_its_flight_and_lights_charging_then_armed() -> void
 		f._physics_process(DT)
 		if seen.is_empty() or seen[-1] != light.get_state():
 			seen.append(light.get_state())
-	assert_eq(seen, [StateLight.State.ARMED, StateLight.State.CHARGING, StateLight.State.ARMED], "armed (suspended), the telegraph, then the flight")
+	assert_eq(seen, [StateLight.State.ARMED, StateLight.State.CHARGING, StateLight.State.COMMIT, StateLight.State.ARMED],
+			"armed (suspended), the telegraph, the lock, then the flight")
 	var a := f.actions() as RouteDash
 	var nose := Vector2.RIGHT.rotated(e.rotation + EnemyMover.sprite_forward_angle_of(e))
 	assert_gt(nose.dot(a.dir), 0.9999, "the hull faces along the locked direction")
+
+
+# --- the lock's white light (Phase 17 t3) -------------------------------------------------------------------------------
+
+## The light after every follower tick from the lock on, until the dash ends or `max_ticks` run out.
+func _lights_from_the_lock(e: BaseEnemy, max_ticks := 400) -> Array[int]:
+	var f := _follower(e)
+	var a := f.actions() as RouteDash
+	var light := e.get_node("StateLight") as StateLight
+	var out: Array[int] = []
+	for _i in max_ticks:
+		f._physics_process(DT)
+		if not a.locked:
+			assert_ne(light.get_state(), StateLight.State.COMMIT, "no white before the lock")
+			continue
+		if not a.busy():
+			break
+		out.append(light.get_state())
+	return out
+
+
+func test_swarm_and_razor_show_white_for_015_s_from_the_lock_tick_then_red() -> void:
+	for scene: PackedScene in [SWARM, RAZOR]:
+		var h := _world()
+		var e := _ship(h, scene, _route(150.0, [_cue(&"dash", 0.5)]))
+		var lights := _lights_from_the_lock(e)
+		var white := ceili(0.15 / DT)
+		assert_gt(lights.size(), white + 5, "%s: the flight outlasts the white" % e.name)
+		for i in lights.size():
+			var want := StateLight.State.COMMIT if i + 1 < white else StateLight.State.ARMED
+			assert_eq(lights[i], want, "%s: flight tick %d" % [e.name, i + 1])
+		h.root.get_parent().remove_child(h.root)
+		h.root.queue_free()
+
+
+func test_a_ram_charge_stays_white_from_the_lock_to_its_end() -> void:
+	var h := _world()
+	var e := _ship(h, RAM, _route(150.0, [_cue(&"charge", 0.5)]))
+	var lights := _lights_from_the_lock(e)
+	assert_gt(lights.size(), 10, "the charge flew")
+	assert_eq(lights.count(StateLight.State.COMMIT), lights.size(), "white on every tick of the charge")
+
+
+func test_a_dash_cut_inside_its_white_window_drops_to_red() -> void:
+	var h := _world()
+	var e := _ship(h, SWARM, _route(150.0, [_cue(&"dash", 0.5)]))
+	var f := _follower(e)
+	var light := e.get_node("StateLight") as StateLight
+	_until_lock(h, e)
+	assert_eq(light.get_state(), StateLight.State.COMMIT, "precondition: white at the lock")
+	e.apply_emp(0.25, null)
+	f._physics_process(DT)
+	assert_eq(light.get_state(), StateLight.State.ARMED, "a stopped ship is not left white")
 
 
 func test_with_lead_a_player_moving_sideways_is_aimed_at_its_predicted_point() -> void:

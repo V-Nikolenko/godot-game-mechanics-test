@@ -66,6 +66,7 @@ func before_all() -> void:
 
 
 func after_each() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.NORMAL)
 	for r: Node in _roots:
 		if is_instance_valid(r):
 			if r.get_parent() != null:
@@ -199,7 +200,7 @@ func _farthest_plain(enc: Encounter) -> float:
 
 # ── The catalog ──────────────────────────────────────────────────────────────────────────────────
 
-func test_the_catalog_holds_the_phase_13_four_first_of_its_twelve_dynamic_definitions() -> void:
+func test_the_catalog_holds_the_phase_13_four_first_of_its_thirteen_dynamic_definitions() -> void:
 	var defs := EncounterCatalog.hub_dynamic()
 	var ids: Array[StringName] = []
 	for d: EncounterDefinition in defs:
@@ -210,7 +211,7 @@ func test_the_catalog_holds_the_phase_13_four_first_of_its_twelve_dynamic_defini
 		assert_eq(d.search_seconds, 5.0)
 		assert_gt(d.leash_radius, 0.0)
 		assert_eq(d.respawn_seconds, 0.0, "a dynamic encounter never respawns")
-	assert_eq(ids.size(), 12, "the Phase 14 table: twelve ids (the new eight are pinned by the row below)")
+	assert_eq(ids.size(), 13, "thirteen ids: the Phase 14 eight and Phase 20's carrier_missiles are pinned by the row below")
 	assert_eq(ids.slice(0, 4), DYNAMIC_IDS)
 	var expect := {&"scout": [4.0, 4, 3], &"sniper_ambush": [2.0, 13, 4], &"heavy_patrol": [2.0, 19, 4], &"convoy": [1.0, 25, 6]}
 	for id: StringName in expect:
@@ -1274,7 +1275,7 @@ func test_the_event_anchor_is_1200_to_2000_px_from_the_player_and_clear_of_inter
 # ── Phase 14 t9: the seven combinations and the strike group (plan §2.9) ─────────────────────────
 
 const PH14_IDS: Array[StringName] = [&"swarm_sniper", &"bomber_fighters", &"support_ram", &"carrier_sniper", &"gunship_swarm",
-		&"corvette_fighters", &"carrier_escort", &"strike_group"]
+		&"corvette_fighters", &"carrier_escort", &"strike_group", &"carrier_missiles"]
 ## id -> [weight, threat, members, anchor distance, squads {key: members}], the plan §2.9 table.
 const PH14_TABLE := {
 	&"swarm_sniper": [0.5, 7, 4, 1400.0, {&"swarm": 3}],
@@ -1285,22 +1286,23 @@ const PH14_TABLE := {
 	&"corvette_fighters": [0.5, 9, 3, 1400.0, {&"fighters": 2}],
 	&"carrier_escort": [0.5, 22, 5, 1300.0, {&"swarm": 3}],
 	&"strike_group": [0.25, 25, 10, 1400.0, {&"swarm": 3, &"fighters": 2}],
+	&"carrier_missiles": [0.5, 21, 2, 1600.0, {}],
 }
 const ROLL_DRAWS := 10000
 const ROLL_SIGMAS := 5.0
 const FOUR_SHARE_MIN := 0.60
 
 
-func test_the_catalog_rolls_twelve_definitions_the_phase_13_four_first() -> void:
+func test_the_catalog_rolls_thirteen_definitions_the_phase_13_four_first() -> void:
 	var defs := EncounterCatalog.hub_dynamic()
-	assert_eq(defs.size(), 12)
+	assert_eq(defs.size(), 13)
 	var ids: Array[StringName] = []
 	var total := 0.0
 	for d: EncounterDefinition in defs:
 		ids.append(d.id)
 		total += d.weight
-	assert_eq(ids, DYNAMIC_IDS + PH14_IDS, "the Phase 13 four keep their slots; the new eight are appended in plan order")
-	assert_almost_eq(total, 12.75, 1e-9)
+	assert_eq(ids, DYNAMIC_IDS + PH14_IDS, "the Phase 13 four keep their slots; the rest are appended in plan order")
+	assert_almost_eq(total, 13.25, 1e-9)
 	for id: StringName in PH14_IDS:
 		var d: EncounterDefinition = _defs[id]
 		assert_eq(d.weight, PH14_TABLE[id][0], "%s weight" % id)
@@ -1392,6 +1394,37 @@ func test_strike_group_spawns_as_tabled() -> void:
 	_check_combination(&"strike_group")
 
 
+## Phase 20 (§2.12): where the escort bait (test_escort_bait.gd) can happen in play.
+func test_carrier_missiles_spawns_as_tabled() -> void:
+	_check_combination(&"carrier_missiles")
+
+
+func test_carrier_missiles_is_a_carrier_and_a_corvette_clear_of_the_player() -> void:
+	var def: EncounterDefinition = _defs[&"carrier_missiles"]
+	var w := _world()
+	var anchor := PLAYER_POS + AHEAD * 1600.0
+	var enc := w.director.spawn_at(def, anchor) as Encounter
+	_quiet(enc)
+	var carriers := _members_of(enc, EncounterCatalog.CARRIER)
+	var corvettes := _members_of(enc, EncounterCatalog.MISSILE_CORVETTE)
+	assert_eq([carriers.size(), corvettes.size()], [1, 1])
+	assert_eq(carriers[0].global_position, anchor, "the Carrier at the anchor")
+	assert_almost_eq(corvettes[0].global_position.distance_to(anchor), 160.0, 0.01, "the Corvette 160 px from it")
+	for m: Node2D in enc.live_members():
+		assert_gte(m.global_position.distance_to(PLAYER_POS), 1200.0, "%s clear of the view" % m.name)
+
+
+## Threat 16 + 5 = 21: every budget takes it but Easy's 20.
+func test_carrier_missiles_is_never_met_on_easy() -> void:
+	for level: int in [EnemyDifficulty.Level.EASY, EnemyDifficulty.Level.NORMAL]:
+		EnemyDifficulty.set_override(level)
+		var w := _world()
+		var expected := EncounterDirector.SpawnResult.THREAT if level == EnemyDifficulty.Level.EASY else EncounterDirector.SpawnResult.SPAWNED
+		assert_eq(w.director.try_spawn(_defs[&"carrier_missiles"]), expected, "level %d" % level)
+		_quiet_all(w)
+		_free_world(w)
+
+
 func test_the_sniper_of_a_combination_stands_behind_the_player() -> void:
 	for id: StringName in [&"swarm_sniper", &"carrier_sniper", &"strike_group"]:
 		var w := _world()
@@ -1404,11 +1437,11 @@ func test_the_sniper_of_a_combination_stands_behind_the_player() -> void:
 
 
 func test_the_carrier_combinations_are_refused_while_a_carrier_lives() -> void:
-	for live: StringName in [&"convoy", &"carrier_sniper", &"carrier_escort"]:
+	for live: StringName in [&"convoy", &"carrier_sniper", &"carrier_escort", &"carrier_missiles"]:
 		var w := _world()
 		var first := w.director.spawn_at(_defs[live], PLAYER_POS + AHEAD * 1300.0) as Encounter
 		_quiet(first)
-		for id: StringName in [&"carrier_sniper", &"carrier_escort", &"convoy"]:
+		for id: StringName in [&"carrier_sniper", &"carrier_escort", &"convoy", &"carrier_missiles"]:
 			assert_eq(w.director.try_spawn(_defs[id]), EncounterDirector.SpawnResult.TYPE_CAP, "%s while %s lives" % [id, live])
 		assert_eq(w.director.try_spawn(_defs[&"scout"]), EncounterDirector.SpawnResult.SPAWNED, "the cap is per scene: %s" % live)
 		_quiet_all(w)
@@ -1455,7 +1488,7 @@ func test_ten_thousand_rolls_match_the_weights_per_id() -> void:
 	for id: StringName in counts:
 		freq[id] = float(counts[id]) / float(ROLL_DRAWS)
 	assert_eq(_frequency_failures(freq, defs, ROLL_DRAWS), [] as Array[StringName], "every id within 5 sigma; frequencies %s" % [freq])
-	assert_eq(counts.size(), 12, "every definition rolls")
+	assert_eq(counts.size(), 13, "every definition rolls")
 	_free_world(w)
 
 
@@ -1463,10 +1496,10 @@ func test_the_frequency_check_rejects_an_id_six_sigma_off() -> void:
 	var defs := EncounterCatalog.hub_dynamic()
 	var freq := {}
 	for d: EncounterDefinition in defs:
-		freq[d.id] = d.weight / 12.75
+		freq[d.id] = d.weight / 13.25
 	assert_eq(_frequency_failures(freq, defs, ROLL_DRAWS), [] as Array[StringName], "the exact table passes")
 	for d: EncounterDefinition in defs:
-		var p := d.weight / 12.75
+		var p := d.weight / 13.25
 		var off := 6.0 * sqrt(p * (1.0 - p) / float(ROLL_DRAWS))
 		for dir: float in [-1.0, 1.0]:
 			var skewed := freq.duplicate()
@@ -1476,5 +1509,5 @@ func test_the_frequency_check_rejects_an_id_six_sigma_off() -> void:
 	# one with the four at 0.5 in total must still fail on the share.
 	var thin := {}
 	for d: EncounterDefinition in defs:
-		thin[d.id] = 0.5 / 4.0 if d.id in DYNAMIC_IDS else 0.5 / 8.0
+		thin[d.id] = 0.5 / 4.0 if d.id in DYNAMIC_IDS else 0.5 / 9.0
 	assert_true(&"four" in _frequency_failures(thin, defs, ROLL_DRAWS))

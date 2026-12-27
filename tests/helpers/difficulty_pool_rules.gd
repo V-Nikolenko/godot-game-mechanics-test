@@ -22,6 +22,8 @@ const _DART_REASON := "at most 3 darts per pulse, each gone long before the next
 const _RAZOR_REASON := "one post-miss pulse per dash"
 const _MINE_REASON := "sized by the live mine cap and the variant weights, which are never tagged: a shorter pass period only reaches the cap sooner"
 
+const _WALL_REASON := "built by TurretMountBuilder, which tunes the mount before it sizes the pool from that tuned period (never scene-authored)"
+
 ## "<scene path>::<pool node path>" -> why no difficulty can starve it.
 const POOL_EXEMPT: Dictionary = {
 	ENEMIES + "sniper/sniper.tscn::RailPool": _SNIPER_REASON,
@@ -32,6 +34,8 @@ const POOL_EXEMPT: Dictionary = {
 	ENEMIES + "mine_layer/mine_layer.tscn::HomingPool": _MINE_REASON,
 	ENEMIES + "mine_layer/mine_layer.tscn::ChainPool": _MINE_REASON,
 	ENEMIES + "mine_layer/mine_layer.tscn::PulsePool": _MINE_REASON,
+	ENEMIES + "heavy_gunship/heavy_gunship.tscn::PulsePool_1": _WALL_REASON,  # the port broadside wall
+	ENEMIES + "heavy_gunship/heavy_gunship.tscn::PulsePool_3": _WALL_REASON,  # the starboard one
 }
 
 

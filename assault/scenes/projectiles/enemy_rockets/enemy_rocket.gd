@@ -11,7 +11,9 @@
 ##     or a shoot-down emits it two physics ticks later (the rocket hidden meanwhile) - see `_end_after_overlaps()`.
 ##   - `reset()` restores the authored exports and a fresh, unlaunched state (`BulletPool.acquire()` calls it).
 ##   - `launch(dir, aim_point, launcher)` starts a life. The launcher passes nothing else; it may answer duck-typed
-##     `launch_velocity() -> Vector2` (its component along `dir` is inherited) and `rocket_clear_radius() -> float`.
+##     `launch_velocity() -> Vector2` (its component along `dir` is inherited), `rocket_clear_radius() -> float` and
+##     `rockets_pass_through() -> bool`: true and this life neither hurts nor detonates on the launcher or anything under it
+##     (`HitBox.exempt_host`; a heavy ship, whose own rockets would otherwise fly back into it).
 ##
 ## Collision (no layer renamed):
 ##   - `HitBox` layer 32 (alone), mask 128 | 512, `ROCKET`. Closed until the rocket is clear of its launcher's CURRENT
@@ -50,6 +52,8 @@ enum Kind { DUMB, PURSUIT, CLUSTER, WARHEAD, SUBMUNITION }
 @export var guidance_seconds: float = 0.0
 ## Longest intercept (s) the rocket leads; beyond it, it aims at the player's position this far ahead.
 @export var lead_max: float = 0.8
+## Steering goes round a wreck or asteroid in the way (`CoverDetour`). False (an Easy launcher): straight at the aim, so cover always works.
+@export var goes_round_cover: bool = true
 
 @export_group("Damage")
 ## What the impact deals to enemies, ordnance, plates and asteroids. The player never takes it.
@@ -99,13 +103,16 @@ const DIFFICULTY_CEILINGS := {
 	&"turn_rate": 1.76,
 	&"lead_max": 1.0,
 }
+const DIFFICULTY_VALUES := {
+	&"goes_round_cover": [false, true, true, true],
+}
 
 ## Properties `reset()` restores. Captured once in `_ready()`.
 const _RESET_PROPS: Array[StringName] = [
 	&"launch_speed", &"cruise_speed", &"boost_seconds", &"accel", &"turn_rate", &"guidance_seconds",
 	&"lead_max", &"impact_damage", &"blast_radius", &"blast_damage", &"blast_frames", &"arm_clearance",
 	&"body_radius", &"max_time", &"max_distance", &"split_distance", &"split_time", &"cluster_count",
-	&"cluster_fan_deg", &"trigger_radius", &"prox_arm_seconds", &"warning_time",
+	&"cluster_fan_deg", &"trigger_radius", &"prox_arm_seconds", &"warning_time", &"goes_round_cover",
 ]
 
 var _authored: Dictionary = {}
@@ -127,6 +134,8 @@ var _triggered: bool = false
 var _warning_clock: float = 0.0
 ## An EMP (`jam_guidance`, Phase 9 §2.6) ended this life's guidance window: it flies straight and keeps its blast.
 var _jammed: bool = false
+## The steering's way round cover (Phase 19 §2.5), this life's.
+var _detour := CoverDetour.new()
 
 @onready var _hit_box: HitBox = $HitBox as HitBox
 @onready var _hit_shape: CollisionShape2D = $HitBox/CollisionShape2D as CollisionShape2D
@@ -162,6 +171,7 @@ func reset() -> void:
 	for prop in _RESET_PROPS:
 		set(prop, _authored[prop])
 	_jammed = false
+	_detour.reset()
 	_leave_seeker_group()
 	_heading = Vector2.DOWN
 	_speed = 0.0
@@ -172,6 +182,7 @@ func reset() -> void:
 	_done = false
 	_expire_in = 0
 	_launcher = null
+	_hit_box.exempt_host = null
 	_had_launcher = false
 	_clear_radius = 0.0
 	_triggered = false
@@ -207,6 +218,9 @@ func launch(dir: Vector2, aim_point: Vector2, launcher: Node) -> void:
 			_clear_radius = float(_launcher.rocket_clear_radius())
 	_speed = launch_speed + inherited
 	_aim = aim_point
+	_hit_box.exempt_host = null
+	if _launcher != null and _launcher.has_method(&"rockets_pass_through") and _launcher.rockets_pass_through():
+		_hit_box.exempt_host = _launcher
 	_launch_point = global_position
 	_clock = 0.0
 	_launched = true
@@ -262,7 +276,7 @@ func _in_lit_jammer() -> bool:
 	return Hazards.count() > 0 and Hazards.jammer_at(global_position) != null
 
 
-## The point the rocket is steering at: the launch aim until guidance replaces it.
+## The point the rocket is after: the launch aim until guidance replaces it. Cover in the way bends the turn (`goes_round_cover`), not this.
 func aim_point() -> Vector2:
 	return _aim
 
@@ -369,7 +383,8 @@ func _split() -> void:
 
 
 ## Lead pursuit with a turn cap: the intercept point, or the player's position `lead_max` ahead when the intercept
-## fails or lies further out than that. No player: no turn at all (the heading is kept).
+## fails or lies further out than that. With `goes_round_cover`, a wreck or asteroid in the way is gone round
+## (`CoverDetour`). No player: no turn at all (the heading is kept).
 func _steer(delta: float) -> void:
 	var target := TargetInfo.player(get_tree())
 	if not target.has_target:
@@ -379,7 +394,11 @@ func _steer(delta: float) -> void:
 		_aim = result.point
 	else:
 		_aim = target.predicted_position(lead_max)
-	_heading = Steering.turn_toward(_heading, _aim - global_position, turn_rate, delta)
+	var towards := _aim
+	if goes_round_cover:
+		towards = _detour.steer_point(global_position, _aim, target.position, body_radius, get_tree(),
+				get_world_2d().direct_space_state)
+	_heading = Steering.turn_toward(_heading, towards - global_position, turn_rate, delta)
 
 
 func _update_arming() -> void:
@@ -416,7 +435,7 @@ func _apply_exports() -> void:
 func _on_hit_box_area_entered(area: Area2D) -> void:
 	if _done or not _armed:
 		return
-	if area.get_parent() is EnemyRocket:
+	if area.get_parent() is EnemyRocket or _hit_box.spares(area.get_parent()):
 		return
 	if ArmorQuery.deflects(area, _hit_box):
 		return

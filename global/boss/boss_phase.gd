@@ -2,7 +2,8 @@
 ##
 ## A flat, scene-authored `Resource` (a sub-resource of the host's `PhaseDriver`). It says WHEN the phase starts (`trigger`) and WHICH
 ## aspects of the fight it changes (`changes`), nothing more: `BossPhaseDriver` decides when it is entered and the host applies the
-## consequences. **Never written at runtime** — `ResourceLoader` caches by path, so every instance of the boss shares it.
+## consequences. **The authored resource is never written at runtime** — `ResourceLoader` caches by path, so every instance of the boss shares
+## it. A host that applies its config writes a private copy from `BossPhaseDriver.own_phase()`, before `bind()`.
 ##
 ## §25 as a rule: every phase after the first changes at least two of movement, attacks, vulnerable areas, arena control, reinforcements
 ## and visuals (`BossPhaseDriver.validate()`, swept over every shipped ladder by `tests/integration/test_boss_phase_rules.gd`).

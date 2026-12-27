@@ -26,6 +26,13 @@
 [ext_resource type="Script" path="res://assault/scenes/enemies/defense_turret/turret_mount_slot.gd" id="23_cv"]
 [ext_resource type="PackedScene" path="res://assault/scenes/enemies/carrier/carrier_pulse_ring.tscn" id="24_cv"]
 [ext_resource type="Script" path="res://assault/scenes/enemies/carrier/carrier_hangar_doors.gd" id="25_cv"]
+[ext_resource type="Script" path="res://global/boss/reinforcement_bay.gd" id="26_cv"]
+[ext_resource type="Script" path="res://global/boss/boss_phase_driver.gd" id="27_cv"]
+[ext_resource type="Script" path="res://global/boss/boss_phase.gd" id="28_cv"]
+[ext_resource type="PackedScene" path="res://assault/scenes/enemies/carrier/carrier_side_beam.tscn" id="40_cv"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/beam_emitter.png" id="41_cv"]
+[ext_resource type="Texture2D" path="res://assault/assets/sprites/enemies/carrier/critical_overlay.png" id="42_cv"]
+[ext_resource type="Script" path="res://global/components/hull_crusher.gd" id="90_crush"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_cv"]
 resource_local_to_scene = true
@@ -82,6 +89,35 @@ _data = {
 &"hit": SubResource("Animation_hit_cv")
 }
 
+[sub_resource type="Resource" id="BossPhase_screen"]
+script = ExtResource("28_cv")
+phase_id = &"screen"
+trigger = 0
+
+[sub_resource type="Resource" id="BossPhase_underway"]
+script = ExtResource("28_cv")
+phase_id = &"underway"
+trigger = 1
+roles = Array[int]([0, 1, 2])
+count = 2
+changes = 7
+
+[sub_resource type="Resource" id="BossPhase_core_exposed"]
+script = ExtResource("28_cv")
+phase_id = &"core_exposed"
+trigger = 1
+roles = Array[int]([0, 1, 2])
+count = 3
+changes = 63
+
+[sub_resource type="Resource" id="BossPhase_overload"]
+script = ExtResource("28_cv")
+phase_id = &"overload"
+trigger = 2
+health_module = &"core"
+health_ratio = 0.4
+changes = 41
+
 [node name="Carrier" type="CharacterBody2D"]
 collision_layer = 0
 collision_mask = 0
@@ -91,6 +127,10 @@ core_open_texture = ExtResource("38_cv")
 [node name="Sprite2D" type="Sprite2D" parent="."]
 material = SubResource("ShaderMaterial_cv")
 texture = ExtResource("3_cv")
+
+[node name="CriticalOverlay" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("42_cv")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_hull")
@@ -130,12 +170,10 @@ shove_speed = 220.0
 [node name="EnemyMover" type="Node" parent="."]
 script = ExtResource("8_cv")
 constraint_mode = 1
+hazard_fine_drift = true
 
 [node name="Brain" type="Node" parent="."]
 script = ExtResource("7_cv")
-
-[node name="StateLight" type="Node2D" parent="."]
-script = ExtResource("11_cv")
 
 [node name="HullMounts" type="Node2D" parent="."]
 
@@ -151,6 +189,13 @@ position = Vector2(0, 64)
 script = ExtResource("23_cv")
 variant = 2
 rest_bearing_deg = 90.0
+
+[node name="Stern" type="Marker2D" parent="HullMounts"]
+position = Vector2(0, -132)
+script = ExtResource("23_cv")
+variant = 8
+rest_bearing_deg = 270.0
+traverse_deg_override = 60.0
 
 [node name="AntiApproachRing" parent="." instance=ExtResource("24_cv")]
 
@@ -181,6 +226,9 @@ shape = SubResource("RectangleShape2D_part")
 position = Vector2(0, -24)
 script = ExtResource("13_cv")
 
+[node name="WakePoint" type="Marker2D" parent="Modules/EnginePort"]
+position = Vector2(0, -24)
+
 [node name="EngineStarboard" type="Node2D" parent="Modules"]
 position = Vector2(-56, -116)
 script = ExtResource("10_cv")
@@ -206,6 +254,9 @@ shape = SubResource("RectangleShape2D_part")
 position = Vector2(0, -24)
 script = ExtResource("13_cv")
 
+[node name="WakePoint" type="Marker2D" parent="Modules/EngineStarboard"]
+position = Vector2(0, -24)
+
 [node name="GunPort" type="Node2D" parent="Modules"]
 position = Vector2(64, 40)
 script = ExtResource("10_cv")
@@ -226,6 +277,14 @@ script = ExtResource("4_cv")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/GunPort/HurtBox"]
 shape = SubResource("RectangleShape2D_part")
+
+[node name="BeamSlot" type="Node2D" parent="Modules/GunPort"]
+position = Vector2(24, 0)
+
+[node name="SideBeam" parent="Modules/GunPort/BeamSlot" instance=ExtResource("40_cv")]
+
+[node name="Emitter" type="Sprite2D" parent="Modules/GunPort/BeamSlot"]
+texture = ExtResource("41_cv")
 
 [node name="MountSlots" type="Node2D" parent="Modules/GunPort"]
 
@@ -254,6 +313,16 @@ script = ExtResource("4_cv")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Modules/GunStarboard/HurtBox"]
 shape = SubResource("RectangleShape2D_part")
+
+[node name="BeamSlot" type="Node2D" parent="Modules/GunStarboard"]
+position = Vector2(-24, 0)
+rotation = 3.1415927
+
+[node name="SideBeam" parent="Modules/GunStarboard/BeamSlot" instance=ExtResource("40_cv")]
+
+[node name="Emitter" type="Sprite2D" parent="Modules/GunStarboard/BeamSlot"]
+flip_v = true
+texture = ExtResource("41_cv")
 
 [node name="MountSlots" type="Node2D" parent="Modules/GunStarboard"]
 
@@ -292,7 +361,17 @@ position = Vector2(0, -24)
 scale = Vector2(2, 2)
 script = ExtResource("11_cv")
 
-[node name="Mouth" type="Marker2D" parent="Modules/HangarPort"]
+[node name="Bay" type="Node2D" parent="Modules/HangarPort"]
+script = ExtResource("26_cv")
+bay_id = &"hangar_port"
+watch_ids = Array[StringName]([&"gun_port"])
+opens_part = true
+assault_launch_limit = 1
+wait_for_room = true
+finish_cycle = true
+outward_from_part = true
+
+[node name="Mouth" type="Marker2D" parent="Modules/HangarPort/Bay"]
 position = Vector2(48, 0)
 
 [node name="HangarStarboard" type="Node2D" parent="Modules"]
@@ -327,7 +406,17 @@ position = Vector2(0, -24)
 scale = Vector2(2, 2)
 script = ExtResource("11_cv")
 
-[node name="Mouth" type="Marker2D" parent="Modules/HangarStarboard"]
+[node name="Bay" type="Node2D" parent="Modules/HangarStarboard"]
+script = ExtResource("26_cv")
+bay_id = &"hangar_starboard"
+watch_ids = Array[StringName]([&"gun_starboard"])
+opens_part = true
+assault_launch_limit = 1
+wait_for_room = true
+finish_cycle = true
+outward_from_part = true
+
+[node name="Mouth" type="Marker2D" parent="Modules/HangarStarboard/Bay"]
 position = Vector2(-48, 0)
 
 [node name="Core" type="Node2D" parent="Modules"]
@@ -355,5 +444,17 @@ shape = SubResource("RectangleShape2D_core")
 scale = Vector2(3, 3)
 script = ExtResource("11_cv")
 
+[node name="StateLight" type="Node2D" parent="."]
+position = Vector2(0, -64)
+scale = Vector2(2, 2)
+script = ExtResource("11_cv")
+
+[node name="HullCrusher" type="Node" parent="."]
+script = ExtResource("90_crush")
+
 [node name="ModularHull" type="Node" parent="."]
 script = ExtResource("9_cv")
+
+[node name="PhaseDriver" type="Node" parent="."]
+script = ExtResource("27_cv")
+phases = Array[ExtResource("28_cv")]([SubResource("BossPhase_screen"), SubResource("BossPhase_underway"), SubResource("BossPhase_core_exposed"), SubResource("BossPhase_overload")])

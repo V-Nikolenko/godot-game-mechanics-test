@@ -35,6 +35,10 @@ const HEADS := {
 	TurretMount.Variant.MISSILE_FAN: "turret_head_missile_fan.png",
 	TurretMount.Variant.TORPEDO_TUBE: "turret_head_torpedo_tube.png",
 }
+## Variants that carry no `Head` sprite -> why. The head rows and the variant count read this list.
+const HEADLESS := {
+	TurretMount.Variant.BROADSIDE_WALL: "bolted to a Heavy Gunship battery part, whose own art is the visible gun; a head would be drawn over it",
+}
 
 ## Host scene -> [the sprite node's name, its texture, the texture's size].
 const HOSTS := {
@@ -191,7 +195,13 @@ func test_no_two_heads_share_a_texture() -> void:
 	for variant: int in HEADS:
 		assert_false(seen.has(HEADS[variant]), "%s is used once" % HEADS[variant])
 		seen[HEADS[variant]] = true
-	assert_eq(HEADS.size(), TurretMount.Variant.size(), "every mount variant has a head")
+	assert_eq(HEADS.size() + HEADLESS.size(), TurretMount.Variant.size(), "every mount variant has a head, or a stated reason for none")
+	assert_eq(HEADLESS.keys(), [TurretMount.Variant.BROADSIDE_WALL], "the wall is the only headless variant")
+	for variant: int in HEADLESS:
+		assert_false(HEADS.has(variant), "%d is in one list only" % variant)
+		var mount := TurretMountScenes.scene_for(variant).instantiate()
+		assert_null(mount.get_node_or_null("Head"), "%d: headless means no Head node" % variant)
+		mount.free()
 
 
 func test_the_hit_flash_targets_a_node_that_exists_in_every_host() -> void:

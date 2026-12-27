@@ -8,11 +8,13 @@
 extends GutTest
 
 const BulletFixture := preload("res://tests/helpers/pool_bullet_fixture.gd")
+const SCALED_CLOCK := preload("res://tests/helpers/scaled_clock.gd")  # tests/README.md -> Gate time rule 1
 
 var _container: Node2D
 var _ship: Node2D
 var _pool: BulletPool
 var _scene: PackedScene
+var _clock: SCALED_CLOCK
 
 
 func before_all() -> void:
@@ -23,7 +25,12 @@ func before_all() -> void:
 	proto.free()
 
 
+func after_each() -> void:
+	_clock.restore()
+
+
 func before_each() -> void:
+	_clock = SCALED_CLOCK.new()
 	_container = Node2D.new()
 	add_child_autofree(_container)
 

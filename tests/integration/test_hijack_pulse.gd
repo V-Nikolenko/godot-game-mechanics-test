@@ -9,7 +9,7 @@
 ##     Every pooled dart's and rocket's own physics is off. No hand row yields before its last tick (the pool's recycle is deferred, so each
 ##     fires at most 4 darts), except the source-death row, which awaits only after everything it ticks is off. Off the physics step no ray
 ##     is cast: the line of sight counts as clear (the `LaserTenderBrain` precedent).
-##   - REAL PHYSICS on the 8x clock, only for the line of sight, a real bullet's cancel and real blast damage. The Hacker is parked
+##   - REAL PHYSICS on the 16x clock, only for the line of sight, a real bullet's cancel and real blast damage. The Hacker is parked
 ##     (`max_speed` 0.001: `EnemyMover.step` caps every request to it, the nose still turns). Each run ends on its own condition.
 ## Line of sight is the Ph6 rule: only asteroids and wrecks block it, never an enemy body. The rows use a real `wreck_medium.tscn` (deviation
 ## D3: `fixture_wreck.gd` has no body, so a ray can never meet it).
@@ -40,7 +40,7 @@ const TELEGRAPH_TICKS := 54
 ## PULSE at the shipped 1.6 s is 96 ticks.
 const PULSE_TICKS := 96
 
-const _SPEEDUP := 8
+const _SPEEDUP := 16
 var _saved_time_scale: float = 1.0
 var _saved_ticks: int = 60
 var _saved_max_steps: int = 8
@@ -114,7 +114,7 @@ func _restore_clock() -> void:
 	Engine.max_physics_steps_per_frame = _saved_max_steps
 
 
-## Waits [param n] physics ticks (each 1/60 s of game time, on the 8x clock too).
+## Waits [param n] physics ticks (each 1/60 s of game time, on the 16x clock too).
 func _frames(n: int) -> void:
 	await wait_physics_frames(n)
 
@@ -724,8 +724,9 @@ func _in_flight(mode: String, with_hacker: bool) -> Dictionary:
 				s["closest"] = minf(float(s["closest"]), rk.global_position.distance_to(player.global_position))
 		if not (_alive(rockets[0]) or _alive(rockets[1]) or _alive(rockets[2])):
 			break
+	var darts := _brain(hacker).darts_fired if hacker != null else 0  # before the await: a physics step inside it can kill and free the Hacker
 	await get_tree().process_frame
-	return {"stats": stats, "pulse_tick": 84, "blasts": _blasts.size() - blasts0, "darts": _brain(hacker).darts_fired if hacker != null else 0}
+	return {"stats": stats, "pulse_tick": 84, "blasts": _blasts.size() - blasts0, "darts": darts}
 
 
 func test_rockets_in_flight_are_claimed_and_turn_on_the_player(mode: String = use_parameters(MODES)) -> void:
@@ -785,8 +786,9 @@ func _newly(mode: String, variant: String) -> Dictionary:
 				closest[k] = minf(closest[k], (rockets[k] as Node2D).global_position.distance_to(p.global_position))
 		if i > 85 and pulse_end > 0 and i > pulse_end + 20 and rockets.all(func(r: Variant) -> bool: return not _alive(r)):
 			break
+	var darts := brain.darts_fired  # before the await, as in `_in_flight()`
 	await get_tree().process_frame
-	return {"darts": brain.darts_fired, "claims": claims[0], "blasts": _blasts.size() - blasts0, "closest": closest, "pulse_end": pulse_end,
+	return {"darts": darts, "claims": claims[0], "blasts": _blasts.size() - blasts0, "closest": closest, "pulse_end": pulse_end,
 		"darts_at_late": darts_at_late, "late": late.size(), "early_lock": early_lock}
 
 
@@ -1343,7 +1345,7 @@ func test_no_break_off_until_the_pulse_ends_then_on_the_next_tick(mode: String =
 	assert_eq(control["break_at"], 60, "%s control: from HOLD_ARC it breaks off on its first tick" % mode)
 
 
-# ── 14. Line of sight (real physics, 8x; deviation D3: a real wreck) ─────────────────────────────
+# ── 14. Line of sight (real physics, 16x; deviation D3: a real wreck) ─────────────────────────────
 
 ## Waits physics ticks until [param cond] holds (checked before each), at most [param cap]; whether it held.
 func _wait_until(cond: Callable, cap: int) -> bool:

@@ -2,10 +2,11 @@
 ## docs/plans/cmwafsrb100a7qs2yvre9y1o2/3-plan.md and docs/plans/cmwafsrb400abqs2yt38khcyu/3-plan.md). A mobile gun platform: it keeps its distance,
 ## turns a battery side-on to the player, strafes a wide arc and boosts away when rushed. It never parks and never leaves the fight on low health.
 ##
-## HULL PHASES (t5) are read off the root `Health` once a tick, one way only (a `repair()` never steps back; `hull_phase_changed`):
-##   CONTROLLED  >= `overheat_ratio`   the defensive fight below (BROADSIDE / BREAK_AWAY).
-##   OVERHEAT    >= `emergency_ratio`  each gun burst adds 1 heat when it ends (its mount enters COOLDOWN); at `heat_limit` the hull VENTs.
-##   EMERGENCY   below                 every fight phase becomes EMERGENCY: boosts away every `emergency_period`, rear missiles after each boost.
+## HULL PHASES (t5) are the root's `PhaseDriver` ladder (Phase 18 t12), which this brain `evaluate()`s and reads once a tick (a health write that
+## emits nothing is seen then), one way only (a `repair()` never steps back; `hull_phase_changed`):
+##   CONTROLLED  above `overheat_ratio`        the defensive fight below (BROADSIDE / BREAK_AWAY).
+##   OVERHEAT    at or below `overheat_ratio`  each gun burst adds 1 heat when it ends (its mount enters COOLDOWN); at `heat_limit` the hull VENTs.
+##   EMERGENCY   at or below `emergency_ratio` every fight phase becomes EMERGENCY: boosts away every `emergency_period`, rear missiles after each boost.
 ##
 ## Phases (IDEAS §4 vocabulary in brackets):
 ##   APPROACH    [APPROACH]   `arrive` at the point `held_range()` from the player on the line to it, the nose (the heavy cannon) on the
@@ -16,7 +17,8 @@
 ##   BREAK_AWAY  [EVADE]      the player inside `min_range`: one committed `mover.boost` along `Steering.break_contact` (side `-orbit_dir`, the
 ##                            Ph5 sign), then BROADSIDE; no other for `break_rearm` s.
 ##   VENT        [RECOVER]    OVERHEAT only, `vent_seconds`: the vents are open (vulnerable, glowing orange), `max_speed` × `vent_speed_factor`,
-##                            the arc and the broadside facing go on; a gun mount already in FIRE finishes its burst, none starts.
+##                            the arc and the broadside facing go on; a gun mount already in FIRE finishes its burst, none starts. With
+##                            `vent_takes_cover` (Very Hard) it may vent behind a wreck (THE COVER BOOST).
 ##   EMERGENCY   [PANIC]      the arc at `held_range()` (`emergency_range`, Assault `assault_preferred_range + emergency_assault_extra`) with the
 ##                            broadside facing, the batteries firing; a committed `mover.boost` away every `emergency_period`; the rear Missiles mount
 ##                            open for `missile_window` s after each boost's end at a player behind (`missile_rear_arc_deg`). No break-away, no heat.
@@ -26,14 +28,28 @@
 ##                            and curve toward the nearest projectile-rect edge; freed once outside it. Nothing is ticked: no fire.
 ##   IDLE / NOTICING / RETURNING [SEARCH / REPOSITION]  the Open Space hub idle through `AnchorIdle` (the corvette's), mounts scanning.
 ##
+## THE COVER BOOST (Phase 19 §2.14). Before an emergency boost it looks for a wreck to hide behind (`_find_cover()`): one big enough, not
+## claimed by another ship, whose cover point (behind it as the player sees it) is in reach, within `COVER_MAX_TURN_DEG` of today's direction,
+## reached on a path that stays clear of it and, with a corridor, inside it. It claims that wreck (so its own avoidance drops it), boosts to the
+## point with room left to brake, and until the missile window closes `arrive`s there instead of flying its arc, still side-on. Its guns fall
+## silent by their own sight rule; the rear missiles fire past cover. The claim is given up when the window closes, the wreck goes, the player
+## comes inside `min_range`, DISENGAGE is pending or the brain stops. Nothing usable: today's boost, bit for bit. Not on a route (the brain is
+## suspended there).
+##
+## THE COVERED VENT (Phase 20 t10, epic plan cmug352ue00egm52wcypbbwit §2.10). With `vent_takes_cover` the first tick of a VENT searches the same
+## way (in Assault only with a whole boost left in the budget), claims, boosts there and holds the cover point at the vent's slowed speed. A vent
+## that claimed lasts `vent_cover_extra` longer: decided once, so losing the cover never shortens the player's opening. The vents are open
+## throughout, the boost included. The claim is given up as above (there is no window here) and on leaving VENT, for any phase.
+##
 ## THE CHOSEN SIDE. Port is the hull's left: with the art nose-down (local +y), port is local +x. The side is chosen the first time one is needed
 ## as the side the player is on, and kept while its battery lives (so the hull never flips needlessly); when that battery dies it becomes the
 ## other side, and the mover's `max_turn_rate` swings the nose the shorter way (module death changes movement). No live battery: the nose (the
 ## cannon) to the player; nothing but the missiles: the nose away.
 ##
-## WEAPONS. The four mounts are built by `ModularHull.build_mounts()` (the root's `_ready()`) and handed over in `bind_mounts()`. Every gun mount is
-## ticked with `can_fire = can_see_player() or fires_past_cover()` (line of sight only on the physics step, the turret rule), in VENT only while it
-## is already in FIRE. The rear Missiles mount gets `can_fire` only inside its EMERGENCY window (`_missiles_open()`) and has its own telegraph gate
+## WEAPONS. The six mounts are built by `ModularHull.build_mounts()` (the root's `_ready()`) and handed over in `bind_mounts()`. Every gun mount is
+## ticked with `can_fire` from the view rule and that gun's own `TurretMount.line_clear()` (a ray from its muzzle, on the physics step only), in VENT only while it
+## is already in FIRE. A battery has two, the aimed burst and the broadside wall: the one the band has not armed (the root's `armed_mount()`,
+## Phase 18 t13) follows the VENT rule too, so a burst already firing at the switch finishes and none starts. Both count heat. The rear Missiles mount gets `can_fire` only inside its EMERGENCY window (`_missiles_open()`) and has its own telegraph gate
 ## (`missile_gate_open()`), so a salvo never outlasts the window. A destroyed part's mounts are UNPOWERED (t3) and never fire again.
 ##
 ## ASSAULT. `EngagementBudget` (`engage_seconds`). The attack gate (`attack_gate_open()`, every gun mount's `telegraph_gate`) refuses a telegraph
@@ -52,7 +68,7 @@ extends EnemyBrain
 
 ## Append-only.
 enum Phase { APPROACH, BROADSIDE, BREAK_AWAY, VENT, EMERGENCY, DISENGAGE, IDLE, NOTICING, RETURNING }
-## Append-only. Read off the root `Health`; entering a band is one-way.
+## Append-only, in the `PhaseDriver` ladder's order (its index is the value). Entering a band is one-way.
 enum HullPhase { CONTROLLED, OVERHEAT, EMERGENCY }
 
 ## Emitted on every transition, with the phase entered.
@@ -60,6 +76,9 @@ signal phase_changed(new_phase: int)
 ## Emitted once per band entered (a jump straight to EMERGENCY emits once), with the band.
 signal hull_phase_changed(hull_phase: int)
 
+## The ladder's `phase_id`s past `controlled` (`heavy_gunship.tscn`'s `PhaseDriver`).
+const OVERHEAT_RUNG := &"overheat"
+const EMERGENCY_RUNG := &"emergency"
 ## The module ids of the gun parts (battery and cannon mounts), the rear missile part and the vents.
 const BATTERY_PORT := &"battery_port"
 const BATTERY_STARBOARD := &"battery_starboard"
@@ -89,8 +108,12 @@ const MAX_IDLE_PHASE_OFFSET := 0.35
 ## The arc's angle never leads the hull's own bearing from the player by more than this (rad), so a moving player cannot drag the orbit
 ## anchor away from the hull (at 140 px/s it would chase it and lose the range).
 const ORBIT_MAX_LEAD := 0.35
-## Floating-point slack for the brain's own clocks and the band edges (132 ticks of 1/60 s must reach 2.2 s; 420 / 700 is exactly 0.6).
+## Floating-point slack for the brain's own clocks (132 ticks of 1/60 s must reach 2.2 s).
 const CLOCK_EPS := 1e-6
+## The cover boost: a cover point further round than this from today's direction (degrees) is not used.
+const COVER_MAX_TURN_DEG := 75.0
+## The straight path to a cover point keeps this far from that wreck's edge (px): more than the hull's half-diagonal (91).
+const COVER_PATH_CLEARANCE := 100.0
 
 ## Set by `heavy_gunship.gd` before the first tick. A fresh default keeps a bare brain steppable.
 var config: HeavyGunshipConfig = HeavyGunshipConfig.new()
@@ -123,6 +146,8 @@ var vents_opened: int = 0
 var emergency_boosts: int = 0
 ## The last emergency boost's commanded unit direction (read by the rows; the corridor may filter the motion itself).
 var emergency_boost_dir: Vector2 = Vector2.ZERO
+## The wreck this gunship boosted behind and still holds (claimed by the hull); null when none.
+var cover_claim: HazardInfo
 ## Every gun mount's `telegraph_gate` (the root passes it to `ModularHull.build_mounts()`).
 var attack_gate: Callable = Callable(self, &"attack_gate_open")
 
@@ -145,10 +170,18 @@ var _drift_phase: float = 0.0
 var _reversal_left: float = 0.0
 ## EMERGENCY: seconds since the last emergency boost started (primed to `emergency_period` on entry, so the first is due at once).
 var _emergency_clock: float = 0.0
+## VENT: the cover search is still to run (the first tick), and the seconds a claimed cover added to this vent.
+var _vent_cover_due: bool = false
+var _vent_extra: float = 0.0
 var _light: StateLight
+## Each mount's last `can_fire`, for the light.
+var _can_fire: Dictionary = {}
+var _driver: BossPhaseDriver
 ## `[EnemyModule, StateLight or null, Array[TurretMount]]` per part, in tree order (`bind_mounts()`).
 var _parts: Array = []
 var _missile_mounts: Array[TurretMount] = []
+## `(part: EnemyModule) -> TurretMount`: the part's mount the hull's band fires (the root's `armed_mount()`).
+var _armed_mount: Callable = Callable()
 var _shield: EnemyShield
 
 
@@ -156,12 +189,14 @@ func _ready() -> void:
 	super._ready()
 	if actor != null:
 		_light = actor.get_node_or_null(^"StateLight") as StateLight
+		_driver = actor.get_node_or_null(^"PhaseDriver") as BossPhaseDriver
 
 
 ## Hands the brain its parts (called by the root once `build_mounts()` has run): caches each part's light and mounts, hears every gun mount's burst
-## end (heat), gives the Missiles mount its own gate and finds the cannon's shield.
-func bind_mounts(hull: ModularHull) -> void:
+## end (heat), gives the Missiles mount its own gate and finds the cannon's shield. [param armed] answers which mount of a part the band fires.
+func bind_mounts(hull: ModularHull, armed: Callable) -> void:
 	_hull = hull
+	_armed_mount = armed
 	_parts.clear()
 	for part in hull.modules():
 		_parts.append([part, part.get_node_or_null(^"Light") as StateLight, part.mounts()])
@@ -173,6 +208,11 @@ func bind_mounts(hull: ModularHull) -> void:
 	var cannon := hull.module(CANNON)
 	if cannon != null:
 		_shield = cannon.get_node_or_null(^"Shield") as EnemyShield
+
+
+## A hull freed in its window leaves the wreck free for another ship.
+func _exit_tree() -> void:
+	_release_cover()
 
 
 func tick(delta: float) -> void:
@@ -227,8 +267,11 @@ func enter_phase(p: Phase) -> void:
 		_start()
 	if phase == Phase.VENT and p != Phase.VENT:
 		_close_vents()
+		_release_cover()  # EMERGENCY, which keeps a claim, chooses its own afresh
 	phase = p
 	_phase_time = 0.0
+	if p != Phase.EMERGENCY:
+		_release_cover()
 	if p == Phase.IDLE:
 		reset_idle_profile()
 	match p:
@@ -239,6 +282,8 @@ func enter_phase(p: Phase) -> void:
 		Phase.APPROACH:
 			_orbit_synced = false
 		Phase.VENT:
+			_vent_cover_due = config.vent_takes_cover
+			_vent_extra = 0.0
 			_open_vents()
 		Phase.EMERGENCY:
 			post(SquadComms.Type.RETREAT, actor.global_position)
@@ -250,6 +295,7 @@ func enter_phase(p: Phase) -> void:
 ## at that moment is cancelled (`scan(0.0)`) rather than left frozen on the light, an open VENT closes and every light goes OFF.
 func on_suspended() -> void:
 	anchor_idle = null
+	_release_cover()
 	if phase == Phase.VENT:
 		_close_vents()
 	_scan_mounts(0.0)
@@ -271,16 +317,26 @@ func accepts_tow() -> bool:
 
 ## The range the gunship holds: the corridor is narrower than the open sky, and EMERGENCY holds further out.
 func held_range() -> float:
-	if phase == Phase.EMERGENCY:
-		return config.assault_preferred_range + config.emergency_assault_extra if _assault() else config.emergency_range
-	return config.assault_preferred_range if _assault() else config.preferred_range
+	return _range_for(phase == Phase.EMERGENCY, _assault())
 
 
-## The longest a started gun burst runs (s): `charge_seconds + (burst_count - 1) * burst_gap` over the live battery and cannon mounts (read
-## duck-typed from the mounts). 1.05 s at full strength (the heavy cannon). The attack gate asks for it; the budget defers to it.
+## `[held range, boosts]` as the emergency rung sets it, or not (`HeavyGunship.phase_snapshot()`). The arena is asked of the tree, so the answer
+## is the same before the first tick has built the budget.
+func movement_snapshot(emergency: bool) -> Array:
+	return [_range_for(emergency, EnemyWorld.arena(actor.get_tree()) != null), emergency]
+
+
+func _range_for(emergency: bool, assault: bool) -> float:
+	if emergency:
+		return config.assault_preferred_range + config.emergency_assault_extra if assault else config.emergency_range
+	return config.assault_preferred_range if assault else config.preferred_range
+
+
+## The longest a started gun burst runs (s): `charge_seconds + (burst_count - 1) * burst_gap` over the armed mounts of the live batteries and
+## cannon (read duck-typed from the mounts). 1.05 s at full strength (the heavy cannon). The attack gate asks for it; the budget defers to it.
 func attack_window() -> float:
 	var longest := 0.0
-	for mount in _gun_mounts(true):
+	for mount in _armed_gun_mounts():
 		if "charge_seconds" in mount and "burst_count" in mount and "burst_gap" in mount:
 			var w: float = float(mount.get("charge_seconds")) + float(int(mount.get("burst_count")) - 1) * float(mount.get("burst_gap"))
 			longest = maxf(longest, w)
@@ -358,6 +414,21 @@ func _gun_mounts(live_only: bool) -> Array[TurretMount]:
 	return out
 
 
+## The mount of each live gun part the band fires.
+func _armed_gun_mounts() -> Array[TurretMount]:
+	var out: Array[TurretMount] = []
+	if _hull == null:
+		return out
+	for id in GUN_PARTS:
+		var part := _hull.module(id)
+		if part == null or part.is_destroyed():
+			continue
+		var mount := _armed_mount.call(part) as TurretMount
+		if mount != null:
+			out.append(mount)
+	return out
+
+
 func _part_live(id: StringName) -> bool:
 	if _hull == null:
 		return false
@@ -412,18 +483,13 @@ func _is_committed() -> bool:
 
 # ── Hull phases ─────────────────────────────────────────────────────────────────────────────────
 
-## The band the root `Health` is in, entered one way only. Runs on the brain's tick, never in a physics callback (a hit only changes `Health`),
-## so the `set_vulnerable()` calls it leads to are direct.
+## The ladder's band, entered one way only. Read on the brain's tick, never in the hit's physics callback, so the `set_vulnerable()` calls it
+## leads to are direct; a jump across both edges is one change here.
 func _update_hull_phase() -> void:
-	var health := actor.get(&"health") as Health if actor != null else null
-	if health == null or health.max_health <= 0:
+	if _driver == null:
 		return
-	var fraction := float(health.current_health) / float(health.max_health)
-	var band := HullPhase.CONTROLLED
-	if fraction < config.emergency_ratio - CLOCK_EPS:
-		band = HullPhase.EMERGENCY
-	elif fraction < config.overheat_ratio - CLOCK_EPS:
-		band = HullPhase.OVERHEAT
+	_driver.evaluate()
+	var band := _driver.current_index() as HullPhase
 	if band > hull_phase:
 		hull_phase = band
 		hull_phase_changed.emit(band)
@@ -535,39 +601,155 @@ func _tick_break_away(delta: float, target: TargetInfo) -> void:
 
 
 ## VENT: the arc and the facing of BROADSIDE at the vent speed (no break-away: the hull is cooling), the guns held to the burst in progress
-## (`_tick_weapons`); BROADSIDE again after `vent_seconds`, on that same tick.
+## (`_tick_weapons`); BROADSIDE again after `vent_seconds` (`vent_cover_extra` more if it took cover), on that same tick. A covered vent holds
+## its cover point instead of the arc (header, THE COVERED VENT).
 func _tick_vent(delta: float, target: TargetInfo) -> void:
-	if _phase_time >= config.vent_seconds - CLOCK_EPS:
+	if _vent_cover_due:
+		_vent_cover_due = false
+		_try_vent_cover(target, delta)
+	if _phase_time >= config.vent_seconds + _vent_extra - CLOCK_EPS:
 		enter_phase(Phase.BROADSIDE)
 		_tick_broadside(delta, target)
 		return
-	_hold_arc(delta, target)
+	_move_covered_or_arc(delta, target)
 	_tick_weapons(delta, target)
+
+
+## Boosts behind a wreck for this vent, if one is usable and (Assault) a whole boost is left in the budget.
+func _try_vent_cover(target: TargetInfo, delta: float) -> void:
+	if not target.has_target or _disengage_pending:
+		return
+	if _assault() and (_expiry_seen or budget.remaining() < config.emergency_boost_seconds):
+		return
+	if _take_cover(target.position, _away_dir(target), delta):
+		_vent_extra = config.vent_cover_extra
 
 
 ## EMERGENCY: a committed boost away every `emergency_period` (the first on entry), the arc at the emergency range and the broadside facing
-## between and through them, so the batteries keep firing; the rear missiles open after each boost (`_tick_weapons`).
+## between and through them, so the batteries keep firing; the rear missiles open after each boost (`_tick_weapons`). After a boost behind a
+## wreck it holds the cover point instead of the arc (header, THE COVER BOOST).
 func _tick_emergency(delta: float, target: TargetInfo) -> void:
 	_emergency_clock += delta
 	if target.has_target and _emergency_clock >= config.emergency_period - CLOCK_EPS:
-		_try_emergency_boost(target)
-	_hold_arc(delta, target)
+		_try_emergency_boost(target, delta)
+	_move_covered_or_arc(delta, target)
 	_tick_weapons(delta, target)
 
 
-## One emergency boost away from the player along `break_contact` (BREAK_AWAY's direction), unless one is running, DISENGAGE is pending or (Assault)
-## the boost would outlast the budget. A refused boost is retried every tick and opens no window.
-func _try_emergency_boost(target: TargetInfo) -> bool:
+## The held cover point, side-on, else the arc (during a boost, only the facing). A cover that is over is given up first.
+func _move_covered_or_arc(delta: float, target: TargetInfo) -> void:
+	if cover_claim != null and _cover_over(target):
+		_release_cover()
+	if cover_claim != null and not mover.is_boosting():
+		_orbit_synced = false  # the arc resumes from wherever the hold leaves the hull
+		mover.arrive(_cover_point(cover_claim, target.position), mover.max_speed)  # the cruise cap, or the vent's slowed one
+		_face_broadside(target)
+	else:
+		_hold_arc(delta, target)
+
+
+## One emergency boost away from the player along `break_contact` (BREAK_AWAY's direction), or behind a wreck when one is usable, unless one is
+## running, DISENGAGE is pending or (Assault) the boost would outlast the budget. A refused boost is retried every tick and opens no window.
+## [param delta] is the tick: the shortest boost there is.
+func _try_emergency_boost(target: TargetInfo, delta: float) -> bool:
 	if mover.is_boosting() or _disengage_pending:
 		return false
 	if _assault() and (_expiry_seen or budget.remaining() < config.emergency_boost_seconds):
 		return false
-	var dir := Steering.break_contact(actor.global_position, target.position, target.velocity, -orbit_dir, 1.0)
-	mover.boost(dir, config.emergency_boost_speed, config.emergency_boost_seconds)
+	var dir := _away_dir(target)
+	_release_cover()
 	_emergency_clock = 0.0
 	emergency_boosts += 1
-	emergency_boost_dir = dir.normalized()
+	if config.boost_takes_cover and _take_cover(target.position, dir, delta):
+		emergency_boost_dir = actor.global_position.direction_to(_cover_point(cover_claim, target.position))
+	else:
+		mover.boost(dir, config.emergency_boost_speed, config.emergency_boost_seconds)
+		emergency_boost_dir = dir.normalized()
 	return true
+
+
+## Straight away from the player, the way BREAK_AWAY goes: the arc's own sense is `-orbit_dir` in `break_contact`'s convention.
+func _away_dir(target: TargetInfo) -> Vector2:
+	return Steering.break_contact(actor.global_position, target.position, target.velocity, -orbit_dir, 1.0)
+
+
+## Claims the usable wreck nearest to [param away] into `cover_claim` and boosts behind it; false (and nothing done) when there is none.
+func _take_cover(player: Vector2, away: Vector2, delta: float) -> bool:
+	var cover := _find_cover(player, away)
+	if cover == null or not cover.try_claim(actor):
+		return false
+	cover_claim = cover
+	_boost_to(_cover_point(cover, player), delta)
+	return true
+
+
+## A boost that ends with room to brake before [param point]: after it the hull slows only at `braking`, so `distance / speed` seconds would
+## overshoot by hundreds of px.
+func _boost_to(point: Vector2, delta: float) -> void:
+	var to_point := point - actor.global_position
+	var distance := to_point.length()
+	var braking := mover.braking if mover.braking > 0.0 else mover.acceleration
+	var speed := config.emergency_boost_speed
+	var stop := 0.0
+	if braking > 0.0:
+		speed = minf(speed, sqrt(2.0 * braking * distance))
+		stop = speed * speed / (2.0 * braking)
+	mover.boost(to_point, speed, clampf((distance - stop) / speed, delta, config.emergency_boost_seconds))
+
+
+# ── Cover ───────────────────────────────────────────────────────────────────────────────────────
+
+## The usable wreck that turns the boost least from [param away], or null. None with the player already inside `min_range` (the claim would be
+## given up on the next tick).
+func _find_cover(player: Vector2, away: Vector2) -> HazardInfo:
+	var pos := actor.global_position
+	if Hazards.count() == 0 or pos.distance_to(player) < config.min_range:
+		return null
+	var corridor := mover.constraint.inner_rect() if mover.constraint != null else Rect2()
+	var best: HazardInfo = null
+	var best_turn := deg_to_rad(COVER_MAX_TURN_DEG)
+	for info: HazardInfo in Hazards.around(pos, config.cover_search_range):
+		if not info.line_of_sight_blocker or info.radius < config.cover_min_radius or (info.is_claimed() and not info.is_claimed_by(actor)):
+			continue
+		var point := _cover_point(info, player)
+		var to_point := point - pos
+		var distance := to_point.length()
+		if distance < 1.0 or distance > config.cover_reach:
+			continue
+		var turn := absf(away.angle_to(to_point))
+		if turn > best_turn:
+			continue
+		if Geometry2D.get_closest_point_to_segment(info.position, pos, point).distance_to(info.position) < info.radius + COVER_PATH_CLEARANCE:
+			continue
+		if corridor.has_area() and not corridor.has_point(point):
+			continue
+		best = info
+		best_turn = turn
+	return best
+
+
+## Behind [param info] as [param player] sees it, `cover_standoff` beyond its edge. Read every tick: the player moves and a wreck drifts.
+func _cover_point(info: HazardInfo, player: Vector2) -> Vector2:
+	return info.position + (info.position - player).normalized() * (info.radius + config.cover_standoff)
+
+
+## True once the held wreck is no longer to be used: in EMERGENCY the missile window has closed; in any phase the wreck is gone (freed,
+## retiring — which drops the claim — or no longer blocking sight), the player is lost or inside `min_range`, or DISENGAGE is pending.
+func _cover_over(target: TargetInfo) -> bool:
+	if not target.has_target or _disengage_pending:
+		return true
+	if phase == Phase.EMERGENCY and _emergency_clock >= config.emergency_boost_seconds + config.missile_window - CLOCK_EPS:
+		return true
+	if not cover_claim.is_claimed_by(actor) or not is_instance_valid(cover_claim.source) or cover_claim.source.is_queued_for_deletion() \
+			or not cover_claim.line_of_sight_blocker:
+		return true
+	return actor.global_position.distance_to(target.position) < config.min_range
+
+
+func _release_cover() -> void:
+	if cover_claim != null:
+		cover_claim.release(actor)
+		cover_claim = null
 
 
 ## The arc and the broadside facing; during a boost only the facing (the arc re-syncs from wherever the boost leaves the hull).
@@ -642,22 +824,27 @@ func _face_broadside(target: TargetInfo) -> void:
 func _tick_weapons(delta: float, target: TargetInfo) -> void:
 	if _hull == null:
 		return
-	var sees := true
-	if Engine.is_in_physics_frame():
-		sees = can_see_player()
 	# The turret rule (Assault): never fire from outside the view, where shells would arrive from nowhere.
 	var tree := get_tree()
 	var in_view := not EnemyWorld.has_view_rect(tree) or EnemyWorld.view_rect(tree).has_point(actor.global_position)
 	var venting := phase == Phase.VENT
+	var armed := _armed_gun_mounts()
 	for mount in _gun_mounts(false):
-		var can_fire := in_view and (sees or mount.fires_past_cover())
-		if venting:
+		var can_fire := in_view
+		if venting or not armed.has(mount):
 			# A burst already firing finishes (a mount stops one the moment `can_fire` drops); none starts and a charge is cancelled.
 			can_fire = can_fire and mount.phase() == TurretMount.Phase.FIRE
-		mount.tick(delta, target, can_fire)
+		# Asked last: each gun's own line, only for a mount that could otherwise fire.
+		_tick_mount(mount, delta, target, can_fire and mount.line_clear(target))
 	var missiles_open := in_view and _missiles_open(target)
 	for mount in _missile_mounts:
-		mount.tick(delta, target, missiles_open)
+		_tick_mount(mount, delta, target, missiles_open)
+
+
+## `mount.tick()`, remembering its `can_fire` for the hull light.
+func _tick_mount(mount: TurretMount, delta: float, target: TargetInfo, can_fire: bool) -> void:
+	_can_fire[mount] = can_fire
+	mount.tick(delta, target, can_fire)
 
 
 ## The rear Missiles mount's `can_fire`: EMERGENCY, its window open, the player behind the hull (inside the rear `missile_rear_arc_deg`) and, in
@@ -751,8 +938,8 @@ func _heading() -> Vector2:
 
 # ── Lights ──────────────────────────────────────────────────────────────────────────────────────
 
-## The hull light: CHARGING while a gun telegraphs (in EMERGENCY the pod too), ARMED while one tracks, fires or cools, else OFF (the turret brain's
-## mapping, without COMMIT). Each part's light: a vent VENTING while the phase is VENT, a weapon part CHARGING while its mount telegraphs; a wreck
+## The hull light: CHARGING while a gun telegraphs (in EMERGENCY the pod too), ARMED while one fires, or tracks or cools with its last `can_fire` (not one that is
+## blocked, held or unarmed), else OFF (the turret brain's mapping, without COMMIT). Each part's light: a vent VENTING while the phase is VENT, a weapon part CHARGING while its mount telegraphs; a wreck
 ## is skipped (`EnemyModule.destroy()` turned it OFF).
 func _update_light() -> void:
 	if _light != null:
@@ -766,7 +953,8 @@ func _update_light() -> void:
 				if p == TurretMount.Phase.TELEGRAPH:
 					want = StateLight.State.CHARGING
 					break
-				if p == TurretMount.Phase.TRACK or p == TurretMount.Phase.FIRE or p == TurretMount.Phase.COOLDOWN:
+				var may_fire: bool = _can_fire.get(mount, false) and (p == TurretMount.Phase.TRACK or p == TurretMount.Phase.COOLDOWN)
+				if p == TurretMount.Phase.FIRE or may_fire:
 					want = StateLight.State.ARMED
 		_set_light(want)
 	for entry in _parts:

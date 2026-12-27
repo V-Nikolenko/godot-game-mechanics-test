@@ -125,6 +125,7 @@ script = ExtResource("8_mc")
 
 [node name="StateLight" type="Node2D" parent="."]
 position = Vector2(0, 14)
+scale = Vector2(1.5, 1.5)
 script = ExtResource("9_mc")
 
 [node name="DumbPool" type="Node" parent="."]
