@@ -51,7 +51,7 @@ rule above is unchanged.
   spawns), or a tower placed **beside** the group and named by the `jammer_path` export (resolved at the start of `spawn_members()`; a path that
   finds nothing is a `push_warning`). `is_jammer_linked()` is true while a linked tower stands, lit or not.
 - **Bonus.** While a linked tower is lit (`is_link_lit()`: alive, field ACTIVE, not suppressed) every member with `set_cooldown_factor()` gets its
-  `link_cooldown_factor` (0.75; the smallest of two lit towers, never their product); 1.0 with none, or once the group is dark. Telegraphs, damage,
+  `link_cooldown_factor` (0.75; 0.9 / 0.7 / 0.65 on Easy / Hard / Very Hard; the smallest of two lit towers, never their product); 1.0 with none, or once the group is dark. Telegraphs, damage,
   range and aim never change. An EMP on the tower cuts the link for the window; a pulsed tower helps only in its ACTIVE part.
   `jammer_link_changed(active)` fires when the bonus goes on or off.
 - **Destruction.** A linked tower's `died` ends its bonus and, while the group has power, calls `apply_emp(link_shock_seconds 2.0)` on every member
@@ -93,6 +93,8 @@ but sat inside that wall, where both turrets died. Level lasers hit only the pla
 `jammed_pair` (Phase 20 t3) is the Assault jammer preset: with no reactor, killing the tower stuns the pair and ends the bonus but does not switch
 it off. The tower drifts with the turrets at 60 px/s; drifting out is not a kill, so it stuns nobody. **Level 1** places it (Phase 20 t13) as
 `planet_approach/W19_62_0s/JammedPair` (`difficulty_mask` 12) at world x 480, where the lone tower (mask 3) stands on Easy and Normal.
+For about ten seconds after it appears (~62-72 s of Planet Approach) its pulse ring can reach the Carrier arriving at 65 s and cost the parts it
+crosses 12 HP (not play-tested).
 
 `hub_defense_site` guards the Open Space hub's TacticalSpace derelicts from (2520, 1040) (plan §2.17; task plan `docs/plans/cmvqw0voe0197qs2xrgvobaky/3-plan.md`). Four
 shooters and every structure rule once: the generator bubbles the five `BaseEnemy` members other than itself, never the barrier's posts, and the source

@@ -698,12 +698,12 @@ at runtime). The same file sweeps every scene under `assault/scenes/enemies/` fo
 | CHARGING | yellow | winding up |
 | COMMIT | white | **the aim is frozen** ("locked on, move now"), shown from the tick the attack direction can no longer change |
 | VENTING | orange | overheating, or a critical reactor (the Heavy Gunship's vents, the two bosses' `critical` core blink, the overloaded Carrier's core) |
-| SHIELDED | cyan | sustaining a shield (a Space Fortress generator, the Shield Generator) |
+| SHIELDED | cyan | sustaining a shield (a Space Fortress generator, the Dreadnought's generator, the Shield Generator) |
 | OFF | invisible | destroyed, unpowered or harmless |
 
 A hull is never tinted by state. A feint may only ever show CHARGING. A route dash (`RouteDash`) is COMMIT from its lock: a Ram for
 the whole charge, a Swarm or Razor Drone for 0.15 s and then ARMED; the Ram brain turns white when its wind-up aim freezes, the
-Carrier's final ram is white from that freeze to the end of the charge, and a Swarm lunge starts white (0.12 s). A beam's own drawn line is its lock cue (its light stays yellow); the Fighter, Gatling and
+Carrier's final ram is white from that freeze to the end of the charge, the Dreadnought's engine lights turn white on the tick its ram line freezes, and a Swarm lunge starts white (0.12 s). A beam's own drawn line is its lock cue (its light stays yellow); the Fighter, Gatling and
 Missile Corvette re-aim or fan while firing, so they go yellow → red and never white; baked cyan pixels on a sprite are cockpit
 glass (a shield is always a ring, arc or bubble).
 
@@ -1454,15 +1454,19 @@ Nothing here was play-tested; every number is judgement.
   `side_beam_answer` (the Carrier's other side beam answers a player who crosses over; carrier `ENEMY.md`); t9 added
   `broadside_wall_leave` (`BroadsideWallMount.charge_seconds`, floored at 0.5), tagged the Heavy Gunship's `heat_limit` and
   `boost_takes_cover`, t10 added the Very Hard bool `vent_takes_cover` (the Heavy Gunship vents behind a wreck), and t9 removed the host-side cap on a rocket pod's guidance: a `RocketBatteryMount`'s rockets take the host's level.
-  The other structure configs (Jamming Structure, Laser Emitter, Power Source, Shield Generator) carry no map. Gate
-  `tests/integration/test_difficulty_heavies.gd`.
+  The other structure configs (Laser Emitter, Power Source, Shield Generator) carry no map (the Jamming Structure has one since Phase 20,
+  below). Gate `tests/integration/test_difficulty_heavies.gd`.
+- **Late-system integration (Phase 20).** `JammingStructureConfig.link_cooldown_factor` (0.9 / 0.75 / 0.7 / 0.65: how much a linked tower
+  speeds its turret group); `CarrierConfig.guard_seconds` (3 / 6 / 7 / 8); `SpaceFortressConfig.danger_side_bonus` (0 / 250 / 350 / 450),
+  `DreadnoughtConfig.herds`, `EnemyRocket.goes_round_cover` and `swaps_blocked_dumb` (`RocketBatteryMount`, `MissileCorvetteConfig`), the last
+  three off on Easy only. Difficulty decides whether and how eagerly a tactic is used, never its distances.
 
 - **The Open Space director and the squad channel (Phase 16 t9).** `EnemyDifficulty.DIRECTOR` / `COMMS` are not map categories but two
   per-level tables, read by `EncounterDirector` ([open_space.md](open_space.md) → *Difficulty*) and `Encounter._init()`. Gates
   `tests/integration/test_difficulty_director.gd` and the difficulty rows of `tests/unit/test_squad_comms.gd`.
 - **The roster gate (Phase 16 t13), `tests/integration/test_difficulty_roster.gd`: what a new enemy, weapon or pool owes.**
   (1) Every `ShipConfig` subclass under `assault/scenes/enemies/`, and every enemy scene's config, has a `levers` or `values` map, or is
-  on the test's `EXEMPT` list with a reason (Bonus Drone, Salvage Drone, Jamming Structure, Laser Emitter, Power Source, Shield
+  on the test's `EXEMPT` list with a reason (Bonus Drone, Salvage Drone, Laser Emitter, Power Source, Shield
   Generator). (2) Every gun mount / rocket export named like a cooldown, charge, telegraph or lead is tagged (beam and ring mounts
   excepted). (3) Every category reaches a field; `levers` never move the wrong way from Easy to Very Hard (`values` may);
   `*_min ≤ *_max`; telegraphs keep their floors. (4) Every mine actually dropped passes the Phase 7 warning rule at all four levels.

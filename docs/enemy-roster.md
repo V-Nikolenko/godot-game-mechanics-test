@@ -45,7 +45,7 @@ frozen, red live, orange venting or critical, cyan shielding).
 | `carrier` Carrier | Which part do you take apart first? | 192–320 · 185 × 288 | 600–950 | slow gun platform, faster once two parts are lost, that lists; climbs out of gravity wells; near death it charges (Open Space); crosses in Assault | yellow light, side beam's warning line 1.2 s (Very Hard: the other side's answers a player who crosses over), ring telegraph, hangar doors 0.8 s; stern gun and rockets once the core is open; ram: drawn lane 1.2 s, white light 0.72 s | cyan bubbles, doors, core plating, plumes, wrecks (guns spark), orange cracks and burning exhaust near death | hub `carrier`; enc. convoy, carrier_sniper, carrier_escort, carrier_missiles, strike_group reinforcement; L1 |
 | `space_fortress` Space Fortress | Which sector do you open? | 320–512 · 360 × 357 | holds a 600 zone; batteries reach 400–900 | turns its stronger sector to you; spins when critical | yellow battery lights, yellow core before its bullet ring, beam and ring warning lines, tube glow, hangar doors | wrecks, doors, shutters, cracks, orange core | hub `space_fortress`; L1 boss |
 | `dreadnought` Dreadnought | What do you dismantle while it hunts you? | 320–480 · 208 × 448 | 700 circle, one broadside abeam | long hunting arcs, lists, rams when critical | yellow broadside lights, torpedo lamp, rack glow, ram lane, engines white when its line freezes | wreck stumps, smoke, strobe, cracks | hub `dreadnought`; in no level |
-| `defense_turret` Defense Turret | Can you break the structure before it makes this space unsafe? | 48–96 · 60 × 60 | fixed; burst inside 700, lance 1100 | none, only the head turns | notice blink, head turns, yellow (lance: white lock; beams: their line) | light and head, droops unpowered | hub defence site; L1 turret group |
+| `defense_turret` Defense Turret | Can you break the structure before it makes this space unsafe? | 48–96 · 60 × 60 | fixed; burst inside 700, lance 1100 | none, only the head turns | notice blink, head turns, yellow (lance: white lock; beams: their line) | light and head, droops unpowered | hub defence site; L1 turret groups |
 | `heavy_emplacement` Heavy Emplacement | Can you break two firing angles at once? | 128–192 · 128 × 128 | fixed; fires inside 700 | none, two heads turn separately | beam line 0.9 s, yellow before the burst | light and heads, droop unpowered | hub defence site |
 | `power_source` Power Source | Can you find a lane to the reactor? | 32–96 · 70 × 70 | never engages | none | none; amber lines show what it feeds | glow | hub defence site; L1 turret group |
 | `shield_generator` Shield Generator | Do you kill the shield before you fight the guns? | 32–96 · 68 × 68 | never engages | none | cyan tethers and light | light off, dark cap unpowered | hub defence site |
@@ -58,7 +58,21 @@ frozen, red live, orange venting or critical, cyan shielding).
 **Bait a salvo into an escort.** A Missile Corvette's rockets hurt any enemy they meet and never steer round a ship (only round wrecks
 and asteroids), so keep a Carrier's drone between the Corvette and yourself and the drone takes the salvo: two Pursuit or Dumb hits
 kill it. It is a matter of position (50 px beside the line still hits, 250 px does not), and the drones must be nearer to you than the
-Corvette is. The `carrier_missiles` encounter brings the two together (threat 21, so never on Easy). Both modes, `test_escort_bait.gd`.
+Corvette is. The `carrier_missiles` encounter brings the two together. Both modes, `test_escort_bait.gd`.
+
+**Random encounters.** The Open Space hub rolls thirteen (`EncounterCatalog.hub_dynamic()`); the thirteenth is `carrier_missiles`, a
+Carrier with a Missile Corvette beside it (threat 21). Five encounters can bring a Carrier: `convoy` (25), `carrier_sniper` (20),
+`carrier_escort` (22), `carrier_missiles` (21) and, as its reinforcement, `strike_group` (25). Easy's budget is 20, so **on Easy only
+`carrier_sniper` can happen**; the other four never do (and so the reinforcement never comes). The hub's own patrolling Carrier is there
+at every difficulty.
+
+**Difficulty** (Easy / Normal / Hard / Very Hard) changes behaviour, never HP, damage or speed: warnings are longer on Easy and shorter
+above Normal, attack periods and target prediction shift the same way, the two bosses and the Carrier commit fewer or more attacks at once,
+and the Open Space budget for random encounters is 20 / 30 / 38 / 45. Some tactics are switched by tier: on Easy no rocket steers round
+cover, the Missile Corvette and the rocket mounts do not swap to guided rockets behind it, the Heavy Gunship does not take cover, and
+neither boss puts you between itself and a danger; on Very Hard the Carrier answers a crossing with its other side beam and an
+overheated Heavy Gunship hides behind a wreck. Route ships in a level are always Normal; a level changes with difficulty through what
+its layout spawns and cues. Per-enemy numbers are in each `ENEMY.md`.
 
 ## First-pass roster (IDEAS §36)
 
@@ -387,7 +401,8 @@ losing a gun makes the hangar beside it launch once more, and PANIC makes every 
 In Open Space, until the core opens, the swarm drones first hold the line between the Carrier and the player for up to 6 s, taking the player's
 fire, then attack.  
 **Difficulty:** Easy gives a 1.56 s side-beam warning (Hard 1.02, Very Hard 1.0), a 2.6 s standstill after a ram and a 3 s drone screen; Hard and
-Very Hard aim the ram further ahead (tables in `ENEMY.md`).  
+Very Hard aim the ram further ahead. On Easy its rockets do not steer round wrecks; on Very Hard, in Open Space, crossing to the other side while a
+side beam burns gets that side's beam too (tables in `ENEMY.md`).  
 **HP:** an armoured hull nothing hurts + seven parts: two engines 180, two gun batteries 160, two hangars 220 (hittable only while open), core 600 (locked until three
 outer parts are wrecks). **The core's death is the carrier's.**  
 **Score:** 600
@@ -409,7 +424,7 @@ b.carrier().at(0, -260)
 
 **Builder:** `b.space_fortress()` (const `WaveBuilder.SPACE_FORTRESS`, Phase 11 t5)  
 **Scene:** `space_fortress/space_fortress.tscn` — see [`ENEMY.md`](../assault/scenes/enemies/space_fortress/ENEMY.md)  
-**Movement:** Brain-driven (`FortressBrain` + `EnemyMover`); **no route, no `.delay()`** (a boss is placed alone, at its wave's trigger). Turns its stronger sector to the player slower than a circling player; Assault: descends at 90 px/s to world y 180 and holds, then from `core_exposed` bobs ± 100 px vertically with x fixed (no engagement budget, no exit; the section timeout or its death ends it). In Open Space its new station points keep out of wells and put them between it and the player.  
+**Movement:** Brain-driven (`FortressBrain` + `EnemyMover`); **no route, no `.delay()`** (a boss is placed alone, at its wave's trigger). Turns its stronger sector to the player slower than a circling player; Assault: descends at 90 px/s to world y 180 and holds, then from `core_exposed` bobs ± 100 px vertically with x fixed (no engagement budget, no exit; the section timeout or its death ends it). In Open Space its new station points keep out of wells and, except on Easy, put them between it and the player.  
 **Shoots / launches:** five batteries (t7): spread cannon 45°, rapid pulse 135°, heavy artillery 225°, rocket battery 315° (corner diagonals, 100° arcs) and a sweep beam 0° (140°), at most two attacking at once (three in `critical`, when every cooldown is x 0.6); a dead battery silences its lane. Its rockets persist after its death (the second bounded persistent-ordnance exception). Geometry weapons (t16): hull spokes from `shields_exposed` (two every 8 s, four every 6 s in `critical`; the hull spins while they are lit), a gapped ring pulse from `core_exposed` (every 6 / 3.5 s, max radius 640) and the core bullet ring in `critical` (12 rounds every 2 s, precessing 0.24 rad). Each battery's light is yellow while its gun winds up, and the core turns steady yellow for 0.5 s before every bullet ring. Measured Assault density stays inside 13.3 rounds/s mean and 30 per 2 s in every phase (worst: critical, 8.2 / 23).
 **Escorts:** its reinforcement bays launch swarm drones from the hangar, and fighter and Gatling pairs when its batteries and generators fall.  
 **HP:** an armoured ring hull nothing hurts + nine parts: five batteries 260, hangar 300 (locked: doors), two shield generators 360 (locked until two batteries
@@ -424,7 +439,7 @@ are wrecks; each bubbles the batteries / hangar of its half), core 1500 (locked 
 
 **Builder:** `b.dreadnought()` (const `WaveBuilder.DREADNOUGHT`, Phase 12 t6); not placed in a level; one in the hub, far south-west  
 **Scene:** `dreadnought/dreadnought.tscn` — see [`ENEMY.md`](../assault/scenes/enemies/dreadnought/ENEMY.md)  
-**Movement:** Brain-driven (`DreadnoughtBrain` + `EnemyMover`, t7): Open Space hunts on long arcs (closes on a curve, orbits 700 px with one broadside in, side jets, leash 1400 / lose 1800 for 4 s); one engine lost lists it (slow, lopsided turns, crabs toward the dead side), both stop it (thrusters only); Assault flies a stadium loop (legs y 160 / 400) after a straight-down entry — no budget, no exit. In Open Space it turns away from wrecks and wells well ahead, along its nose (never a sideways slide); its ram, a crippled hull and Assault ignore them. With both broadsides live (or both dead) it orbits to put the player between itself and a nearby well or reactor field.  
+**Movement:** Brain-driven (`DreadnoughtBrain` + `EnemyMover`, t7): Open Space hunts on long arcs (closes on a curve, orbits 700 px with one broadside in, side jets, leash 1400 / lose 1800 for 4 s); one engine lost lists it (slow, lopsided turns, crabs toward the dead side), both stop it (thrusters only); Assault flies a stadium loop (legs y 160 / 400) after a straight-down entry — no budget, no exit. In Open Space it turns away from wrecks and wells well ahead, along its nose (never a sideways slide); its ram, a crippled hull and Assault ignore them. With both broadsides live (or both dead) it orbits, except on Easy, to put the player between itself and a nearby well or reactor field.  
 **Shoots / launches:** two broadsides (three Heavy Shell mounts a side, a 6-shell ripple that sweeps as the hull turns, silent while the jets burn), a 5-rocket missile fan, a slow energy torpedo (120 HP: three Standard shots defuse it) from a bow-chaser tube; each weapon part's death silences its attack and bursts 2 Gatling Interceptors from the wreck (caps 6 / 4); a burning `EngineWake` trail behind each live engine; in `critical` a telegraphed ram (35 contact damage, charge only; engine lights yellow, white from the tick its line freezes). A broadside's light is yellow while its guns wind up. Both engines gone: it stops, no wake, no ram, cooldowns x 0.6, cap 3.
 **HP:** an armoured 208 × 448 hull nothing hurts + eight parts, all vulnerable from the start: torpedo tube 200, missile rack 220, two broadsides 260, shield
 generator 160 (its bubble, 120 points, covers the core and both engines), core 900, two engines 240. **The core's death is the Dreadnought's.**  
@@ -468,7 +483,7 @@ b.drone().at( 72, -400).delay(0.4)
 
 **Builder:** `b.missile_corvette()`  
 **Scene:** `missile_corvette.tscn`  
-**Movement:** AI-driven (`MissileCorvetteBrain` + `EnemyMover`); closes to its held range (620 Open Space / 460 Assault), then circles the player on a broad, drifting, reversing arc with its nose on them, breaking off sideways inside `min_range` 380. Fires a telegraphed (0.7 s, tubes glow) salvo of 3 rockets (2 Warheads) only at a player inside its 45° nose cone, every 4–5 s, aimed at where the player is heading (kind by distance and motion: Warhead < 420 px, Pursuit at a fleeing player, Cluster at a far crossing one, else Dumb; a Dumb one down a line blocked by a wreck or asteroid is Pursuit, and guided rockets go round cover unless you hug it). Leaves when its Assault budget (`engage_seconds` 7.0) ends, after any salvo it has started. On an Assault route it fires only on a `salvo` cue (Phase 15 t14). See `missile_corvette/ENEMY.md`.  
+**Movement:** AI-driven (`MissileCorvetteBrain` + `EnemyMover`); closes to its held range (620 Open Space / 460 Assault), then circles the player on a broad, drifting, reversing arc with its nose on them, breaking off sideways inside `min_range` 380. Fires a telegraphed (0.7 s, tubes glow) salvo of 3 rockets (2 Warheads) only at a player inside its 45° nose cone, every 4–5 s, aimed at where the player is heading (kind by distance and motion: Warhead < 420 px, Pursuit at a fleeing player, Cluster at a far crossing one, else Dumb; except on Easy, a Dumb one down a line blocked by a wreck or asteroid is Pursuit and guided rockets go round cover unless you hug it; against a player inside a lit jammer field, Pursuit and Cluster become Dumb). Leaves when its Assault budget (`engage_seconds` 7.0) ends, after any salvo it has started. On an Assault route it fires only on a `salvo` cue (Phase 15 t14). See `missile_corvette/ENEMY.md`.  
 **Shoots:** Rockets (`EnemyRocket`: Dumb, Pursuit, Cluster, Delayed Warhead) from four persistent pools; every rocket can be shot down.  
 **HP:** 160 (a 40 px circle); contact damage 30  
 **Score:** 70 (rockets score nothing)
@@ -488,7 +503,7 @@ b.missile_corvette().at(0, -400)
 
 **Builder:** `b.support_ship()`  
 **Scene:** `support_ship.tscn`  
-**Movement:** AI-driven (`SupportShipBrain` + `EnemyMover`); shadows the highest-threat AI-driven ally worth >= 20 (never a Swarm Drone, Bonus Drone, a Carrier or another support; the Heavy Gunship may be warded) from behind, jinks and evades the player, re-picks a ward the tick its ward dies, and in Assault stays inside the camera view; with no ward it holds near the nearest ally (Assault: leaves after 1.5 s in view without one). Leaves when its Assault budget (`engage_seconds` 9.0) ends. Unarmed. On an Assault route it shields only the partner a `ward(target, seconds)` cue names (Phase 15 t15). It repairs its ward in pulses (`BaseEnemy.repair()`), projects a cyan `EnemyShield` arc onto it (a 360° bubble during the emergency escort) and tows a badly hurt ward away through `accept_tow()`. An asteroid or a wreck between them stops the repair at once and drops the shield after 0.5 s (plus its heartbeat); see `support_ship/ENEMY.md`.  
+**Movement:** AI-driven (`SupportShipBrain` + `EnemyMover`); shadows the highest-threat AI-driven ally worth >= 20 (never a Swarm Drone, Bonus Drone, a Carrier, the Space Fortress, the Dreadnought or another support; the Heavy Gunship may be warded) from behind, jinks and evades the player, re-picks a ward the tick its ward dies, and in Assault stays inside the camera view; with no ward it holds near the nearest ally (Assault: leaves after 1.5 s in view without one). Leaves when its Assault budget (`engage_seconds` 9.0) ends. Unarmed. On an Assault route it shields only the partner a `ward(target, seconds)` cue names (Phase 15 t15). It repairs its ward in pulses (`BaseEnemy.repair()`), projects a cyan `EnemyShield` arc onto it (a 360° bubble during the emergency escort) and tows a badly hurt ward away through `accept_tow()`. An asteroid or a wreck between them stops the repair at once and drops the shield after 0.5 s (plus its heartbeat); see `support_ship/ENEMY.md`.  
 **Shoots:** Nothing.  
 **HP:** 55 (a 34 px circle); contact damage 0 (`ContactProfile` NONE; it cannot be repaired by another support)  
 **Score:** 60
@@ -528,13 +543,13 @@ b.mine_layer().at(-400, -160)
 **Builder:** `b.defense_turret()`  
 **Scene:** `defense_turret.tscn`  
 **Movement:** None: no `EnemyMover`, and the root never rotates. Its weapon mount turns its head (2.0 rad/s), scans a 90° arc when idle, notices the player (Open Space: within 900 px, lost beyond 1100; Assault: once its centre is inside the view) and tracks them. In Assault an `AssaultDrift` child scrolls it down at 60 px/s like wreckage and frees it below the world; it never counts as an escape.  
-**Shoots:** The weapon is its mount (`TurretMount`), picked with `.prop("variant", TurretMount.Variant.X)`. Built so far: BURST_CANNON (variant 0), a 0.4 s charge then 4 Pulse rounds (8 dmg, 300 px/s) 0.12 s apart with a 0.6 partial lead, then 2.2 s cooldown. It holds fire without line of sight (a wreck or asteroid between) and never fires from off-screen. SWEEP_BEAM (a 0.9 s line at the start bearing on the side the player is moving from, then a 2.0 s sweep of 100 degrees; range 400), LANCE (1.0 s warning, aim locked for the last 0.5 s, one 24-damage hit; range 1100) and BEAM_CANNON (0.9 s warning on a bearing frozen when it appears, 1.2 s lit; range 700) fire `EnemyBeam`s that hurt everything on their line except the turret and its group. ROCKET_BATTERY (variant 2: a 0.5 s tube glow, then a salvo of 2 rockets 0.35 s apart, each Pursuit one time in three and otherwise Dumb; range 900; **fires without line of sight**; 5.5 s cooldown; the rockets outlive the turret) and PULSE_RING (variant 3: idle until the player is within 300 px, then a 0.8 s warning and an expanding energy ring with two gaps out to 280 px, 3.5 s cooldown; it hurts everything it crosses except the turret and its group) are the other turret weapons; HEAVY_CANNON, SPREAD_CANNON, RAPID_PULSE, MISSILE_FAN and TORPEDO_TUBE are the large ships' and bosses' mounts.  
+**Shoots:** The weapon is its mount (`TurretMount`), picked with `.prop("variant", TurretMount.Variant.X)`: BURST_CANNON (variant 0), a 0.4 s charge then 4 Pulse rounds (8 dmg, 300 px/s) 0.12 s apart with a 0.6 partial lead, then 2.2 s cooldown. It holds fire without line of sight (a wreck or asteroid between) and never fires from off-screen. SWEEP_BEAM (a 0.9 s line at the start bearing on the side the player is moving from, then a 2.0 s sweep of 100 degrees; range 400), LANCE (1.0 s warning, aim locked for the last 0.5 s, one 24-damage hit; range 1100) and BEAM_CANNON (0.9 s warning on a bearing frozen when it appears, 1.2 s lit; range 700) fire `EnemyBeam`s that hurt everything on their line except the turret and its group. ROCKET_BATTERY (variant 2: a 0.5 s tube glow, then a salvo of 2 rockets 0.35 s apart, each Pursuit one time in three and otherwise Dumb; range 900; **fires without line of sight**; 5.5 s cooldown; the rockets outlive the turret) and PULSE_RING (variant 3: idle until the player is within 300 px, then a 0.8 s warning and an expanding energy ring with two gaps out to 280 px, 3.5 s cooldown; it hurts everything it crosses except the turret and its group) are the other turret weapons; HEAVY_CANNON, SPREAD_CANNON, RAPID_PULSE, MISSILE_FAN, TORPEDO_TUBE and BROADSIDE_WALL are the large ships' and bosses' mounts.  
 **HP:** 90 (an r 28 circle); contact damage 0 (`ContactProfile` NONE, no `ContactHitBox`)  
 **Score:** 60 (`counts_as_escape` false)
 
 **Config fields** (`DefenseTurretConfig`): `perceive_radius` 900, `lose_radius` 1100, `notice_time` 0.3, `assault_drift_speed` 60. Weapon tuning lives in the mount scene (`defense_turret/mounts/burst_cannon_mount.tscn`), never in the config.
 
-**Placed:** in level 1 as a member of Deep Space's `assault_pair` group (3.0 s wave); in the hub as the sweep, rocket and lance turrets of the hub's `HubDefenseSite` (`presets/hub_defense_site.tscn`, a child of `EnemyContainer`). **Keep it out of `ENEMIES_CLEARED` sections** (persistent fire).
+**Placed:** in level 1 as a member of Deep Space's `assault_pair` group (3.0 s wave) and, on Hard and Very Hard, of Planet Approach's `jammed_pair` (62.0 s wave), whose jamming tower speeds its guns (see `turret_group` below); in the hub as the sweep, rocket and lance turrets of the hub's `HubDefenseSite` (`presets/hub_defense_site.tscn`, a child of `EnemyContainer`), which the `SectorJammer` beside it is linked to. **Keep it out of `ENEMIES_CLEARED` sections** (persistent fire).
 
 **Examples:**
 ```gdscript
@@ -572,7 +587,7 @@ b.heavy_emplacement().at(0, -120)
 **Jammer link:** a jamming tower linked to the group (a slot, or `jammer_path` to one beside it) shortens every turret's cooldown to 75 % while lit (90 / 70 / 65 % on Easy / Hard / Very Hard) and draws pale lines to them; killing it stuns the group for 2 s and ends the bonus. Linked: the hub's `HubDefenseSite` to the `SectorJammer` beside it, and the `jammed_pair` preset.
 **`jammed_pair`** (`b.turret_group(WaveBuilder.TURRET_GROUP_JAMMED_PAIR)`): the same two turrets as `assault_pair` with a local jammer in the reactor's place; killing the tower stuns the pair but does not switch it off. In level 1 on Hard and Very Hard (Planet Approach's 62.0 s wave); keep it out of `ENEMIES_CLEARED` sections.
 
-**Keep it out of `ENEMIES_CLEARED` sections** (persistent fire). Placed: level 1's Deep Space 3.0 s wave (`assault_pair`) and the hub's defense site.
+**Keep it out of `ENEMIES_CLEARED` sections** (persistent fire). Placed: level 1's Deep Space 3.0 s wave (`assault_pair`), its Planet Approach 62.0 s wave on Hard and Very Hard (`jammed_pair`) and the hub's defense site.
 
 ```gdscript
 b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(64, -220)
@@ -616,7 +631,7 @@ b.laser_tender().at(0, -230)  # 100 px above the view
 **Builder:** `b.jammer()` (local), `b.jammer(&"pulsed")`, `b.jammer(&"sector")` (Open Space only: never in an Assault wave); `.at(x, y)` is **world-anchored** in Assault (`640 + 2·x`, like a turret group)  
 **Scenes:** `jamming_structure/jamming_structure.tscn` (HP 140, field r 240, always on, 0.75 s), `pulsed_jammer/pulsed_jammer.tscn` (HP 160, r 300, 0.8 / 3.0 / 2.5 s cycle, 0.75 s), `sector_jammer/sector_jammer.tscn` (HP 260, r 640, always on, 1.25 s); score 60 / 80 / 120  
 **Movement:** none (static structure); drifts down at 60 px/s in Assault and frees below the world rect. **Shoots:** no; contact damage 0.  
-**Effect:** inside a lit field the player's H abilities and K rockets are refused (movement, boost, dash and the main gun never are), lifting `stabilise_seconds` after the player leaves or the field goes dark. Enemy ships ignore the field; seeking rockets fly straight in it; a Missile Corvette fires Dumb salvos at a player inside one. An EMP (the player's EMP Blast, from outside the field) switches the field off for its window; the tower stays shootable.  
+**Effect:** inside a lit field the player's H abilities and K rockets are refused (movement, boost, dash and the main gun never are), lifting `stabilise_seconds` after the player leaves or the field goes dark. Enemy ships ignore the field; seeking rockets fly straight in it; a Missile Corvette, and every rocket battery (turrets and the large ships), fires Dumb at a player inside one. An EMP (the player's EMP Blast, from outside the field) switches the field off for its window; the tower stays shootable.  
 **Turret link:** a turret group may link a tower: its guns cool down faster while the tower is lit and are stunned for 2 s when it is killed (see `turret_group` above).  
 **Level 1:** one local jammer in Planet Approach's 62.0 s wave at world x 480, after the Hacker has gone; on Hard and Very Hard it is a `jammed_pair`, the same tower with two turrets.  
 **Keep it out of `ENEMIES_CLEARED` sections.** See [ENEMY.md](../assault/scenes/enemies/jamming_structure/ENEMY.md).
@@ -665,7 +680,7 @@ b.bonus_drone().route(b.straight_route(560, PI / 2, -680, 60))
 **Shoots:** No; contact profile NONE.  
 **Score:** 0; not counted for wave clear, escape or difficulty budget. Pays 1-2 pickups on a kill. See its `ENEMY.md`.
 
-**Threat costs (Phase 13, `ShipConfig.threat_cost`, Scoring group; read by `EncounterCatalog.threat_of()` for the encounter director's difficulty budget of 30; 0 = never budgeted):** swarm drone 1; razor drone, fighter, laser emitter, shield generator 2; gatling interceptor, support ship, twin-laser drone, defense turret, pulsed jammer, jamming structure 3; bomber, sniper, ram corvette, laser tender 4; missile corvette, mine layer, sector jammer 5; hacker frigate, heavy emplacement 6; hacker disruptor 7; heavy gunship 10; carrier 16; Space Fortress and Dreadnought 30; power source 1; bonus drone and salvage drone 0.
+**Threat costs (Phase 13, `ShipConfig.threat_cost`, Scoring group; read by `EncounterCatalog.threat_of()` for the encounter director's difficulty budget, 30 at Normal and 20 / 38 / 45 on Easy / Hard / Very Hard; 0 = never budgeted):** swarm drone 1; razor drone, fighter, laser emitter, shield generator 2; gatling interceptor, support ship, twin-laser drone, defense turret, pulsed jammer, jamming structure 3; bomber, sniper, ram corvette, laser tender 4; missile corvette, mine layer, sector jammer 5; hacker frigate, heavy emplacement 6; hacker disruptor 7; heavy gunship 10; carrier 16; Space Fortress and Dreadnought 30; power source 1; bonus drone and salvage drone 0.
 
 ---
 
@@ -803,7 +818,7 @@ that scene — there is no per-bullet script and no per-round retuning.
 | Scatter | `EnemyRounds.SCATTER` | 420 | 6 | 2 s / 450 px | short pink pellet, 4 px wide, 2 px hitbox | Fighter (FORWARD burst) |
 | Gatling Stream | `EnemyRounds.GATLING_STREAM` | 240 | 4 | 8 s / 1400 px | thin red streak, 2 px wide | Gatling Interceptor |
 | Rail | `EnemyRounds.RAIL` | 2200 | 28 | 4 s / 2400 px | white-hot 3 px core with a glow, and a fading `RailTrail` behind it | Sniper (AI shot and its route cue) |
-| Heavy Shell | `EnemyRounds.HEAVY_SHELL` | 160 | 20 | 12 s / 1800 px | big pale-pink slug with a dark rim | `HEAVY_CANNON` mounts: the Heavy Gunship's nose cannon and the Carrier's bow cannon (Ph10) |
+| Heavy Shell | `EnemyRounds.HEAVY_SHELL` | 160 | 20 | 12 s / 1800 px | big pale-pink slug with a dark rim | `HEAVY_CANNON` mounts: the Heavy Gunship's nose cannon and the Carrier's bow cannon (Ph10), the Space Fortress's heavy artillery and the Dreadnought's two broadsides |
 | Ring | `EnemyRounds.RING` | 250 | 10 | 18 s / 2400 px | stubby red-pink bead, 4 px wide | Space Fortress core ring (fired at 210, Ph17) |
 
 - **One pool per round per shooter**, a direct child of the enemy root. Size it with
@@ -838,7 +853,7 @@ scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up
 | Kind | Scene | Speed (launch → cruise) | Steering | Impact / blast | Life |
 |---|---|---|---|---|---|
 | Dumb | `dumb_rocket.tscn` | 140 → 520, accel 900 | none (straight at the aim point) | 16 / 36 px, 16 | 4 s / 1800 px |
-| Pursuit | `pursuit_rocket.tscn` | 120 → 520, accel 600 | `turn_rate` 1.6 rad/s for `guidance_seconds` 3.0 toward the player's predicted path (`lead_max` 0.8 s) | 18 / 40 px, 18 | 6 s / 2400 px |
+| Pursuit | `pursuit_rocket.tscn` | 120 → 440, accel 600 | `turn_rate` 1.6 rad/s for `guidance_seconds` 3.0 toward the player's predicted path (`lead_max` 0.8 s) | 18 / 40 px, 18 | 6 s / 2400 px |
 | Cluster | `cluster_rocket.tscn` | 120, accel 600 | `turn_rate` 0.7 for 4.0 s; splits within `split_distance` 260 px of the player or at `split_time` 2.0 s into 4 submunitions on a 36° fan, no blast | 16 / 36 px, 16 | 4 s / 1200 px |
 | Delayed Warhead | `delayed_warhead.tscn` | 100, accel 300 | `turn_rate` 0.6 for 4.0 s; a player (or any layer-128 hurtbox) inside `trigger_radius` 70 px after `prox_arm_seconds` 0.6 stops it dead; it blinks and detonates after `warning_time` 0.4 s | 12 / 110 px, 30 | 7 s / 1300 px |
 | Submunition | `submunition.tscn` | 520, no accel | none; unpooled, frees itself | 8 / 22 px, 8 | 1.2 s / 600 px |

@@ -1,3 +1,72 @@
+# Enemies — final roster (Phase 20)
+
+The roster as it shipped at the end of the rework: every enemy scene directory, then the structures and hazards. The living
+page, with each enemy's numbers, movement, telegraphs and how to spawn it, is [`docs/enemy-roster.md`](../../enemy-roster.md);
+behaviour details are in the `ENEMY.md` beside each enemy. Everything from *Before the rework* down is history.
+
+**Appears:** *hub* = an ambient Open Space group, *random* = the hub's random encounters can bring it, *L1* = level 1,
+*launched by* = it comes out of that ship. **Replaced:** what stood in its place before the rework.
+
+| Enemy | Folder | Role | Appears | Replaced |
+|---|---|---|---|---|
+| Swarm Drone | [`swarm_drone/`](../../../assault/scenes/enemies/swarm_drone/) | cheap squad that lunges; screens its Carrier | hub, random, L1; launched by Carrier, Space Fortress | Kamikaze Drone and the Open Space Patrol Drone |
+| Razor Drone | [`razor_drone/`](../../../assault/scenes/enemies/razor_drone/) | orbiting duellist that feints before it dashes | hub, random, L1 | Drone Interceptor |
+| Bonus Drone | [`bonus_drone/`](../../../assault/scenes/enemies/bonus_drone/) | harmless flyby worth a big score | L1 | Bonus Drone (kept; now flies a route) |
+| Fighter | [`fighter/`](../../../assault/scenes/enemies/fighter/) | attack runs, in squads with flanks | hub, random, L1; launched by Carrier, Space Fortress | Light Assault Ship |
+| Gatling Interceptor | [`gatling_interceptor/`](../../../assault/scenes/enemies/gatling_interceptor/) | side-on bullet stream; a pair crosses fire | hub, L1; launched by Space Fortress, Dreadnought | Interceptor |
+| Bomber | [`bomber/`](../../../assault/scenes/enemies/bomber/) | mine walls, gravity and pursuit bombs on your lane | hub, random, L1 | Bomber (rebuilt) |
+| Sniper | [`sniper/`](../../../assault/scenes/enemies/sniper/) | locks a line, fires one rail round, relocates | hub, random, L1 | Sniper Enemy |
+| Ram Corvette | [`ram_corvette/`](../../../assault/scenes/enemies/ram_corvette/) | armoured charger with breakable plates | hub, random, L1 | Ram Ship |
+| Missile Corvette | [`missile_corvette/`](../../../assault/scenes/enemies/missile_corvette/) | salvos of shootable rockets | hub, random, L1 | new |
+| Support Ship | [`support_ship/`](../../../assault/scenes/enemies/support_ship/) | repairs, shields and tows an ally; unarmed | hub, random, L1 | new |
+| Mine Layer | [`mine_layer/`](../../../assault/scenes/enemies/mine_layer/) | draws lines of mines across your path | hub, random, L1 | new |
+| Laser Tender | [`laser_tender/`](../../../assault/scenes/enemies/laser_tender/) | launches a drone pair into a moving laser wall | hub, L1 | new |
+| Twin-Laser Drone | [`twin_laser_drone/`](../../../assault/scenes/enemies/twin_laser_drone/) | two drones with a beam between them | hub, L1; launched by Laser Tender | new |
+| Hacker Frigate | [`hacker_frigate/`](../../../assault/scenes/enemies/hacker_frigate/) | turns your homing rockets back on you | hub, L1 | new |
+| Hacker Disruptor | [`hacker_disruptor/`](../../../assault/scenes/enemies/hacker_disruptor/) | a Hacker whose pulse also locks abilities | built, placed nowhere | new |
+| Heavy Gunship | [`heavy_gunship/`](../../../assault/scenes/enemies/heavy_gunship/) | side-on broadsides from a ship of destructible parts | hub, random, L1 | Gunship |
+| Carrier | [`carrier/`](../../../assault/scenes/enemies/carrier/) | armoured hull, hangars, guns, side beams and a last ram | hub, random, L1 | new |
+| Space Fortress (boss) | [`space_fortress/`](../../../assault/scenes/enemies/space_fortress/) | opened sector by sector; beams, rings and escorts | hub, L1 boss | Space Station (mini-boss) |
+| Dreadnought (boss) | [`dreadnought/`](../../../assault/scenes/enemies/dreadnought/) | hunts you while you take it apart | hub | new |
+| Defense Turret | [`defense_turret/`](../../../assault/scenes/enemies/defense_turret/) | fixed gun with a choice of weapons | hub, L1 (turret groups) | new |
+| Heavy Emplacement | [`heavy_emplacement/`](../../../assault/scenes/enemies/heavy_emplacement/) | fixed platform with two independent guns | hub | new |
+| Power Source | [`power_source/`](../../../assault/scenes/enemies/power_source/) | its death shuts a turret group down | hub, L1 (turret group) | new |
+| Shield Generator | [`shield_generator/`](../../../assault/scenes/enemies/shield_generator/) | bubbles the rest of its turret group | hub | new |
+| Laser Emitter | [`laser_emitter/`](../../../assault/scenes/enemies/laser_emitter/) | a post of a laser fence | hub | new |
+| Jamming Structure | [`jamming_structure/`](../../../assault/scenes/enemies/jamming_structure/) | locks your abilities; can speed up a linked turret group | L1 | new |
+| Sector Jammer | [`sector_jammer/`](../../../assault/scenes/enemies/sector_jammer/) | the same over a much wider field | hub | new |
+| Pulsed Jammer | [`pulsed_jammer/`](../../../assault/scenes/enemies/pulsed_jammer/) | the same, on and off in a visible rhythm | hub | new |
+| Salvage Drone | [`salvage_drone/`](../../../assault/scenes/enemies/salvage_drone/) | unarmed cache that flees and warps out | hub (timed event) | new |
+
+## Structures and hazards
+
+| What | Folder | Role | Appears |
+|---|---|---|---|
+| Turret Group | [`structures/turret_group/`](../../../assault/scenes/structures/turret_group/) | places turrets together, powered by a reactor or helped by a jamming tower | hub defence site, L1 |
+| Laser Fence | [`structures/laser_fence/`](../../../assault/scenes/structures/laser_fence/) | a laser wall between two destructible posts | hub defence site |
+| Big Asteroid | [`hazards/big_asteroid/`](../../../assault/scenes/hazards/big_asteroid/) | boulder that splits into shards | L1 |
+| Small Asteroid | [`hazards/small_asteroid/`](../../../assault/scenes/hazards/small_asteroid/) | shard or small rock | L1 |
+| Laser Ray and laser wall | [`hazards/laser_ray/`](../../../assault/scenes/hazards/laser_ray/) | warned, lethal beams | L1, race |
+| Minefield | [`hazards/minefield/`](../../../assault/scenes/hazards/minefield/) | a placed field of mines with a beacon | hub |
+| Gravity Well | [`hazards/gravity_well/`](../../../assault/scenes/hazards/gravity_well/) | permanent pull that crushes close in | hub |
+| Gravity Field | [`hazards/gravity_field/`](../../../assault/scenes/hazards/gravity_field/) | slowing field | left by a Bomber's gravity bomb |
+| Energy Anomaly | [`hazards/energy_anomaly/`](../../../assault/scenes/hazards/energy_anomaly/) | pulsed swirl that bends a course | hub |
+| Reactor Field | [`hazards/reactor_field/`](../../../assault/scenes/hazards/reactor_field/) | brief fire that hurts everyone | left by an explosive wreck |
+| Engine Wake | [`hazards/engine_wake/`](../../../assault/scenes/hazards/engine_wake/) | burning exhaust trail | behind the Dreadnought and an overloaded Carrier |
+| EMP Zone | [`hazards/emp_zone/`](../../../assault/scenes/hazards/emp_zone/) | neutral area that pulses an EMP | hub |
+| Wrecks and derelicts | [`hazards/wreck/`](../../../assault/scenes/hazards/wreck/) | cover for both sides; drifting debris hurts | left by dead ships; placed in the hub |
+
+The living page: [`docs/enemy-roster.md`](../../enemy-roster.md).
+
+---
+
+# Before the rework (history: this describes the game before the rework)
+
+Everything below is the original document, unchanged. It was written before phase 1: its roster, file paths, numbers and
+"Open Space notes" no longer describe the game.
+
+---
+
 # Enemies — current state (base for the Open Space rework)
 
 Everything the game has today on its enemies, gathered from the code so the rework starts from
