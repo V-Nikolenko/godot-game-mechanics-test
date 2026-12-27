@@ -6316,3 +6316,38 @@ the two bosses (needs wider gun arcs); torpedoes and bombs against wrecks; Dread
   (entries, cues, seeds, events). Three existing assertions took the plan's new rules. No new lint row: `test_layout_lint.gd`'s sweep already
   covers all four difficulties. **For t17's play-check list:** for about ten seconds after `JammedPair` appears (Hard and Very Hard, ~62-72 s of
   planet_approach) its pulse ring can reach the 65 s Carrier's hull and cost the parts it crosses 12 HP.
+
+## Phase 20 - as built (2026-12-27)
+
+All 17 tasks are built. **Nothing was play-tested.** Full report, numbers and the one play-check list for the whole rework:
+`docs/epics-done/cmug352ue00egm52wcypbbwit/REPORT.md`. This is the last phase: "gaps" below are for after the rework.
+
+**What exists now.**
+- Jammer link: `TurretGroup.link_jammer()` / `jammer_path` / `is_jammer_linked()` / `expects_jammer_link()`, signal
+  `jammer_link_changed(active)`, `LINK_POOL_FACTOR`; `TurretMount.cooldown_factor`, `DefenseTurret.set_cooldown_factor()`;
+  `JammingStructure.set_turret_group()` / `provides_jammer_link()` / `is_link_lit()` with link lines; config `link_cooldown_factor`,
+  `link_shock_seconds`. Placed: the hub site (path link to `SectorJammer`) and `turret_group/presets/jammed_pair.tscn`
+  (`WaveBuilder.TURRET_GROUP_JAMMED_PAIR`) in level 1 on Hard and Very Hard.
+- Warnings: part lights on the Fortress's batteries and the Dreadnought's broadsides, the Fortress core ring cue
+  (`core_ring_cue_seconds`), ram lights white from the freeze, no root light on either boss, the Carrier's light at (0, -64),
+  red only for a brain-driven gun that may fire, a covered-light gate in `test_state_light_sizes.gd`.
+- Difficulty: `CarrierConfig.side_beam_telegraph` / `side_beam_answer`, tuned `ram_lead_*`, `ram_recover_seconds`, `guard_seconds`;
+  `HeavyGunshipConfig.heat_limit` / `boost_takes_cover` / `vent_takes_cover` / `vent_cover_extra`; the wall's 0.5 s floor;
+  `danger_side_bonus`, `DreadnoughtConfig.herds`, `EnemyRocket.goes_round_cover`, `swaps_blocked_dumb`. Rules
+  `carrier_side_beam_leave`, `broadside_wall_leave`.
+- Level 1: `JammedPair` (mask 12) beside the lone jammer (mask 3) in `W19_62_0s`; the Carrier's port `side_beam` off on Easy; Very Hard
+  `battery` (Carrier, 6.7 s) and `cannon` (first Heavy Gunship of the 62 s wave, 2.6 s).
+- Encounter `carrier_missiles` (thirteenth, threat 21). `SPECS` `phases` may be an array of runs with a `driver`; the Fortress and the
+  Dreadnought have theirs. Death latch in `BaseEnemy`. Zero gravity on `LowHealthSmoke`.
+- `ENEMIES.md` opens with the final 28-row roster; the living page stays `docs/enemy-roster.md`.
+
+**Deviations from the plan.** The `t6` note above (`BomberBrain._solve_arrival()`); otherwise built as planned. One review point has no
+test: a linked tower outliving its killed group (the code guards it). The plan's five owner questions got no recorded answer, so every
+default was built.
+
+**Gaps.** On a route the Gunship's and Carrier's hull lights do not ask `can_fire`. A level never shows the answering beam or the covered
+vent. The broken scene paths (intro, Voeter K05M, Fortuna) are still broken, so a first launch cannot get from the intro into level 1.
+Declined items: see the Phase 20 list above.
+
+**Test time.** GUT `Time` 221.05 s at the close (4721 tests, 259 scripts, output 502988 bytes, total 241.3 s); the ceiling was 225 s.
+`scripts/check-test-leaks.sh` passes. About 4 s of room is left: the next epic that adds tests must buy time first.
