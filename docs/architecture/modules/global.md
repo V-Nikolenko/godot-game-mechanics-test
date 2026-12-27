@@ -1142,6 +1142,13 @@ ship modules (the last opens `ModuleList`). `connect_states(weapon, rocket)` is 
 sub column is `SubWeaponResource.ALL_IDS` (name and icon from its `.tres`, [assault.md](./assault.md)): picking row `i`
 calls `RocketState.select_sub_weapon(ALL_IDS[i])`, and the highlighted row is the one `get_active_id()` names.
 
+**Loadout slot look (`player_menu/loadout_slot_style.gd`, `LoadoutSlotStyle`; nothing draws with it yet).** `FRAME` is
+`loadout_slot_frame.png`, a white copy of the module frame to be tinted with a state colour (never tint the teal art: teal
+times pink is darker than teal); `EMPTY_ICON` is `icon_empty_slot.png` (brackets and a plus on the plate colour). Colours:
+`PLATE`, `RESTING`, `EMPTY`, `CURSOR` (yellow), `ASSIGNING` (pink), `ACTIVE_MARK`, and `frame_color(assigning, cursor,
+empty)` picks a frame's (first true argument wins, else `RESTING`). Gate `tests/unit/test_loadout_slot_art.gd` (contrast
+against the menu backgrounds).
+
 ### Lore Logs reader — `pause_menu/lore_log_list.gd` (`LoreLogList`), `lore_log_list_item.gd`
 
 A fourth `PauseMenu` option (`Option3`, present in both `mission_mode` states) opens a full-catalogue
