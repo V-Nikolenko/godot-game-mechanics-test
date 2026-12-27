@@ -60,6 +60,11 @@
   `EnemyRocketScenes.pool_size_for(kind, config)`; rockets in flight outlive the corvette.
 - **On a route (Phase 15 t14):** a route corvette (`RouteFollower`) is suspended and fires only on a `salvo` cue (`missile_corvette_route_actions.gd`) through `MissileCorvette.fire()`: `salvo(kind DUMB | PURSUIT | CLUSTER | WARHEAD, count 0 = the brain's `salvo_size(kind)`, gap −1 = `salvo_gap`, telegraph −1 = `salvo_telegraph`, lead 0)`. CHARGING light and brightening tube lamps through the telegraph; at its end the aim **locks** on `aim_point(lead)` (ARMED), and rocket i leaves at telegraph + i × gap from alternating tubes, every one at the locked point (a WARHEAD pair ± `warhead_offset` across the hull-to-lock line). Light OFF and lamps dark after or on cancel. Nothing leaves with the hull outside the shake-free view. `launch_velocity()` still reads the observed per-tick motion, so a moving route corvette never hits itself. `ordnance_tail` 7 s (the Delayed Warhead's life). Gate `tests/integration/test_route_actions_ordnance.gd`.
 - **Death / scoring:** score 70, standard `BaseEnemy` death. Rockets are never in group `enemies` and never scored.
+- **Counterplay, bait it into an escort (IDEAS §6.1):** a rocket's impact hurts any enemy hull, shield or part it meets (an armoured hull lets
+  it cross), and `CoverDetour` goes round wrecks and asteroids, never round a ship. So a player who keeps a Carrier's drone between this ship and
+  themself feeds it the salvo (Pursuit 18, Dumb 16; two kill a 30 HP drone). Positional: 50 px beside the line still hits, 250 px does not. Both
+  modes; in Open Space the `carrier_missiles` encounter brings the pair together. Gates `tests/integration/test_escort_bait.gd`,
+  `tests/unit/test_cover_detour.gd` (never round a ship).
 
 ---
 
@@ -124,10 +129,10 @@ Tests: `tests/integration/test_missile_corvette.gd`, `test_enemy_rockets.gd`, `t
 | 13 | Does its sprite communicate its state? | The `TubeLightL` / `TubeLightR` lamps and the `StateLight` (`test_the_tubes_glow_up_through_the_telegraph_and_flash_per_launch` in `test_missile_corvette.gd`); the hull sprite does not change. It smokes from 35 % health (`LowHealthSmoke`, `test_base_enemy.gd`). |
 | 14 | Armour, shields, weak points? | None: `max_health` 160, one circle of r 40. |
 | 15 | Works alone? | Yes: area denial by itself, with no ally (`test_a_player_in_front_draws_a_telegraph_in_time` in `test_missile_corvette.gd`). |
-| 16 | Better combined with? | Fighters (`corvette_fighters`, `heavy_patrol`): they hold their run for its salvo (`test_fighter_reactions.gd`). |
+| 16 | Better combined with? | Fighters (`corvette_fighters`, `heavy_patrol`): they hold their run for its salvo (`test_fighter_reactions.gd`). A Carrier (`carrier_missiles`): its rockets cover the Carrier, and the Carrier's drones are what you can bait them into (`test_escort_bait.gd`). |
 | 17 | Deterministic tests? | `test_missile_corvette.gd`, `test_route_actions_ordnance.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** never white (accepted, as above; a route salvo does lock its aim point and shows red from then). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
+**Known gaps:** never white (accepted, as above; a route salvo does lock its aim point and shows red from then). Nobody has played the escort bait: the drones hold the line only while they screen (`guard_seconds` after a launch, Open Space) or happen to cross it. An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope).
 
 ## Encounter lifecycle (Phase 13)
 

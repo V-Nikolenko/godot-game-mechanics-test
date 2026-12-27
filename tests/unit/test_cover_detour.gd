@@ -4,6 +4,8 @@ extends GutTest
 
 const WRECK_MEDIUM: PackedScene = preload("res://assault/scenes/hazards/wreck/wreck_medium.tscn")
 const ASTEROID_SCENE: PackedScene = preload("res://assault/scenes/hazards/big_asteroid/big_asteroid.tscn")
+const SWARM_DRONE_PATH := "res://assault/scenes/enemies/swarm_drone/swarm_drone.tscn"
+const CARRIER_PATH := "res://assault/scenes/enemies/carrier/carrier.tscn"
 const BODY := 6.0
 const FROM := Vector2(-300, 0)
 const GOAL := Vector2(300, 0)
@@ -57,6 +59,27 @@ func test_with_nothing_that_can_block_it_keeps_the_goal_and_casts_no_ray() -> vo
 	var d := CoverDetour.new()
 	assert_eq(_steer(d), GOAL)
 	assert_eq(d.rays_cast, 0)
+
+
+## Phase 20: baiting a rocket into an escort (test_escort_bait.gd) rests on this. A far wreck makes it cast its rays at all, and the same
+## wreck moved onto the line is the control.
+func test_it_never_steers_round_a_ship(path: String = use_parameters([SWARM_DRONE_PATH, CARRIER_PATH])) -> void:
+	var wreck := _wreck(Vector2(0, 500))
+	var ship := (load(path) as PackedScene).instantiate() as BaseEnemy
+	_world.add_child(ship)
+	ship.set_physics_process(false)
+	ship.global_position = Vector2.ZERO
+	await _settle()
+	var d := CoverDetour.new()
+	for i in CoverDetour.RECHECK_TICKS + 1:
+		assert_eq(_steer(d), GOAL, "%s: the aim is unchanged" % path.get_file())
+	assert_null(d.blocker())
+	assert_gt(d.rays_cast, 0, "precondition: it did look")
+	ship.free()
+	wreck.global_position = Vector2.ZERO
+	await _settle()
+	d.reset()
+	assert_ne(_steer(d), GOAL, "control: a wreck in the same place is gone round")
 
 
 func test_outside_a_physics_frame_it_keeps_the_goal_and_casts_no_ray() -> void:

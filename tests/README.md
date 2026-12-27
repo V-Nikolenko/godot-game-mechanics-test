@@ -1066,6 +1066,10 @@ below). No tick count, duration, sample count or bound changed and no production
   (the plan forbids editing it) and `test_fighter_squad.gd`.
 - **Robustness.** The eight changed files ran 15 rounds together and 6 rounds against twelve busy loops (189 tests each, all green, no leak lines).
 
+**Phase 20 t12 (the escort bait) — cost.** Allotment 1.6 s; added `test_escort_bait.gd` (3 rows over both harnesses, real physics at 16×, ≈ 1.35 s alone), one
+row in `unit/test_cover_detour.gd` and three in `test_encounter_dynamic.gd`. GUT `Time` 217.199 → 217.493 s (`scripts/gate-time.sh`, one run each, same machine),
+4694 → 4701 tests.
+
 ## These are characterization tests
 
 They pin down what the code does **today**, bugs included. A test that documents surprising

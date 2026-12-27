@@ -385,7 +385,7 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 | 13 | Does its sprite communicate its state? | Yes for parts: three hangar door states, three core plating states, engine plumes that go out, wrecks (`test_ph10_sprites.gd`), sparking gun wrecks (`test_wreck_sparks.gd`), and cyan bubbles on engines and hangars that vanish when it gets underway (`test_carrier_phases.gd`). The hull itself cracks orange in the overload, and shows no damage before it. |
 | 14 | Armour, shields, weak points? | An armoured hull refuses all damage; engines and hangars carry a `shield_capacity` 90 bubble until two outer parts are lost; the hangars are hittable only while open; the core is locked until `core_exposure_count` 3 outer parts are wrecks. |
 | 15 | Works alone? | Yes: its own guns, ring and hangars need no ally. |
-| 16 | Better combined with? | Its own drones, which shield it before they attack (`test_carrier_hangars.gd`); Fighters and a Support Ship (`convoy`), a Sniper (`carrier_sniper`), a Support Ship and swarm (`carrier_escort`); it is also the `strike_group` reinforcement. |
+| 16 | Better combined with? | Its own drones, which shield it before they attack (`test_carrier_hangars.gd`); Fighters and a Support Ship (`convoy`), a Sniper (`carrier_sniper`), a Support Ship and swarm (`carrier_escort`), a Missile Corvette (`carrier_missiles`); it is also the `strike_group` reinforcement. |
 | 17 | Deterministic tests? | Yes: `test_carrier.gd`, `test_carrier_phases.gd`, `test_carrier_side_beam.gd`, `test_carrier_hangars.gd`, `test_route_actions_carrier.gd`, `test_carrier_density.gd`, `test_carrier_ram.gd`, `test_difficulty_heavies.gd`, `test_heavy_hazards.gd`, `test_gun_line_of_sight.gd`. Nothing was play-tested. |
 
 **Known gaps:** level 1's beam times were measured with the camera still vertically (its ±380 px follow moves ships spawned at different
@@ -420,6 +420,14 @@ Open Space only; with `comms == null` (Assault, a scene-placed carrier) the hang
   still apply, so it opens within a tick and launches 0.8 s later. A destroyed hangar never launches. Read in any other phase the message is dropped (it never fires when SCREEN begins), and
   a carrier handed the channel after the break (the reinforcement carrier) reads no history, so its first launch stays at `first_launch_delay`.
 - Gate: `tests/integration/test_carrier_hangars.gd` (rows after "Phase 14 t8"). Nothing here was play-tested.
+
+## Its escorts can be baited (Phase 20, epic plan `docs/plans/cmug352ue00egm52wcypbbwit/3-plan.md` §2.12)
+
+A Missile Corvette's rockets pass this ship's armoured hull, detonate on its parts and shields, and hurt its drones like any other enemy (Pursuit 18,
+Dumb 16; a drone has 30 HP). So a player who lines a drone up between the Corvette and themself takes the salvo with it. The screen is the natural
+moment in Open Space; escorts do not screen in Assault, where a Corvette that stands off along the hull's length hits its parts first. Its own
+bank's rockets pass through the ship only (`rockets_pass_through()`), not through its drones (read from the code, not tested). The `carrier_missiles`
+encounter (a Carrier and a Corvette, threat 21, never on Easy) is where the two meet. Gate `tests/integration/test_escort_bait.gd`.
 
 ## Idle escort and docking (Phase 14 t13, plan `docs/plans/cmug256ua004pm52wdvir9jd0/3-plan.md` §2.12 / §2.13)
 
