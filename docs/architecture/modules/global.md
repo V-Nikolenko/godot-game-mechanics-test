@@ -368,7 +368,7 @@ A boss's phases are data, and the driver that walks them applies nothing (IDEAS 
 - **The host listens to `phase_entered` and changes itself**; its `phase_snapshot()` (every host above has one, with the same six keys) must show every declared change in the hub; where a phase cannot change something (the Carrier's crossing, a route) at least two aspects still must.
 
 Gated by `tests/unit/test_boss_phase_driver.gd` and the intent gate `tests/integration/test_boss_phase_rules.gd`, which validates every scene
-under `assault/` / `open_space/` holding a `BossPhaseDriver`: the Space Fortress, the Carrier and the Heavy Gunship (one driver each) and the Dreadnought (two). The Carrier's and the Gunship's rungs are also reached by damage in both modes (the `phases` spec of `test_mode_compatibility.gd`, `tests/helpers/mode_specs.gd`).
+under `assault/` / `open_space/` holding a `BossPhaseDriver`: the Space Fortress, the Carrier and the Heavy Gunship (one driver each) and the Dreadnought (two). All five ladders' rungs are also reached by damage in both modes (the `phases` spec of `test_mode_compatibility.gd`, `tests/helpers/mode_specs.gd`).
 
 **A heavy can use it too (Phase 18).** The Heavy Gunship is no boss: its three rungs (`controlled`, then two on hull health) sit on the driver so that one ladder serves Open Space, Assault and a route (where its brain, suspended, cannot read the bar). Its brain calls `evaluate()` on its tick as well, for a health write that emits nothing.
 

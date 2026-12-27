@@ -3,7 +3,8 @@
 ##
 ## The table and the specs are `tests/helpers/mode_specs.gd`. Each enemy runs the shared spec (spawn, live, die once) and its
 ## family spec, with the same parameters in an `open_space()` and an `assault()` harness; no spec branches on the mode. The
-## Carrier and the Heavy Gunship also run `phases` (Phase 18 t16): every rung of their ladders, reached by damage.
+## Carrier and the Heavy Gunship (Phase 18 t16), the Space Fortress and both tracks of the Dreadnought (Phase 20 t14) also
+## run `phases`: every rung of their ladders, reached by damage.
 ## Routed families must also have route actions of their own, which is how they fight in a level.
 ##
 ## Every check returns messages, so each has a synthetic case that proves it can fail.
@@ -15,6 +16,8 @@ const FIXTURE_PATH := "res://tests/helpers/fixture_plain_enemy.tscn"
 const FIGHTER_PATH := "res://assault/scenes/enemies/fighter/fighter.tscn"
 const CARRIER_PATH := "res://assault/scenes/enemies/carrier/carrier.tscn"
 const GUNSHIP_PATH := "res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn"
+const FORTRESS_PATH := "res://assault/scenes/enemies/space_fortress/space_fortress.tscn"
+const DREADNOUGHT_PATH := "res://assault/scenes/enemies/dreadnought/dreadnought.tscn"
 
 
 ## Frees itself on its first tick.
@@ -66,6 +69,14 @@ func test_every_enemy_lives_fights_and_dies_in_both_worlds(path: String = use_pa
 func test_both_heavy_ships_owe_a_phases_run() -> void:
 	for path: String in [CARRIER_PATH, GUNSHIP_PATH]:
 		assert_true((MODE_SPECS.SPECS[path] as Dictionary).has("phases"), path.get_file() + " has a `phases` entry")
+
+
+## Phase 20 t14: one run per ladder, so the Dreadnought owes one for each of its two drivers.
+func test_both_bosses_owe_a_phases_run_for_each_ladder() -> void:
+	for row: Array in [[FORTRESS_PATH, [&"phase_driver"]], [DREADNOUGHT_PATH, [&"phase_driver", &"engine_driver"]]]:
+		var drivers: Array = MODE_SPECS.phase_runs(MODE_SPECS.SPECS[row[0]]).map(
+				func(run: Dictionary) -> StringName: return run.get("driver", &"phase_driver"))
+		assert_eq(drivers, row[1], (row[0] as String).get_file() + " has one `phases` run per driver")
 
 
 func test_every_mover_driven_wave_builder_enemy_has_route_actions() -> void:
@@ -136,6 +147,17 @@ func test_damage_that_reaches_no_rung_fails_in_both_worlds() -> void:
 
 func test_a_ladder_rung_with_no_step_fails() -> void:
 	assert_string_contains(await _gunship_phases([{&"hull": 0.6}]), "1 step(s) for the 2 rungs")
+
+
+func test_an_unknown_driver_name_fails_in_both_worlds() -> void:
+	var params: Dictionary = (MODE_SPECS.SPECS[GUNSHIP_PATH]["phases"] as Dictionary).duplicate()
+	params["driver"] = &"no_such_driver"
+	var scene := load(GUNSHIP_PATH) as PackedScene
+	var problems: PackedStringArray = await MODE_SPECS.run_in_both(self,
+			func(h): return await MODE_SPECS.phases(h, scene, params))
+	assert_eq(problems.size(), 2, "\n".join(problems))
+	assert_string_contains("\n".join(problems), "[open_space] no driver method `no_such_driver`")
+	assert_string_contains("\n".join(problems), "[assault] no driver method `no_such_driver`")
 
 
 func test_a_one_key_change_fails() -> void:

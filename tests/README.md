@@ -1203,9 +1203,12 @@ entry in `helpers/mode_specs.gd::SPECS` (and any entry whose scene is gone). Eac
   `pair`, `wards`, `aims`, `structure` (`params.job`) or `target`. `kill` is `hull` (default), `core` (bosses, the Carrier) or
   `plates` (the Ram).
 
-The Carrier and the Heavy Gunship also carry `phases` params (Phase 18): one `{target: health ratio}` step per ladder rung
-after the first, `hull` or a part's id. Each step must enter exactly one rung and change at least two `phase_snapshot()` keys
-(IDEAS §25 / §40), and a ladder with a rung no step reaches fails.
+The Carrier, the Heavy Gunship (Phase 18), the Space Fortress and the Dreadnought (Phase 20) also carry `phases` params: one
+`{target: health ratio}` step per ladder rung after the first, `hull` or a part's id. Each step must enter exactly one rung and
+change at least two `phase_snapshot()` keys (IDEAS §25 / §40), and a ladder with a rung no step reaches fails. `phases` is one
+dictionary or an array of them, one per ladder, each from a fresh ship; `driver` names the root method returning its
+`BossPhaseDriver` (default `phase_driver`; a method the root lacks fails). The Dreadnought has two, `phase_driver` (hull) and
+`engine_driver` (engines).
 
 It also requires every `WaveBuilder` scene with an `EnemyMover` to have its own `<family>_route_actions.gd` (the routed half
 of Assault; `ROUTE_EXEMPT` takes a reason). The "assault" harness is the *constrained brain*, not a route ship. Hand ticks

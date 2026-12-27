@@ -3,7 +3,8 @@
 ##
 ## `SPECS` holds one entry per enemy scene: `{spec, params, kill, phases}`. `spec` names one of the family specs below, `params`
 ## carry that family's own geometry and `kill` how it dies (omitted = a lethal hit on the root hurtbox). `phases` (omitted = not
-## run; the Carrier and the Heavy Gunship have it, Phase 18 t16) is the params of the `phases` spec. **A new enemy scene owes an
+## run) is the params of the `phases` spec, one dictionary or an array of them, one per ladder: the Carrier and the Heavy
+## Gunship (Phase 18 t16), the Space Fortress and the Dreadnought's two tracks (Phase 20 t14). **A new enemy scene owes an
 ## entry here**, or the gate fails.
 ##
 ## Every spec is `(harness, scene, params) -> PackedStringArray` of problems (empty = passed), run by `run_in_both()` with the
@@ -88,9 +89,16 @@ const SPECS := {
 		"pos": Vector2(640, 300), "player": Vector2(640, 600), "seconds": 3.0}},
 	# Off to a corner: a battery's 100 degree arc does not reach straight down.
 	_E + "space_fortress/space_fortress.tscn": {"spec": &"aims", "kill": &"core", "params": {
-		"pos": Vector2(640, 200), "player": Vector2(860, 560), "seconds": 6.0}},
+		"pos": Vector2(640, 200), "player": Vector2(860, 560), "seconds": 6.0},
+		"phases": {"pos": Vector2(640, 200), "player": Vector2(640, 620), "steps": [
+			{&"battery_spread": 0.0, &"battery_pulse": 0.0}, {&"shield_north": 0.0, &"shield_south": 0.0}, {&"core": 0.4}]}},
 	_E + "dreadnought/dreadnought.tscn": {"spec": &"aims", "kill": &"core", "params": {
-		"pos": Vector2(640, 200), "player": Vector2(640, 600), "seconds": 6.0}},
+		"pos": Vector2(640, 200), "player": Vector2(640, 600), "seconds": 6.0},
+		# Two tracks, each from a fresh ship: the destruction order is free, so a run damages only what its driver listens to.
+		"phases": [
+			{"pos": Vector2(640, 200), "player": Vector2(640, 620), "steps": [{&"core": 0.35}]},
+			{"driver": &"engine_driver", "pos": Vector2(640, 200), "player": Vector2(640, 620), "steps": [
+				{&"engine_port": 0.0}, {&"engine_starboard": 0.0}]}]},
 	_E + "power_source/power_source.tscn": {"spec": &"structure", "params": {
 		"job": &"powers", "pos": Vector2(640, 300), "player": Vector2(640, 600), "seconds": 1.0}},
 	_E + "shield_generator/shield_generator.tscn": {"spec": &"structure", "params": {
@@ -232,15 +240,21 @@ static func run_in_both(test: Node, spec: Callable) -> PackedStringArray:
 	return out
 
 
-## The shared spec, the family spec of [param entry] and, where it has `phases`, the ladder: each in both worlds.
+## The shared spec, the family spec of [param entry] and, where it has `phases`, each of its ladder runs: each in both worlds.
 static func run_entry(test: Node, scene: PackedScene, entry: Dictionary) -> PackedStringArray:
 	var kill: StringName = entry.get("kill", &"hull")
 	var out := await run_in_both(test, func(h): return await shared(h, scene, kill))
 	var family := Callable(load("res://tests/helpers/mode_specs.gd"), entry["spec"])
 	out.append_array(await run_in_both(test, func(h): return await family.call(h, scene, entry["params"])))
-	if entry.has("phases"):
-		out.append_array(await run_in_both(test, func(h): return await phases(h, scene, entry["phases"])))
+	for run: Dictionary in phase_runs(entry):
+		out.append_array(await run_in_both(test, func(h): return await phases(h, scene, run)))
 	return out
+
+
+## The `phases` runs of [param entry]: none, the one dictionary, or each of an array.
+static func phase_runs(entry: Dictionary) -> Array:
+	var runs: Variant = entry.get("phases", [])
+	return runs if runs is Array else [runs]
 
 
 # ── The shared spec ──────────────────────────────────────────────────────────────────────────────
@@ -509,9 +523,10 @@ static func target(h, scene: PackedScene, params: Dictionary) -> PackedStringArr
 const PHASE_SETTLE_TICKS := 6
 
 
-## IDEAS §25 / §40: every rung of the ship's ladder (`phase_driver()`), reached by damage, changes at least two
-## `phase_snapshot()` keys. `params.steps` holds one step per rung after the first, each `{target: health ratio}`: the target is
-## `&"hull"` or a part's `module_id`, and the hit brings it down to that ratio (0.0 = a wreck).
+## IDEAS §25 / §40: every rung of one of the ship's ladders, reached by damage, changes at least two `phase_snapshot()` keys.
+## `params.driver` names the root method that returns the ladder's `BossPhaseDriver` (omitted = `phase_driver`). `params.steps`
+## holds one step per rung after the first, each `{target: health ratio}`: the target is `&"hull"` or a part's `module_id`, and
+## the hit brings it down to that ratio (0.0 = a wreck).
 static func phases(h, scene: PackedScene, params: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 	h.player.global_position = params["player"]
@@ -520,7 +535,10 @@ static func phases(h, scene: PackedScene, params: Dictionary) -> PackedStringArr
 	brain.set("start_engaged", true)
 	brain.rng_seed = 9
 	_add(h, enemy, params["pos"])
-	var driver := enemy.call(&"phase_driver") as BossPhaseDriver
+	var driver_name: StringName = params.get("driver", &"phase_driver")
+	if not enemy.has_method(driver_name):
+		return PackedStringArray(["no driver method `%s` on the root" % driver_name])
+	var driver := enemy.call(driver_name) as BossPhaseDriver
 	var steps: Array = params["steps"]
 	if steps.size() != driver.phases.size() - 1:
 		out.append("%d step(s) for the %d rungs after the first" % [steps.size(), driver.phases.size() - 1])
