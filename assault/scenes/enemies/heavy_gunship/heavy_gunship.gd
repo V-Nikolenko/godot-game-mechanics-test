@@ -54,12 +54,6 @@ var _emergency_walls: int = 1
 @onready var _critical_overlay: Sprite2D = $CriticalOverlay
 
 
-## The rear pod's rockets never steer harder than Normal's (Phase 16 t8; Easy still softens them). The hull flies into its own coasting
-## rockets, and Hard / Very Hard guidance with their shorter boost period made that happen on 11 of 12 measured seeds (ENEMY.md).
-func rocket_difficulty_cap() -> int:
-	return EnemyDifficulty.Level.NORMAL
-
-
 func _ready() -> void:
 	super._ready()
 	add_to_group("enemies")

@@ -344,6 +344,9 @@ the hull). The walls and the overlays happen on a route too; a `battery` cue fir
 Off a route, an emergency boost goes **behind a wreck** when one is in reach (Phase 19): it claims it, holds 160 px behind it for the missile
 window, side-on, and its guided rockets come round it.
 
+**Difficulty:** on Easy it vents after three bursts instead of four and never takes cover behind a wreck; its rear rockets steer harder on
+Hard and Very Hard; the wall never warns for less than 0.5 s. Route ships are always Normal.
+
 **Assault:** inside the corridor, its arc held within ±70° of straight above the player; an `EngagementBudget` of 9.0 s, then a curved DISENGAGE
 exit (300 px/s) measured by `tests/helpers/ph10_exit_keys.gd`. A telegraph that would outlive the budget is refused, and it never opens fire from
 outside the view. Layout lint L8 `clears_in_time` checks it in an `ENEMIES_CLEARED` section.

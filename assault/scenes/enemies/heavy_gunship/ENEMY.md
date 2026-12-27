@@ -63,7 +63,7 @@ is spent on the bare flank first); the Sniper Shot can, and the shield does not 
 ```
 APPROACH ──in range──▶ BROADSIDE ⇄ BREAK_AWAY (player inside min_range, once per 3 s)
                           │  ▲
-            OVERHEAT: 4 bursts ▼  │ 2.2 s
+            OVERHEAT: 4 bursts ▼  │ 2.2 s   (Easy: 3 bursts)
                          VENT
 hull ≤ 30 % ──▶ EMERGENCY (from any fight phase; never back)
        Assault budget ────▶ DISENGAGE (curved exit, freed outside the projectile rect)
@@ -76,7 +76,7 @@ repair cannot undo a phase). Each starts **at** its ratio (`overheat_ratio` / `e
 | Phase | Hull | What changes (`BossPhase.changes`) | Drawn |
 |---|---|---|---|
 | `controlled` | above 420 of 700 | — | the plain hull |
-| `overheat` | ≤ 420 (60 %) | ATTACKS (the broadside becomes a wall; bursts build heat, the fourth vents), VISUALS | `HeatOverlay`: orange glow round the vents and flanks |
+| `overheat` | ≤ 420 (60 %) | ATTACKS (the broadside becomes a wall; bursts build heat, the fourth vents, on Easy the third), VISUALS | `HeatOverlay`: orange glow round the vents and flanks |
 | `emergency` | ≤ 210 (30 %) | MOVEMENT (boosts every 5 s, holds further out), ATTACKS (two walls a burst, rear missiles, no heat), VISUALS | `CriticalOverlay`: cracks and scorch marks; the heat glow stays |
 
 The overlays are `Sprite2D`s over the hull and under the parts, switched by the root in the damage callback, so they change on the hit itself, in every
@@ -92,7 +92,7 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
   side round.** With no battery left the nose faces the player; with only the missiles left it faces away.
 - **BREAK_AWAY:** the player inside `min_range` 260 triggers one committed `mover.boost` along `Steering.break_contact` (the arc's own sense),
   then BROADSIDE; rearm 3 s.
-- **OVERHEAT and VENT:** in OVERHEAT every battery or cannon burst adds 1 heat when it ends. The 4th vents on that tick: for 2.2 s the vents are
+- **OVERHEAT and VENT:** in OVERHEAT every battery or cannon burst adds 1 heat when it ends. The 4th (`heat_limit`; on Easy the 3rd) vents on that tick: for 2.2 s the vents are
   open and glow orange, the hull slows to 84 px/s and keeps its arc and broadside, a burst already firing finishes and no new one starts (a charge
   in progress is cancelled). Then BROADSIDE again, heat 0.
 - **EMERGENCY:** a committed boost away from the player (420 px/s for 0.9 s along `break_contact`) on entry and every 5 s after; between boosts the
@@ -101,7 +101,7 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
   or asteroid is Pursuit, which goes round it (`CoverDetour`). From each boost's end the **rear Missiles** pod may fire for
   2 s at a player behind the hull (inside the rear 200°: a pursuer), and only a salvo that fits in the window starts. The pod's own 5.5 s cooldown
   means it fires after every other boost. No break-away, no venting. **It never despawns because it is hurt**: in Open Space it fights until killed.
-- **The boost behind a wreck** (Phase 19 §2.14). Before an emergency boost it looks for cover within `cover_search_range` 650: a sight-blocking
+- **The boost behind a wreck** (Phase 19 §2.14; not on Easy, `boost_takes_cover` false, where it always boosts straight away). Before an emergency boost it looks for cover within `cover_search_range` 650: a sight-blocking
   hazard of radius `cover_min_radius` 36 or more (a smaller one hides nothing of this hull) that no other ship has claimed. The **cover point**
   is behind it as the player sees it, `cover_standoff` 160 px beyond its radius (half the hull's diagonal is 91 px, and a guided rocket needs
   the room to come round). It is usable within `cover_reach` 450 px, within 75° of the normal break-away direction, on a straight path that stays
@@ -135,16 +135,16 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
 
 **Difficulty (Phase 16 t7).** All six mounts and the rear pod's rockets follow the difficulty
 ([defense turret](../defense_turret/ENEMY.md) → *Difficulty: the gun mounts*; [missile corvette](../missile_corvette/ENEMY.md) →
-*The rockets*). The brain reads the tuned mounts' timings for its gates. **The pod's rockets never steer harder than Normal's**
-(t8, `HeavyGunship.rocket_difficulty_cap()`, read by `RocketBatteryMount`): Easy 1.2 rad/s and 0.48 s of lead, else 1.6 and 0.8. With
-Hard / Very Hard guidance and t8's shorter boost period the hull was hit by its own rockets on 11 of 12 seeds, hence the cap. Since
-Phase 18 a rocket passes through the hull whatever its guidance; the cap stays, because raising it on Hard is a balance change
-(Phase 20). `test_heavy_gunship.gd::test_at_very_hard_its_own_rockets_still_never_hit_it` checks both on one seed.
+*The rockets*). The brain reads the tuned mounts' timings for its gates. **The pod's rockets** (Phase 20) are tuned like any other:
+1.2 / 1.6 / 1.76 / 1.76 rad/s of turn and 0.48 / 0.8 / 0.96 / 0.96 s of lead. Phase 16 had held them at Normal's because the hull flew
+into them; since Phase 18 they pass through it. `test_heavy_gunship.gd::test_at_very_hard_its_own_rockets_still_never_hit_it` checks
+it on one seed (a one-off Phase 20 run of 24 seeds each at Normal, Hard and Very Hard: 212 crossings, no detonation, no HP lost).
 
 **Difficulty (Phase 16 t8)**, the hull's own timings (Easy / Normal / Hard / Very Hard): `emergency_period` 6.5 / 5 / 4 / 3.75 s,
 `break_rearm` 3.9 / 3 / 2.4 / 2.25 s, `vent_seconds` 2.86 / 2.2 / 1.87 / 1.76 s (a longer vent on Easy is a longer opening).
-`emergency_boost_seconds` and `break_seconds` never move and stay inside their bounds (registry rules). Gate
-`test_difficulty_heavies.gd`.
+`emergency_boost_seconds` and `break_seconds` never move and stay inside their bounds (registry rules). **Phase 20:** `heat_limit`
+3 / 4 / 4 / 4 (Easy vents after three bursts) and `boost_takes_cover` off / on / on / on (on Easy an emergency boost never goes behind
+a wreck). The broadside wall's warning is under *The broadside wall*. Gate `test_difficulty_heavies.gd`.
 
 ## The broadside wall (Phase 18 t13)
 
@@ -165,7 +165,9 @@ You go round it, not through it.
   warning is cancelled, and none starts. Both mounts count heat. Both belong to the battery part, so a dead battery fires neither.
 - The root writes `burst_count` 1 after the mounts are built and 2 in `emergency`; the scene authors 2 so the pool is sized for it.
 - **Fair:** leaving the wall takes about 0.25 s of reaction plus (56 + the round + 20.1) / 360 ≈ 0.48 s; it warns for 0.6 s (gate
-  `test_turret_mount_variants.gd`, read off the scenes). At Very Hard the warning is 0.48 s.
+  `test_turret_mount_variants.gd`, read off the scenes). By difficulty it warns for 0.78 / 0.6 / 0.51 / 0.5 s: the 0.5 s floor
+  (`BroadsideWallMount.DIFFICULTY_FLOORS_BROADSIDE_WALL`; unfloored Very Hard was 0.48) keeps it above the time to leave at every level
+  (registry rule `broadside_wall_leave`).
 - **Why 160°, not a narrow arc:** a route does not turn the hull side-on, and level 1's Gunships hang nose down with the player below.
 - Each wall mount draws from its own generator (`brain.rng_seed` ^ a salt per side, `TurretMountSlot.rng`), so adding them moved no other draw.
 
@@ -255,7 +257,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 5 | Player approaches from behind? | Below `emergency_ratio` 0.3 the rear pod fires at a player inside `missile_rear_arc_deg` 200 for `missile_window` 2.0 s after a boost. Before that the rear is open, unless a battery is turned that way. |
 | 6 | Player boosts away? | In EMERGENCY it boosts and the pod reaches a chaser; otherwise it cannot catch a boost and goes home beyond `lose_radius` 1500 (`test_heavy_gunship.gd`). |
 | 7 | Fights off-screen? | Open Space: yes, by distance and sight, no camera. Assault: no mount fires while the hull is outside the view. |
-| 8 | Retreat or reposition? | BREAK_AWAY (`break_speed` 360 for 0.7 s, once per `break_rearm` 3 s); EMERGENCY boosts every `emergency_period` 5 s, behind a wreck when one is usable (`test_heavy_gunship_phases.gd`); DISENGAGE after `engage_seconds` 9 in Assault. It never leaves because it is hurt. |
+| 8 | Retreat or reposition? | BREAK_AWAY (`break_speed` 360 for 0.7 s, once per `break_rearm` 3 s); EMERGENCY boosts every `emergency_period` 5 s, behind a wreck when one is usable, except on Easy (`test_heavy_gunship_phases.gd`); DISENGAGE after `engage_seconds` 9 in Assault. It never leaves because it is hurt. |
 | 9 | Distinct telegraph? | The hull `StateLight` and the firing part's `Light` turn yellow for the mount's charge (0.6 s for a wall); orange vents mean it is venting. It never shows white. |
 | 10 | Does killing it change the encounter? | Per part: a destroyed battery, cannon or pod is silent for good and the ship turns its other side round (`test_heavy_gunship.gd`). Its death leaves a piece of hull as cover half the time (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space and the player's position only; the hub patrol idles on `AnchorIdle` (`test_heavy_gunship.gd`, `test_mode_compatibility.gd`). |

@@ -37,6 +37,7 @@ var _saved_clock: Array = []  # [time_scale, ticks, max_steps] while the physics
 
 
 func after_each() -> void:
+	EnemyDifficulty.set_override(EnemyDifficulty.Level.NORMAL)
 	_root = null
 	_thaw_idle_clock()
 	if not _saved_clock.is_empty():
@@ -554,6 +555,29 @@ func test_it_boosts_behind_a_wreck_and_stays_there_for_the_window(mode: String =
 		assert_true(wreck.hazard_info().is_claimed_by(g), "%s: still claimed" % label)
 		_tick(g)
 		assert_false(wreck.hazard_info().is_claimed(), "%s: the window closed: released" % label)
+
+
+## Phase 20 t9: on Easy the emergency boost takes no cover: with a usable wreck it is the boost with no wreck at all. Normal is the control.
+func test_on_easy_a_usable_wreck_is_not_used(mode: String = use_parameters(MODES)) -> void:
+	for level: int in [EnemyDifficulty.Level.EASY, EnemyDifficulty.Level.NORMAL]:
+		var easy := level == EnemyDifficulty.Level.EASY
+		EnemyDifficulty.set_override(level)
+		await _fresh_idle_delta()
+		var h = _world(mode)
+		var g := _boost_ship(h)
+		var wreck := _cover_wreck(h, _spot(h, g, 200.0, COVER_BEARING_DEG), 40.0)
+		var label := "%s at %s" % [mode, EnemyDifficulty.NAMES[level]]
+		var today := _today(h, g)
+		_boost(g)
+		assert_eq(wreck.hazard_info().is_claimed(), not easy, "%s: claimed" % label)
+		assert_eq(_brain(g).cover_claim != null, not easy, "%s: holds a cover claim" % label)
+		assert_eq(_brain(g).emergency_boost_dir == today, easy, "%s: boosts straight away" % label)
+		if easy:
+			var ticks := 0
+			while _brain(g).mover.is_boosting():
+				_tick(g)
+				ticks += 1
+			assert_between(ticks + 1, 54, 55, "%s: the whole 0.9 s of it" % label)
 
 
 ## The control of the row above: `distance / speed` seconds of boost leaves no room to brake.

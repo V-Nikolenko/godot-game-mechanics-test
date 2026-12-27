@@ -33,6 +33,7 @@ const CHANGE_KEYS := {
 const RULES: Array[String] = [
 	"dreadnought_broadside_cooldown", "dreadnought_ram_lane", "fortress_ring_fits_period", "fortress_spoke_fits_period",
 	"heavy_gunship_emergency_boost", "heavy_gunship_break_window", "carrier_side_beam_fits_period", "carrier_side_beam_leave",
+	"broadside_wall_leave",
 ]
 
 
@@ -369,15 +370,22 @@ func test_the_heavy_gunship_takes_its_timings_at_every_level() -> void:
 		&"vent_seconds": [2.86, 2.2, 1.87, 1.76],
 		&"emergency_boost_seconds": [0.9, 0.9, 0.9, 0.9],
 		&"break_seconds": [0.7, 0.7, 0.7, 0.7],
+		# Phase 20 t9 (epic plan cmug352ue00egm52wcypbbwit §2.9).
+		&"heat_limit": [3, 4, 4, 4],
 	}
 	for level in ALL_LEVELS:
 		var g := _enemy(GUNSHIP, level) as HeavyGunship
+		var at: StringName = EnemyDifficulty.NAMES[level]
 		_assert_config(g.config, table, level)
-		_assert_rules_hold(["heavy_gunship_emergency_boost", "heavy_gunship_break_window"], g, level)
+		assert_eq(g.config.boost_takes_cover, [false, true, true, true][level], "boost_takes_cover at %s" % at)
+		for id: StringName in [HeavyGunshipBrain.BATTERY_PORT, HeavyGunshipBrain.BATTERY_STARBOARD]:
+			var wall := g.modular_hull().mounts_of(id)[1] as BroadsideWallMount
+			assert_almost_eq(wall.charge_seconds, [0.78, 0.6, 0.51, 0.5][level], 1e-5, "%s: the wall's warning at %s" % [id, at])
+		_assert_rules_hold(["heavy_gunship_emergency_boost", "heavy_gunship_break_window", "broadside_wall_leave"], g, level)
 
 
-## The rear pod's rockets soften on Easy and never sharpen past Normal: the hull flies into its own coasting rockets.
-func test_the_heavy_gunships_rockets_never_steer_harder_than_normal() -> void:
+## Phase 20 t9: the rear pod's rockets follow the difficulty like any other (they pass through their own hull since Phase 18).
+func test_the_heavy_gunships_rockets_steer_by_difficulty() -> void:
 	for level in ALL_LEVELS:
 		var g := _enemy(GUNSHIP, level) as HeavyGunship
 		var pod := g.modular_hull().mounts_of(HeavyGunshipBrain.MISSILES)[0] as RocketBatteryMount
@@ -392,8 +400,8 @@ func test_the_heavy_gunships_rockets_never_steer_harder_than_normal() -> void:
 		var at: StringName = EnemyDifficulty.NAMES[level]
 		assert_eq(rockets.size(), 1, "one rocket left the pod")
 		if rockets.size() == 1:
-			assert_almost_eq(rockets[0].turn_rate, [1.2, 1.6, 1.6, 1.6][level], 1e-5, "turn_rate at %s" % at)
-			assert_almost_eq(rockets[0].lead_max, [0.48, 0.8, 0.8, 0.8][level], 1e-5, "lead_max at %s" % at)
+			assert_almost_eq(rockets[0].turn_rate, [1.2, 1.6, 1.76, 1.76][level], 1e-5, "turn_rate at %s" % at)
+			assert_almost_eq(rockets[0].lead_max, [0.48, 0.8, 0.96, 0.96][level], 1e-5, "lead_max at %s" % at)
 
 
 func test_a_defense_turret_notices_sooner_on_hard() -> void:
@@ -436,6 +444,11 @@ func test_the_heavy_and_boss_inequalities_can_fail() -> void:
 	assert_string_contains(INEQUALITIES.evaluate(rules["heavy_gunship_emergency_boost"], g), "emergency_period")
 	g.config.break_seconds = 5.0
 	assert_string_contains(INEQUALITIES.evaluate(rules["heavy_gunship_break_window"], g), "attack_window")
+	var wall := g.modular_hull().mounts_of(HeavyGunshipBrain.BATTERY_STARBOARD)[1] as BroadsideWallMount
+	wall.charge_seconds = 0.47  # (56 px of wall + 4 px of round + the player's 20.1 px) / 360 px/s + 0.25 s = 0.47+ s are needed
+	assert_string_contains(INEQUALITIES.evaluate(rules["broadside_wall_leave"], g), "needed to leave the wall")
+	wall.charge_seconds = 0.48
+	assert_eq(INEQUALITIES.evaluate(rules["broadside_wall_leave"], g), "", "boundary: 0.48 s is enough")
 	var c := _enemy(CARRIER, NORMAL) as Carrier
 	c.config.side_beam_telegraph = 0.33  # 0.25 s + (12 + 20.1) px / 360 px/s = 0.339 s are needed to step off the line
 	assert_string_contains(INEQUALITIES.evaluate(rules["carrier_side_beam_leave"], c), "0.3391 s needed to leave the line")

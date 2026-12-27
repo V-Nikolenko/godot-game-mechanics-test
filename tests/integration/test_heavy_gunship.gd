@@ -1860,15 +1860,15 @@ func test_in_open_space_it_stays_in_the_fight_60_s_into_emergency_and_never_hits
 		assert_eq(parts[k], 0, "part %d took nothing" % k)
 
 
-## Phase 16 t7 / t8: the same chase at Very Hard (shorter boost period and pod cooldown). The gunship's own rockets keep Normal's
-## guidance (`rocket_difficulty_cap()`: at 1.76 rad/s with t8's 3.75 s period the hull flew into them; since Phase 18 they pass
-## through it, and the cap stays until Phase 20 weighs the balance). Only the self-hit set is asserted, on this one seed; the rest of the fight is Normal-tuned and only reported.
+## Phase 16 t7 / t8, Phase 20 t9: the same chase at Very Hard (shorter boost period and pod cooldown, sharper rockets). Its rockets pass
+## through it since Phase 18, so their guidance is no longer capped. Only the self-hit set is asserted, on this one seed; the rest of the
+## fight is only reported.
 func test_at_very_hard_its_own_rockets_still_never_hit_it() -> void:
 	EnemyDifficulty.set_override(EnemyDifficulty.Level.VERY_HARD)
 	var run: Dictionary = await _emergency_chase(5)
 	gut.p("very hard chase: EMERGENCY %s, farthest %.0f px, %d rockets launched" % [run["phase"] == Phase.EMERGENCY, run["farthest"], run["launched"]])
-	assert_almost_eq(run["rocket_turn_rate"], 1.6, 1e-5, "its rockets turn no harder than Normal's")
-	assert_almost_eq(run["rocket_lead_max"], 0.8, 1e-5, "nor lead further")
+	assert_almost_eq(run["rocket_turn_rate"], 1.76, 1e-5, "its rockets turn harder than Normal's")
+	assert_almost_eq(run["rocket_lead_max"], 0.96, 1e-5, "and lead further")
 	assert_gte(run["launched"], 1, "it fired, so the row proves something")
 	assert_eq(run["detonations"], 0, "no rocket detonated on its own hull or parts")
 	assert_eq(run["hull_lost"], 0, "its hull took nothing")
@@ -1966,6 +1966,32 @@ func test_a_deferred_expiry_cuts_a_rear_salvo_at_the_budget() -> void:
 	assert_eq(run["phase_at_expiry"], Phase.EMERGENCY, "precondition: the expiry is deferred (still EMERGENCY on that tick)")
 	assert_eq(_pod_events(run, TurretMount.Phase.FIRE).size(), 0, "no rear FIRE at or after the expiry")
 	assert_eq(_pod_events(run, -1).size(), 0, "and no rocket")
+
+
+## Phase 20 t9: on Easy the hull overheats a burst sooner. In OVERHEAT from the first tick, the hull held and the player still on the port
+## battery's and the cannon's bearing (the heat run's spot): VENT comes on the tick of the 3rd gun burst end on Easy, the 4th on Normal.
+func test_on_easy_the_third_burst_vents(mode: String = use_parameters(MODES)) -> void:
+	for row: Array in [[EnemyDifficulty.Level.EASY, 3], [EnemyDifficulty.Level.NORMAL, 4]]:
+		EnemyDifficulty.set_override(row[0])
+		var h = _world(mode)
+		var at := _held_at(h)
+		h.player.global_position = at + Vector2.RIGHT.rotated(deg_to_rad(HEAT_BEARING_DEG)) * HEAT_RANGE
+		var g := _spawn(h, at)
+		g.health.set_health(400)
+		var brain := _brain(g)
+		var log := _phase_log(g)
+		var tick: Array = log["tick"]
+		var i := 0
+		while brain.phase != Phase.VENT and i < int(round(20.0 / DT)):
+			tick[0] = i
+			_held_tick(g, at, 0.0)
+			i += 1
+		var ends := _burst_end_ticks(log, 0)
+		var label := "%s at %s" % [mode, EnemyDifficulty.NAMES[row[0]]]
+		assert_eq(brain.phase, Phase.VENT, "%s: it vented" % label)
+		assert_between(ends.size(), int(row[1]), int(row[1]) + 1, "%s: burst ends by then (two guns may end on one tick)" % label)
+		if ends.size() >= int(row[1]):
+			assert_eq(ends[int(row[1]) - 1], i - 1, "%s: on the tick of burst end %d" % [label, row[1]])
 
 
 ## Review round 3, R3-1 (epic §2.5 "venting stops in EMERGENCY"): a hull cut into EMERGENCY while it vents closes its vents through the exit hook

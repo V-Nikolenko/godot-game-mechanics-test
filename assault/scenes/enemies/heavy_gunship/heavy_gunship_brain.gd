@@ -629,7 +629,7 @@ func _try_emergency_boost(target: TargetInfo, delta: float) -> bool:
 	_release_cover()
 	_emergency_clock = 0.0
 	emergency_boosts += 1
-	var cover := _find_cover(target.position, dir)
+	var cover: HazardInfo = _find_cover(target.position, dir) if config.boost_takes_cover else null
 	if cover != null and cover.try_claim(actor):
 		cover_claim = cover
 		_boost_to(_cover_point(cover, target.position), delta)

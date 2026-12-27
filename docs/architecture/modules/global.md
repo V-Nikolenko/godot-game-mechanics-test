@@ -1451,10 +1451,11 @@ Nothing here was play-tested; every number is judgement.
   `fortress_spoke_fits_period`, `heavy_gunship_emergency_boost`, `heavy_gunship_break_window`; Phase 18 t6 added `carrier_side_beam_fits_period` (`side_beam_period` floored at 4.0), t10 `carrier_ram_lane` (`ram_wind_up_seconds` floored at 1.0), and t6 gave the Carrier the
   bosses' `max_concurrent_attacks` values. Phase 20 t7 added `carrier_side_beam_leave` (`side_beam_telegraph`, floored at 1.0, leaves
   time to step off the line) and tagged the Carrier's ram lead, ram recovery and drone screen; t8 added the Very Hard bool
-  `side_beam_answer` (the Carrier's other side beam answers a player who crosses over; carrier `ENEMY.md`). The other structure configs (Jamming
-  Structure, Laser Emitter, Power Source, Shield Generator) carry no map. **A host can hold its pod's rockets down:**
-  `RocketBatteryMount` takes `min(host level, host.rocket_difficulty_cap())`; the Heavy Gunship answers NORMAL, because sharper
-  rockets made it fly into its own far more often (heavy gunship `ENEMY.md`). Gate `tests/integration/test_difficulty_heavies.gd`.
+  `side_beam_answer` (the Carrier's other side beam answers a player who crosses over; carrier `ENEMY.md`); t9 added
+  `broadside_wall_leave` (`BroadsideWallMount.charge_seconds`, floored at 0.5), tagged the Heavy Gunship's `heat_limit` and
+  `boost_takes_cover`, and removed the host-side cap on a rocket pod's guidance: a `RocketBatteryMount`'s rockets take the host's level.
+  The other structure configs (Jamming Structure, Laser Emitter, Power Source, Shield Generator) carry no map. Gate
+  `tests/integration/test_difficulty_heavies.gd`.
 
 - **The Open Space director and the squad channel (Phase 16 t9).** `EnemyDifficulty.DIRECTOR` / `COMMS` are not map categories but two
   per-level tables, read by `EncounterDirector` ([open_space.md](open_space.md) → *Difficulty*) and `Encounter._init()`. Gates

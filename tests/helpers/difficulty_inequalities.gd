@@ -24,7 +24,7 @@ extends RefCounted
 
 ## Every registered rule (t4 added the first two, t5 the Ram's four and the Sniper's one, t6 the corvette's, the Mine Layer's and
 ## the Hacker's, t7 the two rocket rules, t8 the Dreadnought's two, the Fortress's two and the Heavy Gunship's two;
-## Phase 18 t6 the Carrier's side beam, t10 its ram; Phase 20 t7 the beam's warning).
+## Phase 18 t6 the Carrier's side beam, t10 its ram; Phase 20 t7 the beam's warning, t9 the Gunship's broadside wall).
 static func rules() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append({
@@ -152,6 +152,13 @@ static func rules() -> Array[Dictionary]:
 		"levels": EnemyDifficulty.MASK_ALL,
 		"check": _check_heavy_gunship_break_window,
 		"reason": "A break-away never defers DISENGAGE past the attack window: break_seconds <= brain.attack_window() (test_heavy_gunship.gd:293). The window is the built cannon mount's, whose charge is a telegraph field.",
+	})
+	out.append({
+		"name": "broadside_wall_leave",
+		"scene": "res://assault/scenes/enemies/heavy_gunship/heavy_gunship.tscn",
+		"levels": EnemyDifficulty.MASK_ALL,
+		"check": _check_broadside_wall_leave,
+		"reason": "The broadside wall can be left while it still warns: charge_seconds >= 0.25 s + (half the wall + the round's half extent + the larger player hurt radius) / the slower player's cruise, about 0.475 s (test_turret_mount_variants.gd _leave_seconds()). charge_seconds is a telegraph field, floored at 0.5.",
 	})
 	out.append({
 		"name": "carrier_side_beam_fits_period",
@@ -376,6 +383,16 @@ static func _check_carrier_side_beam_leave(entity: Object) -> String:
 	var half := 0.0
 	for id: StringName in [CarrierBrain.GUN_PORT, CarrierBrain.GUN_STARBOARD]:
 		half = maxf(half, carrier.side_beam(id).hit_half_width)
+	var terms := _player_terms()
+	var radius: float = terms["radius"]
+	var need: float = (half + radius) / float(terms["cruise"]) + 0.25
+	if radius <= 0.0 or carrier.config.side_beam_telegraph < need - 1e-6:
+		return "%.4f s of warning, %.4f s needed to leave the line" % [carrier.config.side_beam_telegraph, need]
+	return ""
+
+
+## Both player ships' worst case: `radius`, the larger hurt radius, and `cruise`, the slower `cruise_speed()`.
+static func _player_terms() -> Dictionary:
 	var radius := 0.0
 	var cruise := INF
 	for path: String in ["res://assault/scenes/player/player_fighter.tscn", "res://open_space/scenes/entities/player/player_ship.tscn"]:
@@ -387,9 +404,30 @@ static func _check_carrier_side_beam_leave(entity: Object) -> String:
 			radius = maxf(radius, at.origin.length() + far * maxf(absf(at.get_scale().x), absf(at.get_scale().y)))
 		cruise = minf(cruise, player.cruise_speed())
 		player.free()
-	var need := (half + radius) / cruise + 0.25
-	if radius <= 0.0 or carrier.config.side_beam_telegraph < need - 1e-6:
-		return "%.4f s of warning, %.4f s needed to leave the line" % [carrier.config.side_beam_telegraph, need]
+	return {"radius": radius, "cruise": cruise}
+
+
+static func _check_broadside_wall_leave(entity: Object) -> String:
+	var gunship := entity as HeavyGunship
+	if gunship == null or gunship.modular_hull() == null:
+		return "the entity is not a built HeavyGunship"
+	var terms := _player_terms()
+	var walls := 0
+	for part in gunship.modular_hull().modules():
+		for mount in part.mounts():
+			var wall := mount as BroadsideWallMount
+			if wall == null:
+				continue
+			walls += 1
+			var round_ := wall.round_scene.instantiate()
+			var size := (round_.get_node("HitBox/CollisionShape2D") as CollisionShape2D).shape.get_rect().size
+			round_.free()
+			var reach: float = float(wall.wall_count - 1) * 0.5 * wall.wall_spacing + maxf(size.x, size.y) * 0.5 + float(terms["radius"])
+			var need: float = 0.25 + reach / float(terms["cruise"])
+			if float(terms["radius"]) <= 0.0 or wall.charge_seconds < need - 1e-6:
+				return "%.4f s of warning, %.4f s needed to leave the wall" % [wall.charge_seconds, need]
+	if walls == 0:
+		return "no BroadsideWallMount on the entity"
 	return ""
 
 

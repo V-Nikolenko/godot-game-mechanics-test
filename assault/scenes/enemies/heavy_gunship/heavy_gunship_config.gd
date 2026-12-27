@@ -16,6 +16,11 @@ const DIFFICULTY_LEVERS := {
 	&"break_rearm": &"cooldown",
 	&"vent_seconds": &"telegraph",
 }
+## Phase 20 t9 (epic plan cmug352ue00egm52wcypbbwit §2.9): Easy overheats a burst sooner and never takes cover behind a wreck.
+const DIFFICULTY_VALUES := {
+	&"heat_limit": [3, 4, 4, 4],
+	&"boost_takes_cover": [false, true, true, true],
+}
 
 @export_group("Movement")
 ## Cruise cap (px/s): APPROACH, the arc and the hub idle. A heavy hull: slower than the Missile Corvette's 210.
@@ -78,6 +83,8 @@ const DIFFICULTY_LEVERS := {
 @export var emergency_assault_extra: float = 120.0
 
 @export_group("Cover")
+## False: an emergency boost never looks for a wreck and goes straight away (Easy).
+@export var boost_takes_cover: bool = true
 ## Before an emergency boost it looks for a sight-blocking hazard this close (px) with at least `cover_min_radius` (px): a smaller wreck hides
 ## nothing of a 112 x 144 hull.
 @export var cover_search_range: float = 650.0

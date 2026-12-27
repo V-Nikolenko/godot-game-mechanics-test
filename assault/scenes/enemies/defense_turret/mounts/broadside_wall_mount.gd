@@ -5,9 +5,15 @@
 ## player goes round it, not through, and can leave it while it is still warning (gated in `test_turret_mount_variants.gd`, read off this
 ## scene). It has no `Head` sprite: the part that carries it draws the gun.
 ##
-## Tuning is this scene's exports (`broadside_wall_mount.tscn`).
+## Tuning is this scene's exports (`broadside_wall_mount.tscn`); the difficulty shortens the warning as any burst cannon's, down to a floor.
 class_name BroadsideWallMount
 extends BurstCannonMount
+
+## Phase 20 t9: the warning never gets shorter than the time it takes to leave the wall (rule `broadside_wall_leave` in
+## tests/helpers/difficulty_inequalities.gd, 0.475 s).
+const DIFFICULTY_FLOORS_BROADSIDE_WALL := {
+	&"charge_seconds": 0.5,
+}
 
 ## Rounds in one wall.
 @export var wall_count: int = 5

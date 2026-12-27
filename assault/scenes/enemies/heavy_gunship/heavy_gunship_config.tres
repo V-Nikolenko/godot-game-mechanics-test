@@ -42,6 +42,7 @@ missile_window = 2.0
 missile_rear_arc_deg = 200.0
 emergency_range = 800.0
 emergency_assault_extra = 120.0
+boost_takes_cover = true
 cover_search_range = 650.0
 cover_min_radius = 36.0
 cover_standoff = 160.0

@@ -124,7 +124,7 @@ build at Normal). Judgement numbers, not play-tested.
 | Mount field | Easy | Normal | Hard | Very Hard |
 |---|---|---|---|---|
 | `cooldown_seconds` | × 1.3 | scene | × 0.8 | × 0.75 |
-| `charge_seconds` (floor 0.25 s) | × 1.3 | scene | × 0.85 | × 0.8 |
+| `charge_seconds` (floor 0.25 s; `BroadsideWallMount` 0.5 s, Phase 20) | × 1.3 | scene | × 0.85 | × 0.8 |
 | `lead_blend` | 0.3 | 0.6 | 0.75 | 0.75 |
 
 The maps are `TurretMount.DIFFICULTY_LEVERS` plus a suffixed `charge_seconds` map on the burst, rocket battery and torpedo scripts.
