@@ -95,6 +95,13 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
 - **OVERHEAT and VENT:** in OVERHEAT every battery or cannon burst adds 1 heat when it ends. The 4th (`heat_limit`; on Easy the 3rd) vents on that tick: for 2.2 s the vents are
   open and glow orange, the hull slows to 84 px/s and keeps its arc and broadside, a burst already firing finishes and no new one starts (a charge
   in progress is cancelled). Then BROADSIDE again, heat 0.
+- **The covered vent** (Phase 20 t10; Very Hard only, `vent_takes_cover`). On the first tick of a VENT it searches for cover exactly as the
+  emergency boost does (below; in Assault only with a whole boost, 0.9 s, left in the budget), claims the wreck, boosts behind it and holds the
+  cover point at 84 px/s, still side-on, so the open vents are on the far side: fly round to use them. A vent that found cover lasts
+  `vent_cover_extra` 1.0 s longer (1.76 + 1.0 s), decided once on that tick. The vents open at once and stay open, the boost included. The claim
+  is given up when the wreck goes, the player comes inside `min_range` 260, DISENGAGE is pending, or VENT is left; the first two do not end or
+  shorten the vent, so a player who closes in gets the ship in the open with its vents glowing. A player who stands still sees it for 0.3–0.6 s
+  of the vent, one circling at 360 px/s for more than 2 s. With nothing usable it is the ordinary vent.
 - **EMERGENCY:** a committed boost away from the player (420 px/s for 0.9 s along `break_contact`) on entry and every 5 s after; between boosts the
   arc at 800 px (Assault 540) with the broadside facing, so the batteries keep firing. At a player in a lit jammer field the pod's Pursuit draws are Dumb
   rockets (`RocketBatteryMount.pick_kind()`, Phase 19; a route cue's `kind` stays as ordered), and otherwise a Dumb draw down a line blocked by a wreck
@@ -141,10 +148,11 @@ into them; since Phase 18 they pass through it. `test_heavy_gunship.gd::test_at_
 it on one seed (a one-off Phase 20 run of 24 seeds each at Normal, Hard and Very Hard: 212 crossings, no detonation, no HP lost).
 
 **Difficulty (Phase 16 t8)**, the hull's own timings (Easy / Normal / Hard / Very Hard): `emergency_period` 6.5 / 5 / 4 / 3.75 s,
-`break_rearm` 3.9 / 3 / 2.4 / 2.25 s, `vent_seconds` 2.86 / 2.2 / 1.87 / 1.76 s (a longer vent on Easy is a longer opening).
+`break_rearm` 3.9 / 3 / 2.4 / 2.25 s, `vent_seconds` 2.86 / 2.2 / 1.87 / 1.76 s (a longer vent on Easy is a longer opening; a Very Hard vent
+behind a wreck lasts 2.76 s).
 `emergency_boost_seconds` and `break_seconds` never move and stay inside their bounds (registry rules). **Phase 20:** `heat_limit`
 3 / 4 / 4 / 4 (Easy vents after three bursts) and `boost_takes_cover` off / on / on / on (on Easy an emergency boost never goes behind
-a wreck). The broadside wall's warning is under *The broadside wall*. Gate `test_difficulty_heavies.gd`.
+a wreck), `vent_takes_cover` off / off / off / on (*The covered vent*; `vent_cover_extra` 1.0 s is not tuned). The broadside wall's warning is under *The broadside wall*. Gate `test_difficulty_heavies.gd`.
 
 ## The broadside wall (Phase 18 t13)
 
@@ -257,7 +265,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 5 | Player approaches from behind? | Below `emergency_ratio` 0.3 the rear pod fires at a player inside `missile_rear_arc_deg` 200 for `missile_window` 2.0 s after a boost. Before that the rear is open, unless a battery is turned that way. |
 | 6 | Player boosts away? | In EMERGENCY it boosts and the pod reaches a chaser; otherwise it cannot catch a boost and goes home beyond `lose_radius` 1500 (`test_heavy_gunship.gd`). |
 | 7 | Fights off-screen? | Open Space: yes, by distance and sight, no camera. Assault: no mount fires while the hull is outside the view. |
-| 8 | Retreat or reposition? | BREAK_AWAY (`break_speed` 360 for 0.7 s, once per `break_rearm` 3 s); EMERGENCY boosts every `emergency_period` 5 s, behind a wreck when one is usable, except on Easy (`test_heavy_gunship_phases.gd`); DISENGAGE after `engage_seconds` 9 in Assault. It never leaves because it is hurt. |
+| 8 | Retreat or reposition? | BREAK_AWAY (`break_speed` 360 for 0.7 s, once per `break_rearm` 3 s); EMERGENCY boosts every `emergency_period` 5 s, behind a wreck when one is usable, except on Easy; on Very Hard an overheated vent hides behind one too (`test_heavy_gunship_phases.gd`); DISENGAGE after `engage_seconds` 9 in Assault. It never leaves because it is hurt. |
 | 9 | Distinct telegraph? | The hull `StateLight` and the firing part's `Light` turn yellow for the mount's charge (0.6 s for a wall); orange vents mean it is venting. It never shows white. |
 | 10 | Does killing it change the encounter? | Per part: a destroyed battery, cannon or pod is silent for good and the ship turns its other side round (`test_heavy_gunship.gd`). Its death leaves a piece of hull as cover half the time (`test_wreck_spawning.gd`). |
 | 11 | Works in Open Space without camera coordinates? | Yes: world space and the player's position only; the hub patrol idles on `AnchorIdle` (`test_heavy_gunship.gd`, `test_mode_compatibility.gd`). |
@@ -268,7 +276,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 16 | Better combined with? | The Missile Corvette and Fighters (`heavy_patrol`) or a swarm (`gunship_swarm`) in `open_space/systems/encounters/encounter_catalog.gd`. |
 | 17 | Deterministic tests? | Yes: `test_heavy_gunship.gd`, `test_heavy_gunship_phases.gd`, `test_route_actions_heavy.gd`, `test_difficulty_heavies.gd`, `test_mode_compatibility.gd`; on the battlefield `test_gun_line_of_sight.gd`, `test_heavy_hazards.gd`. Nothing was play-tested. |
 
-**Known gaps:** the rear is open until the last phase (accepted: it is the way in); the hull shows nothing above 60 %; no heat, VENT or boost on a route, so a route phase changes the broadside weapon and the overlays only, and a level never shows the boost behind a wreck; that boost checks only its chosen wreck (not another hazard on the way or at the cover point), it is not tried with the player inside 260 px, and the hold wobbles by up to 10 px; on a route it feels no well, avoids nothing, fires its cues whether or not the line is clear, and crushes no wreck, so a level shows only the blast, EMP, wreck and rocket changes; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the rear is open until the last phase (accepted: it is the way in); the hull shows nothing above 60 %; no heat, VENT or boost on a route, so a route phase changes the broadside weapon and the overlays only, and a level never shows the boost or the vent behind a wreck; that boost checks only its chosen wreck (not another hazard on the way or at the cover point), it is not tried with the player inside 260 px, and the hold wobbles by up to 10 px; on a route it feels no well, avoids nothing, fires its cues whether or not the line is clear, and crushes no wreck, so a level shows only the blast, EMP, wreck and rocket changes; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Files
 

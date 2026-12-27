@@ -347,7 +347,8 @@ reversing every 5–8 s; when that battery dies it swings the other side round, 
 the fourth opens the vents; a heat glow on the hull), at or below 30 % it runs (two walls a burst, a boost every 5 s, rear missiles; cracks on
 the hull). The walls and the overlays happen on a route too; a `battery` cue fires whichever is armed when it starts.
 Off a route, an emergency boost goes **behind a wreck** when one is in reach (Phase 19): it claims it, holds 160 px behind it for the missile
-window, side-on, and its guided rockets come round it.
+window, side-on, and its guided rockets come round it. On Very Hard an overheated vent hides behind a wreck the same way and lasts a second
+longer, so you have to fly round it to hit the open vents (Phase 20).
 
 **Difficulty:** on Easy it vents after three bursts instead of four and never takes cover behind a wreck; its rear rockets steer harder on
 Hard and Very Hard; the wall never warns for less than 0.5 s. Route ships are always Normal.

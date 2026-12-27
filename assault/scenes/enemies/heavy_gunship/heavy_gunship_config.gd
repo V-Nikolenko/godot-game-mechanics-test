@@ -17,9 +17,11 @@ const DIFFICULTY_LEVERS := {
 	&"vent_seconds": &"telegraph",
 }
 ## Phase 20 t9 (epic plan cmug352ue00egm52wcypbbwit §2.9): Easy overheats a burst sooner and never takes cover behind a wreck.
+## t10 (§2.10): only Very Hard also vents behind one.
 const DIFFICULTY_VALUES := {
 	&"heat_limit": [3, 4, 4, 4],
 	&"boost_takes_cover": [false, true, true, true],
+	&"vent_takes_cover": [false, false, false, true],
 }
 
 @export_group("Movement")
@@ -85,8 +87,12 @@ const DIFFICULTY_VALUES := {
 @export_group("Cover")
 ## False: an emergency boost never looks for a wreck and goes straight away (Easy).
 @export var boost_takes_cover: bool = true
-## Before an emergency boost it looks for a sight-blocking hazard this close (px) with at least `cover_min_radius` (px): a smaller wreck hides
-## nothing of a 112 x 144 hull.
+## True: a VENT looks for the same cover on its first tick (Very Hard). One that finds it lasts `vent_cover_extra` s longer, which covers the
+## time it spends hidden from a player who stands still.
+@export var vent_takes_cover: bool = false
+@export var vent_cover_extra: float = 1.0
+## Before an emergency boost (and, on Very Hard, a vent) it looks for a sight-blocking hazard this close (px) with at least
+## `cover_min_radius` (px): a smaller wreck hides nothing of a 112 x 144 hull.
 @export var cover_search_range: float = 650.0
 @export var cover_min_radius: float = 36.0
 ## The cover point lies behind the wreck, seen from the player, this far beyond its radius (px). The hull's half-diagonal is 91 px and a

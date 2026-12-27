@@ -1453,7 +1453,7 @@ Nothing here was play-tested; every number is judgement.
   time to step off the line) and tagged the Carrier's ram lead, ram recovery and drone screen; t8 added the Very Hard bool
   `side_beam_answer` (the Carrier's other side beam answers a player who crosses over; carrier `ENEMY.md`); t9 added
   `broadside_wall_leave` (`BroadsideWallMount.charge_seconds`, floored at 0.5), tagged the Heavy Gunship's `heat_limit` and
-  `boost_takes_cover`, and removed the host-side cap on a rocket pod's guidance: a `RocketBatteryMount`'s rockets take the host's level.
+  `boost_takes_cover`, t10 added the Very Hard bool `vent_takes_cover` (the Heavy Gunship vents behind a wreck), and t9 removed the host-side cap on a rocket pod's guidance: a `RocketBatteryMount`'s rockets take the host's level.
   The other structure configs (Jamming Structure, Laser Emitter, Power Source, Shield Generator) carry no map. Gate
   `tests/integration/test_difficulty_heavies.gd`.
 

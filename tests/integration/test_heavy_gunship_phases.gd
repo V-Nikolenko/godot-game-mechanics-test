@@ -481,8 +481,8 @@ func _scale_clock() -> void:
 
 
 ## A started gunship at [param start] (default: its spawn), one hit and one tick from its first emergency boost.
-func _boost_ship(h, start := Vector2.INF) -> HeavyGunship:
-	var g := _spawn(h)
+func _boost_ship(h, start := Vector2.INF, props: Dictionary = {}) -> HeavyGunship:
+	var g := _spawn(h, props)
 	g.collision_mask = 0
 	var at := start if start.is_finite() else g.global_position
 	_tick(g)  # starts the brain, which draws the way round it goes
@@ -749,3 +749,211 @@ func test_with_no_wreck_the_boosts_are_as_before(mode: String = use_parameters(M
 	assert_eq(boosts, 2, mode)
 	for n: int in lengths:
 		assert_between(n + 1, 54, 55, "%s: each the whole 0.9 s" % mode)
+
+
+# ══ The vent behind cover (Phase 20 t10, docs/plans/cmug352ue00egm52wcypbbwit/3-plan.md §2.10) ════
+# Very Hard only: a vent looks for the emergency boost's cover on its first tick, and a vent that found it lasts `vent_cover_extra` longer.
+
+const VENT_WRECK_RADIUS := 50.0
+
+
+## A gunship that has just entered VENT at [param level], at rest and not yet ticked in it.
+func _venting_ship(h, level: int = EnemyDifficulty.Level.VERY_HARD, props: Dictionary = {}) -> HeavyGunship:
+	EnemyDifficulty.set_override(level)
+	var g := _boost_ship(h, Vector2.INF, props)
+	_hit_to(g, 420)
+	_brain(g).heat = g.config.heat_limit
+	_tick(g)
+	assert_eq(_brain(g).phase, Phase.VENT, "precondition: it vents")
+	g.velocity = Vector2.ZERO
+	return g
+
+
+## A wreck whose cover point is [param d] px from [param g].
+func _vent_wreck(h, g: HeavyGunship, d: float = 200.0) -> Wreck:
+	return _cover_wreck(h, _spot(h, g, d, COVER_BEARING_DEG), VENT_WRECK_RADIUS)
+
+
+## Ticks to the end of the VENT and returns how many it took. After every tick that stays in it: the vents are open and [param each] is called with
+## the tick's number.
+func _run_vent(g: HeavyGunship, each := Callable(), before := Callable()) -> int:
+	assert_eq(_vents_open(g), [true, true], "open on entry")
+	var closed := 0
+	for i in range(1, 400):
+		if before.is_valid():
+			before.call()
+		_tick(g)
+		if _brain(g).phase != Phase.VENT:
+			assert_eq(closed, 0, "ticks of the vent with a vent shut")
+			return i
+		closed += 0 if _vents_open(g) == [true, true] else 1
+		if each.is_valid():
+			each.call(i)
+	return 400
+
+
+func _assert_vent_lasted(ticks: int, seconds: float, label: String) -> void:
+	assert_almost_eq(ticks * DT, seconds, DT, "%s: the vent's length" % label)
+
+
+func test_very_hard_vents_behind_a_wreck(mode: String = use_parameters(MODES)) -> void:
+	for d: float in [200.0, 300.0]:
+		await _fresh_idle_delta()
+		var h = _world(mode)
+		var g := _venting_ship(h)
+		var wreck := _vent_wreck(h, g, d)
+		var label := "%s, %d px" % [mode, d]
+		assert_false(_hides(h, wreck, g.global_position), "%s: precondition: the player sees it" % label)
+		var seen := [0]
+		var ticks := _run_vent(g, func(i: int) -> void:
+			if i == 1:
+				assert_true(wreck.hazard_info().is_claimed_by(g), "%s: claimed on the first vent tick" % label)
+			if i >= 83:
+				seen[0] += 0 if _hides(h, wreck, g.global_position) else 1)
+		assert_eq(seen[0], 0, "%s: ticks of the second half in the player's sight" % label)
+		_assert_vent_lasted(ticks, 2.76, label)
+		assert_false(wreck.hazard_info().is_claimed(), "%s: leaving VENT releases it" % label)
+
+
+## A 200 px wreck only: the ship reaches it soonest, so it is the hardest to see round.
+func test_a_circling_player_keeps_a_line_to_the_venting_ship(mode: String = use_parameters(MODES)) -> void:
+	for way: float in [-1.0, 1.0]:
+		await _fresh_idle_delta()
+		var h = _world(mode)
+		var g := _venting_ship(h)
+		var wreck := _vent_wreck(h, g)
+		var label := "%s, way %d" % [mode, way]
+		var offset := [h.player.global_position - g.global_position]
+		var seen := [0]
+		_run_vent(g, func(i: int) -> void:
+			if i == 1:
+				assert_true(wreck.hazard_info().is_claimed_by(g), "%s: precondition: it took cover" % label)
+			seen[0] += 0 if _hides(h, wreck, g.global_position) else 1,
+			func() -> void:
+				offset[0] = offset[0].rotated(way * 360.0 * DT / offset[0].length())
+				h.player.global_position = g.global_position + offset[0])
+		assert_gte(seen[0] * DT, 1.7, "%s: seconds with a line to the hull" % label)
+
+
+func test_closing_in_or_losing_the_wreck_ends_the_cover_not_the_vent(mode: String = use_parameters(MODES)) -> void:
+	for why: String in ["the player closes in", "the wreck is freed"]:
+		await _fresh_idle_delta()
+		var h = _world(mode)
+		var g := _venting_ship(h)
+		var wreck := _vent_wreck(h, g)
+		var info := wreck.hazard_info()
+		var label := "%s: %s" % [mode, why]
+		var held := [wreck]  # a lambda that captured the wreck itself would error once it is freed
+		var ticks := _run_vent(g, func(i: int) -> void:
+			if i == 90:
+				assert_true(info.is_claimed_by(g), "%s: precondition" % label)
+				assert_lt(g.velocity.length(), 45.0, "%s: precondition: all but still behind it" % label)
+				if why == "the player closes in":
+					h.player.global_position = g.global_position + Vector2(0.0, SHIPPED.min_range - 10.0)
+				else:
+					held[0].free()
+			elif i == 91:
+				assert_null(_brain(g).cover_claim, label)
+				assert_false(info.is_claimed(), label)
+			elif i == 150:
+				assert_gt(g.velocity.length(), 60.0, "%s: flying its arc again" % label))
+		_assert_vent_lasted(ticks, 2.76, label)
+
+
+## One whole vent: the hull's position on every tick, its length and whether it ever held a claim. [param wreck] is "none", "free" or "claimed"
+## (another ship's); [param flag_off] takes the branch away, which is today's vent.
+func _vent_track(mode: String, level: int, wreck: String, flag_off: bool) -> Dictionary:
+	await _fresh_idle_delta()
+	var h = _world(mode)
+	var g := _venting_ship(h, level)
+	if flag_off:
+		g.config.vent_takes_cover = false
+	if wreck != "none":
+		var placed := _vent_wreck(h, g)
+		if wreck == "claimed":
+			var other := Node2D.new()
+			h.root.add_child(other)
+			assert_true(placed.hazard_info().try_claim(other), "precondition: another ship holds it")
+	var at: Array[Vector2] = []
+	var claimed := [false]
+	var ticks := _run_vent(g, func(_i: int) -> void:
+		at.append(g.global_position)
+		claimed[0] = claimed[0] or _brain(g).cover_claim != null)
+	return {"at": at, "ticks": ticks, "claimed": claimed[0]}
+
+
+func test_without_a_usable_wreck_or_below_very_hard_it_is_todays_vent(mode: String = use_parameters(MODES)) -> void:
+	var very_hard := EnemyDifficulty.Level.VERY_HARD
+	# [why, level, wreck, length]. "Today" is the same world with the branch forced off: the hull steers round a wreck either way.
+	var rows := [
+		["no wreck", very_hard, "none", 1.76],
+		["a wreck another ship holds", very_hard, "claimed", 1.76],
+		["Hard", EnemyDifficulty.Level.HARD, "free", 1.87],
+	]
+	for row: Array in rows:
+		var label := "%s: %s" % [mode, row[0]]
+		var got: Dictionary = await _vent_track(mode, row[1], row[2], false)
+		var today: Dictionary = await _vent_track(mode, row[1], row[2], true)
+		assert_false(got["claimed"], label)
+		assert_eq(got["at"], today["at"], "%s: the same positions" % label)
+		_assert_vent_lasted(got["ticks"], row[3], label)
+
+
+func test_an_assault_vent_without_a_whole_boost_left_takes_no_cover(mode: String = use_parameters(MODES)) -> void:
+	await _fresh_idle_delta()
+	var h = _world(mode)
+	var g := _venting_ship(h, EnemyDifficulty.Level.VERY_HARD, {"engage_seconds": 0.8})
+	var wreck := _vent_wreck(h, g)
+	_tick(g)
+	assert_eq(_brain(g).phase, Phase.VENT, "%s: precondition" % mode)
+	assert_eq(wreck.hazard_info().is_claimed(), mode == "open_space", mode)
+
+
+## The emergency boost is told to take no cover here, so a claim still held could only be the vent's.
+func test_emergency_in_a_covered_vent_closes_the_vents_and_releases_the_wreck(mode: String = use_parameters(MODES)) -> void:
+	await _fresh_idle_delta()
+	var h = _world(mode)
+	var g := _venting_ship(h)
+	g.config.boost_takes_cover = false
+	var wreck := _vent_wreck(h, g)
+	for i in 30:
+		_tick(g)
+	assert_true(wreck.hazard_info().is_claimed_by(g), "%s: precondition" % mode)
+	_hit_to(g, 210)
+	var today := _today(h, g)
+	_tick(g)
+	assert_eq(_brain(g).phase, Phase.EMERGENCY, mode)
+	assert_eq(_vents_open(g), [false, false], mode)
+	assert_false(wreck.hazard_info().is_claimed(), mode)
+	assert_null(_brain(g).cover_claim, mode)
+	assert_eq(_brain(g).emergency_boost_dir, today, "%s: the emergency boost, chosen afresh" % mode)
+	for i in 60:
+		_tick(g)
+	assert_eq(_brain(g).emergency_boosts, 1, "%s: one of them" % mode)
+
+
+## A route suspends the brain, so no VENT and no cover, even with the flag forced on (route ships are Normal anyway).
+func test_a_route_gunship_never_takes_cover() -> void:
+	var h = _world("assault")
+	h.player.global_position = PORT_SPOT
+	(h.root.get_node("ArenaCamera") as ArenaCamera).set_physics_process(false)
+	var wm := WaveManager.new()
+	wm.enemy_container = h.root
+	h.root.add_child(wm)
+	wm.set_physics_process(false)
+	var route := EnemyRoute.new()
+	route.curve = Curve2D.new()
+	route.curve.add_point(ROUTE_AT)
+	route.curve.add_point(ROUTE_AT + Vector2(0.0, 40.0))
+	route.speed = 1.0
+	var g := wm.spawn_now({"ship": {"scene": SCENE}, "route": route, "rng_seed": 4242}) as HeavyGunship
+	g.config.vent_takes_cover = true
+	var follower := g.get_node("RouteFollower") as RouteFollower
+	follower.set_physics_process(false)
+	follower._physics_process(ROUTE_DT)
+	var wreck := _cover_wreck(h, ROUTE_AT + Vector2(-200.0, 0.0), VENT_WRECK_RADIUS)
+	_hit_to(g, 420)
+	_brain(g).heat = g.config.heat_limit
+	for i in 200:
+		follower._physics_process(ROUTE_DT)
+	assert_eq([_brain(g).vents_opened, _brain(g).cover_claim, wreck.hazard_info().is_claimed()], [0, null, false])

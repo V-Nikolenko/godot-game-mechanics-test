@@ -17,7 +17,8 @@
 ##   BREAK_AWAY  [EVADE]      the player inside `min_range`: one committed `mover.boost` along `Steering.break_contact` (side `-orbit_dir`, the
 ##                            Ph5 sign), then BROADSIDE; no other for `break_rearm` s.
 ##   VENT        [RECOVER]    OVERHEAT only, `vent_seconds`: the vents are open (vulnerable, glowing orange), `max_speed` × `vent_speed_factor`,
-##                            the arc and the broadside facing go on; a gun mount already in FIRE finishes its burst, none starts.
+##                            the arc and the broadside facing go on; a gun mount already in FIRE finishes its burst, none starts. With
+##                            `vent_takes_cover` (Very Hard) it may vent behind a wreck (THE COVER BOOST).
 ##   EMERGENCY   [PANIC]      the arc at `held_range()` (`emergency_range`, Assault `assault_preferred_range + emergency_assault_extra`) with the
 ##                            broadside facing, the batteries firing; a committed `mover.boost` away every `emergency_period`; the rear Missiles mount
 ##                            open for `missile_window` s after each boost's end at a player behind (`missile_rear_arc_deg`). No break-away, no heat.
@@ -34,6 +35,11 @@
 ## silent by their own sight rule; the rear missiles fire past cover. The claim is given up when the window closes, the wreck goes, the player
 ## comes inside `min_range`, DISENGAGE is pending or the brain stops. Nothing usable: today's boost, bit for bit. Not on a route (the brain is
 ## suspended there).
+##
+## THE COVERED VENT (Phase 20 t10, epic plan cmug352ue00egm52wcypbbwit §2.10). With `vent_takes_cover` the first tick of a VENT searches the same
+## way (in Assault only with a whole boost left in the budget), claims, boosts there and holds the cover point at the vent's slowed speed. A vent
+## that claimed lasts `vent_cover_extra` longer: decided once, so losing the cover never shortens the player's opening. The vents are open
+## throughout, the boost included. The claim is given up as above (there is no window here) and on leaving VENT, for any phase.
 ##
 ## THE CHOSEN SIDE. Port is the hull's left: with the art nose-down (local +y), port is local +x. The side is chosen the first time one is needed
 ## as the side the player is on, and kept while its battery lives (so the hull never flips needlessly); when that battery dies it becomes the
@@ -164,6 +170,9 @@ var _drift_phase: float = 0.0
 var _reversal_left: float = 0.0
 ## EMERGENCY: seconds since the last emergency boost started (primed to `emergency_period` on entry, so the first is due at once).
 var _emergency_clock: float = 0.0
+## VENT: the cover search is still to run (the first tick), and the seconds a claimed cover added to this vent.
+var _vent_cover_due: bool = false
+var _vent_extra: float = 0.0
 var _light: StateLight
 ## Each mount's last `can_fire`, for the light.
 var _can_fire: Dictionary = {}
@@ -258,6 +267,7 @@ func enter_phase(p: Phase) -> void:
 		_start()
 	if phase == Phase.VENT and p != Phase.VENT:
 		_close_vents()
+		_release_cover()  # EMERGENCY, which keeps a claim, chooses its own afresh
 	phase = p
 	_phase_time = 0.0
 	if p != Phase.EMERGENCY:
@@ -272,6 +282,8 @@ func enter_phase(p: Phase) -> void:
 		Phase.APPROACH:
 			_orbit_synced = false
 		Phase.VENT:
+			_vent_cover_due = config.vent_takes_cover
+			_vent_extra = 0.0
 			_open_vents()
 		Phase.EMERGENCY:
 			post(SquadComms.Type.RETREAT, actor.global_position)
@@ -589,14 +601,28 @@ func _tick_break_away(delta: float, target: TargetInfo) -> void:
 
 
 ## VENT: the arc and the facing of BROADSIDE at the vent speed (no break-away: the hull is cooling), the guns held to the burst in progress
-## (`_tick_weapons`); BROADSIDE again after `vent_seconds`, on that same tick.
+## (`_tick_weapons`); BROADSIDE again after `vent_seconds` (`vent_cover_extra` more if it took cover), on that same tick. A covered vent holds
+## its cover point instead of the arc (header, THE COVERED VENT).
 func _tick_vent(delta: float, target: TargetInfo) -> void:
-	if _phase_time >= config.vent_seconds - CLOCK_EPS:
+	if _vent_cover_due:
+		_vent_cover_due = false
+		_try_vent_cover(target, delta)
+	if _phase_time >= config.vent_seconds + _vent_extra - CLOCK_EPS:
 		enter_phase(Phase.BROADSIDE)
 		_tick_broadside(delta, target)
 		return
-	_hold_arc(delta, target)
+	_move_covered_or_arc(delta, target)
 	_tick_weapons(delta, target)
+
+
+## Boosts behind a wreck for this vent, if one is usable and (Assault) a whole boost is left in the budget.
+func _try_vent_cover(target: TargetInfo, delta: float) -> void:
+	if not target.has_target or _disengage_pending:
+		return
+	if _assault() and (_expiry_seen or budget.remaining() < config.emergency_boost_seconds):
+		return
+	if _take_cover(target.position, _away_dir(target), delta):
+		_vent_extra = config.vent_cover_extra
 
 
 ## EMERGENCY: a committed boost away every `emergency_period` (the first on entry), the arc at the emergency range and the broadside facing
@@ -604,17 +630,22 @@ func _tick_vent(delta: float, target: TargetInfo) -> void:
 ## wreck it holds the cover point instead of the arc (header, THE COVER BOOST).
 func _tick_emergency(delta: float, target: TargetInfo) -> void:
 	_emergency_clock += delta
-	if cover_claim != null and _cover_over(target):
-		_release_cover()
 	if target.has_target and _emergency_clock >= config.emergency_period - CLOCK_EPS:
 		_try_emergency_boost(target, delta)
+	_move_covered_or_arc(delta, target)
+	_tick_weapons(delta, target)
+
+
+## The held cover point, side-on, else the arc (during a boost, only the facing). A cover that is over is given up first.
+func _move_covered_or_arc(delta: float, target: TargetInfo) -> void:
+	if cover_claim != null and _cover_over(target):
+		_release_cover()
 	if cover_claim != null and not mover.is_boosting():
 		_orbit_synced = false  # the arc resumes from wherever the hold leaves the hull
-		mover.arrive(_cover_point(cover_claim, target.position), config.max_speed)
+		mover.arrive(_cover_point(cover_claim, target.position), mover.max_speed)  # the cruise cap, or the vent's slowed one
 		_face_broadside(target)
 	else:
 		_hold_arc(delta, target)
-	_tick_weapons(delta, target)
 
 
 ## One emergency boost away from the player along `break_contact` (BREAK_AWAY's direction), or behind a wreck when one is usable, unless one is
@@ -625,17 +656,30 @@ func _try_emergency_boost(target: TargetInfo, delta: float) -> bool:
 		return false
 	if _assault() and (_expiry_seen or budget.remaining() < config.emergency_boost_seconds):
 		return false
-	var dir := Steering.break_contact(actor.global_position, target.position, target.velocity, -orbit_dir, 1.0)
+	var dir := _away_dir(target)
 	_release_cover()
 	_emergency_clock = 0.0
 	emergency_boosts += 1
-	var cover: HazardInfo = _find_cover(target.position, dir) if config.boost_takes_cover else null
-	if cover != null and cover.try_claim(actor):
-		cover_claim = cover
-		_boost_to(_cover_point(cover, target.position), delta)
+	if config.boost_takes_cover and _take_cover(target.position, dir, delta):
+		emergency_boost_dir = actor.global_position.direction_to(_cover_point(cover_claim, target.position))
 	else:
 		mover.boost(dir, config.emergency_boost_speed, config.emergency_boost_seconds)
 		emergency_boost_dir = dir.normalized()
+	return true
+
+
+## Straight away from the player, the way BREAK_AWAY goes: the arc's own sense is `-orbit_dir` in `break_contact`'s convention.
+func _away_dir(target: TargetInfo) -> Vector2:
+	return Steering.break_contact(actor.global_position, target.position, target.velocity, -orbit_dir, 1.0)
+
+
+## Claims the usable wreck nearest to [param away] into `cover_claim` and boosts behind it; false (and nothing done) when there is none.
+func _take_cover(player: Vector2, away: Vector2, delta: float) -> bool:
+	var cover := _find_cover(player, away)
+	if cover == null or not cover.try_claim(actor):
+		return false
+	cover_claim = cover
+	_boost_to(_cover_point(cover, player), delta)
 	return true
 
 
@@ -651,7 +695,6 @@ func _boost_to(point: Vector2, delta: float) -> void:
 		speed = minf(speed, sqrt(2.0 * braking * distance))
 		stop = speed * speed / (2.0 * braking)
 	mover.boost(to_point, speed, clampf((distance - stop) / speed, delta, config.emergency_boost_seconds))
-	emergency_boost_dir = to_point / distance
 
 
 # ── Cover ───────────────────────────────────────────────────────────────────────────────────────
@@ -690,12 +733,12 @@ func _cover_point(info: HazardInfo, player: Vector2) -> Vector2:
 	return info.position + (info.position - player).normalized() * (info.radius + config.cover_standoff)
 
 
-## True once the held wreck is no longer to be used: the missile window has closed, the wreck is gone (freed, retiring — which drops the claim —
-## or no longer blocking sight), the player is lost or inside `min_range`, or DISENGAGE is pending.
+## True once the held wreck is no longer to be used: in EMERGENCY the missile window has closed; in any phase the wreck is gone (freed,
+## retiring — which drops the claim — or no longer blocking sight), the player is lost or inside `min_range`, or DISENGAGE is pending.
 func _cover_over(target: TargetInfo) -> bool:
 	if not target.has_target or _disengage_pending:
 		return true
-	if _emergency_clock >= config.emergency_boost_seconds + config.missile_window - CLOCK_EPS:
+	if phase == Phase.EMERGENCY and _emergency_clock >= config.emergency_boost_seconds + config.missile_window - CLOCK_EPS:
 		return true
 	if not cover_claim.is_claimed_by(actor) or not is_instance_valid(cover_claim.source) or cover_claim.source.is_queued_for_deletion() \
 			or not cover_claim.line_of_sight_blocker:

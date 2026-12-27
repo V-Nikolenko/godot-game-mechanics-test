@@ -378,6 +378,9 @@ func test_the_heavy_gunship_takes_its_timings_at_every_level() -> void:
 		var at: StringName = EnemyDifficulty.NAMES[level]
 		_assert_config(g.config, table, level)
 		assert_eq(g.config.boost_takes_cover, [false, true, true, true][level], "boost_takes_cover at %s" % at)
+		# Phase 20 t10 (§2.10): only Very Hard vents behind a wreck; the extra second is not tuned.
+		assert_eq(g.config.vent_takes_cover, [false, false, false, true][level], "vent_takes_cover at %s" % at)
+		assert_eq(g.config.vent_cover_extra, 1.0, "vent_cover_extra at %s" % at)
 		for id: StringName in [HeavyGunshipBrain.BATTERY_PORT, HeavyGunshipBrain.BATTERY_STARBOARD]:
 			var wall := g.modular_hull().mounts_of(id)[1] as BroadsideWallMount
 			assert_almost_eq(wall.charge_seconds, [0.78, 0.6, 0.51, 0.5][level], 1e-5, "%s: the wall's warning at %s" % [id, at])
