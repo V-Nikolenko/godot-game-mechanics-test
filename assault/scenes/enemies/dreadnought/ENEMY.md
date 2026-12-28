@@ -110,6 +110,7 @@ As the hull goes it leaves its three wreck pieces (`_maybe_leave_wreck()`); none
 The brain keeps one unit heading (authoritative once it has ticked) and each tick turns it toward a wanted direction at **per-side** rates, adds the yaw bias,
 then requests `heading × speed + drift` and faces along the heading. The velocity always runs along the nose (plus the listing crab): a ship, never an orbit
 anchor sliding the hull sideways. Every number is in the config groups `Movement`, `Engine loss` and `Assault`.
+Read `brain.heading()` for where it points, never the hull rotation.
 
 **Open Space hunt.** `patrol_anchor` (default: the spawn) is the hunting zone's centre.
 - IDLE / NOTICING: a slow orbit (`idle_speed` 50, `idle_radius` 300) round the anchor; `AnchorIdle` notices the player within `perceive_radius` 1100 of the hull
@@ -151,7 +152,7 @@ ahead it keeps hull centre to edge at least 105 px (half its width is 104) past 
 inside its turning circle cannot be avoided. The ram (LINE_UP, WIND_UP, CHARGE) ignores hazards, so it can be baited into a well; the crippled HOLD cannot
 steer and is dragged; Assault does not steer at all.
 
-**Herding (Phase 19 t13), Open Space HUNT only** (RECOVER included; not on Easy, `herds` false, Phase 20 t11). With both broadsides live, or both dead, and a danger reaching within `herd_range` 900 px of
+**Herding (Phase 19 t13), Open Space HUNT only** (`_herd_side()`; RECOVER included; not on Easy, `herds` false, Phase 20 t11). With both broadsides live, or both dead, and a danger reaching within `herd_range` 900 px of
 the player, it orbits the way that brings it sooner to the far side of the nearest one, with the player in between, so getting away from the ship means moving
 towards the danger. A hull already within `herd_settle_deg` 20° of that point keeps its side; `side_switch_min` still limits switches; `listing` and a single
 live broadside still decide. A danger is what `Hazards.dangers_around()` returns (wells, reactor fields, lit anomalies; not wrecks, jammers or any engine wake).
@@ -397,6 +398,10 @@ hurtbox and the hull's sockets are exact.
 **Known gaps:** the raised Hard caps do nothing against one player (a third weapon at once needs wider gun arcs and is not planned); it cannot steer round a danger that appears inside its turning circle, and its ram ignores hazards (both by design); the torpedo passes through a wreck or asteroid (`EnemyOrdnance` collides with neither, as for the Bomber's pursuit bomb), so cover never stops it; the fan is plain by design and dies on cover even at a player well behind it; beside a well or reactor field its herding cannot stop at the far point, so it turns back and forth about every 10 s and its broadsides stay quiet while it does (the plan reviewer's prototype: about half the broadside rounds at a moving player; not re-measured on the built ship); with one engine it clears a wreck only when the wreck is on its path (the prototype: 18-35 px from the hull centre with the wreck 60 px to one side); in Assault its stern piece can fall onto a fighter that stays at the hull's centre; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Tests
+
+**Spawn and test a Dreadnought through `tests/helpers/dreadnought_fixture.gd`.** A movement row spawns with `opts.bare`: every
+`MountSlots` is freed before the hull enters the tree, so no gun is built. A bare hull also draws a different random sequence, so a row
+about weapons never uses it.
 
 - `tests/helpers/dreadnought_fixture.gd`: `spawn(h, opts)` (seeded, `start_engaged`, physics off unless `physics: true`; `quiet` by default — attack caps 0,
   escort caps 0, `ram_first_delay` 1e6 unless `ram: true`; an unknown `props` key is refused before anything is instantiated), `hand_tick(d, dt)` (the fortress

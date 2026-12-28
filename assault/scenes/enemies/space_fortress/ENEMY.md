@@ -239,7 +239,7 @@ Space, 4 in Assault) run only then. It only requests (`face_toward`, `request_ve
 - **Open Space**: `patrol_anchor` (spawn when unset) is the combat zone's centre (`zone_radius` 600). Hub idle through `AnchorIdle(anchor, 1400, 2600, 0.8,
   home_radius 8)`: IDLE holds the anchor and spins at `idle_spin_rate` 0.08; NOTICING; then HOLD at the station point (the anchor) in `batteries` /
   `shields_exposed`, ±`hold_tolerance` 24 at `hold_speed` 40. From `core_exposed` REPOSITION: every `reposition_period` 8 s (`critical` 5 s) a new station
-  point, the one of 8 points on the 360 px circle round the anchor that is ≥ 250 px from the current point and farthest from the player 1 s ahead (lowest
+  point (`pick_station_point()`), the one of 8 points on the 360 px circle round the anchor that is ≥ 250 px from the current point and farthest from the player 1 s ahead (lowest
   index on a tie), reached at 60 px/s (`critical` 90). **Danger zones (Phase 19 t13):** a point with a danger's edge
   within `danger_clearance` 176 px (the hull) is skipped (all skipped: it stays), and a point with a danger on its line to that predicted position scores
   `danger_side_bonus` 250 px farther (by difficulty 0 / 250 / 350 / 450: on Easy it only keeps out of them), so the player has to come through it. A danger is what `Hazards.dangers_around()` returns (wells, reactor fields, lit
@@ -307,6 +307,10 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 **Known gaps:** the battery arcs let at most two see one point, so the raised Hard caps do nothing (a third weapon at once needs wider gun arcs and is not planned); the spokes and ring are code-drawn (accepted); in Assault the camera pan can take the hull's centre out of view, which silences its weapons (not fixed, and no phase plans it); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope); within 250 px of its station it steers round no wreck (it breaks one a ship left, and passes over a placed one); a gravity well sitting on one of its 8 station points rules out 5 of them, so it moves much less freely beside one; its wreck pieces drift on into the next level section.
 
 ## Tests
+
+**A hand-ticked movement row spawns through `_mover_spawn`** (`test_space_fortress.gd`). It silences the geometry weapons (`QUIET_GEOMETRY`),
+because a volley's spin turns the hull faster than the facing rule, and caps the escorts at 0. A row that reads the `attacks` / `arena`
+snapshot spawns with `_spawn` (the shipped values).
 
 The danger-zone rows are in `tests/integration/test_heavy_hazards.gd` (Phase 19 t13), with its mass, blast and crushing rows; the per-gun sight rows are in `tests/integration/test_gun_line_of_sight.gd`. The battery-light and core-ring-cue rows (Phase 20 t4) are in `tests/integration/test_fortress_weapons.gd`, and `tests/integration/test_mode_compatibility.gd` reaches every ladder rung in both modes (Phase 20 t14).
 

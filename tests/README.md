@@ -1304,6 +1304,13 @@ only; behaviour detail stays in the family's own suite.
   node and failed with an *Unexpected Error* and no assertion to point at).
 - **`ScoreTracker._process` resets any forced combo to 1.0 on the first frame** when `_combo_decay_remaining` is 0, and
   `start_tracking()` turns `_process` on. Call `tracker.set_process(false)` and assert on `tracker.get("_combo")`.
+- **A heavy hull crushes a wreck inside it.** The Heavy Gunship, Carrier, Space Fortress and Dreadnought each carry a
+  `HullCrusher` ([global.md](../docs/architecture/modules/global.md) → *Hazards*). It breaks a runtime wreck (`spawned`) that
+  touches the hull, and a placed one while the hull rams. A row that wants a wreck to stay inside one of these hulls across
+  physics frames must free or disable the crusher.
+- **A test wreck drifts unless you stop it after it enters the tree.** Godot switches physics processing back on when a node
+  with `_physics_process()` becomes ready, so call `set_physics_process(false)` after `add_child()`, or an Assault wreck drifts
+  away from where the row put it.
 
 Entities, the death: `BossDeathSequence` (`integration/test_boss_death_sequence.gd`, on a real fortress) — that the wreck stays in the
 tree after the core dies, that `died`/`was_killed` still fire at that instant (the `ScoreTracker` kill-vs-escape contract), the

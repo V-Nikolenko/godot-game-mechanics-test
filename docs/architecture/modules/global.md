@@ -350,6 +350,9 @@ Gated by `tests/integration/test_enemy_module.gd` (fixture `tests/helpers/fixtur
 
 ### Boss phase ladder — `boss/boss_phase.gd`, `boss/boss_phase_driver.gd` (enemy rework phase 11, t1)
 
+A boss is built from `global/boss/` and `EnemyModule` parts, and launches escorts only through `BossReinforcements` (below).
+Never call one a "station": Open Space has the "Fortuna Space Station".
+
 A boss's phases are data, and the driver that walks them applies nothing (IDEAS §25).
 
 - **`BossPhase`** (flat `Resource`, authored as sub-resources of the driver, never written at runtime): `phase_id`, `Trigger { START,
@@ -1483,7 +1486,8 @@ Nothing here was play-tested; every number is judgement.
 - **Late-system integration (Phase 20).** `JammingStructureConfig.link_cooldown_factor` (0.9 / 0.75 / 0.7 / 0.65: how much a linked tower
   speeds its turret group); `CarrierConfig.guard_seconds` (3 / 6 / 7 / 8); `SpaceFortressConfig.danger_side_bonus` (0 / 250 / 350 / 450),
   `DreadnoughtConfig.herds`, `EnemyRocket.goes_round_cover` and `swaps_blocked_dumb` (`RocketBatteryMount`, `MissileCorvetteConfig`), the last
-  three off on Easy only. Difficulty decides whether and how eagerly a tactic is used, never its distances.
+  three off on Easy only. A pooled rocket gets `goes_round_cover` back from `reset()` because it is in `_RESET_PROPS`. Difficulty decides
+  whether and how eagerly a tactic is used, never its distances, and the random draws are the same either way.
 
 - **The Open Space director and the squad channel (Phase 16 t9).** `EnemyDifficulty.DIRECTOR` / `COMMS` are not map categories but two
   per-level tables, read by `EncounterDirector` ([open_space.md](open_space.md) → *Difficulty*) and `Encounter._init()`. Gates

@@ -128,6 +128,8 @@ where the hull was is run into by the piece behind it, as by any falling wreck.
 - **`WreckScenes.spawn_capital(kind, container, at, rot, velocity) -> Array[Wreck]`** lays them on the turned hull, gives each
   `velocity` plus its outward drift and one new `piece_group`, and attaches them with `spawn_into()`. In Assault only the
   sideways part of the drift applies and every piece falls at 60 px/s.
+- **Art:** `assault/assets/sprites/wrecks/capital/`. Each canvas is the diameter of the piece's collision circle, so **the picture
+  is the collision** ([art README](../../../assets/sprites/wrecks/README.md)). Gate `tests/integration/test_capital_wreck_sprites.gd`.
 - **`solid_once_clear`** (export, default false; true on the nine). Such a wreck is born a **ghost**: body layer 0, hurtbox shape
   disabled, contact box off, `blocks_line_of_sight()` / `stops_enemy_rounds()` / `stops_piercing()` false, alpha 0.55, no damage
   taken, no yield. It still drifts, ages and registers as a hazard, so ships steer round it, but `line_of_sight_blocker` is false,
@@ -185,3 +187,6 @@ Tests: `tests/integration/test_wreck.gd`, which uses real physics on the 16× cl
 rows); `test_wreck_spawning.gd` holds the `spawn_capital()`, group-cap and four-ships-leave-their-hulls rows. The six scenes and the nine pieces are also in
 the rosters of `test_enemy_hurtbox_geometry.gd` and `test_contact_hitbox_geometry.gd`.
 `test_entity_sprite_transparency.gd` sweeps `assault/scenes/hazards/` itself.
+
+Before a test row places a wreck, read the two wreck traps in [tests/README.md](../../../../tests/README.md) →
+*Traps the boss tests had to work around* (a heavy hull crushes it; it drifts unless stopped after `add_child()`).
