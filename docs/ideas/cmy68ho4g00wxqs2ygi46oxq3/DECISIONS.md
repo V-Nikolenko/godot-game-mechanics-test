@@ -104,14 +104,18 @@ can still change when approving the plan.
   systems moves them; they may not grow.
 
 **Coding standards**
-- Written for Godot 4.6. Five rules are new (owner): lines up to 100 characters, a script past 500 lines is a signal to split, `global/` does not
+- Written for Godot 4.6. Five rules are new (owner): code lines up to 100 characters and comments up to 120, a script past 500 lines is a signal to split, `global/` does not
   name code of a mode, comments without project history, no abstraction before a second user. They hold for new and changed code and are advice, not checks.
+- On the page a rule without a mark is existing practice with an example in the code; `(Godot)` marks the engine's guidance the project does not fully
+  follow, `(new)` a rule of this phase.
 - Existing code that differs is listed in section 14 of the page. It is not refactored to comply.
 
 **The migration**
 - Source is `CLAUDE.md` at commit `1142efbe`. Every line has a row in `docs/plans/cmy6kycm3006vo32xi7nityas/migration/<area>.md`, with one of six
   fates: `already there`, `merged`, `moved`, `history`, `wrong`, `stays`. Later phases can use the records to find where a fact went.
-- Copy first; the old file is replaced only when every line has a row.
+- A row quotes the first words of its passage, stands for at most 1,000 characters and names a page and heading that exist; `check_migration.py` beside
+  the records checks this.
+- Copy first; the old file is replaced only when the check passes for the whole file.
 
 **The check**
 - `tests/integration/test_docs_integrity.gd` also reads the links in `.claude/skills/` and `.claude/rules/`, the form of each rule's

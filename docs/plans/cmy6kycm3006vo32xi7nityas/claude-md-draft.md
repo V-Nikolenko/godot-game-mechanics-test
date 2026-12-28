@@ -23,7 +23,8 @@ New knowledge goes there, not here.
 | Why something was built that way | `docs/epics-done/` |
 | Every other document | [map of docs](docs/README.md) |
 
-The module pages and `tests/README.md` are 80–220 KB. Find the heading first, then read that section.
+`assault.md`, `global.md`, `open_space.md` and `tests/README.md` are very long (90–220 KB). Find the heading first, then read
+that section.
 Opening a file of one area loads a short reminder from `.claude/rules/`. It does not load when you only search or use a
 script, so read the area's document before you change something there.
 
@@ -62,8 +63,8 @@ would wipe the graph. More: [tools/codegraph/README.md](tools/codegraph/README.m
 
 ## Git
 
-- Work on **`agent/auto-dev`**. Check with `git branch --show-current` before the first change. No other branches or worktrees
-  unless asked.
+- Work on **`agent/auto-dev`**. Check with `git branch --show-current` before the first change; if you are on another branch,
+  switch first. No other branches or worktrees unless asked.
 - **Never touch `main`**, never force-push, never rewrite history. The owner merges to `main` by hand.
 - **In an AI-Kanban run you neither commit nor push.** The board runs the gate after you, then commits and pushes.
 - In an interactive session, commit and push once the gate is green. Write a subject that names what changed.
