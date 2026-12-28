@@ -179,6 +179,10 @@ across idle and re-engagement, a recalled pair whose tender dies re-engaging; an
 process, with a source sweep that no other test builds a Ph8 probe call; the player-stub trick leaves the exit unchanged; the drone's reversal term bounds a
 framed exit).
 
+**The exit probes.** Build an exit-probe call for the tender or its drones only through `tests/helpers/ph8_exit_keys.gd` (`drone_exit()`,
+`tender_exit()`); a source sweep in `test_laser_tender.gd` fails a hand-built one. Its `prepare` hook is the static
+`prepare_probe`, never a lambda: the memo keys on the `Callable`, and two identical lambdas are not equal.
+
 ## Files
 
 ```

@@ -23,6 +23,8 @@ PixelLab `create_image_pixen`, `view: "high top-down"`. No glow is painted in; t
 
 ## Variants
 
+`EnemyMine.Variant` is append-only. One scene per variant.
+
 | Variant | Scene | Trigger | Own behaviour | Effect |
 |---|---|---|---|---|
 | PROXIMITY | `../mine.tscn` | 80 | none | blast 48 / 30 |
@@ -43,8 +45,8 @@ Shared: `arm_delay` 0.5 s, `warning_time` 0.25 s, `hazard_pad` 60, `body_radius`
   `Hazards.pulse_damage` for the blast (it hurts both sides).
   A big hull (Heavy Gunship, Carrier, Space Fortress, Dreadnought) is reached where the blast or EMP touches its hull, not its centre
   (`HullReach`); on an armoured one the nearest open part pays.
-- **Hazard:** `kind = &"mine"`, `radius = trigger_radius + hazard_pad` 60 (140), `avoid_weight` 1.0, registered on `launch()`, unregistered in `_mark_done()` / `_exit_tree()` / `retire()` /
-  when a fizzle starts, re-registered after a `reparent()`. `registers_hazard = false` and `hazard_pad = 0` are the pre-approved levers (neither was needed). No pull, slow or LOS.
+- **Hazard:** `kind = &"mine"`, `radius = trigger_radius + hazard_pad` 60 (140), `avoid_weight` 1.0, registered on `launch()`, **not in `_enter_tree()`** (a pooled mine idles in its `BulletPool`), unregistered in `_mark_done()` / `_exit_tree()` / `retire()` /
+  when a fizzle starts, re-registered after a `reparent()`. The pre-approved levers on `mine.tscn`, in this order, are `hazard_pad = 0`, then `registers_hazard = false` (neither was needed). No pull, slow or LOS.
 - **Lifetime:** `mine_life` 0 = never fizzles; `retire()` fades without a blast and emits `expired`. `placed = true` → self-owned, no backstop, `mine_life = placed_life` (0), set up by a
   deferred `_start_if_placed()`; the `ProximityArea` mask is set in `launch()`. `carry_velocity` is added to the reported hazard velocity only.
 - **Trap:** `enemy_mine.gd` must not name its own `class_name` (`as EnemyMine`, `Array[EnemyMine]`): the self-reference leaks at exit and fails `verify.sh` with every test green.

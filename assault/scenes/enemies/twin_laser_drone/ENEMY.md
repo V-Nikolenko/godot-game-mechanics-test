@@ -188,6 +188,10 @@ Hub idle (t14, `test_twin_laser_drones.gd`): the Idle config and the radius ineq
 orbit within `idle_radius + 8` with the beam OFF, notice at 649 / not at 651, RETURNING beyond 1500 (not at 1499), an attack in ADVANCE finishing before the
 stand-down, a lone drone circling its anchor. The measured exit is `test_laser_tender.gd`'s (printed and < 10 s, memoised once, the stub trick, the reversal term).
 
+**Writing a row.** A hand-ticked drone test clears the drone body's `collision_mask`: no physics step runs between hand
+ticks, so the broadphase still holds stale bodies. Build an exit probe only through `tests/helpers/ph8_exit_keys.gd`
+(`drone_exit()`); [the Laser Tender](../laser_tender/ENEMY.md) → *Gates* has the rule.
+
 ## Files
 
 ```

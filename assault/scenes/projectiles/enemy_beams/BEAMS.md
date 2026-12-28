@@ -26,6 +26,8 @@ The Pulse Ring is `energy_ring.gd` / `energy_ring.tscn` (`EnergyRing`, see below
 
 ## The owner contract
 
+`EnemyBeam.Kind` and `EnemyBeam.Phase` are both append-only.
+
 - `setup(host, owner_group)` once, before the first `start()`: the **owner set** (never hit) is `host` and every node in `owner_group`.
 - `start(telegraph_override := -1.0, active_override := -1.0)`: OFF / FADE → TELEGRAPH (ignored while TELEGRAPH or ACTIVE: a beam never re-aims
   mid-shot). Negative = the scene export; `active` 0 = held until `cancel()`. Clears the per-target re-hit table.
@@ -115,7 +117,10 @@ A later difficulty tier (Ph16) must stay inside them.
 
 `tests/integration/test_enemy_beams.gd` — the timeline, cancel, re-hit cadence (exact, hand-ticked), telegraph width and colour, swept hit, tips,
 ±1 px width, the Bomber-rectangle exact-shape row, the export table, victims, the owner set, the plated Ram, shield bypass, ordnance, scoring, the
-static `rehit_interval` row, the real-frame player cadence rows (4× clock) and the fairness rows, each with its synthetic boundary.
+static `rehit_interval` row, the real-frame player cadence rows and the fairness rows, each with its synthetic boundary.
+
+The real-player cadence rows run at a **4×** clock, never 8×. At 8× one headless idle frame is longer than the 0.05 s
+between the player's i-frames and the re-hit, so a re-hit is refused and the row goes red at random.
 
 ## Pulse Ring (`EnergyRing`, t3)
 
