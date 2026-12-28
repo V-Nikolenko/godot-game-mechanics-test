@@ -257,7 +257,7 @@ Imports the project, boots it headless (autoloads + main scene), and runs the GU
 delete work to make the gate pass.** If something is genuinely unsalvageable, remove only that part
 and say so explicitly in your final message.
 
-Then: invoke **`updating-project-docs`** if the change was structural (required by `CLAUDE.md`),
+Then: invoke **`game-documentation`** if the change was structural (required by `CLAUDE.md`),
 say in your final message where the plan was departed from (or "no deviations"), and quote the
 review verdict verbatim.
 

@@ -661,6 +661,6 @@ For spawning enemies via `WaveBuilder`, see [`docs/enemy-roster.md`](../enemy-ro
 
 ## Keeping this current
 
-After any structural change to scenes or scripts, invoke the **`updating-project-docs`**
-skill (`.claude/skills/updating-project-docs/`) to keep this hub, the per-entity docs, and
-`CLAUDE.md` in sync.
+After any structural change to scenes or scripts, invoke the **`game-documentation`**
+skill (`.claude/skills/game-documentation/`) to keep this hub, the per-entity docs, the game
+reference and `CLAUDE.md` in sync.

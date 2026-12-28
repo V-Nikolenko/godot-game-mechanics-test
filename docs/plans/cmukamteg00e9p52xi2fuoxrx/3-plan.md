@@ -61,7 +61,7 @@ func set_active_slot(kind: int, slot: int) -> bool               # refuses an em
 - Declare signals with exactly what they emit (`test_signal_emit_arity.gd`). Use `push_warning`, not `push_error`, for bad save data.
 - Menu positions below are art pixels (640×360) inside `ShipLayout`, which has `scale = 2`. Do not pre-multiply. The project filters textures with "nearest", so keep positions whole numbers.
 - Art only through the `pixel-art-generation` skill; look at every image before using it.
-- Finish with the `updating-project-docs` skill and `bash /agent/verify.sh`. If you depart from the plan in a way later work depends on, append a line to `docs/ideas/cmukal7cu008nmr2xvyvt5ein/DECISIONS.md`.
+- Finish with the `game-documentation` skill and `bash /agent/verify.sh`. If you depart from the plan in a way later work depends on, append a line to `docs/ideas/cmukal7cu008nmr2xvyvt5ein/DECISIONS.md`.
 
 ## 1. Problem
 

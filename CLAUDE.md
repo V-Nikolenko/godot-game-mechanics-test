@@ -599,7 +599,8 @@ tracks — the owner re-sizes the task on the board, so it shows what is actuall
 
 After **any structural change** to scenes or scripts — adding, renaming, moving, or
 deleting an **entity, component, module, or mechanic** — you **MUST** invoke the
-**`updating-project-docs`** skill before finishing the task. It walks you through updating
-the affected module doc, `docs/architecture/PROJECT.md`, the relevant per-entity doc, and
-this file. Do not skip it; the knowledge base only stays useful if it is updated alongside
-the code.
+**`game-documentation`** skill before finishing the task. It walks you through updating
+the affected module doc, `docs/architecture/PROJECT.md`, the relevant per-entity doc,
+[the game reference](docs/game-reference.md) (the index of all game content) and this file.
+Use it for any other work on game documents too. Do not skip it; the knowledge base only
+stays useful if it is updated alongside the code.
