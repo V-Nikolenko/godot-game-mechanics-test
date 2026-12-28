@@ -234,7 +234,15 @@ delayed spawns, waits, the ray).
   `get_tree().paused` (it stays `PROCESS_MODE_ALWAYS`). After a DURATION boundary its clock runs one tick ahead of the
   `WaveManager`'s (deterministic; the events themselves are the layout's `LayoutEvent`s).
 - **`LaserRay.physics_clock`** (see Hazards): level lasers count every phase on physics; **level lasers hit only the player**.
+- **A new script that spawns ships with brains must seed them and be listed in `SEEDED` in `test_assault_determinism.gd`, or in
+  `EXEMPT` with a reason.** It seeds each ship before its `add_child()` (`WaveManager.stamp_seed()` with `member_seed()`, see *Wave /
+  spawn system*). The sweep counts a script that instantiates a scene and adds it to an enemy or escort container.
 - Gate: `tests/integration/test_level_clock.gd`.
+- Gate: `tests/integration/test_assault_determinism.gd` hashes every live enemy (scene file, position to 0.01 px, rotation to
+  1e-4 rad, turret mounts), asteroid and enemy round on each physics tick. These runs are equal: deep_space 0–12 s at 16× and 8×,
+  `tests/fixtures/layout/determinism_boundary_layout.tscn` (a section boundary and a seeded asteroid split) at 4× and 16×, and 6 s
+  with camera shake against the same 6 s without. A changed player track inside the camera deadzone gives a different hash. Two
+  source sweeps: no random number in `*_route_actions.gd`, `routes/` or `assault/layout/`, and the `SEEDED` / `EXEMPT` lists above.
 
 ### Enemy routes — the drawn-path data and its math (Phase 15 t2)
 
@@ -302,6 +310,10 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   root's `script` through `PackedScene.get_state()` (walking `get_base_scene_state()`), `describe_scene()` builds a fresh off-tree
   instance of the actions script. **Nothing editor-side ever calls `instantiate()` on an enemy scene** (a non-`@tool` root is a
   placeholder there); gated by a source sweep.
+- **Three script cycles stay open.** `laser_tender.gd`, `carrier_hangars.gd` and `carrier.gd` name neither `RouteFollower` nor
+  `WaveManager`. The route actions name these scripts, so a name in the other direction closes a script cycle that leaks at exit.
+  The actions build the followers and hand them over (`launch_route_pair()`, `cue_launch()`). For the same reason `base_enemy.gd`
+  finds a follower by its `finish_route` method, not by its class name.
 - **Gun actions (t11).** `FighterRouteActions` (`aimed_burst`, `forward_burst`) and `GatlingRouteActions` (`stream`): a telegraph light
   (CHARGING), then a fixed number of rounds at fixed times (ARMED), one direction fixed at the first round (aimed at the player then,
   or the nose), released only while the hull is inside `in_view()` (a round due outside is skipped), no RNG (the Gatling's jitter is a
@@ -319,7 +331,7 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
   `ProjectileLifetime.max_time` (16 / 10 / 7 s). The three rail fallbacks and their `rail_*` fields are deleted. Gate
   `tests/integration/test_route_actions_ordnance.gd`. **The Bomber's warning (Phase 17 t5):** `bay(seconds 0.5)` opens the bay
   doors with a CHARGING light (ARMED stays if `mines` is running); `mines` holds them open while it runs, a bomb 0.4 s after it;
-  `cancel()` closes them. Every level-1 Bomber drop has a `bay` cue 0.3–0.6 s before it (`test_level1_layout_play.gd`).
+  `cancel()` closes them. **Every Bomber drop needs a `bay` cue 0.3–0.6 s before it**; `test_level1_layout_play.gd` checks level 1's.
 - **Heavy hulls on cue (t15).** `HeavyGunshipRouteActions` **ticks every mount itself** on the follower's tick (the brain, which
   ticks them in the AI fight, is suspended): every mount every tick with the player as target, so every live mount tracks; `can_fire`
   only for the cued mount of a part with a running cue (`battery(side port | starboard, bursts 2)`, `cannon(bursts 1)`,
@@ -414,7 +426,7 @@ An Assault level is a scene the owner draws; the sub-sections below (*Level layo
 1. **Open** `assault/scenes/levels/edelia/1/level_1_layout.tscn` (or a new `AssaultLayout` scene) and enable the *Assault Timeline* dock (`addons/assault_layout/`).
 2. **Sections and waves:** an `AssaultLayout` holds `LayoutSection`s (end condition DURATION / WAVES_COMPLETE / ENEMIES_CLEARED); a `LayoutWave` has a trigger time; waves fire in child order.
 3. **Spawns:** a `LayoutSpawn` (a `Path2D`) is one ship; its curve is the route in view pixels (1280 x 720 frame, +y down). Start from a ready-made `assault/layout/templates/<family>_<shape>_<edge>.tres` placed with `LayoutTimelineModel.place()`; do not hand-type a point 0 off its edge.
-4. **Stops and cues:** `RouteStopMarker` pauses the ship; `RouteCueMarker` makes it act (`action` dropdown from `RouteActions.describe_scene()`). A launched route is a `RouteLaunchPath` child. Moving actions hang on a hold-0 stop.
+4. **Stops and cues:** `RouteStopMarker` pauses the ship; `RouteCueMarker` makes it act (`action` dropdown from `RouteActions.describe_scene()`). A launched route is a `RouteLaunchPath` child. Moving actions hang on a hold-0 stop. A Bomber drop needs its `bay` cue first (*Cues and route actions*).
 5. **Events:** `LayoutEvent` (laser columns, the opening `LASER_WALL`, bonus drones, skill challenges). Bosses and structures use `LayoutMotion.OWN` and only those on lint L7's allowlist.
 6. **Check:** the dock shows `LayoutLint` issues; the gate (`test_layout_lint.gd`) fails on any ERROR (L9 crossings and L12 only warn). Density and boss-tail ceilings live in the layout's `LayoutBudget`.
 7. **Clock:** everything runs on physics ticks, ships use no RNG, so the same level and player track give the same result at any frame rate (`test_assault_determinism.gd`).
