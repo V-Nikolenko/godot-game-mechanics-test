@@ -168,13 +168,14 @@ The hull light stands at (0, -64), on bare hull between the core and the stern g
 **An EMP or a suspension (a route)** silences everything at once: every mount `scan(0.0)` (a telegraph never lands), the ring ends (a telegraph goes OFF, an
 expanding band is cancelled and its fade finished on the spot, since the brain is not ticked through the window), the side beams go out the same way, lights OFF.
 **Death** ends the ring and the beams in the same call (`died` → `cancel_pulse()`, `cancel_side_beams()`, `cancel_ram()`).
-Only a tick moves a beam, so **every way the brain stops ticking calls `cancel_side_beams()`**, a new one included.
 
 ## Side beam (Phase 18 t6, plan `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` §2.6, task plan `docs/plans/cmy1juvpu01pkpk2xo1qwdpm2/3-plan.md`)
 
 From `underway` on, the gun on the player's side burns a beam straight out of the flank: a 1.2 s yellow warning line on the exact path (`side_beam_telegraph`, by difficulty), 2.5 s lit, 0.15 s fade, 900 px long (the last 24 px
 do not hurt), 24 px wide where it hurts, 14 damage at most every 0.55 s. It hurts the player, allies, asteroids and other enemies; never the hull, its parts or its drones. It stops at cover
 and is a `&"laser_wall"` hazard to the AI while it warns or is lit.
+
+Only a tick moves a beam, so **every way the brain stops ticking calls `cancel_side_beams()`**, a new one included.
 
 - **Clock:** the first `side_beam_first_delay` 1.0 s after getting underway, then every `side_beam_period` 9.0 s from start to start, counted while the ship fights. A beam that may not start
   waits, due, and starts on the first tick it may. One clock for both sides: **never both at once**.
@@ -415,6 +416,8 @@ The gate files are listed under [Files](#files). Rules for a new test:
   about launches gives its own values.
 - A row that stands at the ship's side from `underway` on meets a side beam. If it needs none, write `side_beam_first_delay = 1e6`.
 - A row that lowers the core to 240 HP in Open Space meets a ram. If it needs none, write `ram_first_delay = 1e6`.
+- A row that keeps a wreck inside the hull across physics frames frees or disables its `HullCrusher`, or the wreck is crushed
+  ([global.md](../../../../docs/architecture/modules/global.md) → *Hazards*).
 
 ## Files
 

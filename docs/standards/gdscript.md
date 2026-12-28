@@ -72,8 +72,9 @@ or not fully, follow yet. A rule marked *(new)* is one the project adds here. Ho
 
 ## 7. State, time and randomness
 
-- Players and racers use a `StateMachine` with one `State` per file (`assault/scenes/player/states/`). Enemies use an
-  `EnemyBrain` with an `EnemyMover`, or an `enum` phase in their script.
+- The player uses a `StateMachine` and racers use a `RacerStateMachine`, both with one `State` per file
+  (`assault/scenes/player/states/`). Enemies use an `EnemyBrain` with an `EnemyMover`, or an `enum` phase in their
+  script.
 - An enum whose values are stored or compared as numbers only grows at the end. Example: `EnemyBeam.Kind`.
 - **Enemies, enemy weapons, levels and encounters count `delta` on the physics tick**; a clock is over at `x <= 1e-6`
   (`LevelDirector.CLOCK_EPSILON`). No `Timer`, `_process` or `create_timer()` decides when an enemy acts or a level
@@ -111,7 +112,7 @@ or not fully, follow yet. A rule marked *(new)* is one the project adds here. Ho
 - Measure before optimising *(Godot)*.
 - Pool what enemies and allies fire often ([BULLET_POOL.md](../BULLET_POOL.md)). The player's bullets are unpooled on
   purpose.
-- Anything that can print more than once per frame or once per hit goes behind `if OS.is_stdout_verbose():`
+- Anything that can print every frame or every hit goes behind `if OS.is_stdout_verbose():`
   (`Health`, `StateMachine`); run Godot with `--verbose` to see it. `push_warning` / `push_error` stay unconditional:
   they are for things that should not happen.
 - Keep a reference to a fixed node instead of looking it up every frame *(Godot)*. Asking a group for things that come
@@ -165,7 +166,7 @@ one character.
 | Signals connected by reference | 10 connections by name, where only a `Node` is known, for example in `encounter.gd` |
 | Signal names in the past tense | some are not, for example `state_transition`, `movement_lock`, `action_single_press` |
 | Levels and gameplay count on the physics tick | `skill_challenge_runner.gd` ends a skill challenge with `create_timer()`, and so does the EMP Blast's stun of a legacy enemy; a `LaserRay` without `physics_clock` uses timers; `ScrollController` and the combo window of `ScoreTracker` run in `_process`; the two bosses free their wreck by a `Timer` node |
-| States run on the physics tick | `StateMachine` calls `process_physics()` from `_process`, so the states of players and racers run on drawn frames |
+| States run on the physics tick | `StateMachine` calls `process_physics()` from `_process`, so the player's states run on drawn frames |
 | File name matches the class | 21 do not, for example `health_component.gd` (`Health`) |
 | A `##` comment on a class and its exports | about 1 script in 10 has none near its top, and about 600 of 2,000 exports have none |
 | `class_name` before `extends` | 14 scripts in `infiltration/` have the other order |

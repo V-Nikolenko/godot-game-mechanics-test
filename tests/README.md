@@ -1184,6 +1184,13 @@ point of the suite is that a behaviour change is a *visible* change.
   — see the file's header). Its first run caught a live instance of the same drift in
   `MovementController.action_single_press`/`action_double_press`, fixed alongside it.
 
+- **After awaiting a `LevelDirector` wait, let the tick finish before you free the director**
+  (`await get_tree().physics_frame`). The test resumes inside the director's own `_wait_tick` emission, and freeing it there
+  is "Attempted to free a locked object", a `SCRIPT ERROR` that is fatal in the gate.
+
+- **Assert a reused pooled bullet on what `BulletPool.acquire()` returns, never on `_idle.size()`**, which reads healthy
+  even when the bullet was freed behind the pool's back.
+
 - Components that need a `_ready()` pass (`Health` builds its i-frame `Timer` there; `Shield`
   builds its regen `Timer` there) must actually be in the tree. Add the host to the tree *first*,
   then add the component to the host. `Health` no longer needs a parent to take damage — its
@@ -1234,7 +1241,7 @@ Levels: the `station_assault` section (`integration/test_station_assault_section
 timeout and its free-on-expiry path, and Level 1's section order and boss wave; `integration/test_level1_fortress_section.gd` replays it.
 Projectiles: player-bullet lifetime (`integration/test_player_bullet_lifetime.gd`) — the pass-through rule the boss's armoured hull
 depends on, the off-screen self-free every `WeaponBehavior` must hand its bullets, the boundary case that the same free must **not**
-reach a pooled bullet (asserted on `BulletPool.acquire()`, never on `_idle.size()`, which reads healthy even on the broken build), and
+reach a pooled bullet, and
 a characterization pin on what `PierceModule` does today.
 Hazards: `LaserRay.hit_mask_override` (`integration/test_laser_ray_hit_mask.gd`) — pins the shared default mask `128 | 256 | 512` so
 the race hazards and Level 1's laser columns cannot be silently narrowed, and pins that `0` means "use the default" rather than
@@ -1360,10 +1367,8 @@ only; behaviour detail stays in the family's own suite.
   node and failed with an *Unexpected Error* and no assertion to point at).
 - **`ScoreTracker._process` resets any forced combo to 1.0 on the first frame** when `_combo_decay_remaining` is 0, and
   `start_tracking()` turns `_process` on. Call `tracker.set_process(false)` and assert on `tracker.get("_combo")`.
-- **A heavy hull crushes a wreck inside it.** The Heavy Gunship, Carrier, Space Fortress and Dreadnought each carry a
-  `HullCrusher` ([global.md](../docs/architecture/modules/global.md) → *Hazards*). It breaks a runtime wreck (`spawned`) that
-  touches the hull, and a placed one while the hull rams. A row that wants a wreck to stay inside one of these hulls across
-  physics frames must free or disable the crusher.
+- **A heavy hull crushes a wreck inside it** (`HullCrusher`, [global.md](../docs/architecture/modules/global.md) → *Hazards*):
+  a row that keeps a wreck there across physics frames frees or disables the crusher.
 - **A test wreck drifts unless you stop it after it enters the tree.** Godot switches physics processing back on when a node
   with `_physics_process()` becomes ready, so call `set_physics_process(false)` after `add_child()`, or an Assault wreck drifts
   away from where the row put it.
@@ -1383,9 +1388,7 @@ does not advance while the wreck is present, and that the run finishes well insi
 > **Since Phase 15 t5 delayed spawns are no longer timers.** `WaveManager` keeps a `.delay()` / formation stagger in a pending
 > list counted down on physics ticks (`advance()`, `pending_count()`), so a freed `WaveManager` strands nothing and this trap
 > (and "the third half" below) cannot leak any more. They are kept as history; the zeroing in `test_level_1_sequence.gd`
-> still keeps that run short. The LevelDirector waits ride `physics_frame` now: a test that awaits one resumes inside the
-> director's own `_wait_tick` emission, so let that tick finish (`await get_tree().physics_frame`) before the director is
-> freed, or Godot reports "Attempted to free a locked object" (a `SCRIPT ERROR`, fatal in the gate).
+> still keeps that run short.
 
 `test_level_1_sequence.gd` compresses the real Level 1 sections to run in seconds. Zeroing every
 `WaveResource.trigger_time` and `SpawnEntryResource.spawn_delay` is **not enough**:

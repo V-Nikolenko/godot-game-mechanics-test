@@ -18,7 +18,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | 228 | **Seeking ordnance (t4):** a player seeker joins | already there | global.md → Seeking ordnance (Phase 9 t4) |
 | 228 | **A player rocket never hits another player rocket** | already there | global.md → Seeking ordnance (Phase 9 t4); PROJECT.md → Electronic warfare |
 | 229 | **EMP (t5):** | already there | global.md → EMP, Phase 9 |
-| 229 | A beam brain of a mover-driven ship must override | merged | global.md → EMP, Phase 9 |
+| 229 | A beam brain of a mover-driven ship must override | merged | global.md → Enemy AI |
 | 229 | Steering `EnemyRocket`s are in | already there | global.md → EMP, Phase 9 |
 
 ## A turret group linked to a jammer

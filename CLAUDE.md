@@ -16,7 +16,8 @@ New knowledge goes there, not here.
 | How code is written here | [coding standards](docs/standards/gdscript.md) |
 | How one mode works | [assault](docs/architecture/modules/assault.md), [open space](docs/architecture/modules/open_space.md), [infiltration](docs/architecture/modules/infiltration.md), [shell](docs/architecture/modules/shell.md) |
 | A shared component and how to wire it | [global.md](docs/architecture/modules/global.md), its integration recipes; edge cases in its test in `tests/unit/` |
-| One enemy, hazard, structure or racer | `ENEMY.md`, `HAZARD.md`, `STRUCTURE.md` or `RACER.md` beside its scene |
+| One enemy, hazard, structure or racer, and the traps of testing it | `ENEMY.md`, `HAZARD.md`, `STRUCTURE.md` or `RACER.md` beside its scene |
+| Mines or enemy beams | [MINES.md](assault/scenes/projectiles/enemy_ordnance/mines/MINES.md), [BEAMS.md](assault/scenes/projectiles/enemy_beams/BEAMS.md) |
 | What is in the game, and where it is described | [game reference](docs/game-reference.md) |
 | How to spawn an enemy | [enemy roster](docs/enemy-roster.md) |
 | How to run and write tests | [tests/README.md](tests/README.md) |
@@ -54,8 +55,8 @@ would wipe the graph. More: [tools/codegraph/README.md](tools/codegraph/README.m
 
 ## Before you finish
 
-- Tests are GUT, in `tests/`, and mostly pin today's behaviour, bugs included. **Read [tests/README.md](tests/README.md) before
-  you write one**: save files, signal arguments and abandoned waits cause failures that have nothing to do with your code.
+- Tests are GUT, in `tests/`, and mostly pin today's behaviour, bugs included. **Before you write one, read [tests/README.md](tests/README.md)
+  and the document of what you test**: save files, signal arguments and abandoned waits cause failures that have nothing to do with your code.
 - The gate is `bash /agent/verify.sh`: import, start, all tests, no leaked objects. Without that script:
   `godot --headless --path . --import`, then
   `godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`.

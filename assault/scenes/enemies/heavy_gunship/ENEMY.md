@@ -283,7 +283,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 
 ## Tests
 
-The gate files are listed under [Files](#files). Three rules for a new test:
+The gate files are listed under [Files](#files). Rules for a new test:
 
 - **Build an exit-probe call only through `tests/helpers/ph10_exit_keys.gd`** (`heavy_gunship_exit()`, with the static `prepare_probe`): the probe
   is memoised on its arguments, so a hand-built call can measure a second time. `test_heavy_gunship.gd` sweeps the tests for one and fails.
@@ -291,6 +291,8 @@ The gate files are listed under [Files](#files). Three rules for a new test:
   `move_and_slide()` moves by the last idle frame's delta, so the mover turns the hull from a moved position and a boost swings it off its facing.
   The helper scales `Engine.time_scale` by 1e-6 until `after_each`, so the delta is about 0 on any machine; waiting for a short frame instead failed
   on a slow one. The row awaits no physics frame afterwards, because none would come.
+- A row that keeps a wreck inside the hull across physics frames frees or disables its `HullCrusher`, or the wreck is crushed
+  ([global.md](../../../../docs/architecture/modules/global.md) → *Hazards*).
 - A test that needs a ship with no brain uses the [Bonus Drone](../bonus_drone/ENEMY.md), not this one.
 
 ## Files

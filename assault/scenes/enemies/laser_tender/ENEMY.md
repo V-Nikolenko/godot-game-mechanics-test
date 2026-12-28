@@ -121,6 +121,9 @@ A flies a private copy of `route_a` with `beam_on` / `beam_off` cues at those se
 the tender out of view or EMP'd, or empty cradles (one launch: nothing rearms on a route). Lint L8's tail is the longer launch route's total
 (`cue_tail()`, without the drones' exit overrun). Gate `tests/integration/test_route_actions_twin.gd`.
 
+**`laser_tender.gd` names neither `RouteFollower` nor `WaveManager`.** Either name closes a script cycle with the route
+actions that leaks at exit. The actions build the followers and hand them over.
+
 ## Spawning
 
 - `b.laser_tender().at(x, y)` (`WaveBuilder.LASER_TENDER`), camera-relative like every ship spawn. See [`docs/enemy-roster.md`](../../../../docs/enemy-roster.md).

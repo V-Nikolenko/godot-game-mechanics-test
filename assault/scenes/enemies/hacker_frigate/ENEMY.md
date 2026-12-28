@@ -140,13 +140,6 @@ hook (`pulse_lock_seconds` > 0, player within `pulse_trigger_range` and in sight
 cooldown draw (the cue decides; no rng). `cancel()` folds the tell; darts in flight finish. Described duration 2.5 s, `ordnance_tail` 0 (the
 `DartPool` does not persist past the ship). Gate `tests/integration/test_route_actions_heavy.gd`.
 
-### Test seams
-
-`force_orbit_direction(dir)` (±1; a cone still overrides it while inside), `orbit_speed(dir)`, `held_range()`, `in_cone`,
-`cone_kind`, `view_clamp_bound`, `break_offs`, `start_engaged`, `patrol_anchor`. The pulse (read-only): `pulse_cooldown`, `pulses_fired`, `telegraphs`,
-`telegraph_cancels`, `darts_fired`, `claims_this_pulse`, `live_darts()`; on the ship `dart_pool()`, `dish_open()`, `tell_kind()`, `charge_ring_radius()`,
-`ripple_count()`. **A long movement row must switch the pulse off** (`first_pulse_delay = 1000`, as `test_hacker_frigate.gd::_spawn()` does).
-
 ---
 
 ## Measured cone exits (t8, GUT)
@@ -178,6 +171,13 @@ per Assault life, EMP, fairness on both real player scenes and the arc through t
 Roster gates: `test_enemy_contact_damage.gd`, `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd`,
 `test_base_enemy.gd` (tow table: TELEGRAPH / PULSE refuse), `test_enemy_dual_mode.gd` (hazard profile, closes to its range in both modes),
 plus the automatic sweeps.
+
+### Test seams
+
+`force_orbit_direction(dir)` (±1; a cone still overrides it while inside), `orbit_speed(dir)`, `held_range()`, `in_cone`,
+`cone_kind`, `view_clamp_bound`, `break_offs`, `start_engaged`, `patrol_anchor`. The pulse (read-only): `pulse_cooldown`, `pulses_fired`, `telegraphs`,
+`telegraph_cancels`, `darts_fired`, `claims_this_pulse`, `live_darts()`; on the ship `dart_pool()`, `dish_open()`, `tell_kind()`, `charge_ring_radius()`,
+`ripple_count()`. **A long movement row must switch the pulse off** (`first_pulse_delay = 1000`, as `test_hacker_frigate.gd::_spawn()` does).
 
 ## Design checklist (IDEAS §43)
 

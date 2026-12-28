@@ -18,7 +18,7 @@ numbers inside a passage are history: the dossier `docs/epics-done/cmug256uq0059
 | 256 | **Assault level time runs on physics ticks | already there | assault.md → The level clock |
 | 256 | Level lasers set `LaserRay.physics_clock` | already there | assault.md → Hazards; assault.md → The level clock |
 | 256 | Every wave spawn is stamped before | already there | assault.md → Wave / spawn system |
-| 256 | A test awaiting a director wait | already there | tests/README.md → The leak trap has a second half |
+| 256 | A test awaiting a director wait | already there | tests/README.md → House rules |
 
 ## The old mover, route spawns, things that are not enemies
 
@@ -43,7 +43,7 @@ numbers inside a passage are history: the dossier `docs/epics-done/cmug256uq0059
 | 481 | **Ordnance on cue (Phase 15 t14):** | merged | assault.md → Cues and route actions; bomber/ENEMY.md → Behaviour |
 | 482 | **Heavy hulls on cue (Phase 15 t15):** | already there | assault.md → Cues and route actions; heavy_gunship/ENEMY.md → On an Assault route; hacker_frigate/ENEMY.md → On an Assault route |
 | 483 | **Twin pairs and the tender on cue | already there | assault.md → Cues and route actions; twin_laser_drone/ENEMY.md → On an Assault route; laser_tender/ENEMY.md → On an Assault route |
-| 483 | **`laser_tender.gd` names neither | moved | assault.md → Three script cycles stay open |
+| 483 | **`laser_tender.gd` names neither | moved | assault.md → Three script cycles stay open; laser_tender/ENEMY.md → On an Assault route |
 | 483 | Lint L8 sums `RouteActions.cue_tail | already there | assault.md → Cues and route actions |
 | 484 | **The Carrier on cue (Phase 15 t17):** | already there | assault.md → Cues and route actions; carrier/ENEMY.md → On an Assault route |
 | 484 | **`carrier_hangars.gd` / `carrier.gd` name neither | moved | assault.md → Three script cycles stay open |

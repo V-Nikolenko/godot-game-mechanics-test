@@ -24,7 +24,7 @@ and the *Testing* bullet of `PROJECT.md` (lines 346-417, second table).
 | 333-339 | `tests/integration/test_enemy_contact_damage.gd` is a third | merged | tests/README.md → The exceptions |
 | 340-347 | `tests/integration/test_contact_hitbox_geometry.gd` is a fourth | already there | tests/README.md → The exceptions |
 | 348-354 | `tests/integration/test_enemy_hurtbox_geometry.gd` is a fifth | already there | tests/README.md → The exceptions |
-| 355-363 | `tests/integration/test_player_bullet_lifetime.gd` is a sixth | already there | tests/README.md → The exceptions; tests/README.md → Coverage today |
+| 355-363 | `tests/integration/test_player_bullet_lifetime.gd` is a sixth | already there | tests/README.md → The exceptions; tests/README.md → Coverage today; tests/README.md → House rules |
 | 364-366 | `tests/integration/test_level_director_polling.gd` is a seventh | already there | tests/README.md → The exceptions |
 | 366 | That last one is the reason it exists | already there | tests/README.md → Traps the boss tests had to work around |
 | 367-369 | `SceneTreeTimer` on every early return, and a leak | wrong | `/agent/verify.sh` step 3 greps the GUT output for leaked objects and fails (`GATE FAIL: the GUT run leaked objects at exit`), so a leaking suite does not pass |

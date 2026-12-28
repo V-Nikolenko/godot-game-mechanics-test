@@ -314,6 +314,9 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 
 ## Tests
 
+**A row that keeps a wreck inside the hull across physics frames frees or disables its `HullCrusher`**, or the wreck is crushed
+([global.md](../../../../docs/architecture/modules/global.md) → *Hazards*).
+
 **A hand-ticked movement row spawns through `_mover_spawn`** (`test_space_fortress.gd`). It silences the geometry weapons (`QUIET_GEOMETRY`),
 because a volley's spin turns the hull faster than the facing rule, and caps the escorts at 0. A row that reads the `attacks` / `arena`
 snapshot spawns with `_spawn` (the shipped values).

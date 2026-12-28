@@ -40,7 +40,7 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 | 129 | **The screen (Phase 19 t15):** | already there | carrier/ENEMY.md → The screen; assault.md → drones screen it first |
 | 129 | **Its phase ladder (Phase 18 t5):** | merged | carrier/ENEMY.md → Phase ladder |
 | 129 | **Its side beam and attack gate | merged | carrier/ENEMY.md → Side beam; carrier/ENEMY.md → The attack gate |
-| 129 | **a new Carrier mount must be bound to it** | merged | carrier/ENEMY.md → The attack gate; carrier/ENEMY.md → Death |
+| 129 | **a new Carrier mount must be bound to it** | merged | carrier/ENEMY.md → The attack gate; carrier/ENEMY.md → Death; carrier/ENEMY.md → Side beam |
 | 129 | The route cue `side_beam(side)` ignores | already there | carrier/ENEMY.md → On an Assault route |
 | 129 | A row at a side angle from `underway` | moved | carrier/ENEMY.md → Tests |
 | 129 | **The AI's warning is `CarrierConfig.side_beam_telegraph`** | already there | carrier/ENEMY.md → Side beam; carrier/ENEMY.md → longer warnings and openings |

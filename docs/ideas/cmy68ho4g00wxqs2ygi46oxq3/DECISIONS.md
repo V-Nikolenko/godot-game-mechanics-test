@@ -131,3 +131,44 @@ can still change when approving the plan.
 **Deferred**
 - Splitting `assault.md`, `global.md` and `tests/README.md`; the system bullets in `PROJECT.md`; typing the last untyped declarations and switching on
   Godot's warning; splitting the long enemy brains; the board's own prompt, which only the owner can change.
+
+## Phase 2 - as built (2026-12-28)
+
+Full report: `docs/epics-done/cmy6kycm3006vo32xi7nityas/REPORT.md`.
+
+**Built**
+- `CLAUDE.md`: from 611 lines and 118,063 characters to under 100 lines and about 7,000 characters. The gate fails above 200 lines or
+  12,000 characters.
+- `docs/standards/gdscript.md`: 14 numbered headings, Godot 4.6. It is the home of general code rules.
+- `.claude/rules/`: `gdscript`, `scenes_resources`, `tests`, `enemies`, `projectiles_hazards`, `levels`, `open_space`.
+- `tests/integration/test_docs_integrity.gd`: now 26 tests; also reads the links of skills and rules, the form of each rule's `paths`, and
+  the sizes.
+- The `feature-workflow`, `game-documentation` and `pixel-art-generation` skills point to the standards.
+- `.claude/settings.local.json` and `.claude/worktrees/` left the repository and are ignored.
+- Migration records, one row per passage of the old file: `docs/plans/cmy6kycm3006vo32xi7nityas/migration/`, checked by
+  `check_migration.py` beside them. The old file is `git show 1142efbe:CLAUDE.md`.
+- Proved at closing: only `CLAUDE.md` loads at the start, all seven rules load on a matching read, the four project skills are listed.
+
+**Deviations from the plan**
+- Decisions above hold, with the owner defaults.
+- `CLAUDE.md` differs from the draft: only spawn, formation and `WaveBuilder` offsets are design units; it names `MINES.md` and `BEAMS.md`;
+  it says an element's page holds its test traps and is read before writing a test.
+- The closing lookup of 20 old facts found 9 at first, 1 partly and 10 not: nothing was lost, but the facts stood under headings or on
+  pages a session would not choose. They were moved or completed where a reader looks (see the report).
+- The coding standards said racers use `StateMachine`. They use `RacerStateMachine`, on the physics tick. Corrected.
+
+**What later phases must know**
+- A new fact goes under the heading that somebody doing that work would open. A fact that stands on the right page under an unrelated
+  heading was missed in the lookup.
+- When text moves or a heading is renamed, `check_migration.py coverage` reports rows that name a place that is gone. It is not part of
+  the gate.
+- `PROJECT.md` → *Conventions* still has 25 bullets about single systems (most of the page). The phase about shared systems moves them.
+- Page sizes, characters, before → after this phase: `PROJECT.md` 79K → 60K, `assault.md` 167K → 171K, `global.md` 191K → 194K,
+  `open_space.md` 89K → 93K, `tests/README.md` 214K → 223K.
+
+**Gaps left**
+- No element or system document was written; no module page was split.
+- Only 20 facts were looked up; others may stand under headings a session would not choose.
+- A rule does not load for `sed`, a search, the code graph or the Godot MCP.
+- Whether sessions work better with the short file is not measured.
+- The board's prompt still tells tasks to read `PROJECT.md`; only the owner can change it.

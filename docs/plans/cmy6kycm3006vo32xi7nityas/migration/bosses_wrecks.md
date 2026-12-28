@@ -49,11 +49,11 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 |---|---|---|---|
 | 147-150 | **Capital wreck pieces (Phase 19 t10, t11):** | already there | wreck/HAZARD.md → Capital ship pieces and the ghost; assault.md → Capital wreck pieces |
 | 151-153 | **The four heavy hulls crush wrecks (Phase 19 t12):** | already there | global.md → Hull crushing; assault.md → The four heavy hulls crush wrecks |
-| 153-154 | A row that wants a wreck to stay inside | moved | tests/README.md → Traps the boss tests had to work around |
+| 153-154 | A row that wants a wreck to stay inside | moved | tests/README.md → Traps the boss tests had to work around; global.md → Hull crushing |
 | 154 | Gate: the crushing rows of | already there | wreck/HAZARD.md → A capital hull crushes it |
 | 155-157 | **A big hull is reached at its hull (Phase 19 t6):** | already there | global.md → Hazards; space_fortress/ENEMY.md → Stats; heavy_gunship/ENEMY.md → Stats |
 | 158-160 | **Enemy beams and rings hurt parts too (Phase 19 t17):** | merged | assault.md → EnergyHitScan; global.md → Destructible parts of a large enemy; space_fortress/ENEMY.md → Stats |
-| 161-164 | **The Carrier and the Fortress have mass (Phase 19 t7):** | already there | carrier/ENEMY.md → Hazards and wells; space_fortress/ENEMY.md → Brain; global.md → Hazards |
+| 161-164 | **The Carrier and the Fortress have mass (Phase 19 t7):** | already there | carrier/ENEMY.md → Hazards and wells; space_fortress/ENEMY.md → Brain; global.md → Hazards; global.md → Enemy AI |
 | 165-167 | **The Dreadnought steers by its heading (Phase 19 t8):** | already there | dreadnought/ENEMY.md → Steering round danger; global.md → Hazards |
 | 168-170 | **Danger zones (Phase 19 t13):** | merged | space_fortress/ENEMY.md → Danger zones; dreadnought/ENEMY.md → Herding; global.md → Hazards |
 | 171-173 | **Hazard tactics by difficulty (Phase 20 t11):** | merged | global.md → Late-system integration |

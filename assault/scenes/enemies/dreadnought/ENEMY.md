@@ -399,6 +399,9 @@ hurtbox and the hull's sockets are exact.
 
 ## Tests
 
+**A row that keeps a wreck inside the hull across physics frames frees or disables its `HullCrusher`**, or the wreck is crushed
+([global.md](../../../../docs/architecture/modules/global.md) → *Hazards*).
+
 **Spawn and test a Dreadnought through `tests/helpers/dreadnought_fixture.gd`.** Behaviour rows run in both harnesses. A movement row spawns with `opts.bare`: every
 `MountSlots` is freed before the hull enters the tree, so no gun is built. A bare hull also draws a different random sequence, so a row
 about weapons never uses it.
