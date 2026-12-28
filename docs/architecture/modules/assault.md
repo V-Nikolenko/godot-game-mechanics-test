@@ -422,11 +422,13 @@ reflection. Gate `tests/unit/test_route_timeline.gd`.
 ### Levels are layouts — how to draw one (Phase 15 close)
 
 An Assault level is a scene the owner draws; the sub-sections below (*Level layouts*, *Layout lint*, *The timeline dock*) are the reference.
+Every enemy ship a layout spawns, bosses apart, flies its drawn route with its brain suspended (*Flying a route*) and acts only
+through cues (*Cues and route actions*).
 
 1. **Open** `assault/scenes/levels/edelia/1/level_1_layout.tscn` (or a new `AssaultLayout` scene) and enable the *Assault Timeline* dock (`addons/assault_layout/`).
 2. **Sections and waves:** an `AssaultLayout` holds `LayoutSection`s (end condition DURATION / WAVES_COMPLETE / ENEMIES_CLEARED); a `LayoutWave` has a trigger time; waves fire in child order.
 3. **Spawns:** a `LayoutSpawn` (a `Path2D`) is one ship; its curve is the route in view pixels (1280 x 720 frame, +y down). Start from a ready-made `assault/layout/templates/<family>_<shape>_<edge>.tres` placed with `LayoutTimelineModel.place()`; do not hand-type a point 0 off its edge.
-4. **Stops and cues:** `RouteStopMarker` pauses the ship; `RouteCueMarker` makes it act (`action` dropdown from `RouteActions.describe_scene()`). A launched route is a `RouteLaunchPath` child. Moving actions hang on a hold-0 stop. A Bomber drop needs its `bay` cue first (*Cues and route actions*).
+4. **Stops and cues:** `RouteStopMarker` pauses the ship; `RouteCueMarker` makes it act (`action` dropdown from `RouteActions.describe_scene()`). A launched route is a `RouteLaunchPath` child. Moving actions hang on a hold-0 stop, never on a time cue. A Bomber drop needs its `bay` cue first (*Cues and route actions*).
 5. **Events:** `LayoutEvent` (laser columns, the opening `LASER_WALL`, bonus drones, skill challenges). Bosses and structures use `LayoutMotion.OWN` and only those on lint L7's allowlist.
 6. **Check:** the dock shows `LayoutLint` issues; the gate (`test_layout_lint.gd`) fails on any ERROR (L9 crossings and L12 only warn). Density and boss-tail ceilings live in the layout's `LayoutBudget`.
 7. **Clock:** everything runs on physics ticks, ships use no RNG, so the same level and player track give the same result at any frame rate (`test_assault_determinism.gd`).
@@ -486,8 +488,8 @@ Route ships always fly Normal numbers, so Assault difficulty is what a layout **
   Sections, waves and stops are never masked. Boss bay routes (`ReinforcementBay`) compile at Normal: no mask there.
 - **Seeds stay put.** `compile()` writes `SpawnEntryResource.seed_index`, the spawn's position in its wave **as if nothing were
   masked** (a spawn with no enemy takes none); `WaveManager` seeds from it instead of the list position. So a spawn dropped at one
-  difficulty moves no other seed. **Adding** a masked spawn does move the Normal seeds of the spawns after it: put a new
-  difficulty-only spawn **last** in an existing wave.
+  difficulty moves no other seed. **Adding** a masked spawn takes a place in that count, so it moves the Normal seeds of the
+  spawns after it: a new difficulty-only spawn goes **last** in an existing wave.
 - **The mission's level.** `Level1Director` resolves `difficulty_override` (test seam, -1) or `EnemyDifficulty.current()` once in
   `_ready()`, compiles sections and events with it and sets `WaveManager.difficulty`. `WaveManager` (-1 = stamp nothing) writes
   `difficulty_override` on every spawned node that has it, before `add_child()` and before `on_spawned`; `TurretGroup` forwards it to
@@ -557,7 +559,7 @@ rule's box), classes are `root_classes(scene)` (root script `get_global_name()` 
 | L8 `clears_in_time` | ERROR | ENEMIES_CLEARED: (a) start + life + max `ordnance_tail` <= last trigger + timeout, an INF tail fails; (b) an OWN spawn off `cleared_own_allowlist` (SpaceFortress) |
 | L9 `laser_crossing` | WARNING | a copy's hull crosses a level laser (columns x +- 28, LASER_WALL rays from `wall_rays()`) between the event and `LaserRay.lethal_window(warn, active).y` (charge-up included), at the box centre. Harmless: level lasers hit only the player |
 | L10 `density` | ERROR | per section the budget lists, peak alive copies per class group <= `peak[section][group]` (a listed section's missing group is 0) |
-| L11 `names` | ERROR | copy names unique across the layout; a `NAME_PARAMS` param (`partner`, `target`) holds another copy's **full** name, alive in the same section at the cue time |
+| L11 `names` | ERROR | copy names unique across the layout; a `NAME_PARAMS` param (`partner`, `target`) holds another copy's **full** compiled name (`<section>/<wave>/<spawn>[_t<k>][_m]`, the `WaveManager.live_spawn()` key), alive in the same section at the cue time |
 | L12 `section_time` | WARNING | a DURATION section's last trigger and every copy's route end fit its duration |
 | L13 `no_emp_in_assault` | ERROR | no EMP zone, sector jammer, EMP mine, EMP-laying minefield (`w_emp` > 0 or an EMP child mine) or `lay` cue with `variant` EMP |
 | L14 `difficulty_mask` | ERROR | every `LayoutSpawn`, `RouteCueMarker` (launch paths' too) and `LayoutEvent` has a `difficulty_mask` naming at least one of the four difficulties and no bit above them; the same at every difficulty |
@@ -580,6 +582,10 @@ identical issues; level 1's lint fell from about 1.07 s to 0.40 s.
 copy flying that very route (it is immutable once built). A differential run over level 1 and three fixtures at all four
 difficulties gave identical issues; level 1's lint fell from about 0.40 s to 0.30 s.
 
+**Known gap:** no ERROR checks that a ship of a `DURATION` section, its ordnance included, is gone before the next
+`ENEMIES_CLEARED` section's last trigger. L8 judges only the copies of the `ENEMIES_CLEARED` section itself, and L12 only warns
+that a ship is still on its route after its own section's duration.
+
 **Not modelled:** the player's EMP Blast holds a route ship up to 5 s, so L8 / L10 are exact only for a player who never fires it;
 L10 does not count OWN spawns (a turret group's members, a jammer) or ships a launcher sends out; formation slots after the first
 share their name at runtime and are skipped by L11.
@@ -597,7 +603,7 @@ DefenseTurret (+ `heavy_emplacement.tscn`), LaserRay), `cleared_own_allowlist`, 
 | heavies | `test_level1_heavy_spawns.gd::_LEGACY_PEAK_HEAVIES` *(retired in Phase 15 t20b)* (+ the planet_approach carrier, `EXPECTED_PH10_CARRIER`) | 1 | 1 | 3 | 1.0 |
 
 `asteroid_belt` and `station_assault` are listed empty (every group 0). Gate `tests/integration/test_layout_lint.gd` (clean fixture
-`tests/helpers/fixture_lint_clean_layout.tscn`).
+`tests/helpers/fixture_lint_clean_layout.tscn`; its sweep also fails if it does not find `level_1_layout.tscn`).
 
 
 ### The timeline dock — `LayoutTimelineModel` and `addons/assault_layout/` (Phase 15 t9)
@@ -634,8 +640,9 @@ so every cue's `stop` index keeps its stop), `point_near()`, `add_cue(spawn, t, 
 orbit-dash, ram line charge TOP and LEFT, the corner sniper, gatling flank, bomber / mine layer cross, corvette arc, gunship broadside, support
 escort, hacker arc, carrier hold, tender hold, twin pair wall, ally rise, asteroid fall). Each sets `entry_edge` and `slide_range`, puts point 0 on
 level 1's canonical spawn line for its edge (TOP y -440, LEFT x -360, BOTTOM y 1160; TOP / BOTTOM drawn for the left half, x 400) and takes speeds and
-holds from its family's config and `describe()` (the sniper's stop is aim + lock + 0.4 s). A moving action (bomber, mine layer) hangs on a **hold-0 stop**,
-not a time cue, so placing the template at another p (which only changes the first leg) keeps it at the same spot. The carrier, tender, twin and support templates carry no `launch` / `launch_pair` / `beam_on` / `ward` cue: those name a `RouteLaunchPath` or a partner spawn, which only
+holds from its family's config and `describe()` (the sniper's stop is aim + lock + 0.4 s). Every `slide_range` spans 0, and point 0
+may be 0.5 px off its line. The shapes are judgement, not play-tested. A moving action (bomber, mine layer) hangs on a **hold-0 stop**,
+never a time cue, so placing the template at another p (which only changes the first leg) keeps it at the same spot. The carrier, tender, twin and support templates carry no `launch` / `launch_pair` / `beam_on` / `ward` cue: those name a `RouteLaunchPath` or a partner spawn, which only
 the layout has. An edge a family has no template for (a sniper from the bottom, a drone from the bottom) falls back to its TOP template. The placement
 rule is the static `LayoutTimelineModel.place(template, p)`. Gate `tests/integration/test_route_templates.gd` (roster, contract fields, lint at both
 slide extremes left and mirrored, placement beyond the range, cues and holds against `describe_scene()`).
@@ -1057,7 +1064,8 @@ built in t20a). Gate: the lint sweep of `test_layout_lint.gd` (the one-time equi
 `test_level1_layout_conversion.gd` was deleted by t21).
 
 **Level 1's §20 patterns (Phase 15 t21).** deep_space 11.0 s: the sniper pair flies `sniper_corner_shot` (a `rail_shot` at each of its two
-stops, out of the view between them: first stop 1.9-4.1 s after spawn, second 12.9-15.1 s); the 13.5 s fighter (from the left, `fighter_low_sweep_left` unslid) and the
+stops; it leaves past an upper corner after the first and comes back at the other, out of the view between them: first stop
+1.9-4.1 s after spawn, second 12.9-15.1 s); the 13.5 s fighter (from the left, `fighter_low_sweep_left` unslid) and the
 14.0 s five (from the right, the same shape mirrored about x 640; `DiagonalFormation` `step_x` 30 / `step_y` 10 so every slot stays in the corridor)
 stop at view y 560 / 580 with an `aimed_burst` and fire at y >= 480 while the sniper is away. planet_approach 65.0 s: the carrier holds at view
 (750, 120) for 13 s (hull 176 x 280, bottom edge 260: a player at y 330 clears it by 56.5 px), launches two swarm drones from each hangar
@@ -1077,7 +1085,9 @@ it appears). After it has gone, the 62.0 s wave brings one local [jamming tower]
 Hard and Very Hard the `JammedPair` turret preset stands there instead (*Difficulty variants*). No level holds an EMP source or the
 sector jammer (lint L13, *Layout lint*).
 
-**Level 1's gates since t20b (the old AI gates retired rule by rule).** No gate pins level 1's waves, offsets or paths (owner choice 5).
+**Level 1's gates since t20b (the old AI gates retired rule by rule).** No gate pins level 1's waves, offsets or paths as a whole
+(owner choice 5). Parts of it are pinned: `test_level1_patterns.gd` the patterns above, `test_difficulty_layouts.gd` each section's
+wave count, every seed position and the difficulty variants, `test_level1_laser_columns.gd` the column times and column counts.
 What replaced the retired `test_engagement_deadline.gd` and `test_level1_{fighter,drone,specialist,heavy}_spawns.gd` *(all retired in
 Phase 15 t20b)*: lint L8 (an ENEMIES_CLEARED section's route copies clear by the last trigger + the timeout over the pan box; an OWN
 spawn there only for `cleared_own_allowlist`), L10 (density ceilings in `level_1_budget.tres`), L13 (no EMP in Assault), L7 (strict
@@ -1086,7 +1096,7 @@ motion), all gated by the `test_layout_lint.gd` sweep; `tests/integration/test_l
 `tests/integration/test_level1_layout_play.gd` (two section builds share no formation; the real `level_1.tscn` for 3 s of deep_space at
 16x: every `BaseEnemy` route-driven and AI-suspended; cloud_descent's tail replayed with the camera parked at pan y −380 and +380: empty
 before the timeout, every ship freed by its own follower's end rule). The "no DURATION-section ship outlives the next ENEMIES_CLEARED
-section's last trigger" rows have **no error-level replacement** (L12 only warns on a route end past its section). Helpers retired with
+section's last trigger" rows have **no error-level replacement** (*Layout lint*, **Known gap**). Helpers retired with
 them: `level1_carrier_timeline.gd`, `level1_drone_concurrency.gd`, `level1_column_replay*.gd`, `scripts/measure-level1-columns.sh`;
 `level1_slice_replay.gd` keeps only `section()` / `placed()`.
 
