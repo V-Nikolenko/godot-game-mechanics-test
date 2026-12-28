@@ -86,3 +86,44 @@ Full report: `docs/epics-done/cmy68mrz002q7pk2xlnkzetnm/REPORT.md`.
 - No element document was written or moved; no templates for racers, missions, interactables, allies or player characters.
 - The check does not sweep index sections without a list in the code, or the skill's own links. It cannot tell whether a sentence is true.
 - `CLAUDE.md` is not reduced; no `.claude/rules/`; no coding standards (to be written for Godot 4.6).
+
+## Phase 2 - Claude Code harness and code standards: a short CLAUDE.md, scoped rules and Godot 4.6 coding rules (2026-12-28)
+
+Plan: `docs/plans/cmy6kycm3006vo32xi7nityas/3-plan.md`; audit and research beside it. Decisions marked (owner) are defaults the owner
+can still change when approving the plan.
+
+**What goes where**
+- `CLAUDE.md` holds only what every session needs before it opens a file: orientation, code graph, the three skills, gate, git, the traps that
+  cross every area and give no error. At most 200 lines and 12,000 characters, checked by the gate (owner).
+- General code rules have one home, `docs/standards/gdscript.md`. This replaces phase 1's interim home, `PROJECT.md` → *Conventions*. Its 14
+  numbered headings are fixed, because other files link to them.
+- `.claude/rules/` holds seven reminders with `paths`: `gdscript`, `scenes_resources`, `tests`, `enemies`, `projectiles_hazards`, `levels`,
+  `open_space`. A rule gives instructions and links, never values and never a fact without another home. At most 40 lines and 4,000 characters
+  each. No rule without `paths`; no rule for documents.
+- `PROJECT.md` is not a destination for new text. *Conventions* keeps its heading and 25 bullets about single systems until the phase about shared
+  systems moves them; they may not grow.
+
+**Coding standards**
+- Written for Godot 4.6. Five rules are new (owner): lines up to 100 characters, a script past 500 lines is a signal to split, `global/` does not
+  name code of a mode, comments without project history, no abstraction before a second user. They hold for new and changed code and are advice, not checks.
+- Existing code that differs is listed in section 14 of the page. It is not refactored to comply.
+
+**The migration**
+- Source is `CLAUDE.md` at commit `1142efbe`. Every line has a row in `docs/plans/cmy6kycm3006vo32xi7nityas/migration/<area>.md`, with one of six
+  fates: `already there`, `merged`, `moved`, `history`, `wrong`, `stays`. Later phases can use the records to find where a fact went.
+- Copy first; the old file is replaced only when every line has a row.
+
+**The check**
+- `tests/integration/test_docs_integrity.gd` also reads the links in `.claude/skills/` and `.claude/rules/`, the form of each rule's
+  `paths`, and the sizes. Never raise a limit to pass it.
+
+**The skills**
+- `feature-workflow` sends every implementation to the coding standards, and reviewers check against them. `game-documentation` allows a change to
+  `CLAUDE.md` only for an instruction every session needs.
+
+**Personal files** (owner)
+- `.claude/settings.local.json` and `.claude/worktrees/` leave the repository and are ignored.
+
+**Deferred**
+- Splitting `assault.md`, `global.md` and `tests/README.md`; the system bullets in `PROJECT.md`; typing the last untyped declarations and switching on
+  Godot's warning; splitting the long enemy brains; the board's own prompt, which only the owner can change.
