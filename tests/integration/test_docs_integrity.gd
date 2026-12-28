@@ -5,6 +5,7 @@
 ## and `docs/game-reference.md` has one well-formed row for every element the code has, and the points table of the scoring page
 ## agrees with every enemy's `*_config.tres`.
 ## Living documents are every `.md` in the project except `addons/`, `graphify-out/`, dot folders and the records under `docs/`.
+## Skills and rules under `.claude/` have their links checked too, and every rule file its frontmatter, patterns and size.
 ##
 ## THIS CHECK CANNOT TELL WHETHER A SENTENCE OR A STATUS IS TRUE. It reads only the shape of a page, its ids and where its links lead.
 ## It reads inline links only, and it does not follow external ones.
@@ -17,6 +18,12 @@ const SKIPPED: Array[String] = [
 	"res://addons", "res://graphify-out",
 	"res://docs/plans", "res://docs/epics-done", "res://docs/ideas", "res://docs/superpowers",
 ]
+
+## The instructions Claude Code loads: dot folders, which the sweep of `res://` does not enter, so each is swept by itself.
+const HARNESS: Array[String] = ["res://.claude/skills", "res://.claude/rules"]
+const RULES := "res://.claude/rules"
+const RULE_LINES := 40
+const RULE_CHARACTERS := 4000
 
 const ENEMY_GATE := "res://tests/integration/test_enemy_docs.gd"
 const ENEMY_TEMPLATE := "res://docs/standards/templates/enemy.md"
@@ -50,6 +57,8 @@ var _scheme := RegEx.create_from_string("^[A-Za-z][A-Za-z0-9+.\\-]*:")
 var _separator := RegEx.create_from_string("^\\|[\\s:|\\-]+$")
 var _code_word := RegEx.create_from_string("`([^`\\s]+)`")
 var _one_link := RegEx.create_from_string("^\\[[^\\[\\]]+\\]\\(([^()\\s]+)\\)$")
+var _rule_pattern := RegEx.create_from_string("^  - \"([^\"]+)\"$")
+var _wildcard := RegEx.create_from_string("[*?\\[{]")
 
 
 # --- reading Markdown ------------------------------------------------------------------------------------------------------------
@@ -178,6 +187,47 @@ func _template_messages(text: String, gate: GDScript) -> Array[String]:
 	if numbers != Array(range(1, gate.ROWS + 1), TYPE_INT, &"", null):
 		out.append("enemy template: the table needs rows 1..%d in order, got %s" % [gate.ROWS, numbers])
 	return out
+
+
+# --- rule files ------------------------------------------------------------------------------------------------------------------
+
+## `text` is the content of the rule file `path`. A rule with broken frontmatter loads in every session, and a pattern that leads
+## nowhere never loads; Claude Code reports neither.
+func _rule_messages(path: String, text: String) -> Array[String]:
+	var out: Array[String] = []
+	var at := path.trim_prefix("res://")
+	var whole := text.replace("\r\n", "\n")
+	var lines := whole.trim_suffix("\n").split("\n")
+	if lines.size() > RULE_LINES:
+		out.append("%s: %d lines, the limit is %d - a rule reminds and links, move the text to its home" % [at, lines.size(), RULE_LINES])
+	if whole.length() > RULE_CHARACTERS:
+		out.append("%s: %d characters, the limit is %d - move the text to its home" % [at, whole.length(), RULE_CHARACTERS])
+	for i in lines.size():
+		lines[i] = lines[i].strip_edges(false, true)
+	var end := lines.find("---", 1)
+	if lines[0] != "---" or end < 0:
+		out.append("%s: needs frontmatter between two '---' lines, from the first line" % at)
+		return out
+	if end < 3 or lines[1] != "paths:":
+		out.append("%s: the frontmatter is 'paths:' and one or more patterns" % at)
+		return out
+	for line in lines.slice(2, end):
+		var found := _rule_pattern.search(line)
+		if found == null:
+			out.append("%s: not a pattern line (two spaces, a dash, the pattern in double quotes): '%s'" % [at, line])
+		elif not _leads_somewhere(found.get_string(1)):
+			out.append("%s: the pattern '%s' names a folder or file that does not exist" % [at, found.get_string(1)])
+	return out
+
+
+## Whether the part of `pattern` without wildcards exists: its folder, or the whole file when it has none.
+func _leads_somewhere(pattern: String) -> bool:
+	var wildcard := _wildcard.search(pattern)
+	if wildcard == null:
+		return FileAccess.file_exists("res://" + pattern)
+	var folder := pattern.left(wildcard.get_start())
+	folder = folder.left(maxi(folder.rfind("/"), 0))
+	return folder == "" or DirAccess.dir_exists_absolute("res://" + folder)
 
 
 # --- the game reference ----------------------------------------------------------------------------------------------------------
@@ -454,6 +504,86 @@ func test_records_are_not_checked() -> void:
 	assert_does_not_have(docs, "res://docs/plans/README.md")
 	assert_has(docs, "res://CLAUDE.md")
 	assert_has(docs, "res://docs/architecture/PROJECT.md")
+
+
+# --- tests: skills and rules -----------------------------------------------------------------------------------------------------
+
+const RULE := "res://.claude/rules/x.md"
+
+
+## A rule file with `frontmatter` between the two `---` lines and `body` after it.
+func _made_up_rule(frontmatter: Array, body: Array = ["# X"]) -> String:
+	return "\n".join(["---"] + frontmatter + ["---", ""] + body) + "\n"
+
+
+func test_every_link_in_a_skill_or_a_rule_works() -> void:
+	var docs: Array[String] = []
+	for root in HARNESS:
+		docs.append_array(_living_docs(root))
+	assert_gte(docs.filter(func(path: String) -> bool: return path.ends_with("/SKILL.md")).size(), 4, "the sweep found the skills")
+	assert_gte(docs.filter(func(path: String) -> bool: return path.begins_with(RULES)).size(), 7, "the sweep found the rules")
+	var seen := 0
+	var messages: Array[String] = []
+	for path in docs:
+		var text := FileAccess.get_file_as_string(path)
+		seen += _links(text).size()
+		messages.append_array(_link_messages(path, text))
+	assert_gt(seen, 40, "the sweep found the links")
+	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+func test_a_dead_link_in_a_rule_fails() -> void:
+	assert_eq(_link_messages(RULE, "[a](../../docs/gone.md)"),
+			[".claude/rules/x.md:1: no such file ../../docs/gone.md"] as Array[String])
+	assert_eq(_link_messages(RULE, "[a](../../docs/README.md)"), [] as Array[String])
+
+
+func test_every_rule_is_well_formed() -> void:
+	var rules := _living_docs(RULES)
+	assert_gte(rules.size(), 7, "found the rules")
+	var messages: Array[String] = []
+	for path in rules:
+		messages.append_array(_rule_messages(path, FileAccess.get_file_as_string(path)))
+	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+func test_a_rule_that_would_load_always_or_never_fails() -> void:
+	var cases := {
+		"no frontmatter": "# X\n",
+		"frontmatter not closed": "---\npaths:\n  - \"tests/**\"\n# X\n",
+		"no paths": _made_up_rule([]),
+		"paths without a pattern": _made_up_rule(["paths:"]),
+		"a pattern without quotes": _made_up_rule(["paths:", "  - tests/**"]),
+		"an extra key": _made_up_rule(["paths:", "  - \"tests/**\"", "description: x"]),
+		"a folder that does not exist": _made_up_rule(["paths:", "  - \"asault/**/*.gd\""]),
+		"a file that does not exist": _made_up_rule(["paths:", "  - \"tests/gone.md\""]),
+	}
+	for what in cases:
+		assert_eq(_rule_messages(RULE, cases[what]).size(), 1, what)
+
+
+func test_rules_that_must_not_fail() -> void:
+	var cases := {
+		"any folder": _made_up_rule(["paths:", "  - \"**/*.tscn\""]),
+		"two patterns": _made_up_rule(["paths:", "  - \"assault/scenes/enemies/**\"", "  - \"global/{boss,enemy_ai}/**\""]),
+		"an existing file": _made_up_rule(["paths:", "  - \"tests/README.md\""]),
+		"Windows line ends": _made_up_rule(["paths:", "  - \"tests/**\""]).replace("\n", "\r\n"),
+	}
+	for what in cases:
+		assert_eq(_rule_messages(RULE, cases[what]), [] as Array[String], what)
+
+
+func test_a_rule_over_a_limit_fails() -> void:
+	var head := _made_up_rule(["paths:", "  - \"tests/**\""], [])
+	var lines := head + "x\n".repeat(RULE_LINES - head.count("\n"))
+	assert_eq(lines.count("\n"), RULE_LINES, "the made-up file has exactly the limit")
+	assert_eq(_rule_messages(RULE, lines), [] as Array[String], "%d lines" % RULE_LINES)
+	assert_eq(_rule_messages(RULE, lines + "x\n").size(), 1, "one line too many")
+	assert_eq(_rule_messages(RULE, lines + "x").size(), 1, "one line too many, with no line break at the end")
+	var long := head + "x".repeat(RULE_CHARACTERS - head.length())
+	assert_eq(long.length(), RULE_CHARACTERS, "the made-up file has exactly the limit")
+	assert_eq(_rule_messages(RULE, long), [] as Array[String], "%d characters" % RULE_CHARACTERS)
+	assert_eq(_rule_messages(RULE, long + "x").size(), 1, "one character too many")
 
 
 # --- tests: the enemy template -------------------------------------------------------------------------------------------------

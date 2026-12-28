@@ -65,11 +65,13 @@ the documents for the setting's name and the old value.
 
    A **new enemy** owes an `ENEMY.md` with the design checklist, and a row with the same combat verb in
    [enemy-roster.md](../../../docs/enemy-roster.md#roster-at-a-glance).
-7. **[Keep the index](#keep-the-index).**
-8. **Update [CLAUDE.md](../../../CLAUDE.md)** only when an instruction changes that every session needs before it
+7. **A trap of one area that fails without a message** also gets one line in the matching file of
+   [.claude/rules/](../../rules), with a link to its home. The rule file reminds; the text stays in the home.
+8. **[Keep the index](#keep-the-index).**
+9. **Update [CLAUDE.md](../../../CLAUDE.md)** only when an instruction changes that every session needs before it
    opens a file: the gate, git, a skill, a trap that crosses every area. A new fact, test or phase never goes there;
    [section 1 of the writing rules](../../../docs/standards/documentation.md#1-before-you-write) names its home.
-9. **[Check links](#check-links).**
+10. **[Check links](#check-links).**
 
 ## Create a document
 
@@ -148,9 +150,12 @@ After a change to an `ENEMY.md` or the roster, run it again with `test_enemy_doc
 | `the table under '## …' is in no list of sections` / `no '## …' section with a row` | step 4 of [Keep the index](#keep-the-index) |
 | `enemy template: …` | the enemy template lost something `test_enemy_docs.gd` needs |
 | `no points row for …` / `… is worth … in …_config.tres` | *Base points* of [scoring](../../../docs/game/systems/scoring.md) lacks an enemy or has an old value |
+| `needs frontmatter …` / `the frontmatter is 'paths:' …` / `not a pattern line …` | a rule file with broken frontmatter would load in every session: copy the form of another rule |
+| `the pattern '…' names a folder or file that does not exist` | the rule would never load: fix the pattern |
+| `… lines, the limit is …` / `… characters, the limit is …` | a rule file holds reminders and links: move the text to its home |
 
-It reads inline links of the living documents only. It does not read dot folders (check a skill's links by hand),
-records or external links, and it cannot tell whether a sentence or a status is true.
+It reads inline links of the living documents, the skills and the rules. It does not read records or external links,
+and it cannot tell whether a sentence or a status is true.
 
 ## Separate decisions from proposals
 

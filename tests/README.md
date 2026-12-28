@@ -1244,9 +1244,13 @@ the race hazards and Level 1's laser columns cannot be silently narrowed, and pi
 ### The documentation check: a broken link or a missing index row fails
 
 `integration/test_docs_integrity.gd` reads every living document: every `.md` outside `addons/`, `graphify-out/`, dot folders and
-`docs/plans`, `docs/epics-done`, `docs/ideas` and `docs/superpowers`. It fails on:
+`docs/plans`, `docs/epics-done`, `docs/ideas` and `docs/superpowers`. It also reads the links of every `.md` in `.claude/skills/`
+and `.claude/rules/`. It fails on:
 
 - a relative link or `#heading` that leads nowhere;
+- a rule file without well-formed frontmatter (`paths:` and quoted patterns between two `---` lines, nothing else), with a pattern
+  whose folder or file does not exist, or over 40 lines or 4,000 characters. A broken rule loads in every session or never, and
+  Claude Code reports neither;
 - an enemy, hazard, structure, ally, racer, track piece, main weapon, sub-weapon, ship module, pickup or interactable without
   exactly one row in [`docs/game-reference.md`](../docs/game-reference.md), a row for an id the code does not have, or a table under
   a heading the test does not list;
