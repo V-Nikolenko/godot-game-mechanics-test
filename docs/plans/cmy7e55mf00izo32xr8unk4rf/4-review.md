@@ -1,0 +1,153 @@
+VERDICT: CHANGES_REQUESTED
+
+# Plan review, round 1
+
+The structure is good: 16 pages, split first, one owner for every line, and nearly every correction holds in the code. What must change is the
+safety net (it prints `ok` while value tables are lost), two acceptance criteria that cannot be met, and two "facts" that are false in the engine.
+All of it is repair of the plan and its scripts; the task list can stay.
+
+Method: scripts were run in a clone under `/tmp`; two claims were run in Godot 4.6.3 in a copy of the project. Nothing in the repository was changed
+except this file.
+
+## Blocking
+
+### 1. `check_move.py` does not see lost table values
+`check_move.py:77` cuts tables into cells and `:81` ignores every piece under 25 characters. Values stand in short cells.
+
+- Deleted all 13 enemy rows and the header of the roster's hazard table (`enemy-roster.md` 721-735): `moves: ok (22 records)`, and `list t9` is empty.
+- Replaced speed, damage and lifetime of all six rounds, and impact and life of all five rockets (roster 817-822, 860-864): `moves: ok`, `list t4` empty.
+- 273 pieces with a digit in the areas are under the limit: t9 63, t4 44, t16 39, t20 21, t5 18, t8 17.
+
+These tables are what t4, t9, t16, t19 and t20 move. Section 8 says "every vanished sentence needs a row".
+
+**Fix.** Treat a table row as one statement, and drop the floor for a piece with a digit. Tried in the clone:
+in `blocks`, replace `(?<=\|)\s*(?=[^|\n])` by `(?<=\|)[ ]*\n`; in the length test use
+`len(words(piece)) >= 25 or re.search(r"\d", piece) and len(words(piece)) >= 6`. The untouched tree still prints `ok`; both losses above are then
+reported row by row. Add this case to the "was tried" paragraph of section 2.
+**Tasks:** all of t2-t23, mostly t4, t9, t16, t19, t20.
+
+### 2. A row covers sentences nobody is shown, and a home can be one letter
+`check_move.py:128-138` lets a row stand for the gone sentences after it, up to 1,000 characters, across paragraphs and bullets. `home_problem()` (`:96`)
+accepts any substring of any heading.
+
+Test: emptied the three `PROJECT.md` bullets of t6 (16 gone sentences) and wrote three rows, all with the home `global.md → e`. Result: `moves: ok`.
+So "the row limit makes lazy rows impossible" (section 8) is false. An honest run is at risk too: after a row for a bullet's first sentence, the script
+never names the others, such as "`BaseEnemy` does not adopt `DamageReaction`" (line 166).
+
+Also, `moves: ok (22 records)` is the length of `AREAS`: `all` prints it today with no record at all (`:152`), and a task without its record gets
+`moves: ok (0 records)`.
+
+**Fix.** (a) A row covers only gone sentences of the same paragraph, list item or table. (b) The place must be the beginning of a heading or bold opening, at
+least 5 characters. (c) `all` fails for a key without a record file and counts files. (d) Print the sentences covered by a row that does not quote them, so the
+writer reads them. Correct the sentence in section 8.
+**Tasks:** t2-t24.
+
+### 3. The acceptance criteria of t2 and t3 cannot be met
+t2: "`check_move.py all` reports nothing outside this task's own area"; t3 the same for t2 and t3; section 4.3: "a sentence outside your own areas that is
+reported was damaged: restore it". But section 4 also orders them to repair pointers, and those stand in other tasks' areas. The visible text
+`[global.md](…)` counts as words (`:51`).
+
+Measured: 24 sentences in the areas name `assault.md` and 41 name `global.md`; none is in the area of the task that splits that page. Repairing 39
+`global.md → *moved heading*` pointers made the script report 27 sentences, in the areas of t4, t6, t7, t9, t10, t12-t15, t17, t18 and t20. The agent must
+then either leave the pointers wrong or break the criterion.
+
+**Fix.** Ignore page names in `words()`: `text = re.sub(r"[\w./-]+\.md\b", " ", text)`. Tried: with it, repaired pointers in `PROJECT.md` and the module files
+report nothing (13 before). Where a heading's name inside a pointer changes too (*Boss reinforcements*, *Mines and the Mine Layer*), allow a row; see finding 4.
+**Tasks:** t2, t3.
+
+### 4. A task that changes another task's sentence has nowhere to write the row
+`check(task)` reads only `migration/<that task>.md` (`:111`), while "For every task" says the rows go into `migration/<your key>.md`. A row for somebody else's
+line is ignored in silence, and the default run then fails under the other key. This will happen often:
+
+- t23 removes history marks from text owned by t2 and t3 (directory maps, *Links*); t4-t22 edit the same maps. Simulated: one line of
+  `assault.md` 20-66 changed after t2 gives `t2: assault 22: no row`.
+- **t15 and t17.** Section 5.12 tells t15 to leave the internals page in place, so every sentence of its lines 1-136 still counts as present and t15's check
+  proves nothing. When t17 deletes the file, the run reports 45 lines under **t15**. t17 did not merge that text.
+- **t10 and t19.** Line 1527 of `global.md` ("EMP on structures") is in t19's area, but 5.7 gives it to t10 and says "tell it in your report". t19 does not depend on
+  t10, never gets that report, and 5.16 does not mention the paragraph.
+
+**Fix.** Let the script collect the rows of all records and match each to the area that holds its page and line; say in "Nothing gets lost" that a row goes into the
+record of the task that made the change. In 5.12: t15 **cuts lines 1-136 from the internals page** and leaves sections 3-8 (the index link `#4-skill-challenges` stays
+valid); in the clone the cut makes t15's own run report the text. Move `global` 1527 from t19 to t10 in `AREAS`, and correct 5.7.
+**Tasks:** t10, t15, t17, t19, t23, and every task that edits shared text.
+
+### 5. `pointers.py` is blind to new pages and crashes on a deleted one
+It uses plain `git ls-files` (`:16`), and tasks do not commit.
+
+- A new `assault_levels.md` plus the pointer `assault_levels.md → *No such heading at all*`: not reported. After `git add` it is. So t2, t3 and every task that writes a page
+  pass "lists no new dead pointer" without a check of the pointers into it.
+- With the internals page removed by `rm`: `FileNotFoundError`. That is t17.
+
+**Fix.** As in `check_move.py`: `git ls-files -co --exclude-standard` and skip paths that do not exist.
+**Tasks:** t2-t23, above all t2, t3, t17.
+
+### 6. False "undecided" row: EMP Blast and the Bonus Drone
+Section 5.7 (from audit C5 and audit 2.6): EMP Blast "switches off enemies that do not answer EMP (Power Source, Bonus Drone), so they cannot be hit". Wrong for the Bonus Drone.
+The game spawns it only through `level_1_director.gd` `_spawn_bonus_drone()`, with a route. `route_follower.gd:164` calls `set_route_driven(true)`, and
+`base_enemy.gd:284` `answers_emp()` is `is_ai_driven() or is_route_driven()`. Run in the engine, with the director's own route:
+`route_driven=true answers_emp=true`; after the blast `process_mode` is unchanged and `is_emp_disrupted()` is true. So it stops and can be shot, like any route ship.
+Only the bare drone of the tests (`test_emp_blast_module.gd:96`) is frozen.
+
+**Fix.** Name only the Power Source in 5.7, in audit C5 and in audit 2.6, because t10 reads all three. `tests/README.md` 748 ("the bonus drone keeps its freeze") is
+true only without a route.
+**Task:** t10.
+
+### 7. "Only bodies that answer `is_laser_blocking()` with false are burned" is false
+Stated in 5.1, in the owner summary ("hurts only …") and as a trap ("cannot be burned"). `beam_behavior.gd` casts one ray and looks at the **first** body only. If that one answers
+false, the beam runs its full 1,200 px and burns everything within 12 px of the line, ordinary ships too. Run in the engine, one second of fire at 30 `beam_dps`:
+
+| In the line, near to far | Health before → after |
+|---|---|
+| Fighter | 60 → 60 |
+| Defense Turret, Fighter behind it | 90, 60 → 39, **9** |
+| Fighter, Defense Turret behind it | 60, 90 → 60, 90 |
+
+The main finding stands: a plain ship hit first takes nothing. The rule as worded would go into `projectiles`, `discrepancies.md` and the report as truth.
+
+**Fix.** Word it so: "the beam stops at the first solid ship and does not hurt it; an ordinary ship is burned only when it stands behind something the beam passes through (a fixed structure, the
+Heavy Gunship, a Ram Corvette without plates)". Correct 5.1, the summary, `2-research.md` section 3 and audit C3.
+**Tasks:** t4, t24 (report).
+
+## Minor
+
+8. **t24 gets only t23's report.** It depends on t23 alone, but its report needs what each task dropped, corrected and could not confirm. Let it depend on t1-t23, or have each task write
+   those three lists at the end of its `migration/<key>.md`. (t24)
+9. **`tests/README.md` → *The documentation check* (1251) lists what the test fails on.** Section 3 does not name it, so it is out of date after t1. Add it to section 3 and to t1's
+   criteria. (t1)
+10. **t9 is two pages and the largest comparison:** 34,400 characters of old text, two pages, two bullets, a roster table, about ten `HAZARD.md` files, on sonnet without a review.
+    Better two tasks: `hazards` (with the roster table and bullet 236) and `wrecks_and_cover` (sight, going round cover, hull crushing, bullet 253), and divide its `AREAS`. Phase 2
+    handled tasks of this kind, so this is advice. (t9)
+11. **The difficulty table is not all in `FACTORS`.** `accuracy` is a formula beside it (`enemy_difficulty.gd` 125-128, `ACCURACY_EASY_FACTOR`, `ACCURACY_HARD_BONUS`).
+    5.16 and the criterion name only `FACTORS` and `GLOBAL_FLOORS`, so the row would be missed. (t19)
+12. **"Bait a salvo into an escort"** (roster 58-62) is in t4's area, but 5.1 does not say where it goes. The audit says the Missile Corvette's `ENEMY.md`; the rule fits `projectiles` →
+    friendly fire. Name one. (t4)
+13. **5.9: "`RamCycle.Params` has no defaults"**: `min_length` has one, 0.0 (`ram_cycle.gd:56`). Say "all but `min_length`". (t12)
+14. **Section 4.3 calls four pointers "false alarms".** The one in `level_1_budget.tres` is a real dead pointer, which t16 repairs. Three are false. (t2, t3, t16)
+
+## Checked and correct
+
+- **Coverage:** every line of `assault.md`, `global.md`, `PROJECT.md`, `BULLET_POOL.md`, the internals page and `RACE_HAZARDS.md` has exactly one owner in `AREAS`; `open_space.md` 249-359 too.
+  No line has two owners. The free lines are the hub's flight, mission select and the roster's per-enemy part, all out of scope.
+- **Line ranges** of sections 4.1, 4.2 and 5: each begins and ends at the block it names, at commit `01e09660`.
+- **All 25 *Conventions* bullets** have one owner, in the plan and in `AREAS`. All 13 rows, the 3 rules without a row and the five discrepancy subjects of scope item 4 have a task.
+- **`planSections`:** every listed heading exists, and every audit section named exists. No task needs a section it lacks, except as in finding 4 (t19). "For every task" is 37 lines.
+- **Dependencies:** apart from 4 and 8, no task uses a page or heading made by a task it does not depend on; later pages are named in backticks. Phase 1 and 2 commits show the board runs tasks one after
+  another, as section 8 assumes.
+- **Bullet pool (5.2):** all five corrections; both comment lists match the code; `racer_weapon.gd` is right, no race container is in the group.
+- **5.1:** torpedo 120, `shot_detonates` in `chain_mine.tscn`. **5.3:** no contact `HitBox` on either player ship, one on the Ally Fighter; `EnemyModule` applies a `DefenseProfile`; three ships armoured for life;
+  all three undecided points.
+- **5.6:** the six missing ships and their values; the Gunship's solid hull; `pulse_damage()` reads two groups. **5.7:** `pulse_lock_seconds` 1.0 on Very Hard; the Ram's immunity; the Power Source.
+- **5.9** two drivers; **5.10** `can_be_repaired()`; **5.11** `ALLY_DESTROYED` is posted and never read.
+- **5.12:** 10 s and 240 s; the order of the 3.5 s wave and its spent delays; `level_seed` unread. **5.14:** ten configs, the snapping multiplier, the sixth signal, the window that runs on in a pause (from reading).
+- **5.16:** the ships that take the chosen level; the Sniper's Hard values; 25 `ShipConfig` classes without fixtures. **5.17:** `notify_damaged()`. **5.18:** the site's turrets and both towers are scene children; four "last brain" sentences.
+- **5.19:** 2 s restart, `cruise_factor`, speed streaks, no pause menu, GAME OVER on lost hull (from reading).
+- **Tests that read documents:** only `test_docs_integrity.gd` and `test_enemy_docs.gd`; the plan names both and the headings they pin. `_tables()` and `_one_link` exist. The new check can fail and has edge cases.
+- **Standards:** no conflict with `documentation.md`, `gdscript.md` or `CLAUDE.md`. The change of "split last" to "split first" and the wider home of shared components are both said openly and are in `DECISIONS.md`.
+- `check_migration.py` cannot do this job (its source is the old `CLAUDE.md`), so a new script is justified. Alternatives are discussed, tradeoffs stated.
+
+## Not checked
+
+- The research's web sources were not opened.
+- The audits' value tables, patrol tables and message table were only sampled.
+- Whether each `ENEMY.md` already holds the text that is to be dropped; the plan leaves that comparison to the tasks.
+- The size estimates after the split, and the gate's time. `/agent/verify.sh` was not run.
