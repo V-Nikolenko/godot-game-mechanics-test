@@ -237,7 +237,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Ship modules | Fitting one found ability into each of the ship's module slots. | Implemented | [SHIP_MODULES.md](../global/ship_modules/SHIP_MODULES.md#1-overview) |
 | Progression and saves | What the game remembers between sessions. | Implemented | [game-structure.md](game-structure.md#persistence) |
 | Pickups | Things collected by flying into them. | Implemented | [global.md](architecture/modules/global.md#pickups-globalpickups) |
-| Scoring and combo | Points for kills, multiplied by a streak that breaks when the player is careless or idle. | Implemented | [scoring_guide.md](scoring_guide.md) |
+| Scoring and combo | Points for kills, multiplied by a streak that breaks when the player is careless or idle. | Implemented | [scoring.md](game/systems/scoring.md) |
 | Skill challenges | Timed moments in a level that pay a bonus for getting through unhurt. | Implemented | [assault-spawning-scoring-internals.md](assault-spawning-scoring-internals.md#4-skill-challenges) |
 | Waves and level layouts | A level is drawn in the editor as waves of ships and timed events. | Implemented | [assault.md](architecture/modules/assault.md#levels-are-layouts--how-to-draw-one-phase-15-close) |
 | Enemy routes | Drawn paths that Assault ships fly, attacking at marked points. | Implemented | [assault.md](architecture/modules/assault.md#enemy-routes--the-drawn-path-data-and-its-math-phase-15-t2) |

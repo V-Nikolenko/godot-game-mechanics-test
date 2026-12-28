@@ -645,7 +645,7 @@ For spawning enemies via `WaveBuilder`, see [`docs/enemy-roster.md`](../enemy-ro
 
 - [`docs/game-structure.md`](../game-structure.md) — game loop & mode transitions
 - [`docs/enemy-roster.md`](../enemy-roster.md) — WaveBuilder spawn reference
-- [`docs/scoring_guide.md`](../scoring_guide.md) & [`docs/assault-spawning-scoring-internals.md`](../assault-spawning-scoring-internals.md) — scoring
+- [`docs/game/systems/scoring.md`](../game/systems/scoring.md) & [`docs/assault-spawning-scoring-internals.md`](../assault-spawning-scoring-internals.md) — scoring
 - [`docs/BULLET_POOL.md`](../BULLET_POOL.md) — bullet pooling
 - [`tests/README.md`](../../tests/README.md) — how to run and write tests
 - [`addons/gut/LOCAL_PATCHES.md`](../../addons/gut/LOCAL_PATCHES.md) — the two changes GUT

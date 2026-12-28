@@ -2,7 +2,8 @@
 ##
 ## NOT characterization: every relative link in a living document leads to a file or folder that exists, every `#anchor` into a
 ## Markdown file names one of its headings, the enemy template still has the shape `test_enemy_docs.gd` asks of an `ENEMY.md`,
-## and `docs/game-reference.md` has one well-formed row for every element the code has.
+## and `docs/game-reference.md` has one well-formed row for every element the code has, and the points table of the scoring page
+## agrees with every enemy's `*_config.tres`.
 ## Living documents are every `.md` in the project except `addons/`, `graphify-out/`, dot folders and the records under `docs/`.
 ##
 ## THIS CHECK CANNOT TELL WHETHER A SENTENCE OR A STATUS IS TRUE. It reads only the shape of a page, its ids and where its links lead.
@@ -23,6 +24,12 @@ const ENEMY_TEMPLATE := "res://docs/standards/templates/enemy.md"
 const REFERENCE := "res://docs/game-reference.md"
 const STATUSES: Array[String] = ["Implemented", "Experimental", "Designed, not implemented", "Proposed"]
 const NOT_DOCUMENTED := "not documented yet"
+
+const SCORING := "res://docs/game/systems/scoring.md"
+const POINTS_HEADING := "### Base points"
+const ENEMIES := "res://assault/scenes/enemies"
+## Rows of the points table that are not enemies. Their values are not compared.
+const NOT_ENEMIES: Array[String] = ["small_asteroid", "big_asteroid"]
 ## Sections of the game reference whose rows are not compared with the code. Every one must exist and have a row.
 const SECTIONS_WITHOUT_A_ROSTER: Array[String] = [
 	"Enemy weapons", "Player characters", "Permanent upgrades", "Lore logs", "Destinations and missions", "Gameplay systems",
@@ -324,6 +331,67 @@ func _status_label(cell: String) -> String:
 	return ""
 
 
+# --- the points table ------------------------------------------------------------------------------------------------------------
+
+## The `score_value` of every enemy folder's config, by id.
+func _score_values() -> Dictionary:
+	var out := {}
+	for id in _folders(ENEMIES):
+		var config := load("%s/%s/%s_config.tres" % [ENEMIES, id, id]) as ShipConfig
+		if config == null:
+			fail_test("no %s_config.tres in the enemy folder '%s'" % [id, id])
+			continue
+		out[id] = config.score_value
+	return out
+
+
+## The first table under the points heading of `text`, as `_tables()` rows with their line numbers in `text`.
+func _points_rows(text: String) -> Array:
+	var lines := _prose_lines(text)
+	var start := lines.find(POINTS_HEADING)
+	if start < 0:
+		return []
+	var end := start + 1
+	while end < lines.size() and not lines[end].begins_with("#"):
+		end += 1
+	var rows: Array = _tables("\n".join(lines.slice(start + 1, end))).get("", [])
+	for row in rows:
+		row["line"] += start + 1
+	return rows
+
+
+## `text` is the scoring page, `values` the `score_value` of each enemy id. An enemy worth zero may be left out.
+func _points_messages(text: String, values: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var page := SCORING.trim_prefix("res://")
+	var rows := _points_rows(text)
+	if rows.is_empty():
+		out.append("%s: no table under '%s'" % [page, POINTS_HEADING])
+		return out
+	var seen := {}
+	for row in rows:
+		var at := "%s:%d" % [page, row["line"]]
+		var cells: PackedStringArray = row["cells"]
+		var found := _code_word.search(cells[0])
+		if found == null or cells.size() < 2:
+			out.append("%s: a points row is the target with its id in backticks, then its points" % at)
+			continue
+		var id := found.get_string(1)
+		if seen.has(id):
+			out.append("%s: a second points row for '%s'" % [at, id])
+		seen[id] = true
+		if NOT_ENEMIES.has(id):
+			continue
+		if not values.has(id):
+			out.append("%s: there is no enemy '%s' - fix the id or remove the row" % [at, id])
+		elif cells[1] != str(values[id]):
+			out.append("%s: '%s' is worth %d in %s_config.tres, the row says '%s'" % [at, id, values[id], id, cells[1]])
+	for id in values:
+		if values[id] > 0 and not seen.has(id):
+			out.append("%s: no points row for the enemy '%s', worth %d" % [page, id, values[id]])
+	return out
+
+
 # --- tests: links ----------------------------------------------------------------------------------------------------------------
 
 const PAGE := "res://docs/x.md"
@@ -499,3 +567,31 @@ func test_a_status_that_differs_from_its_document_fails() -> void:
 	assert_eq(_made_up_messages(row, {page: "# A\n\nNo status line.\n"}), [] as Array[String])
 	assert_eq(_made_up_messages(_a_row("Implemented", "[A](a.md#part)"), {page: "**Status:** Proposed\n"}), [] as Array[String],
 			"a link to a heading is not compared")
+
+
+# --- tests: the points table ---------------------------------------------------------------------------------------------------
+
+func test_the_scoring_table_matches_the_configs() -> void:
+	var values := _score_values()
+	var worth := values.values().filter(func(v: int) -> bool: return v > 0)
+	assert_gt(worth.size(), 20, "found the enemies worth points")
+	var messages := _points_messages(FileAccess.get_file_as_string(SCORING), values)
+	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+func test_a_wrong_or_missing_points_row_fails() -> void:
+	var values := {"a": 10, "b": 20, "z": 0}
+	var page := func(rows: Array) -> String:
+		return "## Stats\n\n### Base points\n\n| Target | Points |\n|---|---:|\n%s\n\n### Other\n\n| X | 1 |\n" % "\n".join(rows)
+	var a := "| A (`a`) | 10 |"
+	var b := "| B (`b`) | 20 |"
+	var rock := "| Rock (`big_asteroid`) | 15 |"
+	assert_eq(_points_messages(page.call([a, b, rock]), values), [] as Array[String], "z is worth nothing and may be absent")
+	assert_eq(_points_messages(page.call([a, b, "| Z (`z`) | 0 |"]), values), [] as Array[String], "or present")
+	assert_eq(_points_messages(page.call([a, "| B (`b`) | 25 |"]), values),
+			["docs/game/systems/scoring.md:8: 'b' is worth 20 in b_config.tres, the row says '25'"] as Array[String])
+	assert_eq(_points_messages(page.call([a]), values).size(), 1, "b is missing")
+	assert_eq(_points_messages(page.call([a, b, "| C (`c`) | 5 |"]), values).size(), 1, "c is unknown")
+	assert_eq(_points_messages(page.call([a, b, b]), values).size(), 1, "b is there twice")
+	assert_eq(_points_messages(page.call([a, b, "| C | 5 |"]), values).size(), 1, "a row with no id")
+	assert_eq(_points_messages("## Stats\n", values).size(), 1, "no table")

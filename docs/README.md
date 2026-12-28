@@ -13,7 +13,7 @@ not match the game.
 | [game-structure.md](game-structure.md) | How does the game fit together? |
 | [discrepancies.md](discrepancies.md) | Where do the documents and the game disagree? |
 | [enemy-roster.md](enemy-roster.md) | Which enemies exist, and how is each spawned? |
-| [scoring_guide.md](scoring_guide.md) | How does the player score? |
+| [game/systems/scoring.md](game/systems/scoring.md) | How does the player score? |
 | [assault-spawning-scoring-internals.md](assault-spawning-scoring-internals.md) | How do spawning and scoring work inside? |
 | [BULLET_POOL.md](BULLET_POOL.md) | How are bullets pooled? |
 | [architecture/PROJECT.md](architecture/PROJECT.md) | How is the code built, and which conventions hold? |

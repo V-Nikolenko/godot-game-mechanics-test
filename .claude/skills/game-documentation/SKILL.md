@@ -144,6 +144,7 @@ After a change to an `ENEMY.md` or the roster, run it again with `test_enemy_doc
 | `a row has four cells …` / `the document cell is one Markdown link …` | fix the row's shape |
 | `the table under '## …' is in no list of sections` / `no '## …' section with a row` | step 4 of [Keep the index](#keep-the-index) |
 | `enemy template: …` | the enemy template lost something `test_enemy_docs.gd` needs |
+| `no points row for …` / `… is worth … in …_config.tres` | *Base points* of [scoring](../../../docs/game/systems/scoring.md) lacks an enemy or has an old value |
 
 It reads inline links of the living documents only. It does not read dot folders (check a skill's links by hand),
 records or external links, and it cannot tell whether a sentence or a status is true.

@@ -965,7 +965,7 @@ Built in Phase 8: the shell, the mounts, `TurretGroup` with its power source, th
 ### Scoring
 
 Source: `assault/scenes/systems/score_tracker/score_tracker.gd`.
-Player-facing rules: [scoring guide](../../scoring_guide.md).
+Player-facing rules: [scoring](../../game/systems/scoring.md).
 Implementation details: [assault spawning & scoring internals](../../assault-spawning-scoring-internals.md).
 
 `ScoreTracker` lives next to `LevelDirector`/`WaveManager` and owns **all** scoring math;
@@ -1335,7 +1335,7 @@ game logic:
 - [Global module](./global.md) — shared components (PlayerBase, Health/HurtBox/HitBox,
   BulletPool, EventBus, UpgradeState/ShipModuleState, ArenaCamera).
 - [Enemy roster & WaveBuilder reference](../../enemy-roster.md)
-- [Scoring guide](../../scoring_guide.md)
+- [Scoring](../../game/systems/scoring.md)
 - [Assault spawning & scoring internals](../../assault-spawning-scoring-internals.md)
 - [Bullet pool](../../BULLET_POOL.md)
 - Race racer designs:

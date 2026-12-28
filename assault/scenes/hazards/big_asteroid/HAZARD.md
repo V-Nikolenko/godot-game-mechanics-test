@@ -8,7 +8,7 @@ is destroyed. The player has to fly round it, or break it with rockets and then 
 **Concepts:** [Small asteroid](../small_asteroid/HAZARD.md) ·
 [Enemy beams](../../projectiles/enemy_beams/BEAMS.md) ·
 [Asteroids on routes](../../../../docs/architecture/modules/assault.md#asteroids-allies-and-the-bonus-drone-on-routes-phase-15-t10) ·
-[Scoring](../../../../docs/scoring_guide.md)
+[Scoring](../../../../docs/game/systems/scoring.md)
 
 ## Design
 
