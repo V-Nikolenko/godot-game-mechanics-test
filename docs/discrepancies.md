@@ -33,7 +33,6 @@
 | [Infiltration](architecture/modules/infiltration.md) and [Global](architecture/modules/global.md) | physics layer 3 is named `environemnt_player` | `project.godot` `2d_physics/layer_3` = `environment_player` | 2026-12-28 |
 | [Open Space](architecture/modules/open_space.md) | the ship's shield relies on the default of `bind_progression` | `player_ship.tscn` sets `bind_progression` = true on `ShieldComponent` | 2026-12-28 |
 | [Open Space](architecture/modules/open_space.md) | both planet resources set a `background_texture` | only `edelia.tres` does | 2026-12-28 |
-| [Open Space](architecture/modules/open_space.md) | the mode reads nothing from `EventBus` | `encounter_director.gd` connects `enemy_spawned_orphan` and `boss_escort_spawned` | 2026-12-28 |
 | [Global](architecture/modules/global.md) | there are 10 pickups | `global/pickups/scenes/` holds 12 | 2026-12-28 |
 | [Global](architecture/modules/global.md) | `ShipConfig` is the base of ten configs | 25 classes extend it | 2026-12-28 |
 | [Game structure](game-structure.md) | the player carries "homing and warhead rockets" | the two sub-weapons are named Homing Missile and Missiles Barrage (`display_name` in `homing_missile.tres` and `missile_barrage.tres`) | 2026-12-28 |

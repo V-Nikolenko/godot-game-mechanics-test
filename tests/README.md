@@ -1502,6 +1502,14 @@ Files: `integration/test_fighter.gd`, `test_fighter_squad.gd`, `test_gatling_int
   triggers after a catch-up burst. Judge `waves_complete` on `WaveManager`'s own clock, not the summed physics clock.
   Anything that awaits still needs `scripts/check-test-leaks.sh`.
 
+### The hub clearance check
+
+`integration/test_sector_hub_patrol.gd` asserts intent. It reads the real `sector_hub.tscn` and keeps every patrol, site,
+jammer and hazard clear of the spawn, the mission triggers and the pickups; it also keeps patrols clear of the sites and
+the ground hazards, and sweeps the project for any reference to the retired hub drone. It fails on a pickup or a planet
+placed later within a patrol's reach. What a new object in the hub must add to it is in
+[open_space.md](../docs/architecture/modules/open_space.md) → *Adding something to the hub*.
+
 ### The enemy-mover single-writer gate
 
 `integration/test_enemy_mover_single_writer.gd` is an invariant test over the enemy AI stack: an
