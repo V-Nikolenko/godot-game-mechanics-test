@@ -48,9 +48,9 @@ The graph is never stale and never committed (`graphify-out/` is in `.gitignore`
 
 - **SessionStart**: tells the agent the graph exists and how to ask it, and refreshes it in the
   background.
-- **PreToolUse**: a one-line nudge toward `q` when the agent greps for a symbol or opens a whole
-  100 KB architecture doc (twice per kind per session at most), and a hard stop on
-  `graphify update/extract/watch`.
+- **PreToolUse**: a one-line nudge toward `q` when the agent greps for a symbol, a hint to read in
+  part when it opens a long document whole (over 40 KB, under `docs/architecture/`, or `tests/README.md`),
+  each at most twice per session, and a hard stop on `graphify update/extract/watch`.
 
 The hooks do nothing on a machine without Python 3.10+ and graphify (or `uvx`).
 
