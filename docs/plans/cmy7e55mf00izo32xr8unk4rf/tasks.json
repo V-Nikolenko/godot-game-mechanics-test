@@ -3,13 +3,13 @@
     {
       "key": "t1",
       "title": "A rule page that is missing from the game reference stops the delivery",
-      "description": "Extend `tests/integration/test_docs_integrity.gd` with the check that every page in `docs/game/systems/` has exactly one row under *Gameplay systems*, linked without a heading. Add the two writing rules (*On this page* line, one row per system page) to `docs/standards/documentation.md` and the template, the new messages to the documentation skill, and the new failure to *The documentation check* in `tests/README.md`.",
-      "acceptanceCriteria": "- The three tests of the plan exist; each made-up case was seen to fail before the function was written.\n- `scoring.md` passes. The check reads one folder and the table that is already parsed; the report gives the time of the test file before and after.\n- The skill's message table, the test's header comment, the template and the list of what the check fails on in `tests/README.md` are up to date.\n- `bash /agent/verify.sh` passes.",
+      "description": "Extend `tests/integration/test_docs_integrity.gd` with the check that every page in `docs/game/systems/` has exactly one row under *Gameplay systems*, linked without a heading. Add the two writing rules (*On this page* line, one row per system page) to `docs/standards/documentation.md` and the template, the *On this page* line to `docs/game/systems/scoring.md`, the new messages to the documentation skill, and the new failure to *The documentation check* in `tests/README.md`.",
+      "acceptanceCriteria": "- The three tests of the plan exist; each made-up case was seen to fail before the function was written.\n- `scoring.md` passes and has the line `**On this page:** `, because it is the example for the new pages. The check reads one folder and the table that is already parsed; the report gives the time of the test file before and after.\n- The skill's message table, the test's header comment, the template and the list of what the check fails on in `tests/README.md` are up to date.\n- This task needs no migration record. `bash /agent/verify.sh` passes.",
       "type": "test",
       "complexity": "small",
       "dependsOn": [],
       "planSections": [
-        "3"
+        "3. The check and the writing rules"
       ]
     },
     {
@@ -21,8 +21,8 @@
       "complexity": "medium",
       "dependsOn": [],
       "planSections": [
-        "2",
-        "4"
+        "2. Moving text: the steps and the record",
+        "4. Splitting the module documents"
       ]
     },
     {
@@ -36,15 +36,15 @@
         "t2"
       ],
       "planSections": [
-        "2",
-        "4"
+        "2. Moving text: the steps and the record",
+        "4. Splitting the module documents"
       ]
     },
     {
       "key": "t4",
       "title": "One page tells who can hit whom and what can be shot down, and enemy rounds and rockets have their own pages",
-      "description": "Write `docs/game/systems/projectiles.md`, `ROUNDS.md` and `ROCKETS.md`; move the matching text out of `assault.md`, the roster and `PROJECT.md`. Record that the Mining Laser stops at an ordinary ship it meets first and does not hurt it.",
-      "acceptanceCriteria": "- `projectiles`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The table who can hit whom stands only here. Each round and rocket value stands once, with its setting.\n- The index rows for enemy rounds and enemy rockets lead to the new pages, and the row about the Mining Laser in `docs/discrepancies.md` covers ordinary ships and asteroids.\n- Page and row say what the beam does by the first body it meets, and that an ordinary ship behind a fixed structure or a Heavy Gunship is burned; nowhere stands that only structures are burned.\n- The rule of baiting a salvo into an escort stands under friendly fire on `projectiles`, its values only in the Missile Corvette's document.\n- `check_move.py t4` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t4.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "description": "Write `docs/game/systems/projectiles.md`, `ROUNDS.md` and `ROCKETS.md`; move the matching text out of `assault.md`, the roster and `PROJECT.md`. Describe the Mining Laser as it works today, as a fact: the owner has decided that nothing is repaired and that a later epic reworks all weapons. Make the list *Waiting for the weapon rework* in `docs/discrepancies.md`.",
+      "acceptanceCriteria": "- `projectiles`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- `projectiles` has exactly one row under *Gameplay systems*, linked without a heading; the two family pages have their rows under *Enemy weapons*.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The table who can hit whom stands only here. Each round and rocket value stands once, with its setting.\n- The index rows for enemy rounds and enemy rockets lead to the new pages.\n- `docs/discrepancies.md` has the section *Waiting for the weapon rework* with three rows moved from *Undecided*: the Mining Laser (ordinary ships and asteroids, one row), `damage_multiplier`, `pellet_spread_deg`. No page marks a weapon rule as undecided; `big_asteroid/HAZARD.md` and `BEAMS.md` agree with the page, and in `beam_behavior.gd` only a comment changed.\n- Page and row say what the beam does by the first solid body it meets: an ordinary ship behind a fixed structure or a Heavy Gunship is burned, one behind a Carrier or a boss stops the beam and is not hurt. Nowhere stands that only structures are burned.\n- The rule of baiting a salvo into an escort stands under friendly fire on `projectiles`, its values only in the Missile Corvette's document.\n- `check_move.py t4` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t4.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -53,8 +53,8 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.1"
+        "2. Moving text: the steps and the record",
+        "5.1 Projectiles, enemy rounds and rockets"
       ]
     },
     {
@@ -69,15 +69,15 @@
         "t4"
       ],
       "planSections": [
-        "2",
-        "5.2"
+        "2. Moving text: the steps and the record",
+        "5.2 The bullet pool page"
       ]
     },
     {
       "key": "t6",
       "title": "One page explains what happens when a ship is hit: hull, shields, armour, plates and contact",
       "description": "Write `docs/game/systems/health_and_armour.md` and reduce the matching sections of `global_combat.md`, the `BaseEnemy` text of `assault.md` and three `PROJECT.md` bullets to code.",
-      "acceptanceCriteria": "- `health_and_armour`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The order in which the player takes a hit, the damage types, deflection, enemy shields and contact modes can each be read under a heading of its own.\n- The three wrong statements are corrected and the three open points have rows.\n- `check_move.py t6` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t6.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `health_and_armour`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The order in which the player takes a hit, the damage types, deflection, enemy shields and contact modes can each be read under a heading of its own.\n- The three wrong statements are corrected and the three open points have rows.\n- `check_move.py t6` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t6.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -86,15 +86,15 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.3"
+        "2. Moving text: the steps and the record",
+        "5.3 Health, armour and shields"
       ]
     },
     {
       "key": "t7",
       "title": "One page explains the warning lights and signs of an attack, and mines are described only in their own documents",
       "description": "Write `docs/game/systems/attack_warnings.md`; reduce *StateLight* and *AttackController* to code; compare the mine text of `assault.md` and `PROJECT.md` with the three mine documents, complete those and remove the copies.",
-      "acceptanceCriteria": "- `attack_warnings`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The colour table stands only on this page, with its two exceptions and the ships without a light.\n- `assault.md` keeps at most a few lines with links about mines, and every fact removed there is in `MINES.md`, the Mine Layer's or the minefield's document.\n- `check_move.py t7` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t7.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `attack_warnings`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The colour table stands only on this page, with its two exceptions and the ships without a light; it says that the Space Fortress and the Dreadnought warn with the lights of their parts.\n- `assault.md` keeps at most a few lines with links about mines, and every fact removed there is in `MINES.md`, the Mine Layer's or the minefield's document.\n- `check_move.py t7` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t7.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -103,8 +103,8 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.4"
+        "2. Moving text: the steps and the record",
+        "5.4 Attack warnings, and the mines"
       ]
     },
     {
@@ -119,8 +119,8 @@
         "t4"
       ],
       "planSections": [
-        "2",
-        "5.5"
+        "2. Moving text: the steps and the record",
+        "5.5 Energy weapons, turrets and structures"
       ]
     },
     {
@@ -136,33 +136,34 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.6"
+        "2. Moving text: the steps and the record",
+        "5.6 Hazards"
       ]
     },
     {
       "key": "t9b",
       "title": "One page explains wrecks and what each kind of cover blocks",
       "description": "Write `docs/game/systems/wrecks_and_cover.md`; reduce the sight, cover and hull crushing text of the shared pages and the wreck text of `assault.md` to code after comparing it with the wreck's document; split one `PROJECT.md` bullet; turn the roster's two passages on wrecks into links.",
-      "acceptanceCriteria": "- `wrecks_and_cover`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullet; what is left of this subject has no phase numbers or task keys.\n- The table of what each kind of cover blocks stands only on this page; the index row leads here, not to the wreck's document.\n- Values and pieces stand in `wreck/HAZARD.md`, the chance of a wreck per ship only in the roster's table.\n- The text about hull crushing says that the Heavy Gunship's hull is solid and the other three are not.\n- `check_move.py t9b` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t9b.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `wrecks_and_cover`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullet; what is left of this subject has no phase numbers or task keys.\n- The table of what each kind of cover blocks stands only on this page; the index row leads here, not to the wreck's document.\n- The Mining Laser's column states what happens today, without an open mark, and links to the laser's heading on `projectiles`.\n- Values and pieces stand in `wreck/HAZARD.md`, the chance of a wreck per ship only in the roster's table.\n- The text about hull crushing says that the Heavy Gunship's hull is solid and the other three are not.\n- `check_move.py t9b` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t9b.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
         "t1",
         "t2",
         "t3",
+        "t4",
         "t9"
       ],
       "planSections": [
-        "2",
-        "5.20"
+        "2. Moving text: the steps and the record",
+        "5.20 Wrecks and cover"
       ]
     },
     {
       "key": "t10",
       "title": "One page explains jamming, EMP and hijacked rockets",
       "description": "Write `docs/game/systems/jamming_and_emp.md`; reduce the matching sections of `global_hazards.md`, `assault.md` and the electronic warfare bullet of `PROJECT.md` to code; add missing facts to the jammer, Hacker and EMP zone documents.",
-      "acceptanceCriteria": "- `jamming_and_emp`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- One table compares ability lock, boost disruption and EMP on the player.\n- The index row no longer leads to `PROJECT.md`; the row *Hijack pulse* leads to the Hacker Frigate's document.\n- The text about an effect that was replaced is gone, and *EMP on structures* stands with the other EMP text.\n- The open point about EMP Blast names only the Power Source; the texts that say the Bonus Drone freezes say that this holds without a route only.\n- `check_move.py t10` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t10.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `jamming_and_emp`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- One table compares ability lock, boost disruption and EMP on the player.\n- The index row no longer leads to `PROJECT.md`; the row *Hijack pulse* leads to the Hacker Frigate's document.\n- The text about an effect that was replaced is gone, and *EMP on structures* stands with the other EMP text.\n- The open point about EMP Blast names only the Power Source; the texts that say the Bonus Drone freezes say that this holds without a route only.\n- `check_move.py t10` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t10.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -171,15 +172,15 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.7"
+        "2. Moving text: the steps and the record",
+        "5.7 Ability jamming and EMP"
       ]
     },
     {
       "key": "t11",
       "title": "One page explains how large enemies are taken apart piece by piece",
       "description": "Write `docs/game/systems/destructible_parts.md`; reduce the code section, the enemies section of `assault.md` and the long `PROJECT.md` bullet; compare the boss paragraphs with the four `ENEMY.md` files first.",
-      "acceptanceCriteria": "- `destructible_parts`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- What reaches a part, what a hit does to the ship and what a locked part does can each be found by heading.\n- The health of every part stands in the ship's own document. The 4,900-character sentence in `assault.md` is a link.\n- `check_move.py t11` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t11.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `destructible_parts`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- What reaches a part, what a hit does to the ship and what a locked part does can each be found by heading.\n- The health of every part stands in the ship's own document. The 4,900-character sentence in `assault.md` is a link.\n- `check_move.py t11` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t11.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -188,15 +189,15 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.8"
+        "2. Moving text: the steps and the record",
+        "5.8 Destructible parts"
       ]
     },
     {
       "key": "t12",
       "title": "One page explains boss phases, reinforcements, the ram and the exhaust wake",
       "description": "Write `docs/game/systems/boss_phases.md`; reduce the boss machinery in `global_combat.md` to code; turn the boss descriptions in `PROJECT.md` into links.",
-      "acceptanceCriteria": "- `boss_phases`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- Ladder, reinforcements, ram and wake each have a heading; the ladders of the four ships are compared in one table with their settings.\n- *Per-entity behaviour docs* in `PROJECT.md` holds links only.\n- `check_move.py t12` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t12.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `boss_phases`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- Ladder, reinforcements, ram and wake each have a heading; the ladders of the four ships are compared in one table with their settings.\n- *Per-entity behaviour docs* in `PROJECT.md` holds links only.\n- `check_move.py t12` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t12.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -205,15 +206,15 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.9"
+        "2. Moving text: the steps and the record",
+        "5.9 Boss phases and reinforcements"
       ]
     },
     {
       "key": "t13",
       "title": "One page explains when enemies notice the player, how long they fight and when they leave",
       "description": "Write `docs/game/systems/enemy_behaviour.md`; reduce the AI base, engagement and helper sections of `global_enemy_ai.md`, the corridor text of `assault.md` and four `PROJECT.md` bullets to code.",
-      "acceptanceCriteria": "- `enemy_behaviour`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- Open Space and Assault are told apart in every rule. Leash, search and return home are one sentence with the page name `encounters`.\n- The four traps of the plan are in the code text of the class they are about.\n- `check_move.py t13` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t13.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `enemy_behaviour`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- Open Space and Assault are told apart in every rule. Leash, search and return home are one sentence with the page name `encounters`.\n- The four traps of the plan are in the code text of the class they are about.\n- `check_move.py t13` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t13.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -222,15 +223,15 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.10"
+        "2. Moving text: the steps and the record",
+        "5.10 Enemy behaviour"
       ]
     },
     {
       "key": "t14",
       "title": "One page explains how groups share roles and tell each other what happened",
       "description": "Write `docs/game/systems/squads.md`; reduce *SquadController*, *SquadComms* and *IdleProfile* to code; move the paragraphs about single ships in `assault.md` into their `ENEMY.md` files after comparing.",
-      "acceptanceCriteria": "- `squads`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- One table names each message, its sender, its life and who reacts.\n- `assault.md` has no paragraph about a single brain-driven ship any more; Level 1's placement times stand under *Level 1*.\n- `check_move.py t14` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t14.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `squads`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- One table names each message, its sender, its life and who reacts.\n- `assault.md` has no paragraph about a single brain-driven ship any more; Level 1's placement times stand under *Level 1*.\n- `check_move.py t14` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t14.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -239,15 +240,15 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.11"
+        "2. Moving text: the steps and the record",
+        "5.11 Squads and messages"
       ]
     },
     {
       "key": "t15",
       "title": "One page explains how a mission runs: stretches, waves, events and how it ends",
       "description": "Write `docs/game/systems/waves_and_layouts.md`; reduce spawning, level clock and director in `assault_levels.md` to code; take in the first part of the internals page and cut it out there (old lines 9-136), leaving the rest of that page.",
-      "acceptanceCriteria": "- `waves_and_layouts`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The three ways a stretch ends, and what happens to ships and waves left over, can be read without knowing the code.\n- Level 1's own facts stand together under *Level 1*. The three open points have rows.\n- Sections 1 and 2 of the internals page are gone, its sections 3-8 are unchanged and links to them still work.\n- `check_move.py t15` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t15.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `waves_and_layouts`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The three ways a stretch ends, and what happens to ships and waves left over, can be read without knowing the code.\n- Level 1's own facts stand together under *Level 1*. The three open points have rows.\n- Sections 1 and 2 of the internals page are gone, its sections 3-8 are unchanged and links to them still work.\n- `check_move.py t15` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t15.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -255,8 +256,8 @@
         "t2"
       ],
       "planSections": [
-        "2",
-        "5.12"
+        "2. Moving text: the steps and the record",
+        "5.12 Waves and level layouts"
       ]
     },
     {
@@ -270,15 +271,15 @@
         "t2"
       ],
       "planSections": [
-        "2",
-        "5.13"
+        "2. Moving text: the steps and the record",
+        "5.13 The level tools: layouts, lint and the timeline dock"
       ]
     },
     {
       "key": "t17",
       "title": "Skill challenges have their own page, and the old spawning and scoring internals page is gone",
       "description": "Write `docs/game/systems/skill_challenges.md`, move the useful part of what is left of the internals page into a short *Scoring* section of `assault.md`, delete the page and reword the open questions that quote it.",
-      "acceptanceCriteria": "- `skill_challenges`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- `docs/assault-spawning-scoring-internals.md` does not exist and nothing living names it.\n- The three undecided scoring rows still ask their question. The four wrong statements are corrected.\n- *Base points* of `scoring.md` is unchanged and its test is green.\n- `check_move.py t17` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t17.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `skill_challenges`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- `docs/assault-spawning-scoring-internals.md` does not exist and nothing living names it.\n- The three undecided scoring rows still ask their question. The four wrong statements are corrected.\n- *Base points* of `scoring.md` is unchanged and its test is green.\n- `check_move.py t17` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t17.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -286,15 +287,15 @@
         "t15"
       ],
       "planSections": [
-        "2",
-        "5.14"
+        "2. Moving text: the steps and the record",
+        "5.14 Skill challenges, and the end of the internals page"
       ]
     },
     {
       "key": "t18",
       "title": "One page explains how enemies fly drawn paths and attack at marked points",
       "description": "Write `docs/game/systems/enemy_routes.md`; reduce `assault_routes.md` to code; compare the bullets about single families with their `ENEMY.md` files, complete those and remove the copies; tidy the roster's quick rules.",
-      "acceptanceCriteria": "- `enemy_routes`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- `assault_routes.md` names a family only as an example or for a shared helper.\n- The heading *Quick Rules* of the roster is kept and each row is one instruction.\n- `check_move.py t18` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t18.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `enemy_routes`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- `assault_routes.md` names a family only as an example or for a shared helper.\n- The heading *Quick Rules* of the roster is kept and each row is one instruction.\n- `check_move.py t18` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t18.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -302,15 +303,15 @@
         "t2"
       ],
       "planSections": [
-        "2",
-        "5.15"
+        "2. Moving text: the steps and the record",
+        "5.15 Enemy routes"
       ]
     },
     {
       "key": "t19",
       "title": "One page explains what the difficulty setting changes and what it never changes",
       "description": "Write `docs/game/systems/difficulty.md` with the table of factors and the row for aim beside it, which no document has today; reduce *Enemy difficulty* and *Difficulty variants* to code; move test duties to `tests/README.md`.",
-      "acceptanceCriteria": "- `difficulty`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The factor table matches `EnemyDifficulty.FACTORS` and `GLOBAL_FLOORS`; its row for aim matches the formula (`ACCURACY_EASY_FACTOR`, `ACCURACY_HARD_BONUS`), and the page names all of them as the source.\n- The page says which ships in a mission do take the chosen level. The discrepancy row about the count of configs is gone.\n- `check_move.py t19` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t19.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `difficulty`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The factor table matches `EnemyDifficulty.FACTORS` and `GLOBAL_FLOORS`; its row for aim matches the formula (`ACCURACY_EASY_FACTOR`, `ACCURACY_HARD_BONUS`), and the page names all of them as the source.\n- The page says which ships in a mission do take the chosen level. The discrepancy row about the count of configs is gone.\n- `check_move.py t19` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t19.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -319,15 +320,15 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.16"
+        "2. Moving text: the steps and the record",
+        "5.16 Difficulty"
       ]
     },
     {
       "key": "t20",
       "title": "One page explains the groups of the hub: who patrols, who comes for the player, and when they give up",
       "description": "Write `docs/game/systems/encounters.md`; reduce the director's text in `open_space.md` to code; take over the roster's paragraphs on random encounters and threat costs.",
-      "acceptanceCriteria": "- `encounters`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- Patrols, random groups and threat costs are tables that match the catalogue and the configs.\n- All numbers per difficulty of the hub stand only here. `tests/README.md` leads to the new table of threat costs.\n- `check_move.py t20` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t20.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `encounters`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- Patrols, random groups and threat costs are tables that match the catalogue and the configs.\n- All numbers per difficulty of the hub stand only here. `tests/README.md` leads to the new table of threat costs.\n- `check_move.py t20` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t20.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -336,8 +337,8 @@
         "t3"
       ],
       "planSections": [
-        "2",
-        "5.17"
+        "2. Moving text: the steps and the record",
+        "5.17 Encounters"
       ]
     },
     {
@@ -352,15 +353,15 @@
         "t20"
       ],
       "planSections": [
-        "2",
-        "5.18"
+        "2. Moving text: the steps and the record",
+        "5.18 The hub's patrols and placed sites"
       ]
     },
     {
       "key": "t22",
       "title": "One page explains the race: speed, boost pads, brakes, hazards and how it ends",
       "description": "Write `docs/game/systems/race.md` with the shared rules, leave the pieces in `RACE_HAZARDS.md` (the boost pad gets a section) and the code in `assault.md`.",
-      "acceptanceCriteria": "- `race`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- Each page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The status is the same on page and index row. The page says that no test covers a race rule.\n- The discrepancy row about speed effects is gone, the other race rows are untouched, the three open points have rows.\n- `check_move.py t22` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t22.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- `race`: every rule was checked in the code; Design has no numbers and no code names; open points carry the undecided marker and a row in `docs/discrepancies.md`.\n- The page has exactly one row under *Gameplay systems*, linked without a heading.\n- The rules are gone from the module documents and from this task's `PROJECT.md` bullets; what is left of this subject has no phase numbers or task keys.\n- The status is the same on page and index row. The page says that no test covers a race rule.\n- The discrepancy row about speed effects is gone, the other race rows are untouched, the three open points have rows.\n- `check_move.py t22` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t22.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -368,15 +369,15 @@
         "t2"
       ],
       "planSections": [
-        "2",
-        "5.19"
+        "2. Moving text: the steps and the record",
+        "5.19 Race"
       ]
     },
     {
       "key": "t23",
       "title": "The project map is a short map again, and every entry point leads to the new pages",
-      "description": "Finish `PROJECT.md` without *Conventions*; update `CLAUDE.md`, `docs/README.md`, the writing rules, the coding standards' links, the rule files, the documentation skill, the game reference and `game-structure.md`; sweep for history marks and pointers.",
-      "acceptanceCriteria": "- `PROJECT.md` has none of the 25 bullets and no description of a boss.\n- `CLAUDE.md` names the rule pages in one row and stays under 200 lines and 12,000 characters; no rule file is over 40 lines or 4,000 characters.\n- No row of the 16 systems in the game reference leads into `docs/architecture/`.\n- `check_move.py t23` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t23.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
+      "description": "Finish `PROJECT.md` without *Conventions*; update `CLAUDE.md`, `docs/README.md`, the writing rules, the coding standards' links, the rule files, the documentation skill (also its step about *Conventions*), the game reference and `game-structure.md`; sweep for history marks and pointers.",
+      "acceptanceCriteria": "- `PROJECT.md` has none of the 25 bullets and no description of a boss.\n- `CLAUDE.md` names the rule pages in one row and stays under 200 lines and 12,000 characters; no rule file is over 40 lines or 4,000 characters.\n- No living document or skill sends a reader to *Conventions* of `PROJECT.md`.\n- No row of the 16 systems in the game reference leads into `docs/architecture/`.\n- `check_move.py t23` prints `moves: ok`; what it prints under *To read* was read; the record `migration/t23.md` ends with *Dropped*, *Corrected* and *Not confirmed*; `check_migration.py coverage` prints `coverage: ok`; `pointers.py` lists no new dead pointer.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes.",
       "type": "chore",
       "complexity": "medium",
       "dependsOn": [
@@ -402,15 +403,15 @@
         "t22"
       ],
       "planSections": [
-        "2",
-        "6"
+        "2. Moving text: the steps and the record",
+        "6. Entry points"
       ]
     },
     {
       "key": "t24",
       "title": "A fresh reader finds the facts and confirms the rules, and the epic closes with a report",
       "description": "Run the two rounds of the lookup with independent readers, let a second reader check three rules of each page against the code, repair what fails, collect *Dropped*, *Corrected* and *Not confirmed* from every record, and write the dossier and the *as built* section of the decision log.",
-      "acceptanceCriteria": "- First round: at least 40 questions from the old text, two or more per system page. Second round: at least 20 new questions and a new reader. Numbers and every miss are in the report, also when they are poor.\n- 48 sampled rules were checked with file and line; wrong ones are corrected.\n- `check_move.py all` prints `moves: ok` with 23 records, `check_migration.py coverage` prints `coverage: ok`.\n- The dossier and `## Phase 3 - as built` exist; the report has what every task's record says was dropped, corrected and not confirmed, and lists the open questions for the owner and the element documents the next phase has to change.\n- `bash /agent/verify.sh` passes.",
+      "acceptanceCriteria": "- First round: at least 40 questions from the old text, two or more per system page. Second round: at least 20 new questions and a new reader. Numbers and every miss are in the report, also when they are poor.\n- 48 sampled rules were checked with file and line; wrong ones are corrected.\n- Rows for text the repairs removed are in `migration/t23.md`. `check_move.py all` prints `moves: ok` with 23 records, `check_migration.py coverage` prints `coverage: ok`.\n- The dossier and `## Phase 3 - as built` exist; the report has what every task's record says was dropped, corrected and not confirmed, and lists the open questions for the owner and the element documents the next phase has to change.\n- The report and the *as built* section list every page and heading that describes a weapon, and the rows of *Waiting for the weapon rework*, for the epic that reworks the weapons.\n- `bash /agent/verify.sh` passes.",
       "type": "test",
       "complexity": "medium",
       "dependsOn": [
@@ -418,9 +419,10 @@
         "t23"
       ],
       "planSections": [
-        "1",
-        "7",
-        "9"
+        "1. Scope and approach",
+        "2. Moving text: the steps and the record",
+        "7. The closing lookup and the report",
+        "9. Out of scope"
       ]
     }
   ]

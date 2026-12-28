@@ -175,8 +175,8 @@ Full report: `docs/epics-done/cmy6kycm3006vo32xi7nityas/REPORT.md`.
 
 ## Phase 3 - Combat and level systems: one page per shared rule, and the module documents reduced to code (2026-12-28)
 
-Plan: `docs/plans/cmy7e55mf00izo32xr8unk4rf/3-plan.md`; context, research and two audits beside it. Decisions marked (owner) are defaults the
-owner can still change when approving the plan.
+Plan: `docs/plans/cmy7e55mf00izo32xr8unk4rf/3-plan.md`; context, research and two audits beside it. Decisions marked (owner) are the
+owner's words or defaults the owner has seen and left unchanged.
 
 **System pages**
 - Sixteen pages in `docs/game/systems/`: `health_and_armour`, `projectiles`, `attack_warnings`, `hazards`, `wrecks_and_cover`,
@@ -204,15 +204,25 @@ owner can still change when approving the plan.
 - Source is commit `01e09660`. `check_move.py` lists every old sentence and table row that is in no living document; only those need a row in
   `docs/plans/cmy7e55mf00izo32xr8unk4rf/migration/<task key>.md`, with the fate `merged`, `duplicate`, `wrong` or `history`.
 - A row goes into the record of the task that made the change, also when the text belongs to another task. It covers gone sentences of its own
-  paragraph, list item or table only, and its home is the beginning of a heading or bold opening that exists.
+  paragraph, list item or table only; a row in another task's record covers only the sentence it quotes. Its home is the beginning of a heading or bold opening that exists.
 - Each record ends with `## Dropped`, `## Corrected` and `## Not confirmed`; the closing report is written from them.
 - *Player ship*, *Autoloads* and *Ship menu* are in no task's area: the weapon-loadout epic may change them meanwhile.
 
-**The game may be wrong** (owner)
-- No behaviour changes. The Mining Laser stops at an ordinary enemy ship it hits first and does not hurt it (one that stands behind a fixed
-  structure or a Heavy Gunship is burned). This and about 15 more points become rows under *Undecided* in `docs/discrepancies.md`.
+**Weapons** (owner, 2026-12-28: "For now let's write the truth on how it works now. In one of the next epics all weapons will be reworked";
+the pages are adapted then)
+- Pages state what each weapon does today, as a fact, without an *Undecided* line. No weapon is repaired in this phase.
+- `docs/game/systems/projectiles.md` is the home of what each player weapon hits; values of enemy rounds and rockets are in `ROUNDS.md` and `ROCKETS.md`.
+- The rework finds its input in `docs/discrepancies.md`, section *Waiting for the weapon rework*, and in the list of places that describe a weapon, in
+  this phase's *as built* section.
+- The Mining Laser today: the first **solid** body in its line decides. An ordinary ship or an asteroid stops it and is not hurt; behind a fixed
+  structure, the Heavy Gunship or a Ram Corvette without plates everything on the line is burned. The hulls of the Carrier and the two bosses are not
+  solid and do not count: their open parts are burned, an ordinary ship behind them stops the beam unhurt.
+
+**The game may be wrong elsewhere**
+- No behaviour changes. Pages state what happens now; about 15 points become rows under *Undecided* in `docs/discrepancies.md`.
 
 **Deferred**
+- Any change to a weapon: the epic that reworks all weapons, which also adapts the pages.
 - Player and game-wide system pages; converting `ENEMY.md`, `HAZARD.md`, `STRUCTURE.md` and `RACER.md` files and replacing their repeated
   rules by links to the system pages; mission pages; the roster's *First-pass roster* heading; splitting `tests/README.md`; stale code
   comments that no discrepancy row named when this phase began.

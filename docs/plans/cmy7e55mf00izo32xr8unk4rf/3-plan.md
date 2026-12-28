@@ -10,13 +10,11 @@
 
 **Main risks.** A detail gets lost: a script compares old and new text, table values included, and every sentence or table row that disappeared needs a written reason. The script sees what is gone, not whether the new wording is right, so each rule is also checked against the code and a second reader checks a sample. A fact is kept but not found: at the end a fresh reader looks up about 60 facts.
 
-**Found on the way: the Mining Laser does no damage to an ordinary enemy ship it hits first.** It stops at that ship and does not hurt it. It burns fixed structures, a Ram Corvette without its plates, the Heavy Gunship and the parts of large ships, and it passes through these, so an ordinary ship standing behind one of them is burned too.
+**Your decision on the weapons is built in.** The pages describe the weapons as they work today, as plain facts. Nothing is repaired, and no page marks a weapon rule as open. The rule about which shots hit whom stands on one page, so the weapon rework has one place to rewrite, and what looks odd is kept in a short list for that epic.
 
-**Choices for you** (the default is built unless you say otherwise):
-1. Should the Mining Laser be repaired? *Default: not in this epic. It is written down as an open question; the repair would be a separate small task.*
-2. About 15 more places look like mistakes in the game (for example, pausing during a skill challenge still pays its full bonus). *Default: they join the list of open questions and nothing is changed.*
-3. May the pages for enemy rounds and rockets be made now, although element pages belong to a later phase? *Default: yes, because their text loses its present place.*
-4. May the old page about spawning and scoring internals disappear, with its useful half moved? *Default: yes.*
+**The Mining Laser today, as the pages will say it:** it stops at the first ordinary enemy ship or asteroid in its way and does not hurt it. It burns fixed structures, the Heavy Gunship and a Ram Corvette without its plates, and runs on through these, so an ordinary ship behind one of them is burned too. The hull of a Carrier or a boss does not stop it, and it burns their open parts; an ordinary ship behind such a hull stops the beam and is not hurt.
+
+**Kept as proposed, since your answer did not change them:** about 15 other places that look like mistakes in the game (for example, pausing during a skill challenge still pays its full bonus) join the list of open questions, and nothing is changed; the pages for enemy rounds and rockets are written now; the old page about spawning and scoring internals disappears after its useful half has moved. No further choice is needed from you.
 
 ## For every task
 
@@ -46,12 +44,13 @@
 **Form of a system page.** `docs/standards/templates/system.md`; good example `docs/game/systems/scoring.md`. Design has no class, file or node names and no numbers. *Implementation* is short: owner scripts, a link to the code description, tests. Headings are the words a reader would look for, in sentence case. Status `Implemented` unless your section says otherwise.
 **Index.** Each page has exactly one row under *Gameplay systems* of `docs/game-reference.md`, linking to the page without `#`. The task that writes the page changes or adds the row.
 
-**Truth.** The code wins. Prove each rule in the code before writing it (`tools/codegraph/q explain <Class>`, then script, scene, `.tres`); the audits name the place. Never invent. An open point is a line `> **Undecided:** ` plus a row in `docs/discrepancies.md` under *Undecided*. Remove rows you resolve. A new contradiction gets a row unless you correct it.
+**Truth.** The code wins. Prove each rule in the code before writing it (`tools/codegraph/q explain <Class>`, then script, scene, `.tres`); the audits name the place. Never invent. A page says **how the game works now**, as a plain fact, also where that looks like a mistake. Where the intention is open, a line `> **Undecided:** ` after the fact names only the question, and a row in `docs/discrepancies.md` under *Undecided* records it. Remove rows you resolve. A new contradiction gets a row unless you correct it.
+**Weapons (owner's decision).** A later epic reworks all weapons. Until then every page states what a weapon does today, without an *Undecided* line and without a word about the coming change. (Ship modules such as EMP Blast are not weapons here: the rule above holds for them.) What looks odd about a weapon goes as a row into *Waiting for the weapon rework* in `docs/discrepancies.md` (t4 creates it). `projectiles` is the home of what each player weapon hits; another page names a single player weapon only where its own rule treats that weapon differently.
 
 **Old text and line numbers.** All line numbers mean commit `01e09660`: `git show 01e09660:docs/architecture/modules/global.md | sed -n '163,298p'`. The epic's folder is `docs/plans/cmy7e55mf00izo32xr8unk4rf/` ("audit/…" below is there).
 
 **Nothing gets lost.** Your areas are in `check_move.py` under your key. `python3 docs/plans/cmy7e55mf00izo32xr8unk4rf/check_move.py list <your key>` prints what is gone from them, **and what your change removed from the text of other tasks**. Each of these sentences and table rows needs a row in `migration/<your key>.md`: the record belongs to the task that made the change, not to the one that owns the text. You are done when `check_move.py <your key>` prints `moves: ok` and you have read what it prints under *To read*.
-**The record also ends with** `## Dropped`, `## Corrected` and `## Not confirmed`, a few lines each (or `nothing`): the closing report is written from them.
+**The record also ends with** `## Dropped`, `## Corrected` and `## Not confirmed`, a few lines each (or `nothing`): the closing report is written from them. t1 moves no text and needs no record; t24 writes the rows of its repairs into `migration/t23.md`.
 
 **Links.** A page that does not exist yet is named in backticks; whoever creates it turns the mentions into links. After a change to a heading: `python3 docs/plans/cmy7e55mf00izo32xr8unk4rf/pointers.py` lists pointers without a link that lead nowhere, and `python3 docs/plans/cmy6kycm3006vo32xi7nityas/check_migration.py coverage` must print `coverage: ok` (correct the page or heading named in that epic's `migration/*.md`; nothing else there).
 **Never edit** other records (`docs/epics-done/`, other plans, `docs/superpowers/`). Leave *Player ship*, *Autoloads* and *Ship menu* alone: the weapon-loadout epic changes them.
@@ -73,6 +72,7 @@ The research compared the scope with the code and both reports; commit `01e09660
 | `ENEMY.md` files | receive facts that lose their place, and link repairs. They are not converted |
 | Phase 1 decision "`global.md` is the home of shared components" | becomes: `global.md` and the three `global_*.md` files beside it |
 | After the first review | the two scripts were rewritten, hazards and wrecks became two tasks, and the statements about the Mining Laser and the Bonus Drone were corrected here, in the research and in the audit |
+| After the second review and the owner's answer | the Mining Laser behind large hulls is corrected; a record no longer hides what a later task removes; weapons are described as they work now, without open marks, and their odd points wait in one list for the weapon rework |
 
 ### 1.2 Requirements and where they are met
 
@@ -89,6 +89,7 @@ The research compared the scope with the code and both reports; commit `01e09660
 | Scope 5: check in the gate | t1 |
 | Scope 5: lookup by a fresh reader | t24 |
 | Idea §6: preserve knowledge, code is the truth | every task |
+| Owner: "write the truth on how it works now", weapons are reworked in a later epic | t4 (the rules, the list for the rework); every page; t24 (which places the rework has to adapt) |
 | Player and game-wide systems, element documents, missions, lore | later phases |
 
 ### 1.3 Alternatives rejected
@@ -130,12 +131,13 @@ Every task that moves text (t2-t23) works like this.
 | Command | What it does |
 |---|---|
 | `check_move.py list t6` | prints every sentence and table row that is in no living document any more: those of t6's areas, and those of anybody's text that this change removed (compared with the last commit), with page, line and the task that owns the text |
-| `check_move.py t6` | `moves: ok` when each of these has a row in some record, `migration/t6.md` exists and has its three lists, and every place named in any record still exists |
+| `check_move.py t6` | `moves: ok` when each of these has a row, `migration/t6.md` exists and has its three lists, and every place named in any record still exists |
 | `check_move.py all` | for the closing task: every area, and a record for every task |
 
 - **The row goes into the record of the task that made the change.** When you alter a line that belongs to another task (a directory map, a pointer that names a renamed heading, a duplicate you remove), write the row in your own record with the old page and line. The script reads all records together.
-- A table row counts as one sentence, so a changed value is a gone row. A piece with a digit counts from 6 characters, one without from 25. The names of `.md` pages do not count, so a pointer that only changed its page needs no row.
-- *Begins with* quotes the first words as `list` prints them (8 characters or more; a `|` inside is written `\|`). A row also stands for the gone sentences after it **in the same paragraph, list item or table**, up to the next row, at most 1,000 characters together. A new paragraph needs a new row.
+- **A row in another task's record covers only the sentence it quotes.** What your change removes from the same paragraph needs rows of your own, even when an earlier task has already written one there.
+- A table row counts as one sentence, so a changed value is a gone row. A table row and a piece with a digit count from 6 characters, other pieces from 25. The names of `.md` pages do not count, so a pointer that only changed its page needs no row.
+- *Begins with* quotes the first words as `list` prints them (8 characters or more; a `|` inside is written `\|`; do not stop inside a link's address). A row also stands for the gone sentences after it **in the same paragraph, list item or table**, up to the next row, at most 1,000 characters together. A new paragraph needs a new row.
 - Fates: `merged` (the fact is there in other words), `duplicate` (that place told it already), `wrong` (that place says what is true), `history` (the last cell says why nobody needs it). The first three need `page → heading` or `page → bold opening`: at least the first 5 characters of one that exists. Several homes are separated by `;`.
 - `history` is not a way out: an instruction, a trap or a value that is still true is never history.
 - **Read the block *To read, no errors*.** It lists the sentences your rows cover without quoting them, and the numbers of an old sentence that its new page does not have. Check each against the new text: a missing number is a lost value unless it was a line number, a test's cost or a wrong value.
@@ -148,7 +150,7 @@ Every task that moves text (t2-t23) works like this.
 - `## Corrected`: what the old text said wrongly, and what is true.
 - `## Not confirmed`: rules you wrote down without finding a proof, and what only a person can judge.
 
-The script was tried in a copy of the project. It reported: the 13 deleted enemy rows of the roster's hazard table with their header; changed values in all six rounds and all five rockets; a row with the home `global.md → e`; a row meant to cover two other bullets; the text of the internals page once its first part is cut out; another task's line, until the row stood in the record of the task that changed it. It reported nothing after 41 pointers to `global.md` had got a new page name, and nothing on the untouched project.
+The script was tried in a copy of the project. It reported: the 13 deleted enemy rows of the roster's hazard table with their header; changed values in all six rounds and all five rockets; a row with the home `global.md → e`; a row meant to cover two other bullets; the text of the internals page once its first part is cut out; another task's line, until the row stood in the record of the task that changed it; a whole bullet removed by one task although an earlier task had a row for a pointer in its middle; the short rows of the roster's table of route actions. It reported nothing after 41 pointers to `global.md` had got a new page name, and nothing on the untouched project.
 
 ## 3. The check and the writing rules
 
@@ -168,7 +170,7 @@ Tests, each with the message it must produce:
 | `test_system_rows_that_must_not_fail` | one good row; a row into a module document with an anchor |
 
 **Writing rules** (`docs/standards/documentation.md`):
-- Section 3: a page longer than 100 lines has, after *Concepts*, a line `**On this page:** ` with links to its main headings. Add the line to `docs/standards/templates/system.md` too.
+- Section 3: a page longer than 100 lines has, after *Concepts*, a line `**On this page:** ` with links to its main headings. Add the line to `docs/standards/templates/system.md` and to `docs/game/systems/scoring.md` too: that page is the example for all new ones and has more than 300 lines.
 - Section 10: every page in `docs/game/systems/` has one row under *Gameplay systems*, linked without a heading; the gate checks it.
 
 **Test guide.** `tests/README.md` → *The documentation check: a broken link or a missing index row fails* lists what the test fails on. Add there: a page in `docs/game/systems/` without exactly one row under *Gameplay systems*, or whose row links to a heading.
@@ -243,7 +245,7 @@ Sizes afterwards, about: `global_combat.md` 44,000 characters, `global_enemy_ai.
 - Then `check_move.py <your key>`: `moves: ok`.
 - `check_migration.py coverage`: `coverage: ok`. About 150 rows of phase 2 name places in these files; change the page and heading in the last column, nothing else.
 - `pointers.py` lists nothing new. Before the split it lists four lines. Three are false alarms: two sentences of `assault.md` that run on after the pointer, and *Conventions and code comments* in `docs/discrepancies.md`. The fourth, in `level_1_budget.tres`, is a real dead pointer; the task about the level tools repairs it. It reads new files too, so a pointer into a page you have just made is checked.
-- `grep -rn "Phase [0-9]\|Ph[0-9]" ` over the **headings** of the split files finds nothing.
+- `grep -niE "^#+ .*(phase [0-9]|ph[0-9]|\bt[0-9]+\b)" docs/architecture/modules/{assault,global}*.md docs/architecture/modules/open_space.md` finds nothing in the files you split. Six headings of the old `global.md` write "phase" in small letters, so the search ignores case.
 - `test_docs_integrity.gd`, then the gate. No rule file grows past 40 lines or 4,000 characters.
 
 ## 5. The pages, one subject at a time
@@ -266,14 +268,22 @@ Sizes afterwards, about: `global_combat.md` 44,000 characters, `global_enemy_ai.
 Bomb facts go to `bomber/ENEMY.md`, the torpedo's to `dreadnought/ENEMY.md`. `assault.md` → *Projectiles & bullet pool* keeps the player's bullet, `_launch()`, the despawn boundaries and one line per enemy family with its link. The text about the Hacker's dart (line 864) waits for the jamming task. *CollisionLayers* (474-501) stays in `global_combat.md` and is the reference for layers. The roster links to the two pages. The index rows *Enemy rounds* and *Enemy rockets* change. The writing rules name both pages as "later": make them links. `PROJECT.md` bullets: 146, 151.
 
 **Correct while moving:** "any player hit defuses it" is wrong for the energy torpedo (120 damage) and the chain mine (a shot sets it off).
-**Undecided:** the Mining Laser. What it does is decided by the **first** solid body in its line (`beam_behavior.gd` `tick()`, one ray):
 
-| First in the line | The beam | Who is burned |
+**The Mining Laser, as it works now.** State it as a fact under a heading of its own, without an *Undecided* line. What it does is decided by the **first solid** body in its line (`beam_behavior.gd` `tick()`, one ray against layer 1 and the asteroids' layer):
+
+| First solid body in the line | The beam | Who is burned |
 |---|---|---|
-| an ordinary ship (Fighter, Gatling, Sniper, Bomber, drones, Missile Corvette and the other plain ships), an asteroid, a wreck, a Ram Corvette with plates | stops there | not this body; only what lies before it |
-| a fixed structure, the Heavy Gunship, a Ram Corvette without plates (all answer `is_laser_blocking()` with false); the hulls of the Carrier and the two bosses have no solid body, so the ray does not even meet them | runs its full 1,200 px, whatever comes after | every target within 12 px of the line, ordinary ships behind it too |
+| an ordinary ship (Fighter, Gatling, Sniper, Bomber, drones, Missile Corvette and the other plain ships), an asteroid, a wreck, a Ram Corvette with plates | stops there | not this body; only a target before it, such as an open part of a large hull |
+| a fixed structure, the Heavy Gunship, a Ram Corvette without plates (all answer `is_laser_blocking()` with false) | runs its full 1,200 px, whatever comes after | every target within 12 px of the line, ordinary ships behind it too |
 
-Measured in the engine, one second of fire: a Fighter alone 60 → 60; a Defense Turret with a Fighter behind it 90 → 39 and 60 → 9; a Fighter with a turret behind it: both unhurt. Write the rule so, never "only structures are burned". Widen the existing row about asteroids in `docs/discrepancies.md`: one cause, one row.
+The hull of the Carrier, the Space Fortress or the Dreadnought is **not solid** (`collision_layer = 0`): it does not count. Open parts on the line are burned, the beam goes on, and the next solid body decides as in the table. An ordinary ship behind such a hull is that body: it stops the beam and is not hurt.
+
+Measured in the engine, one second of fire: a Fighter alone 60 → 60; behind a Defense Turret 60 → 39 in one arrangement and 60 → 9 in another; behind a Space Fortress, Carrier or Dreadnought 60 → 60; a Fighter with a turret behind it: both unhurt. Never write "only structures are burned", nor that a ship behind a Carrier or a boss is burned.
+
+**The other places that tell this:** `BEAMS.md` gives `BeamBehavior` as an example of a beam that cuts a big asteroid: take the name out. `big_asteroid/HAZARD.md` asks as *Undecided* whether the laser should hurt the asteroid: remove that line, the fact before it stays. The comment above `all_targets` in `beam_behavior.gd` says the laser damages enemies and asteroids: correct the comment only (what the beam stops at is left out).
+
+**The list for the weapon rework.** In `docs/discrepancies.md` add, after *Undecided: the game may be wrong*, the section `## Waiting for the weapon rework`, with one sentence (the owner decided on 2026-12-28 that documents describe the weapons as they work now and that a later epic reworks them; these rows are its input, and no page marks them as undecided) and the same four columns. Move three rows there: the asteroid row, widened to ordinary ships (one cause, one row), `damage_multiplier`, and `pellet_spread_deg` of the Standard gun. The bullets at the top of the page say when a row goes there. The heading *Undecided: the game may be wrong* keeps its name, because pages link to it.
+
 **Keep these traps:** a persisting projectile needs its own lifetime; `free_when_offscreen()` is opt-in because allies pool the same bullet; spare a host on the `HitBox`, not in the projectile's handler; a slower round needs its lifetime derived again and a row in the sweep test; a new enemy with a layer-1 body and no `is_laser_blocking()` that answers false stops the Mining Laser and takes nothing when it is hit first.
 
 ### 5.2 The bullet pool page
@@ -311,7 +321,7 @@ The page links to `projectiles` for what outlives its owner, to `ROUNDS.md` and 
 
 **Page** `attack_warnings` (new row, *Attack warnings*: the lights, lines and blinks that announce an attack). Rules with proof: audit/combat.md, section 2.3.
 
-**Owns:** the table of light colours and their meaning, with the exceptions (explosive wreck, Hacker during its pulse); who has no light; a feint shows yellow only; guns that aim again never go white; the other signs (beam lines, ring outline, ram lane, blinks and circles of mines, bombs and warheads, opening doors); warnings get shorter with the difficulty but never vanish. Links to `difficulty` for the factors, to `BEAMS.md` and `MINES.md` for times.
+**Owns:** the table of light colours and their meaning, with the exceptions (explosive wreck, Hacker during its pulse); who has no light (Power Source, Bonus Drone, Support Ship: other signs or no attack; the **hulls** of the Space Fortress and the Dreadnought have none either, but their parts do, and those are the warning: `NO_LIGHT` in `test_state_light_sizes.gd`. Never write that the two bosses give no light); a feint shows yellow only; guns that aim again never go white; the other signs (beam lines, ring outline, ram lane, blinks and circles of mines, bombs and warheads, opening doors); warnings get shorter with the difficulty but never vanish. Links to `difficulty` for the factors, to `BEAMS.md` and `MINES.md` for times.
 **Code** stays in `global_enemy_ai.md` → *StateLight* and *AttackController*: scenes, sizes, how to scale a light, tests. `PROJECT.md` bullet 228. The `ENEMY.md` files that explain the colours themselves are not edited now; the next phase replaces that text by a link.
 
 **Mines** (old `assault.md` 872-922, `PROJECT.md` bullet 263): no system page. Compare each fact with `assault/scenes/projectiles/enemy_ordnance/mines/MINES.md`, `mine_layer/ENEMY.md` and `minefield/HAZARD.md`, add what is missing, and leave three lines with links in `assault.md`. The disruption of the player's boost by the pulse mine and the EMP mine belong to `jamming_and_emp`: keep the mine's values in `MINES.md`.
@@ -493,7 +503,7 @@ Then **delete the file** and repair what names it: `docs/README.md`, `PROJECT.md
 **Page** `wrecks_and_cover` (existing row, linked to the wreck's document today). Rules with proof: audit/combat.md, section 2.5. The page `hazards` exists already: that blasts count from a heavy hull's edge and that allies take no wreck blast stands there, link to it.
 
 **Owns:** what leaves a wreck; the table what each kind of cover blocks; explosive wrecks; hull pieces; the heavy ships crush wrecks; who uses cover and who holds fire behind it; how guided rockets go round it, and when they do not.
-**Table of cover:** ships, sight, player bullet, Sniper Shot, Mining Laser, enemy round, enemy beam, guided and plain enemy rocket, against wreck, asteroid, ghost hull piece and debris. The audit has it with proof. It stands only here. For the Mining Laser "stops" means: when the wreck or asteroid is the first body in the beam's line; behind a turret or a Heavy Gunship the beam passes over it.
+**Table of cover:** ships, sight, player bullet, Sniper Shot, Mining Laser, enemy round, enemy beam, guided and plain enemy rocket, against wreck, asteroid, ghost hull piece and debris. The audit has it with proof. It stands only here. For the Mining Laser "stops" means: when the wreck or asteroid is the first body in the beam's line; behind a turret or a Heavy Gunship the beam passes over it. State it as a fact and link to the laser's heading on `projectiles`.
 Values and the list of pieces stay in `wreck/HAZARD.md`, which links to the page; the chance of a wreck per ship stays in the roster's table.
 
 **Sources:**
@@ -518,9 +528,9 @@ After all pages exist:
 - **`docs/README.md`:** rows for the new module files, one row for `docs/game/systems/`, none for deleted pages.
 - **`docs/standards/documentation.md`:** the home table in section 1 (shared components: the four `global*.md`; "until it exists" goes away for combat and level rules); section 2 as built. `docs/standards/gdscript.md`: its links lead to the new places.
 - **`.claude/rules/`** (`enemies`, `projectiles_hazards`, `levels`, `open_space`): each names the system pages of its area in one line. At most 40 lines and 4,000 characters; no values.
-- **The documentation skill:** which file describes which folder; step 5 "shared parts have no page of their own" names the four files and the system pages.
+- **The documentation skill:** which file describes which folder; step 4 forbids new bullets under *Conventions* of `PROJECT.md`, a heading that is gone now: say instead that the page takes no rules, a code rule goes to the coding standards and a rule of play to its system page; step 5 "shared parts have no page of their own" names the four files and the system pages.
 - **`docs/game-reference.md`:** no row of the 16 systems leads into `docs/architecture/`. **`docs/game-structure.md`:** links.
-- **Sweeps:** `grep -rn "Phase [0-9]\|Ph[0-9]\|(t[0-9]" ` over the module files: what is left is either in a part this epic does not own (*Player ship*, *Autoloads*, menus, modules, pickups) or is removed. `pointers.py all`: every pointer from a living document that is left becomes a link where that is easy. `check_move.py t23`, `check_migration.py coverage`: ok.
+- **Sweeps:** `grep -rniE "phase [0-9]|ph[0-9]|\(t[0-9]" docs/architecture/` (small letters too): what is left is either in a part this epic does not own (*Player ship*, *Autoloads*, menus, modules, pickups) or is removed. `pointers.py all`: every pointer from a living document that is left becomes a link where that is easy. `check_move.py t23`, `check_migration.py coverage`: ok.
 
 ## 7. The closing lookup and the report
 
@@ -533,24 +543,25 @@ After all pages exist:
 
 **A second reader for truth.** One subagent takes three rules from each of the 16 pages, proves or disproves them in the code and reports `file:line`. Correct what is wrong and look for its neighbours.
 
-**Closing.** `check_move.py all` prints `moves: ok` with 23 records (t2-t23 and t9b); `check_migration.py coverage` ok; `pointers.py` lists only its three false alarms; the gate green. A sentence that is gone without a row may have been changed by another epic meanwhile: `git log -p 01e09660.. -- <page>` shows it; give it the fate `history` with that commit as the reason, in `migration/t23.md`. Then the dossier `docs/epics-done/cmy7e55mf00izo32xr8unk4rf/` (`PRD.md`, `SOURCES.md`, `REPORT.md`) and `## Phase 3 - as built` in `docs/ideas/cmy68ho4g00wxqs2ygi46oxq3/DECISIONS.md`. The report is written from the records: read *Dropped*, *Corrected* and *Not confirmed* at the end of every `migration/*.md`, because your prompt has only the last task's report. It has: sizes of all documents before and after, rows per fate, what was dropped and what could not be confirmed, both lookups with their misses, corrections, open questions for the owner with the Mining Laser first, and a list for the next phase: which `ENEMY.md`, `HAZARD.md` and `RACER.md` files repeat a system page and what they should link to.
+**Closing.** `check_move.py all` prints `moves: ok` with 23 records (t2-t23 and t9b); `check_migration.py coverage` ok; `pointers.py` lists only its three false alarms; the gate green. A sentence that is gone without a row may have been changed by another epic meanwhile: `git log -p 01e09660.. -- <page>` shows it; give it the fate `history` with that commit as the reason. These rows, and the rows for text the repairs above removed, go into `migration/t23.md`; this task has no record of its own. Then the dossier `docs/epics-done/cmy7e55mf00izo32xr8unk4rf/` (`PRD.md`, `SOURCES.md`, `REPORT.md`) and `## Phase 3 - as built` in `docs/ideas/cmy68ho4g00wxqs2ygi46oxq3/DECISIONS.md`. The report is written from the records: read *Dropped*, *Corrected* and *Not confirmed* at the end of every `migration/*.md`, because your prompt has only the last task's report. It has: sizes of all documents before and after, rows per fate, what was dropped and what could not be confirmed, both lookups with their misses, corrections, open questions for the owner, and two lists for later epics. **For the weapon rework:** every page and heading that describes a weapon's behaviour (search the living documents for the weapon names in `docs/game-reference.md`), and the rows of *Waiting for the weapon rework*; the same list goes into the *as built* section of `DECISIONS.md`, because that epic starts there. **For the next phase:** which `ENEMY.md`, `HAZARD.md` and `RACER.md` files repeat a system page and what they should link to.
 
 ## 8. Risks
 
 | Risk | Guard |
 |---|---|
-| A fact is lost | `check_move.py`: every vanished sentence and table row needs a row; a row reaches no further than its paragraph; what it covers without quoting it, and old numbers that its new page does not have, are printed to be read. A dishonest or careless row can still pass: the second reader and the lookup are the guard against that |
+| A fact is lost | `check_move.py`: every vanished sentence and table row needs a row; a row reaches no further than its paragraph; what it covers without quoting it, and old numbers that its new page does not have, are printed to be read; a row in an older record covers only what it quotes. A dishonest or careless row can still pass: the second reader and the lookup are the guard against that |
 | A reworded rule means something else | proof in the code for each rule; the second reader in section 7. No automatic check can see this |
 | A fact is kept but not found | plain headings, *On this page*, borders between pages, the lookup |
 | The split breaks links silently | the gate finds links with a heading; `pointers.py` finds the others; whole-page links are searched by file name |
 | Tasks run at the same time and edit one file | the board has run the tasks of an epic one after another on one branch so far. After the split most tasks touch different files; `PROJECT.md` and the index are shared, but each task edits its own lines |
 | The loadout epic edits `assault.md` or `global.md` meanwhile | its sections stay where they are, with their headings, and belong to no task's area. A task's check looks at its own areas and at what its own change removed since the last commit, so another epic's edits do not turn it red |
 | A task is larger than its size suggests | areas are 5,000-34,000 characters of old text (the split of `global.md` moves more, but rewords nothing). A run that cannot finish keeps its record and notes, and the next one continues |
+| The weapon rework makes pages out of date | wanted by the owner. What a weapon hits stands on one page, values in the family pages; the closing task lists every place to adapt |
 | The gate's time | the new check reads one folder and one table |
 
 ## 9. Out of scope
 
-- Repairing the Mining Laser and every other place where the game may be wrong: rows for the owner.
+- Repairing or changing any weapon: a later epic reworks all of them (owner). Every other place where the game may be wrong gets a row and no repair.
 - Player and game-wide systems (overheat, dash, flight and boost, aiming and camera, weapon modes, loadout, ship modules, saves, pickups, mission select, dialog, menus and HUD, Infiltration).
 - Converting `ENEMY.md`, `HAZARD.md`, `STRUCTURE.md` and `RACER.md` files, and replacing their repeated rules by links; the mission page of Edelia; templates for further kinds.
 - The roster's heading *First-pass roster (IDEAS §36)*, which a test reads; splitting `tests/README.md`; stale code comments no row in scope names.
@@ -573,3 +584,17 @@ After all pages exist:
 | 12 | baiting a salvo into an escort | friendly fire on `projectiles`; values in the Missile Corvette's document |
 | 13 | defaults of the ram's settings | corrected in section 5.9 |
 | 14 | false alarms of `pointers.py` | three; the fourth is repaired by the task about the level tools |
+
+## 11. Answers to the second plan review and to the owner
+
+| # | Finding | Answer |
+|---|---|---|
+| Owner | write how it works now; all weapons are reworked in a later epic, and the text is adapted then | the Mining Laser and other weapon rules are facts on the pages, without open marks; no repair is proposed any more; the three weapon rows of `docs/discrepancies.md` move to a list for that epic; the closing task names every place to adapt |
+| 1 | a ship behind a Carrier or a boss is not burned | corrected in the summary, section 5.1, the research, the audit and the decision log |
+| 2 | an earlier record hides a later loss | `check_move.py`: a row of another record covers only its quote. Tried in a copy: a bullet removed after such a row is now reported sentence by sentence (before, three were hidden), the older record still passes. Table rows without a digit count from 6 characters too |
+| 3 | records of t1 and t24 | t1 needs none, t24 writes into `migration/t23.md` and receives section 2 |
+| 4 | "phase" in small letters | both searches ignore case |
+| 5 | index rows of the family pages | the criterion names `projectiles` only; the two family pages have their rows under *Enemy weapons* |
+| 6 | the example page breaks the new rule | the first task adds the line to `scoring.md` |
+| 7 | lights of the bosses | in section 5.4 and the task's criteria |
+| 8 | step 4 of the documentation skill | in section 6 |

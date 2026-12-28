@@ -38,7 +38,7 @@ larger than when this idea started.
 No source was found that measured finding facts after a split of large project documents. Whether the split helps can only be tested here, with the lookup.
 The one-page-design talk (GDC 2010) could not be read, only its download page, and is not used.
 
-## 3. A finding that needs the owner now
+## 3. The Mining Laser today (decided by the owner)
 
 **The Mining Laser does no damage to an ordinary enemy ship that it hits first.** One audit concluded it from the code, and a throwaway script confirmed it in the engine: one second of
 fire at a ship straight ahead, standing still. Settings: the weapon's own `beam_dps` of 30.
@@ -51,12 +51,15 @@ fire at a ship straight ahead, standing still. Settings: the weapon's own `beam_
 | Heavy Gunship | 700 → 649 |
 
 Cause: `beam_behavior.gd` ends the beam at the first solid body and leaves that body out of the targets. Things that answer `is_laser_blocking()` with
-false are burned: fixed structures, the exposed Ram, the Heavy Gunship and boss parts. The beam passes through them, so an ordinary ship **behind** one is burned too
-(corrected after the plan review, which measured it: a Fighter behind a Defense Turret fell from 60 to 9). What counts is the first solid body in the line.
+false are burned: fixed structures, the exposed Ram and the Heavy Gunship. The beam passes through them, so an ordinary ship **behind** one is burned too
+(measured by the plan review: a Fighter behind a Defense Turret fell from 60 to 9). The hulls of the Carrier, the Space Fortress and the Dreadnought are not solid
+(`collision_layer = 0`): the beam burns their open parts and goes on, and an ordinary ship behind them stops it and is **not** hurt (measured: 60 → 60). What counts
+is the first solid body in the line.
 No test fires it at a plain ship. It is the cause behind the row about
 asteroids in `docs/discrepancies.md`. It also leaves Final Resort and the damage pickup nearly without effect, because this is the only weapon they strengthen.
 
-**This phase changes no behaviour.** It records the fact, marks it undecided on the new pages, and leaves the repair to a task of its own.
+**Owner, 2026-12-28:** "For now let's write the truth on how it works now. In one of the next epics all weapons will be reworked". So this phase changes no behaviour, the pages
+state the fact without an undecided mark, and the point waits in `docs/discrepancies.md` in a list for the weapon rework.
 
 ## 4. Other contradictions found
 
@@ -172,7 +175,7 @@ Phase 2's reader had seen the old text first, and its second round used the same
 | 6 | What happens to rules in `ENEMY.md` files that repeat a system page? | nothing in this phase, except links to moved headings | the next phase converts these files and needs the pages first |
 | 7 | A line in `CLAUDE.md` for the system pages? | one row in *Where to look*, and the sizes corrected | today a reader reaches them only through the index; phase 2 allows a line that every session needs |
 | 8 | How are the 17 "game may be wrong" cases handled? | one row each in `docs/discrepancies.md`, and an undecided line where a page touches the point. Stale comments that no row in scope names are recorded, not changed | the scope allows comment changes only for named rows |
-| 9 | Who repairs the Mining Laser? | a task outside this epic, as soon as the owner agrees | it changes behaviour |
+| 9 | Who repairs the Mining Laser? | nobody in this idea so far: a later epic reworks all weapons (owner) | until then the pages say how it works now |
 
 ## 7. What testing can and cannot show
 

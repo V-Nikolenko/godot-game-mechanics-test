@@ -4,10 +4,11 @@
   python3 docs/plans/cmy7e55mf00izo32xr8unk4rf/check_move.py all       closing: every area, and a record for every task
 It compares the old text (commit SOURCE) with all living documents. Headings, line breaks, bold, backticks, link targets and the names of
 .md pages do not matter, and a sentence that moved word for word counts as kept. A table row is one sentence. A piece without a digit
-needs 25 characters to count, a piece with one needs 6. Every sentence that is gone needs a row in migration/<task that changed it>.md:
+needs 25 characters to count; a table row and a piece with a digit need 6. Every sentence that is gone needs a row in migration/<task that changed it>.md:
   | Page | Line | Begins with | Fate | Home |
 A row stands for the sentence it quotes and the gone ones after it in the same paragraph, list item or table, up to the next row, at most
-MAX_ROW characters together. What a row covers without quoting it is printed: read it against the new text.
+MAX_ROW characters together. A row in another task's record covers only the sentence it quotes when the rest was removed by this change.
+What a row covers without quoting it is printed: read it against the new text.
 It cannot see that a reworded sentence is still true, that its new place is a good one, or that a later change spoiled the new wording."""
 import pathlib, re, subprocess, sys
 
@@ -108,7 +109,7 @@ def sentences(lines: list[str]) -> list[tuple[int, int, str]]:
                 at = cut.end() if cut else at
         for n, piece in pieces:
             size = len(words(piece))
-            if size >= 25 or size >= 6 and re.search(r"\d", words(piece)):
+            if size >= 25 or size >= 6 and (kind == "table" or re.search(r"\d", words(piece))):
                 out.append((n, b, re.sub(r"\s+", " ", piece).strip()))
     return out
 
@@ -203,7 +204,9 @@ size, row, seen = 0, None, []
 for i, (page, n, block, sentence) in enumerate(gone):
     if i in starts or i and (page, block) != (gone[i - 1][0], gone[i - 1][2]):
         size, row = 0, starts.get(i)
-    if row is None:
+    # The row of another record covers what it quotes, not what this change removes beside it.
+    borrowed = row and i not in starts and row[0] != task and mode != "all" and f" {words(sentence)} " in before
+    if row is None or borrowed:
         problems.append(f"{page} {n} ({owner(page, n) or 'no task'}'s text): no row for '{sentence[:90]}'")
         continue
     size += len(sentence)
