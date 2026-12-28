@@ -7,6 +7,8 @@ shell. Mode-specific code is isolated per module; shared logic lives in `global/
 
 **Full knowledge base:** [`docs/architecture/PROJECT.md`](docs/architecture/PROJECT.md)
 
+**What the game contains:** [`docs/game-reference.md`](docs/game-reference.md), the index of every element, its status and its best document.
+
 ## Modules
 
 | Module | Path | Role | Doc |
@@ -553,6 +555,9 @@ below know *why* — read the doc section the graph points you to, not the whole
   (`assault/scenes/race/racers/*/`, `assault/scenes/enemies/*/`, `assault/scenes/hazards/*/`).
 - Spawning enemies via `WaveBuilder` → [`docs/enemy-roster.md`](docs/enemy-roster.md).
 - Game loop / mode transitions → [`docs/game-structure.md`](docs/game-structure.md).
+- Writing a game document → the rules and templates, [`docs/standards/documentation.md`](docs/standards/documentation.md).
+- Where documents and the game disagree → [`docs/discrepancies.md`](docs/discrepancies.md).
+- A broken link in a living document, or a missing index row, fails `tests/integration/test_docs_integrity.gd`.
 - **What a shared component actually does, edge cases included** → its test in `tests/unit/`
   (one file per component and per autoload). Faster and more precise than re-reading the source.
 

@@ -3,6 +3,9 @@
 Authoritative map of the project's structure and game mechanics. This is the source of
 truth that `CLAUDE.md` and the per-module docs derive from.
 
+What the game contains: the [game reference](../game-reference.md). How a game document is written and where it goes: the
+[writing rules](../standards/documentation.md).
+
 
 > A space action game built in **Godot 4.6 (Forward+)**. The player cycles between three
 > distinct gameplay modes — a fast autoscroller shmup (**Assault**), a free-flight hub
@@ -643,13 +646,15 @@ For spawning enemies via `WaveBuilder`, see [`docs/enemy-roster.md`](../enemy-ro
 
 ## Related docs
 
+- [`docs/game-reference.md`](../game-reference.md) — the index of all game content
+- [`docs/standards/documentation.md`](../standards/documentation.md) — the writing rules and templates for game documents
 - [`docs/game-structure.md`](../game-structure.md) — game loop & mode transitions
 - [`docs/enemy-roster.md`](../enemy-roster.md) — WaveBuilder spawn reference
 - [`docs/game/systems/scoring.md`](../game/systems/scoring.md) & [`docs/assault-spawning-scoring-internals.md`](../assault-spawning-scoring-internals.md) — scoring
 - [`docs/BULLET_POOL.md`](../BULLET_POOL.md) — bullet pooling
 - [`tests/README.md`](../../tests/README.md) — how to run and write tests
-- [`addons/gut/LOCAL_PATCHES.md`](../../addons/gut/LOCAL_PATCHES.md) — the two changes GUT
-  needs to load under Godot 4.6.3; re-apply on any GUT upgrade, and
+- [`addons/gut/LOCAL_PATCHES.md`](../../addons/gut/LOCAL_PATCHES.md) — the three changes made
+  to GUT for Godot 4.6.3; re-apply on any GUT upgrade, and
   `tests/integration/test_gut_local_patches.gd` fails if you forget
 - [`docs/plans/`](../plans/) — one directory per feature: context, research, plan, the
   independent review verdict, and the implementation log. The audit trail for unattended work

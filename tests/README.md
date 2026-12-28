@@ -152,12 +152,12 @@ tree — `_ready()` is what spawns drones and builds the HUD, and walking the no
 of it.
 
 `integration/test_gut_local_patches.gd` is the fourth invariant test, and it polices the test
-runner itself. GUT 9.7.1 does not load under Godot 4.6.3 without two hand-applied changes —
+runner itself. The vendored GUT 9.7.1 carries three hand-applied changes for Godot 4.6.3. Without two of them it does not load —
 `godot_singletons.gd` drops the `AccessibilityServer` entry (the class does not exist in this
 build, so the identifier fails to resolve) and `stub_params.gd` types `return_val` as an explicit
 `Variant` (otherwise Godot infers `StringName` from `GutConstants.NOT_SET` and the getter's
-`return null` branch will not parse). Both are written up in `addons/gut/LOCAL_PATCHES.md`, and
-**re-vendoring GUT deletes them along with the doc.**
+`return null` branch will not parse). The third guards a timer in `gut_plugin.gd` that leaked on every headless run. All three
+are written up in `addons/gut/LOCAL_PATCHES.md`, and **re-vendoring GUT deletes them along with the doc.**
 
 That failure is silent in exactly the way `test_suite_integrity.gd` describes: the parse errors go
 to stderr, `gut_cmdln.gd` still runs the suite and exits 0, and the doubler is simply gone until
@@ -1159,7 +1159,7 @@ outside `addons/`, asserting nothing loads to `null`, every scene instantiates, 
 compiles, and the engine logs no error or warning along the way; and
 (`integration/test_signal_emit_arity.gd`) every self-emitted signal's declared parameter list
 against its actual `.emit()` call sites, project-wide.
-Tooling: the two local patches the vendored GUT addon needs under Godot 4.6.3
+Tooling: the three local patches to the vendored GUT addon under Godot 4.6.3
 (`integration/test_gut_local_patches.gd`).
 Art: entity sprite transparency (`integration/test_entity_sprite_transparency.gd`) — no texture an
 entity under `assault/scenes/{enemies,player,projectiles,hazards,allies}` draws over the game world
@@ -1190,6 +1190,24 @@ Hazards: `LaserRay.hit_mask_override` (`integration/test_laser_ray_hit_mask.gd`)
 the race hazards and Level 1's laser columns cannot be silently narrowed, and pins that `0` means "use the default" rather than
 "collide with nothing". Plus the shared ring pattern (`integration/test_radial_attack_pattern.gd`) — ring vs fan spacing, aiming,
 `spawn_radius`, that it ignores `ship.rotation`, and that `bullet_count <= 0` fires nothing.
+
+### The documentation check: a broken link or a missing index row fails
+
+`integration/test_docs_integrity.gd` reads every living document: every `.md` outside `addons/`, `graphify-out/`, dot folders and
+`docs/plans`, `docs/epics-done`, `docs/ideas` and `docs/superpowers`. It fails on:
+
+- a relative link or `#heading` that leads nowhere;
+- an enemy, hazard, structure, ally, racer, track piece, main weapon, sub-weapon, ship module, pickup or interactable without
+  exactly one row in [`docs/game-reference.md`](../docs/game-reference.md), a row for an id the code does not have, or a table under
+  a heading the test does not list;
+- an index row without four cells, with an unknown status, a status that differs from the linked document's `**Status:**` line, or
+  a document cell that is neither one link nor `not documented yet`;
+- an enemy template that no longer has what `test_enemy_docs.gd` requires;
+- a points row in [`docs/game/systems/scoring.md`](../docs/game/systems/scoring.md) that disagrees with an enemy's `*_config.tres`.
+
+**When it fails,** the message names the file and what is wrong. Fix the document: add the row, correct the link or the value. Do
+not loosen the check. A new index section goes into the test's lists. It cannot tell whether a sentence or a status is true. Run it
+alone with `godot --headless --path . -s addons/gut/gut_cmdln.gd -gtest=res://tests/integration/test_docs_integrity.gd -gexit`.
 
 ### Both modes (Phase 17): a new enemy owes an entry
 

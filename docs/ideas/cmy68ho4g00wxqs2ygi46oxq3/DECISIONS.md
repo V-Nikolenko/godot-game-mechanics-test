@@ -56,3 +56,33 @@ owner can still change when approving the plan.
 - Shrinking `CLAUDE.md` (this phase only adds pointers), `.claude/rules/`, and the tracked personal files
   `.claude/settings.local.json` and `.claude/worktrees/`.
 - Coding standards: `docs/standards/gdscript.md`, written for **Godot 4.6** (the project's version), not 4.5.
+
+## Phase 1 - as built (2026-12-28)
+
+Full report: `docs/epics-done/cmy68mrz002q7pk2xlnkzetnm/REPORT.md`.
+
+**Built**
+- `docs/README.md`, `docs/standards/documentation.md`, `docs/standards/templates/` (seven), `docs/game-reference.md` (143 rows),
+  `docs/discrepancies.md`, `.claude/skills/game-documentation/SKILL.md` (replaces `updating-project-docs`),
+  `tests/integration/test_docs_integrity.gd` (17 tests).
+- Proof documents: `assault/scenes/hazards/big_asteroid/HAZARD.md` and `docs/game/systems/scoring.md` (was `docs/scoring_guide.md`).
+  `docs/game/systems/` is the only folder under `docs/game/` so far.
+- Pointers in `CLAUDE.md`, `PROJECT.md` and `game-structure.md`.
+
+**Deviations from the plan**
+- Structure, labels, markers and names are as planned above, and the owner defaults were built.
+- The skill challenges' start times come from the level layout's events, not from `SkillChallengeResource`.
+- The structure and hazard template gained a *How it works* heading.
+- **The planned home of lore logs is wrong:** no interactable shows them (`lore_log_pickup.gd` collects them, the pause menu's
+  `lore_log_list.gd` shows them). The writing rules still say otherwise (a row in `docs/discrepancies.md`). The index links all three
+  logs to `global.md`. The next phase chooses their page and corrects the rules.
+
+**Counts for the next phase**
+- Index rows: 143. `not documented yet`: 8 (Ally Fighter, finish line, track obstacle, five main weapons). Linking into
+  `docs/architecture/` or `SHIP_MODULES.md`: 76 (59 module documents, 16 `SHIP_MODULES.md`, 1 `PROJECT.md`). Work list: 84 rows.
+- Open discrepancies: 43 (28 document wrong, 15 undecided and waiting for the owner). The per-section table is in the report.
+
+**Gaps left**
+- No element document was written or moved; no templates for racers, missions, interactables, allies or player characters.
+- The check does not sweep index sections without a list in the code, or the skill's own links. It cannot tell whether a sentence is true.
+- `CLAUDE.md` is not reduced; no `.claude/rules/`; no coding standards (to be written for Godot 4.6).

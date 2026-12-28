@@ -1,7 +1,8 @@
 # Game Structure
 
 > Part of the project knowledge base — see [`architecture/PROJECT.md`](architecture/PROJECT.md). This page says how the game
-> fits together; the module docs say how each part works.
+> fits together; the module docs say how each part works. What is in the game, element by element:
+> [game-reference.md](game-reference.md).
 
 ## Overview
 
