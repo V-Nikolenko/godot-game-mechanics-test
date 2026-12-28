@@ -172,3 +172,43 @@ Full report: `docs/epics-done/cmy6kycm3006vo32xi7nityas/REPORT.md`.
 - A rule does not load for `sed`, a search, the code graph or the Godot MCP.
 - Whether sessions work better with the short file is not measured.
 - The board's prompt still tells tasks to read `PROJECT.md`; only the owner can change it.
+
+## Phase 3 - Combat and level systems: one page per shared rule, and the module documents reduced to code (2026-12-28)
+
+Plan: `docs/plans/cmy7e55mf00izo32xr8unk4rf/3-plan.md`; context, research and two audits beside it. Decisions marked (owner) are defaults the
+owner can still change when approving the plan.
+
+**System pages**
+- Sixteen pages in `docs/game/systems/`: `health_and_armour`, `projectiles`, `attack_warnings`, `hazards`, `wrecks_and_cover`,
+  `jamming_and_emp`, `destructible_parts`, `boss_phases`, `squads`, `enemy_behaviour`, `waves_and_layouts`, `enemy_routes`,
+  `skill_challenges`, `difficulty`, `encounters`, `race`. `projectiles`, `attack_warnings` and `enemy_behaviour` are new rows of the index.
+- Borders: who can hit whom only on `projectiles`; light colours only on `attack_warnings`; leash, search, return home and the hub's
+  numbers per difficulty only on `encounters`; difficulty factors only on `difficulty`; points only on `scoring`.
+- A value of one element stays in its document. A system page's *Stats* holds what the shared part owns; a comparison table names the
+  setting of each value.
+- Every system page has exactly one row under *Gameplay systems*, linked without a heading. The gate checks it.
+- A page longer than 100 lines has a line `**On this page:** ` with links to its main headings.
+
+**Module documents** (flat files in `docs/architecture/modules/`)
+- `assault.md` gives up `assault_levels.md` and `assault_routes.md`; `global.md` gives up `global_combat.md`, `global_enemy_ai.md` and
+  `global_hazards.md`. This widens phase 1's "`global.md` is the home of shared components" to the four `global*.md` files.
+- They are split **first**, word for word, and cleaned subject by subject afterwards. The research had proposed the opposite order.
+- `PROJECT.md` loses *Conventions* and its boss descriptions and is a map of the code.
+- `docs/assault-spawning-scoring-internals.md` is deleted after its useful part has moved (owner). `docs/BULLET_POOL.md` keeps its path.
+- Level 1's own facts wait under *Level 1* in `assault_levels.md` for the page `docs/game/missions/edelia.md`.
+
+**Weapon families**
+- `ROUNDS.md` (beside `enemy_bullet`) and `ROCKETS.md` (beside `enemy_rockets`) are written in this phase, on the general page shape (owner).
+
+**Records**
+- Source is commit `01e09660`. `check_move.py` lists every old sentence that is in no living document; only those need a row in
+  `docs/plans/cmy7e55mf00izo32xr8unk4rf/migration/<task key>.md`, with the fate `merged`, `duplicate`, `wrong` or `history`.
+
+**The game may be wrong** (owner)
+- No behaviour changes. The Mining Laser does not hurt ordinary enemy ships, and about 15 more points become rows under *Undecided* in
+  `docs/discrepancies.md`.
+
+**Deferred**
+- Player and game-wide system pages; converting `ENEMY.md`, `HAZARD.md`, `STRUCTURE.md` and `RACER.md` files and replacing their repeated
+  rules by links to the system pages; mission pages; the roster's *First-pass roster* heading; splitting `tests/README.md`; stale code
+  comments that no discrepancy row named when this phase began.
