@@ -15,7 +15,8 @@ signal weapon_changed(mode: WeaponModeResource)
 const _MODES_DIR := "res://assault/scenes/player/weapons/modes/"
 
 var _modes: Dictionary = {}  # { StringName: WeaponModeResource }
-var _active_id: StringName = &"default"
+## The active Main weapon of `LoadoutState`, or `&""` for none: then nothing fires.
+var _active_id: StringName = &""
 var _cooldown: float = 0.0
 var _gun_index: int = 0
 var _behaviors: Dictionary = {}  # { int: WeaponBehavior }
@@ -24,8 +25,8 @@ func _ready() -> void:
 	_load_modes()
 	_build_behaviors()
 	movement_controller.action_single_press.connect(_on_action)
-	if not UpgradeState.is_unlocked(_active_id):
-		_active_id = _first_unlocked_id()
+	_active_id = LoadoutState.get_active_id(LoadoutState.Kind.MAIN)
+	LoadoutState.active_changed.connect(_on_active_changed)
 	_emit_changed()
 
 func _load_modes() -> void:
@@ -43,13 +44,9 @@ func _build_behaviors() -> void:
 	_behaviors[WeaponModeResource.Behavior.BEAM]     = BeamBehavior.new()
 	_behaviors[WeaponModeResource.Behavior.SNIPER]   = SniperBehavior.new()
 
-func _first_unlocked_id() -> StringName:
-	var unlocked := UpgradeState.unlocked_ids()
-	return unlocked[0] if not unlocked.is_empty() else &"default"
-
 func _on_action(key_name: String) -> void:
 	if key_name == "cycle_weapon":
-		_cycle()
+		LoadoutState.cycle(LoadoutState.Kind.MAIN)
 	elif key_name == "shoot":
 		_try_fire_once()
 
@@ -134,35 +131,12 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_pressed("shoot"):
 			_try_fire_once()
 
-func _cycle() -> void:
-	var unlocked := UpgradeState.unlocked_ids()
-	if unlocked.is_empty():
-		return
-	var i := unlocked.find(_active_id)
-	var next_i := 0 if i < 0 else (i + 1) % unlocked.size()
-	var prev_id := _active_id
-	_active_id = unlocked[next_i]
-	if prev_id != _active_id:
-		var beam: BeamBehavior = _behaviors[WeaponModeResource.Behavior.BEAM]
-		beam.release(self)
-		var sniper: SniperBehavior = _behaviors[WeaponModeResource.Behavior.SNIPER]
-		sniper.cancel()
-		_cooldown = 0.0
-		_emit_changed()
+func _on_active_changed(kind: int, id: StringName) -> void:
+	if kind == LoadoutState.Kind.MAIN:
+		_switch_to(id)
 
-## Public: call this to (re-)emit the current mode — used by HUD chips connecting late.
-func emit_current_mode() -> void:
-	_emit_changed()
-
-## Public: return the currently active weapon ID.
-func get_active_id() -> StringName:
-	return _active_id
-
-## Public: switch to a specific weapon by ID. No-op if ID is not unlocked.
-## Mirrors _cycle() behaviour: releases beam, resets cooldown, emits changed signal.
-func select_weapon(id: StringName) -> void:
-	if not UpgradeState.is_unlocked(id):
-		return
+## The only way the weapon changes (`&""` = none): releases the beam, cancels a sniper charge, clears the cooldown.
+func _switch_to(id: StringName) -> void:
 	if id == _active_id:
 		return
 	_active_id = id
@@ -173,8 +147,16 @@ func select_weapon(id: StringName) -> void:
 	_cooldown = 0.0
 	_emit_changed()
 
+## Public: call this to (re-)emit the current mode — used by HUD chips connecting late.
+func emit_current_mode() -> void:
+	_emit_changed()
+
+## Public: return the currently active weapon ID.
+func get_active_id() -> StringName:
+	return _active_id
+
+## `null` when there is no main weapon.
 func _emit_changed() -> void:
 	var mode: WeaponModeResource = _modes.get(_active_id)
-	if mode:
-		weapon_changed.emit(mode)
-		EventBus.player_weapon_changed.emit(mode)
+	weapon_changed.emit(mode)
+	EventBus.player_weapon_changed.emit(mode)

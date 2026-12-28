@@ -57,7 +57,7 @@ Registered in `project.godot` `[autoload]` (load order matters). Full detail in
 | `MissionState` | `global/autoloads/mission_state.gd` | Mission completion, scores, and "cutscene seen" flags — persisted progression |
 | `DialogPlayer` | `global/autoload/dialog_player.gd` | Plays `DialogScriptResource` dialogue; `is_active` gates gameplay input |
 | `UpgradeState` | `global/autoloads/upgrade_state.gd` | Which main-weapon modes are unlocked. `STARTING_IDS` seeds a fresh profile; a `WeaponModeUnlockerPickup` in the world is the only other way in |
-| `LoadoutState` | `global/autoloads/loadout_state.gd` | The 3 Main + 3 Sub weapon loadout and the active slot of each, persisted; validates against `UpgradeState`, so it loads after it. Not read by the game yet |
+| `LoadoutState` | `global/autoloads/loadout_state.gd` | The 3 Main + 3 Sub weapon loadout and the active slot of each, persisted; validates against `UpgradeState`, so it loads after it. `WeaponState`, `RocketState` and the ship menu follow it |
 | `EventBus` | `global/systems/event_bus.gd` | Global typed signals (decoupled cross-system events) |
 | `ShipModuleState` | `global/autoloads/ship_module_state.gd` | Which ship modules are equipped per slot, and which are unlocked — `equip()` refuses a locked module |
 | `ShipProgressionState` | `global/autoloads/ship_progression_state.gd` | Ship progression / unlocks |

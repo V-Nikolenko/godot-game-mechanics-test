@@ -93,14 +93,19 @@ to the player via exported `actor` / `movement_controller` references.
   (`PlayerBase.apply_boost_disruption()`, see [global.md](./global.md)) slows the roll to
   `move_speed + (dash_speed − move_speed) × efficiency` and shortens the blink to
   `120 px × efficiency`; below `MIN_BOOST_EFFICIENCY` both are refused like the cooldown.
-- `weapon_state.gd` — primary weapon. Loads `WeaponModeResource`s from `weapons/modes/`,
-  gates on `UpgradeState` unlocks, dispatches to a `WeaponBehavior`
-  (STRAIGHT/LONG/SPREAD/BEAM/SNIPER), accrues heat per shot, and emits
-  `EventBus.player_weapon_changed`.
+- `weapon_state.gd` — primary weapon, both ships. Loads `WeaponModeResource`s from `weapons/modes/`, dispatches to a
+  `WeaponBehavior` (STRAIGHT/SPREAD/BEAM/SNIPER), accrues heat per shot, and emits `weapon_changed(mode)` and
+  `EventBus.player_weapon_changed(mode)`. Which weapon it holds is the active Main slot of `LoadoutState`
+  ([global.md](./global.md)): it starts on it and follows `active_changed`. E (`cycle_weapon`) calls
+  `LoadoutState.cycle(MAIN)`: the next occupied slot, wrapping, never a weapon that is not equipped, nothing at all with
+  one weapon. `_switch_to(id)` is the only way the weapon changes: it releases the beam, cancels a sniper charge and
+  clears the cooldown. With no main weapon (`&""`) nothing fires and `mode` is `null`. Gates
+  `tests/integration/test_loadout_cycling.gd` and `test_loadout_weapon_behaviour.gd`.
 - `warhead_missile_shooting_state.gd` (`RocketState`) — the sub-weapon, both ships. The active one is an id,
   `get_active_id()` / `select_sub_weapon(id)` (`&""` = none, an unknown id is refused with a warning; a change emits
-  `weapon_changed(icon)` and `EventBus.player_rocket_changed(icon)`); a new ship holds `&"missile_barrage"`. Q
-  (`switch_weapon`) steps to the next id of the catalogue. K (`special_weapon`) checks, in order: nothing equipped
+  `weapon_changed(icon)` and `EventBus.player_rocket_changed(icon)`). It starts on the active Sub slot of
+  `LoadoutState` and follows `active_changed`. Q (`switch_weapon`) calls `LoadoutState.cycle(SUB)`, the same rules as
+  E above. K (`special_weapon`) checks, in order: nothing equipped
   (silent: no launch, no cooldown, no jammed refusal), the cooldown, the ability lock, then launches. `_launch()` picks
   the launcher by id. `get_current_icon()` is the resource's `hud_icon`, or `icon_empty_slot.png` for none.
 
@@ -1351,7 +1356,8 @@ game logic:
   `EventBus.score_event`.
 - `health_shield_bar.gd`, `overheat`'s `overheat_bar.gd` (under `player/`) — vitals.
 - `weapon_selector.gd` / `weapon_chip.gd` / `ability_chip.gd` — current weapon/ability
-  indicators, updated from `EventBus.player_weapon_changed`. `WeaponChip` draws
+  indicators. `WeaponChip` follows `WeaponState.weapon_changed`, shows `EMPTY` and `icon_empty_slot.png` for no main
+  weapon (`mode == null`), and otherwise draws
   `WeaponModeResource.icon`, set in each `assault/scenes/player/weapons/modes/*.tres`. That field
   is the single id → icon map: the ship menu's main-weapon column reads the same one. There used
   to be a second, hard-coded map in `player_menu.gd` keyed on a mode id that no longer existed;

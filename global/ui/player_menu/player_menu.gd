@@ -21,8 +21,6 @@ const _MODES_DIR := "res://assault/scenes/player/weapons/modes/"
 @onready var _modules_panel: ShipModulesPanel = $ShipLayout/ShipModulesPanel
 @onready var _module_list:   ModuleList       = $ModuleList
 
-var _weapon_state: WeaponState  = null
-var _rocket_state: RocketState  = null
 var _was_paused_by_us: bool     = false
 
 ## Col 0 = main weapons, 1 = sub weapons, 2 = ship modules.
@@ -43,10 +41,10 @@ func _ready() -> void:
 	## _confirm_selection() (live unlocked_ids()) and _current_max_row() (frame count) disagree.
 	## Connecting the signal means every unlock source, present and future, needs no extra wiring.
 	UpgradeState.unlocked_changed.connect(_on_upgrade_unlocked)
+	LoadoutState.active_changed.connect(_on_active_changed)
 
-func connect_states(weapon: WeaponState, rocket: RocketState) -> void:
-	_weapon_state = weapon
-	_rocket_state = rocket
+## The menu reads and writes `LoadoutState` only, which the two states follow, so it keeps neither of them.
+func connect_states(_weapon: WeaponState, _rocket: RocketState) -> void:
 	_populate_lists()
 	_refresh_selection()
 
@@ -127,16 +125,8 @@ func _init_cursor() -> void:
 		_cursor_col = 0
 		_cursor_row = 0
 		return
-	var active_id: StringName = &""
-	if _weapon_state != null:
-		active_id = _weapon_state.get_active_id()
-	var found_row: int = 0
-	for i: int in ids.size():
-		if ids[i] == active_id:
-			found_row = i
-			break
 	_cursor_col = 0
-	_cursor_row = found_row
+	_cursor_row = maxi(ids.find(LoadoutState.get_active_id(LoadoutState.Kind.MAIN)), 0)
 
 ## Max selectable row index for the current column.
 func _current_max_row() -> int:
@@ -156,10 +146,10 @@ func _confirm_selection() -> void:
 		0:
 			var ids := UpgradeState.unlocked_ids()
 			if _cursor_row < ids.size():
-				_on_main_weapon_pressed(ids[_cursor_row])
+				_equip_and_activate(LoadoutState.Kind.MAIN, ids[_cursor_row])
 		1:
 			if _cursor_row < SubWeaponResource.ALL_IDS.size():
-				_on_sub_weapon_pressed(SubWeaponResource.ALL_IDS[_cursor_row])
+				_equip_and_activate(LoadoutState.Kind.SUB, SubWeaponResource.ALL_IDS[_cursor_row])
 		2:
 			_open_module_list()
 
@@ -219,28 +209,22 @@ func _load_mode(id: StringName) -> WeaponModeResource:
 	return null
 
 func _refresh_selection() -> void:
-	var active_id: StringName = &""
-	if _weapon_state != null:
-		active_id = _weapon_state.get_active_id()
-	var ids := UpgradeState.unlocked_ids()
-	var selected_main: int = -1
-	for i: int in ids.size():
-		if ids[i] == active_id:
-			selected_main = i
-			break
-	_main_frame.set_selected(selected_main)
+	var main_id: StringName = LoadoutState.get_active_id(LoadoutState.Kind.MAIN)
+	_main_frame.set_selected(UpgradeState.unlocked_ids().find(main_id))
+	var sub_id: StringName = LoadoutState.get_active_id(LoadoutState.Kind.SUB)
+	_sub_frame.set_selected(SubWeaponResource.ALL_IDS.find(sub_id))
 
-	var selected_sub: int = -1
-	if _rocket_state != null:
-		selected_sub = SubWeaponResource.ALL_IDS.find(_rocket_state.get_active_id())
-	_sub_frame.set_selected(selected_sub)
-
-func _on_main_weapon_pressed(id: StringName) -> void:
-	if _weapon_state != null:
-		_weapon_state.select_weapon(id)
+func _on_active_changed(_kind: int, _id: StringName) -> void:
 	_refresh_selection()
 
-func _on_sub_weapon_pressed(id: StringName) -> void:
-	if _rocket_state != null:
-		_rocket_state.select_sub_weapon(id)
-	_refresh_selection()
+## Confirming a row flies that weapon: its slot becomes the active one. A weapon in no slot yet goes into the first
+## empty slot of its kind, or replaces the active one when there is none.
+func _equip_and_activate(kind: int, id: StringName) -> void:
+	var slot: int = LoadoutState.find_slot(kind, id)
+	if slot == -1:
+		slot = LoadoutState.get_slots(kind).find(&"")
+		if slot == -1:
+			slot = LoadoutState.get_active_index(kind)
+		if not LoadoutState.assign(kind, slot, id):
+			return
+	LoadoutState.set_active_slot(kind, slot)

@@ -13,11 +13,13 @@ const _EMPTY_ICON: Texture2D = preload("res://assault/assets/gui/weaponselector/
 @onready var warhead_scene: PackedScene = preload("res://assault/scenes/projectiles/missiles/warhead/warhead_missile.tscn")
 @onready var homing_scene:  PackedScene = preload("res://assault/scenes/projectiles/missiles/homing/homing_missile.tscn")
 
-## A `SubWeaponResource.ALL_IDS` entry, or `&""` for no sub-weapon.
-var _active_id: StringName = &"missile_barrage"
+## The active Sub weapon of `LoadoutState` (a `SubWeaponResource.ALL_IDS` entry), or `&""` for none.
+var _active_id: StringName = &""
 
 func _ready() -> void:
 	movement_controller.action_single_press.connect(_on_action)
+	_active_id = LoadoutState.get_active_id(LoadoutState.Kind.SUB)
+	LoadoutState.active_changed.connect(_on_active_changed)
 
 ## The HUD icon of the active sub-weapon; the empty slot's picture for none.
 func get_current_icon() -> Texture2D:
@@ -39,10 +41,13 @@ func select_sub_weapon(id: StringName) -> void:
 	weapon_changed.emit(get_current_icon())
 	EventBus.player_rocket_changed.emit(get_current_icon())
 
+func _on_active_changed(kind: int, id: StringName) -> void:
+	if kind == LoadoutState.Kind.SUB:
+		select_sub_weapon(id)
+
 func _on_action(key_name: String) -> void:
 	if key_name == "switch_weapon":
-		var ids: Array[StringName] = SubWeaponResource.ALL_IDS
-		select_sub_weapon(ids[(ids.find(_active_id) + 1) % ids.size()])
+		LoadoutState.cycle(LoadoutState.Kind.SUB)
 	## Nothing equipped is checked first: no launch, no cooldown and no jammed refusal.
 	elif key_name == "special_weapon" and _active_id != &"" and cooldown_timer.is_stopped():
 		## Jammed (Phase 9 ability lock): refused before anything is launched or the cooldown starts. Checked after the

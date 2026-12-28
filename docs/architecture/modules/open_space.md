@@ -97,6 +97,10 @@ The script's only logic is in `_ready()`: it builds an `EncounterDirector` (a ch
 
 The ship scene (`player_ship.tscn`) is built by composition: `HealthComponent`, `ShieldComponent`, `OverheatComponent`, `TempHealthComponent`, a `HurtBox`, an `AttackStateMachine` (`WeaponState` + `WarheadMissileShootingState`), a `ShipTurnController`, a `BoostMeter`, an `OpenSpaceCameraRig`, an `AimReticle`, and a `MovementController` — all shared classes from `global/` and `assault/`, except `ShipTurnController`, `BoostMeter`, `OpenSpaceCameraRig` and `AimReticle`, which live beside the ship and are open-space-only by design. `OpenSpacePlayerShip._ready()` also builds a `BoostBar` alongside the existing `OverheatBar`, both `top_level` world-space bars repositioned every physics frame — see §3.2.4.
 
+The weapons are the Assault ones and behave the same here ([assault.md](./assault.md#player-ship)): both states fly what
+`LoadoutState` has in its active Main and Sub slot, E (`cycle_weapon`) and Q (`switch_weapon`) step through the occupied
+slots, and the HUD's weapon chip and sub-weapon icon follow, showing the empty slot's picture when there is no weapon.
+
 #### 3.2.1 Steering — `ShipTurnController`
 
 `open_space/scenes/entities/player/ship_turn_controller.gd` (`class_name ShipTurnController extends Node`), a direct child of `PlayerShip` in `player_ship.tscn` and **the only thing in open space that writes the ship's `rotation`**. `player_ship.gd::_ready()` resolves it **by type**, not by node path, seeds its `scheme` from `SettingsState.get_open_space_scheme()` and its target angle from the hull's actual facing via `set_scheme()`, and connects `SettingsState.open_space_scheme_changed` to re-seed the live controller without a scene reload.

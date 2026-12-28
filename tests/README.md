@@ -1346,6 +1346,9 @@ only; behaviour detail stays in the family's own suite.
   the ship or menu, and `LoadoutFixture.pin()` in `after_each`
   (`const LoadoutFixture := preload("res://tests/helpers/loadout_fixture.gd")`). A test that changes unlocks snapshots and
   restores `UpgradeState._unlocked`.
+- **A Q or E press, or a confirmed ship menu row, changes the live loadout and outlives the ship**, so a new ship starts on
+  what the last one left active. Such a file calls `pin()` in `after_each`, and also before a second ship in the same test
+  (`integration/test_rocket_state_launch.gd` pins in its `_player()`).
 - **A tree-less `LoadoutState` instance uses the real `user://loadout.cfg`** (`helpers/save_sandbox.gd` puts it back);
   `unit/test_loadout_state.gd` is the example. The guard is `integration/test_loadout_suite_guard.gd`.
 

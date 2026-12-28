@@ -2,6 +2,9 @@
 ## written and green BEFORE sub-weapons got ids, so it picks the homing missile only by pressing Q
 ## (`switch_weapon`) and reads no type or id. Keep it that way: it must stay valid however a sub-weapon is chosen.
 ##
+## A Q press is kept in `LoadoutState`, which outlives the ship, so every new ship here starts from the suite's
+## fixed loadout (missile barrage in Sub slot 1, homing missile in slot 2).
+##
 ## Rockets are children of the `RocketState` (a plain Node, so their position is their world position). Nothing
 ## here awaits a frame, so no rocket moves and the cooldown never runs out between a press and its assertions.
 extends GutTest
@@ -9,12 +12,18 @@ extends GutTest
 const FIGHTER_SCENE := preload("res://assault/scenes/player/player_fighter.tscn")
 const SHIP_SCENE := preload("res://open_space/scenes/entities/player/player_ship.tscn")
 const MENU_SCENE := preload("res://global/ui/player_menu/player_menu.tscn")
+const LoadoutFixture := preload("res://tests/helpers/loadout_fixture.gd")
 const MODES: Array[String] = ["assault", "open_space"]
 const AT := Vector2(600.0, 400.0)
 const WARHEAD_OFFSETS: Array[Vector2] = [Vector2(-16, 26), Vector2(0, 36), Vector2(16, 26)]
 
 
+func after_each() -> void:
+	LoadoutFixture.pin()
+
+
 func _player(mode: String, angle_deg: float = 0.0) -> PlayerBase:
+	LoadoutFixture.pin()
 	var p := (SHIP_SCENE if mode == "open_space" else FIGHTER_SCENE).instantiate() as PlayerBase
 	add_child_autofree(p)
 	p.set_physics_process(false)

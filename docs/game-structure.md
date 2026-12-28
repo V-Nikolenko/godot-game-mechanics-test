@@ -96,7 +96,7 @@ Each store is one `ConfigFile` under `user://`, owned by one autoload.
 |---|---|---|
 | `mission_state.cfg` | `MissionState` | per mission number: completed, stars, high score; which cutscenes were seen |
 | `upgrades.cfg` | `UpgradeState` | unlocked weapon modes |
-| `loadout.cfg` | `LoadoutState` | equipped main and sub-weapons and the active slot of each (nothing in the game reads it yet) |
+| `loadout.cfg` | `LoadoutState` | equipped main and sub-weapons and the active slot of each |
 | `ship_modules.cfg` | `ShipModuleState` | unlocked and equipped ship modules |
 | `ship_progression.cfg` | `ShipProgressionState` | permanent ship upgrades (boost charges) |
 | `session.cfg` | `SessionState` | temporary buffs carried between scenes |
