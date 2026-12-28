@@ -69,8 +69,10 @@ itself inside `grow(-60)`: `Steering.orbit`'s 60 px/s correction floor makes a b
 whether the last clamp moved its point. An `EngagementBudget(engage_seconds 9.0)`; at expiry **DISENGAGE** (the corvette's exit: release the
 corridor, `exit_speed` 300, curve toward the nearest edge of the projectile world rect at `min(max_turn_rate, acceleration / exit_speed)`, free
 once strictly outside). A TELEGRAPH is cancelled on the expiry tick; a PULSE finishes its window (the lock hook still fires), then DISENGAGE. **Measured exit:** worst 5.67 s over `corridor_starts()` at [230, 10] px/s (2166
-runs, 0 capped), through `PH9.hacker_exit()` only (`tests/helpers/ph9_exit_keys.gd`). Never in an ENEMIES_CLEARED section
-(lint `clears_in_time`, `test_layout_lint.gd`).
+runs, 0 capped). Never in an ENEMIES_CLEARED section (lint `clears_in_time`, `test_layout_lint.gd`).
+
+**Build the exit probe calls only through `tests/helpers/ph9_exit_keys.gd`** (`hacker_exit()`, with the static `prepare_probe` as the
+hook, never a lambda: the probe's memo keys on the Callable). A source sweep in `test_hacker_frigate.gd` fails a hand-built call.
 
 ### Hub idle
 

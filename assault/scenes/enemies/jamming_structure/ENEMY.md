@@ -9,7 +9,7 @@ EMP Blast, which switches the field off for 5 s (from inside the press is refuse
 its turret group for 2 s.
 
 > **Build state (Phase 9, t7).** Three variants share these scripts: `jamming_structure/` (local), `sector_jammer/` and `pulsed_jammer/` (each a
-> scene and a config only, the `heavy_emplacement/` precedent). **Art (t12):** `Hull` is a `Sprite2D` per variant (`jamming_structure.png` a triangular 3-emitter tower, `pulsed_jammer.png` a disc with a crown of vanes, `sector_jammer.png` a 4-boom star; 64 / 64 / 96 px), the amber lens is baked in and the `StateLight` sits on it; the field ring stays code-drawn. Gate `tests/integration/test_ph9_sprites.gd`.
+> scene and a config only, the `heavy_emplacement/` precedent). **Art (t12):** `Hull` is a `Sprite2D` per variant (`jamming_structure.png` a triangular 3-emitter tower, `pulsed_jammer.png` a disc with a crown of vanes, `sector_jammer.png` a 4-boom star; 64 / 64 / 96 px), the amber lens is baked in and the `StateLight` sits on it; the field ring stays code-drawn. Gate `tests/integration/test_ph9_sprites.gd` (the art loads and is not an opaque card).
 > Placed in the hub (t13): a `SectorJammer` beside `HubDefenseSite` and a `PulsedJammer`, both under `EnemyContainer` and covered by sweep C of `test_sector_hub_patrol.gd`. **Level 1 (t14):** one local jammer in planet_approach's 62.0 s wave, carried into `level_1_layout.tscn`; on Hard and Very Hard that tower is the `jammed_pair` preset's (Phase 20 t13). Plan: `docs/plans/cmug23onr001pm52w9swwophy/3-plan.md` §2.8 / §2.9; task plan
 > `docs/plans/cmw5k4yk100aeqs2xwrdu7hwz/3-plan.md`.
 
@@ -54,7 +54,7 @@ All three: `collision_damage` 0, `counts_as_escape` false, `wreck_chance` 0, `as
 | Damage | 0: `ContactProfile` NONE and **no `ContactHitBox`** (the Ph8 structure precedent) |
 | Speed | none: no brain, no `EnemyMover`. In Assault an `AssaultDrift` child scrolls it down at 60 px/s and frees it below the projectile world rect |
 | Body | one `CircleShape2D` shared by the body (layer 1) and the `HurtBox` (layer 512, mask 65) |
-| Field | child `Field`: a `HazardField`, kind `&"jammer"`, `avoid_weight` 0, `pull_force` 0, `movement_penalty` 0, `disables_abilities` true; `radius`, `stabilise_seconds` and the cycle are written from the config in `_ready()` (the scene authors the same values; a row pins that they match) |
+| Field | child `Field`: a `HazardField`, kind `&"jammer"`, `avoid_weight` 0, `pull_force` 0, `movement_penalty` 0, `disables_abilities` true; `radius`, `stabilise_seconds` and the cycle are written from the config in `_ready()`, then `restart_cycle()` (the scene authors the same values; a row pins that they match) |
 | Scene / config | per variant (table above), one flat `JammingStructureConfig` `.tres` per directory |
 
 ---
@@ -116,6 +116,8 @@ Difficulty moves only `link_cooldown_factor`; the field, its cycle and the HP ne
   `SECTOR_JAMMER`.
 - **Never in an `ENEMIES_CLEARED` section** (it never leaves on its own in Open Space and drifts slowly in Assault): lint `clears_in_time`
   (`test_layout_lint.gd`) rejects it there.
+- **In the hub a jammer is a direct child of `EnemyContainer`, never of `TacticalSpace`:** the clearance sweeps of
+  `test_sector_hub_patrol.gd` read a `BaseEnemy` in `TacticalSpace` as radius 0 and would skip its field (a row fails one there).
 
 ---
 

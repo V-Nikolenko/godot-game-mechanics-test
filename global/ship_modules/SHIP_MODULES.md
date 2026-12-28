@@ -179,16 +179,23 @@ even at 100% heat (see `player_fighter.gd`); each shot fired while overheated de
 
 ### 4.6 EMPBlastModule — electromagnetic pulse
 
-Ship-wide stun that disables nearby enemies.
+Ship-wide stun.
 
 - **id:** `&"emp_blast"` · **class:** `EMPBlastModule` · **slot:** `&"cockpit"` · **type:** active
 
 **Effect:** `apply()` / `remove()` do nothing (cooldown just stops ticking).
-`try_activate()` spawns an expanding green ring and stuns every node in the
-`"enemies"` group that isn't immune, by setting `process_mode = DISABLED` and
-re-enabling it via a `SceneTree` timer after the stun duration. `tick()` counts the
-cooldown down. Immune classes: `BigAsteroid`, `SmallAsteroid`, `Asteroid`,
-`RamCorvette`.
+`try_activate()` spawns an expanding green ring and goes through every node in the
+`"enemies"` group that isn't immune. `tick()` counts the cooldown down. Immune
+classes: `BigAsteroid`, `SmallAsteroid`, `Asteroid`, `RamCorvette`.
+
+- A node that answers `answers_emp()` true (a brain-driven or route ship, a jamming
+  tower, a turret) gets `apply_emp(5.0, player)`: it halts and does not attack, but
+  stays in physics and can be shot
+  ([global.md](../../docs/architecture/modules/global.md) → *EMP, Phase 9*).
+- Any other enemy (a legacy one) is stunned by `process_mode = DISABLED`, and a
+  `SceneTree` timer re-enables it after the stun duration.
+
+Tests: `tests/integration/test_emp_blast_module.gd`.
 
 - Stun duration: `5.0 s`
 - Cooldown: `15.0 s`
