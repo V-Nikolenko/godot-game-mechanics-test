@@ -101,7 +101,7 @@ The ship scene (`player_ship.tscn`) is built by composition: `HealthComponent`, 
 
 `open_space/scenes/entities/player/ship_turn_controller.gd` (`class_name ShipTurnController extends Node`), a direct child of `PlayerShip` in `player_ship.tscn` and **the only thing in open space that writes the ship's `rotation`**. `player_ship.gd::_ready()` resolves it **by type**, not by node path, seeds its `scheme` from `SettingsState.get_open_space_scheme()` and its target angle from the hull's actual facing via `set_scheme()`, and connects `SettingsState.open_space_scheme_changed` to re-seed the live controller without a scene reload.
 
-It is a pure step function over injected inputs — cursor world position, the A/D axis, `delta`. It reads no `Input` and never asks for the mouse itself: `Input.warp_mouse()` cannot place a cursor in a headless GUT run, so the mouse is read in exactly **one** line project-wide (`player_ship.gd::_handle_rotation`) and passed in. That is what makes the turn model testable at all.
+It is a pure step function over injected inputs — cursor world position, the A/D axis, `delta`. It reads no `Input` and never asks for the mouse itself: `Input.warp_mouse()` cannot place a cursor in a headless GUT run, so the mouse is read in exactly **one** line project-wide (`player_ship.gd::_handle_rotation`) and passed in. That is what makes the turn model testable at all. That line uses `get_global_mouse_position()`, a `CanvasItem` method that honours the canvas transform and `stretch/mode="canvas_items"`, never `DisplayServer.mouse_get_position()`.
 
 Two schemes, selected by the `scheme` export:
 

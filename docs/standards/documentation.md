@@ -16,9 +16,11 @@ is [README.md](../README.md). The templates are in `docs/standards/templates/` (
 | One element's behaviour and values | that element's document |
 | Rules of play shared by several elements | `docs/game/systems/<id>.md`; until it exists, the section the index links to |
 | How a shared component works and how to use it | [global.md](../architecture/modules/global.md) |
-| Project-wide code conventions | [PROJECT.md → Conventions](../architecture/PROJECT.md#conventions) |
+| Project-wide code conventions | [gdscript.md](gdscript.md) |
 | How to write a test | [tests/README.md](../../tests/README.md) |
 | Why something was built that way | the epic's dossier in `docs/epics-done/` |
+| An instruction every AI session needs before it opens a file | [CLAUDE.md](../../CLAUDE.md), only that |
+| A reminder for one area of files | `.claude/rules/` |
 
 ## 2. Where it goes and what it is called
 

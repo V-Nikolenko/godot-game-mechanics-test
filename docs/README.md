@@ -8,6 +8,7 @@ not match the game.
 | Page | What it answers |
 |---|---|
 | [standards/documentation.md](standards/documentation.md) | How is a game document written, named and placed? |
+| [standards/gdscript.md](standards/gdscript.md) | How is game code written? |
 | `standards/templates/`: [enemy](standards/templates/enemy.md), [boss](standards/templates/boss.md), [structure or hazard](standards/templates/structure_hazard.md), [weapon](standards/templates/weapon.md), [pickup](standards/templates/pickup.md), [upgrade](standards/templates/upgrade.md), [system](standards/templates/system.md) | What does a new document of each kind hold? |
 | [game-reference.md](game-reference.md) | What is in the game, and where is each thing described? |
 | [game-structure.md](game-structure.md) | How does the game fit together? |
@@ -16,7 +17,7 @@ not match the game.
 | [game/systems/scoring.md](game/systems/scoring.md) | How does the player score? |
 | [assault-spawning-scoring-internals.md](assault-spawning-scoring-internals.md) | How do spawning and scoring work inside? |
 | [BULLET_POOL.md](BULLET_POOL.md) | How are bullets pooled? |
-| [architecture/PROJECT.md](architecture/PROJECT.md) | How is the code built, and which conventions hold? |
+| [architecture/PROJECT.md](architecture/PROJECT.md) | How is the code built? |
 | [architecture/modules/assault.md](architecture/modules/assault.md) | How does the Assault mode work? |
 | [architecture/modules/open_space.md](architecture/modules/open_space.md) | How does the Open Space mode work? |
 | [architecture/modules/infiltration.md](architecture/modules/infiltration.md) | How does the Infiltration mode work? |

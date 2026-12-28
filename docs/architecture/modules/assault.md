@@ -793,11 +793,13 @@ Source: `assault/scenes/projectiles/`. Pooling: `global/components/bullet_pool.g
   rather than built into `bullet.gd` — see `free_when_offscreen()`'s comment and
   [BULLET_POOL.md](../../BULLET_POOL.md) ("the pool is smart, bullets are dumb").
 
-  **`expired` means "something happened", not "I am done".** It fires on an ordinary hurtbox hit
-  as well as at the range cap and the screen edge, and only the range cap frees. A pool can
-  legitimately listen to it (recycling is reversible); the player path must not wire it to
-  `queue_free`, because that consumes the shot on first contact and makes a boss behind an armoured hull
-  unkillable.
+  **A default bullet stops on the first hit that deals damage.** `expired` is emitted on that hit, at the range cap and
+  when the bullet leaves the screen. A pool recycles the bullet on it; `_launch()` connects it to `queue_free`. A
+  **deflected** hit does not emit it: `bullet.gd::_hit_is_deflected()` asks `ArmorQuery.deflects()`, and the bullet
+  flies on at full damage with no pierce charge spent ([global.md](global.md) → *Armour that deflects bullets*). That is
+  what lets a shot cross an armoured hull to a part behind it. A hit an enemy shield absorbs does use up the bullet
+  ([global.md](global.md) → *Enemy shields*). `PierceModule` raises the number of damaging hits a bullet survives
+  (`Bullet.MAX_PIERCE`).
 
   **Player and enemy projectiles despawn on different boundaries, deliberately.** Player bullets
   use `VisibleOnScreenNotifier2D` (the *viewport* edge); `EnemyBullet` carries a

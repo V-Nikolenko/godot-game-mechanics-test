@@ -82,17 +82,9 @@ Detail and APIs: [global.md](modules/global.md).
 
 ## Conventions
 
-- **Engine:** Godot 4.6, Forward+ renderer. Viewport 1280×720; window override 1920×1080.
-- **Assault level time runs on physics ticks (Phase 15 t5).** `WaveManager.advance()` from `_physics_process` with delayed spawns as a
-  pending list kept across `load_section()` (`pending_count()`), `LevelDirector` durations and waits on `physics_frame` / physics delta
-  (the ENEMIES_CLEARED wait also waits for `pending_count() == 0`), `Level1Director`'s schedule on physics (skipped while paused), level
-  lasers on `LaserRay.physics_clock`; one clock rule (`x <= 1e-6`). No `_process`, `SceneTreeTimer` or `create_timer` decides anything in
-  a level. Every wave spawn gets a stable seed (`WaveManager.level_seed`, `spawn_seed()` / `member_seed()` / `stamp_seed()`), and
-  `WaveManager.spawn_position()` reads the camera pan without shake. [assault.md](modules/assault.md) → *The level clock*.
-- **Editor-callable code never instantiates an enemy scene (Phase 15 t7).** Enemy root scripts are not `@tool`, so in the editor an
-  instantiated enemy is a placeholder. Level layouts (`assault/layout/`, all `@tool`) read enemy scenes through `PackedScene.get_state()`
-  and actions through `RouteActions.describe_scene()`; a resource the editor calls a method on is `@tool` (formations, route data). A
-  level's waves are an `AssaultLayout` scene compiled by `LayoutCompiler`. [assault.md](modules/assault.md) → *Level layouts*.
+General code rules are in the [coding standards](../standards/gdscript.md). The bullets below describe single systems and
+wait for their own pages; new text does not go here.
+
 - **Every level is checked by rules, not pinned (Phase 15 t8).** `LayoutLint.check(layout, difficulty)` (L1-L15: route shape, no pop-in / pop-out
   over the camera pan box, valid cues, fire inside the frame, OWN only for allowlisted bosses and structures, ENEMIES_CLEARED
   sections that clear in time, density under the owner-editable `LayoutBudget`, names, section time, no EMP in Assault; L9
@@ -108,36 +100,6 @@ Detail and APIs: [global.md](modules/global.md).
   from route templates, mirrors, stops and cues as undoable scene edits, shows the lint, and previews the level at any difficulty
   (Phase 16 t11; view state, never saved). All logic is `LayoutTimelineModel`
   (`assault/layout/`, GUT-tested); the plugin holds none. [assault.md](modules/assault.md) → *The timeline dock*.
-- **Composition over inheritance:** entities are assembled from `global/components/`
-  (Health, Hurtbox/Hitbox, Shield, Overheat, DamageReaction, effects). See the
-  **integration recipes** in [global.md](modules/global.md) for how to wire them.
-- **Config-driven enemies:** assault enemies read stats from a `*_config.tres`
-  (`Resource`) applied in `_ready()`; the `.tres` value wins over the scene's Health node
-  where they differ. The exception is `collision_damage`: the scene-authored `ContactHitBox`
-  node defaults to `damage = 20` and knows nothing about the config, so each enemy must
-  re-apply it in `_ready()` off `contact_hit_box`, or author a different default directly on
-  its own scene node. `tests/integration/test_enemy_contact_damage.gd` asserts the whole
-  roster does.
-  Each entity holds a **private copy** of its config: `ShipConfig.privatise()` duplicates it from
-  `BaseEnemy._init()`/`_enter_tree()` (and `AllyFighter`'s), because `ResourceLoader` caches by path
-  and every entity of a type would otherwise share one object with each other and with every
-  `preload()` in the test suite. Details and the two remaining windows: the `ShipConfig` section of
-  [global.md](modules/global.md); pinned by `tests/integration/test_config_instance_isolation.gd`.
-  **The object `load()`/`preload()` returns is still shared — never write to it.**
-  **Difficulty is applied to that private copy, once, at the first `_enter_tree()` (Phase 16 t3):** behaviour fields a config
-  tags in `DIFFICULTY_LEVERS` / `DIFFICULTY_VALUES` (+ `_FLOORS` / `_CEILINGS`; a subclass uses a suffixed const) are tuned from
-  the shipped `.tres` by `EnemyDifficulty.apply()`; HP, damage, speed, radii, ranges and the other `FORBIDDEN_FIELDS` of
-  `test_difficulty_identity.gd` are never tagged; Normal writes nothing; a route ship is always Normal. A new enemy without a
-  map, or with a scene pool nobody sized, fails `test_difficulty_roster.gd`. A test writing config
-  fields on a variant scene before `add_child()` calls `enemy.privatise_config()`. Details: *Enemy difficulty* in
-  [global.md](modules/global.md). The Open Space director's budget, pacing and squad-channel values follow difficulty too
-  (Phase 16 t9, [open_space.md](modules/open_space.md) → *Difficulty*).
-- **An AI-driven enemy has one writer of its motion.** When an enemy carries an `EnemyMover`
-  (`global/enemy_ai/enemy_mover.gd`), that mover is the only writer of its `velocity` and `rotation`
-  and the only caller of `move_and_slide()`; its `EnemyBrain` only *requests* movement, on the one
-  physics tick `BaseEnemy._physics_process` owns. A `RouteFollower` takes over through
-  `suspend_ai()`. Recipe: [global.md](modules/global.md) → *Enemy AI*; gated by
-  `tests/integration/test_enemy_mover_single_writer.gd`.
 - **Touching an enemy is governed by an explicit contact profile, not a hard-coded hitbox.**
   `ContactProfile` (`global/components/contact_profile.gd`) is the offensive twin of
   `DefenseProfile`: `NONE` (no hitbox), `COLLISION` (today's always-on hitbox, the default —
@@ -269,80 +231,6 @@ Detail and APIs: [global.md](modules/global.md).
   fake can only ever show CHARGING (the two exceptions, a wreck's fuse and the Hijack Pulse, are listed in global.md). A large enemy's parts each carry their own (`Modules/<Part>/Light`). Its texture is a radial gradient built in code, never scene-authored, so it
   never trips the sprite-transparency gate below. Recipe: [global.md](modules/global.md) →
   *StateLight*.
-- **Brains tick on physics, on one clock, with no `Timer` nodes.** `BaseEnemy._physics_process`
-  calls `brain.tick(delta)` then `mover.step(delta)`, once per physics frame; a brain's clocks are
-  accumulated `delta` values and its randomness comes only from its own seeded `rng`
-  (`RandomNumberGenerator`), never the global RNG — `StateMachine` ticks in `_process` instead, and
-  GUT's `simulate()` never fires a `Timer`. (The old `"AIStateMachine"` name-lookup suspension went with the path mover in Phase 15 t23.)
-- **The mode (Assault vs. Open Space) is declared by the world, found by duck type.**
-  `ArenaCamera` joins group `&"assault_arena"`; `EnemyWorld` (`global/enemy_ai/enemy_world.gd`) is
-  the *only* code that looks that group up, and does so via `has_method` rather than importing the
-  Assault-only `ArenaCamera` class — nothing under `global/` may reference it by name. With no
-  provider in the tree the mode is Open Space: no projectile rect, no movement
-  constraint. See [global.md](modules/global.md) → *Enemy AI* and
-  [assault.md](modules/assault.md) → *Enemy AI in Assault*.
-- **Every physics collision layer bit in use has a name.** `project.godot [layer_names]` is the
-  single place a bit gets a human name — Godot never checks that a bit actually used in a scene or
-  resource has one — and `global/physics/collision_layers.gd`'s `CollisionLayers` mirrors it with
-  one constant per named layer (`1 << (n-1)`), so code refers to a layer by name instead of a magic
-  number. No layer's numeric value changes when it is named. Gated by
-  `tests/integration/test_collision_layer_names.gd`, which sweeps every `.tscn`/`.tres` outside
-  `addons/` for an unnamed bit and checks every named layer has a matching constant.
-- **The mouse is read in exactly one line project-wide.** `player_ship.gd::_handle_rotation`'s
-  `get_global_mouse_position()` is it. Everything downstream — the whole open-space turn model in
-  `ShipTurnController` (see [open_space.md](modules/open_space.md) §3.2.1) — takes the cursor as an
-  injected `Vector2`. This is not style: `Input.warp_mouse()` cannot place a cursor in a headless
-  GUT run, so any logic that reads the mouse itself is untestable by this project's gate. Use
-  `get_global_mouse_position()` (a `CanvasItem` method that honours the canvas transform and the
-  project's `stretch/mode="canvas_items"`), never `DisplayServer.mouse_get_position()`.
-- **One writer per transform.** In open space, `ShipTurnController` is the only thing that writes
-  the player ship's `rotation`; a second writer (a ship module, a state) fights it invisibly at
-  frame rate. Anything that needs to turn the ship goes through the controller's `face_instant()`.
-- **State machines:** `global/statemachine/state_machine.gd` + `state.gd`; entities with
-  complex behaviour keep one `State` node per file in a `states/` folder (player, racers).
-  Enemies use a brain (`EnemyBrain` + `EnemyMover`) or in-script `enum` phases; the Fighter's `states/` folder was
-  deleted in Ph3.
-- **Signal arity:** a signal is declared with exactly the arguments it is emitted with.
-  Godot does not enforce this — `Health.amount_changed` and `State.state_transition` were
-  declared with zero parameters and emitted with one until 2026-09-03 — but a mismatch makes
-  every handler's shape a guess, and a zero-argument handler on a one-argument emit is a
-  hard runtime error. Pinned by `test_health_component.gd::test_amount_changed_declares_the_int_it_emits`
-  and `test_state_machine.gd::test_state_transition_declares_the_state_it_emits`.
-- **Logging:** anything that can print more than once per frame or once per hit goes behind
-  `if OS.is_stdout_verbose():` — `Health.decrease()`, `StateMachine.change_state()` and
-  `DialogPlayer` all do. Run Godot with `--verbose` to get the traces back. `push_warning` /
-  `push_error` stay unconditional: they are for things that should not happen.
-- **Coordinates:** waves and spawn offsets are authored in **design units** (640×360
-  space) and scaled by `ArenaCamera.WORLD_SCALE` (2.0) at runtime — never pre-multiply.
-- **Unlockable content needs a source in the world.** `ShipModuleState` and `UpgradeState` are
-  both written only by a `PickupBase` subclass placed in a level —
-  `ShipModuleUnlockerPickup` and `WeaponModeUnlockerPickup`, both benched in
-  `open_space/scenes/levels/sector_hub.tscn`. Nothing else calls `unlock()`, so an entry added to
-  `ShipModuleState.SLOT_MODULES` or `UpgradeState.ALL_IDS` without a matching pickup is content
-  the player can see in the ship menu and can never reach, with no warning at runtime. That is how
-  four tuned weapon modes sat unreachable behind a one-row weapon column. Both pairings are
-  invariant-tested (`tests/integration/test_module_unlock_sources.gd`,
-  `tests/integration/test_weapon_unlock_sources.gd`); the only exempt ids are
-  `UpgradeState.STARTING_IDS`, which a fresh profile is seeded with.
-- **Projectile lifetime — every projectile has exactly one owner.** Either a `BulletPool`
-  recycles it (`docs/BULLET_POOL.md`: *the pool is smart, bullets are dumb*), or it frees itself
-  when it leaves the world. There is no third option, and "nothing frees it" is the bug this rule
-  exists to prevent: the player's bullets had no owner at all, so every shot ever fired stayed in
-  the level for the whole mission. Player bullets go through `WeaponBehavior._launch()`, which
-  calls `Bullet.free_when_offscreen()` and connects `Bullet.expired -> Bullet.queue_free`. **A
-  default bullet stops on the first hit that actually deals damage; a *deflected* hit does not
-  count** — `bullet.gd::_hit_is_deflected()` asks `ArmorQuery.deflects()`, which duck-types `deflects_hit(hit_box)` (hit-aware; `ArmorPlate`) and falls back to `is_armored()` on the hit
-  target and, if it returns `true`, the bullet keeps flying at full damage with no pierce charge
-  spent. This exists because the Space Fortress's armoured hull spans the whole boss, so a
-  shot aimed at a battery has to survive crossing it undeflected, or the parts — and the boss —
-  are unkillable. The Ram Corvette's plates use the hit-aware `deflects_hit()` (rockets and `is_high_impact()`
-  projectiles break a plate, bullets glance off) and `ArmorQuery` is the one place all three player projectiles
-  (bullet, homing rocket, warhead) ask; a later heavy weapon opts in by answering `is_high_impact()`. `PierceModule` raises the number of damaging hits a bullet survives before it
-  stops. An **enemy shield** is not a deflection: a hit its `EnemyShield` absorbs (through the `HurtBox` absorber
-  slot, `hit_absorbed` instead of `received_damage`) **consumes** the bullet and the hull takes nothing; direct
-  emitters (beam, nova, dash) bypass it (`global.md` → Enemy shields). Player bullets despawn at the *viewport* edge and `EnemyBullet` at the *arena* bound;
-  that asymmetry is deliberate, because the player's weapons are also mounted in Open Space, which
-  has no `ArenaCamera`. Gated by `tests/integration/test_player_bullet_lifetime.gd`.
 - **Testing:** **GUT 9.7.1**, vendored in `addons/gut/`, enabled from the
   `[editor_plugins]` section of `project.godot`. Tests live in `tests/` and run headless:
   `godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`.
@@ -415,28 +303,6 @@ Detail and APIs: [global.md](modules/global.md).
   Read [`tests/README.md`](../../tests/README.md) before adding a test — it documents the
   save-file sandbox, and the signal-arity trap that will otherwise fail tests for reasons
   unrelated to the code under test.
-- **Timers inside coroutines that can be abandoned:** prefer a `Time.get_ticks_msec()` deadline
-  over `get_tree().create_timer()` when the wait can end early or the owner can be freed mid-wait.
-  A `SceneTreeTimer` outlives an early `return` by its whole remaining duration, and a
-  `GDScriptFunctionState` suspended when its object is freed is stranded outright; Godot only
-  reports either at *process exit*, as `ObjectDB instances leaked` / `resources still in use`.
-  **The gate cannot see those lines** — they arrive after GUT has set the exit code and they match
-  none of `/agent/verify.sh`'s `FATAL` patterns, so a leaking suite still prints `GATE PASS`. Run
-  `scripts/check-test-leaks.sh` (same arguments as gate step 3, plus a grep for the leak lines)
-  after touching anything that awaits. `LevelDirector._wait_for_child_exit_or_timeout()` and
-  `_wait_seconds()` are the worked example; `tests/integration/test_level_director_polling.gd` is
-  the regression test.
-- **Resource UIDs:** a UID is minted by the editor and cannot be written by hand, so a reference
-  with no `uid=` is legal (Godot falls back to the `res://` path) but an *invented* one is a
-  dangling reference that still loads. `tests/integration/test_resource_uid_integrity.gd` is the
-  only tool for this: it reads UIDs from disk — never `ResourceUID`, whose answers depend on how
-  warm the gitignored `.godot/uid_cache.bin` is, and which keeps dead UIDs alive as aliases —
-  checks every `[ext_resource]` pairing, catches dangling and duplicated UIDs plus the UID-only
-  references in `project.godot` / `export_presets.cfg`, and carries two canaries against a mass
-  strip. **Do not run the Godot MCP `update_project_uids` tool** — as
-  the MCP calls it it is a silent no-op (it searches `res:///work/repo/`), and pointed at `res://`
-  by hand it resaves every scene, deleting all UIDs and all comments. Written up in
-  [`tests/README.md`](../../tests/README.md).
 - **Hazards (enemy rework phase 6):** (1) **hazards are sampled by the body** — a hazard node answers duck-typed
   `hazard_info() -> HazardInfo` and registers in `_enter_tree()` / unregisters in `_exit_tree()` (a *pooled* hazard, i.e. a mine, registers on `launch()` instead) with the static `Hazards`
   registry (`global/hazards/`); ships query `Hazards.accel_at / penalty_at / around`, no `Area2D` field, collision bit 12
@@ -602,7 +468,6 @@ Detail and APIs: [global.md](modules/global.md).
   **The Hacker Frigate (t8)** (`assault/scenes/enemies/hacker_frigate/`) holds medium-long range on a lopsided arc (0.18 / 0.30 rad/s), slides out of the player's nose and route cones toward the nearer edge, breaks off with committed boosts when rushed (Open Space) or a view-clamped request (Assault), stays inside `view_rect().grow(-60)` for a 9 s Assault budget and idles round an anchor in the hub. **Its Hijack Pulse (t9):** a TELEGRAPH any damage cancels, then a PULSE in which `HijackPulse` control darts (`assault/scenes/projectiles/hijack_pulse/`, no collision areas, pooled with no `persist_after_owner_death`) fly from its hull centre to up to 3 eligible player homing rockets within 650 px and in sight (Ph6 LOS: enemy bodies never block) and hand them to the player through the t4 retarget contract; the player must be within `pulse_trigger_range` 870 and in sight; one pulse per Assault life; the Disruptor hook (`pulse_lock_seconds`, 0 on the base ship) locks abilities at PULSE end through `HackerFrigate.lock_player_abilities()`. Measured: a salvo a still player fires at it is claimed heading away and never blasts that player. Its measured exit is built only in `tests/helpers/ph9_exit_keys.gd`; see [assault.md](modules/assault.md) → *Hacker Frigate*.
   **Level 1 (t14)** places one Hacker (planet_approach 42.0 s) and, after it has gone, one local jammer (62.0 s, world x 480), both drawn in `level_1_layout.tscn`; layout lint L13 `no_emp_in_assault` keeps every EMP source and the sector jammer out of Assault levels.
   Details: [global.md](modules/global.md) → *Ability lock*, *Seeking ordnance* and *EMP hook*.
-- **Git:** `agent/auto-dev` is the working branch; `main` is merged by the owner only. The rules are in `CLAUDE.md`.
 
 ---
 
@@ -648,6 +513,7 @@ For spawning enemies via `WaveBuilder`, see [`docs/enemy-roster.md`](../enemy-ro
 ## Related docs
 
 - [`docs/game-reference.md`](../game-reference.md) — the index of all game content
+- [`docs/standards/gdscript.md`](../standards/gdscript.md) — the coding standards for scripts, scenes and resources
 - [`docs/standards/documentation.md`](../standards/documentation.md) — the writing rules and templates for game documents
 - [`docs/game-structure.md`](../game-structure.md) — game loop & mode transitions
 - [`docs/enemy-roster.md`](../enemy-roster.md) — WaveBuilder spawn reference
