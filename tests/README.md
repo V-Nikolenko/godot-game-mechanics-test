@@ -1147,7 +1147,7 @@ point of the suite is that a behaviour change is a *visible* change.
 ## Coverage today
 
 Autoloads: `MissionState`, `UpgradeState`, `ShipModuleState`, `ShipProgressionState`,
-`SessionState`, `EventBus`, `DialogPlayer`, `CameraShake`.
+`SessionState`, `EventBus`, `DialogPlayer`, `CameraShake`, `LoadoutState`.
 Components: `Health`, `HitBox`/`HurtBox`, `Shield`, `TempHealth`, `Overheat`, `DamageReaction`.
 Plus `global/statemachine/` and the `PlayerBase` damage chain.
 Project-wide: `[ext_resource]` UID integrity across every `.tscn`/`.tres` — pairwise agreement,
@@ -1250,6 +1250,19 @@ only; behaviour detail stays in the family's own suite.
   difficulty map (or an `EXEMPT` reason), a scene `BulletPool` beside a tuned cooldown / decision field needs a row in
   `helpers/difficulty_pool_rules.gd` (or a `POOL_EXEMPT` reason), a mine-laying family goes on `MINE_DROPPERS`, and every registry
   rule must hold at every level in its mask.
+
+### Loadout in tests
+
+- **The suite flies one fixed loadout:** Main `[default, "", ""]`, Sub `[missile_barrage, homing_missile, ""]`, the first slot
+  of each active. The pre-run hook (`tests/hooks/pre_run_difficulty.gd`; `.gutconfig.json` allows only one) calls
+  `helpers/loadout_fixture.gd::pin()`, which writes it into the live `LoadoutState` and points `save_path` at
+  `user://loadout_test.cfg`, so nothing saved on this machine is read and no press in a test is saved to the player's file.
+- **A test that changes the loadout** calls `LoadoutFixture.set_loadout(main, sub, main_active, sub_active)` before it spawns
+  the ship or menu, and `LoadoutFixture.pin()` in `after_each`
+  (`const LoadoutFixture := preload("res://tests/helpers/loadout_fixture.gd")`). A test that changes unlocks snapshots and
+  restores `UpgradeState._unlocked`.
+- **A tree-less `LoadoutState` instance uses the real `user://loadout.cfg`** (`helpers/save_sandbox.gd` puts it back);
+  `unit/test_loadout_state.gd` is the example. The guard is `integration/test_loadout_suite_guard.gd`.
 
 ### Traps the boss tests had to work around
 

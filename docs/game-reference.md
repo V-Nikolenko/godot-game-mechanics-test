@@ -233,7 +233,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Open Space flight and boost | Flying with inertia round the hub and spending charges on bursts of speed. | Implemented | [open_space.md](architecture/modules/open_space.md#32-player-entity--openspaceplayership) |
 | Aiming and camera | The Open Space ship turns toward the cursor while the camera leads and pulls back with speed. | Implemented | [open_space.md](architecture/modules/open_space.md#325-camera-feel--openspacecamerarig) |
 | Weapon modes and unlocks | Switching between main weapons, which have to be found before they can be used. | Implemented | [assault.md](architecture/modules/assault.md#player-ship) |
-| Weapon loadout | Fitting a few chosen main weapons and sub-weapons into slots and cycling through them. | Designed, not implemented — partly built | [global.md](architecture/modules/global.md#ship-menu--player_menuplayer_menugd-playermenu) |
+| Weapon loadout | Fitting a few chosen main weapons and sub-weapons into slots and cycling through them. | Designed, not implemented — partly built | [global.md](architecture/modules/global.md#3-autoloads) |
 | Ship modules | Fitting one found ability into each of the ship's module slots. | Implemented | [SHIP_MODULES.md](../global/ship_modules/SHIP_MODULES.md#1-overview) |
 | Progression and saves | What the game remembers between sessions. | Implemented | [game-structure.md](game-structure.md#persistence) |
 | Pickups | Things collected by flying into them. | Implemented | [global.md](architecture/modules/global.md#pickups-globalpickups) |
