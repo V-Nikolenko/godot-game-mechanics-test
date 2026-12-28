@@ -17,6 +17,10 @@ A hazard uses `HAZARD.md`, a structure uses `STRUCTURE.md`, both in the scene fo
 
 ## Design
 
+### Movement
+
+<How it moves and what sets its path. Leave out for something that stands still.>
+
 ### Who it affects
 
 <The player, enemies, both; which ships are spared.>
@@ -48,6 +52,10 @@ A hazard uses `HAZARD.md`, a structure uses `STRUCTURE.md`, both in the scene fo
 ### Nodes
 
 <Root script, child nodes, scene files.>
+
+### How it works
+
+<The code behind the rules above: movement, damage, what happens on death.>
 
 ### Lifetime
 
