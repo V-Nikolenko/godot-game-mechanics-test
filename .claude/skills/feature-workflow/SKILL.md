@@ -127,6 +127,8 @@ reference, a rename, tuning a value, adding a test, a contained piece the plan a
    for each class the plan names, `q callers <Class.method>` before changing a signature, and
    `q affected <Class>` before changing a shared class, resource or `EventBus` signal — every
    caller and test it lists is in your blast radius. Open only the files it points you to.
+   Before you write game code or tests, read [the coding standards](../../../docs/standards/gdscript.md)
+   and the document of the area you change. A small text or value fix does not need it.
 3. **Write the failing test first**, from the plan's test plan where one exists. Watch it fail.
 4. Implement. After renaming or re-signing anything, `q callers` it again — the graph rebuilds
    itself from your edits, so a caller you missed shows up there.
@@ -237,6 +239,8 @@ Never review your own plan and call it approved. The review file must come from 
 
 ### 4. Implement
 
+- Before you write game code or tests, read [the coding standards](../../../docs/standards/gdscript.md) and the
+  document of the area you change. A small text or value fix does not need it.
 - Tests first. Update your progress notes after **each build step**, not at the end — a window can
   end at any moment: which steps of the build sequence are done (and in which files), which one is
   next.
@@ -257,7 +261,7 @@ Imports the project, boots it headless (autoloads + main scene), and runs the GU
 delete work to make the gate pass.** If something is genuinely unsalvageable, remove only that part
 and say so explicitly in your final message.
 
-Then: invoke **`game-documentation`** if the change was structural (required by `CLAUDE.md`),
+Then: invoke **`game-documentation`** if the change was structural (this is required),
 say in your final message where the plan was departed from (or "no deviations"), and quote the
 review verdict verbatim.
 

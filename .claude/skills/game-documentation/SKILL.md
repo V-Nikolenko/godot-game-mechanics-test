@@ -1,6 +1,6 @@
 ---
 name: game-documentation
-description: Use after any structural change to the game's scenes or scripts (adding, renaming, moving or deleting an entity, shared component, ship module, autoload, module or mechanic, reworking a mechanic, moving a module's boundary, or changing a convention written in PROJECT.md or CLAUDE.md), and for any work on game documentation - writing or updating a game document, looking for missing or outdated documentation, changing docs/game-reference.md, checking documentation links, or recording an undecided or proposed mechanic.
+description: Use after any structural change to the game's scenes or scripts (adding, renaming, moving or deleting an entity, shared component, ship module, autoload, module or mechanic, reworking a mechanic, moving a module's boundary, or changing a code rule in docs/standards/gdscript.md), and for any work on game documentation - writing or updating a game document, looking for missing or outdated documentation, changing docs/game-reference.md, checking documentation links, or recording an undecided or proposed mechanic.
 ---
 
 # Game documentation
@@ -27,8 +27,8 @@ Do this before finishing a task that:
   (`global/components/`), a **ship module** (`global/ship_modules/`) or an **autoload**;
 - added or removed a **module** or top-level directory, or changed a module's boundaries;
 - added, reworked or removed a **mechanic** (waves, scoring, a player state, the race, mission select, …);
-- changed a **convention** written in `PROJECT.md` or `CLAUDE.md` (coordinates, config pattern, engine version, the
-  git rule, …).
+- changed a **convention**: a rule of [the coding standards](../../../docs/standards/gdscript.md) (coordinates, config
+  pattern, engine version, …). A convention is written only there.
 
 **Pure tuning** (a changed default or value) needs a document change only where a document names that value: search
 the documents for the setting's name and the old value.
@@ -51,7 +51,8 @@ the documents for the setting's name and the old value.
 3. **Update the module document:** its directory map and the affected mechanic section, with real file paths and
    values read from source.
 4. **Update [PROJECT.md](../../../docs/architecture/PROJECT.md)** only when module boundaries, the module map table,
-   the autoload set, the shared-systems list or a convention changed.
+   the autoload set or the shared-systems list changed. Never add a bullet under its *Conventions*: a code rule goes
+   into [the coding standards](../../../docs/standards/gdscript.md).
 5. **Shared parts have no page of their own.** A shared component: its integration recipe or list in
    [global.md](../../../docs/architecture/modules/global.md). A ship module:
    [SHIP_MODULES.md](../../../global/ship_modules/SHIP_MODULES.md), until it has a page under `docs/game/upgrades/`.
@@ -65,7 +66,9 @@ the documents for the setting's name and the old value.
    A **new enemy** owes an `ENEMY.md` with the design checklist, and a row with the same combat verb in
    [enemy-roster.md](../../../docs/enemy-roster.md#roster-at-a-glance).
 7. **[Keep the index](#keep-the-index).**
-8. **Update [CLAUDE.md](../../../CLAUDE.md)** only when the module map or a key convention changed. Keep it lean.
+8. **Update [CLAUDE.md](../../../CLAUDE.md)** only when an instruction changes that every session needs before it
+   opens a file: the gate, git, a skill, a trap that crosses every area. A new fact, test or phase never goes there;
+   [section 1 of the writing rules](../../../docs/standards/documentation.md#1-before-you-write) names its home.
 9. **[Check links](#check-links).**
 
 ## Create a document

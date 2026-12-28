@@ -73,7 +73,8 @@ designed. Two outputs.
 ### `1-context.md` — what is already here
 
 Read the code first. You cannot judge whether an industry pattern fits until you know what exists.
-Read `CLAUDE.md` and `docs/architecture/PROJECT.md`; from the module docs read the sections that
+Look up the parts you need in [PROJECT.md](../../../../docs/architecture/PROJECT.md) instead of reading it whole,
+read [the coding standards](../../../../docs/standards/gdscript.md), then the sections of the module documents that
 matter, not whole files (they are 100+ KB). Map the code with the code graph rather than grep:
 `tools/codegraph/q query "<the feature>" --budget 2000` to find the area, `q explain <Class>` for
 each class involved, and `q affected <Class>` for the *Dependencies and blast radius* section —
@@ -294,8 +295,8 @@ each); then each finding's detail under its number. The full evidence stays in `
 > - It does not actually solve the original idea (pasted at the end of this prompt), or it drops a
 >   requirement from the attached documents without listing it as out of scope with a reason.
 > - It reinvents something that already exists in `global/components/` or elsewhere.
-> - It contradicts a convention in `CLAUDE.md` (composition over inheritance, config-driven `.tres`
->   stats, 640x360 design-space coordinates scaled by `ArenaCamera.WORLD_SCALE`).
+> - It contradicts `docs/standards/gdscript.md` (composition over inheritance, config-driven `.tres`
+>   stats, 640x360 design-unit spawn offsets scaled by `ArenaCamera.WORLD_SCALE`).
 > - The test plan cannot actually fail — it asserts nothing meaningful, or has no edge case.
 > - There is an unexamined alternative that is plainly simpler, or unnecessary architectural churn.
 > - The research has no tradeoffs, or cites sources that do not support the claims.
