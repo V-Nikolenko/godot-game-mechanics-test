@@ -24,7 +24,9 @@ const REFERENCE := "res://docs/game-reference.md"
 const STATUSES: Array[String] = ["Implemented", "Experimental", "Designed, not implemented", "Proposed"]
 const NOT_DOCUMENTED := "not documented yet"
 ## Sections of the game reference whose rows are not compared with the code. Every one must exist and have a row.
-const SECTIONS_WITHOUT_A_ROSTER: Array[String] = ["Enemy weapons"]
+const SECTIONS_WITHOUT_A_ROSTER: Array[String] = [
+	"Enemy weapons", "Player characters", "Permanent upgrades", "Lore logs", "Destinations and missions", "Gameplay systems",
+]
 
 ## Group 1 is the fence, group 2 what follows it. A backtick fence has no backtick after it, or it is inline code.
 var _fence := RegEx.create_from_string("^\\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$")
@@ -217,7 +219,22 @@ func _rosters() -> Array[Dictionary]:
 		_roster("ally", ["Allies"], _folders("res://assault/scenes/allies"), 1),
 		_roster("racer", ["Racers"], _folders("res://assault/scenes/race/racers"), 4),
 		_roster("race track piece", ["Race track pieces"], _scenes("res://assault/scenes/race/track"), 5),
+		_roster("main weapon", ["Main weapons"], PackedStringArray(UpgradeState.ALL_IDS), 5),
+		_roster("sub-weapon", ["Sub-weapons"], PackedStringArray(SubWeaponResource.ALL_IDS), 2),
+		_roster("ship module", ["Ship modules"], _module_ids(), 15),
+		_roster("pickup", ["Pickups"], _scenes("res://global/pickups/scenes"), 10),
+		_roster("interactable", ["Interactables"], _scenes("res://global/interactables/scenes"), 1),
 	]
+
+
+## Every module of every slot. `&""` is the empty slot, not a module.
+func _module_ids() -> PackedStringArray:
+	var out := PackedStringArray()
+	for slot in ShipModuleState.SLOT_MODULES:
+		for id: StringName in ShipModuleState.SLOT_MODULES[slot]:
+			if id != &"":
+				out.append(id)
+	return out
 
 
 func _roster(what: String, sections: Array[String], ids: PackedStringArray, at_least: int) -> Dictionary:

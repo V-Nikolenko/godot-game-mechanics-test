@@ -12,6 +12,7 @@
 
 | Document | It says | The code does | Found |
 |---|---|---|---|
+| [Writing rules](standards/documentation.md#2-where-it-goes-and-what-it-is-called) | a lore log gets its row on the page of the interactable that shows it | no interactable shows lore logs: `lore_log_pickup.gd` collects them and the pause menu reader (`lore_log_list.gd`) shows them | 2026-12-28 |
 | [Fang](../assault/scenes/race/racers/fang/RACER.md) | `fire_cd` is 0.7 s, and no limit on how often Fang lunges is described | `fang_hunt_state.gd` `fire_cd` = 1.4; `fang_lunge_state.gd` allows the first lunge after `initial_delay` 20 s, then one per `lunge_cooldown` 10 s | 2026-12-28 |
 | [Isac](../assault/scenes/race/racers/isac/RACER.md) | fires every 0.12 s at any ship in its radius, about 33 damage per second | `isac_spray_state.gd` `fire_interval` = 0.25 (16 damage per second), and it fires only at a ship ahead and within `aim_tol` of its line | 2026-12-28 |
 | [Isac](../assault/scenes/race/racers/isac/RACER.md) | positions near ship clusters and drifts toward the densest part of the field | `isac_prowl_state.gd` steers at the nearest panel ahead or holds its lane; nothing looks for clusters (the script's header comment says the same as the document) | 2026-12-28 |
@@ -49,6 +50,8 @@
 
 | Where | What does not match | What has to be decided | Found |
 |---|---|---|---|
+| `damage_multiplier`, read only by `beam_behavior.gd` | the Final Resort menu text promises tripled damage, `temporary_damage_up_pickup.gd` says "Weapon output overcharged!", and [Ship modules](../global/ship_modules/SHIP_MODULES.md) gives a multiplier of 3.0. Bullets and rockets never read it, so only the Mining Laser gets stronger | whether every weapon should get the bonus | 2026-12-28 |
+| `default.tres` `pellet_spread_deg` | the Standard gun has 60, the class default, and `straight_behavior.gd` scatters any straight shot by half of it to either side. Its comment names only the Gatling, and `weapon_mode.gd` calls the setting spread-only | whether the Standard gun should scatter | 2026-12-28 |
 | `permanent_charges` in the six racer scenes under `assault/scenes/race/racers/` | every racer has 10 shield charges; the `RACER.md` files say 1, and 2 for Bogomol | whether 10 is meant or is a test value left in | 2026-12-28 |
 | `race_asteroid.gd` `_ready()`, `race_asteroid.tscn` `ContactHitBox` | the script and [Race hazards](../assault/scenes/race/track/RACE_HAZARDS.md) say the contact box is disabled. Only `monitoring` is switched off, so it still hits: a ship that grazes the asteroid, short of its lethal `danger_size`, takes `contact_damage` 40 | whether a graze should hurt | 2026-12-28 |
 | `score_tracker.gd` `_award_survival()`, `_on_skill_completed()` | they look for the player in group `players`; the group is `player`. The survival and skill popups are placed at the world origin, not beside the ship | whether to correct the group name | 2026-12-28 |
