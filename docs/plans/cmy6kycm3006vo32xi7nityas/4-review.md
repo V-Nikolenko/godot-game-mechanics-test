@@ -209,3 +209,134 @@ All these headings exist.
 - The full gate and its time. I was asked not to run it, and I ran no Godot test. The link results come from my own copy of the check in Python.
 - Each single fact of the old file. I checked ranges and a sample of traps.
 - Whether agents work better with the shorter file. Nobody can test that before.
+
+---
+
+# Round 2
+
+VERDICT: APPROVED
+
+Both blocking findings of round 1 are fixed. I ran the new check on the move with careful and with lazy records; it does what the plan says.
+I counted the numbers for the coding standards again, and they are right. One sentence that is new in this version is false (finding 1). It is
+small and easy to correct, best in the plan before t1 starts. None of the findings below stops the work.
+
+## The ten findings of round 1
+
+| # | Status | How I checked |
+|---|---|---|
+| 1. The check accepts an empty answer | Resolved | I took the script out of 4.1 and ran it. A split of the whole file at sentence ends (523 rows, eleven records) is accepted, except two passages that really are over 1,000 characters. One row for line 47, a wrong quote, a page or heading that does not exist, and a misplaced `stays` all fail, with a clear message. What is left: finding 3 |
+| 2. Wrong numbers, a hidden rule | Resolved, one new error | Counted with my own script: 450 scripts, 65,857 lines, 901 code lines over 100, 2,700 comment lines over 120, 5,629 together, 30 scripts over 500 lines, 10 connections by name, 14 and 21 files, 8 lines with `!` or `&&`, 30 untyped places, no typed `Dictionary`. Exactly five rules carry `(new)`. The new error is finding 1 |
+| 3. Own class as a type | Resolved | `3-plan.md:164`; the examples are at `fighter_brain.gd:313` and `wreck.gd:342` |
+| 4. One skill in the wrong task | Resolved | It is in 5.4 now and gone from 5.3. A search of the skills finds no further place |
+| 5. `git check-ignore` | Resolved | With `--no-index` it names a line for both paths (tried in an empty repository). Full folder names and the README of the code graph are in 5.5 |
+| 6. Texts about leaks | Resolved | All places in the table of 4.10 exist and say what the plan claims. My search found no other one in tests, scripts or living documents |
+| 7. Draft of `CLAUDE.md` | Resolved | The four long files have 90 to 217 KB, and "switch first" is there |
+| 8. List of areas | Resolved | All twelve areas of the idea are in the table of 2.1, each with a heading that exists |
+| 9. Saving scenes again | Resolved | One sentence in section 1 of the standards |
+| 10. Map of documents | Resolved | 2.3 changes the row |
+
+## New findings, all minor
+
+### 1. The states of racers do not run on drawn frames (2.1, sections 7 and 14 of the standards; t1)
+
+**Problem.** The new row of section 14 says: "`StateMachine` calls `process_physics()` from `_process`, so the states of players **and racers** run on
+drawn frames". That is true for the player only. Section 7 also says that racers use `StateMachine`. The acceptance criterion asks for all 14 rows, so
+the error could be copied.
+
+**Evidence.** Racers have their own class, `RacerStateMachine` (`assault/scenes/race/core/racer_state_machine.gd:4`). `RaceShip._physics_process` calls its
+`tick()` (`race_ship.gd:102-103`), so racers run on the physics tick. Only the two player scenes use `state_machine.gd`.
+
+**Fix.** Section 7: "The player: `StateMachine`; racers: `RacerStateMachine`; one `State` per file." Section 14: "the states of the player run on drawn frames".
+Two smaller points for the same table:
+- The death of both bosses ends on a `Timer` node (`space_fortress.gd:116-119`, `dreadnought.gd:127-130`), and the level waits for it. The rule in
+  section 7 excludes that, and the table does not name it. Add it.
+- I count 162 plain `Array` and 288 plain `Dictionary` types for variables and parameters, not 140 and 260. Say what was counted, or use these.
+
+### 2. The script refuses headings of `PROJECT.md` that exist (4.1, `home_problem`; t5–t7, t13)
+
+**Problem.** The script pairs every `**` it meets. The path `tests/**/` in `PROJECT.md:355` is one lone `**`. After it, all pairs are shifted. The plan
+allows `already there` to point to the bullets about single systems in `PROJECT.md`, and five of them stand after that line.
+
+**Evidence.** `PROJECT.md → Hazards (enemy rework phase 6)` gives "no heading or bold opening", although it is there (line 440). 33 bold openings of this file
+are refused. After t11 deletes the *Testing* bullet they are accepted. The reverse can happen too: words from normal text are accepted before t11 and refused in
+t13. t12 can cause the same in `tests/README.md` if it writes one pattern such as `tests/**` there.
+
+**Why it does not block.** `PROJECT.md → Conventions` is accepted, and so is any `#` heading.
+
+**Fix.** In the script, before `places`:
+
+```python
+body = re.sub(r"`[^`\n]*`", lambda m: m.group().replace("*", ""), docs[found[0]])  # a glob is not bold text
+```
+
+and use `body` in both `findall` calls. I tried this: all 33 are accepted, nothing else changes. Without the change, add one sentence to 3.1: "In `PROJECT.md`
+name the heading *Conventions*."
+
+### 3. A lazy record is still cheap with the fates `history` and `wrong`, and the samples do not look there (3.1, 5.3 step 4; t13)
+
+**Problem.** For these two fates the script accepts any word as home. For the others it accepts a place of one letter.
+
+**Evidence.** A generated record with `history | x` for the whole file left one message, for a badly cut quote. The same with `global.md → e`. The plan is honest about this
+limit (3.2), but step 4 says to sample "preferably traps with the fate `already there`". A fact wrongly called history would be found by nobody.
+
+**Fix.** In 5.3 step 4: "and read every row with the fate `history` or `wrong` once: is there still an instruction in it?" If the script is changed for
+finding 2, also ask for a place of at least 3 characters.
+
+### 4. Three small rules of the record are not written down (3.1 step 5; t1, t3–t11, t13)
+
+An honest agent will meet these. The messages lead to the answer, but one sentence each saves time.
+- A sentence that begins with its last word on a line ("The", "It") cannot be quoted, because 8 characters are needed. Begin the row on the next line. 11 of
+  507 sentence starts have this.
+- Fate and `CLAUDE.md` are written without backticks. The table in 3.1 shows them with backticks, and the script refuses that.
+- `;` separates two homes, so a heading that contains `;` is quoted only up to it (for example `Parts` in the documents of the heavy ships).
+
+### 5. The check of the hint about long pages works only twice per session name (5.5; t14)
+
+**Evidence.** `claude_hook.py` counts hints per `session_id` in `/tmp` and stops after two (`NUDGES_PER_KIND`, line 27). A third try with `"session_id":"t14"` prints
+nothing, which looks like an error.
+
+**Fix.** Use a new name for each try.
+
+## What I checked and found right
+
+- **Areas.** The eleven areas cover lines 1–611 once each. The character counts and the numbers of names in 3.3 are right.
+- **Homes.** Every page and heading that section 4 names is accepted by the script. The others I tried were my own guesses. Skills work as homes for t13. The
+  script reads the old file from the commit, so it still works in t15 after `CLAUDE.md` is replaced.
+- **Difficult input.** Wrapped lines, table rows, `\|`, code blocks, `…` at the end of a quote, list signs, bold text across a line end and several homes work.
+  Rows of other records on neighbouring lines do no harm.
+- **Other new facts.** `skill_challenge_runner.gd:46`, `mine_wake.gd:33-34`, `armor_plate.gd:147`, the last fallback of `BulletPool`, `ScrollController`, `ScoreTracker`,
+  the global random functions in the player's weapons, 20 scripts of `global/` that name mode code, and 36 of 201 scenes with ids are right. No game script uses `/root/`.
+- **Draft of `CLAUDE.md`.** 96 lines, 6,699 characters. Every link works today, except those to `gdscript.md`, and t1 creates the headings they need. I
+  compared it with lines 1–45 and 530–611 of the old file: no instruction that every session needs is missing.
+- **Citations.** The ten tests of 5.3 step 6 are still all tests that cite `CLAUDE.md` for a rule.
+- **Tests.** The planned rows can fail and have their boundary cases on both sides. The size row fails on the old file.
+- **Files under `.claude/rules/`.** An agent started like the board's runs can create them (tried in `/tmp`).
+- **Decomposition.** Dependencies and sizes are right. t1 and t11 are the largest; the record shows where to continue after a break.
+
+**`planSections`, task by task.** Every number exists as a heading. Each task also gets *For every task*.
+
+| Task | Sections | Could it be built with just these? |
+|---|---|---|
+| t1 | 2, 3, 4.1 | Yes; the table of areas is in 2.1 now. Correct finding 1 |
+| t2 | 5.4 | Yes; all four skill files and the closing search are there |
+| t3 | 3, 4.2 | Yes |
+| t4 | 3, 4.3 | Yes; the eleven traps are listed there |
+| t5 | 3, 4.4 | Yes |
+| t6 | 3, 4.5 | Yes |
+| t7 | 3, 4.6 | Yes |
+| t8 | 3, 4.7 | Yes |
+| t9 | 3, 4.8 | Yes |
+| t10 | 3, 4.9 | Yes |
+| t11 | 3, 4.10 | Yes; the table of texts about leaks is there |
+| t12 | 5.1, 5.2, 6.1 | Yes |
+| t13 | 3, 5.2, 5.3, 6.2 | Yes; the draft is a file it is pointed to |
+| t14 | 5.5 | Yes |
+| t15 | 3, 6.3, 8 | Yes |
+
+## What I could not check
+
+- The full gate and any Godot test. I was asked not to run the gate; links and counts come from my own scripts.
+- Whether rules load in this project, and what `claude -p` prints. I relied on the research and round 1; t15 checks it.
+- The board's own prompt, and how it stages deleted files.
+- Every single fact of the old file. I checked ranges, homes and a sample.
+- Godot's documentation and the open tasks of the weapon-loadout epic. I did not read them again; round 1 did, and that part of the plan did not change.
