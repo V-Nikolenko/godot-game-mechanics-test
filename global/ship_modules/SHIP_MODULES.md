@@ -400,5 +400,5 @@ shorter cooldowns.
    a clear `get_display_name()` / `get_description()`.
 
 6. **Update the docs.** Per the project rule, after adding or changing a module,
-   invoke the `updating-project-docs` skill to refresh this file and any related
+   invoke the `game-documentation` skill to refresh this file and any related
    documentation.

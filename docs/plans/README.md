@@ -1,24 +1,25 @@
 # Plans
 
-One **directory** per feature, written by the `feature-workflow` skill. Every stage checkpoints
-to its own file so a cycle that runs out of budget mid-feature resumes instead of restarting:
+One **directory** per epic, and one per large task that needed its own plan, written by the `feature-workflow` skill and named by
+the epic's or task's id. Every stage writes its own file, so a run that is cut off resumes at the first stage without one:
 
 ```
-docs/plans/<slug>/
-├── STATUS.md       ← the resume pointer: which stages are done, what to do next
+docs/plans/<id>/
 ├── 1-context.md    ← modules involved, existing code to reuse, constraints
-├── 2-research.md   ← how shipped games solve this: findings, tradeoffs, sources
+├── 2-research.md   ← how shipped games solve this: findings, tradeoffs, sources (epic preparation)
 ├── 3-plan.md       ← problem, design, build sequence, test plan, risks, out of scope
-├── 4-review.md     ← independent subagent verdict (APPROVED / CHANGES_REQUESTED / REJECTED)
-└── 5-progress.md   ← per-build-step implementation log
+├── 4-review.md     ← independent subagent review (APPROVED / CHANGES_REQUESTED / REJECTED)
+├── review.json     ← that review's verdict, as the board reads it (epic preparation)
+└── tasks.json      ← the epic's tasks, as the board reads them (epic preparation)
 ```
 
-`STATUS.md` is the important one. Every cycle checks `docs/plans/*/STATUS.md` for unchecked
-boxes before touching the backlog, and resumes from the first incomplete stage. Its
-`Next action:` line is what stops the next run re-reading the codebase and re-running the same
-web searches — which costs a large part of a 5-hour window and produces the same answer.
+A task built from an epic's approved plan writes no directory of its own. Where a run is inside a stage is kept in the progress
+notes the board names, which are never committed.
 
-Implementation only proceeds on `VERDICT: APPROVED`.
+Older directories hold other files too, such as `STATUS.md`, `5-progress.md` and one-off notes, and some are named by a slug
+instead of an id.
+
+Implementation starts only on an approved plan.
 
 These files are committed deliberately: they are the audit trail for work done unattended. If a
 morning report claims a plan was approved and there is no `4-review.md`, the review did not

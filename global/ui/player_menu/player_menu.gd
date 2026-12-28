@@ -13,13 +13,8 @@ const _MODES_DIR := "res://assault/scenes/player/weapons/modes/"
 ## a second id -> icon map here; it was keyed `&"piercing"`, an id that has not existed since the
 ## mode was renamed `sniper_shot`, and nothing reported it. One map, in the file that owns the id.
 ##
-## Sub-weapons are not in that catalogue: `RocketState` selects them positionally, so their icons
-## and names stay as parallel arrays here.
-const _SUB_WEAPON_ICONS: Array[Texture2D] = [
-	preload("res://global/assets/sprites/player_menu_ui/ship_menu_ui/sub_weapon_icons/icon_ship_subweapon_missiles_barage.png"),
-	preload("res://global/assets/sprites/player_menu_ui/ship_menu_ui/sub_weapon_icons/icon_ship_subweapon_homming_misile.png"),
-]
-const _SUB_WEAPON_NAMES: Array[String] = ["Missiles Barrage", "Homing Missile"]
+## Sub-weapons are the same: `SubWeaponResource.ALL_IDS`, each with its name and menu icon in its `.tres`.
+## Row `i` of the sub column is `ALL_IDS[i]`.
 
 @onready var _main_frame:    WeaponFrame      = $ShipLayout/MainWeaponFrame
 @onready var _sub_frame:     WeaponFrame      = $ShipLayout/SubWeaponFrame
@@ -163,7 +158,8 @@ func _confirm_selection() -> void:
 			if _cursor_row < ids.size():
 				_on_main_weapon_pressed(ids[_cursor_row])
 		1:
-			_on_sub_weapon_pressed(_cursor_row)
+			if _cursor_row < SubWeaponResource.ALL_IDS.size():
+				_on_sub_weapon_pressed(SubWeaponResource.ALL_IDS[_cursor_row])
 		2:
 			_open_module_list()
 
@@ -208,7 +204,13 @@ func _populate_lists() -> void:
 		main_names.append(mode.display_name if mode != null else String(id))
 		main_icons.append(mode.icon if mode != null else null)
 	_main_frame.populate(main_names, main_icons)
-	_sub_frame.populate(_SUB_WEAPON_NAMES, _SUB_WEAPON_ICONS)
+	var sub_names: Array[String] = []
+	var sub_icons: Array[Texture2D] = []
+	for id: StringName in SubWeaponResource.ALL_IDS:
+		var sub := SubWeaponResource.load_id(id)
+		sub_names.append(sub.display_name if sub != null else String(id))
+		sub_icons.append(sub.icon if sub != null else null)
+	_sub_frame.populate(sub_names, sub_icons)
 
 func _load_mode(id: StringName) -> WeaponModeResource:
 	var path := _MODES_DIR + String(id) + ".tres"
@@ -228,17 +230,17 @@ func _refresh_selection() -> void:
 			break
 	_main_frame.set_selected(selected_main)
 
-	var active_type: int = -1
+	var selected_sub: int = -1
 	if _rocket_state != null:
-		active_type = _rocket_state.get_type()
-	_sub_frame.set_selected(active_type)
+		selected_sub = SubWeaponResource.ALL_IDS.find(_rocket_state.get_active_id())
+	_sub_frame.set_selected(selected_sub)
 
 func _on_main_weapon_pressed(id: StringName) -> void:
 	if _weapon_state != null:
 		_weapon_state.select_weapon(id)
 	_refresh_selection()
 
-func _on_sub_weapon_pressed(type: int) -> void:
+func _on_sub_weapon_pressed(id: StringName) -> void:
 	if _rocket_state != null:
-		_rocket_state.select_sub_weapon(type)
+		_rocket_state.select_sub_weapon(id)
 	_refresh_selection()

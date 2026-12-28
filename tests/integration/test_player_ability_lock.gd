@@ -621,23 +621,23 @@ func test_module_cooldowns_keep_ticking_while_locked(mode: String = use_paramete
 
 
 func test_k_is_refused_while_locked_for_both_rocket_types(mode: String = use_parameters(MODES)) -> void:
-	for kind: int in [0, 1]:
+	for kind: StringName in SubWeaponResource.ALL_IDS:
 		var p := _player(mode)
 		var rs := _rocket_state(p)
 		rs.select_sub_weapon(kind)
 		var refusals := _refusal_log(p)
 		_lock(p)
 		var children: int = rs.get_child_count()
-		assert_true(rs.cooldown_timer.is_stopped(), "%s kind %d: precondition: no cooldown running" % [mode, kind])
+		assert_true(rs.cooldown_timer.is_stopped(), "%s kind %s: precondition: no cooldown running" % [mode, kind])
 		rs._on_action("special_weapon")
-		assert_true(rs.cooldown_timer.is_stopped(), "%s kind %d: no CooldownTimer started" % [mode, kind])
-		assert_eq(rs.get_child_count(), children, "%s kind %d: no rocket launched" % [mode, kind])
-		assert_eq(refusals.size(), 1, "%s kind %d: one refusal" % [mode, kind])
+		assert_true(rs.cooldown_timer.is_stopped(), "%s kind %s: no CooldownTimer started" % [mode, kind])
+		assert_eq(rs.get_child_count(), children, "%s kind %s: no rocket launched" % [mode, kind])
+		assert_eq(refusals.size(), 1, "%s kind %s: one refusal" % [mode, kind])
 		_leave_and_unlock(p)
 		rs._on_action("special_weapon")
-		assert_eq(rs.get_child_count(), children + 3, "%s kind %d: unlocked, the same press launches 3" % [mode, kind])
-		assert_false(rs.cooldown_timer.is_stopped(), "%s kind %d: and starts the cooldown" % [mode, kind])
-		assert_eq(refusals.size(), 1, "%s kind %d: no refusal once unlocked" % [mode, kind])
+		assert_eq(rs.get_child_count(), children + 3, "%s kind %s: unlocked, the same press launches 3" % [mode, kind])
+		assert_false(rs.cooldown_timer.is_stopped(), "%s kind %s: and starts the cooldown" % [mode, kind])
+		assert_eq(refusals.size(), 1, "%s kind %s: no refusal once unlocked" % [mode, kind])
 
 
 func test_k_during_the_cooldown_is_not_a_refusal(mode: String = use_parameters(MODES)) -> void:
@@ -663,9 +663,10 @@ func test_switch_weapon_still_switches_while_locked(mode: String = use_parameter
 	var changed: Array = []
 	rs.weapon_changed.connect(func(icon: Texture2D) -> void: changed.append(icon))
 	_lock(p)
-	var before: int = rs.get_type()
+	var before: StringName = rs.get_active_id()
 	rs._on_action("switch_weapon")
-	assert_eq(rs.get_type(), 1 - before, "%s: switched" % mode)
+	assert_ne(rs.get_active_id(), before, "%s: switched" % mode)
+	assert_has(SubWeaponResource.ALL_IDS, rs.get_active_id(), "%s: to a catalogued sub-weapon" % mode)
 	assert_eq(changed.size(), 1, "%s: weapon_changed once" % mode)
 	assert_eq(refusals.size(), 0, "%s: switch_weapon is never refused" % mode)
 

@@ -7,40 +7,44 @@ signal weapon_changed(icon: Texture2D)
 @export var movement_controller: MovementController
 @export var homing_count: int = 3  # upgradeable up to 8
 
-var warhead_icon: Texture2D = preload("res://assault/assets/gui/weaponselector/icon_warhead_missiles.png")
-var homing_icon: Texture2D  = preload("res://assault/assets/gui/weaponselector/icon_homing_missiles.png")
+const _EMPTY_ICON: Texture2D = preload("res://assault/assets/gui/weaponselector/icon_empty_slot.png")
 
 @onready var cooldown_timer: Timer = $CooldownTimer
 @onready var warhead_scene: PackedScene = preload("res://assault/scenes/projectiles/missiles/warhead/warhead_missile.tscn")
 @onready var homing_scene:  PackedScene = preload("res://assault/scenes/projectiles/missiles/homing/homing_missile.tscn")
 
-var _type: int = 0  # 0 = warhead, 1 = homing
+## A `SubWeaponResource.ALL_IDS` entry, or `&""` for no sub-weapon.
+var _active_id: StringName = &"missile_barrage"
 
 func _ready() -> void:
 	movement_controller.action_single_press.connect(_on_action)
 
+## The HUD icon of the active sub-weapon; the empty slot's picture for none.
 func get_current_icon() -> Texture2D:
-	return warhead_icon if _type == 0 else homing_icon
+	var sub: SubWeaponResource = SubWeaponResource.load_id(_active_id)
+	return _EMPTY_ICON if sub == null else sub.hud_icon
 
-## Public: return the current sub-weapon type (0=warhead, 1=homing).
-func get_type() -> int:
-	return _type
+## Public: the active sub-weapon's id, `&""` for none.
+func get_active_id() -> StringName:
+	return _active_id
 
-## Public: switch to sub-weapon type (0=warhead, 1=homing). Emits weapon_changed.
-func select_sub_weapon(type: int) -> void:
-	var clamped: int = clampi(type, 0, 1)
-	if clamped == _type:
+## Public: switch to sub-weapon [param id] (`&""` = none; an unknown id is refused). Emits weapon_changed.
+func select_sub_weapon(id: StringName) -> void:
+	if id == _active_id:
 		return
-	_type = clamped
+	if id != &"" and not id in SubWeaponResource.ALL_IDS:
+		push_warning("RocketState: unknown sub-weapon '%s'" % id)
+		return
+	_active_id = id
 	weapon_changed.emit(get_current_icon())
 	EventBus.player_rocket_changed.emit(get_current_icon())
 
 func _on_action(key_name: String) -> void:
 	if key_name == "switch_weapon":
-		_type = (_type + 1) % 2
-		weapon_changed.emit(get_current_icon())
-		EventBus.player_rocket_changed.emit(get_current_icon())
-	elif key_name == "special_weapon" and cooldown_timer.is_stopped():
+		var ids: Array[StringName] = SubWeaponResource.ALL_IDS
+		select_sub_weapon(ids[(ids.find(_active_id) + 1) % ids.size()])
+	## Nothing equipped is checked first: no launch, no cooldown and no jammed refusal.
+	elif key_name == "special_weapon" and _active_id != &"" and cooldown_timer.is_stopped():
 		## Jammed (Phase 9 ability lock): refused before anything is launched or the cooldown starts. Checked after the
 		## cooldown, so a press during it is no refusal. Duck-typed: an actor without the lock is never locked.
 		if actor.has_method(&"allow_ability_press") and not actor.allow_ability_press():
@@ -49,10 +53,11 @@ func _on_action(key_name: String) -> void:
 		cooldown_timer.start()
 
 func _launch() -> void:
-	if _type == 0:
-		_launch_warhead()
-	else:
-		_launch_homing()
+	match _active_id:
+		&"missile_barrage":
+			_launch_warhead()
+		&"homing_missile":
+			_launch_homing()
 
 func _launch_warhead() -> void:
 	for offset in [Vector2(-16, 26), Vector2(0, 36), Vector2(16, 26)]:

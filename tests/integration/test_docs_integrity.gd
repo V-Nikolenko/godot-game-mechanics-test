@@ -1,0 +1,597 @@
+## The documentation check.
+##
+## NOT characterization: every relative link in a living document leads to a file or folder that exists, every `#anchor` into a
+## Markdown file names one of its headings, the enemy template still has the shape `test_enemy_docs.gd` asks of an `ENEMY.md`,
+## and `docs/game-reference.md` has one well-formed row for every element the code has, and the points table of the scoring page
+## agrees with every enemy's `*_config.tres`.
+## Living documents are every `.md` in the project except `addons/`, `graphify-out/`, dot folders and the records under `docs/`.
+##
+## THIS CHECK CANNOT TELL WHETHER A SENTENCE OR A STATUS IS TRUE. It reads only the shape of a page, its ids and where its links lead.
+## It reads inline links only, and it does not follow external ones.
+##
+## Every check is a function that returns messages, so each has a made-up case that proves it can fail.
+extends GutTest
+
+## Not entered by the sweep. `DirAccess` leaves dot folders out by itself.
+const SKIPPED: Array[String] = [
+	"res://addons", "res://graphify-out",
+	"res://docs/plans", "res://docs/epics-done", "res://docs/ideas", "res://docs/superpowers",
+]
+
+const ENEMY_GATE := "res://tests/integration/test_enemy_docs.gd"
+const ENEMY_TEMPLATE := "res://docs/standards/templates/enemy.md"
+
+const REFERENCE := "res://docs/game-reference.md"
+const STATUSES: Array[String] = ["Implemented", "Experimental", "Designed, not implemented", "Proposed"]
+const NOT_DOCUMENTED := "not documented yet"
+
+const SCORING := "res://docs/game/systems/scoring.md"
+const POINTS_HEADING := "### Base points"
+const ENEMIES := "res://assault/scenes/enemies"
+## Rows of the points table that are not enemies. Their values are not compared.
+const NOT_ENEMIES: Array[String] = ["small_asteroid", "big_asteroid"]
+## Sections of the game reference whose rows are not compared with the code. Every one must exist and have a row.
+const SECTIONS_WITHOUT_A_ROSTER: Array[String] = [
+	"Enemy weapons", "Player characters", "Permanent upgrades", "Lore logs", "Destinations and missions", "Gameplay systems",
+]
+
+## Group 1 is the fence, group 2 what follows it. A backtick fence has no backtick after it, or it is inline code.
+var _fence := RegEx.create_from_string("^\\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$")
+var _heading := RegEx.create_from_string("^ {0,3}#{1,6}[ \\t]+(.*?)(?:[ \\t]+#+)?\\s*$")
+var _link_words := RegEx.create_from_string("\\[([^\\]]*)\\]\\([^)]*\\)")
+var _not_slug := RegEx.create_from_string("[^\\p{L}\\p{N}_\\- ]")
+## A line no code span can reach across: a blank line, a heading, a table row, a list item.
+var _block_start := RegEx.create_from_string("^\\s*(?:$|#{1,6}\\s|\\||[-*+]\\s|\\d+[.)]\\s)")
+var _code_span := RegEx.create_from_string("(?<!`)(`+)(?!`)[\\s\\S]*?(?<!`)\\1(?!`)")
+## The `](target "title")` end of a link, so the link's text may be empty, only code, or wrapped. Group 1 is the target.
+var _link_end := RegEx.create_from_string(
+		"\\]\\(\\s*(<[^<>\\n]*>|[^()\\s]*(?:\\([^()\\s]*\\)[^()\\s]*)*)(?:\\s+(?:\"[^\"\\n]*\"|'[^'\\n]*'))?\\s*\\)")
+var _scheme := RegEx.create_from_string("^[A-Za-z][A-Za-z0-9+.\\-]*:")
+var _separator := RegEx.create_from_string("^\\|[\\s:|\\-]+$")
+var _code_word := RegEx.create_from_string("`([^`\\s]+)`")
+var _one_link := RegEx.create_from_string("^\\[[^\\[\\]]+\\]\\(([^()\\s]+)\\)$")
+
+
+# --- reading Markdown ------------------------------------------------------------------------------------------------------------
+
+func _living_docs(root: String = "res://") -> Array[String]:
+	var out: Array[String] = []
+	var dir := DirAccess.open(root)
+	if dir == null:
+		fail_test("cannot open %s" % root)
+		return out
+	for sub in dir.get_directories():
+		var path := root.path_join(sub)
+		if not SKIPPED.has(path):
+			out.append_array(_living_docs(path))
+	for file in dir.get_files():
+		if file.ends_with(".md"):
+			out.append(root.path_join(file))
+	return out
+
+
+## The lines of `text` with fenced blocks blanked, so line numbers stay. A fence closes only on the same character, at least as
+## long, with nothing after it.
+func _prose_lines(text: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var open := ""
+	for line in text.split("\n"):
+		var found := _fence.search(line)
+		if open == "":
+			if found != null:
+				open = found.get_string(1)
+			out.append(line if found == null else "")
+		else:
+			if found != null and found.get_string(1).begins_with(open) and found.get_string(2).strip_edges() == "":
+				open = ""
+			out.append("")
+	return out
+
+
+## The heading anchors of `text`, as GitHub makes them.
+func _slugs(text: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for line in _prose_lines(text):
+		var found := _heading.search(line)
+		if found == null:
+			continue
+		var words := _link_words.sub(found.get_string(1), "$1", true)
+		var slug := _not_slug.sub(words.to_lower(), "", true).replace(" ", "-")
+		var unique := slug
+		var repeat := 0
+		while out.has(unique):
+			repeat += 1
+			unique = "%s-%d" % [slug, repeat]
+		out.append(unique)
+	return out
+
+
+## Every inline link outside fences and inline code, as `[line number, target]`.
+func _links(text: String) -> Array[Array]:
+	var out: Array[Array] = []
+	var lines := _prose_lines(text)
+	var start := 0
+	for i in range(1, lines.size() + 1):
+		if i < lines.size() and _block_start.search(lines[i]) == null:
+			continue
+		var block := "\n".join(lines.slice(start, i))
+		if block.contains("]("):
+			var code := _code_span.search_all(block)
+			for found in _link_end.search_all(block):
+				var at := found.get_start()
+				var in_code := code.any(func(span: RegExMatch) -> bool: return at >= span.get_start() and at < span.get_end())
+				if not in_code:
+					var target := found.get_string(1).trim_prefix("<").trim_suffix(">")
+					out.append([start + block.substr(0, at).count("\n") + 1, target])
+		start = i
+	return out
+
+
+# --- checks ----------------------------------------------------------------------------------------------------------------------
+
+## `text` is the content of `path`. External links (`scheme:`) are not followed.
+func _link_messages(path: String, text: String) -> Array[String]:
+	var out: Array[String] = []
+	for link in _links(text):
+		var target: String = link[1]
+		if _scheme.search(target) != null:
+			continue
+		var at := "%s:%d" % [path.trim_prefix("res://"), link[0]]
+		var hash_at := target.find("#")
+		var file := (target if hash_at < 0 else target.left(hash_at)).uri_decode()
+		var anchor := "" if hash_at < 0 else target.substr(hash_at + 1).uri_decode()
+		var dest := path if file == "" else path.get_base_dir().path_join(file).simplify_path()
+		var outside := dest.begins_with("res://..")
+		if outside or not (dest == path or FileAccess.file_exists(dest) or DirAccess.dir_exists_absolute(dest)):
+			out.append("%s: no such file %s" % [at, file])
+		elif anchor != "" and dest.ends_with(".md"):
+			var content := text if dest == path else FileAccess.get_file_as_string(dest)
+			if not _slugs(content).has(anchor):
+				out.append("%s: no heading #%s in %s" % [at, anchor, dest.get_file()])
+	return out
+
+
+## `gate`: the script of `test_enemy_docs.gd`, so a changed heading, prefix or row count there fails the template here.
+func _template_messages(text: String, gate: GDScript) -> Array[String]:
+	var out: Array[String] = []
+	var inside := false
+	var has_heading := false
+	var has_verb := false
+	var has_gaps := false
+	var numbers: Array[int] = []
+	for line in text.split("\n"):
+		if line.begins_with("## "):
+			inside = line.strip_edges() == gate.HEADING
+			has_heading = has_heading or inside
+		elif inside:
+			has_verb = has_verb or line.begins_with(gate.VERB_PREFIX)
+			has_gaps = has_gaps or line.begins_with(gate.GAPS_PREFIX)
+			var first_cell := line.get_slice("|", 1).strip_edges()
+			if line.begins_with("|") and first_cell.is_valid_int():
+				numbers.append(first_cell.to_int())
+	if not has_heading:
+		out.append("enemy template: no '%s' section" % gate.HEADING)
+	if not has_verb:
+		out.append("enemy template: no '%s' line" % gate.VERB_PREFIX)
+	if not has_gaps:
+		out.append("enemy template: no '%s' line" % gate.GAPS_PREFIX)
+	if numbers != Array(range(1, gate.ROWS + 1), TYPE_INT, &"", null):
+		out.append("enemy template: the table needs rows 1..%d in order, got %s" % [gate.ROWS, numbers])
+	return out
+
+
+# --- the game reference ----------------------------------------------------------------------------------------------------------
+
+## The table rows under each `## ` heading of `text`, as `{heading: [{"line": int, "cells": PackedStringArray}]}`. A table's
+## header and separator are left out. A cell is split at `|`, not at `\|`. Rows above the first `## ` are under "".
+func _tables(text: String) -> Dictionary:
+	var out := {}
+	var heading := ""
+	var lines := _prose_lines(text)
+	for i in lines.size():
+		var line := lines[i].strip_edges()
+		if line.begins_with("## "):
+			heading = line.substr(3).strip_edges()
+		if not line.begins_with("|") or _separator.search(line) != null:
+			continue
+		if i + 1 < lines.size() and _separator.search(lines[i + 1].strip_edges()) != null:
+			continue
+		var cells := line.replace("\\|", "\u0001").trim_prefix("|").trim_suffix("|").split("|")
+		for c in cells.size():
+			cells[c] = cells[c].replace("\u0001", "\\|").strip_edges()
+		if not out.has(heading):
+			out[heading] = []
+		out[heading].append({"line": i + 1, "cells": cells})
+	return out
+
+
+func _folders(path: String) -> PackedStringArray:
+	return DirAccess.get_directories_at(path)
+
+
+func _scenes(path: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for file in DirAccess.get_files_at(path):
+		if file.ends_with(".tscn"):
+			out.append(file.get_basename())
+	return out
+
+
+## The sections checked against the code, and the ids the code has for each.
+func _rosters() -> Array[Dictionary]:
+	return [
+		_roster("enemy", ["Enemy ships", "Stationary enemies", "Bosses"], _folders("res://assault/scenes/enemies"), 21),
+		_roster("hazard", ["Hazards"], _folders("res://assault/scenes/hazards"), 8),
+		_roster("structure", ["Structures"], _folders("res://assault/scenes/structures"), 2),
+		_roster("ally", ["Allies"], _folders("res://assault/scenes/allies"), 1),
+		_roster("racer", ["Racers"], _folders("res://assault/scenes/race/racers"), 4),
+		_roster("race track piece", ["Race track pieces"], _scenes("res://assault/scenes/race/track"), 5),
+		_roster("main weapon", ["Main weapons"], PackedStringArray(UpgradeState.ALL_IDS), 5),
+		_roster("sub-weapon", ["Sub-weapons"], PackedStringArray(SubWeaponResource.ALL_IDS), 2),
+		_roster("ship module", ["Ship modules"], _module_ids(), 15),
+		_roster("pickup", ["Pickups"], _scenes("res://global/pickups/scenes"), 10),
+		_roster("interactable", ["Interactables"], _scenes("res://global/interactables/scenes"), 1),
+	]
+
+
+## Every module of every slot. `&""` is the empty slot, not a module.
+func _module_ids() -> PackedStringArray:
+	var out := PackedStringArray()
+	for slot in ShipModuleState.SLOT_MODULES:
+		for id: StringName in ShipModuleState.SLOT_MODULES[slot]:
+			if id != &"":
+				out.append(id)
+	return out
+
+
+func _roster(what: String, sections: Array[String], ids: PackedStringArray, at_least: int) -> Dictionary:
+	return {"what": what, "sections": sections, "ids": ids, "at_least": at_least}
+
+
+## `text` is the game reference. `read` returns the content of a `res://` path a row links to.
+func _reference_messages(text: String, rosters: Array[Dictionary], without_roster: Array[String],
+		read: Callable = FileAccess.get_file_as_string) -> Array[String]:
+	var out: Array[String] = []
+	var page := REFERENCE.trim_prefix("res://")
+	var tables := _tables(text)
+	var listed: Array[String] = without_roster.duplicate()
+	for roster in rosters:
+		listed.append_array(roster["sections"])
+	for heading in tables:
+		if not listed.has(heading):
+			out.append("%s: the table under '## %s' is in no list of sections - add it to test_docs_integrity.gd" % [page, heading])
+		for row in tables[heading]:
+			out.append_array(_row_messages("%s:%d" % [page, row["line"]], row["cells"], read))
+	for heading in listed:
+		if not tables.has(heading):
+			out.append("%s: no '## %s' section with a row" % [page, heading])
+	for roster in rosters:
+		out.append_array(_roster_messages(page, tables, roster))
+	return out
+
+
+func _roster_messages(page: String, tables: Dictionary, roster: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var what: String = roster["what"]
+	var ids: PackedStringArray = roster["ids"]
+	var seen := {}
+	for heading: String in roster["sections"]:
+		for row in tables.get(heading, []):
+			var at := "%s:%d" % [page, row["line"]]
+			var found := _code_word.search(row["cells"][0])
+			if found == null:
+				out.append("%s: the name cell needs the %s's id in backticks" % [at, what])
+				continue
+			var id := found.get_string(1)
+			if not ids.has(id):
+				out.append("%s: the code has no %s '%s' under '## %s' - remove or move the row" % [at, what, id, heading])
+			elif seen.has(id):
+				out.append("%s: a second row for the %s '%s'" % [at, what, id])
+			seen[id] = true
+	var where := " or ".join(PackedStringArray((roster["sections"] as Array).map(func(s: String) -> String: return "'## %s'" % s)))
+	for id in ids:
+		if not seen.has(id):
+			out.append("%s: no row for the %s '%s' under %s - add one (docs/standards/documentation.md)" % [page, what, id, where])
+	return out
+
+
+## The shape of one row: four cells, a status, a document, and the same status as the document's own status line.
+func _row_messages(at: String, cells: PackedStringArray, read: Callable) -> Array[String]:
+	var out: Array[String] = []
+	if cells.size() != 4:
+		out.append("%s: a row has four cells (name, what it is, status, document), got %d" % [at, cells.size()])
+		return out
+	var label := _status_label(cells[2])
+	if label == "":
+		out.append("%s: status '%s' is not one of %s, alone or followed by ' — ' and a note" % [at, cells[2], " / ".join(STATUSES)])
+	if cells[3] == NOT_DOCUMENTED:
+		return out
+	var link := _one_link.search(cells[3])
+	if link == null:
+		out.append("%s: the document cell is one Markdown link or '%s', got '%s'" % [at, NOT_DOCUMENTED, cells[3]])
+		return out
+	var target := link.get_string(1)
+	if label == "" or target.contains("#") or _scheme.search(target) != null:
+		return out
+	var content: String = read.call(REFERENCE.get_base_dir().path_join(target).simplify_path()) if target.ends_with(".md") else ""
+	for line in _prose_lines(content):
+		if line.begins_with("**Status:**"):
+			var theirs := line.trim_prefix("**Status:**").get_slice(" — ", 0).strip_edges()
+			if theirs != label:
+				out.append("%s: status '%s' differs from '%s' in %s" % [at, label, theirs, target])
+			break
+	return out
+
+
+## The label a status cell starts with, or "" when the cell is not well formed.
+func _status_label(cell: String) -> String:
+	for label in STATUSES:
+		if cell == label or (cell.begins_with(label + " — ") and cell.length() > label.length() + 3):
+			return label
+	return ""
+
+
+# --- the points table ------------------------------------------------------------------------------------------------------------
+
+## The `score_value` of every enemy folder's config, by id.
+func _score_values() -> Dictionary:
+	var out := {}
+	for id in _folders(ENEMIES):
+		var config := load("%s/%s/%s_config.tres" % [ENEMIES, id, id]) as ShipConfig
+		if config == null:
+			fail_test("no %s_config.tres in the enemy folder '%s'" % [id, id])
+			continue
+		out[id] = config.score_value
+	return out
+
+
+## The first table under the points heading of `text`, as `_tables()` rows with their line numbers in `text`.
+func _points_rows(text: String) -> Array:
+	var lines := _prose_lines(text)
+	var start := lines.find(POINTS_HEADING)
+	if start < 0:
+		return []
+	var end := start + 1
+	while end < lines.size() and not lines[end].begins_with("#"):
+		end += 1
+	var rows: Array = _tables("\n".join(lines.slice(start + 1, end))).get("", [])
+	for row in rows:
+		row["line"] += start + 1
+	return rows
+
+
+## `text` is the scoring page, `values` the `score_value` of each enemy id. An enemy worth zero may be left out.
+func _points_messages(text: String, values: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var page := SCORING.trim_prefix("res://")
+	var rows := _points_rows(text)
+	if rows.is_empty():
+		out.append("%s: no table under '%s'" % [page, POINTS_HEADING])
+		return out
+	var seen := {}
+	for row in rows:
+		var at := "%s:%d" % [page, row["line"]]
+		var cells: PackedStringArray = row["cells"]
+		var found := _code_word.search(cells[0])
+		if found == null or cells.size() < 2:
+			out.append("%s: a points row is the target with its id in backticks, then its points" % at)
+			continue
+		var id := found.get_string(1)
+		if seen.has(id):
+			out.append("%s: a second points row for '%s'" % [at, id])
+		seen[id] = true
+		if NOT_ENEMIES.has(id):
+			continue
+		if not values.has(id):
+			out.append("%s: there is no enemy '%s' - fix the id or remove the row" % [at, id])
+		elif cells[1] != str(values[id]):
+			out.append("%s: '%s' is worth %d in %s_config.tres, the row says '%s'" % [at, id, values[id], id, cells[1]])
+	for id in values:
+		if values[id] > 0 and not seen.has(id):
+			out.append("%s: no points row for the enemy '%s', worth %d" % [page, id, values[id]])
+	return out
+
+
+# --- tests: links ----------------------------------------------------------------------------------------------------------------
+
+const PAGE := "res://docs/x.md"
+
+
+func test_every_link_in_a_living_document_works() -> void:
+	var docs := _living_docs()
+	assert_gt(docs.size(), 60, "the sweep found the documents")
+	var seen := 0
+	var messages: Array[String] = []
+	for path in docs:
+		var text := FileAccess.get_file_as_string(path)
+		seen += _links(text).size()
+		messages.append_array(_link_messages(path, text))
+	assert_gt(seen, 200, "the sweep found the links")
+	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+func test_a_dead_link_fails() -> void:
+	assert_eq(_link_messages(PAGE, "# X\n\nsee [a](../gone.md)\n"), ["docs/x.md:3: no such file ../gone.md"] as Array[String])
+	assert_eq(_link_messages(PAGE, "[a](README.md#no-such-heading)"),
+			["docs/x.md:1: no heading #no-such-heading in README.md"] as Array[String])
+	assert_eq(_link_messages(PAGE, "# Here\n[a](#here) [b](#gone)"), ["docs/x.md:2: no heading #gone in x.md"] as Array[String])
+
+
+func test_a_dead_link_with_only_code_as_its_text_fails() -> void:
+	assert_eq(_link_messages(PAGE, "[`gone.md`](gone.md)"), ["docs/x.md:1: no such file gone.md"] as Array[String])
+
+
+func test_links_that_must_not_fail() -> void:
+	var fine := "\n".join([
+		"[a](https://example.com/gone.md) and [b](mailto:someone@example.com)",
+		"a folder [c](standards) and an image ![d](../icon.svg)",
+		"a title [e](README.md \"The map\")",
+		"in code `[f](gone.md)` and `` a ` [g](gone.md) ``",
+		"code that wraps `over",
+		"[h](gone.md) two lines`",
+		"```", "[i](gone.md)", "```",
+		"````markdown", "```", "[j](gone.md)", "```", "[k](gone.md)", "````",
+	])
+	assert_eq(_link_messages(PAGE, fine), [] as Array[String])
+	assert_eq(_link_messages(PAGE, "```gdscript\nx\n```\n[l](gone.md)"), ["docs/x.md:4: no such file gone.md"] as Array[String],
+			"a link after a closed fence is still found")
+
+
+func test_heading_anchors() -> void:
+	assert_eq(_slugs("### 3.2 Player entity — `OpenSpacePlayerShip`"),
+			PackedStringArray(["32-player-entity--openspaceplayership"]))
+	assert_eq(_slugs("### 4.6 EMPBlastModule — electromagnetic pulse"),
+			PackedStringArray(["46-empblastmodule--electromagnetic-pulse"]))
+	assert_eq(_slugs("## Enemy energy weapons (Phase 8)"), PackedStringArray(["enemy-energy-weapons-phase-8"]))
+	assert_eq(_slugs("## Same\n## Same"), PackedStringArray(["same", "same-1"]))
+	assert_eq(_slugs("## A [link](x.md) ##"), PackedStringArray(["a-link"]))
+	assert_eq(_slugs("```bash\n# a comment\n```"), PackedStringArray())
+
+
+func test_records_are_not_checked() -> void:
+	var docs := _living_docs()
+	assert_true(FileAccess.file_exists("res://docs/plans/README.md"), "the record this case looks for")
+	assert_does_not_have(docs, "res://docs/plans/README.md")
+	assert_has(docs, "res://CLAUDE.md")
+	assert_has(docs, "res://docs/architecture/PROJECT.md")
+
+
+# --- tests: the enemy template -------------------------------------------------------------------------------------------------
+
+func test_the_enemy_template_satisfies_the_enemy_gate() -> void:
+	var messages := _template_messages(FileAccess.get_file_as_string(ENEMY_TEMPLATE), load(ENEMY_GATE))
+	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+func test_a_template_the_enemy_gate_would_reject_fails() -> void:
+	var gate: GDScript = load(ENEMY_GATE)
+	var good := "%s\n\n%s <question>?\n\n| # | Question |\n|---|---|\n" % [gate.HEADING, gate.VERB_PREFIX]
+	for i in range(1, gate.ROWS + 1):
+		good += "| %d | q |\n" % i
+	good += "\n%s <gaps>.\n" % gate.GAPS_PREFIX
+	assert_eq(_template_messages(good, gate), [] as Array[String])
+	assert_eq(_template_messages(good.replace("| 9 | q |\n", ""), gate).size(), 1, "row 9 is missing")
+	assert_eq(_template_messages(good.replace(gate.VERB_PREFIX, "Verb:"), gate).size(), 1, "no combat verb")
+	assert_eq(_template_messages(good.replace(gate.GAPS_PREFIX, "Gaps:"), gate).size(), 1, "no known gaps")
+	assert_eq(_template_messages(good.replace(gate.HEADING, "## Checklist"), gate).size(), 4, "no section: nothing is found")
+
+
+# --- tests: the game reference -------------------------------------------------------------------------------------------------
+
+const GOOD_ROWS := {
+	"Hazards": ["| A (`a`) | A rock. | Implemented | not documented yet |", "| B (`b`) | A rock. | Proposed | [B](b.md) |"],
+	"Structures": ["| C (`c`) | A post. | Implemented — placed nowhere | [C](c.md#part) |"],
+	"Enemy weapons": ["| Bolts | A shot. | Implemented | not documented yet |"],
+}
+
+
+## A made-up reference page: `rows` by heading, each under its own table.
+func _made_up_page(rows: Dictionary) -> String:
+	var out := "# Game reference\n\nIntroduction.\n"
+	for heading in rows:
+		out += "\n## %s\n\n| Name | What it is | Status | Document |\n|---|---|---|---|\n%s\n" % [heading, "\n".join(rows[heading])]
+	return out
+
+
+## The messages for the good page with the rows of `changes` in place of its own. Documents have no status line unless `documents`
+## (`res://` path to content) says so.
+func _made_up_messages(changes: Dictionary = {}, documents: Dictionary = {}) -> Array[String]:
+	var rows := GOOD_ROWS.duplicate()
+	rows.merge(changes, true)
+	var rosters: Array[Dictionary] = [
+		_roster("hazard", ["Hazards"], PackedStringArray(["a", "b"]), 2),
+		_roster("structure", ["Structures"], PackedStringArray(["c"]), 1),
+	]
+	var read := func(path: String) -> String: return documents.get(path, "")
+	return _reference_messages(_made_up_page(rows), rosters, ["Enemy weapons"], read)
+
+
+## One row for hazard `a` with these status and document cells, beside the good row for `b`.
+func _a_row(status: String, document: String) -> Dictionary:
+	return {"Hazards": ["| A (`a`) | A rock. | %s | %s |" % [status, document], GOOD_ROWS["Hazards"][1]]}
+
+
+func test_the_game_reference_lists_everything_the_code_has() -> void:
+	var rosters := _rosters()
+	for roster in rosters:
+		assert_gte((roster["ids"] as PackedStringArray).size(), roster["at_least"] as int, "found the %ss" % roster["what"])
+	var messages := _reference_messages(FileAccess.get_file_as_string(REFERENCE), rosters, SECTIONS_WITHOUT_A_ROSTER)
+	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+func test_a_missing_unknown_or_double_row_fails() -> void:
+	assert_eq(_made_up_messages(), [] as Array[String])
+	var a: String = GOOD_ROWS["Hazards"][0]
+	var b: String = GOOD_ROWS["Hazards"][1]
+	var c: String = GOOD_ROWS["Structures"][0]
+	assert_eq(_made_up_messages({"Hazards": [a]}).size(), 1, "b is missing")
+	assert_eq(_made_up_messages({"Hazards": [a, b, a.replace("`a`", "`z`")]}).size(), 1, "z is unknown")
+	assert_eq(_made_up_messages({"Hazards": [a, b, b]}).size(), 1, "b is there twice")
+	assert_eq(_made_up_messages({"Hazards": [a, b, a.replace("(`a`)", "")]}).size(), 1, "a row with no id")
+	var moved := _made_up_messages({"Hazards": [a], "Structures": [c, b]})
+	assert_eq(moved.size(), 2, "under the wrong heading: missing there and unknown where it stands\n" + "\n".join(moved))
+
+
+func test_a_bad_status_fails() -> void:
+	for status in ["implemented", "Done", "", "Implemented - x", "Implemented —"]:
+		assert_eq(_made_up_messages(_a_row(status, NOT_DOCUMENTED)).size(), 1, "status '%s'" % status)
+	for status in ["Implemented", "Implemented — placed nowhere", "Experimental", "Designed, not implemented", "Proposed"]:
+		assert_eq(_made_up_messages(_a_row(status, NOT_DOCUMENTED)), [] as Array[String], "status '%s'" % status)
+
+
+func test_a_bad_document_cell_fails() -> void:
+	for cell in ["docs/a.md", "", "[a](a.md) [b](b.md)", "see [a](a.md)", "Not documented yet"]:
+		assert_eq(_made_up_messages(_a_row("Implemented", cell)).size(), 1, "document '%s'" % cell)
+
+
+func test_a_row_needs_four_cells() -> void:
+	var b: String = GOOD_ROWS["Hazards"][1]
+	assert_eq(_made_up_messages({"Hazards": ["| A (`a`) | A rock. | Implemented |", b]}).size(), 1, "three cells")
+	assert_eq(_made_up_messages({"Hazards": ["| A (`a`) | A rock. | x | Implemented | not documented yet |", b]}).size(), 1,
+			"five cells")
+	assert_eq(_made_up_messages({"Hazards": ["| A (`a`) | A \\| rock. | Implemented | not documented yet |", b]}), [] as Array[String],
+			"an escaped pipe does not split a cell")
+
+
+func test_an_unknown_section_fails() -> void:
+	assert_eq(_made_up_messages({"Toys": GOOD_ROWS["Enemy weapons"]}).size(), 1, "a table under a heading on no list")
+	assert_eq(_made_up_messages({"Enemy weapons": []}).size(), 1, "a listed section with no row")
+
+
+func test_a_status_that_differs_from_its_document_fails() -> void:
+	var row := _a_row("Implemented", "[A](a.md)")
+	var page := "res://docs/a.md"
+	assert_eq(_made_up_messages(row, {page: "# A\n\n**Status:** Experimental\n"}).size(), 1, "another label")
+	assert_eq(_made_up_messages(row, {page: "# A\n\n**Status:** Implemented — placed nowhere\n"}), [] as Array[String],
+			"the same label with another note")
+	assert_eq(_made_up_messages(row, {page: "# A\n\nNo status line.\n"}), [] as Array[String])
+	assert_eq(_made_up_messages(_a_row("Implemented", "[A](a.md#part)"), {page: "**Status:** Proposed\n"}), [] as Array[String],
+			"a link to a heading is not compared")
+
+
+# --- tests: the points table ---------------------------------------------------------------------------------------------------
+
+func test_the_scoring_table_matches_the_configs() -> void:
+	var values := _score_values()
+	var worth := values.values().filter(func(v: int) -> bool: return v > 0)
+	assert_gt(worth.size(), 20, "found the enemies worth points")
+	var messages := _points_messages(FileAccess.get_file_as_string(SCORING), values)
+	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+func test_a_wrong_or_missing_points_row_fails() -> void:
+	var values := {"a": 10, "b": 20, "z": 0}
+	var page := func(rows: Array) -> String:
+		return "## Stats\n\n### Base points\n\n| Target | Points |\n|---|---:|\n%s\n\n### Other\n\n| X | 1 |\n" % "\n".join(rows)
+	var a := "| A (`a`) | 10 |"
+	var b := "| B (`b`) | 20 |"
+	var rock := "| Rock (`big_asteroid`) | 15 |"
+	assert_eq(_points_messages(page.call([a, b, rock]), values), [] as Array[String], "z is worth nothing and may be absent")
+	assert_eq(_points_messages(page.call([a, b, "| Z (`z`) | 0 |"]), values), [] as Array[String], "or present")
+	assert_eq(_points_messages(page.call([a, "| B (`b`) | 25 |"]), values),
+			["docs/game/systems/scoring.md:8: 'b' is worth 20 in b_config.tres, the row says '25'"] as Array[String])
+	assert_eq(_points_messages(page.call([a]), values).size(), 1, "b is missing")
+	assert_eq(_points_messages(page.call([a, b, "| C (`c`) | 5 |"]), values).size(), 1, "c is unknown")
+	assert_eq(_points_messages(page.call([a, b, b]), values).size(), 1, "b is there twice")
+	assert_eq(_points_messages(page.call([a, b, "| C | 5 |"]), values).size(), 1, "a row with no id")
+	assert_eq(_points_messages("## Stats\n", values).size(), 1, "no table")

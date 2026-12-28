@@ -1,7 +1,7 @@
 # Assault Mission — Enemy Spawning & Scoring Internals
 
 **Audience:** developers working on the assault mission codebase.
-For the player-facing rules see `docs/scoring_guide.md`.
+For the player-facing rules see [Scoring](game/systems/scoring.md).
 For the original design spec see `docs/superpowers/specs/2026-05-20-scoring-system-design.md`.
 
 ---
@@ -369,8 +369,9 @@ The only current player feedback is the result popup:
 | Clean (no damage taken) | `PERFECT! +N` | Cyan |
 | Partial (survived, took damage) | `SURVIVED +N` | Orange |
 
-Both popups use the highlight size (22 px font, 60 px float, 1.8 s lifetime) so
-they are as visible as the survival "SAFE +N" popup.
+The clean popup uses the highlight size (22 px font, 60 px float, 1.8 s lifetime),
+so it is as visible as the survival "SAFE +N" popup. The partial popup uses the
+ordinary size.
 
 ---
 

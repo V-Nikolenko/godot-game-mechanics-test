@@ -3,6 +3,9 @@
 Authoritative map of the project's structure and game mechanics. This is the source of
 truth that `CLAUDE.md` and the per-module docs derive from.
 
+What the game contains: the [game reference](../game-reference.md). How a game document is written and where it goes: the
+[writing rules](../standards/documentation.md).
+
 
 > A space action game built in **Godot 4.6 (Forward+)**. The player cycles between three
 > distinct gameplay modes — a fast autoscroller shmup (**Assault**), a free-flight hub
@@ -564,8 +567,8 @@ Detail and APIs: [global.md](modules/global.md).
      for that field's `stabilise_seconds` after the exit tick, and while a timed `apply_ability_lock(seconds, source)` runs (longest wins, never
      added, no stabilisation after it). Signals `ability_lock_changed(locked: bool)` (edges only) and `ability_press_refused()`;
      `ability_lock_fill()` for a HUD. It is checked in exactly three seams, each through `allow_ability_press()`: both ships' `_input` H
-     loops (a locked press is refused, consumed, and spends nothing) and `RocketState._on_action` for `special_weapon` (after the cooldown
-     check, before the launch). **Never locked:** thrust, turn, Shift boost and the Open Space Boost Drive on Shift, dash, warp, primary fire
+     loops (a locked press is refused, consumed, and spends nothing) and `RocketState._on_action` for `special_weapon` (after the empty
+     sub-weapon and cooldown checks, before the launch). **Never locked:** thrust, turn, Shift boost and the Open Space Boost Drive on Shift, dash, warp, primary fire
      (`WeaponState` is not touched), `switch_weapon`, passive modules, effects already running, module `tick()` (cooldowns keep counting).
      **Clock rule:** every lock clock is `x -= delta`, over at `x <= 1e-6` (`PlayerBase._tick_clock`), so a lock of `s` seconds at 1/60 ends on
      tick `round(s · 60)`. A jammer is a `HazardField` with `disables_abilities` (written into its info **only while ACTIVE**, so a pulsed field's
@@ -643,13 +646,15 @@ For spawning enemies via `WaveBuilder`, see [`docs/enemy-roster.md`](../enemy-ro
 
 ## Related docs
 
+- [`docs/game-reference.md`](../game-reference.md) — the index of all game content
+- [`docs/standards/documentation.md`](../standards/documentation.md) — the writing rules and templates for game documents
 - [`docs/game-structure.md`](../game-structure.md) — game loop & mode transitions
 - [`docs/enemy-roster.md`](../enemy-roster.md) — WaveBuilder spawn reference
-- [`docs/scoring_guide.md`](../scoring_guide.md) & [`docs/assault-spawning-scoring-internals.md`](../assault-spawning-scoring-internals.md) — scoring
+- [`docs/game/systems/scoring.md`](../game/systems/scoring.md) & [`docs/assault-spawning-scoring-internals.md`](../assault-spawning-scoring-internals.md) — scoring
 - [`docs/BULLET_POOL.md`](../BULLET_POOL.md) — bullet pooling
 - [`tests/README.md`](../../tests/README.md) — how to run and write tests
-- [`addons/gut/LOCAL_PATCHES.md`](../../addons/gut/LOCAL_PATCHES.md) — the two changes GUT
-  needs to load under Godot 4.6.3; re-apply on any GUT upgrade, and
+- [`addons/gut/LOCAL_PATCHES.md`](../../addons/gut/LOCAL_PATCHES.md) — the three changes made
+  to GUT for Godot 4.6.3; re-apply on any GUT upgrade, and
   `tests/integration/test_gut_local_patches.gd` fails if you forget
 - [`docs/plans/`](../plans/) — one directory per feature: context, research, plan, the
   independent review verdict, and the implementation log. The audit trail for unattended work
@@ -661,6 +666,6 @@ For spawning enemies via `WaveBuilder`, see [`docs/enemy-roster.md`](../enemy-ro
 
 ## Keeping this current
 
-After any structural change to scenes or scripts, invoke the **`updating-project-docs`**
-skill (`.claude/skills/updating-project-docs/`) to keep this hub, the per-entity docs, and
-`CLAUDE.md` in sync.
+After any structural change to scenes or scripts, invoke the **`game-documentation`**
+skill (`.claude/skills/game-documentation/`) to keep this hub, the per-entity docs, the game
+reference and `CLAUDE.md` in sync.

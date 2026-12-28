@@ -1,0 +1,115 @@
+extends SceneTree
+const G="/workspaces/global/assets/sprites/player_menu_ui/"
+const S=G+"ship_menu_ui/"
+func L(p): var i=Image.load_from_file(p); i.convert(Image.FORMAT_RGBA8); return i
+var c:Image
+func up(i:Image,k): var j=i.duplicate(); j.resize(int(i.get_width()*k),int(i.get_height()*k),Image.INTERPOLATE_NEAREST); return j
+func put(i:Image,x,y): c.blend_rect(i,Rect2i(Vector2i.ZERO,i.get_size()),Vector2i(roundi(x),roundi(y)))  # screen px
+func nine(src:Image,w,h,l,t,r,b,col=null)->Image:
+	var o=Image.create(w,h,false,Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var sx=x if x<l else (src.get_width()-(w-x) if x>=w-r else l)
+			var sy=y if y<t else (src.get_height()-(h-y) if y>=h-b else t)
+			var p=src.get_pixel(sx,sy)
+			if col!=null and p.a>0.5: p=col
+			o.set_pixel(x,y,p)
+	return o
+func R(x,y,w,h,col): 
+	var i=Image.create(w*2,h*2,false,Image.FORMAT_RGBA8); i.fill(col); put(i,x*2,y*2)
+var F:Font
+func T(s,x,y,h,size,col,center=false,w=0):
+	# text drawn from the glyph atlas at screen size (size*2)
+	var ts=TextServerManager.get_primary_interface()
+	var sh=ts.create_shaped_text(); ts.shaped_text_add_string(sh,s,F.get_rids(),size*2)
+	ts.shaped_text_shape(sh)
+	var wid=ts.shaped_text_get_width(sh)
+	var asc=ts.shaped_text_get_ascent(sh); var des=ts.shaped_text_get_descent(sh)
+	var px=x*2.0 + ((w*2-wid)/2 if center else 0.0); var base=y*2.0+(h*2-(asc+des))/2+asc
+	for g in ts.shaped_text_get_glyphs(sh):
+		var rid=g.font_rid
+		var sz=Vector2i(size*2,0)
+		ts.font_render_glyph(rid,sz,g.index)
+		var ti=ts.font_get_glyph_texture_idx(rid,sz,g.index)
+		if ti>=0:
+			var uv=ts.font_get_glyph_uv_rect(rid,sz,g.index); var off=ts.font_get_glyph_offset(rid,sz,g.index)
+			var im=ts.font_get_texture_image(rid,sz,ti).get_region(Rect2i(uv)); im.convert(Image.FORMAT_RGBA8)
+			var gs=ts.font_get_glyph_size(rid,sz,g.index)
+			for yy in im.get_height():
+				for xx in im.get_width():
+					var p=im.get_pixel(xx,yy); im.set_pixel(xx,yy,Color(col.r,col.g,col.b,p.a))
+			put(im,px+g.offset.x+off.x,base+off.y+g.offset.y)
+		px+=g.advance
+	return wid/2
+func E()->Image:
+	# the 32x32 "empty slot" picture of plan 3.1: plate fill, four corner brackets, a plus
+	var i=Image.create(32,32,false,Image.FORMAT_RGBA8); i.fill(Color("#001111")); var k=Color("#04927a")
+	for r in [[2,2,7,2],[2,2,2,7],[23,2,7,2],[28,2,2,7],[2,28,7,2],[2,23,2,7],[23,28,7,2],[28,23,2,7],[15,10,2,12],[10,15,12,2]]: i.fill_rect(Rect2i(r[0],r[1],r[2],r[3]),k)
+	return i
+func _init():
+	F=ThemeDB.fallback_font
+	var SE=load("/workspaces/scripts/lib/sprite_edge.gd") if FileAccess.file_exists("/workspaces/scripts/lib/sprite_edge.gd") else null
+	var C={"rest":Color("#04927a"),"empty":Color("#03705d"),"cursor":Color("#f2d94c"),"assign":Color("#ff5fae"),"active":Color("#a8fff0"),"mark":Color("#04927a")}
+	for k in C:
+		var s=k+" "
+		for b in [Color("#000808"),Color("#011514"),Color("#001111")]: s+=" %.2f"%SE.contrast(C[k],b)
+		s+="  vs rest %.2f vs assign %.2f vs cursor %.2f"%[SE.contrast(C[k],C.rest),SE.contrast(C[k],C.assign),SE.contrast(C[k],C.cursor)]
+		print(s)
+	print("old empty ",SE.contrast(Color8(5,12,19),Color("#011514")), " old pink ",SE.contrast(Color8(8,73,146),Color("#001111")))
+	for t in [["Missiles Barrage",12],["Homing Missile",12],["Mining Laser",12],["MAIN LOADOUT",10],["MAIN WEAPONS",10],["Choose a weapon for MAIN 2  -  Esc: back",10],["Missiles Barrage: already equipped in SUB 1",10],["At least one main weapon must stay equipped",10],["Pick a loadout slot above first",10],["3",10],["1-6 / 8",10]]:
+		print(t, " w=",F.get_string_size(t[0],0,-1,t[1])," 2x/2=",F.get_string_size(t[0],0,-1,t[1]*2)/2)
+	var mode=OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size()>0 else "browse"
+	c=Image.create(1280,720,false,Image.FORMAT_RGBA8); c.fill(Color.BLACK)
+	put(up(L(G+"menu_background.png"),2),0,0); put(up(L(G+"menu_overlay.png"),2),0,0)
+	put(up(L(S+"menu_ship_modules_frame.png"),2),(488-135)*2,(148-135)*2)
+	for k in ["cockpit","armor","weapons","engine"]: put(up(L(S+"menu_ship_modules_scheme_%s.png"%k),2),(488-135)*2,(148-135)*2)
+	var fr=L(S+"menu_ship_modules_item_frame.png")
+	for p in [Vector2(51,-73),Vector2(-51,-48),Vector2(90,-19),Vector2(-61,105)]: put(up(fr,2),(488+p.x-20)*2,(148+p.y-15)*2)
+	var lf=L(S+"weapong_list_frame.png"); var row=L(S+"weapon_list_item.png")
+	var ic={"pulse":L(S+"weapon_icons/icon_ship_weapon_plasma_shot.png"),"spread":L(S+"weapon_icons/icon_ship_weapon_spread.png"),"gat":L(S+"weapon_icons/icon_ship_weapon_gatling.png"),"min":L(S+"weapon_icons/icon_ship_weapon_mining_laser.png"),"snipe":L(S+"weapon_icons/icon_ship_weapon_pierce.png"),"bar":L(S+"sub_weapon_icons/icon_ship_subweapon_missiles_barage.png"),"hom":L(S+"sub_weapon_icons/icon_ship_subweapon_homming_misile.png")}
+	var slots=[["pulse","spread",""],["bar","hom",""]]
+	for g in 2:
+		var gx=17+168*g
+		T(["MAIN LOADOUT","SUB LOADOUT"][g],gx,13,12,10,C.rest,true,152)
+		for s in 3:
+			var x=gx+s*52; var y=27
+			var id=slots[g][s]
+			var col=C.rest if id!="" else C.empty
+			if mode=="browse" and g==0 and s==0: col=C.cursor
+			if mode=="assign" and g==0 and s==2: col=C.assign
+			R(x+3,y+3,42,38,Color("#001111"))
+			var show=id
+			if mode=="assign" and g==0 and s==2: show="gat"
+			if show!="":
+				put(ic[show],(x+7)*2+0,(y+5)*2+0)
+			else:
+				# mark: corner brackets + plus
+				put(up(E(),2),(x+8)*2,(y+6)*2)
+			put(up(nine(fr,48,44,8,8,8,8,col),2),x*2,y*2)
+			for d in [Vector2(-1,0),Vector2(1,0),Vector2(0,1),Vector2(0,-1)]: T(str(s+1),x+37+d.x,y+3+d.y,10,8,Color("#001111"))
+			T(str(s+1),x+37,y+3,10,8,Color.WHITE)
+			if s==0: R(x+12,y+39,24,2,C.active)
+	var cap="MAIN 1:  Standard" if mode=="browse" else "MAIN 3:  Gatling  -  Space: equip   Esc: back"
+	T(cap,17,73,14,10,Color.WHITE,true,320)
+	var names=[["Standard","Sniper Shot","Spread","Gatling","Mining Laser"],["Missiles Barrage","Homing Missile"]]
+	var ics=[["pulse","snipe","spread","gat","min"],["bar","hom"]]
+	if mode=="assign": names[0].push_front("Empty"); ics[0].push_front("")
+	for g in 2:
+		var gx=16.5+168*g
+		put(up(nine(lf,153,198,6,19,6,7),2),gx*2,93*2)
+		T(["MAIN WEAPONS","SUB WEAPONS"][g],gx,93,19,10,Color("#001111"),true,153)
+		for i in names[g].size():
+			var y=93+19+2+i*28
+			var ri=up(row,2)
+			var im=ics[g][i]
+			if im!="":
+				var ii=ic[im].duplicate(); ii.resize(54,54,Image.INTERPOLATE_NEAREST); put(ii,(gx+4+13.5+0-13.5+0)*2,y*2)
+			else:
+				put(E(),(gx+4)*2+11,y*2+11)
+			put(ri,(gx+4)*2,y*2)
+			var tcol=Color.WHITE
+			if mode=="assign" and (names[g][i] in ["Standard","Spread"] or g==1): tcol=Color(.4,.4,.42)
+			if mode=="assign" and names[g][i]=="Gatling": tcol=C.cursor
+			T(names[g][i],gx+76.5-43.8,y+2,23,12,tcol)
+	c.save_png("/tmp/mock/%s.png"%mode)
+	quit()

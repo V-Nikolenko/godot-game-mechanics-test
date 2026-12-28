@@ -97,7 +97,25 @@ to the player via exported `actor` / `movement_controller` references.
   gates on `UpgradeState` unlocks, dispatches to a `WeaponBehavior`
   (STRAIGHT/LONG/SPREAD/BEAM/SNIPER), accrues heat per shot, and emits
   `EventBus.player_weapon_changed`.
-- `warhead_missile_shooting_state.gd` (`RocketState`) — secondary missiles (warhead/homing).
+- `warhead_missile_shooting_state.gd` (`RocketState`) — the sub-weapon, both ships. The active one is an id,
+  `get_active_id()` / `select_sub_weapon(id)` (`&""` = none, an unknown id is refused with a warning; a change emits
+  `weapon_changed(icon)` and `EventBus.player_rocket_changed(icon)`); a new ship holds `&"missile_barrage"`. Q
+  (`switch_weapon`) steps to the next id of the catalogue. K (`special_weapon`) checks, in order: nothing equipped
+  (silent: no launch, no cooldown, no jammed refusal), the cooldown, the ability lock, then launches. `_launch()` picks
+  the launcher by id. `get_current_icon()` is the resource's `hud_icon`, or `icon_empty_slot.png` for none.
+
+**Sub-weapon catalogue** (`assault/scenes/player/weapons/sub_weapons/`): `SubWeaponResource` (`sub_weapon.gd`) is data
+only (`id`, `display_name`, `icon` 67×67 for the ship menu, `hud_icon` 32×32), one `<id>.tres` each.
+`SubWeaponResource.ALL_IDS` is the list, `load_id(id)` the lookup (null for `&""` and unknown ids).
+
+| id | Name | Launches |
+|---|---|---|
+| `missile_barrage` | Missiles Barrage | 3 `WarheadMissile`s, `_launch_warhead()` |
+| `homing_missile` | Homing Missile | `homing_count` `homing_missile`s, nearest enemies first, `_launch_homing()` |
+
+A new sub-weapon needs its id in `ALL_IDS`, its `.tres` and a launcher arm in `RocketState._launch()`. Gates
+`tests/integration/test_sub_weapon_catalogue.gd` (ids and files agree) and `test_rocket_state_launch.gd` (what each
+launches on both ships; every catalogued id launches something).
 
 `movement_controller.gd` converts raw input into `action_single_press` /
 `action_double_press` signals and owns a movement lock used during dashes.
@@ -947,7 +965,7 @@ Built in Phase 8: the shell, the mounts, `TurretGroup` with its power source, th
 ### Scoring
 
 Source: `assault/scenes/systems/score_tracker/score_tracker.gd`.
-Player-facing rules: [scoring guide](../../scoring_guide.md).
+Player-facing rules: [scoring](../../game/systems/scoring.md).
 Implementation details: [assault spawning & scoring internals](../../assault-spawning-scoring-internals.md).
 
 `ScoreTracker` lives next to `LevelDirector`/`WaveManager` and owns **all** scoring math;
@@ -1317,7 +1335,7 @@ game logic:
 - [Global module](./global.md) — shared components (PlayerBase, Health/HurtBox/HitBox,
   BulletPool, EventBus, UpgradeState/ShipModuleState, ArenaCamera).
 - [Enemy roster & WaveBuilder reference](../../enemy-roster.md)
-- [Scoring guide](../../scoring_guide.md)
+- [Scoring](../../game/systems/scoring.md)
 - [Assault spawning & scoring internals](../../assault-spawning-scoring-internals.md)
 - [Bullet pool](../../BULLET_POOL.md)
 - Race racer designs:
