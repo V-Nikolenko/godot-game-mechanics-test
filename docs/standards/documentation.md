@@ -131,7 +131,7 @@ the comparison is the subject of the page, and it names the setting of each valu
 
 ## 10. The index
 
-`docs/game-reference.md` lists all game content, one row per element, in one table per category.
+[game-reference.md](../game-reference.md) lists all game content, one row per element, in one table per category.
 
 - **Add** a row in the change that adds the element, or when a plan for it is approved.
 - **Change** it when the name, the status, the one sentence or the best document changes.
