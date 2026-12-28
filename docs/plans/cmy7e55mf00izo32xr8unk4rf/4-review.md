@@ -151,3 +151,112 @@ Heavy Gunship, a Ram Corvette without plates)". Correct 5.1, the summary, `2-res
 - The audits' value tables, patrol tables and message table were only sampled.
 - Whether each `ENEMY.md` already holds the text that is to be dropped; the plan leaves that comparison to the tasks.
 - The size estimates after the split, and the gate's time. `/agent/verify.sh` was not run.
+
+---
+
+# Plan review, round 2
+
+VERDICT: CHANGES_REQUESTED
+
+The revision is good work: 12 of the 14 earlier findings are resolved, and the scripts now find what they missed before. Two points remain. One is a false
+statement about the Mining Laser, in the owner summary and in the text a task is told to copy. The other is a way for `check_move.py` to print `ok` while a
+trap is gone. Both are small repairs (a few sentences, two lines of script). The pages, the order and the task list can stay as they are.
+
+Method: scripts were run in a clone under `/tmp`. There I really split `assault.md` and then `global.md`, committed after each, and went on with parts of t6,
+t11, t13, t15 and t17. The Mining Laser was measured in Godot in a copy of the project. Nothing in the repository was changed except this file.
+
+## The 14 earlier findings
+
+| # | State | Evidence |
+|---|---|---|
+| 1 lost table values | resolved | the 13 deleted hazard rows plus header, and the changed values of 6 rounds and 5 rockets, are listed row by row. Rest: a row under 25 characters without a digit is not seen, for example five rows of the roster's action table (913-922) |
+| 2 record too easy | resolved | home `e` is refused; a row ends at its paragraph; `all` names each missing record; covered sentences are printed. An honest record for one bullet of t6 needed one correction, with a clear message |
+| 3 conditions of t2, t3 | resolved | after a real split `list` was empty, although 38 pointers had got a new page name. One pointer with a new wording gave one row, then `moves: ok` |
+| 4 text shared by tasks | **partly** | records are read together, line 1527 belongs to t10, and the cut of 9-136 makes t15 report its text (44 pieces). But an earlier task's row now hides what a later task removes: blocking 2 |
+| 5 `pointers.py` | resolved | a new untracked page is read, a pointer to a missing page is reported, a deleted page does not crash it |
+| 6 EMP Blast | resolved | every other thing in group `enemies` has a brain, a route or its own `answers_emp()`. Only the Power Source is left |
+| 7 Mining Laser | **partly** | right for turrets and the Gunship, wrong for the Carrier and the two bosses: blocking 1 |
+| 8 closing task's sources | resolved | three lists at the end of each record; the script demands the headings |
+| 9 test guide | resolved | section 3 and t1 |
+| 10 hazards and wrecks | resolved | t9 has 22,800 characters, t9b 11,700. No line has two owners or none |
+| 11 row for aim | resolved | formula and constants agree with `enemy_difficulty.gd` 125-128 and 350-352 |
+| 12 bait a salvo | resolved | section 5.1 and a criterion of t4 |
+| 13 ram settings | resolved | `ram_cycle.gd`: only `min_length` has a default |
+| 14 false alarms | resolved | four lines, three of them false |
+
+## Blocking
+
+### 1. The Mining Laser does not burn a ship behind a Carrier or a boss
+**Where:** `3-plan.md:13` (owner summary: "the parts of large ships, and it passes through these, so an ordinary ship standing behind one of them is burned too"); `3-plan.md:274`,
+second row of the table in 5.1 (hulls of the Carrier and the bosses: "runs its full 1,200 px, whatever comes after", "ordinary ships behind it too"); the same in `2-research.md`
+section 3 and `audit/combat.md` C3 ("boss parts … passes through these").
+
+**Evidence.** These three hulls have `collision_layer = 0`, so the ray does not meet them. It goes on to the next solid body. An ordinary ship behind is then the **first** body: it stops
+the beam and takes nothing. Run in the engine, one second of fire with `mining_laser.tres`, Fighter 400 px behind, the same result in both modes:
+
+| In front | Fighter behind it | The beam ends |
+|---|---|---|
+| Space Fortress, Carrier, Dreadnought | 60 → **60** | at the Fighter |
+| Defense Turret | 60 → 39 | at full length |
+| nothing | 60 → 60 | at the Fighter |
+
+The table also contradicts itself: it says the ray does not meet these hulls, and then treats them as the first body. Section 5.1 orders "Write the rule so", so t4 would put it into
+`projectiles` and `discrepancies.md`, and t24 into the report. The owner decides about the repair from this summary.
+
+**Fix.** Take the three hulls out of the second row and add a third: "The hull of a Carrier, Space Fortress or Dreadnought: not solid, does not count. Open parts on the line are burned, and the
+beam goes on to the next solid body, which decides as above. An ordinary ship behind such a hull stops the beam and is not hurt." In the summary, say that the beam runs on behind a fixed structure,
+a Ram Corvette without plates and the Heavy Gunship; a ship behind a Carrier or a boss is not hurt. Correct the research and audit C3 too. `DECISIONS.md`, 5.20 and the criterion of t4 are right.
+**Tasks:** t4, t24.
+
+### 2. An earlier task's row hides what a later task deletes
+**Where:** `check_move.py:203-218`. A row covers the gone sentences behind it in its paragraph, also when it stands in **another** task's record and the sentences were removed later. The block
+*To read* prints only rows of the running task (`:214`), so nothing shows it.
+
+**Evidence.** In the order t2, commit, t3, commit, t11: t3 has to write a row for `PROJECT` 175, because the pointer "*Destructible parts of a large enemy*" names a heading that gets a new name. Then I removed
+t11's bullet and left out rows for lines 176 (the flush-edge rule for part hurtboxes, a trap) and 179. `check_move.py t11`: `moves: ok (12 rows, 3 records)`; neither line is under *To read*.
+The same with t2's row for `assault` 665 and t13: a whole paragraph gone, an empty record for t13, `moves: ok`.
+`list` still prints the sentences, but "You are done when … prints `moves: ok`" is then false. The places are known: pointers that t2 and t3 must reword stand before other text in `assault` 137
+(1,361 characters follow), 429 and 665, `global` 214, `PROJECT` 175 and others.
+
+**Fix.** In task mode a row of another record covers only the sentence it quotes, when this change removed the rest. Tried in the clone, after `size, row = 0, starts.get(i)`:
+
+```python
+    if row and i not in starts and row[0] != task and mode != "all" and f" {words(sentence)} " in before:
+        row = None  # an older record's row does not cover what this change removes
+```
+
+Lines 176 and 179 are then reported; the finished records of t2 and t3 still print `ok`. Say it in section 2 and add the case to "was tried".
+**Tasks:** t4-t23.
+
+## Minor
+
+3. **t1 and t24 have no key in the script.** *For every task* orders a record for "your key" (`3-plan.md:53`), but `check_move.py t1` prints only its help, and a `migration/t24.md` makes `all` fail ("no task of this epic").
+   Say: t1 needs no record; t24 writes the rows of its repairs into `migration/t23.md`. Give t24 section `2` as well, which holds the form of a row. (t1, t24)
+4. **The search for phase numbers in headings misses six of them** (`3-plan.md:246`, also `:523`): it looks for "Phase", but the headings in `global.md` 299, 355, 390, 436, 458, 1002 say "phase". Use `grep -i`. The table in 4.2 already gives
+   their new names. (t3, t23)
+5. **t4's criterion "Each page has exactly one row under *Gameplay systems*"** covers three pages, but `ROUNDS.md` and `ROCKETS.md` belong under *Enemy weapons*. Write "`projectiles` has". (t4)
+6. **The new rule *On this page* is broken by its own example:** `scoring.md` has 346 lines and no such line, and no task adds it. Let t1 add it. (t1)
+7. **Lights of the bosses.** Audit 2.3 lists Fortress and Dreadnought under "No light". Their hull has none, but their parts do (`NO_LIGHT` in `test_state_light_sizes.gd`: "its parts' lights are the cue"). Say so in 5.4, or the page tells the player
+   something false. (t7)
+8. **The documentation skill** says in step 4 "Never add a bullet under its *Conventions*" (`SKILL.md:54`). Section 6 names only step 5. After t23 that heading does not exist. (t23)
+
+## Checked and correct
+
+- **`AREAS`:** counted again after the revision. No line has two owners; the free lines are *Player ship*, *Autoloads*, *Ship menu*, the hub's flight, mission select and the roster's list of ships. t9, t9b, t10 agree with sections 5.6, 5.7, 5.20.
+- **Effort:** 39 to 216 sentences per task in 15 to 123 blocks. An honest record is long, but not absurd.
+- **Later changes:** a renamed heading that an older record names is reported to the task that renamed it. An edit of another epic, once committed, does not disturb a task. After the internals page is deleted `check_migration.py coverage` stays
+  `ok`; removing *Conventions* breaks a handful of phase 2 rows, and correcting them is allowed.
+- **`tasks.json`:** 25 tasks, valid keys, no missing dependency, every `planSections` entry is a heading. t9b fits after t9. The counts in the criteria (wrong statements, open points, traps) agree with the sections. Types and sizes are in the allowed values.
+- **Scope:** all 13 rows, the 3 rules without a row, the 25 bullets, the discrepancy subjects, entry points, records, check and lookup have a task. The 15 new undecided rows add up. The files that name the internals page are all listed.
+- **Values compared with configs, scenes and code:** notice, let-go, time limit and exit speed of all families; hazard and wreck values with the six missing ships; enemy shields; ram, reinforcement and phase settings of the four large ships; ten hazard and mine
+  values; factors, hub numbers per difficulty and the switch table; the 16 patrols (place, sight, threat) and the 13 random groups; all eight messages with sender, life and reader; race speeds, pads, bumps and placed pieces; colours and who goes white; the cover table for player bullets,
+  Sniper Shot and enemy rounds; what the sideways roll stops.
+- **Tests and standards:** the new check fits the existing functions and its cases can fail. No conflict with the writing rules or `CLAUDE.md` except point 6.
+
+## Not checked
+
+- How the board picks a section by number: whether `5.1` also brings `5.10`-`5.19`, and `5.2` also `5.20`. The code is not in this environment.
+- The lint table, budget numbers, Level 1's variants and most of its wave times; route actions per family; the hub's clearance numbers.
+- The rows that come from reading only (pause during a challenge, GAME OVER in the race) were not run.
+- Whether each `ENEMY.md` already holds what is to be dropped; the plan leaves this to the tasks.
+- Sizes after the split, the gate's time and `/agent/verify.sh`. The research's web sources.
