@@ -201,12 +201,16 @@ owner can still change when approving the plan.
 - `ROUNDS.md` (beside `enemy_bullet`) and `ROCKETS.md` (beside `enemy_rockets`) are written in this phase, on the general page shape (owner).
 
 **Records**
-- Source is commit `01e09660`. `check_move.py` lists every old sentence that is in no living document; only those need a row in
+- Source is commit `01e09660`. `check_move.py` lists every old sentence and table row that is in no living document; only those need a row in
   `docs/plans/cmy7e55mf00izo32xr8unk4rf/migration/<task key>.md`, with the fate `merged`, `duplicate`, `wrong` or `history`.
+- A row goes into the record of the task that made the change, also when the text belongs to another task. It covers gone sentences of its own
+  paragraph, list item or table only, and its home is the beginning of a heading or bold opening that exists.
+- Each record ends with `## Dropped`, `## Corrected` and `## Not confirmed`; the closing report is written from them.
+- *Player ship*, *Autoloads* and *Ship menu* are in no task's area: the weapon-loadout epic may change them meanwhile.
 
 **The game may be wrong** (owner)
-- No behaviour changes. The Mining Laser does not hurt ordinary enemy ships, and about 15 more points become rows under *Undecided* in
-  `docs/discrepancies.md`.
+- No behaviour changes. The Mining Laser stops at an ordinary enemy ship it hits first and does not hurt it (one that stands behind a fixed
+  structure or a Heavy Gunship is burned). This and about 15 more points become rows under *Undecided* in `docs/discrepancies.md`.
 
 **Deferred**
 - Player and game-wide system pages; converting `ENEMY.md`, `HAZARD.md`, `STRUCTURE.md` and `RACER.md` files and replacing their repeated

@@ -40,7 +40,7 @@ The one-page-design talk (GDC 2010) could not be read, only its download page, a
 
 ## 3. A finding that needs the owner now
 
-**The Mining Laser does no damage to ordinary enemy ships.** One audit concluded it from the code, and a throwaway script confirmed it in the engine: one second of
+**The Mining Laser does no damage to an ordinary enemy ship that it hits first.** One audit concluded it from the code, and a throwaway script confirmed it in the engine: one second of
 fire at a ship straight ahead, standing still. Settings: the weapon's own `beam_dps` of 30.
 
 | Target | Hull before → after |
@@ -50,8 +50,10 @@ fire at a ship straight ahead, standing still. Settings: the weapon's own `beam_
 | Defense Turret | 90 → 39 |
 | Heavy Gunship | 700 → 649 |
 
-Cause: `beam_behavior.gd` ends the beam at the first solid body and leaves that body out of the targets. Only things that answer `is_laser_blocking()` with
-false are burned: fixed structures, the exposed Ram, the Heavy Gunship and boss parts. No test fires it at a plain ship. It is the cause behind the row about
+Cause: `beam_behavior.gd` ends the beam at the first solid body and leaves that body out of the targets. Things that answer `is_laser_blocking()` with
+false are burned: fixed structures, the exposed Ram, the Heavy Gunship and boss parts. The beam passes through them, so an ordinary ship **behind** one is burned too
+(corrected after the plan review, which measured it: a Fighter behind a Defense Turret fell from 60 to 9). What counts is the first solid body in the line.
+No test fires it at a plain ship. It is the cause behind the row about
 asteroids in `docs/discrepancies.md`. It also leaves Final Resort and the damage pickup nearly without effect, because this is the only weapon they strengthen.
 
 **This phase changes no behaviour.** It records the fact, marks it undecided on the new pages, and leaves the repair to a task of its own.
@@ -77,7 +79,8 @@ About 23 places where a document is wrong and 17 where the game may be. The full
 - After "FINISH!" the race has no way back. Dying in it may leave the game paused.
 - A hub patrol that has not noticed you does not react to being shot from out of its sight.
 - Damage reduction also spares temporary health. Shields return although the hull is still being hit.
-- EMP Blast makes the Power Source and the Bonus Drone impossible to hit. The Ram Corvette is immune to EMP Blast but not to EMP zones.
+- EMP Blast makes the Power Source impossible to hit for as long as it lasts. (Not the Bonus Drone, as this page said before the plan review: in a mission it flies a route,
+  and a ship on a route stops and can be shot.) The Ram Corvette is immune to EMP Blast but not to EMP zones.
 - Allied fighters take no damage from hazard fields, exploding wrecks or placed mines.
 
 ## 5. Ways to do it

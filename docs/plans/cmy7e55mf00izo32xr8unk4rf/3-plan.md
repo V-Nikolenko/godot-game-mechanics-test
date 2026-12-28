@@ -8,9 +8,9 @@
 
 **Left out.** Pages about the player's own systems (overheat, dash, loadout, saves, menus) and about single enemies come later. No game behaviour, scene or art changes, also where the game looks wrong.
 
-**Main risks.** A detail gets lost: a script compares old and new text, and every sentence that disappeared needs a written reason. A rule is written down wrongly: each one is checked against the code. A fact is kept but not found: at the end a fresh reader looks up about 60 facts.
+**Main risks.** A detail gets lost: a script compares old and new text, table values included, and every sentence or table row that disappeared needs a written reason. The script sees what is gone, not whether the new wording is right, so each rule is also checked against the code and a second reader checks a sample. A fact is kept but not found: at the end a fresh reader looks up about 60 facts.
 
-**Found on the way: the Mining Laser does no damage to ordinary enemy ships.** It hurts only fixed structures, a Ram Corvette without its plates, the Heavy Gunship and boss parts.
+**Found on the way: the Mining Laser does no damage to an ordinary enemy ship it hits first.** It stops at that ship and does not hurt it. It burns fixed structures, a Ram Corvette without its plates, the Heavy Gunship and the parts of large ships, and it passes through these, so an ordinary ship standing behind one of them is burned too.
 
 **Choices for you** (the default is built unless you say otherwise):
 1. Should the Mining Laser be repaired? *Default: not in this epic. It is written down as an open question; the repair would be a separate small task.*
@@ -23,7 +23,7 @@
 **Goal.** Rules of play for combat and levels stand on pages in `docs/game/systems/`; module documents describe only code; every fact has one home.
 **No game behaviour changes.** No scene, resource value or art is edited. In `.gd` and `.tres` files only comments may change, and only those your section names. The only test whose code changes is `tests/integration/test_docs_integrity.gd` (t1).
 
-**Order.** t1 check and writing rules → t2, t3 split the long documents → t4-t22 one subject each → t23 entry points → t24 closing lookup and report.
+**Order.** t1 check and writing rules → t2, t3 split the long documents → t4-t22 (with t9b) one subject each → t23 entry points → t24 closing lookup and report.
 
 | Kind of text | Home |
 |---|---|
@@ -50,11 +50,12 @@
 
 **Old text and line numbers.** All line numbers mean commit `01e09660`: `git show 01e09660:docs/architecture/modules/global.md | sed -n '163,298p'`. The epic's folder is `docs/plans/cmy7e55mf00izo32xr8unk4rf/` ("audit/…" below is there).
 
-**Nothing gets lost.** Your task's areas are in `check_move.py` under its key. Before you finish, `python3 docs/plans/cmy7e55mf00izo32xr8unk4rf/check_move.py` prints `moves: ok`; the rows go into `migration/<your key>.md`.
+**Nothing gets lost.** Your areas are in `check_move.py` under your key. `python3 docs/plans/cmy7e55mf00izo32xr8unk4rf/check_move.py list <your key>` prints what is gone from them, **and what your change removed from the text of other tasks**. Each of these sentences and table rows needs a row in `migration/<your key>.md`: the record belongs to the task that made the change, not to the one that owns the text. You are done when `check_move.py <your key>` prints `moves: ok` and you have read what it prints under *To read*.
+**The record also ends with** `## Dropped`, `## Corrected` and `## Not confirmed`, a few lines each (or `nothing`): the closing report is written from them.
 
 **Links.** A page that does not exist yet is named in backticks; whoever creates it turns the mentions into links. After a change to a heading: `python3 docs/plans/cmy7e55mf00izo32xr8unk4rf/pointers.py` lists pointers without a link that lead nowhere, and `python3 docs/plans/cmy6kycm3006vo32xi7nityas/check_migration.py coverage` must print `coverage: ok` (correct the page or heading named in that epic's `migration/*.md`; nothing else there).
 **Never edit** other records (`docs/epics-done/`, other plans, `docs/superpowers/`). Leave *Player ship*, *Autoloads* and *Ship menu* alone: the weapon-loadout epic changes them.
-**Finish with** `test_docs_integrity.gd`, `test_enemy_docs.gd`, then `bash /agent/verify.sh`. Report sizes before and after, what you dropped, what you could not confirm.
+**Finish with** `test_docs_integrity.gd`, `test_enemy_docs.gd`, then `bash /agent/verify.sh`. Report the sizes before and after.
 
 ## 1. Scope and approach
 
@@ -71,16 +72,17 @@ The research compared the scope with the code and both reports; commit `01e09660
 | Level 1's own facts | wait together under one heading *Level 1* in `assault_levels.md`, until the mission pages are written |
 | `ENEMY.md` files | receive facts that lose their place, and link repairs. They are not converted |
 | Phase 1 decision "`global.md` is the home of shared components" | becomes: `global.md` and the three `global_*.md` files beside it |
+| After the first review | the two scripts were rewritten, hazards and wrecks became two tasks, and the statements about the Mining Laser and the Bonus Drone were corrected here, in the research and in the audit |
 
 ### 1.2 Requirements and where they are met
 
 | Requirement | Task |
 |---|---|
-| Scope 1: pages for the 13 rows | t6 health; t9 hazards, wrecks; t10 jamming; t11 parts; t12 boss phases; t14 squads; t15 waves; t17 skill challenges; t18 routes; t19 difficulty; t20 encounters; t22 race |
+| Scope 1: pages for the 13 rows | t6 health; t9 hazards; t9b wrecks; t10 jamming; t11 parts; t12 boss phases; t14 squads; t15 waves; t17 skill challenges; t18 routes; t19 difficulty; t20 encounters; t22 race |
 | Scope 2: rules without a row | t4 projectiles, t7 warnings, t13 enemy behaviour |
 | Scope 3: rules leave the module documents; split; history removed; links repaired | t2, t3, then each of t4-t22; t16 for the level tools |
 | Scope 3: 25 bullets of `PROJECT.md`, bosses as links | t4-t20 each their bullets, t12 the bosses, t23 the rest |
-| Scope 3: `BULLET_POOL.md`, internals file, shared parts of the roster | t5; t15 and t17; t4, t9, t18, t19, t20 |
+| Scope 3: `BULLET_POOL.md`, internals file, shared parts of the roster | t5; t15 and t17; t4, t9, t9b, t18, t19, t20 |
 | Scope 4: discrepancies | t5 (pool, container, old path mover), t17 (internals), t19 (config count), new rows in the task that meets them |
 | Scope 5: index, map, writing rules, rule files | each task for its own row; t2, t3 for moved headings; t23 for the whole |
 | Scope 5: record of moved text | `check_move.py` and `migration/`, every task |
@@ -91,7 +93,7 @@ The research compared the scope with the code and both reports; commit `01e09660
 
 ### 1.3 Alternatives rejected
 
-- **Splitting the module documents last** (the research's proposal, to avoid moving text that is deleted soon). Then every heading that loses its phase number breaks its links twice: when its rules move and when its file is split. The records would name homes that change at the end. Moving whole blocks first is mechanical and provable: directly afterwards the script must find every sentence word for word.
+- **Splitting the module documents last** (the research's proposal, to avoid moving text that is deleted soon). Then every heading that loses its phase number breaks its links twice: when its rules move and when its file is split. The records would name homes that change at the end. Moving whole blocks first is mechanical and provable: directly afterwards the script finds every sentence word for word, except the few that name a renamed heading.
 - **Fewer, larger pages.** That repeats today's problem: a fact under a heading nobody opens.
 - **One page per component.** Several pages for one player question.
 - **All pages first, removal later.** Every rule would stand in two places for most of the epic.
@@ -123,14 +125,30 @@ Every task that moves text (t2-t23) works like this.
 | global | 1039 | EMP hook | history | describes an effect that was replaced later |
 ```
 
-- `check_move.py list t6` prints every sentence of t6's areas that is in no living document any more, with page and line. Nothing else needs a row.
-- *Begins with* quotes the first words (8 characters or more). A row also stands for the gone sentences after it, up to the next row, but for at most 1,000 characters together.
-- Fates: `merged` (the fact is there in other words), `duplicate` (that place told it already), `wrong` (that place says what is true), `history` (the last cell says why nobody needs it). The first three need `page → heading` or `page → bold opening` that exists.
-- `history` is not a way out: an instruction, a trap or a value that is still true is never history.
-- The script proves presence only. Read each `merged` row once more against the new sentence.
-- When a later task changes a home that an earlier record names, it corrects that record.
+**The script** `check_move.py`, always run from the repository root:
 
-The script was tried in a copy of the project: eight sentences cut from `PROJECT.md` were all reported; a heading that does not exist, an empty reason and one row for 8,000 characters were refused.
+| Command | What it does |
+|---|---|
+| `check_move.py list t6` | prints every sentence and table row that is in no living document any more: those of t6's areas, and those of anybody's text that this change removed (compared with the last commit), with page, line and the task that owns the text |
+| `check_move.py t6` | `moves: ok` when each of these has a row in some record, `migration/t6.md` exists and has its three lists, and every place named in any record still exists |
+| `check_move.py all` | for the closing task: every area, and a record for every task |
+
+- **The row goes into the record of the task that made the change.** When you alter a line that belongs to another task (a directory map, a pointer that names a renamed heading, a duplicate you remove), write the row in your own record with the old page and line. The script reads all records together.
+- A table row counts as one sentence, so a changed value is a gone row. A piece with a digit counts from 6 characters, one without from 25. The names of `.md` pages do not count, so a pointer that only changed its page needs no row.
+- *Begins with* quotes the first words as `list` prints them (8 characters or more; a `|` inside is written `\|`). A row also stands for the gone sentences after it **in the same paragraph, list item or table**, up to the next row, at most 1,000 characters together. A new paragraph needs a new row.
+- Fates: `merged` (the fact is there in other words), `duplicate` (that place told it already), `wrong` (that place says what is true), `history` (the last cell says why nobody needs it). The first three need `page → heading` or `page → bold opening`: at least the first 5 characters of one that exists. Several homes are separated by `;`.
+- `history` is not a way out: an instruction, a trap or a value that is still true is never history.
+- **Read the block *To read, no errors*.** It lists the sentences your rows cover without quoting them, and the numbers of an old sentence that its new page does not have. Check each against the new text: a missing number is a lost value unless it was a line number, a test's cost or a wrong value.
+- The script proves presence only. It cannot see that a reworded sentence is still true, or that a later task spoiled the new wording.
+- When a later task changes a home that an earlier record names, the script reports it; that task corrects the record.
+
+**The end of every record** is written for the closing report: three headings of level two, a few lines under each, or `nothing`.
+
+- `## Dropped`: what was left out on purpose.
+- `## Corrected`: what the old text said wrongly, and what is true.
+- `## Not confirmed`: rules you wrote down without finding a proof, and what only a person can judge.
+
+The script was tried in a copy of the project. It reported: the 13 deleted enemy rows of the roster's hazard table with their header; changed values in all six rounds and all five rockets; a row with the home `global.md → e`; a row meant to cover two other bullets; the text of the internals page once its first part is cut out; another task's line, until the row stood in the record of the task that changed it. It reported nothing after 41 pointers to `global.md` had got a new page name, and nothing on the untouched project.
 
 ## 3. The check and the writing rules
 
@@ -153,6 +171,8 @@ Tests, each with the message it must produce:
 - Section 3: a page longer than 100 lines has, after *Concepts*, a line `**On this page:** ` with links to its main headings. Add the line to `docs/standards/templates/system.md` too.
 - Section 10: every page in `docs/game/systems/` has one row under *Gameplay systems*, linked without a heading; the gate checks it.
 
+**Test guide.** `tests/README.md` → *The documentation check: a broken link or a missing index row fails* lists what the test fails on. Add there: a page in `docs/game/systems/` without exactly one row under *Gameplay systems*, or whose row links to a heading.
+
 **Skill.** `.claude/skills/game-documentation/SKILL.md`: the new messages in the table of *Check links*, and the sentence in *Find missing or outdated documents* that says which sections are compared with the code. The header comment of the test says what it checks now.
 
 ## 4. Splitting the module documents
@@ -163,7 +183,7 @@ Common to both parts:
 - New files stand beside the old ones in `docs/architecture/modules/`. Each begins with a title, two sentences on what it holds, a link back to the page it came from and a line `**On this page:** `. Moved `###` headings become `##`, moved `####` become `###`.
 - Where a block left, the old page keeps nothing but a row in a short table *Where the rest is* near its top (subject → file). No stubs per heading.
 - Repair in the same change: links with a heading (the gate finds them), pointers without a link (`pointers.py`), whole-page links whose text means a moved subject (search for the file name), `.claude/rules/`, `docs/game-reference.md`, `docs/standards/`, `tests/README.md`, the table in the documentation skill, `docs/README.md`, phase 2's records.
-- **Proof:** `check_move.py all` prints `moves: ok` with only the rows for lines that changed because of the split (links in *Links*, directory maps, intros). Section 4.3 has the checks.
+- **Proof:** `check_move.py <your key>` prints `moves: ok` with only the rows for lines that changed because of the split (*Links*, directory maps, intros, pointers whose heading got a new name). Section 4.3 has the checks.
 
 ### 4.1 `assault.md` and `open_space.md`
 
@@ -219,9 +239,10 @@ Sizes afterwards, about: `global_combat.md` 44,000 characters, `global_enemy_ai.
 
 ### 4.3 Checks after a split
 
-- `check_move.py all`: `moves: ok`. A sentence outside your own areas that is reported was damaged: restore it.
+- `check_move.py list <your key>` prints everything the split removed, in your areas and in the text of other tasks. The names of `.md` pages do not count, so a pointer that only got a new page name is not listed. What is listed is one of two things: a sentence whose pointer had to change, because it names a heading by its old name or says *above* or *below* (give it a row, fate `merged`, home = the heading it now names), or a sentence that was damaged (restore it).
+- Then `check_move.py <your key>`: `moves: ok`.
 - `check_migration.py coverage`: `coverage: ok`. About 150 rows of phase 2 name places in these files; change the page and heading in the last column, nothing else.
-- `pointers.py` lists nothing except lines it listed before (four false alarms).
+- `pointers.py` lists nothing new. Before the split it lists four lines. Three are false alarms: two sentences of `assault.md` that run on after the pointer, and *Conventions and code comments* in `docs/discrepancies.md`. The fourth, in `level_1_budget.tres`, is a real dead pointer; the task about the level tools repairs it. It reads new files too, so a pointer into a page you have just made is checked.
 - `grep -rn "Phase [0-9]\|Ph[0-9]" ` over the **headings** of the split files finds nothing.
 - `test_docs_integrity.gd`, then the gate. No rule file grows past 40 lines or 4,000 characters.
 
@@ -231,7 +252,7 @@ Sizes afterwards, about: `global_combat.md` 44,000 characters, `global_enemy_ai.
 
 **Page** `projectiles` (new index row, *Projectiles*: which shots hit whom, what can be shot down and where shots end). Rules with proof: audit/combat.md, section 2.2.
 
-**Owns:** the table who can hit whom; what can be shot down and how; what stays when its owner dies; where a shot ends; pierce; friendly fire by enemy rockets.
+**Owns:** the table who can hit whom; what can be shot down and how; what stays when its owner dies; where a shot ends; pierce; friendly fire by enemy rockets (also as a tactic: an enemy between you and the launcher takes the salvo).
 **Not here:** damage per round or rocket; what armour does with a shot (`health_and_armour`); the hijacking of rockets (`jamming_and_emp`).
 
 **New family pages**, general page shape (status line, two sentences, *Design*, *Stats*, *Implementation*):
@@ -241,11 +262,19 @@ Sizes afterwards, about: `global_combat.md` 44,000 characters, `global_enemy_ai.
 | `assault/scenes/projectiles/enemy_bullet/ROUNDS.md` | roster table *Enemy Rounds* (808-838), `assault.md` 849-860: the family, its values, who fires which |
 | `assault/scenes/projectiles/enemy_rockets/ROCKETS.md` | roster *Enemy rockets* (851-888) and the 5,300-character paragraph `assault.md` 862: kinds, values, impact and blast, arming, cover, tests |
 
+**The roster's paragraph "Bait a salvo into an escort"** (58-62): the rule and the tactic go to *friendly fire* on `projectiles`, in one or two sentences without numbers. The distances and the two hits are already in `missile_corvette/ENEMY.md`, *Counterplay, bait it into an escort*: compare, then remove the paragraph from the roster. The encounter that brings the two ships together is a row on `encounters`.
 Bomb facts go to `bomber/ENEMY.md`, the torpedo's to `dreadnought/ENEMY.md`. `assault.md` → *Projectiles & bullet pool* keeps the player's bullet, `_launch()`, the despawn boundaries and one line per enemy family with its link. The text about the Hacker's dart (line 864) waits for the jamming task. *CollisionLayers* (474-501) stays in `global_combat.md` and is the reference for layers. The roster links to the two pages. The index rows *Enemy rounds* and *Enemy rockets* change. The writing rules name both pages as "later": make them links. `PROJECT.md` bullets: 146, 151.
 
 **Correct while moving:** "any player hit defuses it" is wrong for the energy torpedo (120 damage) and the chain mine (a shot sets it off).
-**Undecided:** the Mining Laser. `beam_behavior.gd` ends its beam at the first solid body and leaves that body out of its targets, so Fighters, Gatlings, Snipers, Bombers, drones, Corvettes and the other plain ships take nothing; only bodies that answer `is_laser_blocking()` with false are burned. Confirmed in the engine during research. Widen the existing row about asteroids: one cause, one row.
-**Keep these traps:** a persisting projectile needs its own lifetime; `free_when_offscreen()` is opt-in because allies pool the same bullet; spare a host on the `HitBox`, not in the projectile's handler; a slower round needs its lifetime derived again and a row in the sweep test; a new layer-1 enemy body without `is_laser_blocking()` false cannot be burned.
+**Undecided:** the Mining Laser. What it does is decided by the **first** solid body in its line (`beam_behavior.gd` `tick()`, one ray):
+
+| First in the line | The beam | Who is burned |
+|---|---|---|
+| an ordinary ship (Fighter, Gatling, Sniper, Bomber, drones, Missile Corvette and the other plain ships), an asteroid, a wreck, a Ram Corvette with plates | stops there | not this body; only what lies before it |
+| a fixed structure, the Heavy Gunship, a Ram Corvette without plates (all answer `is_laser_blocking()` with false); the hulls of the Carrier and the two bosses have no solid body, so the ray does not even meet them | runs its full 1,200 px, whatever comes after | every target within 12 px of the line, ordinary ships behind it too |
+
+Measured in the engine, one second of fire: a Fighter alone 60 → 60; a Defense Turret with a Fighter behind it 90 → 39 and 60 → 9; a Fighter with a turret behind it: both unhurt. Write the rule so, never "only structures are burned". Widen the existing row about asteroids in `docs/discrepancies.md`: one cause, one row.
+**Keep these traps:** a persisting projectile needs its own lifetime; `free_when_offscreen()` is opt-in because allies pool the same bullet; spare a host on the `HitBox`, not in the projectile's handler; a slower round needs its lifetime derived again and a row in the sweep test; a new enemy with a layer-1 body and no `is_laser_blocking()` that answers false stops the Mining Laser and takes nothing when it is hit first.
 
 ### 5.2 The bullet pool page
 
@@ -303,19 +332,27 @@ No system page. `assault.md` holds 23,000 characters and `PROJECT.md` bullet 304
 Bullet 304 is split over the same homes. Compare line by line; most of it is there already.
 **Keep these traps:** a beam has one clock, its owner's `tick()`; a brain with a beam overrides `on_emp_started()`; `line_clear()` goes into `can_fire`, never into `tick()`, or route cues stop firing; naming `HullReach` from energy weapons closes a script cycle that fails the import, use `ShapeGap`; `laser_tender.gd` names neither `RouteFollower` nor `WaveManager`; each gun checks its own line, batteries and torpedo tubes fire past cover.
 
-### 5.6 Hazards, wrecks and cover
+### 5.6 Hazards
 
-**Two pages.** Rules with proof: audit/combat.md, sections 2.4 and 2.5.
+**Page** `hazards` (existing row). Rules with proof: audit/combat.md, section 2.4. Wrecks and cover are a page and a task of their own, `wrecks_and_cover`: name it, do not write it.
 
-`hazards` (existing row) **owns:** pull, swirl, slow and hull stress for both sides; how pulls and slows add up; what bends in a field; asteroids and level lasers as dangers; that the four heavy ships are hit at the hull's edge, once per blast; how enemies avoid hazards by their own nerve, ignore them during a committed attack, and avoid nothing on a level route; bait. The EMP zone and jamming fields link to `jamming_and_emp`.
-`wrecks_and_cover` (existing row, linked to the wreck's document today) **owns:** what leaves a wreck; the table what each kind of cover blocks; explosive wrecks; hull pieces; the heavy ships crush wrecks; who uses cover and who holds fire behind it; how guided rockets go round it.
-Values stay in the `HAZARD.md` files; `wreck/HAZARD.md` keeps its values and pieces and links to the page.
+**Owns:** pull, swirl, slow and hull stress for both sides; how pulls and slows add up; what bends in a field; asteroids and level lasers as dangers; that the four heavy ships are hit at the hull's edge, once per blast; how enemies avoid hazards by their own nerve, ignore them during a committed attack, and avoid nothing on a level route; bait. The EMP zone and jamming fields link to `jamming_and_emp`.
+Values stay in the `HAZARD.md` files.
 
-**Sources:** `global_hazards.md` (except boost disruption, EMP, locks and seeking ordnance); `global_enemy_ai.md` → *Target and line of sight*, *Going round cover*; `assault.md` → *Hazards* (1135-1214); the roster's *Hazard profile and wrecks* (711-757), whose text on the four heavy ships is the best wording there is; `PROJECT.md` bullets 236, 253. The roster keeps its comparison table and links to the pages for the rules.
+**Sources:**
 
-**Correct:** the table lacks six ships (Mine Layer, Hacker Frigate, Hacker Disruptor, Laser Tender, Twin-Laser Drone, Salvage Drone: take the values from their configs); "the nine configs carry the values" (write no count); the Heavy Gunship's hull is solid for the player, the other three are not.
+| Old text | What happens |
+|---|---|
+| `global_hazards.md` (old `global.md` 1002-1018, 1020-1036, 1067-1071) | the contract, the table of files, how ships feel and avoid hazards, laser wall segments, projectiles in fields and the tests stay as code; the rules leave |
+| `assault.md` → *Hazards*, all but the wreck text (old 1135-1179, 1209-1214) | one paragraph per hazard is compared with its `HAZARD.md` (`laser_ray`, `gravity_well`, `energy_anomaly`, `gravity_field`, `emp_zone`, `minefield`), completed there, and becomes a list of links; the use of `LaserRay` as a part stays |
+| the roster's *Hazard profile and wrecks*, text and table (old 711-736) | the table stays there and gets the missing ships; the rules leave, a link comes. Its heading loses the phase number |
+| `PROJECT.md` bullet 236 | dropped after comparing |
+
+Boost disruption, EMP, locks and seeking ordnance in `global_hazards.md` belong to the jamming task; *Hull crushing* belongs to the wreck task.
+
+**Correct:** the roster's table lacks six ships (Mine Layer, Hacker Frigate, Hacker Disruptor, Laser Tender, Twin-Laser Drone, Salvage Drone): take avoidance, margin, resistance and the wreck columns from their configs; "the nine configs carry the values" (write no count).
 **Undecided, new row:** allied fighters take no hull stress, no wreck blast and no placed mine (`hazards.gd` `pulse_damage()` reads only groups `enemies` and `player`), though beams and rocks hurt them.
-**Keep these traps:** a runtime hazard is attached deferred through `spawn_into()`; a wreck kept inside a heavy hull is crushed, so a test frees the crusher; hazards in tests need `add_child_autofree`, the registry is static; switching `monitorable` on an overlapping area reports nothing, switch the shape too; a ship with mass sets `hazard_fine_drift`.
+**Keep these traps:** a runtime hazard is attached deferred through `spawn_into()`; a pooled hazard registers in `launch()`; hazards in tests need `add_child_autofree`, the registry is static; switching `monitorable` on an overlapping area reports nothing, switch the shape too; a ship with mass sets `hazard_fine_drift`.
 
 ### 5.7 Ability jamming and EMP
 
@@ -324,10 +361,10 @@ Values stay in the `HAZARD.md` files; `wreck/HAZARD.md` keeps its values and pie
 **Owns:** the three effects on the player (ability lock, boost disruption, EMP) in one table: what stops, what never does, where from, how long, what is shown; jammer kinds and their fields; guided rockets fly straight in a lit field; the turret link; EMP on enemies, on route ships and bosses; sources of EMP and what each reaches; hijacked rockets and the ways out.
 **Values:** shared ones on the page; per jammer, mine, zone or frigate in their documents.
 
-**Sources:** `global_hazards.md` → *Boost disruption*, *EMP*, *Ability lock*, *Lock tells*, *Seeking ordnance* (old 1037-1066; line 1039 describes an effect that was replaced, keep only its sentence on the `emp_changed` clock); `assault.md` 864 and 982-984 (Jamming Structure, Hacker Frigate, variants) → `jamming_structure/ENEMY.md`, `sector_jammer`, `pulsed_jammer`, `hacker_frigate/ENEMY.md`, `hacker_disruptor`, `emp_zone/HAZARD.md`; `PROJECT.md` bullet 361 (7,800 characters); the paragraph "EMP on structures" at the end of *Enemy difficulty* in `global_enemy_ai.md`, which is not about difficulty (its line belongs to the difficulty task's record; tell it in your report if you move it). The index row *Hijack pulse* leads to `hacker_frigate/ENEMY.md`.
+**Sources:** `global_hazards.md` → *Boost disruption*, *EMP*, *Ability lock*, *Lock tells*, *Seeking ordnance* (old 1037-1066; line 1039 describes an effect that was replaced, keep only its sentence on the `emp_changed` clock); `assault.md` 864 and 982-984 (Jamming Structure, Hacker Frigate, variants) → `jamming_structure/ENEMY.md`, `sector_jammer`, `pulsed_jammer`, `hacker_frigate/ENEMY.md`, `hacker_disruptor`, `emp_zone/HAZARD.md`; `PROJECT.md` bullet 361 (7,800 characters); the paragraph "EMP on structures" (old `global.md` 1527), which stands at the end of *Enemy difficulty* in `global_enemy_ai.md` and is not about difficulty: it is yours, move it to `global_hazards.md` → *EMP*. The index row *Hijack pulse* leads to `hacker_frigate/ENEMY.md`.
 
-**Correct:** `pulse_lock_seconds` of the Hacker Frigate is 1.0 on Very Hard, not always 0.
-**Undecided, new rows:** EMP Blast switches off enemies that do not answer EMP (Power Source, Bonus Drone), so they cannot be hit for its duration; the Ram Corvette is immune to EMP Blast but not to EMP zones and mines.
+**Correct:** `pulse_lock_seconds` of the Hacker Frigate is 1.0 on Very Hard, not always 0. "The Bonus Drone keeps the legacy freeze" (old `global.md` 1527, and the row "Ph11 t12" in `tests/README.md`) holds only for a drone without a route, which only tests make. In a mission it always flies a route, and a ship on a route answers an EMP (`base_enemy.gd` `answers_emp()`): it stops and can be shot. Confirmed in the engine.
+**Undecided, new rows:** EMP Blast switches off an enemy that does not answer EMP, and in the game that is only the Power Source, so it cannot be hit for the blast's duration; the Ram Corvette is immune to EMP Blast but not to EMP zones and mines.
 **Keep these traps:** all lock clocks count down with `x -= delta` and end at `x <= 1e-6`; a jammer in the hub is a child of `EnemyContainer`, never of `TacticalSpace`; no EMP and no sector jammer in Assault levels (lint L13); a brain with a beam overrides `on_emp_started()`.
 
 ### 5.8 Destructible parts
@@ -346,7 +383,7 @@ Values stay in the `HAZARD.md` files; `wreck/HAZARD.md` keeps its values and pie
 **Owns,** each under its own heading: the ladder (one way, in order, one hit may pass two steps, each step changes at least two things) with a table of the four ships' ladders and settings; reinforcements (doors warn first, a wrecked bay launches nothing, the cap, escorts die with their ship); the ram; the exhaust wake; what happens when a boss dies. Points for escorts: `scoring`.
 **Sources:** `global_combat.md` → *Boss phase ladder*, *Shield sector*, *Boss reinforcements*, *Capital-ship ram*, *exhaust trail* (old 355-473). The generator bubble as a rule is on `health_and_armour`.
 **`PROJECT.md` → *Per-entity behaviour docs* (403-441):** becomes a list of where the documents are, without descriptions of bosses. The remark that the level waits on the container's child count, so a wreck holds its section open, belongs to `assault_levels.md` → *The level director*. Boss facts are compared with `space_fortress/ENEMY.md` and `dreadnought/ENEMY.md` first.
-**Keep these traps:** `RamCycle.Params` has no defaults, and a ship with a braking limit calls `halt()` or coasts for kilometres; wake points come from methods, not lambdas, and `reset()` runs while the engines are off; two ladders on one ship need two drivers (the Dreadnought has a hull ladder and an engine ladder).
+**Keep these traps:** no field of `RamCycle.Params` has a default except `min_length` (0, never called off), so an owner sets them all; and a ship with a braking limit calls `halt()` or coasts for kilometres; wake points come from methods, not lambdas, and `reset()` runs while the engines are off; two ladders on one ship need two drivers (the Dreadnought has a hull ladder and an engine ladder).
 
 ### 5.10 Enemy behaviour
 
@@ -373,7 +410,7 @@ Values stay in the `HAZARD.md` files; `wreck/HAZARD.md` keeps its values and pie
 
 **Owns:** a mission is a list of stretches; the three ways a stretch ends; the clock moves waves on, not the player's kills; waves start in list order; what "all enemies gone" counts (rounds and mines too) and that it never waits for ever; what happens to ships and waves left over; events (laser columns, laser wall, skill challenges, Bonus Drones); where a ship appears; how a mission ends; the author's rules (what must not stand in a stretch that waits for all to be gone). Wave bonus: `scoring`.
 
-**Sources:** `assault_levels.md` → *Spawning*, *The level clock*, *The level director* (old `assault.md` 128-170, 220-251, 1019-1134, 1278-1297); `docs/assault-spawning-scoring-internals.md` lines 1-136: its numbered list of one spawn (2.3) is the clearest text, it goes to *Spawning*. **Leave the file in place**; the skill challenge task deletes it. Level 1's own facts stay together under *Level 1*; the converter's story there is history. `PROJECT.md` has no bullet for this task.
+**Sources:** `assault_levels.md` → *Spawning*, *The level clock*, *The level director* (old `assault.md` 128-170, 220-251, 1019-1134, 1278-1297); `docs/assault-spawning-scoring-internals.md` lines 1-136: its numbered list of one spawn (2.3) is the clearest text, it goes to *Spawning*. **Cut lines 9-136 out of that page** (its sections 1 and 2) once their text has a home, and leave its title and sections 3-8 as they are, because the game reference still links to section 4; the skill challenge task deletes the rest. Without the cut `check_move.py` would find every sentence still in place and prove nothing. Links to the two sections move to *Spawning*. Level 1's own facts stay together under *Level 1*; the converter's story there is history. `PROJECT.md` has no bullet for this task.
 
 **Correct:** the climax does not wait until the container is empty, it waits at most `enemies_cleared_timeout` (10 s in the last stretch) and then removes what is left.
 **Undecided, new rows:** the Space Fortress disappears after 240 s and the mission goes on; in `deep_space` the wave of 3.5 s stands before those of 2.0 and 3.0 s, so all three start at 3.5 s without their stagger, while lint and dock show the earlier times; `AssaultLayout.level_seed` is read by nothing.
@@ -390,7 +427,7 @@ Traps and gaps to keep (audit/level.md, section 6): the lint does not check that
 
 **Owns:** when a window opens and that nothing announces it; what spoils it (hull damage, not a hit a shield takes; healing never does); what it pays, that the combo does not multiply it, what a clean one does to the combo; that the difficulty does not change it; the table of the two challenges with start, length and pay. `docs/game/systems/scoring.md` keeps one short paragraph and a link; its *Base points* table and heading are read by a test and stay. The undecided point about the first hit in a window moves to this page.
 
-**The internals page** (`docs/assault-spawning-scoring-internals.md`, old lines 137-537; the first part was moved by the waves task):
+**The internals page** (`docs/assault-spawning-scoring-internals.md`, old lines 1-8 and 137-537; the waves task has cut out lines 9-136). A sentence that stood in both halves may be listed as the waves task's text: the row goes into your record.
 
 | Part | Goes to |
 |---|---|
@@ -418,9 +455,9 @@ Then **delete the file** and repair what names it: `docs/README.md`, `PROJECT.md
 
 **Page** `difficulty` (existing row). Rules with proof: audit/level.md, section 2.4.
 
-**Owns:** the four levels and where they are chosen; what they change (warnings, pauses, aim, decisions, teamwork, rockets, some tactics) and what never changes (health, damage, speed, size, reach, points); the table of factors, which stands in no document today: read it from `FACTORS`, `GLOBAL_FLOORS` in `enemy_difficulty.gd`; what a change reaches at once in the hub and after a restart in a mission; enemies without a difficulty. The hub's numbers are on `encounters`: link. Tactics that switch on per level are named as an idea, with a link to the enemy; no list of single values.
+**Owns:** the four levels and where they are chosen; what they change (warnings, pauses, aim, decisions, teamwork, rockets, some tactics) and what never changes (health, damage, speed, size, reach, points); the table of factors, which stands in no document today: read it from `FACTORS` and `GLOBAL_FLOORS` in `enemy_difficulty.gd`, **and the row for aim (`accuracy`) from the formula beside them**, because it is not in `FACTORS`: `ACCURACY_EASY_FACTOR` (half on Easy) and `ACCURACY_HARD_BONUS` (+0.15 on Hard and Very Hard), kept between 0 and 1; what a change reaches at once in the hub and after a restart in a mission; enemies without a difficulty. The hub's numbers are on `encounters`: link. Tactics that switch on per level are named as an idea, with a link to the enemy; no list of single values.
 
-**Sources:** `global_enemy_ai.md` → *Enemy difficulty* (old 1400-1527): the seam, the maps and the applier stay; the bullets per family (small craft, specialists, heavies, late systems; 5,500 characters) are compared with each `ENEMY.md` and removed; the busy-time rule stays; test duties go to `tests/README.md` → *Difficulty in tests*. `assault_levels.md` → *Difficulty variants* (old 485-536): masks and seeds stay; Level 1's variants stay under *Level 1*; its test lists go to `tests/README.md`. The roster's paragraph **Difficulty** (69-76) becomes a link. No `PROJECT.md` bullet.
+**Sources:** `global_enemy_ai.md` → *Enemy difficulty* (old 1400-1526; the paragraph "EMP on structures" behind it belongs to the jamming task): the seam, the maps and the applier stay; the bullets per family (small craft, specialists, heavies, late systems; 5,500 characters) are compared with each `ENEMY.md` and removed; the busy-time rule stays; test duties go to `tests/README.md` → *Difficulty in tests*. `assault_levels.md` → *Difficulty variants* (old 485-536): masks and seeds stay; Level 1's variants stay under *Level 1*; its test lists go to `tests/README.md`. The roster's paragraph **Difficulty** (69-76) becomes a link. No `PROJECT.md` bullet.
 
 **Correct:** in a mission not only the layout depends on the level: the Space Fortress, the turret pair, the jamming tower and its linked turrets take the chosen level too, because they fly no route; its escorts do not. `global.md` → `ShipConfig` "base of all ten entity configs": write no count, and remove the discrepancy row. The Sniper's three listed settings change on Hard as well.
 **Keep these traps:** a spawn for only some difficulties goes last in its wave, or the Normal seeds after it move; `SettingsState.DIFFICULTY_VALUES` is not a difficulty map; a shortened pause stays longer than the weapon's busy time, or the harder level fires less; tests write config through `privatise_config()`. Known gap: no number was play-tested.
@@ -451,6 +488,27 @@ Then **delete the file** and repair what names it: `docs/README.md`, `PROJECT.md
 **Undecided, new rows:** after "FINISH!" nothing leads back, and the race has no pause menu; losing the last hull in a race also opens the GAME OVER screen and pauses the game (from reading, not run); the mission text asks for a win, but any place finishes. Record the stale comment on `cruise_factor` in `race_participant.gd` as a row.
 **Keep this trap:** a pad's `disabled_duration` is longer than its `retrigger_cooldown`. No test covers a race rule: say it on the page.
 
+### 5.20 Wrecks and cover
+
+**Page** `wrecks_and_cover` (existing row, linked to the wreck's document today). Rules with proof: audit/combat.md, section 2.5. The page `hazards` exists already: that blasts count from a heavy hull's edge and that allies take no wreck blast stands there, link to it.
+
+**Owns:** what leaves a wreck; the table what each kind of cover blocks; explosive wrecks; hull pieces; the heavy ships crush wrecks; who uses cover and who holds fire behind it; how guided rockets go round it, and when they do not.
+**Table of cover:** ships, sight, player bullet, Sniper Shot, Mining Laser, enemy round, enemy beam, guided and plain enemy rocket, against wreck, asteroid, ghost hull piece and debris. The audit has it with proof. It stands only here. For the Mining Laser "stops" means: when the wreck or asteroid is the first body in the beam's line; behind a turret or a Heavy Gunship the beam passes over it.
+Values and the list of pieces stay in `wreck/HAZARD.md`, which links to the page; the chance of a wreck per ship stays in the roster's table.
+
+**Sources:**
+
+| Old text | What happens |
+|---|---|
+| `global_enemy_ai.md` → *Target and line of sight*, *Going round cover* (old `global.md` 932-959) | code stays, the rules leave |
+| `global_hazards.md` → *Hull crushing* (old 1019) | code stays |
+| `assault.md` → *Hazards*, from "Wrecks, structures and debris" to "Explosive wrecks" (old 1180-1208) | compared with `wreck/HAZARD.md`, completed there; the code of the death roll and the cap stays short |
+| the roster's "Hazards as tools" and "The four heavy ships on the battlefield" (old 737-757) | the best wording there is for the player: use it, leave a link; the single tricks are compared with the four `ENEMY.md` files |
+| `PROJECT.md` bullet 253 | split: guns and cover here; mass and steering to `global_enemy_ai.md` → *Enemy AI*; route ships to `enemy_routes` (compare) |
+
+**Correct:** the Heavy Gunship's hull is solid for the player, the other three are not.
+**Keep these traps:** a wreck kept inside a heavy hull is crushed, so a test frees the crusher; with no `HazardContainer` or a chance of 0 nothing is drawn from the random numbers; each gun checks its own line, `line_clear()` is never asked in `tick()`; sight tests wait a physics frame after placing bodies.
+
 ## 6. Entry points
 
 After all pages exist:
@@ -462,7 +520,7 @@ After all pages exist:
 - **`.claude/rules/`** (`enemies`, `projectiles_hazards`, `levels`, `open_space`): each names the system pages of its area in one line. At most 40 lines and 4,000 characters; no values.
 - **The documentation skill:** which file describes which folder; step 5 "shared parts have no page of their own" names the four files and the system pages.
 - **`docs/game-reference.md`:** no row of the 16 systems leads into `docs/architecture/`. **`docs/game-structure.md`:** links.
-- **Sweeps:** `grep -rn "Phase [0-9]\|Ph[0-9]\|(t[0-9]" ` over the module files: what is left is either in a part this epic does not own (*Player ship*, *Autoloads*, menus, modules, pickups) or is removed. `pointers.py all`: every pointer from a living document that is left becomes a link where that is easy. `check_move.py`, `check_migration.py coverage`: ok.
+- **Sweeps:** `grep -rn "Phase [0-9]\|Ph[0-9]\|(t[0-9]" ` over the module files: what is left is either in a part this epic does not own (*Player ship*, *Autoloads*, menus, modules, pickups) or is removed. `pointers.py all`: every pointer from a living document that is left becomes a link where that is easy. `check_move.py t23`, `check_migration.py coverage`: ok.
 
 ## 7. The closing lookup and the report
 
@@ -475,19 +533,19 @@ After all pages exist:
 
 **A second reader for truth.** One subagent takes three rules from each of the 16 pages, proves or disproves them in the code and reports `file:line`. Correct what is wrong and look for its neighbours.
 
-**Closing.** `check_move.py all` prints `moves: ok (22 records)`; `check_migration.py coverage` ok; `pointers.py` clean; the gate green. Then the dossier `docs/epics-done/cmy7e55mf00izo32xr8unk4rf/` (`PRD.md`, `SOURCES.md`, `REPORT.md`) and `## Phase 3 - as built` in `docs/ideas/cmy68ho4g00wxqs2ygi46oxq3/DECISIONS.md`. The report has: sizes of all documents before and after, rows per fate, both lookups with their misses, corrections, open questions for the owner with the Mining Laser first, and a list for the next phase: which `ENEMY.md`, `HAZARD.md` and `RACER.md` files repeat a system page and what they should link to.
+**Closing.** `check_move.py all` prints `moves: ok` with 23 records (t2-t23 and t9b); `check_migration.py coverage` ok; `pointers.py` lists only its three false alarms; the gate green. A sentence that is gone without a row may have been changed by another epic meanwhile: `git log -p 01e09660.. -- <page>` shows it; give it the fate `history` with that commit as the reason, in `migration/t23.md`. Then the dossier `docs/epics-done/cmy7e55mf00izo32xr8unk4rf/` (`PRD.md`, `SOURCES.md`, `REPORT.md`) and `## Phase 3 - as built` in `docs/ideas/cmy68ho4g00wxqs2ygi46oxq3/DECISIONS.md`. The report is written from the records: read *Dropped*, *Corrected* and *Not confirmed* at the end of every `migration/*.md`, because your prompt has only the last task's report. It has: sizes of all documents before and after, rows per fate, what was dropped and what could not be confirmed, both lookups with their misses, corrections, open questions for the owner with the Mining Laser first, and a list for the next phase: which `ENEMY.md`, `HAZARD.md` and `RACER.md` files repeat a system page and what they should link to.
 
 ## 8. Risks
 
 | Risk | Guard |
 |---|---|
-| A fact is lost | `check_move.py`: every vanished sentence needs a row; the row limit makes lazy rows impossible |
+| A fact is lost | `check_move.py`: every vanished sentence and table row needs a row; a row reaches no further than its paragraph; what it covers without quoting it, and old numbers that its new page does not have, are printed to be read. A dishonest or careless row can still pass: the second reader and the lookup are the guard against that |
 | A reworded rule means something else | proof in the code for each rule; the second reader in section 7. No automatic check can see this |
 | A fact is kept but not found | plain headings, *On this page*, borders between pages, the lookup |
 | The split breaks links silently | the gate finds links with a heading; `pointers.py` finds the others; whole-page links are searched by file name |
 | Tasks run at the same time and edit one file | the board has run the tasks of an epic one after another on one branch so far. After the split most tasks touch different files; `PROJECT.md` and the index are shared, but each task edits its own lines |
-| The loadout epic edits `assault.md` or `global.md` meanwhile | its sections stay where they are, with their headings |
-| A task is larger than its size suggests | areas are 11,000-35,000 characters of old text. A run that cannot finish keeps its record and notes, and the next one continues |
+| The loadout epic edits `assault.md` or `global.md` meanwhile | its sections stay where they are, with their headings, and belong to no task's area. A task's check looks at its own areas and at what its own change removed since the last commit, so another epic's edits do not turn it red |
+| A task is larger than its size suggests | areas are 5,000-34,000 characters of old text (the split of `global.md` moves more, but rewords nothing). A run that cannot finish keeps its record and notes, and the next one continues |
 | The gate's time | the new check reads one folder and one table |
 
 ## 9. Out of scope
@@ -496,3 +554,22 @@ After all pages exist:
 - Player and game-wide systems (overheat, dash, flight and boost, aiming and camera, weapon modes, loadout, ship modules, saves, pickups, mission select, dialog, menus and HUD, Infiltration).
 - Converting `ENEMY.md`, `HAZARD.md`, `STRUCTURE.md` and `RACER.md` files, and replacing their repeated rules by links; the mission page of Edelia; templates for further kinds.
 - The roster's heading *First-pass roster (IDEAS §36)*, which a test reads; splitting `tests/README.md`; stale code comments no row in scope names.
+
+## 10. Answers to the first plan review
+
+| # | Finding | Answer |
+|---|---|---|
+| 1 | lost table values not seen | a table row is one sentence, a piece with a digit counts from 6 characters. Both of the review's cases are now reported row by row. Added: numbers of an old sentence that its new page lacks are printed |
+| 2 | the record is too easy to satisfy | a row stays inside its paragraph, list item or table; a home is the beginning of a heading or bold opening; missing records fail `all`; covered sentences are printed. Section 8 no longer claims more than that |
+| 3 | conditions of the two splitting tasks | names of `.md` pages are ignored; a pointer whose heading name changed gets a row; section 4.3 and both tasks say so |
+| 4 | text shared by two tasks | all records are read together, the row belongs to the task that made the change, and a task is told at once what it removed elsewhere. Old line 1527 of `global.md` belongs to the jamming task; the waves task cuts lines 9-136 out of the internals page |
+| 5 | `pointers.py` | reads new files, skips deleted ones, and reports a pointer to a page that does not exist |
+| 6 | EMP Blast and the Bonus Drone | corrected in section 5.7, the audit and the research: only the Power Source |
+| 7 | whom the Mining Laser hurts | worded by the first body in the line, in the summary, section 5.1, 5.20, the audit, the research and the decision log |
+| 8 | the closing task's sources | every record ends with *Dropped*, *Corrected*, *Not confirmed*; the closing task reads them |
+| 9 | the test guide | in section 3 and the first task |
+| 10 | hazards and wrecks | two tasks with areas of their own, sections 5.6 and 5.20 |
+| 11 | the row for aim | in section 5.16 and its task |
+| 12 | baiting a salvo into an escort | friendly fire on `projectiles`; values in the Missile Corvette's document |
+| 13 | defaults of the ram's settings | corrected in section 5.9 |
+| 14 | false alarms of `pointers.py` | three; the fourth is repaired by the task about the level tools |

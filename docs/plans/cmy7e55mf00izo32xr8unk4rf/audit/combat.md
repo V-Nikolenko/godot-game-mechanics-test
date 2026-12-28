@@ -345,7 +345,7 @@ Proof: `player_base.gd` (`abilities_locked()`, `MIN_BOOST_EFFICIENCY` 0.15, `app
 - A guided rocket caught by an EMP flies straight for the rest of its life and still explodes.
 - **Hijacking.** Hacker: 0.9 s yellow (any damage, an EMP or its time running out cancels it), then 1.6 s white pulse; a dart claims each homing rocket within 650 px in sight, at most 3. Your rocket turns amber, comes back at 380 px/s for 2.5 s, blasts you for 18 (never 100). It can be shot, out-turned, lured into an enemy (100), or ended by killing the Hacker. Missiles Barrage cannot be hijacked. Inside a lit jammer a rocket cannot be claimed.
 
-**Undecided:** Ram is immune to the module but not to mines and zones (C6). Power Source and Bonus Drone are frozen untouchable by the module (C5).
+**Undecided:** Ram is immune to the module but not to mines and zones (C6). The Power Source is frozen untouchable by the module (C5); the Bonus Drone only without a route, which the game never has.
 
 ### 2.7 `destructible_parts`
 
@@ -456,9 +456,9 @@ Text today: global.md 757-793 (API), ENEMY.md *Squad reactions*.
 |---|---|---|
 | **C1** | `player_base.gd` `_apply_damage()` | its own comment, global.md *Shield* and SHIP_MODULES.md say damage reduction applies only when health takes the hit; `effective` is computed before `TempHealth.take_damage()`, so temporary health is spared too. `test_player_damage_chain.gd` names only health |
 | **C2** | `shield_component.gd` `_restart_regen()` | header and global.md: a charge returns after 5 s **without damage**. Only losing a charge restarts the clock, so with no charge left, hull hits do not delay it |
-| **C3** | `beam_behavior.gd` `tick()` | the Mining Laser cannot hurt an ordinary ship. The ray stops at the first layer-1 body that does not answer `is_laser_blocking()` false, and that body is left out of the targets. Fighter, Gatling, Sniper, Bomber, Swarm, Razor, Corvette, Support, Hacker, Mine Layer, Tender, Twin, Salvage and Bonus Drone all keep the default layer 1 and lack the method. It burns only fixed structures, the exposed Ram, the Gunship and boss parts. Same cause as the known asteroid row, far larger effect; it also empties the Final Resort / damage pickup rows (the only weapon they help). No test fires it at a plain ship. **Confirmed in the engine afterwards** (2-research.md, section 3) |
+| **C3** | `beam_behavior.gd` `tick()` | the Mining Laser cannot hurt an ordinary ship that it meets first. The ray stops at the first layer-1 body that does not answer `is_laser_blocking()` false, and that body is left out of the targets. Fighter, Gatling, Sniper, Bomber, Swarm, Razor, Corvette, Support, Hacker, Mine Layer, Tender, Twin, Salvage and Bonus Drone all keep the default layer 1 and lack the method. It burns fixed structures, the exposed Ram, the Gunship and boss parts, and because it passes through these, also an ordinary ship **behind** one of them (what counts is the first body in the line; corrected after the plan review). Same cause as the known asteroid row, far larger effect; it also empties the Final Resort / damage pickup rows (the only weapon they help). No test fires it at a plain ship. **Confirmed in the engine afterwards** (2-research.md, section 3) |
 | **C4** | `parry_module.gd` | menu: "Negates all incoming damage"; a shield charge is still spent, because `consume_one()` comes first |
-| **C5** | `emp_blast_module.gd` `_stun_enemy()` | an enemy that does not answer EMP (Power Source, Bonus Drone) gets `PROCESS_MODE_DISABLED`, which takes it out of physics: 5 s in which it **cannot be hit** |
+| **C5** | `emp_blast_module.gd` `_stun_enemy()` | an enemy that does not answer EMP (Power Source; **not** the Bonus Drone, which always flies a route in the game and so answers, `base_enemy.gd` `answers_emp()`, confirmed in the engine by the plan review) gets `PROCESS_MODE_DISABLED`, which takes it out of physics: 5 s in which it **cannot be hit** |
 | **C6** | `emp_blast_module.gd` `_IMMUNE_CLASSES` | Ram Corvette immune to the module, but `EmpPulse` (EMP zone, placed mine) stuns it |
 | C7 | `hazards.gd` `pulse_damage()` | groups `enemies`, `player` only: allied fighters take no hull stress, no wreck blast, no placed mine, though beams and rocks hurt them |
 | C8 | `squad_comms.gd` `ALLY_DESTROYED` | posted, never read |
@@ -535,7 +535,7 @@ Text today: global.md 757-793 (API), ENEMY.md *Squad reactions*.
 | Boss frees itself, not the death sequence; the explosion hangs on the host | assault.md 1265-1268 |
 | A boss that lingers must silence its weapons itself | BULLET_POOL.md §6 |
 | Never write to what `load()` returns; use `privatise_config()` in tests of variant scenes | assault.md 1245, `base_enemy.gd` |
-| New enemy with a layer-1 body: without `is_laser_blocking()` false the Mining Laser ignores it (C3) | nowhere |
+| New enemy with a layer-1 body: without `is_laser_blocking()` false the Mining Laser stops at it and does not hurt it (C3) | nowhere |
 | Switching `monitorable` on an area that already overlaps reports nothing: switch the shape too | `wreck.gd` `_arm_contact()`; global.md 1065 in passing |
 | Test: a wreck kept inside a heavy hull is crushed; free the crusher | global.md 1019 |
 | Test: hazards with `add_child_autofree`, the registry is static | global.md 1069 |
@@ -543,7 +543,7 @@ Text today: global.md 757-793 (API), ENEMY.md *Squad reactions*.
 
 ## 7. Not covered
 
-- C3 was confirmed in the engine after this audit; C5 and the roll's behaviour are read from code only.
+- C3 was confirmed in the engine after this audit, and the Bonus Drone half of C5 was disproved there; the Power Source half and the roll's behaviour are read from code only.
 - Existing `ENEMY.md`, `HAZARD.md`, MINES.md and BEAMS.md were **not** compared line by line with the paragraphs marked "drop after a diff". Do that before deleting.
 - `AnchorIdle` leash numbers, `IdleProfile` numbers and the Fighter's reaction precedence were read in the documents and only spot-checked.
 - Race combat (`race_level_config.gd`, `wall_impact.gd`, racers' lunges, race lasers) belongs to the other agent.
