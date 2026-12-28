@@ -1209,6 +1209,26 @@ the race hazards and Level 1's laser columns cannot be silently narrowed, and pi
 not loosen the check. A new index section goes into the test's lists. It cannot tell whether a sentence or a status is true. Run it
 alone with `godot --headless --path . -s addons/gut/gut_cmdln.gd -gtest=res://tests/integration/test_docs_integrity.gd -gexit`.
 
+### What a new enemy owes
+
+For a new scene `assault/scenes/enemies/<dir>/<dir>.tscn` with a `BaseEnemy` root. One line per duty.
+
+| Duty | Fails without it | Detail |
+|---|---|---|
+| A `<dir>_config.tres` with a `threat_cost`, listed in the test's table | `test_threat_cost.gd` | [Enemy roster](../docs/enemy-roster.md) → *Threat costs* |
+| A difficulty map on the config, or an `EXEMPT` reason | `test_difficulty_roster.gd` | [Enemy difficulty](../docs/architecture/modules/global.md#enemy-difficulty-the-seam-the-maps-and-the-applier-phase-16-t3) |
+| A pool rule or `POOL_EXEMPT` reason for a tuned family's scene pools; `MINE_DROPPERS` for a mine layer | `test_difficulty_roster.gd` | [Difficulty in tests](#difficulty-in-tests-phase-16) |
+| A both-modes entry | `test_mode_compatibility.gd` | [Both modes](#both-modes-phase-17-a-new-enemy-owes-an-entry) |
+| Route actions for a `WaveBuilder` enemy with an `EnemyMover`, or a `ROUTE_EXEMPT` reason | `test_mode_compatibility.gd` | [Cues and route actions](../docs/architecture/modules/assault.md#cues-and-route-actions--routeactions-phase-15-t4) |
+| An `ENEMY.md` with a combat verb, the design checklist and a *Known gaps* line, or a *Variants* paragraph in its base's file | `test_enemy_docs.gd` | [Enemy template](../docs/standards/templates/enemy.md) |
+| A row in *Roster at a glance* with the same verb | `test_enemy_docs.gd` | [Roster at a glance](../docs/enemy-roster.md#roster-at-a-glance) |
+| A row in the game reference | `test_docs_integrity.gd` | [The documentation check](#the-documentation-check-a-broken-link-or-a-missing-index-row-fails) |
+| A contact-damage roster row | `test_enemy_contact_damage.gd` | [The exceptions](#the-exceptions-the-integrity-tests-the-boss-tests-the-module-unlock-gate-and-the-enemy-contact-damage-invariant) |
+| A contact hitbox geometry roster row | `test_contact_hitbox_geometry.gd` | [The exceptions](#the-exceptions-the-integrity-tests-the-boss-tests-the-module-unlock-gate-and-the-enemy-contact-damage-invariant) |
+| A hurtbox roster row | `test_enemy_hurtbox_geometry.gd` | [The exceptions](#the-exceptions-the-integrity-tests-the-boss-tests-the-module-unlock-gate-and-the-enemy-contact-damage-invariant) |
+| A readable outline and a size class | `test_sprite_readability.gd` | [Coverage today](#coverage-today) |
+| A scaled `StateLight` or a `NO_LIGHT` reason, and no light covered by art | `test_state_light_sizes.gd` | [StateLight](../docs/architecture/modules/global.md#statelight--state_lightgd) |
+
 ### Both modes (Phase 17): a new enemy owes an entry
 
 `integration/test_mode_compatibility.gd` fails any scene under `assault/scenes/enemies/` with a `BaseEnemy` root that has no
@@ -1245,7 +1265,9 @@ only; behaviour detail stays in the family's own suite.
   scales them (`test_difficulty_seam.gd::test_privatise_config_keeps_writes_on_a_variant_scene` pins both).
 - **Read the value the entity actually uses** (the config field after the spawn, a built pool's child count, a brain var), not the
   map. A route ship (a `RouteFollower` child) is always Normal.
-- **A fairness inequality over a tagged field** goes into `helpers/difficulty_inequalities.gd` as a static check, never a lambda.
+- **Before tagging a field with a difficulty lever,** search `tests/` for an inequality that reads it. Give the field a floor or
+  a ceiling, and add the fairness inequality over a tagged field to `helpers/difficulty_inequalities.gd` as a static check,
+  never a lambda.
 - **`integration/test_difficulty_roster.gd` fails a new enemy that has not answered the difficulty question:** its config needs a
   difficulty map (or an `EXEMPT` reason), a scene `BulletPool` beside a tuned cooldown / decision field needs a row in
   `helpers/difficulty_pool_rules.gd` (or a `POOL_EXEMPT` reason), a mine-laying family goes on `MINE_DROPPERS`, and every registry

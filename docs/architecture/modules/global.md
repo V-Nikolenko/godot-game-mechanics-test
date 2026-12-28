@@ -231,7 +231,10 @@ func _on_hit(damage: int) -> void:
 
 `ArmorQuery.deflects(area, hit_box)` is the one place a player projectile (`bullet.gd`, `homing_missile.gd`,
 `warhead_missile.gd`, each through its kept `_hit_is_deflected` wrapper) asks whether the hurtbox it overlapped
-refused the hit. The hurtbox's parent may answer `deflects_hit(hit_box: HitBox) -> bool` (hit-aware, tried first) or
+refused the hit. **A new target that must deflect a shot without consuming it answers `is_armored()` or
+`deflects_hit()`.** An armoured hull that covers its own parts depends on this: if crossing the hull used up the shot, the
+parts, and so the boss, could not be killed.
+The hurtbox's parent may answer `deflects_hit(hit_box: HitBox) -> bool` (hit-aware, tried first) or
 the older hit-blind `is_armored() -> bool` (the retired space station's core implemented only this; the Carrier and the Space Fortress answer both and are
 armoured for their whole life). Projectiles do not duck-type either method directly any more.
 
@@ -239,7 +242,8 @@ armoured for their whole life). Projectiles do not duck-type either method direc
 `accepted_damage_types`, plus `Health` and a `Sprite2D` named `Sprite`; built in `_ready()` if the scene omits them) is
 the first reusable breakable part. It never connects `received_damage` (that carries no type): it classifies each
 `HitBox` itself. `breaks_on(hb)` is true for `DamageType.ROCKET` or a projectile answering `is_high_impact()`
-(`Bullet.is_high_impact()` returns `unlimited_pierce`, the player's Sniper Shot); a break applies `hb.damage` to the
+(`Bullet.is_high_impact()` returns `unlimited_pierce`, the player's Sniper Shot; a later heavy weapon opts in the same
+way); a break applies `hb.damage` to the
 plate's Health, anything else emits `deflected(hit_box)`. `deflects_hit(hb)` = "not alive, or not breakable". The
 projectile's query and the plate's own `area_entered` have no defined order, so both go through one idempotent
 `_resolve(hb)`: the first caller decides and applies damage, later callers read the recorded answer. A rocket is
@@ -525,6 +529,8 @@ type, otherwise creates a default, exposes it as `contact_profile`, and calls
 | `EXPLOSIVE` | on only while armed | `contact_made(area)`, then `detonate()` |
 | `ARMOR` | on from `setup()`, armable | `contact_made(area)`; never detonates, never harms its owner; with `shove_speed > 0` also duck-typed `apply_knockback(dir * shove_speed)` on the touched hurtbox's parent (`OpenSpacePlayerShip` adds to `velocity`; `PlayerFighter` uses the base shove) |
 
+- **The `ARMOR` shove** goes into the Open Space ship's `velocity`. Never send it through `apply_knockback_motion()`
+  there: that clamps the ship to the Assault bounds.
 - **Damage is always the hitbox's own `damage`** (`config.collision_damage`); "ramming only hurts while
   committed" is full damage while armed and none at rest.
 - `set_armed(bool)` (RAMMING / EXPLOSIVE / ARMOR only; a no-op otherwise) toggles `monitorable` + `monitoring` with
@@ -683,8 +689,9 @@ projectile stays the most vivid thing on screen. Brains resolve it duck-typed
 (`actor.get_node_or_null("StateLight")`).
 
 **Size.** The host light's `scale` is authored per scene by the hull's longest drawn side (used rect × sprite scale): up to 40 px →
-1.0, up to 120 px → 1.5, above → 2.0. Part lights (`Modules/*/Light`) keep their own scale. Power Source, Bonus Drone and Support
-Ship have no host light (glow / never attacks / projector and tether). A new enemy owes `tests/integration/test_state_light_sizes.gd`.
+1.0, up to 120 px → 1.5, above → 2.0. Part lights (`Modules/*/Light`) keep their own scale. Power Source, Bonus Drone, Support
+Ship, Space Fortress and Dreadnought have no host light (glow / never attacks / projector and tether / their parts' lights);
+the test's `NO_LIGHT` gives the reason. A new enemy owes `tests/integration/test_state_light_sizes.gd`.
 
 **Seen.** A light must not lie under opaque art drawn after it, and a part's `Light` comes after its `MountSlots` (the gun heads are built
 at runtime). The same file sweeps every scene under `assault/scenes/enemies/` for both (tree order, `z_index`, `show_behind_parent`).

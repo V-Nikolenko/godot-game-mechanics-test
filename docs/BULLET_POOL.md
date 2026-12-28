@@ -31,10 +31,11 @@ add_child(bullet_pool)  # ← triggers pool._ready()
 
 The pool's `_ready()` fires immediately and:
 
-1. **Resolves the active container** via parent chain
-   - Pool is a child of the ship
-   - Ship is a child of `enemy_container` (or level container)
-   - Pool finds it via: `get_parent().get_parent()`
+1. **Resolves the active container** (`resolved_container()`). The first match wins:
+   - the `container` export, when it is set
+   - the nearest ancestor in the group `BulletPool.CONTAINER_GROUP` (`projectile_container`): the level's
+     `enemy_container`, the hub's `EnemyContainer`, a boss's escort container
+   - else the grandparent, `get_parent().get_parent()` (pool → ship → container)
 
 2. **Calls `_prewarm()`** to pre-allocate bullets
    - Creates `pool_size` bullet instances
@@ -239,7 +240,6 @@ The Missile Corvette fires `EnemyRocket`s (`assault/scenes/projectiles/enemy_roc
   `expired -> queue_free`, and each frees itself. Still exactly one owner at every instant.
 - Rockets stay in the enemy container, whose child count an `ENEMIES_CLEARED` section polls, so a Missile Corvette must never
   spawn in one (`test_engagement_deadline.gd` *(retired in Phase 15 t20b)*). Rockets never enter `enemies` or `ScoreTracker`.
-- The container-injectable `BulletPool` stays deferred (to the first nested launcher, Ph10 Carrier hangars).
 
 Tests: `tests/integration/test_enemy_rockets.gd`, `test_enemy_bullet_lifetime.gd`, fixture `tests/helpers/rocket_launcher_fixture.gd`.
 
@@ -263,9 +263,9 @@ When a ship is created via `WaveManager`:
 2. `entity.global_position = spawn_pos` — position it
 3. `enemy_container.add_child(entity)` — add to level, triggers `entity._ready()`
 4. In `entity._ready()`: `add_child(bullet_pool)` — pool added as ship child, triggers `pool._ready()`
-5. Pool's `_ready()`: `_container = get_parent().get_parent()` → resolves to `enemy_container` ✓
+5. Pool's `_ready()`: `resolved_container()` → `enemy_container`, found by its group (`WaveManager` adds it) ✓
 
-This parent chain is the linchpin of the design. The pool auto-discovers where to deploy active bullets.
+The pool finds where to deploy active bullets by itself. The `container` export overrides the search.
 
 ---
 
@@ -300,9 +300,9 @@ The Fighter, the Gatling Interceptor and the Sniper (a `RailPool` of 2, not pers
 (`EnemyRounds.PULSE / SCATTER / GATLING_STREAM / RAIL / HEAVY_SHELL / RING` — inherited scenes of `enemy_bullet.tscn`, each with its
 own speed, damage, look and `ProjectileLifetime`). Rules the pool relies on:
 
-- **A pool is a direct child of the enemy root**, never of an `AttackController`. `BulletPool._ready()` resolves its
-  container as `get_parent().get_parent()`; a pool under a controller would put live bullets under the *ship*, and they
-  would move with it. (`FighterBrain`'s `AimedPool` / `ForwardPool` and the Gatling's `StreamPool` follow this;
+- **A pool is a direct child of the enemy root**, never of an `AttackController`. Where no ancestor is in the container
+  group (a bare test harness), the pool takes its grandparent: a pool under a controller would put live bullets under the
+  *ship*, and they would move with it. (`FighterBrain`'s `AimedPool` / `ForwardPool` and the Gatling's `StreamPool` follow this;
   `test_fighter.gd` asserts it.)
 - **One pool per round per shooter.** The Fighter has two (Pulse for its aimed burst, Scatter for its forward burst).
 - **`EnemyBullet.reset()` restores the scene's own authored speed and damage** (captured in `_ready()`), so a pooled round
