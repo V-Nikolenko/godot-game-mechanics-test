@@ -121,11 +121,27 @@ support_ship/
 └── support_ship_config.gd / .tres
 ```
 
-Tests: `tests/integration/test_support_ship.gd` (structure, config, contact 0 in both harnesses, SEEK_WARD, DISENGAGE, suspend;
+---
+
+## Tests
+
+`tests/integration/test_support_ship.gd` (structure, config, contact 0 in both harnesses, SEEK_WARD, DISENGAGE, suspend;
 t12: pulse, budget, range, unrepairable ward, blocked line, projection, lapse (freed, EMP, switch), a real bullet, Ram pairing;
 t11: ward choice and its filters, switch hysteresis, retarget on free / kill / suspension / range / view, the grace, follow, jink, evasion,
 facing and the Assault view clamp, dual-mode; Phase 19: the shield behind a wreck, real rays) plus the roster rows in `test_enemy_contact_damage.gd`, `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd`,
 `test_base_enemy.gd` and a case in `test_enemy_dual_mode.gd`.
+
+What the `test_support_ship.gd` rows hold, controls included:
+
+- **Shell:** one r 34 circle shared by body, hurtbox and contact box; a folded `Projector` and a hidden world-space `Tether`;
+  every config field; a `ContactProfile` in mode NONE that deals 0 on touch (control: an opened box does hurt);
+  `can_be_repaired()` false; `follow_distance` held from the nearest live ally, never another support.
+- **Ward choice:** a Bomber over a Fighter, a hurt Fighter near the player wins; never a support, a route ship, a claimed
+  ward, a lone swarm drone, a non-combatant or a Bonus Drone; the 890 / 910 px search edge.
+- **Switching:** never at 1.2×, at 1.4× only after `min_ward_seconds`; a new ward on the tick after the old one is freed,
+  killed or route-driven; the Assault grace counts from entering the view.
+- **Movement:** the soft anchor; the jink (control: none); evasion of a 200 px/s stub over four seeds (control:
+  `evade_speed` 0 is caught); the Assault view clamp, with `is_supporting()` read on the frame the camera `offset` pans.
 
 ---
 

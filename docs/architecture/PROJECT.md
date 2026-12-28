@@ -82,7 +82,8 @@ Detail and APIs: [global.md](modules/global.md).
 
 ## Conventions
 
-General code rules are in the [coding standards](../standards/gdscript.md). The bullets below describe single systems and
+General code rules are in the [coding standards](../standards/gdscript.md); tests and gates are described in
+[tests/README.md](../../tests/README.md). The bullets below describe single systems and
 wait for their own pages; new text does not go here.
 
 - **Every level is checked by rules, not pinned (Phase 15 t8).** `LayoutLint.check(layout, difficulty)` (L1-L15: route shape, no pop-in / pop-out
@@ -229,80 +230,9 @@ wait for their own pages; new text does not go here.
   COMMIT (white) / VENTING (orange: a hull cooling with its weak points open, or a critical boss core) / SHIELDED (cyan: sustaining
   a shield). COMMIT means **the aim is frozen** and shows from the tick the attack direction can no longer change, so a feint or a
   fake can only ever show CHARGING (the two exceptions, a wreck's fuse and the Hijack Pulse, are listed in global.md). A large enemy's parts each carry their own (`Modules/<Part>/Light`). Its texture is a radial gradient built in code, never scene-authored, so it
-  never trips the sprite-transparency gate below. Recipe: [global.md](modules/global.md) →
+  never trips the sprite-transparency gate
+  ([tests/README.md](../../tests/README.md) → *Coverage today*). Recipe: [global.md](modules/global.md) →
   *StateLight*.
-- **Testing:** **GUT 9.7.1**, vendored in `addons/gut/`, enabled from the
-  `[editor_plugins]` section of `project.godot`. Tests live in `tests/` and run headless:
-  `godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`.
-  The suite is almost entirely **characterization**: it pins behaviour as it is today, bugs
-  included, so any behaviour change shows up as a failing test rather than as silence. The
-  exceptions are the integrity tests — `tests/integration/test_resource_uid_integrity.gd`
-  (every `[ext_resource]` UID matches the UID its target declares, resolves to a file that
-  actually declares it, is not claimed by two files at once, and the same for the UID-only
-  references in `project.godot` / `export_presets.cfg`),
-  `tests/integration/test_suite_integrity.gd` (every `tests/**/test_*.gd` compiles and extends
-  `GutTest`, because GUT otherwise drops an unloadable test script with only a warning and still
-  exits 0), `tests/integration/test_gut_local_patches.gd` (the three local patches
-  `addons/gut/LOCAL_PATCHES.md` documents are still applied, since re-vendoring GUT drops them
-  and the resulting breakage is silent) and `tests/integration/test_project_load_integrity.gd`
-  (every `.tscn`/`.tres`/`.gd` outside `addons/` loads, instantiates and compiles, and the engine
-  logs nothing while it happens — the gate's `--import` step never loads a scene at all and its
-  `--quit` step boots only `res://boot/…`, so everything reachable only from an assault level,
-  the race sub-mode, the hub or infiltration was previously unloaded by any gate step)
-  and `tests/integration/test_enemy_contact_damage.gd` (the only one over **balance data**:
-  every assault enemy's contact `HitBox` deals the damage its `*_config.tres` declares, which
-  is otherwise dead the moment a subclass forgets the re-apply above)
-  and `tests/integration/test_contact_hitbox_geometry.gd` (its geometry companion: a contact
-  `HitBox` must carry the body `CollisionShape2D`'s transform, not just its `Shape2D` — copying
-  the shape alone drops the scale that sizes it, so the gunship rammed with an 18 px box against
-  a 41.5 px hull)
-  and `tests/integration/test_entity_sprite_transparency.gd` (the only invariant over **art**:
-  no texture an entity under `assault/scenes/{enemies,player,projectiles,hazards,allies}` draws
-  over the game world may be 90%+ fully opaque, because a painted-in background renders as a card
-  that cuts a hard rectangle out of the starfield — the retired space station's `station_core.png` shipped at 100% and no
-  gate step could see it, since `--import` loads no scene and `--quit` boots only `res://boot/…`.
-  It reads scenes through `PackedScene.get_state()` rather than instantiating them, and resolves
-  `Sprite2D.texture`, `AnimatedSprite2D.sprite_frames` and `AtlasTexture.atlas` — a
-  `Sprite2D`-only walk finds 9 textures and four of the five roots contribute nothing)
-  and `tests/integration/test_sprite_readability.gd` (Phase 17: enemy hulls, rockets and mines can be told from the hub's
-  background and from the clouds, and every hull is the size of its class; a dark sprite is
-  fixed with `scripts/rim-sprite.sh`, which shares `scripts/lib/sprite_edge.gd` with the gate)
-  and `tests/integration/test_enemy_hurtbox_geometry.gd` (the other side of the same collision
-  pair: every assault entity's `HurtBox` must **cover** its body `CollisionShape2D`, so armour is
-  a damage *rule* on a full-size hurtbox and never an absent one — it carries a permanent
-  boundary test that applies the rejected "narrow a boss hurtbox to its core" proposal (first "narrow the station core to 88 x 240") to a live
-  Space Fortress and asserts it fails)
-  and `tests/integration/test_player_bullet_lifetime.gd` (the projectile-lifetime rule above:
-  every `WeaponBehavior` subclass — enumerated from the project class list, so a *future* one is
-  covered too — hands off its bullet's lifetime, a pooled bullet is **not** freed by the same
-  change, a bullet is consumed by its first damaging hit, and a deflected hit does not consume it)
-  and `tests/integration/test_config_instance_isolation.gd` (the config-copy rule above: no two
-  entity instances share a config object, the copy is value-identical to the shipped `.tres`, and
-  every config class stays flat enough for a shallow `duplicate()` to be a complete copy — the
-  roster is a directory sweep, so a new enemy is covered the day it lands)
-  and `tests/integration/test_signal_emit_arity.gd` (a signal's declared parameter list is never
-  checked by the engine against how it is actually emitted — the 2026-09-03 honesty fix to
-  `Health.amount_changed`/`State.state_transition` only helped a reader, not the engine — so this
-  sweeps every self-emitted signal project-wide and asserts declared arity matches every
-  `.emit()` call site; its first run caught the same drift live in `MovementController`'s
-  `action_single_press`/`action_double_press`, fixed alongside it)
-  and `tests/integration/test_collision_layer_names.gd` (every collision layer bit used anywhere
-  is named in `project.godot [layer_names]`, and every named layer has a matching
-  `CollisionLayers` constant)
-  and the Phase 17 roster gates (`test_mode_compatibility.gd`: every enemy lives, does its job and dies under one spec in both
-  worlds; `test_enemy_docs.gd`: a checklist and a roster-page row per enemy; `test_state_light_sizes.gd`: light scale by hull
-  length) and the Phase 4 specialist gates (below)
-  — plus the boss family (`test_boss_death_sequence.gd`, `test_fortress_incoming_damage_paths.gd`, the fortress suites) and `tests/integration/test_enemy_mover_single_writer.gd`
-  (the AI single-writer rule above).
-  The Phase 4 specialist gates: in `test_sniper.gd` / `test_ram_corvette.gd` / `test_bomber.gd`, the behaviour rows of each
-  specialist; the ordnance / armour / line-of-sight primitives are covered by `test_enemy_ordnance.gd`, `test_armor_query.gd`,
-  `test_line_of_sight.gd` and the `ContactProfile` ARMOR rows in `test_contact_profile.gd`. Level 1's spawns are checked by layout
-  lint rules, not pinned (above).
-  A few characterization files also carry a handful of clearly-marked **intent** tests, which say
-  so in a comment (e.g. `test_health_component.gd::test_amount_changed_declares_the_int_it_emits`).
-  Read [`tests/README.md`](../../tests/README.md) before adding a test — it documents the
-  save-file sandbox, and the signal-arity trap that will otherwise fail tests for reasons
-  unrelated to the code under test.
 - **Hazards (enemy rework phase 6):** (1) **hazards are sampled by the body** — a hazard node answers duck-typed
   `hazard_info() -> HazardInfo` and registers in `_enter_tree()` / unregisters in `_exit_tree()` (a *pooled* hazard, i.e. a mine, registers on `launch()` instead) with the static `Hazards`
   registry (`global/hazards/`); ships query `Hazards.accel_at / penalty_at / around`, no `Area2D` field, collision bit 12

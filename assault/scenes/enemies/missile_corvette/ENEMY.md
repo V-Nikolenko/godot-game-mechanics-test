@@ -104,9 +104,28 @@ missile_corvette/
 ```
 
 Rockets: `assault/scenes/projectiles/enemy_rockets/` (`EnemyRocket`, `EnemyRocketScenes`, five scenes).
-Tests: `tests/integration/test_missile_corvette.gd`, `test_enemy_rockets.gd`, `test_enemy_dual_mode.gd`,
+
+---
+
+## Tests
+
+`tests/integration/test_missile_corvette.gd`, `test_enemy_rockets.gd`, `test_enemy_dual_mode.gd`,
 `test_sector_hub_patrol.gd`, `test_route_actions_ordnance.gd`, plus the roster rows in `test_enemy_contact_damage.gd`,
 `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd` and `test_base_enemy.gd`.
+
+`test_missile_corvette.gd` covers:
+
+- **The shell:** pool sizes 3 / 6 / 3 / 4, pinned and equal to `pool_size_for`; `fire()` alternating tubes without touching
+  a rocket field; `launch_velocity()` observed per physics tick; the Assault budget exit. The row for the corvette flying
+  into its own rockets lives on a route, in `test_route_actions_ordnance.gd`.
+- **The fight, hand-ticked in both harnesses:** range held on a broad arc from 1200 px; a 200 px/s rush kept at bay and a
+  350 px/s one sidestepped by the break-off; orbit reversals; no salvo at a player behind the nose (with an in-front control);
+  salvo shape per kind (3 / 3 / 3 / 2 at `salvo_gap` after `salvo_telegraph`, CHARGING → ARMED → OFF, tow refused); Dumb aim
+  points along the predicted path; the kind choice and the 1-in-4 swap; the Warhead pair 180 px across the path; the Assault
+  gate at 1.2 / 1.17 / 1.0 s and the deferral bound; the Open Space-only cancel; the tube glow and the turn inequality.
+
+**A row that counts random draws** must let the brain make its start-up draws first (for example
+`brain.enter_phase(MissileCorvetteBrain.Phase.TELEGRAPH)` once), then save `brain.rng.state`.
 
 ---
 

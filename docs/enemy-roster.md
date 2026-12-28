@@ -828,8 +828,13 @@ that scene — there is no per-bullet script and no per-round retuning.
 - `enemy_bullet.tscn` itself stays the legacy orange bolt. Since Ph17 no enemy fires it, only the race mode's
   `RacerWeapon` (gate: `test_enemy_rounds.gd`). The Bomber and the Ram fire no rounds.
 - Each round's `max_distance / slowest speed any shooter fires it at` must fit its `max_time`
-  (`test_enemy_bullet_lifetime.gd`), reading the speeds from the shooters' config fields.
-- Tests: `tests/integration/test_enemy_rounds.gd` (shape, reset, lifetimes, the Heavy Shell fixture shooter).
+  (`test_enemy_bullet_lifetime.gd`, the **round lifetime sweep**). The speeds are read from the shooters' config fields
+  (`FighterConfig` / `GatlingInterceptorConfig`: `aimed_speed`, `forward_speed`, `round_speed`; a route burst fires at the
+  same config speeds), never from a regex or a typed number, so a retuned shooter cannot outrun its round's life. A
+  synthetic 100 px/s round with the shared 18 s / 2400 px caps proves the sweep can reject.
+- Tests: `tests/integration/test_enemy_rounds.gd` pins what a round is (an `EnemyBullet` with a `ProjectileLifetime`,
+  `reset()` restoring the scene's own speed and damage, the Scatter round expiring at 450 px) and
+  `EnemyRounds.pool_size_for()`. A fixture shooter exercises the Heavy Shell there.
 
 ### Enemy ordnance (Ph4)
 
@@ -864,13 +869,20 @@ scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up
   (`ContactBlast`, layer 256) is the only thing that hurts the player or allies. A player bullet or missile and a rocket destroy
   each other with no blast; rockets ignore each other; an armoured hull lets a rocket through (`ArmorQuery`).
 - **Cover:** a steering rocket goes round a wreck or asteroid (`CoverDetour`); from an Easy ship (`goes_round_cover` false) it
-  flies straight at its aim and dies on it.
+  flies straight at its aim and dies on it. A Dumb rocket or a submunition never steers, so it dies on the cover too.
 - **Launcher contract:** `launch(dir, aim_point, launcher)`; the launcher answers `launch_velocity()` (inherited along `dir`) and
   `rocket_clear_radius()`. A launcher that counts `expired` must allow the two-tick lag after a detonation or shoot-down.
 - **Pools** are direct root children with `persist_after_owner_death`; submunitions are unpooled and own themselves. See
   `docs/BULLET_POOL.md` ("Enemy rockets").
-- Tests: `tests/integration/test_enemy_rockets.gd` (both harnesses plus real-physics shoot-down, friendly-fire and pool hand-over
-  rows), `test_enemy_bullet_lifetime.gd` (lifetime rows), `tests/helpers/rocket_launcher_fixture.gd`.
+- Tests: `tests/integration/test_enemy_rockets.gd` is an intent spec, with `tests/helpers/rocket_launcher_fixture.gd`.
+  - Guidance and dodging are hand-ticked in both harnesses. Shoot-down, friendly fire (impact hurts enemies, plates and
+    asteroids; the real player scenes take the blast only) and the pool hand-over run on real physics.
+  - The Cluster rows: it splits at `split_distance` or `split_time` into a 36° fan of 4 unpooled, self-freeing submunitions;
+    no blast, nothing if it is shot first, and the split survives a freed launcher.
+  - The Delayed Warhead rows: a polled trigger, a dead stop, the blink, the fairness rule
+    (trigger + blast) / warning ≥ 420, and the 420 / 700 px/s crossers.
+  - The launcher inequality rows read `missile_corvette_config.tres`. Lifetime rows are in `test_enemy_bullet_lifetime.gd`.
+  - In the cover rows, launch a ring of rockets at once: a lone launch costs about 0.12 s.
 
 ---
 

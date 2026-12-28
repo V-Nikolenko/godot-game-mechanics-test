@@ -399,7 +399,7 @@ hurtbox and the hull's sockets are exact.
 
 ## Tests
 
-**Spawn and test a Dreadnought through `tests/helpers/dreadnought_fixture.gd`.** A movement row spawns with `opts.bare`: every
+**Spawn and test a Dreadnought through `tests/helpers/dreadnought_fixture.gd`.** Behaviour rows run in both harnesses. A movement row spawns with `opts.bare`: every
 `MountSlots` is freed before the hull enters the tree, so no gun is built. A bare hull also draws a different random sequence, so a row
 about weapons never uses it.
 
@@ -421,6 +421,8 @@ about weapons never uses it.
   placement, plus every automatic sweep.
 - `tests/integration/test_heavy_hazards.gd` (blasts, EMP, crushing, herding) and `tests/integration/test_gun_line_of_sight.gd` (per-gun sight), Phase 19.
 - `tests/integration/test_mode_compatibility.gd`: every rung of the hull and engine tracks reached by damage in both modes (Phase 20 t14).
+- The shared pieces built for this ship have their own rows: `tests/integration/test_engine_wake.gd`, the `ON_OWN_DESTROYED`
+  rows of `test_boss_reinforcements.gd` and the `MISSILE_FAN` and `TORPEDO_TUBE` rows of `test_turret_mount_variants.gd`.
 - `tests/integration/test_dreadnought_reinforcements.gd` (t11, both harnesses, brain-ticked through `hand_tick`): the four bays as authored (trigger, payload, counts, door times, Mouths outside the hull; none on the generator / engines / core), each weapon's death launching 2 Gatling Interceptors at its own Mouth after 0.8 s, the light CHARGING through the breach and OFF after, the cap (4 weapons in 1 s), nothing launched during the death sequence, the core killed mid-breach (scuttle, no launch), an EMP holding a breach, `boss_escort_spawned` and the score path, the owner group, and (Assault, 16×) a launched pair's first round inside 3 s.
 - `tests/integration/test_dreadnought_wake.gd` (t9, both harnesses, hand-ticked, bare): puffs every 48 px behind each live engine on its own trail, none inside
   the hull rectangle, none in IDLE / RETURNING / ENTER / HOLD, `listing` one engine's worth at radius, damage radius and life × 1.3, `crippled` none, no container

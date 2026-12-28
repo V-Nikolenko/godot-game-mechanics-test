@@ -102,7 +102,7 @@ Open Space only (`budget.active == false` and not `start_engaged`); Assault star
 
 ## Tests
 
-`tests/integration/test_bomber.gd` (t9 structure; t10 placement against P̂ and against the live player, line stand-still, choice rule, angled lines, escape, phase loop, light, edge clamp, budget deferral, the real-physics blast outcome and the WaveManager attack-in-budget row; Phase 17 t5: the bay overlay, the yellow lead, identical drops with the cue off, EMP; Phase 20 t6: a re-plan closes the bay, the margin, an unreachable wall); the route `bay` rows in `test_route_actions_ordnance.gd` and the level-1 cue sweep in `test_level1_layout_play.gd`; the `Bomber` cases in `test_enemy_dual_mode.gd`; the ordnance itself in `test_enemy_ordnance.gd`.
+`tests/integration/test_bomber.gd` (t9 structure; t10 placement against P̂ and against the live player, line stand-still, choice rule, angled lines, escape, phase loop, light, edge clamp, budget deferral, the real-physics blast outcome and the WaveManager attack-in-budget row, where a `WaveBuilder` bomber on a real `WaveManager` reaches RUN inside its Assault budget, one attack per life; Phase 17 t5: the bay overlay, the yellow lead, identical drops with the cue off, EMP; Phase 20 t6: a re-plan closes the bay, the margin, an unreachable wall); the route `bay` rows in `test_route_actions_ordnance.gd` and the level-1 cue sweep in `test_level1_layout_play.gd`; the `Bomber` cases in `test_enemy_dual_mode.gd`; the ordnance itself in `test_enemy_ordnance.gd`.
 
 ---
 

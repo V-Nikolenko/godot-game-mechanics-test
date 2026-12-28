@@ -288,8 +288,12 @@ answers the hit-blind `is_armored() == true`** (an armoured Ram lets every shot 
 `deflects_hit` (an `ArmorPlate`'s damages the plate). A sustained shield that misses its heartbeat releases the slot at
 once, fades, then frees. It draws a cyan arc in world angles and never writes `rotation`. **Limitation:** it does not
 cover an `ArmorPlate`, which damages itself in its own `area_entered`. `BaseEnemy` does **not** adopt `DamageReaction`
-(Phase 1 P-15, closed in Phase 5). No shipped enemy carries one yet (the Support Ship, Phase 5 t12/t13). Gated by
-`tests/unit/test_hitbox_hurtbox.gd`, `tests/unit/test_enemy_shield.gd` and `tests/integration/test_enemy_shield_hits.gd`.
+(Phase 1 P-15, closed in Phase 5). Shipped shields: the Heavy Gunship's cannon (scene-authored), the Support Ship's projected
+shield, the Shield Generator's bubbles and `ShieldSector`'s. Gated by
+`tests/unit/test_hitbox_hurtbox.gd`, `tests/unit/test_enemy_shield.gd` (the component: arc, capacity, break, reboot,
+regeneration, sustain / lapse, nothing absorbed while the host is armoured) and
+`tests/integration/test_enemy_shield_hits.gd` (real bullets and player rockets against a shielded hurtbox, the
+local-module fixture row, a beam bypassing it).
 A shield **can** cover an `EnemyModule` (next section): a part takes damage through its own `received_damage`, after the absorber.
 
 ### Destructible parts of a large enemy — `enemy_module.gd`, `modular_hull.gd` (enemy rework phase 10)
@@ -918,7 +922,7 @@ every `EnemyWorld` getter returns empty/null. `arena(tree)` returns the provider
 `projectile_world_rect(tree)`, `movement_constraint(tree)` and `view_rect(tree)` each have a
 `has_*` companion, because an absent result and a legitimately empty `Rect2()` are not
 distinguishable by value alone. `EnemyMover`'s `AUTO` constraint mode and `ProjectileLifetime`
-(below) are its two callers; tests inject a rect/constraint directly instead of building a provider. **`view_rect(tree)` (Ph5 t4, with `has_view_rect(tree)`) is what the camera shows right now** (`ArenaCamera.enemy_view_rect()`: centre `global_position + follow_offset()`, i.e. the camera's offset **without its shake** since Phase 15 t3, size `viewport size / zoom`), unlike the 1480 x 1480 corridor rect; only the Support Ship reads it, to stay on screen in Assault.
+(below) are its two callers; tests inject a rect/constraint directly instead of building a provider. **`view_rect(tree)` (Ph5 t4, with `has_view_rect(tree)`) is what the camera shows right now** (`ArenaCamera.enemy_view_rect()`: centre `global_position + follow_offset()`, i.e. the camera's offset **without its shake** since Phase 15 t3, size `viewport size / zoom`), unlike the 1480 x 1480 corridor rect; enemy brains and route actions read it to stay on screen, or to act only on screen, in Assault. Gate `tests/unit/test_enemy_world.gd`.
 
 **`TargetInfo` (`target_info.gd`, `RefCounted`) is the one way new code finds or predicts the
 player** — a snapshot (`position`, `velocity`, `facing`, `has_target`) taken once, so reading it

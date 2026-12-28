@@ -11,8 +11,8 @@
 ##    `await get_tree().create_timer(delay).timeout`. With trigger_time zeroed, a section can
 ##    reach `level_complete` while ~30 spawn coroutines still hold timers — and a test that
 ##    returns while those are suspended leaks SceneTreeTimers that Godot reports as
-##    `ObjectDB instances leaked` at exit. That line does NOT match the gate's fatal-error regex,
-##    so the gate would stay GREEN while leaking. See tests/README.md.
+##    `ObjectDB instances leaked` at exit. That line does NOT match the gate's fatal-error regex;
+##    the gate greps for it separately and fails on a leak. See tests/README.md.
 ##    Safe to mutate: `wave_builder.gd:196-197` builds a fresh SpawnEntryResource per call and
 ##    `:211-212` a fresh WaveResource, so nothing shipped is shared.
 ## 2. **The fortress must be in the container BEFORE `waves_complete` can fire.**

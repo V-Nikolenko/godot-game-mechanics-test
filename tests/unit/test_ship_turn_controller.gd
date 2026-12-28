@@ -8,8 +8,8 @@
 ## time base is exact rather than dependent on real frame timing (tests/README.md house
 ## rule). It extends Node, so it MUST be freed in after_each: a `.new()` Node that is
 ## never freed prints `ObjectDB instances leaked` at process exit, after GUT has set the
-## exit code and in words the gate's FATAL regex does not match — the gate would print
-## GATE PASS on a leaking suite. See scripts/check-test-leaks.sh.
+## exit code and in words the gate's FATAL regex does not match, so the gate greps for it
+## separately and fails on a leak. See scripts/check-test-leaks.sh.
 extends GutTest
 
 const _SHIP := Vector2(400.0, 300.0)

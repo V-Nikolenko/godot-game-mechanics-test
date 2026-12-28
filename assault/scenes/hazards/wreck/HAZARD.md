@@ -75,7 +75,8 @@ wreck scenes, and returns `wreck_explosive.tscn` for any size when `explosive` i
   40 s life.
 - **Assault** (`EnemyWorld.arena()` is non-null when the wreck enters the tree): velocity is
   `(drift_velocity.x, assault_drift)`. A wreck always drifts down at 60 px/s, whatever y velocity it inherited.
-  `ProjectileLifetime` (world rect plus a 30 s cap) emits `expired`, which calls `retire()`.
+  `ProjectileLifetime` (world rect plus a 30 s cap) emits `expired`, which calls `retire()`. So a wreck placed outside
+  the Assault world rect retires itself at once: a test row must place it inside.
   - **The mode is read once, in `_enter_tree()`.** In an Assault scene a wreck must enter the tree after the
     `ArenaCamera` (a note for t18).
 - **`retire(fade := 0.5)`** takes the wreck out of play without it vanishing on screen. It unregisters at once and
