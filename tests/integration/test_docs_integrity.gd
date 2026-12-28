@@ -6,6 +6,7 @@
 ## agrees with every enemy's `*_config.tres`.
 ## Living documents are every `.md` in the project except `addons/`, `graphify-out/`, dot folders and the records under `docs/`.
 ## Skills and rules under `.claude/` have their links checked too, and every rule file its frontmatter, patterns and size.
+## `CLAUDE.md`, which every session loads whole, has a size limit of its own.
 ##
 ## THIS CHECK CANNOT TELL WHETHER A SENTENCE OR A STATUS IS TRUE. It reads only the shape of a page, its ids and where its links lead.
 ## It reads inline links only, and it does not follow external ones.
@@ -24,6 +25,10 @@ const HARNESS: Array[String] = ["res://.claude/skills", "res://.claude/rules"]
 const RULES := "res://.claude/rules"
 const RULE_LINES := 40
 const RULE_CHARACTERS := 4000
+
+const ENTRY := "res://CLAUDE.md"
+const ENTRY_LINES := 200
+const ENTRY_CHARACTERS := 12000
 
 const ENEMY_GATE := "res://tests/integration/test_enemy_docs.gd"
 const ENEMY_TEMPLATE := "res://docs/standards/templates/enemy.md"
@@ -228,6 +233,20 @@ func _leads_somewhere(pattern: String) -> bool:
 	var folder := pattern.left(wildcard.get_start())
 	folder = folder.left(maxi(folder.rfind("/"), 0))
 	return folder == "" or DirAccess.dir_exists_absolute("res://" + folder)
+
+
+# --- the entry page ----------------------------------------------------------------------------------------------------------------
+
+## `text` is the content of `CLAUDE.md`. One message for each limit it breaks. A line break at the end is not a line.
+func _entry_messages(text: String) -> Array[String]:
+	var out: Array[String] = []
+	var whole := text.replace("\r\n", "\n")
+	var sizes := [["lines", whole.trim_suffix("\n").split("\n").size(), ENTRY_LINES], ["characters", whole.length(), ENTRY_CHARACTERS]]
+	for size in sizes:
+		if size[1] > size[2]:
+			out.append("%s: %d %s, the limit is %d - move the new text to its home (docs/standards/documentation.md, section 1)"
+					% [ENTRY.trim_prefix("res://"), size[1], size[0], size[2]])
+	return out
 
 
 # --- the game reference ----------------------------------------------------------------------------------------------------------
@@ -587,6 +606,41 @@ func test_a_rule_over_a_limit_fails() -> void:
 
 
 # --- tests: the enemy template -------------------------------------------------------------------------------------------------
+
+func test_the_entry_page_is_within_its_limits() -> void:
+	var text := FileAccess.get_file_as_string(ENTRY)
+	assert_ne(text, "", "read CLAUDE.md")
+	assert_eq("\n".join(PackedStringArray(_entry_messages(text))), "", "CLAUDE.md within its limits")
+
+
+func test_a_larger_entry_page_fails() -> void:
+	var long_lines := "x\n".repeat(ENTRY_LINES + 1)
+	var long_text := "x".repeat(ENTRY_CHARACTERS + 1)
+	var cases := {
+		"one line too many": [long_lines, 1],
+		"one character too many": [long_text, 1],
+		"both": [long_lines + long_text, 2],
+	}
+	for what in cases:
+		var messages := _entry_messages(cases[what][0])
+		assert_eq(messages.size(), cases[what][1], what)
+		for message in messages:
+			assert_string_contains(message, "documentation.md")
+
+
+func test_an_entry_page_at_its_limits_passes() -> void:
+	var lines := "x\n".repeat(ENTRY_LINES)
+	var characters := "x".repeat(ENTRY_CHARACTERS)
+	var cases := {
+		"the line limit": lines,
+		"the line limit, no final line break": lines.trim_suffix("\n"),
+		"the line limit, Windows line ends": lines.replace("\n", "\r\n"),
+		"the character limit": characters,
+		"the character limit, with a final line break": characters.substr(1) + "\n",
+	}
+	for what in cases:
+		assert_eq(_entry_messages(cases[what]), [] as Array[String], what)
+
 
 func test_the_enemy_template_satisfies_the_enemy_gate() -> void:
 	var messages := _template_messages(FileAccess.get_file_as_string(ENEMY_TEMPLATE), load(ENEMY_GATE))

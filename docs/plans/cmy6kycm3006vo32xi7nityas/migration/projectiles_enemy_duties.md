@@ -20,7 +20,7 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 89-92 | **Every projectile has exactly one owner** | already there | gdscript.md → Coupling and ownership; assault.md → The player's bullets are not pooled |
+| 89-92 | **Every projectile has exactly one owner** | already there | standards/gdscript.md → Coupling and ownership; assault.md → The player's bullets are not pooled |
 | 92-97 | **A default bullet stops on the first hit | already there | assault.md → A default bullet stops; global.md → Armour that deflects bullets |
 | 97 | **A shielded enemy consumes the bullet:** | already there | global.md → Enemy shields |
 | 97-101 | This is load-bearing | merged | global.md → Armour that deflects bullets |

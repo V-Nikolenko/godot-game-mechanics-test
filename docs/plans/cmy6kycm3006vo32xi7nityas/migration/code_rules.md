@@ -4,18 +4,18 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 46 | **Engine:** Godot 4.6 | merged | gdscript.md → Godot version |
-| 48-49 | **Composition over inheritance** | merged | gdscript.md → Components and inheritance |
-| 50-54 | **Config-driven enemies** | already there | global.md → ShipConfig and per-instance config resources; gdscript.md → Data in resources |
-| 55 | **The object `load()`/`preload()` returns is still shared | merged | gdscript.md → Data in resources |
-| 71-74 | **The mouse is read in exactly one line | already there | open_space.md → 3.2.1; gdscript.md → Coupling and ownership |
-| 75-80 | reads no `Input`, because `Input.warp_mouse()` | already there | open_space.md → 3.2.1 |
-| 81 | **State machines** | merged | gdscript.md → State, time and randomness |
+| 46 | **Engine:** Godot 4.6 | merged | standards/gdscript.md → Godot version |
+| 48-49 | **Composition over inheritance** | merged | standards/gdscript.md → Components and inheritance |
+| 50-54 | **Config-driven enemies** | already there | global.md → ShipConfig and per-instance config resources; standards/gdscript.md → Data in resources |
+| 55 | **The object `load()`/`preload()` returns is still shared | merged | standards/gdscript.md → Data in resources |
+| 71-74 | **The mouse is read in exactly one line | already there | modules/open_space.md → 3.2.1; standards/gdscript.md → Coupling and ownership |
+| 75-80 | reads no `Input`, because `Input.warp_mouse()` | already there | modules/open_space.md → 3.2.1 |
+| 81 | **State machines** | merged | standards/gdscript.md → State, time and randomness |
 | 82 | folder for complex entities; simpler enemies | wrong | An enemy has an `EnemyBrain` with an `EnemyMover` (`global/enemy_ai/`), or `enum` phases in its script; not `enum` phases only. `gdscript.md` → 7 says so |
-| 83-86 | **Signal arity & logging** | merged | gdscript.md → Signals; gdscript.md → Performance |
-| 87-88 | **Design-unit coordinates** | merged | gdscript.md → Data in resources |
-| 521-525 | **Resource UIDs | already there | tests/README.md → Never run the Godot MCP; gdscript.md → Data in resources |
-| 526-529 | **Never hand-type a `uid://` | merged | gdscript.md → Data in resources |
+| 83-86 | **Signal arity & logging** | merged | standards/gdscript.md → Signals; standards/gdscript.md → Performance |
+| 87-88 | **Design-unit coordinates** | merged | standards/gdscript.md → Data in resources |
+| 521-525 | **Resource UIDs | already there | tests/README.md → Never run the Godot MCP; standards/gdscript.md → Data in resources |
+| 526-529 | **Never hand-type a `uid://` | merged | standards/gdscript.md → Data in resources |
 
 Line 87 is true for spawn and formation offsets only: routes and layouts are drawn in view pixels and are not scaled
 (`spawn_entry_resource.gd`, `wave_manager.gd`). The standards say both.

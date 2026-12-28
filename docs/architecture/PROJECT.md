@@ -1,7 +1,7 @@
 # Project Knowledge Base
 
-Authoritative map of the project's structure and game mechanics. This is the source of
-truth that `CLAUDE.md` and the per-module docs derive from.
+Authoritative map of the project's structure and game mechanics: how the code is built.
+The per-module docs go deeper into one module each.
 
 What the game contains: the [game reference](../game-reference.md). How a game document is written and where it goes: the
 [writing rules](../standards/documentation.md).
@@ -39,7 +39,7 @@ otherwise it loads the Open Space hub. Full detail: [`docs/game-structure.md`](.
 | Infiltration | `infiltration/` | Isometric ground combat | [infiltration.md](modules/infiltration.md) |
 | Global (shared) | `global/` | Components, entities, ship modules, state machine, pickups, interactables, resources, UI, autoloads | [global.md](modules/global.md) |
 | Shell | `boot/`, `cutscenes/`, `dialog/` | Boot entry, cutscenes, dialog data | [shell.md](modules/shell.md) |
-| Tests | `tests/` (+ `addons/gut/`) | GUT suite over the autoloads and `global/` | [tests/README.md](../../tests/README.md) |
+| Tests | `tests/` (+ `addons/gut/`) | GUT suite over every mode, `global/` and the project's files | [tests/README.md](../../tests/README.md) |
 
 The codebase is organised **by game mode**: each module holds only its mode-specific
 scripts, scenes, and assets. Anything reused across modes belongs in `global/`.
@@ -464,5 +464,5 @@ For spawning enemies via `WaveBuilder`, see [`docs/enemy-roster.md`](../enemy-ro
 ## Keeping this current
 
 After any structural change to scenes or scripts, invoke the **`game-documentation`**
-skill (`.claude/skills/game-documentation/`) to keep this hub, the per-entity docs, the game
-reference and `CLAUDE.md` in sync.
+skill (`.claude/skills/game-documentation/`) to keep this hub, the per-entity docs and the game
+reference in sync. `CLAUDE.md` changes only when an instruction that every session needs changes.

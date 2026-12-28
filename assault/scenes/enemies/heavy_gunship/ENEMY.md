@@ -51,8 +51,8 @@ parts directly (`enemy_parts` group) and do not wear the hull through them. **Ar
 every hit to the hull (`hull_share` 1.0), so a shot through its edge hurts the hull **twice**. The beam and the nova never hurt a closed vent.
 
 **The cannon shield.** `Modules/Cannon/Shield` is a Phase 5 `EnemyShield` on the cannon's own hurtbox: a 120° arc along the nose (the brain keeps it
-there), 60 points, regeneration after 2 s over 4 s, a 5 s reboot after a break; it goes with the cannon. It protects **only the cannon's HP**: the
-hull still takes a frontal hit through the nose edge. It decides by the bearing from the cannon's centre to where the shot is reported, one step
+there), 60 points, regeneration after 2 s over 4 s, a 5 s reboot after a break (the config's `Defense` group, `shield_*`); it goes with the cannon.
+It protects **only the cannon's HP**: the hull still takes a frontal hit through the nose edge. It decides by the bearing from the cannon's centre to where the shot is reported, one step
 past the edge, so a frontal shot near the edge's corners can slip past the arc (accepted). A plain round cannot reach the cannon from the side (it
 is spent on the bare flank first); the Sniper Shot can, and the shield does not cover it.
 

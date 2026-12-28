@@ -153,9 +153,10 @@ After a change to an `ENEMY.md` or the roster, run it again with `test_enemy_doc
 | `needs frontmatter …` / `the frontmatter is 'paths:' …` / `not a pattern line …` | a rule file with broken frontmatter would load in every session: copy the form of another rule |
 | `the pattern '…' names a folder or file that does not exist` | the rule would never load: fix the pattern |
 | `… lines, the limit is …` / `… characters, the limit is …` | a rule file holds reminders and links: move the text to its home |
+| `CLAUDE.md: …, the limit is …` | the entry page holds only what every session needs: move the new text to its home |
 
-It reads inline links of the living documents, the skills and the rules. It does not read records or external links,
-and it cannot tell whether a sentence or a status is true.
+It reads inline links of the living documents, the skills and the rules, and the size of `CLAUDE.md`. It does not read
+records or external links, and it cannot tell whether a sentence or a status is true.
 
 ## Separate decisions from proposals
 

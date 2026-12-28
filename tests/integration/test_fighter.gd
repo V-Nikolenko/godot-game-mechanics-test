@@ -15,7 +15,7 @@ extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
 const SCENE: PackedScene = preload("res://assault/scenes/enemies/fighter/fighter.tscn")
-## Shared, read-only: never written (CLAUDE.md config rule).
+## Shared, read-only: never written (docs/standards/gdscript.md, section 6).
 const CONFIG: FighterConfig = preload("res://assault/scenes/enemies/fighter/fighter_config.tres")
 
 const DT := 1.0 / 60.0

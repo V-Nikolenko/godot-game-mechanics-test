@@ -1251,6 +1251,8 @@ and `.claude/rules/`. It fails on:
 - a rule file without well-formed frontmatter (`paths:` and quoted patterns between two `---` lines, nothing else), with a pattern
   whose folder or file does not exist, or over 40 lines or 4,000 characters. A broken rule loads in every session or never, and
   Claude Code reports neither;
+- a `CLAUDE.md` over 200 lines or 12,000 characters. Every session loads it whole, so new text goes to its home
+  ([writing rules, section 1](../docs/standards/documentation.md#1-before-you-write)); never raise the limit;
 - an enemy, hazard, structure, ally, racer, track piece, main weapon, sub-weapon, ship module, pickup or interactable without
   exactly one row in [`docs/game-reference.md`](../docs/game-reference.md), a row for an id the code does not have, or a table under
   a heading the test does not list;

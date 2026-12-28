@@ -208,7 +208,7 @@ class _ExhaustionLog extends Logger:
 			count += 1
 
 
-## A shooter refused by an empty pool asks again every tick, so a warning per refusal is a per-frame print (CLAUDE.md: those sit
+## A shooter refused by an empty pool asks again every tick, so a warning per refusal is a per-frame print (docs/standards/gdscript.md, section 10: those sit
 ## behind `OS.is_stdout_verbose()`); the hand-ticked rows of the suite printed 607 of them, about 700 KB of a gate log the AI-Kanban
 ## harness caps at 1 MiB. The first refusal warns, later ones only under `--verbose`, and every refusal still returns null.
 func test_an_exhausted_pool_warns_once_and_keeps_refusing() -> void:
