@@ -93,8 +93,9 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
 - **BREAK_AWAY:** the player inside `min_range` 260 triggers one committed `mover.boost` along `Steering.break_contact` (the arc's own sense),
   then BROADSIDE; rearm 3 s.
 - **OVERHEAT and VENT:** in OVERHEAT every battery or cannon burst adds 1 heat when it ends. The 4th (`heat_limit`; on Easy the 3rd) vents on that tick: for 2.2 s the vents are
-  open and glow orange, the hull slows to 84 px/s and keeps its arc and broadside, a burst already firing finishes and no new one starts (a charge
-  in progress is cancelled). Then BROADSIDE again, heat 0.
+  open (`set_vulnerable(true)`) and glow orange (`StateLight.State.VENTING`), the hull slows to 84 px/s (`vent_speed_factor` 0.6) and keeps its arc
+  and broadside, a burst already firing finishes and no new one starts (a charge in progress is cancelled: a gun's `can_fire` is then the usual test
+  and the mount's `phase() == FIRE`, not `is_committed()`). Then BROADSIDE again, heat 0. Leaving VENT for any phase closes the vents.
 - **The covered vent** (Phase 20 t10; Very Hard only, `vent_takes_cover`). On the first tick of a VENT it searches for cover exactly as the
   emergency boost does (below; in Assault only with a whole boost, 0.9 s, left in the budget), claims the wreck, boosts behind it and holds the
   cover point at 84 px/s, still side-on, so the open vents are on the far side: fly round to use them. A vent that found cover lasts
@@ -106,14 +107,15 @@ context, a route included. An open vent keeps its own bright orange `Light`, so 
   arc at 800 px (Assault 540) with the broadside facing, so the batteries keep firing. At a player in a lit jammer field the pod's Pursuit draws are Dumb
   rockets (`RocketBatteryMount.pick_kind()`, Phase 19; a route cue's `kind` stays as ordered), and otherwise a Dumb draw down a line blocked by a wreck
   or asteroid is Pursuit, which goes round it (`CoverDetour`; on Easy it stays Dumb and no rocket goes round cover). From each boost's end the **rear Missiles** pod may fire for
-  2 s at a player behind the hull (inside the rear 200°: a pursuer), and only a salvo that fits in the window starts. At Normal the pod's own 5.5 s
+  2 s at a player behind the hull (inside the rear 200°: a pursuer), and only a salvo that fits in the window starts (the pod's own
+  `telegraph_gate` is `missile_gate_open()`). At Normal the pod's own 5.5 s
   cooldown means it fires after every other boost (with Very Hard's shorter cooldown the next window can just fit one too). No break-away, no venting. **It never despawns because it is hurt**: in Open Space it fights until killed.
 - **The boost behind a wreck** (Phase 19 §2.14; not on Easy, `boost_takes_cover` false, where it always boosts straight away). Before an emergency boost it looks for cover within `cover_search_range` 650: a sight-blocking
   hazard of radius `cover_min_radius` 36 or more (a smaller one hides nothing of this hull) that no other ship has claimed. The **cover point**
   is behind it as the player sees it, `cover_standoff` 160 px beyond its radius (half the hull's diagonal is 91 px, and a guided rocket needs
   the room to come round). It is usable within `cover_reach` 450 px, within 75° of the normal break-away direction, on a straight path that stays
-  100 px off that wreck's edge and, in Assault, inside the corridor. The smallest turn wins. The hull **claims** the wreck (so its own avoidance
-  drops it) and boosts with room to brake: speed `min(420, sqrt(2 × braking × distance))`, only as long as needed (at most 0.9 s). Then, until the
+  100 px off that wreck's edge and, in Assault, inside the corridor. The smallest turn wins. The hull **claims** the wreck (`cover_claim`, so its
+  own avoidance drops it) and boosts with room to brake: speed `min(420, sqrt(2 × braking × distance))`, only as long as needed (at most 0.9 s). Then, until the
   missile window closes (2.9 s after the boost started), it `arrive`s at the cover point, side-on, instead of flying its arc; the point follows
   the player and a drifting wreck. Its guns fall silent behind the wreck (their own sight rule) and the guided rockets come round it. The claim is
   given up when the window closes, the wreck goes, the player comes inside `min_range` 260, DISENGAGE is pending, or the hull dies or is
@@ -168,7 +170,8 @@ You go round it, not through it.
 | Cooldown / range / turn | 2.2 s / 700 / 2.0 rad/s | 2.6 s / 700 / 2.0 rad/s |
 | Arc | 160° | 160° |
 
-- **Which fires** is the root's `armed_mount(part)`, set in the damage callback. The brain and the route cue ask it. The other mount gets
+- **Which fires** is the root's `armed_mount(part)`, set in the damage callback. **Every walk over a battery's mounts must ask
+  `HeavyGunship.armed_mount(part)`**, as the brain and the route cue do. The other mount gets
   `can_fire` only while it is already in FIRE, so **a burst already firing when `overheat` starts finishes its four rounds**, a charge still
   warning is cancelled, and none starts. Both mounts count heat. Both belong to the battery part, so a dead battery fires neither.
 - The root writes `burst_count` 1 after the mounts are built and 2 in `emergency`; the scene authors 2 so the pool is sized for it.
@@ -196,7 +199,7 @@ where the parts sit, so a wreck reads as damage to a part, never a hole in the a
 
 Every part texture is exactly its hurtbox's size and its outer side is the exposed edge (flush-edge rule); the art never changed a shape, a part position or a
 `HomingPoint`. The mount head, the cannon shield and every glow stay code-drawn. Each texture is ≤ 90 % fully opaque (a silhouette, not a card):
-`tests/integration/test_ph10_sprites.gd`. The pre-Phase-10 `heave_gunship.png` / `heavy_gunship_non_shielded.png` / `.pdn` are deleted.
+`tests/integration/test_ph10_sprites.gd` and `test_entity_sprite_transparency.gd`. The pre-Phase-10 `heave_gunship.png` / `heavy_gunship_non_shielded.png` / `.pdn` are deleted.
 
 ## Lights
 
@@ -241,7 +244,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 
 ## Spawn notes
 
-- `b.heavy_gunship().at(x, y)` in code; in a level it is a route spawn of an `AssaultLayout`, where it fires only on cues (above).
+- `b.heavy_gunship().at(x, y)` (`WaveBuilder.HEAVY_GUNSHIP`) in code; in a level it is a route spawn of an `AssaultLayout`, where it fires only on cues (above).
 - **Level 1** (`assault/scenes/levels/edelia/1/level_1_layout.tscn`): Deep Space 3.5 s, Cloud Descent 50.0 s and a pair at 62.0 s (the second
   0.8 s later). Each flies a drawn route at 140 px/s, holds 8.6 s with a `battery` cue for the port side and then the starboard side, and leaves at
   200 px/s. No level 1 cue uses the rear missiles, and only Very Hard uses the cannon: the first ship of the pair fires it at 2.6 s into its
@@ -277,6 +280,18 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 | 17 | Deterministic tests? | Yes: `test_heavy_gunship.gd`, `test_heavy_gunship_phases.gd`, `test_route_actions_heavy.gd`, `test_difficulty_heavies.gd`, `test_mode_compatibility.gd`; on the battlefield `test_gun_line_of_sight.gd`, `test_heavy_hazards.gd`. Nothing was play-tested. |
 
 **Known gaps:** the rear is open until the last phase (accepted: it is the way in); the hull shows nothing above 60 %; no heat, VENT or boost on a route, so a route phase changes the broadside weapon and the overlays only, and a level never shows the boost or the vent behind a wreck; that boost checks only its chosen wreck (not another hazard on the way or at the cover point), it is not tried with the player inside 260 px, and the hold wobbles by up to 10 px; on a route it feels no well, avoids nothing, fires its cues whether or not the line is clear, and crushes no wreck, so a level shows only the blast, EMP, wreck and rocket changes; an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+
+## Tests
+
+The gate files are listed under [Files](#files). Three rules for a new test:
+
+- **Build an exit-probe call only through `tests/helpers/ph10_exit_keys.gd`** (`heavy_gunship_exit()`, with the static `prepare_probe`): the probe
+  is memoised on its arguments, so a hand-built call can measure a second time. `test_heavy_gunship.gd` sweeps the tests for one and fails.
+- **A hand-ticked row with a boost starts with `await _fresh_idle_delta()`** (a helper in `test_heavy_gunship.gd`). A hand-ticked
+  `move_and_slide()` moves by the last idle frame's delta, so the mover turns the hull from a moved position and a boost swings it off its facing.
+  The helper scales `Engine.time_scale` by 1e-6 until `after_each`, so the delta is about 0 on any machine; waiting for a short frame instead failed
+  on a slow one. The row awaits no physics frame afterwards, because none would come.
+- A test that needs a ship with no brain uses the [Bonus Drone](../bonus_drone/ENEMY.md), not this one.
 
 ## Files
 

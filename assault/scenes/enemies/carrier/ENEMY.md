@@ -59,6 +59,7 @@ Until then any hit on the core pings and does nothing. **The core's death is the
 
 `PhaseDriver` (a `BossPhaseDriver` child of the root) counts lost outer parts; `Carrier._on_phase_entered()` applies each rung inside the hit that caused it, in
 the hub, in the crossing and on a route alike. It is **not** the brain's movement `Phase` below. The counts come from the config.
+`CarrierBrain.on_boss_phase()` writes only numbers and flags, because it also runs while the brain is suspended or EMP'd.
 
 | Rung | Enters at | Shields | Core | Side battery cooldown | Missile bank | Movement and the rest |
 |---|---|---|---|---|---|---|
@@ -136,14 +137,15 @@ sight, a ray from its muzzle (`TurretMount.line_clear()`, on the physics step); 
 | Side batteries | `Modules/GunPort` / `GunStarboard` `MountSlots/Slot0` | BURST_CANNON (`burst_cannon_mount.tscn`: 4 Pulse rounds, cooldown 2.2 s, range 700) | traverse **150°** centred on its own side: **a dead battery leaves its side safe** (the other can never aim across) |
 | Bow heavy cannon | `HullMounts/Bow` (0, 116) | HEAVY_CANNON (2 Heavy Shells, 220 px/s, charge 0.7 s, cooldown 3.2 s, range 900) | traverse **70°** forward; a hull system, silent only when the carrier dies |
 | Missile bank | `HullMounts/Dorsal` (0, 64) | ROCKET_BATTERY, written by the root: `cooldown_seconds` = `missile_cooldown` 7.0, `pursuit_chance` = `missile_pursuit_chance` 1.0 (PURSUIT only; a chance and not an order, so Dumb at a player in a lit jammer, `pick_kind()`, Phase 19) | **held until the core opens** (`core_exposed`); 360°; only at a player beyond `missile_min_range` **450** px of the hull centre. Its rockets persist after the carrier and pass through its own hull and parts (`rockets_pass_through()`, Phase 18; `test_enemy_rockets.gd`) |
-| Stern gun | `HullMounts/Stern` (0, −132) | RAPID_PULSE (`rapid_pulse_mount.tscn`: 10 Pulse rounds 0.07 s apart at 340 px/s, charge 0.3 s, cooldown 2.6 s, range 760) | **held until the core opens** (its head already turns); rest 270°, traverse **60°**, so only a player within 30° of dead astern; a hull system. It draws from **its own generator** (`Brain.rng_seed ^ Carrier.STERN_SEED_SALT`), so it moves no drone's seed (Phase 18) |
+| Stern gun | `HullMounts/Stern` (0, −132) | RAPID_PULSE (`rapid_pulse_mount.tscn`: 10 Pulse rounds 0.07 s apart at 340 px/s, charge 0.3 s, cooldown 2.6 s, range 760) | **held until the core opens** (its head already turns); rest 270°, traverse **60°**, so only a player within 30° of dead astern; a hull system. It draws from **its own generator** (`Brain.rng_seed ^ Carrier.STERN_SEED_SALT`): a mount draws twice at setup, and from the brain's generator that would move every drone's seed (Phase 18) |
 | Side beams | `Modules/GunPort` / `GunStarboard` `BeamSlot/SideBeam` | `carrier_side_beam.tscn` (inherited `beam.tscn`), owned and ticked by `CarrierBrain` | *Side beam*, below. **A dead gun leaves its side safe from this too** |
 | Anti-approach pulse | `AntiApproachRing` (`carrier_pulse_ring.tscn`, inherited `energy_ring.tscn`) at the hull centre | owned and ticked by `CarrierBrain` | starts when the player is strictly inside `pulse_trigger_range` **340** px, at most every `pulse_cooldown` **5.0** s counted from each start. Ring: telegraph 1.0 s, 360 px/s to `max_radius` 420, band 24, two 50° gaps turning 30°/s, 14 damage |
 
 Pools are root children built by `ModularHull.build_mounts()` (module slots: `PulsePool_0` / `_1`) and then `TurretMountBuilder.build()` over
 `HullMounts` with the running index (`PulsePool_2`, `DumbPool_3` / `PursuitPool_3`, `PulsePool_4`).
 
-**The attack gate (Phase 18 t6).** `CarrierBrain.attack_gate_for(part_id)` is every mount's `telegraph_gate`, bound per part (`gun_port`, `gun_starboard`, `bow`, `dorsal`, `stern`). At most
+**The attack gate (Phase 18 t6).** `CarrierBrain.attack_gate_for(part_id)` is every mount's `telegraph_gate`, bound per part (`gun_port`, `gun_starboard`, `bow`, `dorsal`, `stern`).
+**A new Carrier mount must be bound to it** (`bind_weapons()` binds them). At most
 `max_concurrent_attacks` **2** of the mounts and the side beam warn or fire at once; the pulse ring does not count. A battery also waits while its own side's beam warns or is lit, and
 for one that is due and held back only by that battery or by the cap (`_beam_waiting`), so the battery cannot starve the beam. A beam that is held back by
 anything else (out of its arc, too low in the crossing) never silences a gun. What has started always finishes.
@@ -166,6 +168,7 @@ The hull light stands at (0, -64), on bare hull between the core and the stern g
 **An EMP or a suspension (a route)** silences everything at once: every mount `scan(0.0)` (a telegraph never lands), the ring ends (a telegraph goes OFF, an
 expanding band is cancelled and its fade finished on the spot, since the brain is not ticked through the window), the side beams go out the same way, lights OFF.
 **Death** ends the ring and the beams in the same call (`died` → `cancel_pulse()`, `cancel_side_beams()`, `cancel_ram()`).
+Only a tick moves a beam, so **every way the brain stops ticking calls `cancel_side_beams()`**, a new one included.
 
 ## Side beam (Phase 18 t6, plan `docs/plans/cmug2hsil009dm52w5pl4ohvk/3-plan.md` §2.6, task plan `docs/plans/cmy1juvpu01pkpk2xo1qwdpm2/3-plan.md`)
 
@@ -184,7 +187,8 @@ and is a `&"laser_wall"` hazard to the AI while it warns or is lit.
   a player who stands still is hit, one who keeps moving outruns it. This wins over the list of a hull that lost one engine; the sag resumes when the beam is out.
 - **The answer (Very Hard only, Open Space; Phase 20 t8).** Cross to the other side while a beam is lit and be there when it goes out, and that side's beam starts as soon as it may: the player within its arc and
   range, the full warning (1.0 s at Very Hard), the usual turn-taking with its battery and the attack cap. It waits only while you stay on that side; cross back and it is forgotten. An ordinary beam that comes due
-  first starts instead. **One answer per ordinary beam**, and the period then counts from the answer. The crossing itself never touches the clock, so coming back early gains the Carrier nothing. An EMP, a ram,
+  first starts instead. **One answer per ordinary beam**, and the period then counts from the answer. The crossing itself never touches the clock
+  (`CarrierBrain._watch_crossing()` never writes `_beam_left`), so coming back early gains the Carrier nothing. An EMP, a ram,
   losing the fight or that gun drops it. A route ship never answers. Below Very Hard, crossing over is safe until the next beam.
 - **Counterplay:** shoot that gun away. The beam goes out in the same call, whatever it was doing, its lens disappears, and that side stays safe. An EMP puts it out too (that turn is lost).
 - Gate `tests/integration/test_carrier_side_beam.gd` (both harnesses, the route cue, fairness read from the scene and the config). Every number is a first guess, not play-tested.
@@ -204,6 +208,10 @@ At 40 % of its core the ship goes critical, in every context: orange cracks over
 | `RAM_CHARGE` | 560 px/s along the lane, to 200 px past you, at most 2.0 s. The touch deals `ram_damage` 35 instead of 15 |
 | `RAM_RECOVER` | 2.0 s (by difficulty) standing still, a side to you: the moment to finish the core |
 
+- **The ram steps are panic too.** To ask whether the ship is panicking, call `CarrierBrain._panicking()`, never `phase == Phase.PANIC`, which is
+  false in the four `RAM_*` phases. The ram's own clock does compare with `PANIC`, on purpose.
+- **It stands still in every step but the charge** (`mover.halt()`): the frozen lane must not slide, and at `braking` 40 a 560 px/s charge would
+  coast 3.9 km.
 - **It never leaves its leash circle.** The charge ends dead on the circle (900 px round `patrol_anchor`) at the latest, so the hub's planets and pickups stay clear. A line under `ram_min_length` 240 px is not flown, and while the line to you is that short no ram is due at all.
 - **Due means it could happen now.** With both engines dead, in the crossing and on a route no ram is ever due, and the side beams and batteries keep firing.
 - **Weapons:** a due ram waits until a burning side beam, a bank salvo and a pulse ring are over; none of the three starts meanwhile, nor a beam or ring until the end of `RAM_RECOVER`. No mount starts charging in wind-up and charge. A burst already running finishes.
@@ -359,8 +367,9 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 
 ## Spawn notes
 
-- `b.carrier().at(x, y)` in code. In Assault a wave spawn is **world-anchored in x** (`world_anchored_x`, the turret-group rule), so `.at(x, y)`
-  lands at world x `640 + 2·x` whatever the camera's pan. In a level it is a route spawn of an `AssaultLayout`.
+- `b.carrier().at(x, y)` (`WaveBuilder.CARRIER`) in code. **Never in an `ENEMIES_CLEARED` section.** In Assault a wave spawn is
+  **world-anchored in x** (`world_anchored_x`, the turret-group rule), so `.at(x, y)` lands at world x `640 + 2·x` whatever the camera's pan. In a
+  level it is a route spawn of an `AssaultLayout`.
 - **Level 1** (`assault/scenes/levels/edelia/1/level_1_layout.tscn`): one Carrier in Planet Approach's 65.0 s wave on a drawn `WORLD_X_VIEW_Y`
   route (90 px/s, a 13 s hold, then 130 px/s). Cues, in seconds into the hold: port `battery` 0.5, port `launch` 1.5, starboard `side_beam`
   1.9, starboard `battery` 5.9, starboard `launch` 6.5, port `side_beam` 8.7, `bow_cannon` 9.0, `pulse_ring` 10.5, `missiles` 11.0 (each
@@ -397,6 +406,15 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 
 **Known gaps:** level 1's beam times were measured with the camera still vertically (its ±380 px follow moves ships spawned at different
 moments relative to each other, so a fast-moving player can still see a beam cut a level ship); before the overload the hull never looks damaged (accepted: it is built from parts, which show their own damage); the exhaust reaches its 24-puff cap partway through a long charge, so the far end of the trail thins out; nobody has seen how the dead stop at the end of a charge looks; within 250 px of its retreat point or way home it flies into a wreck that stands there; nobody has seen it fight its way out of a well; with no engine left a well keeps it (meant as the reward, not checked for farming); before the overload a well may carry it past its leash circle (it comes back by itself); in Assault the stern piece of its wreck can fall onto a fighter that stays at the hull's centre (it harms nobody: a ghost until clear); with you closer than about 510 px its drones give almost no screen, and nobody has seen the screen in play; nobody has played the Very Hard answering beam (a scripted player met it about 6 times a minute boosting across at 600 px, never cruising there, so it may rarely be seen at long range); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+
+## Tests
+
+The gate files are listed under [Files](#files). Rules for a new test:
+
+- `test_carrier.gd`'s `_spawn` keeps the hangars quiet (`first_launch_delay` 1e6, launch counts 0), because a launch instantiates two ships. A row
+  about launches gives its own values.
+- A row that stands at the ship's side from `underway` on meets a side beam. If it needs none, write `side_beam_first_delay = 1e6`.
+- A row that lowers the core to 240 HP in Open Space meets a ram. If it needs none, write `ram_first_delay = 1e6`.
 
 ## Files
 
