@@ -24,7 +24,7 @@ lights that tell you a lead has begun) · [waves and level layouts](waves_and_la
   and leads itself. A ship that flies a drawn route in a level is on no board: a route takes it off the board, so ships that fly
   a route fight alone.
 - **The ship nearest to you leads.** The next two nearest are the flanks, one on each side of you. Every other ship is at the
-  back. The lead is whoever is nearest *now*: a ship that comes closer takes the lead from the one that has it.
+  back. The order is worked out at the moments listed next, not every frame: a ship that merely flies closer does not take the lead from the one that has it.
 - **Roles are worked out again** every time a ship joins, leaves or dies, and when a lead hands its place on after its attack.
   After any death a ship can find that it has a new role and a new place to go to.
 - **Swarm Drones and Fighters attack only as the lead or a flank.** A Swarm Drone at the back circles on a ring round you and never
@@ -49,7 +49,7 @@ point the pair was aiming at is dropped, so a new lead starts clean. Each family
 #### A formation is only a place to start
 
 A level lays ships out in a V, a W, a wedge, a line, a diagonal or a cluster. That decides only where and when they appear. As soon
-as they fly, their roles come from who is nearest to you, and the layout is forgotten.
+as they fly, their roles come from who was nearest to you when the roles were last worked out, and the layout is forgotten.
 
 #### Messages
 

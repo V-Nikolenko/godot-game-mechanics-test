@@ -2,6 +2,8 @@
 
 > The persistent hub world that ties the game's three play modes together. See the [game structure overview](../../game-structure.md) for where this sits relative to the assault and infiltration modes it launches into, and [`./global.md`](./global.md) for the shared components, autoloads, and resources it composes.
 
+**On this page:** [Overview](#1-overview) · [Directory map](#2-directory-map) · [The hub level](#31-the-hub-level--sectorhub) · [The player ship](#32-player-entity--openspaceplayership) · [Enemies in the hub](#33-enemies-in-the-hub) (patrols, placed sites, adding something to the hub, encounter director, cleanup and respawn) · [Mission-select trigger](#34-mission-select-trigger-the-planet--missiontrigger) · [Mission-select overlay](#35-mission-select-overlay--missionselectmenu--missionlistitem) · [How a mission is defined](#36-how-a-mission-is-defined--mission_data-resources) · [Links](#4-links)
+
 ## 1. Overview
 
 `open_space/` is the **free-flight hub** the player returns to between missions. It is a single `Node2D` level (`SectorHub`) in which the player pilots a ship through 2D space, drifts up to **planets** (and other mission-trigger objects), and dwells near one to open a **mission-select menu**. Picking a mission plays a short dive cinematic and then `change_scene_to_file`s into the actual mission scene — which may be an **assault** level (vertical shmup) or an **infiltration** level (isometric ground op). In this way open space is the connective tissue between the three modes documented in [`../../game-structure.md`](../../game-structure.md): the hub itself, plus the assault and infiltration missions it hands off to.
@@ -248,6 +250,8 @@ Covered by `tests/integration/test_open_space_flight_feel.gd`: `_step_bank()` dr
 
 ### 3.3 Enemies in the hub
 
+**In this section:** [Patrols](#patrols) · [Placed sites](#placed-sites) · [Adding something to the hub](#adding-something-to-the-hub) · [Where groups appear](#where-groups-appear) · [The encounter director](#the-encounter-director) · [Cleanup and respawn](#cleanup-and-respawn) · [The Salvage Drone](#the-salvage-drone) · [Squad channel](#squad-channel) · [Tests of the encounters](#tests-of-the-encounters)
+
 #### Patrols
 
 Who patrols where (post, sight, leash, threat) is the table in [encounters](../../game/systems/encounters.md#patrols). This part is
@@ -386,7 +390,7 @@ The rules of play are in [encounters](../../game/systems/encounters.md#where-ran
   - **Pacing** (`tick()`, only while `dynamic_enabled`, set from `SectorHub.dynamic_encounters`): the clock starts at the first-group time chosen in `setup()`, is set to 90-150 s (times the difficulty factor, applied after the draw) after a `SPAWNED`, retried after `RETRY_SECONDS` on any refusal (the same definition after `NO_PLACEMENT`, a fresh roll otherwise), and a newly CLEARED encounter (ambient too) pushes it to at least `RELAX_SECONDS`. `seconds_until_dynamic()` and `pending_dynamic_id()` read the clock. `dynamic_defs` is the roll table (`hub_dynamic()` until a caller sets its own).
   - **An ANCHOR entry's jitter stays the full circle** (`ANCHOR_ENTRY_SPREAD_DEG` 360): its exact point lies on the player's side of the anchor, which can be inside the 1200 px view floor (the convoy's anchor can sit at 1300), and a cone round that bearing would never leave it.
 - **Difficulty.** `EncounterDirector.difficulty()` is the test seam `difficulty_override` (-1 = none), else `EnemyDifficulty.current()`, read at each use. The numbers (`EnemyDifficulty.DIRECTOR` and `COMMS`) are in [encounters](../../game/systems/encounters.md#by-difficulty). The `@export`s stay the Normal values; at Normal nothing is multiplied, and the dynamic stream makes the same draws at every level. The first-group time is picked in `setup()`; a Settings change mid-session reaches the next budget check, the next interval and the next encounter's channel (a live encounter keeps its own). Test: `test_difficulty_director.gd`.
-- **Not built:** `ProjectileLifetime.max_distance_from_player`, a `HazardContainer` per encounter, dormancy for far groups (only the idle cost tier above) and a leash timer for a group that takes no damage.
+- **Not built:** `ProjectileLifetime.max_distance_from_player`, a `HazardContainer` per encounter, dormancy for far groups (only the idle cost tier, see [global_enemy_ai.md](./global_enemy_ai.md) → *The idle cost tier*) and a leash timer for a group that takes no damage.
 
 #### Cleanup and respawn
 

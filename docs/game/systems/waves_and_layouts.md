@@ -101,9 +101,9 @@ distance from its resting view (see Stats). A ship on a route starts at the firs
 Events belong to a stretch and run on its clock, at a time counted from the start of the stretch. They are not waves: they count
 for no wave bonus.
 
-- **Laser columns.** A thin warning line appears, then the column charges, burns and dissolves. It hurts only the player, and a
-  hit is lethal. Ships are never hurt by it.
-- **The laser wall.** The opening wall of Level 1: a set of laser rays placed at the stretch's start. Like a column it hurts only the player.
+- **Laser columns.** A thin warning line appears, then the column charges, burns and dissolves. It hurts only your side, you and your
+  allied fighters, and a hit is lethal. An enemy ship is never hurt by it.
+- **The laser wall.** The opening wall of Level 1: a set of laser rays placed at the stretch's start. Like a column it hurts only you and your allied fighters.
 - **Skill challenges.** A timed moment that pays a bonus for getting through unhurt: [skill challenges](skill_challenges.md).
 - **Bonus Drones.** A drone that crosses the screen once and leaves. It belongs to no wave and costs nothing when it passes
   (see [scoring](scoring.md#bonus-drones)).
@@ -133,7 +133,7 @@ Nothing else ends a mission.
 A level is drawn in the editor as stretches, waves and events; the layout checks (lint) refuse a drawing that breaks these:
 
 - A stretch that ends when all is gone may hold only what leaves by itself: ships on routes, with no mine, rocket or round that
-  never ends. A ship with its own motion, not a route, is allowed there only if it is on the list of those (today the Space
+  never ends. So a Bomber (mines) or a Missile Corvette (rockets) never goes in one; the lint rule that refuses it is L8, *clears in time*. A ship with its own motion, not a route, is allowed there only if it is on the list of those (today the Space
   Fortress).
 - Ships without a route are only structures and bosses, and only those on the allowed list.
 - No EMP source and no sector jammer in Assault.

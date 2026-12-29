@@ -41,7 +41,7 @@ Difficulty changes how enemies act, not what they are:
 - **Teamwork.** The waits that let squad members take turns are longer on Easy and shorter above it.
 - **Rockets.** Enemy rockets turn more slowly on Easy and faster above it, up to a cap.
 - **Some tactics** exist only at some levels ([below](#tactics-that-switch-on-by-level)).
-- **What a mission contains.** A mission's layout can add or leave out ships and attacks per level.
+- **What a mission contains.** A mission's layout can add or leave out ships and attacks per level. A spawn, a cue or an event is in all four levels unless its author narrowed it (the default is all four); stretches, waves and stops are never narrowed.
 - **The hub's random encounters.** The budget for random encounters and the time between them scale with the level: see
   [encounters](encounters.md).
 

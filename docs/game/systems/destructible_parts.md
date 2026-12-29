@@ -79,7 +79,7 @@ A part is hurt by the same shots that hurt any enemy, with the differences below
 
 #### Locked parts
 
-- **A locked part takes nothing.** Whatever hits it, from a bullet to the Plasma Nova, it only flashes white and loses no
+- **A locked part takes nothing.** Whatever hits it, from a bullet to a beam, the Plasma Nova or a level laser, it only flashes white and loses no
   health. The shot is not used up: it flies on and can hit what lies behind.
 - **A locked part is not a target.** Blasts and enemy beams skip it, and guided rockets aim at open parts.
 - **The ship opens its parts.** What opens a locked part depends on the ship: a hangar opens while its doors are open, the

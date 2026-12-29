@@ -327,7 +327,7 @@ Source: `boss/ram_cycle.gd`, `boss/ram_lane.gd`. The rules of play (the lane, th
 - **`RamLane`** (Node2D, a child of the hull): the drawn warning, the hull's beam wide from the bow, as long as the charge. No collision; the hull's contact box hurts.
 
 - **The mover decides how a charge ends.** `RamCycle` only lets the boost run out. The Dreadnought's mover has no limits, so it stops at once; one with a `braking` limit coasts on
-  (560 px/s at the Carrier's 40 px/s²: 3.9 km). **A ship with a braking limit must call `mover.halt()` or it coasts for kilometres.** `CarrierBrain._on_ram_step()` calls `mover.halt()` on every step but CHARGE, which also keeps the frozen lane still.
+  (560 px/s at the Carrier's 40 px/s²: about 3,900 px). **A ship with a braking limit must call `mover.halt()` or it coasts for thousands of pixels.** `CarrierBrain._on_ram_step()` calls `mover.halt()` on every step but CHARGE, which also keeps the frozen lane still.
 
 Gated by `tests/unit/test_ram_cycle.gd` (a bare rig), `tests/integration/test_dreadnought_ram.gd` and `tests/integration/test_carrier_ram.gd`.
 

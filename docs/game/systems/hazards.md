@@ -89,8 +89,8 @@ The Heavy Gunship, the Carrier, the Space Fortress and the Dreadnought are too b
 
 Two hazards hurt by touch and are not fields.
 
-- **Asteroids** drift down a path the level has fixed. They hurt you, allied fighters and the heavy enemy ships that
-  touch them, and the armour of those decides how much gets through. Other enemy ships are not hurt by touching one. Enemy
+- **Asteroids** drift down a path the level has fixed. They hurt every ship that touches them: you, allied fighters
+  and every enemy ship, and the armour of a heavy ship decides how much gets through. Enemy
   rockets, beams and rings break a rock, and your rockets do. Your ordinary guns do not: a bullet is used up on a big
   rock. A big rock that breaks throws a few small ones, more slowly, in the direction it was flying; a small one breaks
   into nothing.
@@ -168,7 +168,7 @@ Values of one hazard are in its document. This table puts side by side the ones 
 `global/hazards/hazards.gd` (the registry and the sums), `hazard_field.gd` (the field every pull, swirl, slow and burn
 shares), `hazard_info.gd` (what a hazard reports), `hazard_drift.gd` (a ship's drift), `hull_reach.gd` (big hulls) and
 `global/enemy_ai/enemy_mover.gd` with `steering.gd` (avoidance). The hazards themselves are in
-`assault/scenes/hazards/<name>/`. How they work: [global_hazards.md](../../architecture/modules/global_hazards.md).
+`assault/scenes/hazards/<name>/`. How they work: [global_hazards.md](../../architecture/modules/global_hazards.md). What a node must do to count as a hazard (answer `hazard_info()`, register and unregister): [the hazard contract](../../architecture/modules/global_hazards.md#the-hazard-contract).
 
 ### Who uses it
 

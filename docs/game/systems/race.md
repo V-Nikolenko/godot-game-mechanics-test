@@ -212,6 +212,7 @@ participant, because the player's is made in code.
 | Lethal contact | the obstacle's box grown by 6 px | `CONTACT_MARGIN` |
 | Restart after you are destroyed | 2 s | a literal in `race_level_config.gd` |
 | Laser stages | warning 1.1 s, charge, burning 1.2 s, dissolve, dark 1.8 s | `warn_duration`, `active_duration`, `off_duration` of `race_laser.tscn` |
+| Laser beam length | 8 tiles of 128 px, 1,024 px | `segment_count` of `race_laser.tscn` |
 | A pad is a trap if the obstacle is | up to 650 units ahead, within 150 px of its lane | `panel_lunge`, `_TRAP_LANE_TOL` in `sensors.gd` |
 | Placed on the one track | 15 pads (one trapped), 3 walls, 1 rock, 1 horizontal and 1 vertical laser | `race_level_1.tscn` |
 

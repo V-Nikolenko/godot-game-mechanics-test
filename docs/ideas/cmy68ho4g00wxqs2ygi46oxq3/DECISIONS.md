@@ -226,3 +226,61 @@ the pages are adapted then)
 - Player and game-wide system pages; converting `ENEMY.md`, `HAZARD.md`, `STRUCTURE.md` and `RACER.md` files and replacing their repeated
   rules by links to the system pages; mission pages; the roster's *First-pass roster* heading; splitting `tests/README.md`; stale code
   comments that no discrepancy row named when this phase began.
+
+## Phase 3 - as built (2026-12-29)
+
+Full report: `docs/epics-done/cmy7e55mf00izo32xr8unk4rf/REPORT.md`. Records of moved text: `docs/plans/cmy7e55mf00izo32xr8unk4rf/migration/` (23 records,
+1,718 rows), checked by `check_move.py all` beside them. Lookups: `docs/plans/cmy7e55mf00izo32xr8unk4rf/lookup/`.
+
+**Built**
+- Sixteen pages in `docs/game/systems/`, each with exactly one row under *Gameplay systems* of `docs/game-reference.md` (checked by `test_docs_integrity.gd`,
+  29 tests): `health_and_armour`, `projectiles`, `attack_warnings`, `hazards`, `wrecks_and_cover`, `jamming_and_emp`, `destructible_parts`, `boss_phases`,
+  `squads`, `enemy_behaviour`, `waves_and_layouts`, `enemy_routes`, `skill_challenges`, `difficulty`, `encounters`, `race`.
+- `assault.md` → `assault.md`, `assault_levels.md`, `assault_routes.md`; `global.md` → `global.md`, `global_combat.md`, `global_enemy_ai.md`,
+  `global_hazards.md`. `open_space.md` keeps its path and has a contents line and short hub headings (*Patrols*, *Placed sites*, *Adding something to the hub*).
+- New `assault/scenes/projectiles/enemy_bullet/ROUNDS.md` and `assault/scenes/projectiles/enemy_rockets/ROCKETS.md`; `docs/BULLET_POOL.md` at 9 KB;
+  `PROJECT.md` at 9 KB with no *Conventions*; `docs/assault-spawning-scoring-internals.md` deleted.
+- Closing lookup: 68 questions from the old text, four fresh readers: 66 found, 1 partly, 1 missed. 75 rules checked against the code: 72 confirmed,
+  2 partly, 1 wrong; all corrected.
+- Sizes (characters, before → after): `assault.md` 172K → 50K (+ 52K + 15K), `global.md` 196K → 60K (+ 48K + 55K + 31K), `open_space.md` 94K → 81K,
+  `PROJECT.md` 60K → 9K, `BULLET_POOL.md` 20K → 9K, `enemy-roster.md` 77K → 68K.
+
+**Deviations from the plan**
+- Module documents were split first, word for word, then cleaned (the research had proposed the opposite). `global.md` is no longer the single home of shared
+  components: the four `global*.md` files are.
+- Weapons are described as they work now, with no *Undecided* line (owner, 2026-12-28); their odd points are three rows under *Waiting for the weapon rework*.
+- Lookup questions were answered by two readers per round instead of one.
+- Level 1's own facts wait under *Level 1* in `assault_levels.md` for `docs/game/missions/edelia.md`.
+
+**What later phases must know**
+- A fact is in one place: a rule of play on a system page, the code in a module page, the values and traps of one element in its document. A page names
+  a shared rule by link, not by copy; `docs/standards/documentation.md` has the borders (who can hit whom only on `projectiles`; light colours only on
+  `attack_warnings`; difficulty factors only on `difficulty`; leash and respawn only on `encounters`).
+- `check_move.py` and `pointers.py` are in the plan folder; they are not part of the gate. `check_migration.py coverage` (phase 2) must stay `ok`.
+- A new reader finds a fact when the element document links to the page: the miss of the lookup was a fact on the module page that the element document did not link.
+
+**For the weapon rework** (the epic that reworks all weapons starts here)
+- Rows: `docs/discrepancies.md` → *Waiting for the weapon rework* (the Mining Laser's stop, `damage_multiplier`, the Standard gun's spread).
+- Pages that describe what a weapon does today: `projectiles.md` (*Who can hit whom*, *What can be shot down*, *Piercing*, *The Mining Laser*, *Stats*, *Traps*);
+  `health_and_armour.md` (*Damage types*, *Deflection and breakable plates*, *Enemy shields*, *What goes past a shield*); `destructible_parts.md` (*What reaches
+  a part*); `wrecks_and_cover.md` (*What each kind of cover blocks*, *Wrecks*); `jamming_and_emp.md` (*Three ways to lose your tools*, *Hijacked rockets*, *Stats*);
+  `global_combat.md` (*Armour*, *ProjectileLifetime*); `global_hazards.md` (*Lock tells*, *Seeking ordnance*, *Projectiles in fields*); `assault.md` (*Player
+  ship*, *Projectiles & bullet pool*); `global.md` (*Autoloads*, *Ship menu*, *Pickups*); `open_space.md` (3.1, 3.2); `docs/enemy-roster.md` (Ram Corvette, Ally
+  Fighter); `docs/game-reference.md` (*Main weapons*, *Sub-weapons*); `docs/game-structure.md` (*Persistence*); `tests/README.md` (*The weapon-mode unlock
+  gate*, *Loadout in tests*); element documents `ram_corvette`, `heavy_gunship`, `dreadnought`, `space_fortress`, `twin_laser_drone`, `jamming_structure` (ENEMY.md),
+  `big_asteroid` and `wreck` (HAZARD.md). The full list is in the report.
+
+**For the next phase (element documents)**
+- Convert `ENEMY.md`, `HAZARD.md`, `STRUCTURE.md`, `RACER.md` and replace repeated rules by links: *Difficulty* sections (16 files) → `difficulty.md`; route sections
+  (15) → `enemy_routes.md`; *Squad reactions* (9) → `squads.md`; hub sections (13) → `encounters.md`; armour and parts of the four heavy ships →
+  `health_and_armour.md`, `destructible_parts.md`, `boss_phases.md`; the six `RACER.md` files → `race.md`; state-light parts of about 25 files → `attack_warnings.md`.
+  33 element documents still name `docs/plans/` or `docs/epics-done/` in *Build state* blocks; remove them.
+- Wrong facts in element documents wait as rows under *The document is wrong* (Fang, Isac, Booster Gold, Bogomol, Space Fortress `spin_rate`, route action classes).
+  The 30 rows under *Undecided* are for the owner; no page was changed to settle them.
+- Player and game-wide systems (overheat, dash, flight and boost, aiming and camera, weapon modes, loadout, ship modules, saves, pickups, mission select, dialog,
+  menus and HUD, Infiltration) still have no pages; `docs/game-reference.md` has no row for `BULLET_POOL.md`, the hub recipe or the level tools guide.
+
+**Gaps left**
+- Nothing was played. The truth check proved 75 rules in the code; one in 25 was wrong, so some wrong sentences probably remain.
+- The long module pages (`assault_levels.md`, `global_combat.md`, `open_space.md`, `tests/README.md`) have contents lines but no line numbers; readers page through them.
+- No reason was found for the rule "never remove a hub enemy by camera, screen or distance"; it is stated as a rule only.

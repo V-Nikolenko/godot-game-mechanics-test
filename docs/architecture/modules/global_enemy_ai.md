@@ -41,7 +41,7 @@ gate. It is **event-driven**: roles are recomputed only inside `join()`, `leave(
   entries (a bit-identical speed-up; the class doc names the two things that rule rests on). `join()` connects
   `member.tree_exiting -> leave(member)`, but that connection does not keep a `RefCounted` alive in this Godot version, so the board
   dies once every member drops its own reference. A caller that wants to keep a board across spawns (`WaveManager`, see
-  [assault_levels.md](assault_levels.md) → *Spawning*) must store only a `WeakRef`.
+  [assault_levels.md](assault_levels.md) → *Spawning*) must store only a `WeakRef`: a strong reference there would keep the board alive after its last member is gone, so the board would no longer end with its group.
 - **Convergence fields**, plain data with no clock, for a pair of Gatlings that cross their streams: `convergence_point: Vector2`
   (`Vector2.INF` = unset) is the shared aim point the LEAD rewrites every tick while its window is open, and `convergence_stage:
   Dictionary` maps member → `0` answered / `1` ready / `2` stream done for the rendezvous. `_reassign()` clears both whenever the

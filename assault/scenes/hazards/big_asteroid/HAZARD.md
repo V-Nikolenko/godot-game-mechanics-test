@@ -18,9 +18,9 @@ It flies a straight path that the level fixes when the rock appears. It does not
 
 ### Who it affects
 
-- The player and ally fighters are hurt by flying into it.
-- The heavy enemy ships (Ram Corvette, Heavy Gunship, Carrier, Space Fortress, Dreadnought) are touched by it too, and
-  their armour decides what gets through. Other enemy ships are not hurt by touching it.
+- The player, ally fighters and every enemy ship are hurt by flying into it (an enemy's hurtbox takes hazard contact
+  unless its `DefenseProfile` switches it off, and no scene does). The armour of a heavy ship (Ram Corvette, Heavy
+  Gunship, Carrier, Space Fortress, Dreadnought) decides what gets through.
 - Enemies do not steer round it.
 
 ### Field or contact rule
@@ -99,7 +99,9 @@ it shares with the small asteroid. The spawner adds a `RouteFollower`.
 - **Shards.** Each `SmallAsteroid` starts at the rock's position. Its `drift_velocity` is the rock's last direction
   (`Vector2.DOWN` if it never measurably moved) turned by a random angle within the cone, at the shard speed. Shards are
   added to the rock's parent with `call_deferred("add_child")` and announced on `EventBus.enemy_spawned_orphan`, so
-  `ScoreTracker` awards points for them.
+  `ScoreTracker` awards points for them. The announcement is a second deferred call, after the add, so the shard has run its `_ready()`
+  and carries its scene's `score_value`; announced at once, the tracker would read the default 0 (see
+  [assault_levels.md](../../../../docs/architecture/modules/assault_levels.md#spawning)).
 
 ### Lifetime
 

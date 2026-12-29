@@ -45,6 +45,7 @@ Outside missions, in the open-space hub, ships think for themselves. Everything 
 
 - **A ship attacks only at marked points, called cues.** A cue starts one of the ship's own actions at a set time of the path, or
   at a set time after one of its stops. Every ship family has its own actions, see [below](#actions-of-each-ship).
+- **An action that must happen at a fixed place hangs on a stop, not on a time.** A cue counted in time from the start of the path moves when the path's first leg moves; a cue on a stop stays at its stop. How to draw it: [assault_levels.md](../../architecture/modules/assault_levels.md#how-to-draw-a-level).
 - **The point is fixed, the aim is not.** An action aims at where you are when it fires, so moving after the warning still
   matters. A dash or charge fixes its direction at the end of its warning.
 - **A ship fires only while its centre is in view.** A shot that falls due outside the view is skipped, not postponed.
@@ -132,7 +133,7 @@ Only what the shared part owns. A value of one family's action is in its own doc
 | Lowest speed past the end of the path | 120 px/s | `RouteFollower.min_exit_speed` |
 | Turn rate of a ship facing the player | 3.0 rad/s | `RouteFollower.face_turn_rate` |
 | Appears at least this far outside the view, beyond its hull (checked by the editor, not the game) | 16 px | `LayoutBudget.edge_margin` |
-| Longest path an author may draw (checked, not enforced) | 60 s | `LayoutBudget.max_route_seconds` |
+| Longest path an author may draw (checked, not enforced; it also holds for the path of every ship a Carrier or Laser Tender launches) | 60 s | `LayoutBudget.max_route_seconds` |
 | Bonus Drone path | 4.0 s at 1120 px/s | `level_1_director.gd` |
 | Delay between a Carrier's hangar door opening and the first launch | 0.8 s | `carrier_route_actions.gd` |
 

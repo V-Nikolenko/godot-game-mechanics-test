@@ -294,7 +294,7 @@ A group's *reach* is the largest idle range plus sight range of its ships.
 `spawn_placement.gd` and `placement_context.gd` place a group; `global/enemy_ai/anchor_idle.gd` and `encounter_tether.gd` run a
 ship's lifecycle. The hub scene `open_space/scenes/levels/sector_hub.gd` builds the director and sets the posts. Code
 description: [open_space.md](../../architecture/modules/open_space.md#where-groups-appear), [the encounter director](../../architecture/modules/open_space.md#the-encounter-director)
-and [cleanup and respawn](../../architecture/modules/open_space.md#cleanup-and-respawn).
+and [cleanup and respawn](../../architecture/modules/open_space.md#cleanup-and-respawn). Placing a site or a new patrol in the hub: [placed sites](../../architecture/modules/open_space.md#placed-sites) and [adding something to the hub](../../architecture/modules/open_space.md#adding-something-to-the-hub).
 
 ### Signals
 

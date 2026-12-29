@@ -145,7 +145,7 @@ generator is powered. When it dies, or loses power, every bubble lapses within a
 
 #### What goes past a shield
 
-Anything that deals damage directly, without being a shot, ignores both shields and plates: the Mining Laser, the
+Anything that deals damage directly, without being a shot, is not swallowed by an enemy shield and is not turned away by a plate (a Ram Corvette's armoured hull still refuses it while one plate lives, see [Armour](#deflection-and-breakable-plates)): the Mining Laser, the
 Plasma Nova, the Boost Drive's ram, the Warp landing, Shield Overload, enemy beams and rings, a hull's stress burst,
 exploding wrecks and placed mines. See [Projectiles](projectiles.md).
 
@@ -205,7 +205,7 @@ Shared values, on Normal difficulty.
 | Plates of a Ram Corvette | three of 50 | `plate_health` |
 
 The enemy shields compared. Capacity is what a shield absorbs before it breaks; wait is the pause after an absorbed hit
-before it refills; refill is the time from empty to full; reboot is how long a broken shield stays down.
+before it refills; refill is the time from empty to full; reboot is how long a broken shield stays down. A shield that sets nothing of its own waits 3.0 s, refills in 1.5 s and reboots after 4.0 s.
 
 | Shield | Arc | Capacity | Wait / refill / reboot (s) | Setting |
 |---|---|---|---|---|
@@ -226,6 +226,8 @@ The values of one enemy's contact damage and shove are in its own `ENEMY.md`.
   `TempHealth` and `Health` from `global/components/`.
 - What a target accepts and refuses: `HitBox`, `HurtBox`, `DefenseProfile`, `ArmorQuery`, `ArmorPlate`, `EnemyShield`.
 - Contact: `ContactProfile` and `ContactBlast`.
+- Saving temporary health: save the worth of one stack (`TempHealth.stack_hp`) and restore it with `restore(current, saved_stack_hp)`; never
+  work it out as `max_temp / MAX_STACKS` (*Health* in the code description says why).
 - Racers and generic ships: `DamageReaction`.
 
 The code is described in [global_combat.md](../../architecture/modules/global_combat.md) (*Health*, *Hurtbox and hitbox*,

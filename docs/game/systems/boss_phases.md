@@ -103,6 +103,8 @@ is overloaded and only in the hub. The Carrier needs a live engine to ram; in As
   longer. The ship's contact damage is far higher while it charges. The Dreadnought's charge ignores
   hazards, so you can lure it into a well.
 - **A charge that would be too short is called off.** The Carrier does not charge a line that is too short once the line is frozen.
+- **The ship's own movement decides how the charge ends.** The Dreadnought stops at once; the Carrier is held still in every step except the
+  charge, so it does not coast on after it.
 - **Then it rests.** After the charge the ship is slow and open to your fire. It rams again only after a long pause. A line-up
   that gave up costs a short pause.
 - **Something can call it off.** An EMP, the ship's death or the loss of its last engine ends a ram on the spot: no lane, no boost.
