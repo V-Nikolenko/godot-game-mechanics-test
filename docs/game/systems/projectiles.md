@@ -45,7 +45,7 @@ Each kind of shot has a fixed list of what it hurts. "Parts" are the guns, engin
   [Health, armour and shields](health_and_armour.md).
 - Only the burst of a rocket, a bomb or an enemy-laid mine hurts you. The touch of a rocket itself never does.
 - An enemy round passes every enemy and every asteroid. It stops at a wreck without hurting it: a wreck is cover from
-  both sides. See `wrecks_and_cover`.
+  both sides. See [wrecks and cover](wrecks_and_cover.md).
 
 #### Friendly fire
 
@@ -140,7 +140,7 @@ own page.
 | With | What happens | Where it is defined |
 |---|---|---|
 | Armour, plates, shields | They decide what a shot that reaches a target does | [Health, armour and shields](health_and_armour.md) |
-| Wrecks | Stop enemy rounds, take hits from both sides | `wrecks_and_cover` |
+| Wrecks | Stop enemy rounds, take hits from both sides | [wrecks and cover](wrecks_and_cover.md) |
 | Hacker Frigate | Seizes your homing rockets and turns them back | `jamming_and_emp` |
 | Ship difficulty | A harder ship tunes how well its rockets steer | `difficulty` |
 | Mines | Each variant has its own warning and blast | [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |

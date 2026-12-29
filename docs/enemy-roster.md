@@ -705,7 +705,7 @@ b.small_asteroid().route(b.straight_route(330, 0.0, -65, -400)).delay(0.3)
 
 ### Hazard profile and wrecks
 
-Rules of play: [hazards](game/systems/hazards.md) (pull, slow, burns, how enemies avoid them) and `wrecks_and_cover`. Every
+Rules of play: [hazards](game/systems/hazards.md) (pull, slow, burns, how enemies avoid them) and [wrecks and cover](game/systems/wrecks_and_cover.md). Every
 mover-driven enemy carries three flat `ShipConfig` hazard fields and three wreck fields (`@export_group("Hazards")`).
 Avoidance 0..1 is how readily the mover steers round a hazard, margin is the skim distance in px, resistance 0..1 scales the
 pull and slow the ship feels. The wreck columns are rolled once on death from the brain's seeded `rng`; with no
@@ -734,17 +734,11 @@ pull and slow the ship feels. The wreck columns are rolled once on death from th
 | Space Fortress | 1.0 | 190 | 0.95 | 1.0 | 3 hull pieces | - |
 | Dreadnought | 1.0 | 60 (4 s lookahead) | 0.85 | 1.0 | 3 hull pieces | - |
 
-**The four heavy ships on the battlefield.** Heavy Gunship, Carrier, Space Fortress and Dreadnought (hull-edge blasts: [hazards](game/systems/hazards.md#big-ships)):
-
-- Each gun holds fire when a wreck or asteroid is in **its own** way (rocket and torpedo launchers fire past cover). Guided
-  missiles bend round cover unless you hug it (on Easy they never do, so cover always works).
-- Each breaks any wreck a ship left that it runs into; a charging Carrier or Dreadnought, or a boosting Gunship, also breaks a
-  placed derelict.
-- A dead one can leave large hull pieces as cover (Gunship 50 %, Carrier 75 %, the bosses always): ghostly until you are clear of
-  them, then solid, gone after 45 s.
-- One trick each, in Open Space: the Gunship boosts behind a wreck when nearly dead, the Carrier's drones shield it from you until
-  its core opens, the Fortress keeps danger zones between itself and you (on Easy it only avoids them; harder levels try
-  harder), the Dreadnought drives you towards one (not on Easy).
+**The four heavy ships on the battlefield.** Heavy Gunship, Carrier, Space Fortress and Dreadnought: blasts count from the hull's
+edge ([hazards](game/systems/hazards.md#big-ships)); their guns hold fire behind cover, their guided rockets go round it, they crush
+wrecks and leave hull pieces ([wrecks and cover](game/systems/wrecks_and_cover.md)). The one trick each has in Open Space is in
+its own document: [Heavy Gunship](../assault/scenes/enemies/heavy_gunship/ENEMY.md), [Carrier](../assault/scenes/enemies/carrier/ENEMY.md),
+[Space Fortress](../assault/scenes/enemies/space_fortress/ENEMY.md), [Dreadnought](../assault/scenes/enemies/dreadnought/ENEMY.md).
 
 ---
 

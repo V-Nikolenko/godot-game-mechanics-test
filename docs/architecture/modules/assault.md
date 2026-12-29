@@ -441,7 +441,7 @@ hazard's `HAZARD.md`:
 - [Engine Wake](../../../assault/scenes/hazards/engine_wake/HAZARD.md)
 - [EMP Zone](../../../assault/scenes/hazards/emp_zone/HAZARD.md)
 - [Minefield](../../../assault/scenes/hazards/minefield/HAZARD.md), and the mines in [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md)
-- Wrecks: [HAZARD.md](../../../assault/scenes/hazards/wreck/HAZARD.md), below
+- Wrecks and debris: [HAZARD.md](../../../assault/scenes/hazards/wreck/HAZARD.md), below
 
 Both asteroids share `asteroid_base.gd` (`AsteroidBase`, which emits `died(world_position)` and splits into shards).
 `WaveManager` spawns asteroids like enemies: in level 1 as route spawns of the layout, from code through `WaveBuilder`
@@ -452,36 +452,16 @@ component: the race gauntlet instances it with `race_hazard` / `loop`, and an em
 `hit_mask_override` so that the beam does not kill its own ship. Level 1's columns and the 12 rays of `laser_wall.tscn` set it
 to 128 and `physics_clock` on; see [`laser_ray/HAZARD.md`](../../../assault/scenes/hazards/laser_ray/HAZARD.md).
 
-**Wrecks, structures and debris (Phase 6 t10).** `assault/scenes/hazards/wreck/`: `Wreck` (`wreck.gd`, a `CharacterBody2D` on layer 1,
-group `wrecks`) runs `wreck_small` / `wreck_medium` / `wreck_large.tscn` (r 13 / 25 / 40, HP 200, Open Space life 40 s) and the placed
-`structure_satellite` / `structure_cargo_platform` / `structure_station_module.tscn` (HP 800, permanent). A wreck is two-sided cover: it
-blocks bodies, `LineOfSight` (`blocks_line_of_sight()`), shots into its body-sized `HurtBox`, enemy rounds (`stops_enemy_rounds()`;
-`enemy_bullet.tscn` masks 1152), the Sniper Shot (`stops_piercing()`) and the player's beam, which cannot cut it. Its `ContactHitBox` (1024,
-damage 10) shares the body shape, so only a *drifting* wreck hurts, armed 0.6 s after entering the tree; it yields rather than keep
-pushing into a ship. Assault drift is 60 px/s down until `ProjectileLifetime` (world rect + 30 s) ends it; `retire()` fades it out.
-`DebrisFragment` (`debris_fragment.gd`, an `Area2D`, `debris_drift.tscn`) is a contact-only hazard (damage 8, no cover).
-`WreckScenes.scene_for(size, explosive)` maps the three sizes (and returns `wreck_explosive.tscn` for any size when explosive). See [`HAZARD.md`](../../../assault/scenes/hazards/wreck/HAZARD.md); tests
-`tests/integration/test_wreck.gd`.
-**Capital wreck pieces (Phase 19 t10).** Nine scenes under `wreck/capital/` (r 50-65, HP 500, 45 s),
-spawned as one ship's hull by `WreckScenes.spawn_capital(kind, ...)` with a shared `Wreck.piece_group`. `Wreck.solid_once_clear`
-makes each a faint **ghost** (no body, hurtbox or contact; no sight or round stop; a hazard but never cover) until no ship is
-within 8 px of it; `is_solid()`.
-**The four heavy hulls crush wrecks (Phase 19 t12).** `HullCrusher` (`global/components/hull_crusher.gd`) under each breaks every
-runtime wreck touching the hull (`Wreck.crush()`), and a placed structure only while the root answers `is_ramming()`; see
-[global_hazards.md](global_hazards.md) → *Hull crushing*.
-The four capital ships leave them on death (t11): `ShipConfig.capital_wreck` with `wreck_chance` 0.5 (Heavy Gunship), 0.75 (Carrier), 1.0
-(Space Fortress, Dreadnought). `_maybe_leave_wreck()` spawns the pieces instead of one plain wreck, once; the two bosses call it from
-`_finish_death()`, at the end of the death sequence.
-**Wrecks from deaths (Phase 6 t11).** `ShipConfig` (group Hazards) gains `wreck_chance` / `wreck_size` (0 small, 1 medium, 2 large); the nine
-`*_config.tres` carry the plan §2.9 values (Swarm / Razor 0, Fighter / Gatling 0.2 small, Sniper / Support 0.3 small, Missile Corvette / Ram 0.5
-medium, Bomber 0.6 large). On death `BaseEnemy._maybe_leave_wreck()` (beside the explosion) needs a brain (legacy enemies leave none), a
-`HazardContainer` (group `hazard_container`: now in `level_1.tscn` and `sector_hub.tscn`) and a positive chance, then rolls the **brain's seeded rng**;
-with no container or chance 0 nothing is drawn. The wreck inherits 25 % of the ship's velocity and is attached with the deferred `spawn_into()`
-(a real kill runs inside a bullet's `area_entered` flush). Alive cap: Assault 4, Open Space 8, enforced in `Wreck._ready()` as each runtime wreck enters
-its container (`Wreck._enforce_cap()`; oldest by a static sequence number is `retire()`d; the pieces of one `piece_group` count as one entry and leave together), so two deaths in one frame cannot slip past it. Wrecks never
-enter the enemy container, so `ENEMIES_CLEARED` is unaffected. Tests `tests/integration/test_wreck_spawning.gd`.
-**Explosive wrecks (Phase 6 t12).** `ShipConfig.explosive_wreck_chance` (Bomber, Missile Corvette 0.5; others 0) is a second draw from the same seeded rng, only after a successful wreck roll and only when above 0; `WreckScenes.scene_for(size, true)` then returns `wreck_explosive.tscn` (a `Wreck` with `explosive`, HP 20). It goes off at HP 0 or 1.0 s after a ship's hurtbox overlaps its armed contact box: `Hazards.pulse_damage(110, 25)` by centre distance (both sides; a plated Ram deflects it), then a `ReactorField` (`reactor_field/`, r 90, 4 per 0.5 s for 2.0 s, no pull) through the deferred `spawn_into`. See [`HAZARD.md`](../../../assault/scenes/hazards/wreck/HAZARD.md) and [`reactor_field/HAZARD.md`](../../../assault/scenes/hazards/reactor_field/HAZARD.md); tests `test_wreck.gd`, `test_wreck_spawning.gd`.
+**Wrecks.** `assault/scenes/hazards/wreck/` (`Wreck`, `DebrisFragment`, `WreckScenes`). Rules of play:
+[Wrecks and cover](../../game/systems/wrecks_and_cover.md); values, scenes, hull pieces and traps:
+[HAZARD.md](../../../assault/scenes/hazards/wreck/HAZARD.md).
 
+- A death leaves a wreck through `BaseEnemy._maybe_leave_wreck()`, which rolls on the brain's seeded rng and attaches the wreck
+  with the deferred `Wreck.spawn_into()`; `Wreck._enforce_cap()` keeps the alive count. It reads `ShipConfig.wreck_chance`,
+  `wreck_size`, `explosive_wreck_chance` and `capital_wreck`; `WreckScenes.scene_for()` and `spawn_capital()` pick the scenes.
+- A wreck never enters the enemy container, so `ENEMIES_CLEARED` is unaffected. The two bosses roll from `_finish_death()`.
+- `HullCrusher` (shared code, [global_hazards.md](global_hazards.md#hull-crushing)) calls `Wreck.crush()`.
+- Tests: `tests/integration/test_wreck.gd`, `test_wreck_spawning.gd`.
 
 **Minefields.** A placed field of mines with a warning beacon: [HAZARD.md](../../../assault/scenes/hazards/minefield/HAZARD.md); the mines: [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md).
 

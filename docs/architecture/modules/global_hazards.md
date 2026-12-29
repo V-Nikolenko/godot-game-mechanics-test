@@ -31,7 +31,17 @@ rotation, and no physics layer is allocated (bit 12 stays free).
 
 ## Hull crushing
 
-**Hull crushing (Phase 19 t12).** `HullCrusher` (`global/components/hull_crusher.gd`, a plain `Node` child of the Heavy Gunship, Carrier, Space Fortress and Dreadnought scenes; no exports, no signals). Each physics tick with `Hazards.count() > 0` it calls `Wreck.crush()` on every node of group `wrecks` whose body circle touches the host's hull `HurtBox` (`HullReach.gap() < body_radius()`, so it needs no physics state): a runtime wreck (`spawned`) always, a placed structure only while the host answers the duck-typed `is_ramming()` (`HeavyGunship`: `mover.is_boosting()`; `Carrier`: `ram().step() == CHARGE`; `Dreadnought`: brain `Phase.CHARGE`; `SpaceFortress`: never). Nothing while the host is dying (`Health` 0) or route-driven. The hulls stay non-solid and take no damage from it. A test row that keeps a wreck inside one of these hulls across physics frames frees or disables the crusher.
+Rules of play: [Wrecks and cover](../../game/systems/wrecks_and_cover.md#the-heavy-ships-crush-wrecks).
+
+`HullCrusher` (`global/components/hull_crusher.gd`) is a plain `Node` child of the Heavy Gunship, Carrier, Space Fortress and
+Dreadnought scenes; it has no exports and no signals. Each physics tick with `Hazards.count() > 0` it calls `Wreck.crush()` on every
+node of group `wrecks` whose body circle touches the host's hull `HurtBox` (`HullReach.gap() < body_radius()`, so it needs no
+physics state). A runtime wreck (`spawned`) is always crushed; a placed structure only while the host answers the duck-typed
+`is_ramming()` (`HeavyGunship`: `mover.is_boosting()`; `Carrier`: `ram().step() == CHARGE`; `Dreadnought`: brain `Phase.CHARGE`;
+`SpaceFortress`: never). Nothing happens while the host is dying (`Health` 0) or route-driven. The crush costs the host no damage.
+
+Three of the hulls have no solid body (`collision_layer = 0`). The Heavy Gunship's root keeps layer 1 (mask 0), so it stops the
+player's body. A test row that keeps a wreck inside one of these hulls across physics frames frees or disables the crusher.
 
 ## How enemies feel and avoid hazards
 

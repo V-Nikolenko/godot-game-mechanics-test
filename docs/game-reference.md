@@ -249,7 +249,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Boss phases and reinforcements | Large ships change their behaviour as they are damaged and launch escorts. | Implemented | [global_combat.md](architecture/modules/global_combat.md#boss-phase-ladder) |
 | Destructible parts | Large enemies are made of guns, engines and cores that are destroyed one by one. | Implemented | [global_combat.md](architecture/modules/global_combat.md#destructible-parts) |
 | Hazards | Dangers in the world that hurt, pull or block, and that enemies steer round. | Implemented | [hazards.md](game/systems/hazards.md) |
-| Wrecks and cover | Dead hulls that stop shots and block sight for both sides. | Implemented | [HAZARD.md](../assault/scenes/hazards/wreck/HAZARD.md) |
+| Wrecks and cover | Dead hulls that stop shots and block sight for both sides. | Implemented | [wrecks_and_cover.md](game/systems/wrecks_and_cover.md) |
 | Ability jamming and EMP | Jamming fields and pulses that shut off abilities and stun ships. | Implemented | [PROJECT.md](architecture/PROJECT.md#conventions) |
 | Mission select and unlocking | Choosing a mission at a destination, with later ones locked until earlier ones are done. | Implemented | [open_space.md](architecture/modules/open_space.md#35-mission-select-overlay--missionselectmenu--missionlistitem) |
 | Race | A sprint to a finish line against rival ships, on a track of boost pads and hazards. | Implemented — cannot be opened from the hub | [assault.md](architecture/modules/assault.md#race-sub-mode) |

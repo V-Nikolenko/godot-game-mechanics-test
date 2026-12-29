@@ -7,7 +7,7 @@ column of laser light. Ships of both sides feel it, enemies try to steer round i
 
 **Concepts:** [health and armour](health_and_armour.md) (what a burn does to a ship that is shielded or armoured) ·
 [projectiles](projectiles.md) (what bends in a field, and what hits a rock) · `jamming_and_emp` (the EMP zone and the
-jamming fields) · `wrecks_and_cover` (wrecks, which are hazards and cover) ·
+jamming fields) · [wrecks and cover](wrecks_and_cover.md) (wrecks, which are hazards and cover) ·
 [mines](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) · `enemy_behaviour` · `race`
 
 **On this page:** [The kinds of hazard](#the-kinds-of-hazard) · [How a field acts](#how-a-field-acts) ·
@@ -35,7 +35,7 @@ Each has its own document with its values; this page tells the rules they share.
 | Big and small asteroid | Drifting rocks that hurt on touch. A big one breaks into small ones. | [Big Asteroid](../../../assault/scenes/hazards/big_asteroid/HAZARD.md), [Small Asteroid](../../../assault/scenes/hazards/small_asteroid/HAZARD.md) |
 | Laser ray | A column of laser light that warns first and then kills what it touches. | [Laser Ray](../../../assault/scenes/hazards/laser_ray/HAZARD.md) |
 | Minefield | A placed cluster of mines with a blinking buoy. | [Minefield](../../../assault/scenes/hazards/minefield/HAZARD.md) |
-| Wrecks and debris | Dead hulls that give cover, and drifting scrap that hurts on touch. | `wrecks_and_cover` |
+| Wrecks and debris | Dead hulls that give cover, and drifting scrap that hurts on touch. | [wrecks and cover](wrecks_and_cover.md) |
 
 #### How a field acts
 
@@ -120,7 +120,7 @@ Two hazards hurt by touch and are not fields.
 
 Because a committed run cannot be bent, you can lure ships into a hazard: stand so that a charging Ram Corvette, a Swarm
 Drone's burst or a twin-laser drone's advance crosses a well. The Ram Corvette does the same to you on purpose and lines
-up its charge to shove you into a well. Wrecks and rocks the enemy uses as cover are told on `wrecks_and_cover`.
+up its charge to shove you into a well. Wrecks and rocks the enemy uses as cover are told on [wrecks and cover](wrecks_and_cover.md).
 
 ### States
 
@@ -134,7 +134,7 @@ wake) fades and then frees itself. A laser column warns, charges, fires and diss
 |---|---|---|
 | Shields and armour | A burn skips enemy shields; armour that refuses hits refuses it too. | [health and armour](health_and_armour.md) |
 | Projectiles | Guided rockets and bombs bend in a field; other shots fly straight. | [projectiles](projectiles.md) |
-| Wrecks | An exploding wreck leaves a reactor field; wrecks are avoided and used as cover. | `wrecks_and_cover` |
+| Wrecks | An exploding wreck leaves a reactor field; wrecks are avoided and used as cover. | [wrecks and cover](wrecks_and_cover.md) |
 | EMP and jamming | The EMP zone and the jamming field are hazards that act on abilities. | `jamming_and_emp` |
 | Mines | A placed mine is a hazard for steering and a blast for damage. | [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
 | Enemy behaviour | Avoidance is part of how an enemy flies; a committed attack ignores it. | `enemy_behaviour` |

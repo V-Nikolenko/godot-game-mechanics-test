@@ -179,16 +179,6 @@ wait for their own pages; new text does not go here.
   max_rate, delta)` every tick from the actor's *current* velocity; the true heading then turns by
   at most `max_rate·delta` per tick, and a config that curves pins `turn_rate × speed ≤
   acceleration` so the mover can keep up. Recipe: [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
-- **The heavy ships and the battlefield (Phase 19).** Every shared change is opt-in (a duck-typed question or an export whose default
-  is the old behaviour), so a world with no hazard, wreck or asteroid is bit-identical. (1) **A gun asks for its own line:**
-  `TurretMount.line_clear(target)`, from the muzzle, is passed by the host brain as `can_fire` and is **never** asked inside `tick()`,
-  so a route cue always fires. (2) **Mass is `hazard_resistance`, steering is `hazard_avoidance`:** the brains write 1.0 resistance
-  where a promised speed or leash must hold, and no avoidance within 250 px of a fixed destination. A ship that flies along its nose
-  bends the heading it wants (`EnemyMover.steer_clear()` / `avoid_by_heading`), never its velocity. (3) **A capital wreck is pieces:**
-  `ShipConfig.capital_wreck` + `wreck_chance` → `WreckScenes.spawn_capital()`; each piece is an ordinary `Wreck`, a ghost (not solid,
-  not shootable, not cover) until no ship is on it. (4) **A guided rocket goes round one blocker** (`CoverDetour`), found at its body's
-  width; hugging the cover still works, plain rockets still hit it, torpedoes and bombs pass through. (5) **A route ship feels no
-  pull, sight or avoidance rule**; damage, EMP, wrecks and projectile rules do reach it. None of it is a boss phase.
 - **Electronic warfare (enemy rework phase 9, built from t1):**
   1. **The ability lock is a player hook, sampled by the body (t1).** `PlayerBase` locks the **H abilities and the K rockets only**:
      `abilities_locked()` is true inside a lit jammer field (`Hazards.jammer_at(global_position)`, a `HazardInfo` with `disables_abilities`),

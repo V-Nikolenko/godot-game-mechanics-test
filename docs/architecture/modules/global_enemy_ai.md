@@ -350,6 +350,11 @@ func tick(delta: float) -> void:
   `is_ai_driven()` (brain + mover, not suspended), not boosting, and `EnemyBrain.accepts_tow()` — false in every committed or
   telegraphed phase (Sniper DECOY/AIM/LOCK/FIRE, Ram WIND_UP/CHARGE, Bomber RUN, Fighter RUN_IN, Gatling SPIN_UP/STREAM,
   Razor WINDUP/DASH/FEINT_*, Swarm WINDUP/BURST). Gated in `tests/integration/test_base_enemy.gd` §6. `BaseEnemy.ai_mover_max_speed() -> float` is the mover cap the Support Ship scales its tow by; the Missile Corvette adds TELEGRAPH / SALVO to the refusing phases.
+- **Mass is `hazard_resistance`, steering is `hazard_avoidance`.** A brain writes a resistance of 1.0 where a promised speed or
+  leash must hold, and no avoidance within 250 px of a fixed destination. A ship that flies along its nose bends the heading it
+  wants (`EnemyMover.steer_clear()` / `avoid_by_heading`), never its velocity. Every shared change for the four heavy ships is
+  opt-in (a duck-typed question or an export whose default is the old behaviour), so a world with no hazard, wreck or asteroid
+  is bit-identical.
 - **A ship with mass sets `hazard_fine_drift`** (the Carrier and the Space Fortress): the drift otherwise snaps to zero under
   0.5 px/s, and their high `hazard_resistance` would cancel a pull altogether.
 - **A brain of a mover-driven ship that carries a beam must override `on_emp_started()`**: it is not ticked while an EMP
@@ -390,21 +395,30 @@ bodies only; a hit blocks only if the collider is in group `asteroids` or answer
 == true, every other body is excluded and the ray recast, at most 4 times, then the line counts as clear).
 Physics step only; tests await a physics frame after placing bodies.
 
+Rules of play (what blocks sight, who holds fire behind cover): [Wrecks and cover](../../game/systems/wrecks_and_cover.md).
+
 ## Going round cover
 
-**Going round cover: `CoverDetour`** (`global/enemy_ai/cover_detour.gd`, `RefCounted`, one per projectile life; Ph19 §2.5). `steer_point(from,
+Rules of play: [Wrecks and cover](../../game/systems/wrecks_and_cover.md#guided-rockets-go-round-cover).
+
+**`CoverDetour`** (`global/enemy_ai/cover_detour.gd`, `RefCounted`, one per projectile life). `steer_point(from,
 goal, player_pos, body_radius, tree, space)` answers the point a guided projectile should turn towards; it moves nothing. It returns `goal` outside
 a physics frame, and, holding no blocker, with no hazard and no asteroid (so a world without blockers is bit-identical and hand-ticked rows never
 cast). Otherwise, every `RECHECK_TICKS` 3 calls while nothing is held, it casts two parallel rays ±(`body_radius` + 4) beside the line through
 `LineOfSight.first_blocker()`; the nearer hit is held by instance id (no ray meanwhile) until it is freed, stops blocking, falls behind, or the
 line clears it by `body_radius` + 12. The point is beside it (radius + 24 + `body_radius`), on the side chosen when it was first found and kept for
-the life; with the player within `HUG_RANGE` 90 of its edge the goal is returned, so hugging cover still works. The blocker's size is
+the life; with the player within `HUG_RANGE` 90 of its edge the goal is returned. The blocker's size is
 `LineOfSight.blocker_radius()` (`hazard_info().radius`, else the `CollisionShape2D` circle × scale, else 40). A launcher asks the static
 `shot_is_blocked(tree, space, from, to, exclude)` (false outside a physics frame). Users: `EnemyRocket._steer()`, `RocketBatteryMount.pick_kind()`,
-`MissileCorvetteBrain._roll_kind()`; each is off on Easy (`goes_round_cover` / `swaps_blocked_dumb`, Phase 20 t11). Tests: `tests/unit/test_cover_detour.gd`, the cover rows of `tests/integration/test_enemy_rockets.gd`. `Steering.break_contact(pos, threat_pos,
+`MissileCorvetteBrain._roll_kind()`; each is off on Easy (`goes_round_cover` / `swaps_blocked_dumb`, both `[false, true, true, true]` by difficulty).
+Tests: `tests/unit/test_cover_detour.gd`, the cover rows of `tests/integration/test_enemy_rockets.gd`.
+
+`Steering.break_contact(pos, threat_pos,
 threat_vel, side, max_speed, lateral_weight := 0.6)` flees the threat with a sideways share that doubles when
 the threat is closing (`EnemyMover.break_contact` wraps it). First users: the Sniper (`SniperBrain` — its
-firing-point choice, SETTLE and LOCK line-of-sight checks, and its BREAK_CONTACT phase). `EnemyBrain.can_see_player()` (Phase 6) wraps `TargetInfo.line_of_sight` from the enemy's body to the player: false with no player, false behind a wreck or asteroid, true behind a `DebrisFragment`. It is one ray from the body's centre, so it serves enemies that shoot from there; **turret guns ask `TurretMount.line_clear()` instead**, one ray per muzzle (Phase 19 t2).
+firing-point choice, SETTLE and LOCK line-of-sight checks, and its BREAK_CONTACT phase).
+
+`EnemyBrain.can_see_player()` wraps `TargetInfo.line_of_sight` from the enemy's body to the player: false with no player, false behind a wreck or asteroid, true behind a `DebrisFragment`. It is one ray from the body's centre, so it serves enemies that shoot from there; **turret guns ask `TurretMount.line_clear()` instead**, one ray per muzzle, and it is never asked inside `tick()`, so a route cue always fires.
 
 ## EngagementBudget
 

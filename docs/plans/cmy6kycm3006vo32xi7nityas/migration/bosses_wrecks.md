@@ -47,8 +47,8 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 147-150 | **Capital wreck pieces (Phase 19 t10, t11):** | already there | wreck/HAZARD.md → Capital ship pieces and the ghost; assault.md → Capital wreck pieces |
-| 151-153 | **The four heavy hulls crush wrecks (Phase 19 t12):** | already there | global_hazards.md → Hull crushing; assault.md → The four heavy hulls crush wrecks |
+| 147-150 | **Capital wreck pieces (Phase 19 t10, t11):** | already there | wreck/HAZARD.md → Capital ship pieces and the ghost; wrecks_and_cover.md → Hull pieces of the heavy ships |
+| 151-153 | **The four heavy hulls crush wrecks (Phase 19 t12):** | already there | global_hazards.md → Hull crushing; wrecks_and_cover.md → The heavy ships crush wrecks |
 | 153-154 | A row that wants a wreck to stay inside | moved | tests/README.md → Traps the boss tests had to work around; global_hazards.md → Hull crushing |
 | 154 | Gate: the crushing rows of | already there | wreck/HAZARD.md → A capital hull crushes it |
 | 155-157 | **A big hull is reached at its hull (Phase 19 t6):** | already there | global_hazards.md → The hazard contract; space_fortress/ENEMY.md → Stats; heavy_gunship/ENEMY.md → Stats |
