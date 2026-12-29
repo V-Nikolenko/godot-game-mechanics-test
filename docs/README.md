@@ -15,7 +15,7 @@ not match the game.
 | [discrepancies.md](discrepancies.md) | Where do the documents and the game disagree? |
 | [enemy-roster.md](enemy-roster.md) | Which enemies exist, and how is each spawned? |
 | [game/systems/scoring.md](game/systems/scoring.md) | How does the player score? |
-| [assault-spawning-scoring-internals.md](assault-spawning-scoring-internals.md) | How do spawning and scoring work inside? |
+| [game/systems/skill_challenges.md](game/systems/skill_challenges.md) | How do the timed bonus windows work? |
 | [BULLET_POOL.md](BULLET_POOL.md) | How are bullets pooled? |
 | [architecture/PROJECT.md](architecture/PROJECT.md) | How is the code built? |
 | [architecture/modules/assault.md](architecture/modules/assault.md) | How does the Assault mode work? |

@@ -303,30 +303,96 @@ Disruptor) and the [EMP Zone](../../../assault/scenes/hazards/emp_zone/HAZARD.md
 ### Scoring
 
 Source: `assault/scenes/systems/score_tracker/score_tracker.gd`.
-Player-facing rules: [scoring](../../game/systems/scoring.md).
-Implementation details: [assault spawning & scoring internals](../../assault-spawning-scoring-internals.md).
+Rules of play: [scoring](../../game/systems/scoring.md) and [skill challenges](../../game/systems/skill_challenges.md).
 
-`ScoreTracker` lives next to `LevelDirector`/`WaveManager` and owns **all** scoring math;
-UI nodes only subscribe to `EventBus`. It listens to `WaveManager.enemy_spawned`,
-`BaseEnemy.died` / `AsteroidBase.died`, `Node.tree_exited` (escape vs kill),
-`EventBus.player_health_changed`, and `EventBus.skill_challenge_completed`. It computes:
+`ScoreTracker` lives next to `LevelDirector` and `WaveManager` and owns **all** scoring math; the UI only listens to
+`EventBus`. The level's director (`Level1Director`) calls `start_tracking()` at the start of the level and
+`stop_tracking()` when it ends; `stop_tracking()` marks every wave tally that is still open as escaped, so no wave clear bonus
+can be paid afterwards.
 
-- **Kill points** scaled by a live **combo multiplier** (grows per kill, decays over time).
-- **Wave-clear bonuses** via per-wave `WaveTally` bookkeeping (only enemies with
-  `counts_toward_wave_clear` count; bonus drones don't). `section_loaded` clears tallies so
-  wave indices don't collide across sections.
-- **Survival** ticks, **skill-challenge** bonuses, and combo penalties on player damage or
-  enemy escape — the escape penalty (`escape_combo_multiplier`, 0.75×) applies to every
-  spawn source (waves, asteroid shards) **except** one whose
-  `ShipConfig.counts_as_escape` is `false` (currently only the bonus drone — see
-  `tests/integration/test_score_tracker_escape_penalty.gd`). Independent of
-  `counts_toward_wave_clear`. (History: the retired station's reinforcements were exempt from wave-clear but paid the escape penalty; boss escorts now pay neither, see below.)
-- **Boss escorts** (`EventBus.boss_escort_spawned(escort, boss)`, Phase 11 t2) pay their kill (`score_value` × combo, combo step) and
-  nothing else: no wave tally, no escape penalty, and nothing once the boss `is_dying()` — [global_combat.md](global_combat.md) → *Boss reinforcements*.
+#### What it listens to
 
-Results publish via `EventBus.score_changed` / `combo_changed` / `score_event`, consumed
-by `gui/hud_score_widget.gd` and `gui/score_popup*.gd`. A categorized `_breakdown` feeds
-the end-of-level debrief.
+| Signal | From | Handler |
+|---|---|---|
+| `enemy_spawned(enemy, wave_index)` | `WaveManager` | `_on_enemy_spawned()` |
+| `section_loaded` | `WaveManager` | `_on_section_loaded()`: clears the wave tallies |
+| `enemy_spawned_orphan(enemy)` | `EventBus` | `_on_orphan_spawned()`: the same handler with wave index −1 |
+| `boss_escort_spawned(escort, boss)` | `EventBus` | `_on_boss_escort_spawned()`: only `died` of the escort is watched |
+| `player_health_changed(current, max)` | `EventBus` | `_on_player_health_changed()` |
+| `skill_challenge_completed(clean, bonus)` | `EventBus` | `_on_skill_completed()` ([skill challenges](../../game/systems/skill_challenges.md#how-one-window-runs)) |
+
+`start_tracking()` checks `is_connected()` before each connect, and `stop_tracking()` disconnects nothing: the handlers
+return early once tracking has stopped. It publishes `EventBus.score_changed`, `combo_changed` and `score_event`, which `hud_score_widget.gd` and
+`score_popup*.gd` listen to. A categorised `_breakdown` (kills, wave clear, survival, skill, bonus target) feeds the debrief.
+
+#### Wiring of one enemy
+
+`_on_enemy_spawned()` reads `score_value`, `counts_toward_wave_clear` and `counts_as_escape` from the enemy (the two flags
+default to `true` when it has none) and connects two one-shot signals: `died` to `_on_enemy_died()` and `tree_exited` to
+`_on_enemy_freed()`. The two flags are independent: `counts_toward_wave_clear` decides whether the enemy joins a wave tally,
+`counts_as_escape` whether leaving costs combo. Several enemy configs set `counts_as_escape` to `false` (the Bonus Drone,
+the Salvage Drone and the fixed installations); the Bonus Drone also leaves out the wave tally, see
+`tests/integration/test_score_tracker_escape_penalty.gd`.
+
+`BaseEnemy` and `AsteroidBase` set `was_killed` before they emit `died`. A killed enemy triggers both signals (`died`, then
+`queue_free()` brings `tree_exited`), so `_on_enemy_freed()` returns at once for a node that is no longer valid or has
+`was_killed`.
+
+#### Order of a kill
+
+`_on_enemy_died()`:
+
+1. Reads the position (the enemy is freed this frame).
+2. Pays `floor(base_value × combo)` into the total and the breakdown (`kills`, or `bonus_target` for an enemy that does not
+   count in a wave).
+3. Grows the combo by one step and refills its timer.
+4. Emits `score_changed`, `combo_changed` and `score_event` (`kill`, or `bonus_target`).
+5. For an enemy that counts in a wave, raises the tally's `killed` and calls `_maybe_award_wave_clear()`.
+
+The asteroid's `died` carries a position; the tracker drops it with `unbind(1)`.
+
+#### An escape
+
+`_on_enemy_freed()` for an enemy that was not killed: if it counts in a wave, the tally becomes `escaped` and `resolved`. If
+it counts as an escape, the combo is multiplied by `escape_combo_multiplier` (0.75 today) and not allowed below 1. No score is ever paid
+on this path. A boss escort is never on it: `_on_escort_died()` pays its kill (and grows the combo) unless the boss is gone
+or `is_dying()`, and nothing else; an escort freed unkilled costs nothing.
+
+#### The wave bonus
+
+`WaveTally` has `expected` and `base_value_sum` (both raised in `_on_enemy_spawned()`), `killed` (raised at a kill),
+`escaped` and `resolved`. `_maybe_award_wave_clear()` returns unless the tally is neither resolved nor escaped and
+`killed >= expected`. It then sets `resolved` and pays `int(base_value_sum × (wave_clear_base_multiplier +
+wave_clear_per_enemy_bonus × expected))`, without the combo. `expected` counts only ships that have already spawned,
+which is why the bonus can be paid before the last ship of a wave appears (see the undecided rows in
+[discrepancies](../../discrepancies.md#undecided-the-game-may-be-wrong)).
+
+#### Combo, survival and the frame loop
+
+`_process()` counts the combo timer down while the combo is above 1 and resets it to 1 when it runs out (it does not decay
+gradually). It also counts the survival timer down and calls `_award_survival()` at zero. `_on_player_health_changed()`
+treats the first value it sees as the starting health, and multiplies the combo by `damage_combo_multiplier` and restarts the
+survival timer when a later value is lower. `_award_survival()` and `_on_skill_completed()` look for the player in group
+`players` to place the label.
+
+#### Labels and the HUD
+
+`ScorePopupSpawner` listens to `EventBus.score_event(world_position, points, reason)` and puts one `ScorePopup` label on the
+HUD layer for each event; the text and colour per `reason` are the table in
+[scoring](../../game/systems/scoring.md#what-the-screen-tells-you). The reasons `survival`, `wave_clear` and `skill_clean`
+are highlights: font 22 instead of 14, a float of 60 px over 1.8 s instead of 30 px over 1.0 s, and shifted 70 px to the
+right of their anchor. `HUDScoreWidget` listens to `score_changed` and `combo_changed`; its score label tweens to a new
+total over 0.4 s.
+
+#### Traps
+
+- `WaveManager.load_section()` emits `section_loaded` before any spawn of the new section. The tracker clears its tallies on
+  it; the wave indices restart at 0 in each section and would otherwise collide.
+- `BigAsteroid._on_destroyed()` adds its shards with `call_deferred("add_child", ...)` and announces each with a second
+  deferred call, `_announce_shard()`. Godot runs deferred calls in order, so the shard is in the tree and has its scene's
+  `score_value` when the tracker reads it. Emitting the announcement at once would read the default of 0.
+- `_on_enemy_freed()` needs its `is_instance_valid()` guard: a node can be freed before its handler runs (a shard before its
+  deferred announcement), and reading `was_killed` on it would send a phantom node down the escape path.
 
 ### Hazards
 
@@ -533,8 +599,7 @@ game logic:
   BulletPool, EventBus, UpgradeState/ShipModuleState, ArenaCamera).
 - [Combat code](./global_combat.md) — health, hit boxes, armour, shields, destructible parts and the boss machinery.
 - [Enemy roster & WaveBuilder reference](../../enemy-roster.md)
-- [Scoring](../../game/systems/scoring.md)
-- [Assault spawning & scoring internals](../../assault-spawning-scoring-internals.md)
+- [Scoring](../../game/systems/scoring.md) and [skill challenges](../../game/systems/skill_challenges.md)
 - [Bullet pool](../../BULLET_POOL.md)
 - Race racer designs:
   [bogomol](../../../assault/scenes/race/racers/bogomol/RACER.md) ·

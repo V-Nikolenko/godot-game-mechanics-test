@@ -6,7 +6,7 @@ An Assault mission is a chain of stretches. Each stretch sends waves of ships an
 speed up, and moves on when its own end rule is met, not when you have beaten what it sent. Survive the clock, decide what to
 destroy before the next stretch arrives, and know what a stretch does with the ships you left alive.
 
-**Concepts:** [scoring](scoring.md) (wave clear bonus, escapes) · `enemy_routes` (how one ship flies) · `skill_challenges` ·
+**Concepts:** [scoring](scoring.md) (wave clear bonus, escapes) · `enemy_routes` (how one ship flies) · [skill challenges](skill_challenges.md) ·
 `difficulty` · [hazards](../../../assault/scenes/hazards/laser_ray/HAZARD.md) (laser columns and wall)
 
 **On this page:** [A mission is a list of stretches](#a-mission-is-a-list-of-stretches) ·
@@ -104,7 +104,7 @@ for no wave bonus.
 - **Laser columns.** A thin warning line appears, then the column charges, burns and dissolves. It hurts only the player, and a
   hit is lethal. Ships are never hurt by it.
 - **The laser wall.** The opening wall of Level 1: a set of laser rays placed at the stretch's start. Like a column it hurts only the player.
-- **Skill challenges.** A timed moment that pays a bonus for getting through unhurt: `skill_challenges`.
+- **Skill challenges.** A timed moment that pays a bonus for getting through unhurt: [skill challenges](skill_challenges.md).
 - **Bonus Drones.** A drone that crosses the screen once and leaves. It belongs to no wave and costs nothing when it passes
   (see [scoring](scoring.md#bonus-drones)).
 
@@ -146,7 +146,7 @@ How to draw and check a level is in [How to draw a level](../../architecture/mod
 |---|---|---|
 | Scoring | gets every spawned ship with its wave number; a leftover or removed ship escapes | [scoring](scoring.md) |
 | Enemy routes | a ship on a route flies it from the spawn on, and leaves when it ends | `enemy_routes` |
-| Skill challenges | an event starts one at its time | `skill_challenges` |
+| Skill challenges | an event starts one at its time | [skill challenges](skill_challenges.md) |
 | Difficulty | the layout is compiled at the mission's difficulty; some spawns, cues and events exist at some difficulties only | `difficulty` |
 | Hazards | laser columns and the wall are events | [laser ray](../../../assault/scenes/hazards/laser_ray/HAZARD.md) |
 

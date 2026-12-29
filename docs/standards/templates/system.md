@@ -1,8 +1,8 @@
 # System template
 
 Use it for a gameplay system: `docs/game/systems/<id>.md`. Rules: [documentation.md](../documentation.md). Good
-example of rules of play kept apart from internals: [scoring](../../game/systems/scoring.md) and
-[spawning and scoring internals](../../assault-spawning-scoring-internals.md).
+example of rules of play kept apart from internals: [scoring](../../game/systems/scoring.md) and the
+[*Scoring* section of the Assault code description](../../architecture/modules/assault.md#scoring).
 
 Every page gets one row under *Gameplay systems* of the [game reference](../../game-reference.md), linked without a
 heading. Keep the `**On this page:**` line only when the page is longer than 100 lines.
