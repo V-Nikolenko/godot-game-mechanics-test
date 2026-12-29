@@ -32,7 +32,7 @@ numbers inside a passage are history: the dossier `docs/epics-done/cmug256uq0059
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 474-477 | `tests/integration/test_fortress_reinforcements.gd | merged | space_fortress/ENEMY.md → Reinforcements |
+| 474-477 | `tests/integration/test_fortress_reinforcements.gd | merged | space_fortress/ENEMY.md → Reinforcement bays |
 | 477-479 | gate. A route | already there | assault_routes.md → Cues and route actions |
 
 ## Ships on cue
@@ -48,7 +48,7 @@ numbers inside a passage are history: the dossier `docs/epics-done/cmug256uq0059
 | 484 | **The Carrier on cue (Phase 15 t17):** | already there | assault_routes.md → Cues and route actions; carrier/ENEMY.md → Route actions |
 | 484 | **`carrier_hangars.gd` / `carrier.gd` name neither | moved | assault_routes.md → Three script cycles stay open |
 | 484 | Carrier spawns use `WORLD_X_VIEW_Y` | already there | carrier/ENEMY.md → Route actions |
-| 485 | **Boss escorts on routes (Phase 15 t18):** | already there | global_combat.md → Boss reinforcements; space_fortress/ENEMY.md → Reinforcements |
+| 485 | **Boss escorts on routes (Phase 15 t18):** | already there | global_combat.md → Boss reinforcements; space_fortress/ENEMY.md → Reinforcement bays |
 
 ## The determinism test
 

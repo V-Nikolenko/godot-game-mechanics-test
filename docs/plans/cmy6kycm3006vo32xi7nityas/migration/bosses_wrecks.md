@@ -20,7 +20,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | 47 | its Assault bullet density in t12 | already there | assault/scenes/enemies/dreadnought/ENEMY.md → Tests; assault/scenes/enemies/dreadnought/ENEMY.md → Scene |
 | 47 | and its hub draw 22 in t14 | already there | assault/scenes/enemies/dreadnought/ENEMY.md → Placement; assault/scenes/enemies/dreadnought/ENEMY.md → Dreadnought; dreadnought/ENEMY.md → Design checklist |
 | 47 | It is the second: all eight parts | already there | assault/scenes/enemies/dreadnought/ENEMY.md → Phase driver; global_combat.md → Boss phase ladder |
-| 47 | Never call a boss a "station" | merged | global_combat.md → Boss phase ladder; assault/scenes/enemies/dreadnought/ENEMY.md → Dreadnought; space_fortress/ENEMY.md → Role |
+| 47 | Never call a boss a "station" | merged | global_combat.md → Boss phase ladder; assault/scenes/enemies/dreadnought/ENEMY.md → Dreadnought; space_fortress/ENEMY.md → Behaviour |
 
 ## Destructible parts and their guns
 
@@ -41,7 +41,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | 137 | A hand-ticked movement row of `test_space_fortress.gd` | moved | space_fortress/ENEMY.md → A hand-ticked movement row spawns through |
 | 137 | the measured Assault density row counts | already there | space_fortress/ENEMY.md → Measured Assault density |
 | 138-140 | **Boss warnings (Phase 20 t4):** | already there | space_fortress/ENEMY.md → Core ring cue; space_fortress/ENEMY.md → Warning light; dreadnought/ENEMY.md → Warning light; dreadnought/ENEMY.md → The critical ram; dreadnought/ENEMY.md → Parts |
-| 141 | **Its art (t9)** lives in | already there | space_fortress/ENEMY.md → Art; space_fortress/ENEMY.md → Tests |
+| 141 | **Its art (t9)** lives in | already there | space_fortress/ENEMY.md → Scene; space_fortress/ENEMY.md → Tests |
 
 ## Capital wrecks and the four heavy hulls
 
