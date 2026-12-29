@@ -7,7 +7,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 222-224 | **The ability lock (Phase 9 t1) locks H abilities | already there | global_hazards.md → Ability lock; PROJECT.md → Electronic warfare |
+| 222-224 | **The ability lock (Phase 9 t1) locks H abilities | already there | global_hazards.md → Ability lock; jamming_and_emp.md → Three ways to lose your tools |
 | 224-226 | Sources: a lit jammer | already there | global_hazards.md → Ability lock |
 | 227 | **Its tells (t2):** | already there | global_hazards.md → Lock tells |
 
@@ -15,11 +15,11 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 228 | **Seeking ordnance (t4):** a player seeker joins | already there | global_hazards.md → Seeking ordnance (Phase 9 t4) |
-| 228 | **A player rocket never hits another player rocket** | already there | global_hazards.md → Seeking ordnance (Phase 9 t4); PROJECT.md → Electronic warfare |
-| 229 | **EMP (t5):** | already there | global_hazards.md → EMP, Phase 9 |
+| 228 | **Seeking ordnance (t4):** a player seeker joins | already there | global_hazards.md → Seeking ordnance |
+| 228 | **A player rocket never hits another player rocket** | already there | global_hazards.md → Seeking ordnance; jamming_and_emp.md → Three ways to lose your tools |
+| 229 | **EMP (t5):** | already there | global_hazards.md → EMP |
 | 229 | A beam brain of a mover-driven ship must override | merged | global_enemy_ai.md → Enemy AI |
-| 229 | Steering `EnemyRocket`s are in | already there | global_hazards.md → EMP, Phase 9 |
+| 229 | Steering `EnemyRocket`s are in | already there | global_hazards.md → EMP |
 
 ## A turret group linked to a jammer
 
@@ -62,9 +62,9 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | 241-242 | `test_emp_blast_module.gd` (the player's EMP Blast | merged | SHIP_MODULES.md → EMPBlastModule |
 | 242 | `test_emp_zone.gd` (`EmpZone` arm / pulse cycle | already there | emp_zone/HAZARD.md → Behaviour; emp_zone/HAZARD.md → Tests |
 | 242-243 | `test_ph9_sprites.gd` | merged | jamming_structure/ENEMY.md → Build state; hacker_frigate/ENEMY.md → Build state; emp_zone/HAZARD.md → Behaviour |
-| 243-244 | plus `test_jamming_structure.gd` | already there | jamming_structure/ENEMY.md → Files; hacker_frigate/ENEMY.md → Tests; global_hazards.md → Seeking ordnance (Phase 9 t4) |
-| 244-245 | **Scenes:** `jamming_structure/` | already there | assault.md → Jammer variants, the Disruptor and the EMP zone |
-| 246 | ([PROJECT.md](docs/architecture/PROJECT.md) | already there | PROJECT.md → Electronic warfare |
+| 243-244 | plus `test_jamming_structure.gd` | already there | jamming_structure/ENEMY.md → Files; hacker_frigate/ENEMY.md → Tests; global_hazards.md → Seeking ordnance |
+| 244-245 | **Scenes:** `jamming_structure/` | already there | assault.md → Jamming Structure, Hacker Frigate and jammer variants |
+| 246 | ([PROJECT.md](docs/architecture/PROJECT.md) | already there | jamming_and_emp.md → Three ways to lose your tools |
 
 ## Corrected on the way
 

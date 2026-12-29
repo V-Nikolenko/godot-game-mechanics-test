@@ -6,7 +6,7 @@ A hazard is a danger that sits in the field or is left behind by an event: a pul
 column of laser light. Ships of both sides feel it, enemies try to steer round it, and you can lead enemies into it.
 
 **Concepts:** [health and armour](health_and_armour.md) (what a burn does to a ship that is shielded or armoured) ·
-[projectiles](projectiles.md) (what bends in a field, and what hits a rock) · `jamming_and_emp` (the EMP zone and the
+[projectiles](projectiles.md) (what bends in a field, and what hits a rock) · [jamming and EMP](jamming_and_emp.md) (the EMP zone and the
 jamming fields) · [wrecks and cover](wrecks_and_cover.md) (wrecks, which are hazards and cover) ·
 [mines](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) · `enemy_behaviour` · `race`
 
@@ -31,7 +31,7 @@ Each has its own document with its values; this page tells the rules they share.
 | Gravity field | Slows ships. A gravity bomb leaves it where it burst, and it fades. | [Gravity Field](../../../assault/scenes/hazards/gravity_field/HAZARD.md) |
 | Reactor field | Burns ships. An explosive wreck leaves it where it blew up. | [Reactor Field](../../../assault/scenes/hazards/reactor_field/HAZARD.md) |
 | Engine wake | Burns ships. A capital ship leaves it behind its engines, and it never hurts the ship that left it. | [Engine Wake](../../../assault/scenes/hazards/engine_wake/HAZARD.md) |
-| EMP zone, jamming field | Knock out or lock the systems of whoever is inside. | `jamming_and_emp` |
+| EMP zone, jamming field | Knock out or lock the systems of whoever is inside. | [jamming and EMP](jamming_and_emp.md) |
 | Big and small asteroid | Drifting rocks that hurt on touch. A big one breaks into small ones. | [Big Asteroid](../../../assault/scenes/hazards/big_asteroid/HAZARD.md), [Small Asteroid](../../../assault/scenes/hazards/small_asteroid/HAZARD.md) |
 | Laser ray | A column of laser light that warns first and then kills what it touches. | [Laser Ray](../../../assault/scenes/hazards/laser_ray/HAZARD.md) |
 | Minefield | A placed cluster of mines with a blinking buoy. | [Minefield](../../../assault/scenes/hazards/minefield/HAZARD.md) |
@@ -135,7 +135,7 @@ wake) fades and then frees itself. A laser column warns, charges, fires and diss
 | Shields and armour | A burn skips enemy shields; armour that refuses hits refuses it too. | [health and armour](health_and_armour.md) |
 | Projectiles | Guided rockets and bombs bend in a field; other shots fly straight. | [projectiles](projectiles.md) |
 | Wrecks | An exploding wreck leaves a reactor field; wrecks are avoided and used as cover. | [wrecks and cover](wrecks_and_cover.md) |
-| EMP and jamming | The EMP zone and the jamming field are hazards that act on abilities. | `jamming_and_emp` |
+| EMP and jamming | The EMP zone and the jamming field are hazards that act on abilities. | [jamming and EMP](jamming_and_emp.md) |
 | Mines | A placed mine is a hazard for steering and a blast for damage. | [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
 | Enemy behaviour | Avoidance is part of how an enemy flies; a committed attack ignores it. | `enemy_behaviour` |
 | Level routes | A route ship avoids nothing and feels no pull. | `enemy_routes` |

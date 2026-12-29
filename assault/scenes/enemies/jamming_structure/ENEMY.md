@@ -1,5 +1,7 @@
 # Jamming Structure — the tower that switches the player's abilities off
 
+The rules these effects share (what they stop, who they reach, how long): [jamming and EMP](../../../../docs/game/systems/jamming_and_emp.md).
+
 **Role:** A static field structure. It never moves or fires; inside its visible static ring the player's **H abilities and K rockets are
 refused** (the Phase 9 ability lock). Movement, Shift boost, dash, warp and the main gun are never affected.
 **Fantasy / threat:** An interference tower on the enemy's ground. It does no damage itself; the threat is fighting the ships around it with

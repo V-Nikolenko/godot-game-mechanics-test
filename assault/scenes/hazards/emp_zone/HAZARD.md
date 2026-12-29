@@ -1,5 +1,7 @@
 # EMP Zone — the neutral pulse area
 
+The rules these effects share (what they stop, who they reach, how long): [jamming and EMP](../../../../docs/game/systems/jamming_and_emp.md).
+
 **Role / threat:** A placed, neutral area that arms with a shrinking ring and then pulses an EMP every 6 s on everyone inside it, the
 player, enemies and seeking rockets alike. It is not an enemy and hurts nothing. Enemies steer round it. Plan §2.13
 (`docs/plans/cmug23onr001pm52w9swwophy/3-plan.md`).

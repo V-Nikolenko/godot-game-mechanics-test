@@ -91,7 +91,7 @@ Verbs, sizes, distances and where each one appears:
 | Enemy rockets (`enemy_rockets`) | Rockets that fly straight, chase, split apart or lie in wait, and can be shot down. | Implemented | [ROCKETS.md](../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) |
 | Bombs and torpedo (`enemy_ordnance`) | Slow bombs and a heavy torpedo that the player can shoot down before they burst. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
 | Mines (`mines`) | Charges that wait or creep, warn and then go off when a ship comes near. | Implemented | [MINES.md](../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
-| Hijack pulse (`hijack_pulse`) | Control darts that seize the player's homing missiles and turn them back on the player. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
+| Hijack pulse (`hijack_pulse`) | Control darts that seize the player's homing missiles and turn them back on the player. | Implemented | [ENEMY.md](../assault/scenes/enemies/hacker_frigate/ENEMY.md) |
 
 ## Allies
 
@@ -250,7 +250,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Destructible parts | Large enemies are made of guns, engines and cores that are destroyed one by one. | Implemented | [global_combat.md](architecture/modules/global_combat.md#destructible-parts) |
 | Hazards | Dangers in the world that hurt, pull or block, and that enemies steer round. | Implemented | [hazards.md](game/systems/hazards.md) |
 | Wrecks and cover | Dead hulls that stop shots and block sight for both sides. | Implemented | [wrecks_and_cover.md](game/systems/wrecks_and_cover.md) |
-| Ability jamming and EMP | Jamming fields and pulses that shut off abilities and stun ships. | Implemented | [PROJECT.md](architecture/PROJECT.md#conventions) |
+| Ability jamming and EMP | Jamming fields and pulses that shut off abilities and stun ships. | Implemented | [jamming_and_emp.md](game/systems/jamming_and_emp.md) |
 | Mission select and unlocking | Choosing a mission at a destination, with later ones locked until earlier ones are done. | Implemented | [open_space.md](architecture/modules/open_space.md#35-mission-select-overlay--missionselectmenu--missionlistitem) |
 | Race | A sprint to a finish line against rival ships, on a track of boost pads and hazards. | Implemented — cannot be opened from the hub | [assault.md](architecture/modules/assault.md#race-sub-mode) |
 | Dialog and cutscenes | Scripted conversations and short films between missions. | Implemented — the intro cannot start level 1 | [shell.md](architecture/modules/shell.md#3-cutscenes--cinematic-playback) |

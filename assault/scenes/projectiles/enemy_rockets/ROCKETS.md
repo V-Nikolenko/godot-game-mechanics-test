@@ -7,7 +7,7 @@ burst, hurt any enemy they touch, and a single shot of yours takes one down.
 
 **Concepts:** [projectiles](../../../../docs/game/systems/projectiles.md) (shoot-down, friendly fire, what outlives the launcher,
 where a rocket ends) · [health and armour](../../../../docs/game/systems/health_and_armour.md) ·
-`jamming_and_emp` · `difficulty` · [Missile Corvette](../../enemies/missile_corvette/ENEMY.md) ·
+[jamming and EMP](../../../../docs/game/systems/jamming_and_emp.md) · `difficulty` · [Missile Corvette](../../enemies/missile_corvette/ENEMY.md) ·
 [BULLET_POOL.md](../../../../docs/BULLET_POOL.md)
 
 **On this page:** [Design](#design) · [Stats](#stats) · [Implementation](#implementation)
@@ -44,7 +44,7 @@ not a ship: it is never counted as an enemy and never scores. It is drawn nose-u
   Missile Corvette does it too. It is not done on Easy. Standing in a lit jamming field turns a guided draw into Dumb,
   and that rule and an ordered kind win.
 - **Jamming and EMP.** A steering rocket is a seeker: a jamming field or an EMP pulse ends its guidance for that life.
-  It flies straight and still bursts. See `jamming_and_emp`.
+  It flies straight and still bursts. See [jamming and EMP](../../../../docs/game/systems/jamming_and_emp.md).
 - **Difficulty.** A launcher tunes how sharply its rockets turn and how far they lead you to its ship's level, between
   taking the rocket and launching it. See `difficulty`.
 - **Fairness of the Warhead.** Its warning is long enough to leave: the distance between the trigger and the edge of the

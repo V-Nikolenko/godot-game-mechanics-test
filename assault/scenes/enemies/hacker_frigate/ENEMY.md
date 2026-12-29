@@ -1,5 +1,7 @@
 # Hacker Frigate — the electronic-warfare frigate that keeps out of your nose
 
+The rules these effects share (what they stop, who they reach, how long): [jamming and EMP](../../../../docs/game/systems/jamming_and_emp.md).
+
 **Role:** A medium frigate that attacks the player's tools rather than the hull (IDEAS §6.4). It hangs back at medium-long range on a lopsided arc,
 slides out of the player's nose and off their flight line, and breaks off hard when rushed. Its weapon is the **Hijack Pulse**: a visible charge, then a
 window in which control darts fly from its hull to the player's homing rockets and turn them back on the player.
@@ -8,7 +10,7 @@ counterplay is to hit it while it charges (any damage cancels the pulse), hold t
 claimed rockets fizzle), lure a claimed rocket into another enemy, or chase it down (a 420 px/s cruise catches it).
 
 > **Build state (Phase 9, t9).** Built: the scene and shell, the flat config, `HackerFrigateBrain` (the full append-only `Phase` enum, every phase
-> played), the Hijack Pulse (TELEGRAPH, PULSE, the `HijackPulse` dart, the Disruptor hook with `pulse_lock_seconds` 0 here),
+> played), the Hijack Pulse (TELEGRAPH, PULSE, the `HijackPulse` dart, the Disruptor hook with `pulse_lock_seconds` 0 on Normal),
 > `WaveBuilder.hacker_frigate()`, the measured Assault exit (`tests/helpers/ph9_exit_keys.gd`). **Disruptor (t10):** `assault/scenes/enemies/hacker_disruptor/` reuses these scripts with `pulse_lock_seconds` 1.5 (lock at PULSE end), 130 HP, score 110; not placed. **Art (t12):** `Hull` is `hacker_frigate.png` (96 x 96, nose-down), `Dish/Antenna` is `hacker_dish.png` (32 x 32) and the Disruptor alone wears an `Accent` fin (`hacker_disruptor_fin.png`, 32 x 32); gate `tests/integration/test_ph9_sprites.gd`. **Level 1:** one Hacker, a route spawn of `level_1_layout.tscn` with a `hijack_pulse` cue. Plan:
 > `docs/plans/cmug23onr001pm52w9swwophy/3-plan.md` §2.10, §2.11; task plans `docs/plans/cmw5k4yk400aiqs2xujalkqzf/3-plan.md` (t8) and
 > `docs/plans/cmw5k4yk700amqs2xuk3t1oge/3-plan.md` (t9).
@@ -21,7 +23,7 @@ claimed rockets fizzle), lure a claimed rocket into another enemy, or chase it d
 |---|---|
 | HP | 120 (`hacker_frigate_config.tres`) |
 | Damage | 15 contact (`ContactHitBox`, `ContactProfile` COLLISION). No gun: its weapon is the Hijack Pulse, which deals no damage itself |
-| Speed | `max_speed` 230, `acceleration` 700 (the Support Ship's), `max_turn_rate` 1.4; break-off burst 360 (Open Space); DISENGAGE `exit_speed` 300 |
+| Speed | `max_speed` 230, `acceleration` 700 (the Support Ship's; a wrong-way orbit stops in 0.31 s), `max_turn_rate` 1.4; break-off burst 360 (Open Space); DISENGAGE `exit_speed` 300 |
 | Body | one `CircleShape2D` r 40 shared by the body (layer 1 / mask 1), the `HurtBox` (512 / 65) and the `ContactHitBox` (256 / 0) |
 | Dish | `Dish` (`Node2D` at (0, -8)) with an `Antenna` `Sprite2D` (`hacker_dish.png`, 32 x 32): folded at scale 0.6, it unfolds to 1.0 through TELEGRAPH and stays open in PULSE; the `StateLight` is its child |
 | Light | `Dish/StateLight`: CHARGING (yellow) in TELEGRAPH, COMMIT (white) in PULSE, OFF otherwise |
@@ -105,7 +107,7 @@ Open Space, not `start_engaged`: an `AnchorIdle` round `patrol_anchor` (`perceiv
   receding at 500 px/s outruns it (the dart expires 23 px short on tick 94). A 6 px white-amber diamond and a 3-dot fading trail, code-drawn.
 - **PULSE end:** a fresh cooldown, then HOLD_ARC (DISENGAGE when the budget ran out during the window). **The Disruptor hook:** if `pulse_lock_seconds
   > 0` and the player is within `pulse_trigger_range` and in sight, `HackerFrigate.lock_player_abilities(pulse_lock_seconds)` calls the player's
-  `apply_ability_lock(seconds, hacker)`. It is 0.0 on this ship (it never locks); t10's Disruptor sets 1.5. At the end, not the start, so a lock never
+  `apply_ability_lock(seconds, hacker)`. It is 0.0 on the base config and 1.0 on Very Hard (*Difficulty*), so the frigate locks only there; the Disruptor sets 1.5. At the end, not the start, so a lock never
   stops the player launching into its own hijack.
 - **Killing it** frees its darts (the pool has no `persist_after_owner_death`) and fizzles every rocket it claimed (t4: a claimed rocket fizzles
   the tick after its source is freed).
@@ -125,7 +127,7 @@ Open Space, not `start_engaged`: an `AnchorIdle` round `patrol_anchor` (`perceiv
 | `pulse_period_min` / `pulse_period_max` | 6.0 / 8.0 | The cooldown after a PULSE or a cancel (s) |
 | `first_pulse_delay` | 2.0 | The cooldown at the start and on NOTICING (s) |
 | `assault_pulses_per_life` | 1 | The only value that can bind: the earliest second TELEGRAPH (2.0 + 0.9 + 1.6 + 6.0 = 10.5 s) is past the 9.0 s budget |
-| `pulse_lock_seconds` | 0.0 | The Disruptor hook (t10: 1.5) |
+| `pulse_lock_seconds` | 0.0 (1.0 on Very Hard) | The Disruptor hook (the Disruptor: 1.5) |
 
 The dart's own tuning is on `hijack_pulse.tscn` (`speed` 900, `claim_radius` 16, lifetime 1.6 s / 1400 px; 1400 / 900 = 1.56 s fits, the round
 lifetime sweep's row).

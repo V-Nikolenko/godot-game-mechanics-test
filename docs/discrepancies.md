@@ -61,6 +61,8 @@
 | `plasma_nova_module.gd`, `emp_blast_module.gd` `get_description()` | the menu text limits Plasma Nova to enemies "on screen" and EMP Blast to "nearby" enemies. Neither has a range limit | whether the text or the reach is wrong | 2026-12-28 |
 | `fortuna_station_01_race_mission_first_cup.tres` `mission_number` | First Cup is mission 1, as is Edelia's Orbit, so the two share a stored result and the race shows the other mission's stars | which number First Cup should have | 2026-12-28 |
 | `hazards.gd` `pulse_damage()` (reads only groups `enemies` and `player`) | allied fighters (group `allies`) take no hull stress from wells, reactor fields or engine wakes, no blast from an exploding wreck and no placed mine, although enemy beams and asteroids hurt them. [Hazards](game/systems/hazards.md#hull-stress) and [Wrecks and cover](game/systems/wrecks_and_cover.md#explosive-wrecks) say so, and no document says whether it is meant | whether allied fighters should take hull stress and blasts | 2026-12-29 |
+| `emp_blast_module.gd` `_stun_enemy()` | an enemy that does not answer EMP gets `PROCESS_MODE_DISABLED` for the blast's duration, so it cannot be hit. In the game that is only the Power Source (a Bonus Drone flies a route in a mission and answers). See [Jamming and EMP](game/systems/jamming_and_emp.md#emp-on-enemies) | whether the Power Source should stay hittable like every other enemy | 2026-12-29 |
+| `emp_blast_module.gd` `_IMMUNE_CLASSES` | the Ram Corvette is immune to EMP Blast, but an EMP zone and a placed EMP mine stun it. See [Jamming and EMP](game/systems/jamming_and_emp.md#emp-on-enemies) | whether the immunity should hold against zones and mines | 2026-12-29 |
 
 ## Waiting for the weapon rework
 

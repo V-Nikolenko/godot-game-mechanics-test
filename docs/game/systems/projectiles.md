@@ -6,7 +6,7 @@ Every shot in a fight follows the same few rules: which side it hurts, whether i
 when its shooter dies and where it ends. Read the table to know what your shots reach and what an enemy's shots reach,
 and read the tactics to use enemy rockets against enemies.
 
-**Concepts:** [health and armour](health_and_armour.md) (what a hit does to the target) · `jamming_and_emp` (rockets
+**Concepts:** [health and armour](health_and_armour.md) (what a hit does to the target) · [jamming and EMP](jamming_and_emp.md) (rockets
 seized by the Hacker Frigate) · [enemy rounds](../../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md) ·
 [enemy rockets](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) ·
 [energy beams](../../../assault/scenes/projectiles/enemy_beams/BEAMS.md) ·
@@ -141,7 +141,7 @@ own page.
 |---|---|---|
 | Armour, plates, shields | They decide what a shot that reaches a target does | [Health, armour and shields](health_and_armour.md) |
 | Wrecks | Stop enemy rounds, take hits from both sides | [wrecks and cover](wrecks_and_cover.md) |
-| Hacker Frigate | Seizes your homing rockets and turns them back | `jamming_and_emp` |
+| Hacker Frigate | Seizes your homing rockets and turns them back | [jamming and EMP](jamming_and_emp.md) |
 | Ship difficulty | A harder ship tunes how well its rockets steer | `difficulty` |
 | Mines | Each variant has its own warning and blast | [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
 

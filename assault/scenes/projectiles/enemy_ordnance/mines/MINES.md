@@ -4,7 +4,7 @@
 it through the hazard registry. Laid by the Mine Layer (`assault/scenes/enemies/mine_layer/`) and the Bomber, or placed in a `Minefield`
 (`assault/scenes/hazards/minefield/`). The mines' own numbers and code are here; the Mine Layer's passes are in its
 [ENEMY.md](../../../enemies/mine_layer/ENEMY.md) and the field in its [HAZARD.md](../../../hazards/minefield/HAZARD.md). What a pulse or EMP mine does
-to the player's boost and abilities: `jamming_and_emp`.
+to the player's boost and abilities: [jamming and EMP](../../../../../docs/game/systems/jamming_and_emp.md).
 
 ## Files
 

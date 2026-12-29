@@ -20,7 +20,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | 189-190 | A mine **registers as a | merged | MINES.md → Rules every mine follows; global_hazards.md → The hazard contract |
 | 190-192 | its `Hostility` is `PLAYER` | already there | MINES.md → Rules every mine follows |
 | 192-193 | A pulse mine's `PlayerBase.apply_boost_disruption()` | already there | global_hazards.md → Boost disruption |
-| 193-194 | an EMP mine goes through the one | already there | global_hazards.md → EMP, Phase 9; MINES.md → Variants |
+| 193-194 | an EMP mine goes through the one | already there | global_hazards.md → EMP; MINES.md → Variants |
 | 193-194 | whose Ph7 player effect is a stand-in | history | docs/epics-done/cmug23omu000lm52wu7rak0q5/REPORT.md (t7) |
 | 194 | **The Mine Layer's mines persist | already there | mine_layer/ENEMY.md → Gates |
 | 194-196 | Never name | already there | MINES.md → Rules every mine follows; MINES.md → Trap |
