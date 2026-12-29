@@ -154,6 +154,10 @@ After a change to an `ENEMY.md` or the roster, run it again with `test_enemy_doc
 | `no row for the system page '…'` / `a second row for the system page '…'` | each page in `docs/game/systems/` has exactly one row under *Gameplay systems* |
 | `a row links to the system page '…' itself, without '#…'` | link that row to the whole page, so the two statuses are compared |
 | `status '…' is not one of …` / `differs from …` | use one of the four labels, the same as in the document |
+| `a row under '## …' says 'not documented yet'` / `links a module page, not a page of its own` | the nine combat sections (enemies, bosses, hazards, structures, enemy weapons, allies, racers, track pieces) need a page of their own per row: write it |
+| `the first line after the title is '**Status:** …'` / `no '**Concepts:**' line …` | an element page starts with title, status line, two sentences, `**Concepts:**`; the check applies to a page once it has a status line |
+| `no '## Design' section` / `no '## Stats' …` / `no '## Implementation' …` / `'## …' stands before the section it follows` | the three sections in that order (per piece with `###` in `RACE_HAZARDS.md`: `the block '## …' has no '### …'`) |
+| `names 'docs/plans/' …` / `history in a heading: …` / `history in the text: …` | no plan path, *Build state*, idea section, phase or task key in a page: say what is true now |
 | `a row has four cells …` / `the document cell is one Markdown link …` | fix the row's shape |
 | `the table under '## …' is in no list of sections` / `no '## …' section with a row` | step 4 of [Keep the index](#keep-the-index) |
 | `enemy template: …` | the enemy template lost something `test_enemy_docs.gd` needs |

@@ -1265,8 +1265,20 @@ and `.claude/rules/`. It fails on:
   a heading the test does not list;
 - a page in [`docs/game/systems/`](../docs/game/systems) without exactly one row under *Gameplay systems* of the index, or whose
   row links to a heading of the page;
-- an index row without four cells, with an unknown status, a status that differs from the linked document's `**Status:**` line, or
-  a document cell that is neither one link nor `not documented yet`;
+- an index row without four cells, with an unknown status, a status that differs from the linked document's `**Status:**` line
+  (also when the link ends in `#heading`: the page part decides; a page without a status line is skipped), or a document cell that is
+  neither one link nor `not documented yet`;
+- a row of the nine combat sections (*Enemy ships*, *Stationary enemies*, *Bosses*, *Hazards*, *Structures*, *Enemy weapons*,
+  *Allies*, *Racers*, *Race track pieces*) that says `not documented yet` or links a page under `docs/architecture/` (the function
+  `_combat_row_messages()` is tested on made-up text only until the real rows all link a page of their own);
+- an element page under `assault/scenes/` that has a `**Status:**` line anywhere and is off the standard shape
+  (`_element_doc_messages()`): the status line is not the first line after the title or its label is unknown; no `**Concepts:**`
+  line before the first `##`; `## Design`, `## Stats`, `## Implementation` missing or out of order (in `RACE_HAZARDS.md` every `##`
+  block but *The hazard contract*, *Tests* and *Files* needs `### Design`, `### Stats`, `### Implementation` in that order); a
+  `docs/plans/`, `docs/epics-done/` or `docs/ideas/` path or `Build state` anywhere; history in a heading (`§`, `IDEAS`,
+  `Phase <n>`, a task key such as `(t7` or `, t12`, `R8.18`) or in the text (`IDEAS §`, `epic §`, `plan §`, `Phase <n> t<n>`).
+  **A page is checked from the moment it has a status line**: a page without one is skipped, so writing the status line switches
+  the check on for that page, and there is no list to edit;
 - an enemy template that no longer has what `test_enemy_docs.gd` requires;
 - a points row in [`docs/game/systems/scoring.md`](../docs/game/systems/scoring.md) that disagrees with an enemy's `*_config.tres`.
 

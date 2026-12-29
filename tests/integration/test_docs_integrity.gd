@@ -7,6 +7,10 @@
 ## Living documents are every `.md` in the project except `addons/`, `graphify-out/`, dot folders and the records under `docs/`.
 ## Skills and rules under `.claude/` have their links checked too, and every rule file its frontmatter, patterns and size.
 ## `CLAUDE.md`, which every session loads whole, has a size limit of its own.
+## An element page under `assault/scenes/` is on the standard shape (status line first, `**Concepts:**`, Design, Stats,
+## Implementation in order, no plan path, no Build state, no history in headings or text) from the moment it has a `**Status:**`
+## line: the sweep skips a page without one, so the check switches on page by page as each conversion writes its status.
+## The nine combat sections of the game reference give each row a page of its own, not `not documented yet` and not a module page.
 ##
 ## THIS CHECK CANNOT TELL WHETHER A SENTENCE OR A STATUS IS TRUE. It reads only the shape of a page, its ids and where its links lead.
 ## It reads inline links only, and it does not follow external ones.
@@ -39,6 +43,15 @@ const SYSTEMS_SECTION := "Gameplay systems"
 const STATUSES: Array[String] = ["Implemented", "Experimental", "Designed, not implemented", "Proposed"]
 const NOT_DOCUMENTED := "not documented yet"
 
+const ELEMENTS := "res://assault/scenes"
+const TRACK_PAGE := "race/track/RACE_HAZARDS.md"
+## The blocks of `RACE_HAZARDS.md` that are not one track piece.
+const NOT_A_PIECE: Array[String] = ["The hazard contract", "Tests", "Files"]
+const SHAPE: Array[String] = ["Design", "Stats", "Implementation"]
+const COMBAT_SECTIONS: Array[String] = [
+	"Enemy ships", "Stationary enemies", "Bosses", "Hazards", "Structures", "Enemy weapons", "Allies", "Racers", "Race track pieces",
+]
+
 const SCORING := "res://docs/game/systems/scoring.md"
 const POINTS_HEADING := "### Base points"
 const ENEMIES := "res://assault/scenes/enemies"
@@ -66,6 +79,10 @@ var _code_word := RegEx.create_from_string("`([^`\\s]+)`")
 var _one_link := RegEx.create_from_string("^\\[[^\\[\\]]+\\]\\(([^()\\s]+)\\)$")
 var _rule_pattern := RegEx.create_from_string("^  - \"([^\"]+)\"$")
 var _wildcard := RegEx.create_from_string("[*?\\[{]")
+## History in a heading: an idea section, a phase, a task key or a requirement number. `Phase ladder` and `Attack B` are no history.
+var _heading_history := RegEx.create_from_string("§|IDEAS|Phase \\d|\\(t\\d|,\\s*t\\d+\\b|\\bR\\d+\\.\\d")
+## History in the text: a reference into the plans that real prose does not make.
+var _text_history := RegEx.create_from_string("IDEAS §|epic §|plan §|Phase \\d+ t\\d+")
 
 
 # --- reading Markdown ------------------------------------------------------------------------------------------------------------
@@ -366,7 +383,8 @@ func _roster_messages(page: String, tables: Dictionary, roster: Dictionary) -> A
 	return out
 
 
-## The shape of one row: four cells, a status, a document, and the same status as the document's own status line.
+## The shape of one row: four cells, a status, a document, and the same status as the document's own status line (a link with `#`
+## is compared too; a page without a status line is skipped, so the check switches on page by page).
 func _row_messages(at: String, cells: PackedStringArray, read: Callable) -> Array[String]:
 	var out: Array[String] = []
 	if cells.size() != 4:
@@ -382,9 +400,10 @@ func _row_messages(at: String, cells: PackedStringArray, read: Callable) -> Arra
 		out.append("%s: the document cell is one Markdown link or '%s', got '%s'" % [at, NOT_DOCUMENTED, cells[3]])
 		return out
 	var target := link.get_string(1)
-	if label == "" or target.contains("#") or _scheme.search(target) != null:
+	if label == "" or _scheme.search(target) != null:
 		return out
-	var content: String = read.call(REFERENCE.get_base_dir().path_join(target).simplify_path()) if target.ends_with(".md") else ""
+	var file := target.get_slice("#", 0)  # the page part decides, with or without a heading
+	var content: String = read.call(REFERENCE.get_base_dir().path_join(file).simplify_path()) if file.ends_with(".md") else ""
 	for line in _prose_lines(content):
 		if line.begins_with("**Status:**"):
 			var theirs := line.trim_prefix("**Status:**").get_slice(" — ", 0).strip_edges()
@@ -402,10 +421,124 @@ func _status_label(cell: String) -> String:
 	return ""
 
 
+# --- the element pages ----------------------------------------------------------------------------------------------------------
+
+## Whether `text` has a `**Status:**` line anywhere: only such a page is on the shape check yet.
+func _has_status_line(text: String) -> bool:
+	for line in _prose_lines(text):
+		if line.begins_with("**Status:**"):
+			return true
+	return false
+
+
+## The shape check of the sweep: a page without a status line is skipped.
+func _element_sweep_messages(path: String, text: String) -> Array[String]:
+	return _element_doc_messages(path, text) if _has_status_line(text) else ([] as Array[String])
+
+
+## One message per fault of an element page: status line first, `**Concepts:**`, Design, Stats and Implementation in order (per
+## track piece in `RACE_HAZARDS.md`), no plan path or Build state, no history in headings or text.
+func _element_doc_messages(path: String, text: String) -> Array[String]:
+	var out: Array[String] = []
+	var at := path.trim_prefix("res://")
+	var lines := _prose_lines(text)
+	var h1 := -1
+	var h2: Array[String] = []  # the `## ` headings in order
+	var concepts := false
+	var past_first_h2 := false
+	for i in lines.size():
+		var line := lines[i].strip_edges(false, true)
+		if h1 < 0 and line.begins_with("# "):
+			h1 = i
+		if line.begins_with("## "):
+			past_first_h2 = true
+			h2.append(line.substr(3).strip_edges())
+		if not past_first_h2 and line.begins_with("**Concepts:**"):
+			concepts = true
+		if line.begins_with("#") and _heading.search(line) != null and _heading_history.search(line) != null:
+			out.append("%s:%d: history in a heading: '%s'" % [at, i + 1, line])
+	var first := ""
+	for i in range(maxi(h1, -1) + 1, lines.size()):
+		if lines[i].strip_edges() != "":
+			first = lines[i].strip_edges()
+			break
+	if not first.begins_with("**Status:** "):
+		out.append("%s: the first line after the title is '**Status:** <label>', got '%s'" % [at, first.left(60)])
+	elif not STATUSES.has(first.trim_prefix("**Status:** ").get_slice(" — ", 0).strip_edges()):
+		out.append("%s: status '%s' is not one of %s" % [at, first.trim_prefix("**Status:** "), " / ".join(STATUSES)])
+	if not concepts:
+		out.append("%s: no '**Concepts:**' line before the first '## ' heading" % at)
+	if path.ends_with(TRACK_PAGE):
+		out.append_array(_track_piece_messages(at, lines))
+	else:
+		var seen := -1
+		for name in SHAPE:
+			var found := h2.find(name)
+			if found < 0:
+				out.append("%s: no '## %s' section" % [at, name])
+			elif found < seen:
+				out.append("%s: '## %s' stands before the section it follows (Design, Stats, Implementation in that order)" % [at, name])
+			else:
+				seen = found
+	for what in ["docs/plans/", "docs/epics-done/", "docs/ideas/", "Build state"]:
+		if text.contains(what):
+			out.append("%s: names '%s' - a page tells nothing of plans or build history" % [at, what])
+	for i in lines.size():
+		var history := _text_history.search(lines[i]) if not lines[i].begins_with("#") else null  # a heading is reported above
+		if history != null:
+			out.append("%s:%d: history in the text: '%s'" % [at, i + 1, history.get_string()])
+	return out
+
+
+## `RACE_HAZARDS.md`: every `## ` block but `NOT_A_PIECE` holds `### Design`, `### Stats`, `### Implementation` in that order.
+func _track_piece_messages(at: String, lines: PackedStringArray) -> Array[String]:
+	var out: Array[String] = []
+	var block := ""
+	var parts: Array[String] = []
+	lines = lines.duplicate()
+	lines.append("## ")  # closes the last block
+	for line in lines:
+		if not line.begins_with("## "):
+			if line.begins_with("### "):
+				parts.append(line.substr(4).strip_edges())
+			continue
+		if block != "" and not NOT_A_PIECE.has(block):
+			var seen := -1
+			for name in SHAPE:
+				var found := parts.find(name)
+				if found < 0:
+					out.append("%s: the block '## %s' has no '### %s'" % [at, block, name])
+				elif found < seen:
+					out.append("%s: in '## %s' the '### %s' stands before the part it follows" % [at, block, name])
+				else:
+					seen = found
+		block = line.substr(3).strip_edges()
+		parts = []
+	return out
+
+
+## One message for each row of the nine combat sections that has no page of its own to link.
+func _combat_row_messages(text: String) -> Array[String]:
+	var out: Array[String] = []
+	var page := REFERENCE.trim_prefix("res://")
+	var tables := _tables(text)
+	for heading in COMBAT_SECTIONS:
+		for row in tables.get(heading, []):
+			var cells: PackedStringArray = row["cells"]
+			var last := cells[cells.size() - 1]
+			var at := "%s:%d" % [page, row["line"]]
+			var link := _one_link.search(last)
+			if last == NOT_DOCUMENTED:
+				out.append("%s: a row under '## %s' says '%s' - write the page" % [at, heading, NOT_DOCUMENTED])
+			elif link != null and link.get_string(1).contains("architecture/"):
+				out.append("%s: a row under '## %s' links a module page, not a page of its own: %s" % [at, heading, link.get_string(1)])
+	return out
+
+
 # --- the system pages ------------------------------------------------------------------------------------------------------------
 
 ## `text` is the game reference, `pages` the file names of the pages in `SYSTEMS`. Each page has one row in the systems section
-## that links to the page itself: `_row_messages()` compares the two statuses only without `#`. Rows that lead elsewhere are free.
+## that links to the page itself: `_row_messages()` compares the two statuses. Rows that lead elsewhere are free.
 func _system_page_messages(text: String, pages: PackedStringArray) -> Array[String]:
 	var out: Array[String] = []
 	var index := REFERENCE.trim_prefix("res://")
@@ -782,8 +915,135 @@ func test_a_status_that_differs_from_its_document_fails() -> void:
 	assert_eq(_made_up_messages(row, {page: "# A\n\n**Status:** Implemented — placed nowhere\n"}), [] as Array[String],
 			"the same label with another note")
 	assert_eq(_made_up_messages(row, {page: "# A\n\nNo status line.\n"}), [] as Array[String])
-	assert_eq(_made_up_messages(_a_row("Implemented", "[A](a.md#part)"), {page: "**Status:** Proposed\n"}), [] as Array[String],
-			"a link to a heading is not compared")
+	assert_eq(_made_up_messages(_a_row("Implemented", "[A](a.md#part)"), {page: "**Status:** Proposed\n"}).size(), 1,
+			"a link to a heading is compared too")
+
+
+func test_a_row_with_a_heading_link_compares_its_status() -> void:
+	var page := "res://docs/a.md"
+	var messages := _made_up_messages(_a_row("Implemented", "[A](a.md#y)"), {page: "# A\n\n**Status:** Proposed\n"})
+	assert_eq(messages.size(), 1, "another label behind a heading link")
+	assert_string_contains(messages[0], "differs")
+	assert_eq(_made_up_messages(_a_row("Implemented — placed nowhere", "[A](a.md#y)"), {page: "# A\n\n**Status:** Implemented\n"}),
+			[] as Array[String], "the same label with another note")
+	assert_eq(_made_up_messages(_a_row("Implemented", "[A](a.md#y)"), {page: "# A\n\nNo status line.\n"}), [] as Array[String],
+			"a page without a status line is skipped")
+
+
+# --- tests: the element pages --------------------------------------------------------------------------------------------------
+
+## A page on the shape; `swap` replaces parts of it, `extra` is added at the end.
+func _a_page(swap: Dictionary = {}, extra: String = "") -> String:
+	var text := "\n".join([
+		"# A — the thing", "", "**Status:** Implemented", "", "It is a thing. Shoot it.", "", "**Concepts:** [x](x.md)", "",
+		"## Design", "", "It moves.", "", "## Stats", "", "| Property | Value | Setting |", "", "## Implementation", "", "`a.gd`", "",
+	])
+	for key in swap:
+		text = text.replace(key, swap[key])
+	return text + extra
+
+
+func _a_track_page(blocks: Array[String]) -> String:
+	var out := "# Track — pieces\n\n**Status:** Implemented — the race cannot be opened from the hub\n\nPieces.\n\n**Concepts:** [x](x.md)\n"
+	out += "\n## The hazard contract\n\nA rule.\n"
+	for block in blocks:
+		out += block
+	return out + "\n## Tests\n\nT.\n\n## Files\n\nF.\n"
+
+
+func _piece(name: String, parts: Array[String]) -> String:
+	var out := "\n## %s\n" % name
+	for part in parts:
+		out += "\n### %s\n\nx\n" % part
+	return out
+
+
+func test_every_element_document_is_on_the_shape() -> void:
+	var docs := _living_docs(ELEMENTS)
+	assert_gte(docs.size(), 49, "the sweep found the element documents")
+	var checked := 0
+	var messages: Array[String] = []
+	for path in docs:
+		var text := FileAccess.get_file_as_string(path)
+		checked += 1 if _has_status_line(text) else 0
+		messages.append_array(_element_sweep_messages(path, text))
+	assert_gte(checked, 3, "pages with a status line are on the check")
+	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+func test_an_element_document_off_the_shape_fails() -> void:
+	var path := "res://assault/scenes/x/ENEMY.md"
+	assert_eq(_element_doc_messages(path, _a_page()), [] as Array[String], "the good page")
+	var cases := {
+		"no status line first": _a_page({"**Status:** Implemented\n\n": ""}, "\n**Status:** Implemented\n"),
+		"a bad label": _a_page({"**Status:** Implemented": "**Status:** Done"}),
+		"no concepts": _a_page({"**Concepts:** [x](x.md)": "Links."}),
+		"stats before design": _a_page({"## Design": "## Stats X", "## Stats\n": "## Design\n", "## Stats X": "## Stats"}),
+		"no implementation": _a_page({"## Implementation": "## Code"}),
+		"a plan path": _a_page({}, "\nSee docs/plans/abc/3-plan.md.\n"),
+		"Build state": _a_page({}, "\n## Notes\n\nBuild state: done.\n"),
+		"a task key in a heading": _a_page({}, "\n## Squad (t9, epic §2.5)\n"),
+		"a phase in a heading": _a_page({}, "\n## Encounter lifecycle (Phase 13)\n"),
+		"a requirement in a heading": _a_page({}, "\n### Assault (R8.18)\n"),
+		"an idea in a heading": _a_page({"## Design": "## Design checklist (IDEAS §43)\n\n## Design"}),
+		"IDEAS in the text": _a_page({}, "\nsee IDEAS §36\n"),
+		"epic in the text": _a_page({}, "\nas the epic §2.5 says\n"),
+		"plan in the text": _a_page({}, "\nplan §6.1\n"),
+		"a phase task in the text": _a_page({}, "\nadded in Phase 15 t10\n"),
+	}
+	var keys := {
+		"no status line first": "first line", "a bad label": "is not one of", "no concepts": "Concepts",
+		"stats before design": "stands before", "no implementation": "no '## Implementation'", "a plan path": "docs/plans/",
+		"Build state": "Build state", "a task key in a heading": "heading", "a phase in a heading": "heading",
+		"a requirement in a heading": "heading", "an idea in a heading": "heading", "IDEAS in the text": "history in the text",
+		"epic in the text": "history in the text", "plan in the text": "history in the text", "a phase task in the text": "history in the text",
+	}
+	for name in cases:
+		var messages := _element_doc_messages(path, cases[name])
+		assert_eq(messages.size(), 1, "%s gives one message: %s" % [name, messages])
+		if messages.size() == 1:
+			assert_string_contains(messages[0], keys[name], name)
+	var track := "res://assault/scenes/race/track/RACE_HAZARDS.md"
+	var whole: Array[String] = ["Design", "Stats", "Implementation"]
+	var no_stats: Array[String] = ["Design", "Implementation"]
+	var messages := _element_doc_messages(track, _a_track_page([_piece("Wall", whole), _piece("Finish line", no_stats)]))
+	assert_eq(messages.size(), 1, "a piece block without Stats: %s" % [messages])
+	assert_string_contains("\n".join(messages), "Finish line")
+
+
+func test_element_documents_that_must_not_fail() -> void:
+	var path := "res://assault/scenes/x/ENEMY.md"
+	var between := _a_page({"## Stats": "## Design checklist\n\nx\n\n## Variants\n\ny\n\n## Stats"})
+	assert_eq(_element_doc_messages(path, between), [] as Array[String], "other sections between Design and Stats")
+	var text := _a_page({}, "\n## Phase ladder\n\n### Two phase tracks\n\n### Attack B\n\nthe phase ladder; phase 2 of the fight.\n")
+	assert_eq(_element_doc_messages(path, text), [] as Array[String], "words that look like history and are not")
+	assert_eq(_element_doc_messages(path, _a_page({"**Status:** Implemented": "**Status:** Implemented — placed nowhere"})),
+			[] as Array[String], "a status with a note")
+	var whole: Array[String] = ["Design", "Stats", "Implementation"]
+	var track := "res://assault/scenes/race/track/RACE_HAZARDS.md"
+	assert_eq(_element_doc_messages(track, _a_track_page([_piece("Wall", whole), _piece("Dash panel", whole)])), [] as Array[String],
+			"two complete pieces and the three blocks that are no piece")
+
+
+func test_a_page_without_a_status_line_is_not_checked_yet() -> void:
+	var old := "# A\n\nSee docs/plans/x/3-plan.md.\n\n## Squad (t9, epic §2.5)\n\nBuild state: IDEAS §43\n"
+	assert_false(_has_status_line(old))
+	assert_eq(_element_sweep_messages("res://assault/scenes/x/ENEMY.md", old), [] as Array[String], "skipped until it has a status line")
+	assert_gt(_element_sweep_messages("res://assault/scenes/x/ENEMY.md", old + "\n**Status:** Implemented\n").size(), 0,
+			"checked as soon as it has one")
+
+
+func test_a_combat_row_without_a_page_fails() -> void:
+	var page := _made_up_page({
+		"Hazards": ["| A (`a`) | A rock. | Implemented | not documented yet |"],
+		"Main weapons": ["| Gun | A shot. | Implemented | not documented yet |"],
+		"Enemy weapons": ["| Bolts | A shot. | Implemented | [Bolts](../architecture/modules/assault.md#x) |"],
+		"Racers": ["| R (`r`) | A racer. | Implemented | [R](../assault/scenes/race/racers/x/RACER.md) |"],
+	})
+	var messages := _combat_row_messages(page)
+	assert_eq(messages.size(), 2, "\n".join(messages))
+	assert_string_contains("\n".join(messages), "under '## Hazards'")
+	assert_string_contains("\n".join(messages), "under '## Enemy weapons'")
 
 
 # --- tests: the system pages ---------------------------------------------------------------------------------------------------
