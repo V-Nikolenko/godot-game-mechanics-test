@@ -38,9 +38,11 @@ One persistent free-flight level, `sector_hub.tscn` ([open_space.md](architectur
   weapon modes and ship modules.
 - **Missions:** three mission triggers (`MissionTrigger`): the planets Edelia and Voeter K05M and the Fortuna Space Station.
   Slow down near one and stay until its ring fills (about 2 s) to open the mission list. A locked mission shows as locked.
-- **Enemies:** every hub enemy belongs to an **encounter** run by the `EncounterDirector`: fixed patrols round the sector
+- **Enemies:** every roaming hub enemy belongs to an **encounter** run by the `EncounterDirector`: fixed patrols round the sector
   (from a Swarm Drone squad to the Space Fortress and the Dreadnought), dynamic encounters that arrive as you fly, and an
   optional Salvage Drone to chase. Encounters leash, search, give up and respawn; nothing is removed for leaving the screen.
+  The turrets of the derelict site and the two jamming towers are placed in the scene and belong to no encounter. See
+  [encounters](game/systems/encounters.md).
 - **Places:** a tactical space with a gravity well, an energy anomaly, wrecked structures, a minefield and an EMP zone; a defended derelict
   site (turrets, a shield generator, a power source, a laser fence) and two jamming towers.
 - **Bench:** pickups that unlock every ship module and weapon mode, and lore logs.

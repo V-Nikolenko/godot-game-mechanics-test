@@ -244,7 +244,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Waves and level layouts | How an Assault mission runs: stretches, waves, events and the three ways a stretch ends. | Implemented | [waves_and_layouts.md](game/systems/waves_and_layouts.md) |
 | Enemy routes | Drawn paths that Assault ships fly, attacking at marked points. | Implemented | [enemy_routes.md](game/systems/enemy_routes.md) |
 | Difficulty | The chosen setting changes how enemies behave and what a mission spawns, never how tough they are or what they pay. | Implemented | [difficulty.md](game/systems/difficulty.md) |
-| Encounters | Groups of hub enemies that appear, give chase, give up and come back. | Implemented | [open_space.md](architecture/modules/open_space.md#the-encounter-director) |
+| Encounters | Groups of hub enemies that patrol, come for you, give up and come back. | Implemented | [encounters.md](game/systems/encounters.md) |
 | Squads and messages | Ships of a group share roles, and in the hub tell each other what has happened. | Implemented | [squads.md](game/systems/squads.md) |
 | Enemy behaviour | When enemies notice the player, how long they fight and when they leave. | Implemented | [enemy_behaviour.md](game/systems/enemy_behaviour.md) |
 | Boss phases and reinforcements | Large ships change their behaviour as they are damaged and launch escorts. | Implemented | [boss_phases.md](game/systems/boss_phases.md) |

@@ -55,7 +55,7 @@ Enemy rockets and beams are the shots that hurt other enemies, and the player ca
   An enemy between you and the launcher takes the salvo for you. Keep one of a Carrier's drones between a Missile Corvette
   and yourself and the drone takes the rockets. It is a matter of position, not of luck. The launcher's own document
   has the distances and the damage: [Missile Corvette](../../../assault/scenes/enemies/missile_corvette/ENEMY.md). One
-  encounter of the hub brings a Carrier and a Missile Corvette together (see `encounters`).
+  encounter of the hub brings a Carrier and a Missile Corvette together (see [encounters](encounters.md)).
 - A rocket is armed only once it is clear of its launcher. The Heavy Gunship's and the Carrier's own rockets pass those two
   ships altogether, and anything under them. Any other ship can be hurt by its own rocket after it has left.
 - **Beams and rings spare the ships that fired them** and everything in their group. The escorts of a boss are in the boss's

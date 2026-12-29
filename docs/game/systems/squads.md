@@ -8,7 +8,7 @@ of you except that a group is cleverer than the same ships one by one.
 
 **Concepts:** [enemy behaviour](enemy_behaviour.md) (a squad wakes and returns together) · [attack warnings](attack_warnings.md) (the
 lights that tell you a lead has begun) · [waves and level layouts](waves_and_layouts.md) (where a formation is placed) · [boss phases](boss_phases.md)
-(escorts and the Carrier's hangars) · `encounters` (who patrols, who comes for you, the reinforcement)
+(escorts and the Carrier's hangars) · [encounters](encounters.md) (who patrols, who comes for you, the reinforcement)
 
 **On this page:** [Roles](#roles) · [The attack window](#the-attack-window) · [A formation is only a place to start](#a-formation-is-only-a-place-to-start) ·
 [Messages](#messages) · [What each message does](#what-each-message-does) · [When a group breaks](#when-a-group-breaks) ·
@@ -93,7 +93,7 @@ are dead. Ships that came out of a Carrier's hangars do not count. The break pos
 
 - the survivors pull together on the middle of the ships that are left, for a short time, and then go back to what they were doing;
 - a Carrier in the middle of its fight launches its next drones early;
-- if the encounter has a reinforcement, the director calls it once (see `encounters`).
+- if the encounter has a reinforcement, the director calls it once (see [encounters](encounters.md)).
 
 #### Waiting as a group
 
@@ -120,7 +120,7 @@ intact or broken.
 | [Attack warnings](attack_warnings.md) | A lead's wind-up is what tells the flanks to start theirs. | [attack warnings](attack_warnings.md) |
 | [Waves and level layouts](waves_and_layouts.md) | A formation only places ships; roles come from the squad. | [waves and level layouts](waves_and_layouts.md) |
 | [Boss phases](boss_phases.md) | A Carrier launches early when the group breaks; its drones are a group of their own. | [boss phases](boss_phases.md) |
-| Encounters | The channel belongs to one encounter; the director calls the reinforcement. | `encounters` |
+| Encounters | The channel belongs to one encounter; the director calls the reinforcement. | [encounters](encounters.md) |
 | Difficulty | The wait before a ship reacts again, and how many ships answer one mark. | [difficulty.md](difficulty.md) |
 
 ## Stats

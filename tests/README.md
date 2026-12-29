@@ -1280,7 +1280,7 @@ For a new scene `assault/scenes/enemies/<dir>/<dir>.tscn` with a `BaseEnemy` roo
 
 | Duty | Fails without it | Detail |
 |---|---|---|
-| A `<dir>_config.tres` with a `threat_cost`, listed in the test's table | `test_threat_cost.gd` | [Enemy roster](../docs/enemy-roster.md) → *Threat costs* |
+| A `<dir>_config.tres` with a `threat_cost`, listed in the test's table | `test_threat_cost.gd` | [Encounters](../docs/game/systems/encounters.md#threat-costs) |
 | A difficulty map on the config, or an `EXEMPT` reason | `test_difficulty_roster.gd` | [Enemy difficulty](../docs/architecture/modules/global_enemy_ai.md#enemy-difficulty) |
 | A pool rule or `POOL_EXEMPT` reason for a tuned family's scene pools; `MINE_DROPPERS` for a mine layer | `test_difficulty_roster.gd` | [Difficulty in tests](#difficulty-in-tests) |
 | A both-modes entry | `test_mode_compatibility.gd` | [Both modes](#both-modes-phase-17-a-new-enemy-owes-an-entry) |
@@ -1594,6 +1594,16 @@ jammer and hazard clear of the spawn, the mission triggers and the pickups; it a
 the ground hazards, and sweeps the project for any reference to the retired hub drone. It fails on a pickup or a planet
 placed later within a patrol's reach. What a new object in the hub must add to it is in
 [open_space.md](../docs/architecture/modules/open_space.md) → *Adding something to the hub*.
+
+### The Strike Group replay
+
+`integration/test_emergent_strike_group.gd` spawns one `strike_group` through `EncounterDirector.spawn_at()` into an Open Space
+harness world, hand-ticks it at 1/60 s with only the player scripted (boost away once the corvette holds at range, turn back at
+300 px/s, hold, wound a fighter, kill the support) and runs it twice on `encounter_seed` 9: as shipped and with
+`comms_enabled = false`. Rows A1-A11 assert the chain (boost post, swarm lead, LEAD pincer, bomber MINE, DUMB salvo, mark
+flanks, Razor rear strike, the support's switch and repair, the regroup, the carrier summoned in the break tick launching at
+3.8 s) and that the control differs on every step but A8. A run prints one summary line, and its first failing check at most 200
+log lines. What each step means for the player is in [squads](../docs/game/systems/squads.md).
 
 ### The enemy-mover single-writer gate
 

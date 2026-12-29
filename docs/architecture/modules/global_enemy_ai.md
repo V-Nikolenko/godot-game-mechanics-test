@@ -56,7 +56,7 @@ gate. It is **event-driven**: roles are recomputed only inside `join()`, `leave(
 ## AnchorIdle
 
 Source: `anchor_idle.gd`. Rules of play: [Enemy behaviour](../../game/systems/enemy_behaviour.md) (notice, fight and let go in Open Space);
-leash, search and return home of a hub group are rules of `encounters`.
+leash, search and return home of a hub group are rules of [encounters](../../game/systems/encounters.md).
 
 `AnchorIdle` (`class_name AnchorIdle extends RefCounted`) is the **generic idle-around-an-anchor
 → combat handover** any brain can own — it decides *when* to fight, never *how to move*:

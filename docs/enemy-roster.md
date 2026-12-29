@@ -55,11 +55,7 @@ frozen, red live, orange venting or critical, cyan shielding).
 | `pulsed_jammer` Pulsed Jammer | Do you fight on without abilities, or stop to kill the tower? | 32–96 · 56 × 56 | 300 field | none | ring flickers, yellow 0.8 s before it lights | light red / yellow / off | hub |
 | `salvage_drone` Salvage Drone | Can you catch it before it warps out? | 32–96 · 44 × 39 | wants to be beyond 700 | slow ring, then flees | yellow 2 s before the warp (a hit cancels) | light; smoke when nearly dead | hub `salvage` event |
 
-**Random encounters.** The Open Space hub rolls thirteen (`EncounterCatalog.hub_dynamic()`); the thirteenth is `carrier_missiles`, a
-Carrier with a Missile Corvette beside it (threat 21). Five encounters can bring a Carrier: `convoy` (25), `carrier_sniper` (20),
-`carrier_escort` (22), `carrier_missiles` (21) and, as its reinforcement, `strike_group` (25). Easy's budget is 20, so **on Easy only
-`carrier_sniper` can happen**; the other four never do (and so the reinforcement never comes). The hub's own patrolling Carrier is there
-at every difficulty.
+**Random encounters and patrols of the hub:** which groups come, how often and what each ship costs: [encounters](game/systems/encounters.md).
 
 **Difficulty:** what the setting changes and what it never changes: [difficulty](game/systems/difficulty.md). Per-enemy numbers are in each `ENEMY.md`.
 
@@ -669,7 +665,7 @@ b.bonus_drone().route(b.straight_route(560, PI / 2, -680, 60))
 **Shoots:** No; contact profile NONE.  
 **Score:** 0; not counted for wave clear, escape or difficulty budget. Pays 1-2 pickups on a kill. See its `ENEMY.md`.
 
-**Threat costs (Phase 13, `ShipConfig.threat_cost`, Scoring group; read by `EncounterCatalog.threat_of()` for the encounter director's difficulty budget, 30 at Normal and 20 / 38 / 45 on Easy / Hard / Very Hard; 0 = never budgeted):** swarm drone 1; razor drone, fighter, laser emitter, shield generator 2; gatling interceptor, support ship, twin-laser drone, defense turret, pulsed jammer, jamming structure 3; bomber, sniper, ram corvette, laser tender 4; missile corvette, mine layer, sector jammer 5; hacker frigate, heavy emplacement 6; hacker disruptor 7; heavy gunship 10; carrier 16; Space Fortress and Dreadnought 30; power source 1; bonus drone and salvage drone 0.
+**Threat cost:** the weight of a ship in the hub's threat budget is its `ShipConfig.threat_cost` (0 = never budgeted); the table of costs is in [encounters](game/systems/encounters.md#threat-costs).
 
 ---
 

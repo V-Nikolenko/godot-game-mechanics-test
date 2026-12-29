@@ -8,7 +8,7 @@ Assault it fights from the first moment and leaves by itself when its time is up
 
 **Concepts:** [attack warnings](attack_warnings.md) (the blink of noticing) · [wrecks and cover](wrecks_and_cover.md) (what
 blocks sight) · [hazards](hazards.md#how-enemies-avoid-hazards) (how ships steer round dangers) · [scoring](scoring.md) (what
-a ship that escapes pays) · [squads](squads.md) · `encounters` · [enemy routes](enemy_routes.md)
+a ship that escapes pays) · [squads](squads.md) · [encounters](encounters.md) · [enemy routes](enemy_routes.md)
 
 **On this page:** [Open Space](#open-space) · [Assault](#assault) · [Sight](#sight) · [Breaking contact](#breaking-contact) ·
 [Ships on a route](#ships-on-a-route) · [Interactions](#interactions) · [Stats](#stats) · [Implementation](#implementation)
@@ -34,7 +34,7 @@ a ship that escapes pays) · [squads](squads.md) · `encounters` · [enemy route
   middle of it: the return waits until that attack ends.
 - **There is no time limit in the hub.** A ship fights for as long as you stay inside its let-go range.
 - **Ships of an encounter can be led further.** Their leash, the search at your last place, the return home and their
-  regrouping are rules of `encounters`.
+  regrouping are rules of [encounters](encounters.md).
 
 #### Assault
 
@@ -100,7 +100,7 @@ avoidance of hazards and no flying of its own. It acts only when its route tells
 | Wrecks and cover | A wreck blocks sight and decides who holds fire. | [wrecks_and_cover.md](wrecks_and_cover.md) |
 | Scoring | A ship that leaves because its time is up is an escape, not a kill. | [scoring.md](scoring.md) |
 | Squads | A squad wakes and returns together. | [squads](squads.md) |
-| Encounters | Leash, search, return home and respawn of hub groups. | `encounters` |
+| Encounters | Leash, search, return home and respawn of hub groups. | [encounters](encounters.md) |
 | Level routes | A route ship has neither time limit nor notice. | [enemy_routes.md](enemy_routes.md#who-flies-a-route) |
 
 ## Stats

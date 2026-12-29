@@ -8,7 +8,7 @@ their hits harder: a ship has the same health, damage, speed and size at every l
 **Concepts:** [enemy behaviour](enemy_behaviour.md) (how long a ship notices and fights) · [attack warnings](attack_warnings.md)
 (the warning time that Easy lengthens and Hard shortens) · [squads and messages](squads.md) (the waits that coordination scales) ·
 [waves and level layouts](waves_and_layouts.md) (what a mission spawns) · [enemy routes](enemy_routes.md) (ships on a path
-always play as on Normal) · `encounters` (the hub's budget and timing per level)
+always play as on Normal) · [encounters](encounters.md) (the hub's budget and timing per level)
 
 **On this page:** [The four levels](#the-four-levels) · [What it changes](#what-it-changes) · [What it never changes](#what-it-never-changes) ·
 [Tactics that switch on by level](#tactics-that-switch-on-by-level) · [Where the level takes effect](#where-the-level-takes-effect) ·
@@ -43,7 +43,7 @@ Difficulty changes how enemies act, not what they are:
 - **Some tactics** exist only at some levels ([below](#tactics-that-switch-on-by-level)).
 - **What a mission contains.** A mission's layout can add or leave out ships and attacks per level.
 - **The hub's random encounters.** The budget for random encounters and the time between them scale with the level: see
-  `encounters`.
+  [encounters](encounters.md).
 
 A harder level shortens a pause only down to a safe limit: a weapon that is still busy when its pause ends would otherwise
 fire less often, not more. Such a pause stays longer than the weapon's busy time.
@@ -103,7 +103,7 @@ never attack, or have nothing but hit points. They play the same at every level.
 | Squads | The waits between squad turns scale | [squads.md](squads.md) |
 | Waves and layouts | A layout can include or leave out a spawn or a cue per level | [waves_and_layouts.md](waves_and_layouts.md) |
 | Enemy routes | A ship on a route is always Normal | [enemy_routes.md](enemy_routes.md) |
-| Hub encounters | Budget and interval scale | `encounters` |
+| Hub encounters | Budget and interval scale | [encounters](encounters.md) |
 | Scoring | Points and star thresholds are the same at every level | [scoring.md](scoring.md) |
 
 ### What is saved
@@ -135,7 +135,7 @@ Hard `ACCURACY_HARD_BONUS` (0.15) is added; the result is kept between 0 and 1. 
 
 A floor never rises above the value an enemy ships with: a Normal value already below it stays. A field may have its own floor
 or ceiling as well; the larger floor wins. An integer never rounds down to 0 from 1 or more. The hub's per-level numbers are on
-`encounters`. Single values per enemy are in each enemy's document.
+[encounters](encounters.md). Single values per enemy are in each enemy's document.
 
 > Every number above is a judgement and none was play-tested. Easy's and Hard's feel is not confirmed.
 

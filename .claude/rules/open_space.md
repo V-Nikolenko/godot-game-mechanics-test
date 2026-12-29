@@ -6,7 +6,7 @@ paths:
 # Open Space
 
 Read [the hub and its encounters](../../docs/architecture/modules/open_space.md#33-enemies-in-the-hub)
-(section 3.3) first.
+(section 3.3) first; the rules of play are in [encounters](../../docs/game/systems/encounters.md).
 
 - Only `EncounterDirector` cleanup removes a living enemy (the Salvage Drone also warps itself out); never cull by camera or
   distance: [cleanup and respawn](../../docs/architecture/modules/open_space.md#cleanup-and-respawn).
