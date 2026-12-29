@@ -56,7 +56,7 @@ numbers and owner-choice numbers inside a passage are history: the dossier `docs
 |---|---|---|---|
 | 265 | **Level 1 as a layout (Phase 15 t20a).** | already there | assault_levels.md → How the layout is drawn; assault_levels.md → Level 1 |
 | 265 | 0 lint errors (379 L9, 39 L12 warnings) | already there | assault_levels.md → How the layout is drawn |
-| 265 | `LayoutLint` gained two bit-identical speed-ups | already there | assault_levels.md → L9's pre-reject |
+| 265 | `LayoutLint` gained two bit-identical speed-ups | already there | assault_levels.md → Layout lint |
 | 265 | The one-time equivalence gate | already there | assault_levels.md → How the layout is drawn |
 | 442 | **Level 1 plays from its drawn layout | already there | assault_levels.md → Level 1 |
 | 442 | No gate pins level 1's waves | merged | assault_levels.md → What pins Level 1 |

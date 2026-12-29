@@ -156,23 +156,35 @@ holds the section, and so does the boss's escort container, which is a child of 
 
 ## How to draw a level
 
-An Assault level is a scene the owner draws; the sections below (*Layouts and the compiler*, *Layout lint*, *The timeline dock*) are the reference.
-Every enemy ship a layout spawns, bosses apart, flies its drawn route with its brain suspended ([*Flying a route*](assault_routes.md#flying-a-route)) and acts only
-through cues ([*Cues and route actions*](assault_routes.md#cues-and-route-actions)).
+An Assault level is a scene the owner draws, as an `AssaultLayout`. The rules of play (sections, waves, what ends a stretch) are on
+[waves_and_layouts](../../game/systems/waves_and_layouts.md); this page is the tool side. The sections after this one are the
+reference: *Layouts and the compiler* (the parts), *Difficulty variants*, *Layout lint* (what each check wants) and *The timeline dock*.
+Every enemy ship a layout spawns, bosses apart, flies its drawn route with its brain suspended ([*Flying a route*](assault_routes.md#flying-a-route))
+and acts only through cues ([*Cues and route actions*](assault_routes.md#cues-and-route-actions)).
 
 1. **Open** `assault/scenes/levels/edelia/1/level_1_layout.tscn` (or a new `AssaultLayout` scene) and enable the *Assault Timeline* dock (`addons/assault_layout/`).
-2. **Sections and waves:** an `AssaultLayout` holds `LayoutSection`s (end condition DURATION / WAVES_COMPLETE / ENEMIES_CLEARED); a `LayoutWave` has a trigger time; waves fire in child order.
-3. **Spawns:** a `LayoutSpawn` (a `Path2D`) is one ship; its curve is the route in view pixels (1280 x 720 frame, +y down). Start from a ready-made `assault/layout/templates/<family>_<shape>_<edge>.tres` placed with `LayoutTimelineModel.place()`; do not hand-type a point 0 off its edge.
-4. **Stops and cues:** `RouteStopMarker` pauses the ship; `RouteCueMarker` makes it act (`action` dropdown from `RouteActions.describe_scene()`). A launched route is a `RouteLaunchPath` child. Moving actions hang on a hold-0 stop, never on a time cue. A Bomber drop needs its `bay` cue first ([*Cues and route actions*](assault_routes.md#cues-and-route-actions)).
-5. **Events:** `LayoutEvent` (laser columns, the opening `LASER_WALL`, bonus drones, skill challenges). Bosses and structures use `LayoutMotion.OWN` and only those on lint L7's allowlist.
-6. **Check:** the dock shows `LayoutLint` issues; the gate (`test_layout_lint.gd`) fails on any ERROR (L9 crossings and L12 only warn). Density and boss-tail ceilings live in the layout's `LayoutBudget`.
-7. **Clock:** everything runs on physics ticks, ships use no RNG, so the same level and player track give the same result at any frame rate (`test_assault_determinism.gd`).
+2. **Sections and waves.** An `AssaultLayout` holds `LayoutSection`s (end condition DURATION / WAVES_COMPLETE / ENEMIES_CLEARED); a `LayoutWave` has a trigger time. Waves fire in child order, so keep them sorted by trigger.
+3. **Spawns.** A `LayoutSpawn` (a `Path2D`) is one ship; its curve is the route in **view pixels** (1280 x 720 frame, +y down). Start from a ready-made `assault/layout/templates/<family>_<shape>_<edge>.tres` placed with `LayoutTimelineModel.place()`; do not hand-type a point 0 off its edge. Formation slot offsets are the exception: they are design units (640 x 360) and are scaled at runtime.
+4. **Stops and cues.** `RouteStopMarker` pauses the ship; `RouteCueMarker` makes it act (`action` dropdown from `RouteActions.describe_scene()`). A launched route is a `RouteLaunchPath` child. A moving action hangs on a hold-0 stop, never on a time cue. A Bomber drop needs its `bay` cue first ([*Cues and route actions*](assault_routes.md#cues-and-route-actions)).
+5. **Events.** `LayoutEvent` (laser columns, the opening `LASER_WALL`, bonus drones, skill challenges). Bosses and structures use `LayoutMotion.OWN`, and only those on lint L7's allowlist.
+6. **Difficulty.** Set `difficulty_mask` on a spawn, cue or event that should exist at some difficulties only (*Difficulty variants*); a new difficulty-only spawn goes last in its wave.
+7. **Check.** The dock shows the `LayoutLint` issues; the gate (`test_layout_lint.gd`) fails on any ERROR at every difficulty (L9 crossings and L12 only warn). Density and boss-tail ceilings live in the layout's `LayoutBudget`.
+8. **Clock.** Everything runs on physics ticks and ships use no RNG, so the same level and player track give the same result at any frame rate (`test_assault_determinism.gd`).
+
+**Traps.**
+
+- **The lint does not see everything.** See *Known gaps of the lint*: a timed stretch still occupied when the next "all gone" stretch ends, an EMP hold, and own-motion spawns in the density.
+- **One budget serves all four difficulties**, so an addition for Very Hard has to fit under the ceilings Normal uses.
+- **Never instantiate an enemy scene in `@tool` code.** The compiler, lint and dock read scenes through `PackedScene.get_state()`.
+- **A moving action hangs on a stop with no hold, never on a time cue**, so placing the template at another point (which changes only the first leg) keeps it at the same spot.
+- **Waves fire in child order**, not in trigger order: a wave added out of order fires late.
+- **Two coordinate systems.** Formation offsets are design units; routes, stops and cue points are view pixels and are never scaled.
 
 **Never seen by a person:** the dock, the editor drawings and every default route were checked only headless; nobody has watched them in an editor or played them.
 
 ## Layouts and the compiler
 
-A level's waves are a scene the owner edits in Godot (plan §2.8). Every script under `assault/layout/` is `@tool`; nothing in it runs
+A layout is a scene the owner edits in Godot. Every script under `assault/layout/` is `@tool`; nothing in it runs
 or draws at runtime (`_draw()` returns unless `Engine.is_editor_hint()`).
 
 ```
@@ -208,8 +220,8 @@ AssaultLayout (Node2D)            level_name, level_seed, budget: LayoutBudget, 
   `laser_column_schedule()` shape; a LASER_WALL's `scene` defaults to `laser_wall.tscn`, `position` its frame point, anchor WORLD);
   `route_from_path(path, relative_to)`; `formation_offsets(formation)` (slot offset x WORLD_SCALE, as `WaveManager` translates
   them); `drawable_route(route)` (invalid stops dropped, for the drawing only).
-- `@tool` was added to `FormationResource` and its six subclasses and to `EnemyRoute`, `RouteStop`, `RouteCue`, `RouteTimeline`,
-  `RouteSample` (the editor calls their methods). Gate `tests/integration/test_layout_compiler.gd` (fixture
+- `FormationResource` and its six subclasses, `EnemyRoute`, `RouteStop`, `RouteCue`, `RouteTimeline` and
+  `RouteSample` are `@tool` too (the editor calls their methods). Gate `tests/integration/test_layout_compiler.gd` (fixture
   `tests/helpers/fixture_layout.tscn`).
 
 ## Difficulty variants
@@ -231,7 +243,7 @@ Route ships always fly Normal numbers, so Assault difficulty is what a layout **
   its members. A route ship ignores it. Not covered: children an OWN spawn creates by another path (a laser fence's posts, a
   `TwinLaserPairSpawn`'s drones) read the live setting; level 1 has none. `Level1Director.layout_path` is the second test seam
   (which layout it plays).
-- `LayoutLint` checks any level (t10b, → *Layout lint*, **Per difficulty**), and the editor previews any level (t11, →
+- `LayoutLint` checks any level (→ *Layout lint*, **Per difficulty**), and the editor previews any level (→
   *The timeline dock*, **Previewing a difficulty**).
 - Gates: the mask rows of `test_layout_compiler.gd`, `tests/integration/test_difficulty_layouts.gd` (seeds, stamp, turret group,
   director) and the Easy rows of `test_assault_determinism.gd`, on `tests/fixtures/layout/difficulty_variant_layout.tscn`.
@@ -242,7 +254,7 @@ Level 1's own variants: [Variants by difficulty](#variants-by-difficulty).
 
 `LayoutLint.check(layout, difficulty := NORMAL) -> Array[LintIssue]` (`assault/layout/layout_lint.gd`, static, pure, off-tree safe,
 `@tool`) checks a layout by rules; the gate fails on an ERROR (`test_layout_lint.gd` sweeps every `*_layout.tscn` under `assault/` at
-all four difficulties) and the editor dock (t9) shows both severities. `LintIssue` (`lint_issue.gd`): `severity` (`LintIssue.Severity { ERROR, WARNING }`, append-only), `rule`,
+all four difficulties) and the editor dock shows both severities. `LintIssue` (`lint_issue.gd`): `severity` (`LintIssue.Severity { ERROR, WARNING }`, append-only), `rule`,
 `node_path` (relative to the layout root), `message`; `str()` is one line, `ERROR L2 no_pop_in opening/W1/Lead: ...`;
 `LayoutLint.format(issues, max_lines)` caps a print. **It never instantiates an enemy scene**: the hull is `hull_rect(scene)` (the
 first root `CollisionShape2D` with a shape, read through `get_state()`, its rect x scale, rotation ignored: the `RouteFollower` end
@@ -256,7 +268,7 @@ rule's box), classes are `root_classes(scene)` (root script `get_global_name()` 
   WORLD. `exit_overrun()` is the worst over the box's corners and centre of the time from the end point, along its heading at
   max(leg speed, `FOLLOWER_MIN_EXIT_SPEED` 120), until the centre leaves the projectile rect (0 when the hull misses every view).
 
-| Rule | Severity | Check |
+| Rule | Severity | What it wants |
 |---|---|---|
 | L1 `route_shape` | ERROR | >= 2 points, speed > 0, stops on points 1 ... n-2, total <= `max_route_seconds` (60); also every `RouteLaunchPath` |
 | L2 `no_pop_in` | ERROR | point 0's hull outside `spawn_views()` by >= `edge_margin` (16) (a rectangle uses its half-size: the Carrier needs 140 + 16 px) |
@@ -274,30 +286,28 @@ rule's box), classes are `root_classes(scene)` (root script `get_global_name()` 
 | L14 `difficulty_mask` | ERROR | every `LayoutSpawn`, `RouteCueMarker` (launch paths' too) and `LayoutEvent` has a `difficulty_mask` naming at least one of the four difficulties and no bit above them; the same at every difficulty |
 | L15 `launch_outlives_ship` | ERROR | for a cue whose action answers `RouteActions.children_die_with_ship()` true (only the Carrier's `launch`: its drones are removed with it), every copy: cue time + `cue_tail()` <= the copy's route total. The Laser Tender's drones outlive it and are not checked |
 
-**Per difficulty (Phase 16 t10b).** L1-L13 and L15 judge what the compiler emits at `difficulty`: a masked-off spawn, cue or event does not
+**Per difficulty.** L1-L13 and L15 judge what the compiler emits at `difficulty`: a masked-off spawn, cue or event does not
 exist there (L11 fails a `partner` / `target` param whose spawn is masked out at that level; L13 skips a masked-off wall). L10 reads the
 **same** `LayoutBudget` at every difficulty, so a Very Hard addition must fit under the level's ceilings. Waves are never dropped, so
 L8's and L12's last trigger is unchanged.
 
-**L9's pre-reject (Phase 15 t20a, bit-identical):** per copy, `route_reach(route)` is a box holding every position the timeline can
-sample (the box of the curve's points and absolute handles, grown by max(1, s / 8 + 0.5) px, s = max(`bake_interval`, 3 x the longest
-control-polygon leg / 1024): the Catmull-Rom overshoot of `sample_baked(offset, true)` over `Curve2D`'s at most 10-deep bisection);
-a strip that meets neither that box swept by the hull nor the box itself is skipped; L6 and L9 sample through
-`RouteTimeline.position_at(t)` (`sample(t).position` by the same arithmetic, no heading, no `RouteSample`; pinned bit for bit by
-`tests/unit/test_route_timeline_position_at.gd`). A differential run (old / new lint over level 1 and every fixture layout) gave
-identical issues; level 1's lint fell from about 1.07 s to 0.40 s.
+**Speed.** L9 first rejects a copy by `route_reach(route)`, a box holding every position the timeline can sample (the box of the curve's
+points and absolute handles, grown by max(1, s / 8 + 0.5) px, s = max(`bake_interval`, 3 x the longest control-polygon leg / 1024): the
+Catmull-Rom overshoot of `sample_baked(offset, true)` over `Curve2D`'s at most 10-deep bisection); a strip that meets neither that box
+swept by the hull nor the box itself is skipped. L6 and L9 sample through `RouteTimeline.position_at(t)` (`sample(t).position` by the same
+arithmetic, no heading, no `RouteSample`; pinned bit for bit by `tests/unit/test_route_timeline_position_at.gd`). The `RouteTimeline` L1
+builds for a spawn is reused by L4-L6 and by every copy flying that very route (it is immutable once built). Neither shortcut changes an
+issue.
 
-**One timeline per route (Phase 16 t10b, bit-identical):** the `RouteTimeline` L1 builds for a spawn is reused by L4-L6 and by every
-copy flying that very route (it is immutable once built). A differential run over level 1 and three fixtures at all four
-difficulties gave identical issues; level 1's lint fell from about 0.40 s to 0.30 s.
+**Known gaps of the lint.**
 
-**Known gap:** no ERROR checks that a ship of a `DURATION` section, its ordnance included, is gone before the next
-`ENEMIES_CLEARED` section's last trigger. L8 judges only the copies of the `ENEMIES_CLEARED` section itself, and L12 only warns
-that a ship is still on its route after its own section's duration.
-
-**Not modelled:** the player's EMP Blast holds a route ship up to 5 s, so L8 / L10 are exact only for a player who never fires it;
-L10 does not count OWN spawns (a turret group's members, a jammer) or ships a launcher sends out; formation slots after the first
-share their name at runtime and are skipped by L11.
+- No ERROR checks that a ship of a `DURATION` section, its ordnance included, is gone before the next `ENEMIES_CLEARED` section's last
+  trigger. L8 judges only the copies of the `ENEMIES_CLEARED` section itself, and L12 only warns that a ship is still on its route after
+  its own section's duration.
+- The player's EMP Blast holds a route ship up to 5 s, so L8 / L10 are exact only for a player who never fires it.
+- L10 does not count OWN spawns (a turret group's members, a jammer) or ships a launcher sends out.
+- Formation slots after the first share their name at runtime and are skipped by L11.
+- One `LayoutBudget` serves all four difficulties (L10 reads the same ceilings at each).
 
 **`LayoutBudget`** (`layout_budget.gd`, `@tool`, flat): `max_route_seconds`, `edge_margin`, `min_exit_speed`, `fire_margin`,
 `sweep_step`, `own_allowlist` (SpaceFortress, Dreadnought, TurretGroup, LaserFence, JammingStructure (+ its variants),
@@ -309,7 +319,7 @@ Gate `tests/integration/test_layout_lint.gd` (clean fixture
 
 ## The timeline dock
 
-An editor bottom panel, **Assault Timeline** (`addons/assault_layout/`: `plugin.cfg`, `plugin.gd`, `timeline_dock.gd` (widgets built in code, the dock made with `.new()`: t4's sweep keeps `.instantiate(` out of editor-side code), enabled in
+An editor bottom panel, **Assault Timeline** (`addons/assault_layout/`: `plugin.cfg`, `plugin.gd`, `timeline_dock.gd` (widgets built in code, the dock made with `.new()`: `test_layout_timeline_model.gd` keeps `.instantiate(` out of the model and the plugin), enabled in
 `project.godot` `[editor_plugins]`), active when the edited scene's root is an `AssaultLayout`: a section picker (`preview_section`), a
 clock slider bound to `preview_time` with play / pause at 0.25x / 1x / 4x, the waves sorted by trigger (click selects and jumps; a spin
 box edits the trigger), "add wave at current time", "add spawn from template" (template picker over `assault/layout/templates/*.tres`
@@ -320,7 +330,7 @@ ships alive now, and the `LayoutLint` list (click selects the node). Every edit 
 prints "UndoRedo history mismatch"); views rebuild once per frame after any undo / redo version change. The plugin scripts have no
 `class_name` and no logic.
 
-**Previewing a difficulty (Phase 16 t11).** A dropdown in the dock (Easy / Normal / Hard / Very Hard, Normal when the dock opens)
+**Previewing a difficulty.** A dropdown in the dock (Easy / Normal / Hard / Very Hard, Normal when the dock opens)
 sets `LayoutTimelineModel.preview_difficulty`. `alive_at()` then lists only what a level compiled at it has, each copy's `route`
 carries only its cues, and the lint list is that difficulty's (its label names it). The editor drawing multiplies the alpha of a
 masked spawn (path, ghosts and launch paths), cue or event by `AssaultLayout.MASKED_ALPHA` through the static
@@ -332,11 +342,11 @@ does not mark the scene modified. Masks themselves are set in the inspector. The
 (sorted, ties in child order), `length(section)` (DURATION: `duration`; else the last trigger or route end), `alive_at(section, t)`
 (`{ name, spawn, route, position, heading, rotation }` per ROUTE copy, from `RouteTimeline`; rotation is the follower's facing rule with the
 scene's `sprite_forward_angle()`, read through `get_state()` / the root script default), `add_wave()`, `set_trigger()` /
-`sorted_index()`, `add_spawn(wave, template, enemy, at)`, static `place(template, p)` (§2.20's placement rule: edge from p, RIGHT and a
+`sorted_index()`, `add_spawn(wave, template, enemy, at)`, static `place(template, p)` (edge from p, RIGHT and a
 right-half TOP / BOTTOM mirror first, slide clamped to `slide_range`, point 0 = p), `mirror(spawn)`, `add_stop(spawn, point)` (appended,
 so every cue's `stop` index keeps its stop), `point_near()`, `add_cue(spawn, t, action)` (stop-relative inside a hold), static
 `attach()` / `detach()` (the undo methods; owners re-set on the whole subtree), `lint()`, `node_for(issue)`, static `templates(dir)`.
-**Route templates (Phase 15 t19, plan §2.20)** are the ready-made paths the dock's "add spawn from template" and the level-1 converter start from:
+**Route templates** are the ready-made paths the dock's "add spawn from template" starts from:
 `assault/layout/templates/<family>_<shape>_<edge>.tres`, 23 `EnemyRoute`s (fighter dive / side pass / low sweep / rise, drone dive / weave, razor
 orbit-dash, ram line charge TOP and LEFT, the corner sniper, gatling flank, bomber / mine layer cross, corvette arc, gunship broadside, support
 escort, hacker arc, carrier hold, tender hold, twin pair wall, ally rise, asteroid fall). Each sets `entry_edge` and `slide_range`, puts point 0 on
@@ -435,7 +445,7 @@ timeout, read off the built ship; a synthetic section 1 s short fails) and `test
 builds share no formation; the real `level_1.tscn` for 3 s of deep_space at 16x: every `BaseEnemy` route-driven and AI-suspended;
 cloud_descent's tail replayed with the camera parked at pan y −380 and +380: empty before the timeout, every ship freed by its own
 follower's end rule). Nothing checks that a ship of a DURATION section outlives the next ENEMIES_CLEARED section's last trigger (*Layout
-lint*, **Known gap**). `level1_slice_replay.gd` offers `section()` / `placed()` to tests.
+lint*, **Known gaps of the lint**). `level1_slice_replay.gd` offers `section()` / `placed()` to tests.
 
 **The climax is the `CloudDescent` section; there is no boss entity in it (the level's boss is in `station_assault`).** It is
 `ENEMIES_CLEARED`: it opens with a 5-ship ally escort arrowhead, then escalates through fighter sweeps, sniper crossfire, ram surprises
