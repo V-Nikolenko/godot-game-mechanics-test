@@ -9,6 +9,9 @@ paths:
 
 # Projectiles, hazards and structures
 
+Who can hit whom and what can be shot down: [projectiles](../../docs/game/systems/projectiles.md). Enemy rounds and rockets:
+[ROUNDS.md](../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md), [ROCKETS.md](../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md).
+
 Read the document of the thing first: `HAZARD.md` or `STRUCTURE.md` beside it, [BEAMS.md](../../assault/scenes/projectiles/enemy_beams/BEAMS.md)
 or [MINES.md](../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md).
 

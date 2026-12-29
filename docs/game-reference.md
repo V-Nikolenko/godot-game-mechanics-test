@@ -85,10 +85,10 @@ Verbs, sizes, distances and where each one appears:
 
 | Name | What it is | Status | Document |
 |---|---|---|---|
-| Enemy rounds (`enemy_bullet`) | The bullets that enemy ships and guns fire, from quick bolts to slow heavy shells. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
+| Enemy rounds (`enemy_bullet`) | The bullets that enemy ships and guns fire, from quick bolts to slow heavy shells. | Implemented | [ROUNDS.md](../assault/scenes/projectiles/enemy_bullet/ROUNDS.md) |
 | Energy beams (`enemy_beams`) | Warned beams that hold still, sweep, strike far or stretch between two points. | Implemented | [BEAMS.md](../assault/scenes/projectiles/enemy_beams/BEAMS.md) |
 | Pulse ring (`energy_ring`) | An expanding ring of energy with gaps for the player to slip through. | Implemented | [BEAMS.md](../assault/scenes/projectiles/enemy_beams/BEAMS.md#pulse-ring-energyring-t3) |
-| Enemy rockets (`enemy_rockets`) | Rockets that fly straight, chase, split apart or lie in wait, and can be shot down. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
+| Enemy rockets (`enemy_rockets`) | Rockets that fly straight, chase, split apart or lie in wait, and can be shot down. | Implemented | [ROCKETS.md](../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) |
 | Bombs and torpedo (`enemy_ordnance`) | Slow bombs and a heavy torpedo that the player can shoot down before they burst. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
 | Mines (`mines`) | Charges that wait or creep, warn and then go off when a ship comes near. | Implemented | [MINES.md](../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
 | Hijack pulse (`hijack_pulse`) | Control darts that seize the player's homing missiles and turn them back on the player. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
@@ -228,6 +228,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Name | What it is | Status | Document |
 |---|---|---|---|
 | Health, armour and shields | How hull, shield charges and enemy armour decide what a hit does. | Implemented | [global_combat.md](architecture/modules/global_combat.md#health) |
+| Projectiles | Which shots hit whom, what can be shot down and where shots end. | Implemented | [projectiles.md](game/systems/projectiles.md) |
 | Overheat | Firing heats the guns, and too much heat stops them until they cool. | Implemented | [global.md](architecture/modules/global.md#overheat--overheat_componentgd) |
 | Dash | A double-tapped burst of movement in Assault, which slips through attacks when it rolls sideways. | Implemented | [assault.md](architecture/modules/assault.md#player-ship) |
 | Open Space flight and boost | Flying with inertia round the hub and spending charges on bursts of speed. | Implemented | [open_space.md](architecture/modules/open_space.md#32-player-entity--openspaceplayership) |

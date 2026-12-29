@@ -55,11 +55,6 @@ frozen, red live, orange venting or critical, cyan shielding).
 | `pulsed_jammer` Pulsed Jammer | Do you fight on without abilities, or stop to kill the tower? | 32–96 · 56 × 56 | 300 field | none | ring flickers, yellow 0.8 s before it lights | light red / yellow / off | hub |
 | `salvage_drone` Salvage Drone | Can you catch it before it warps out? | 32–96 · 44 × 39 | wants to be beyond 700 | slow ring, then flees | yellow 2 s before the warp (a hit cancels) | light; smoke when nearly dead | hub `salvage` event |
 
-**Bait a salvo into an escort.** A Missile Corvette's rockets hurt any enemy they meet and never steer round a ship (only round wrecks
-and asteroids), so keep a Carrier's drone between the Corvette and yourself and the drone takes the salvo: two Pursuit or Dumb hits
-kill it. It is a matter of position (50 px beside the line still hits, 250 px does not), and the drones must be nearer to you than the
-Corvette is. The `carrier_missiles` encounter brings the two together. Both modes, `test_escort_bait.gd`.
-
 **Random encounters.** The Open Space hub rolls thirteen (`EncounterCatalog.hub_dynamic()`); the thirteenth is `carrier_missiles`, a
 Carrier with a Missile Corvette beside it (threat 21). Five encounters can bring a Carrier: `convoy` (25), `carrier_sniper` (20),
 `carrier_escort` (22), `carrier_missiles` (21) and, as its reinforcement, `strike_group` (25). Easy's budget is 20, so **on Easy only
@@ -805,84 +800,15 @@ b.drone().formation(b.cluster_formation(3, 30)).at(0, -400)
 
 ---
 
-## Enemy Rounds (the bullet family, Ph3)
+## Enemy weapons
 
-`assault/scenes/projectiles/enemy_bullet/rounds/` holds six **pooled** enemy rounds, each an inherited scene of
-`enemy_bullet.tscn` (so each is an `EnemyBullet` with a `ProjectileLifetime`). `EnemyRounds` (`enemy_rounds.gd`) holds
-the six `PackedScene` constants and `pool_size_for()`. A shooter picks one by giving its `BulletPool.bullet_scene`
-that scene — there is no per-bullet script and no per-round retuning.
+The projectiles that enemies fire have their own documents, so the values are not told twice here:
 
-| Round | Constant | Scene speed | Damage | Lifetime (`max_time` / `max_distance`) | Look | Used by |
-|---|---|---|---|---|---|---|
-| Pulse | `EnemyRounds.PULSE` | 300 | 8 | 8 s / 1400 px | red-pink bolt, 3 px wide | Fighter (AIMED burst), Razor Drone (fired at 250, damage 10), turret mounts |
-| Scatter | `EnemyRounds.SCATTER` | 420 | 6 | 2 s / 450 px | short pink pellet, 4 px wide, 2 px hitbox | Fighter (FORWARD burst) |
-| Gatling Stream | `EnemyRounds.GATLING_STREAM` | 240 | 4 | 8 s / 1400 px | thin red streak, 2 px wide | Gatling Interceptor |
-| Rail | `EnemyRounds.RAIL` | 2200 | 28 | 4 s / 2400 px | white-hot 3 px core with a glow, and a fading `RailTrail` behind it | Sniper (AI shot and its route cue) |
-| Heavy Shell | `EnemyRounds.HEAVY_SHELL` | 160 | 20 | 12 s / 1800 px | big pale-pink slug with a dark rim | `HEAVY_CANNON` mounts: the Heavy Gunship's nose cannon and the Carrier's bow cannon (Ph10), the Space Fortress's heavy artillery and the Dreadnought's two broadsides |
-| Ring | `EnemyRounds.RING` | 250 | 10 | 18 s / 2400 px | stubby red-pink bead, 4 px wide | Space Fortress core ring (fired at 210, Ph17) |
-
-- **One pool per round per shooter**, a direct child of the enemy root. Size it with
-  `EnemyRounds.pool_size_for(max_burst, round_lifetime, min_burst_period)`; a single self-timed shot is a burst of 1
-  at its own interval. The shooter's pattern may still override `speed` / `damage` on the acquired bullet;
-  `EnemyBullet.reset()` restores the scene's own authored values on reuse.
-- `enemy_bullet.tscn` itself stays the legacy orange bolt. Since Ph17 no enemy fires it, only the race mode's
-  `RacerWeapon` (gate: `test_enemy_rounds.gd`). The Bomber and the Ram fire no rounds.
-- Each round's `max_distance / slowest speed any shooter fires it at` must fit its `max_time`
-  (`test_enemy_bullet_lifetime.gd`, the **round lifetime sweep**). The speeds are read from the shooters' config fields
-  (`FighterConfig` / `GatlingInterceptorConfig`: `aimed_speed`, `forward_speed`, `round_speed`; a route burst fires at the
-  same config speeds), never from a regex or a typed number, so a retuned shooter cannot outrun its round's life. A
-  synthetic 100 px/s round with the shared 18 s / 2400 px caps proves the sweep can reject.
-- Tests: `tests/integration/test_enemy_rounds.gd` pins what a round is (an `EnemyBullet` with a `ProjectileLifetime`,
-  `reset()` restoring the scene's own speed and damage, the Scatter round expiring at 450 px) and
-  `EnemyRounds.pool_size_for()`. A fixture shooter exercises the Heavy Shell there.
-
-### Enemy ordnance (Ph4)
-
-Not rounds: `assault/scenes/projectiles/enemy_ordnance/` holds the Bomber's gravity bomb, proximity mine and pursuit
-bomb (`EnemyOrdnance`, an `Area2D`; not an `EnemyBullet`, not in `enemies`, never scored). Any player hit defuses one.
-Its pools set `persist_after_owner_death`, so what a Bomber dropped outlives it. See `docs/BULLET_POOL.md` and
-`bomber/ENEMY.md`.
-
-The proximity mine is the first of the Ph7 **mine family** (`EnemyMine`, `mines/`): PROXIMITY (this one), DRIFTING, HOMING, CHAIN, PULSE (boost
-disruption) and EMP, laid by the Mine Layer (`mine_layer/ENEMY.md`) or placed in a `Minefield` (`hazards/minefield/HAZARD.md`). Every mine registers as a
-`&"mine"` hazard, so enemies steer round it. Detail: [assault.md](architecture/modules/assault.md) → *Mines and the Mine Layer*.
-
-
-### Enemy rockets (Ph5)
-
-`assault/scenes/projectiles/enemy_rockets/` holds the Missile Corvette's ordnance: `EnemyRocket` (`enemy_rocket.gd`, an
-`Area2D`; one script, `kind` plus exports, no per-kind subclass), `EnemyRocketScenes` (`scene_for(kind)`,
-`pool_size_for(kind, cfg)`, `export_of(kind, property, fallback)`) and five scenes. Not rounds and not in `enemies`; never
-scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up.
-
-| Kind | Scene | Speed (launch → cruise) | Steering | Impact / blast | Life |
-|---|---|---|---|---|---|
-| Dumb | `dumb_rocket.tscn` | 140 → 520, accel 900 | none (straight at the aim point) | 16 / 36 px, 16 | 4 s / 1800 px |
-| Pursuit | `pursuit_rocket.tscn` | 120 → 440, accel 600 | `turn_rate` 1.6 rad/s for `guidance_seconds` 3.0 toward the player's predicted path (`lead_max` 0.8 s) | 18 / 40 px, 18 | 6 s / 2400 px |
-| Cluster | `cluster_rocket.tscn` | 120, accel 600 | `turn_rate` 0.7 for 4.0 s; splits within `split_distance` 260 px of the player or at `split_time` 2.0 s into 4 submunitions on a 36° fan, no blast | 16 / 36 px, 16 | 4 s / 1200 px |
-| Delayed Warhead | `delayed_warhead.tscn` | 100, accel 300 | `turn_rate` 0.6 for 4.0 s; a player (or any layer-128 hurtbox) inside `trigger_radius` 70 px after `prox_arm_seconds` 0.6 stops it dead; it blinks and detonates after `warning_time` 0.4 s | 12 / 110 px, 30 | 7 s / 1300 px |
-| Submunition | `submunition.tscn` | 520, no accel | none; unpooled, frees itself | 8 / 22 px, 8 | 1.2 s / 600 px |
-
-- **Collision (no layer renamed):** the impact `HitBox` is on layer 32 only (`CollisionLayers.PLAYER_ROCKETS`; the name predates
-  enemy rockets), mask 128 | 512, closed until the rocket is clear of its launcher (`rocket_clear_radius()`). The shoot-down
-  `HurtBox` is on 512, mask 96. So the **impact** hurts enemies, enemy ordnance, Ram plates and asteroids; the **blast**
-  (`ContactBlast`, layer 256) is the only thing that hurts the player or allies. A player bullet or missile and a rocket destroy
-  each other with no blast; rockets ignore each other; an armoured hull lets a rocket through (`ArmorQuery`).
-- **Cover:** a steering rocket goes round a wreck or asteroid (`CoverDetour`); from an Easy ship (`goes_round_cover` false) it
-  flies straight at its aim and dies on it. A Dumb rocket or a submunition never steers, so it dies on the cover too.
-- **Launcher contract:** `launch(dir, aim_point, launcher)`; the launcher answers `launch_velocity()` (inherited along `dir`) and
-  `rocket_clear_radius()`. A launcher that counts `expired` must allow the two-tick lag after a detonation or shoot-down.
-- **Pools** are direct root children with `persist_after_owner_death`; submunitions are unpooled and own themselves. See
-  `docs/BULLET_POOL.md` ("Enemy rockets").
-- Tests: `tests/integration/test_enemy_rockets.gd` is an intent spec, with `tests/helpers/rocket_launcher_fixture.gd`.
-  - Guidance and dodging are hand-ticked in both harnesses. Shoot-down, friendly fire (impact hurts enemies, plates and
-    asteroids; the real player scenes take the blast only) and the pool hand-over run on real physics.
-  - The Cluster rows: it splits at `split_distance` or `split_time` into a 36° fan of 4 unpooled, self-freeing submunitions;
-    no blast, nothing if it is shot first, and the split survives a freed launcher.
-  - The Delayed Warhead rows: a polled trigger, a dead stop, the blink, the fairness rule
-    (trigger + blast) / warning ≥ 420, and the 420 / 700 px/s crossers.
-  - The launcher inequality rows read `missile_corvette_config.tres`. Lifetime rows are in `test_enemy_bullet_lifetime.gd`.
-  - In the cover rows, launch a ring of rockets at once: a lone launch costs about 0.12 s.
+- **Rounds** (Pulse, Scatter, Gatling Stream, Rail, Heavy Shell, Ring): [ROUNDS.md](../assault/scenes/projectiles/enemy_bullet/ROUNDS.md).
+- **Rockets** (Dumb, Pursuit, Cluster, Delayed Warhead, Submunition): [ROCKETS.md](../assault/scenes/projectiles/enemy_rockets/ROCKETS.md).
+- **Beams and rings**: [BEAMS.md](../assault/scenes/projectiles/enemy_beams/BEAMS.md). **Mines**: [MINES.md](../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md).
+- **Bombs and the torpedo**: [Bomber](../assault/scenes/enemies/bomber/ENEMY.md) and [Dreadnought](../assault/scenes/enemies/dreadnought/ENEMY.md).
+- Who can hit whom, what can be shot down and what outlives its shooter: [projectiles](game/systems/projectiles.md).
 
 ---
 

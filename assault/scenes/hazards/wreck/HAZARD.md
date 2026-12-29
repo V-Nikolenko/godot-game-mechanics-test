@@ -40,7 +40,7 @@ wreck scenes, and returns `wreck_explosive.tscn` for any size when `explosive` i
     still pass asteroids.
   - **The player's Sniper Shot stops on it too and deals its full damage.** `Bullet`'s piercing branch ends on a parent
     answering `stops_piercing() == true` without zeroing the damage.
-- **The player's beam:** the mining laser stops at any layer-1 body and damages only groups `enemies` and `asteroids`.
+- **The player's beam:** the mining laser stops at the wreck without hurting it: it stops at the first layer-1 body that does not answer `is_laser_blocking()` with false, and damages only groups `enemies` and `asteroids` (the rule: [projectiles](../../../../docs/game/systems/projectiles.md#the-mining-laser)).
   So **a wreck blocks the beam and cannot be cut by it.** This is intended, because it is cover. Use guns or rockets to
   destroy one.
 - **Contact: only a moving wreck hurts.** The `ContactHitBox` (layer 1024, damage 10, `CONTACT`) shares the body's

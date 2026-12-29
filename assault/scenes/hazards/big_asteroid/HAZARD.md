@@ -44,9 +44,6 @@ counts as an escape for the score.
 - Rockets damage it, the player's and the enemies' alike. So do enemy beams and energy rings.
 - The player's guns do not: an ordinary shot is used up on it for nothing, and the sniper shot ends on it. The mining
   laser stops at the rock without hurting it.
-
-> **Undecided:** whether the mining laser should hurt it.
-
 - When its health runs out it explodes, awards points and breaks into a few small shards. The shards carry on in the
   rock's direction, fanned out in a narrow cone, more slowly than the rock was flying. A rock that was barely moving
   still throws them at a minimum speed.

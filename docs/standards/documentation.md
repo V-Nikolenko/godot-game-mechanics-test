@@ -38,7 +38,7 @@ that no such page exists yet.
 | Ally | `ALLY.md` in its scene folder (later) |
 | Player character | `PLAYER.md` in its scene folder: `assault/scenes/player/`, `open_space/scenes/entities/player/`, `infiltration/scenes/entities/player/` (later) |
 | Race track pieces | one shared page, [RACE_HAZARDS.md](../../assault/scenes/race/track/RACE_HAZARDS.md) |
-| Enemy weapon family | one page per family in its folder under `assault/scenes/projectiles/`, named after the family: [BEAMS.md](../../assault/scenes/projectiles/enemy_beams/BEAMS.md), [MINES.md](../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md); later `ROUNDS.md`, `ROCKETS.md` |
+| Enemy weapon family | one page per family in its folder under `assault/scenes/projectiles/`, named after the family: [BEAMS.md](../../assault/scenes/projectiles/enemy_beams/BEAMS.md), [MINES.md](../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md), [ROUNDS.md](../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md), [ROCKETS.md](../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) |
 | Main weapon, sub-weapon | `docs/game/weapons/<id>.md` (later). Their projectile folders get no page |
 | Ship module, permanent upgrade | `docs/game/upgrades/<id>.md` (later); until then modules stay in [SHIP_MODULES.md](../../global/ship_modules/SHIP_MODULES.md) |
 | Pickup | `docs/game/pickups/<id>.md` (later) |

@@ -72,8 +72,8 @@ Tests and owners read these through `EnemyBeamScenes.export_of(kind, property, f
 - **Tunnelling:** each lethal tick also tests the two triangles swept between the previous and the current hit segment, so a target the line
   crossed between two ticks is hit.
 - **Damage is a direct emit** (`HurtBox.received_damage.emit`), like every beam in the project: it bypasses `EnemyShield` bubbles, `ArmorPlate`s
-  and `HurtBox.accepted_damage_types` (so a beam cuts a big asteroid that only takes ROCKET from player fire, as `BeamBehavior` and `LaserRay`
-  already do); a plated Ram refuses it in its own hull rule; the player's i-frames and shield charge apply. The shape test does not read
+  and `HurtBox.accepted_damage_types` (so a beam cuts a big asteroid that only takes ROCKET from player fire, as `LaserRay`
+  already does); a plated Ram refuses it in its own hull rule; the player's i-frames and shield charge apply. The shape test does not read
   `HurtBox.monitoring`, so the player's barrel-roll does not dodge a beam (it never dodged `LaserRay` either).
 - **Re-hit:** at most one hit per target per `rehit_interval` (0.55 s on every held beam). It is strictly above the player's 0.5 s i-frames because
   Godot steps physics before idle: a re-hit on exactly 0.5 s lands before the i-frame `Timer` expires and is refused, so the player would feel

@@ -4,6 +4,7 @@
 - Remove the row when it is resolved. Git keeps the history.
 - The code is the source of truth. When the code may be the side that is wrong, the row goes under
   [Undecided](#undecided-the-game-may-be-wrong) and the owner decides.
+- A row about a weapon goes under [Waiting for the weapon rework](#waiting-for-the-weapon-rework), not under Undecided. No page marks a weapon rule as undecided.
 - Name the file and the setting, not a line number. One row per cause. *Found* is a date.
 - Do not use [discovered-bugs.md](discovered-bugs.md): it is a closed log. Live problems a player meets are in
   [game-structure.md → Known problems](game-structure.md#known-problems).
@@ -44,9 +45,6 @@
 
 | Where | What does not match | What has to be decided | Found |
 |---|---|---|---|
-| `damage_multiplier`, read only by `beam_behavior.gd` | the Final Resort menu text promises tripled damage, `temporary_damage_up_pickup.gd` says "Weapon output overcharged!", and [Ship modules](../global/ship_modules/SHIP_MODULES.md) gives a multiplier of 3.0. Bullets and rockets never read it, so only the Mining Laser gets stronger | whether every weapon should get the bonus | 2026-12-28 |
-| `beam_behavior.gd` asteroid targets | the script's comment says the mining laser damages asteroids, and [Enemy beams](../assault/scenes/projectiles/enemy_beams/BEAMS.md) says it cuts a big asteroid. Its ray stops at the asteroid's body and leaves that body out of its targets, so the asteroid is not hurt | whether the mining laser should hurt asteroids | 2026-12-28 |
-| `default.tres` `pellet_spread_deg` | the Standard gun has 60, the class default, and `straight_behavior.gd` scatters any straight shot by half of it to either side. Its comment names only the Gatling, and `weapon_mode.gd` calls the setting spread-only | whether the Standard gun should scatter | 2026-12-28 |
 | `permanent_charges` in the six racer scenes under `assault/scenes/race/racers/` | every racer has 10 shield charges; the `RACER.md` files say 1, and 2 for Bogomol | whether 10 is meant or is a test value left in | 2026-12-28 |
 | `race_asteroid.gd` `_ready()`, `race_asteroid.tscn` `ContactHitBox` | the script and [Race hazards](../assault/scenes/race/track/RACE_HAZARDS.md) say the contact box is disabled. Only `monitoring` is switched off, so it still hits: a ship that grazes the asteroid, short of its lethal `danger_size`, takes `contact_damage` 40 | whether a graze should hurt | 2026-12-28 |
 | `score_tracker.gd` `_award_survival()`, `_on_skill_completed()` | they look for the player in group `players`; the group is `player`. The survival and skill popups are placed at the world origin, not beside the ship | whether to correct the group name | 2026-12-28 |
@@ -62,3 +60,13 @@
 | `engine_boost_module.gd` `_BOOST_DURATION` | the menu text says 0.4 s; the value is 0.55 s, and [Ship modules](../global/ship_modules/SHIP_MODULES.md) says 0.55 s | which duration is meant | 2026-12-28 |
 | `plasma_nova_module.gd`, `emp_blast_module.gd` `get_description()` | the menu text limits Plasma Nova to enemies "on screen" and EMP Blast to "nearby" enemies. Neither has a range limit | whether the text or the reach is wrong | 2026-12-28 |
 | `fortuna_station_01_race_mission_first_cup.tres` `mission_number` | First Cup is mission 1, as is Edelia's Orbit, so the two share a stored result and the race shows the other mission's stars | which number First Cup should have | 2026-12-28 |
+
+## Waiting for the weapon rework
+
+The owner decided on 2026-12-28 that documents describe the weapons as they work now, and that a later epic reworks all weapons. These rows are the input of that epic. No page marks them as undecided.
+
+| Where | What does not match | What has to be decided | Found |
+|---|---|---|---|
+| `beam_behavior.gd` `tick()`, the Mining Laser's stop | the laser takes enemies, parts and asteroids as targets, but its one ray stops at the first solid body and leaves that body out. So an asteroid, a wreck or an ordinary ship (Fighter, drones, Missile Corvette and others) is never burned by it, and only what lies before that body is. Ships behind a fixed structure or a Heavy Gunship are burned. See [projectiles](game/systems/projectiles.md#the-mining-laser) | whether the laser should burn the body it stops at, and so ordinary ships and asteroids | 2026-12-28 |
+| `damage_multiplier`, read only by `beam_behavior.gd` | the Final Resort menu text promises tripled damage, `temporary_damage_up_pickup.gd` says "Weapon output overcharged!", and [Ship modules](../global/ship_modules/SHIP_MODULES.md) gives a multiplier of 3.0. Bullets and rockets never read it, so only the Mining Laser gets stronger | whether every weapon should get the bonus | 2026-12-28 |
+| `default.tres` `pellet_spread_deg` | the Standard gun has 60, the class default, and `straight_behavior.gd` scatters any straight shot by half of it to either side. Its comment names only the Gatling, and `weapon_mode.gd` calls the setting spread-only | whether the Standard gun should scatter | 2026-12-28 |

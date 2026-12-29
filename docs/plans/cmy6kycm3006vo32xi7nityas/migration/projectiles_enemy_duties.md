@@ -21,10 +21,10 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
 | 89-92 | **Every projectile has exactly one owner** | already there | standards/gdscript.md → Coupling and ownership; assault.md → The player's bullets are not pooled |
-| 92-97 | **A default bullet stops on the first hit | already there | assault.md → A default bullet stops; global_combat.md → Armour |
+| 92-97 | **A default bullet stops on the first hit | already there | projectiles.md → Piercing; global_combat.md → Armour |
 | 97 | **A shielded enemy consumes the bullet:** | already there | global_combat.md → Enemy shields |
 | 97-101 | This is load-bearing | merged | global_combat.md → Armour |
-| 101-102 | `PierceModule` raises the number | already there | assault.md → A default bullet stops |
+| 101-102 | `PierceModule` raises the number | already there | projectiles.md → Piercing |
 | 102-103 | Any future entity that needs to deflect | merged | global_combat.md → Armour |
 | 103-107 | **Breakable armour is parts, not a mask** | merged | global_combat.md → Armour; ram_corvette/ENEMY.md → Armour |
 | 107-109 | The hull stays a full-size `HurtBox` | already there | global_combat.md → Armour; ram_corvette/ENEMY.md → Armour |

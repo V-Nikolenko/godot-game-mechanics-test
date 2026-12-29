@@ -7,7 +7,7 @@
 > placement (t17) are all built. Plan: `docs/plans/cmufs7elw001pnm2xr3b6fteb/3-plan.md` §2.9–§2.10 (rockets: §2.6–§2.8); t8's own
 > plan `docs/plans/cmv9szqlq001zqs2x6vi0nlxj/3-plan.md`. As built: `docs/epics-done/cmufs7elw001pnm2xr3b6fteb/REPORT.md` and the
 > "Phase 5 - as built" section of `docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECISIONS.md`. The rocket family it fires is documented
-> in `docs/enemy-roster.md` ("Enemy rockets (Ph5)").
+> in [ROCKETS.md](../../projectiles/enemy_rockets/ROCKETS.md).
 
 ---
 
@@ -63,7 +63,7 @@
 - **Death / scoring:** score 70, standard `BaseEnemy` death. Rockets are never in group `enemies` and never scored.
 - **Counterplay, bait it into an escort (IDEAS §6.1):** a rocket's impact hurts any enemy hull, shield or part it meets (an armoured hull lets
   it cross), and `CoverDetour` goes round wrecks and asteroids, never round a ship. So a player who keeps a Carrier's drone between this ship and
-  themself feeds it the salvo (Pursuit 18, Dumb 16; two kill a 30 HP drone). Positional: 50 px beside the line still hits, 250 px does not. Both
+  themself feeds it the salvo (Pursuit 18, Dumb 16; two kill a 30 HP drone). Positional: 50 px beside the line still hits, 250 px does not, and the drones must be nearer to you than the Corvette is. The rule itself: [projectiles](../../../../docs/game/systems/projectiles.md#friendly-fire). Both
   modes; in Open Space the `carrier_missiles` encounter (threat 21, never rolled on Easy) brings the pair together. Gates `tests/integration/test_escort_bait.gd`,
   `tests/unit/test_cover_detour.gd` (never round a ship).
 

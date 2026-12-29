@@ -41,20 +41,20 @@ and the *Testing* bullet of `PROJECT.md` (lines 346-417, second table).
 | 425 | fires. A `RouteFollower` is the only override | already there | assault_routes.md → Flying a route |
 | 426-433 | `tests/integration/test_collision_layer_names.gd` | moved | tests/README.md → The exceptions; global_combat.md → CollisionLayers |
 | 434-441 | `tests/integration/test_enemy_contact_damage.gd::test_every | merged | tests/README.md → The exceptions |
-| 463-470 | `tests/integration/test_enemy_bullet_lifetime.gd` is an eighteenth | merged | enemy-roster.md → Enemy Rounds |
-| 470-473 | 18 s / 2400 px caps proves the sweep can reject | merged | enemy-roster.md → Enemy Rounds |
+| 463-470 | `tests/integration/test_enemy_bullet_lifetime.gd` is an eighteenth | merged | ROUNDS.md → Traps |
+| 470-473 | 18 s / 2400 px caps proves the sweep can reject | merged | ROUNDS.md → Traps |
 | 487-488 | **Every Phase 4 specialist also had an attack-in-budget row** | history | docs/epics-done/cmug256uq0059m52wv34kmb52 (the Sniper and Ram rows retired with the old director) |
 | 488-489 | `test_bomber.gd`); what remains of them is | merged | bomber/ENEMY.md → Tests |
 | 489 | Level 1's specialists fly routes and attack on cues | already there | assault_levels.md → How to draw a level |
 | 489-493 | Behaviour | merged | tests/README.md → These are characterization tests |
 | 494 | **Guided rockets go round cover (Phase 19 t5):** | already there | global_enemy_ai.md → Going round cover |
-| 494 | and a DUMB rocket or submunition still dies on it | merged | enemy-roster.md → Enemy rockets |
+| 494 | and a DUMB rocket or submunition still dies on it | merged | ROCKETS.md → Rules of play |
 | 494 | `RocketBatteryMount.pick_kind()` (only with | already there | global_enemy_ai.md → Going round cover; missile_corvette/ENEMY.md → Behaviour |
 | 494 | A test that counts draws must run | moved | missile_corvette/ENEMY.md → Tests |
 | 494 | Gates `tests/unit/test_cover_detour.gd` | already there | global_enemy_ai.md → Going round cover |
-| 494 | (launch a ring at once | moved | enemy-roster.md → Enemy rockets |
+| 494 | (launch a ring at once | moved | ROCKETS.md → Tests |
 | 494 | A wreck placed outside the Assault world rect | moved | wreck/HAZARD.md → Lifetime |
-| 495-501 | The Phase 5 enemy rockets (`EnemyRocket` | merged | enemy-roster.md → Enemy rockets |
+| 495-501 | The Phase 5 enemy rockets (`EnemyRocket` | merged | ROCKETS.md → Tests |
 | 502 | `tests/integration/test_missile_corvette.gd` (t7) covers | moved | missile_corvette/ENEMY.md → Tests |
 | 502 | t8 adds the fight, hand-ticked in both harnesses | moved | missile_corvette/ENEMY.md → Tests |
 | 503 | `tests/integration/test_support_ship.gd` (t10) covers | merged | support_ship/ENEMY.md → Tests |

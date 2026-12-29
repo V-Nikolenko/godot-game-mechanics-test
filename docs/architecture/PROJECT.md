@@ -143,21 +143,6 @@ wait for their own pages; new text does not go here.
   through `LineOfSight` (`global/enemy_ai/line_of_sight.gd`): only the group `asteroids` or a collider answering
   `blocks_line_of_sight()` blocks it. A guided enemy rocket goes round such a blocker (`CoverDetour`, Ph19). Recipe:
   [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
-- **Ordnance outlives its owner without breaking the one-owner rule (Ph4).** `BulletPool.persist_after_owner_death`
-  hands every in-flight projectile over to self-freeing when the owning ship leaves the tree; the Bomber's gravity
-  bombs, mines and pursuit bombs (`assault/scenes/projectiles/enemy_ordnance/`, `EnemyOrdnance`) are the first user; the Mine Layer (Ph7) is the second, its mines being `EnemyMine` (see *Mines, minefields and the Mine Layer* below).
-  Ordnance is not an `EnemyBullet` and not a `BaseEnemy`: never in `enemies`, never scored, and any player hit defuses
-  it. Detail: [assault.md](modules/assault.md) → *Projectiles & bullet pool*; [BULLET_POOL.md](../BULLET_POOL.md).
-- **Enemy rockets hurt enemies by impact and the player by blast only (Ph5).** `EnemyRocket`
-  (`assault/scenes/projectiles/enemy_rockets/`) puts its impact `HitBox` on layer 32 alone, which enemy, ordnance,
-  plate and asteroid hurtboxes see and the player's does not; the `ContactBlast` it leaves is the player's only damage.
-  A rocket arms only once clear of its launcher's current position, inherits the launcher's speed along its heading,
-  and is shot down (no blast) by any player bullet or missile. Tuning lives in each rocket scene's exports. Detail:
-  [assault.md](modules/assault.md) → *Projectiles & bullet pool*.
-  One rocket is one hit against the player: the impact box never reaches the player's layer, so only the blast (layer 256,
-  one hit through the player's 0.5 s i-frames) hurts. A player bullet or missile and a rocket destroy each other, rockets ignore
-  each other, and an armoured hull lets a rocket through (`ArmorQuery`). Persistent rocket pools set
-  `persist_after_owner_death`; cluster submunitions are unpooled and free themselves.
 - **Enemy shields are a temporary resource on a `HurtBox` absorb hook, not a second health bar (Ph5).** `EnemyShield`
   (`global/components/enemy_shield.gd`) attaches through `HurtBox.set_absorber()`; its arc (360° = bubble), capacity,
   regeneration, reboot and lifetime are fields. A hit it absorbs emits `hit_absorbed` instead of `received_damage`, and a
