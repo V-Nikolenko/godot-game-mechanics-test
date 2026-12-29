@@ -260,3 +260,71 @@ Lines 176 and 179 are then reported; the finished records of t2 and t3 still pri
 - The rows that come from reading only (pause during a challenge, GAME OVER in the race) were not run.
 - Whether each `ENEMY.md` already holds what is to be dropped; the plan leaves this to the tasks.
 - Sizes after the split, the gate's time and `/agent/verify.sh`. The research's web sources.
+
+---
+
+# Plan review, round 3
+
+VERDICT: APPROVED
+
+Both blocking findings of round 2 are repaired, in every place that repeats them, and the owner's decision about the weapons is built in without a contradiction. What is left are six small
+points. An agent that follows the plan's own rule "prove it in the code" would meet most of them, but each costs one sentence to correct, and points 1 and 2 are about the Mining Laser, where the owner asked for the truth.
+
+Method: the scripts were run in a clone under `/tmp`, with commits between the simulated tasks. The weapon statements were compared with `beam_behavior.gd`, `mining_laser.tres`, all scenes with a solid body, and the
+existing tests. The engine was not started in this round. Nothing in the repository was changed except this file.
+
+## The findings of round 2 and the owner's answer
+
+| # | State | Evidence |
+|---|---|---|
+| Owner: write how it works now | resolved | *For every task* → *Weapons*, 5.1, 5.20, 9, `2-research.md` 3 and 6, audit C3, `DECISIONS.md`, t4, t9b, t24. No criterion and no audit line tells a task to mark a weapon rule as undecided. The other open points in the audits are ship modules, hazards, race and levels |
+| 1 a ship behind a Carrier or boss | resolved | right in the summary, 5.1, research, audit C3, decision log and t4's criterion. The three hulls have `collision_layer = 0`; every plain enemy ship has a body on layer 1 with a radius of 12 px or more, so none can be burned by a near miss |
+| 2 an older row hides a later loss | resolved | same case again: a row of t3 at `PROJECT` 175, commit, then t11's bullet removed. Lines 176 to 194 are now reported one by one. With honest rows t11 prints `moves: ok`, and so does t3 after the commit |
+| 3 records of t1 and t24 | resolved | stated in *For every task* and section 7; t24 receives section 2. See point 4 below |
+| 4 "phase" in small letters | resolved | both searches ignore case |
+| 5 index rows of t4 | resolved | the criterion names `projectiles` only |
+| 6 `scoring.md` without *On this page* | resolved | section 3 and t1 |
+| 7 lights of the bosses | resolved | 5.4, audit 2.3, t7 |
+| 8 step 4 of the documentation skill | resolved | section 6 and t23 |
+
+## Blocking
+
+None.
+
+## Minor
+
+1. **The measured numbers of the Mining Laser are explained wrongly.** `3-plan.md:281`: "behind a Defense Turret 60 → 39 in one arrangement and 60 → 9 in another". The arrangement is not the reason. The first number was
+   measured with the weapon's real `beam_dps`, 12 (`mining_laser.tres`), the second with 30, the default of the class in `weapon_mode.gd`, which the game never uses for this weapon. Calculated from `tick()` for one second: about 20 damage at 12, 51 at 30.
+   `2-research.md:44` says "the weapon's own `beam_dps` of 30"; that is false, and its values (turret 90 → 39, Gunship 700 → 649) belong to 30. Who is burned and who is not stays right.
+   **Fix:** keep only 60 → 39 with `beam_dps` 12 in 5.1, and correct the sentence in the research. (t4)
+2. **"Within 12 px of the line" is measured to the target's centre, not to its edge.** `3-plan.md:277` and the summary (`:15`) read as if the beam burned the Heavy Gunship wherever it touches it. `tick()` uses `global_position` of the ship or part.
+   The Gunship's hull is 112 × 144 px, and `test_the_beam_and_the_nova_never_reach_a_closed_vent` in `test_heavy_gunship.gd` shows it: a beam across the hull 34 px beside the centre takes nothing from the hull.
+   **Fix:** "every target whose **centre** lies within 12 px of the line; a large ship hit further out loses nothing, except through a part whose centre is on the line". (t4)
+3. **The list of "other places that tell this" is not complete** (`3-plan.md:283`). `wreck/HAZARD.md` line 43 says the laser "stops at any layer-1 body and damages only groups `enemies` and `asteroids`". Both halves are wrong: a turret or the Gunship
+   on layer 1 does not stop it, and group `enemy_parts` is burned too. Name it in 5.20, because t9b works on that file. The first row of the table also lacks the race: the rival ships have a body on layer 1 and are in none of the three target groups, so they stop the
+   beam and are never hurt. (t9b, t4)
+4. **In t24 `check_move.py all` does not show what a repair removes behind an older row.** The new strictness is switched off for `all` (`check_move.py:208`), rightly, because old rows must stay valid. Tried: a row of t9b, commit, then two more sentences of
+   the same paragraph removed: `all` says nothing about them, `check_move.py t23` reports both, and rows in `migration/t23.md` satisfy both commands. **Fix:** let section 7 and t24's criterion ask for `check_move.py t23` as well, before the closing task's changes are committed. (t24)
+5. **The writing rules do not know the new list.** `docs/standards/documentation.md` section 7 and the documentation skill ("Record the rest … under *Undecided* when the game may be the side that is wrong") send a weapon oddity to *Undecided*. Only the top of `docs/discrepancies.md` will
+   say otherwise. One sentence in each, by t4 or t23. (t23)
+6. **The word "weapon" is not defined for enemies.** *For every task* takes ship modules out, but does not say whether enemy rounds, rockets and beams count. The heading of the decision speaks of "all weapons". Say "the player's and the enemies' weapons", or name the player's only. (t4, t8)
+
+## Checked and correct
+
+- **Section 5.1:** one ray, mask layer 1 and 1024, 1,200 px, first body decides; every class that answers `is_laser_blocking()` is named or covered by the wording; the Ram answers by its plates; the Ally Fighter's body is on another layer. `BEAMS.md` line 75, `big_asteroid/HAZARD.md`
+  line 48 and the comment above `all_targets` say what the plan says they say. The three rows to move exist; nothing else in `docs/discrepancies.md` is about a weapon's behaviour. No test reads that page, so a new section breaks nothing. The gate's search for *Undecided* links is not affected, the heading stays.
+- **`check_move.py`:** untouched tree clean; a rowless t11 is reported; an honest record passes; a finished record stays valid after later commits; a repair of the closing task can be recorded in `migration/t23.md`. I found no state that a task cannot satisfy.
+  A row that an older record already has on the same sentence is used first; the message then names the next sentence, and a row there is enough.
+- **`tasks.json`:** 25 tasks, valid keys, types and sizes, every dependency stands before its task, every `planSections` entry is a heading. t4, t9b, t23 and t24 can be built from *For every task* and their sections alone. The generic criterion "open points carry the undecided marker" does not clash with the
+  weapon rule, because t4 and t9b have their own criterion for it.
+- **Facts sampled from 5.12-5.19, all right:** the order of the waves of 3.5, 2.0 and 3.0 s and the spent delays; `level_seed` of the layout unread; `section_loaded` before any spawn; formations duplicated by the director; the challenge timer that runs in a pause; a refused route action skipped and never retried;
+  route ships always on Normal and the stamp for all others; the roster's threat costs against the 27 configs that set one; `notify_damaged()` only on the way home; `hub_dynamic()` in roll order; a jammer in `TacticalSpace` counting as radius 0; the race's restart after 2 s, `cruise_factor` and the leap of a pad;
+  `disabled_duration` 2.0 above `retrigger_cooldown` 1.2; no pause menu in the race scenes; `ALLY_DESTROYED` posted once and read nowhere.
+
+## Not checked
+
+- The engine was not started. The numbers in point 1 are calculated from the script and agree with both earlier measurements to one point.
+- The lint table's texts, the budget numbers, Level 1's variants, the route actions per family and the hub's clearance numbers.
+- GAME OVER in a race and the pause during a challenge as played; both are from reading, as the plan says.
+- Whether each `ENEMY.md` already holds what is to be dropped; the plan leaves this to the tasks.
+- How the board picks a section by number (`5.1` against `5.10`-`5.19`), the sizes after the split, the gate's time and `/agent/verify.sh`.
