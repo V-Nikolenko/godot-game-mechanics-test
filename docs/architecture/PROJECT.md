@@ -102,31 +102,12 @@ wait for their own pages; new text does not go here.
   (Phase 16 t11; view state, never saved). All logic is `LayoutTimelineModel`
   (`assault/layout/`, GUT-tested); the plugin holds none. [assault_levels.md](modules/assault_levels.md) → *The timeline dock*.
 - **Open Space enemies belong to encounters, not to the camera (Phase 13).** `EncounterDirector` (`open_space/systems/encounters/`, a child of `SectorHub`, never of `EnemyContainer`) spawns the hub's ambient patrols, paced dynamic encounters and the Salvage Drone event; membership is a registry (ships stay flat in `EnemyContainer`, because a `BulletPool` finds its container by its export, then by group `projectile_container`, and only then as the ship's parent). An enemy leaves only by dying, by its launcher's warp-out, or through `EncounterDirector._tick_cleanup()`, the **only non-death removal path** (a cleared dynamic encounter the player left beyond its reach + 1200 px for 30 s); never by camera, screen or distance culling. The lifecycle (VISIBLE → FAR → SEARCHING → REENGAGE, RETURNING, LEASHED) is `AnchorIdle`'s, opt-in through an `EncounterTether`; a brain with no tether is bit-identical to before and Assault never builds one. The director writes no motion (single writer rule). Gates: `test_open_space_no_camera_despawn.gd`, `test_encounter_director.gd`, `test_encounter_dynamic.gd`, `test_encounter_cleanup.gd`, `test_encounter_children.gd`. See [open_space.md](modules/open_space.md) → *Encounters*.
-- **Open Space encounters share a message channel (Phase 14).** `SquadComms` (`global/enemy_ai/squad_comms.gd`, `RefCounted`) is owned by each `Encounter` and handed to every member's `EnemyBrain.comms` by `EncounterDirector` (null in Assault and for scene-placed enemies). Eight append-only message types (`TARGET_MARKED`, `BEGIN_ATTACK`, `PLAYER_BOOSTING`, `ALLY_DAMAGED`, `ALLY_DESTROYED`, `RETREAT`, `REPOSITION`, `FORMATION_BROKEN`) are **facts, never orders**; delivery is one tick late (outbox flushed last in `Encounter.tick()`), a sender never reads its own message, and a brain handed a channel reads no history (the `comms` setter floors its cursor at `last_seq`, so a joiner never reacts to the message that summoned it). A reaction is a bounded impulse read in the phase where the family decides anyway, never interrupting a committed phase, with a per-receiver cooldown; every reaction test carries a comms-off control. `AnchorIdle.Lifecycle.REGROUPING` (appended) is the 2.5 s collapse `Encounter` orders on survivors when `FORMATION_BROKEN` posts; the `strike_group.reinforcement` Carrier is summoned once by the director after a break. `IdleProfile` (`global/enemy_ai/idle_profile.gd`; RING / LOOP / FIGURE_EIGHT / BURSTS / FORMATION / ESCORT, mover requests only, own rng) gives each family its idle motion via `config.idle_profile`. Nothing in it was play-tested. See [global_enemy_ai.md](modules/global_enemy_ai.md) → *SquadComms*, [open_space.md](modules/open_space.md) → *Encounters*.
-- **Drones and fighters in a group share roles through a board; encounters also have a deferred `SquadComms` channel beside it (above), the board itself is not a message bus.** `SquadController`
-  (`global/enemy_ai/squad_controller.gd`, `RefCounted`) assigns `LEAD`/`FLANK_LEFT`/
-  `FLANK_RIGHT`/`REAR` and reassigns them the instant the lead leaves — it moves nothing itself,
-  members read it and request their own motion, so it never touches the single-writer rule above.
-  `AnchorIdle` (`global/enemy_ai/anchor_idle.gd`) is the generic hysteresis-gated idle-around-an-
-  anchor → combat handover any brain can own (Assault skips it — the level has already decided
-  the fight is on), and a squad-wide version of it (`SquadController.set_engaged`/`is_engaged`)
-  is how a whole hub patrol wakes and returns together. Its encounter lifecycle (track grace, search, re-engage, a leash with an
-  anti-flap return, a regroup slot) is **opt-in through an `EncounterTether`** the encounter director sets on the brain, and a
-  brain builds its idle with `EnemyBrain.new_anchor_idle()` (Phase 13 t2; no tether = bit-identical to before). Since Phase 14 t14
-  a tether's `idle_tier` (every non-bespoke encounter member) also makes a calm IDLE member far from the player think once in
-  6 ticks (`EnemyBrain.idle_tier_skip()`, asked by `BaseEnemy._physics_process`), its mover repeating the last request and still
-  stepping in between; never in Assault. Recipes:
-  [global_enemy_ai.md](modules/global_enemy_ai.md) → *SquadController*, *AnchorIdle*.
 - **A route ship's brain is suspended and it acts only through cues (Ph15).** A `RouteFollower` suspends the brain
   (`suspend_ai()`, `on_suspended()`), and the ship fires, dashes or drops ordnance only when a `RouteCue` runs one of its
   family's `RouteActions` (`<root script>_route_actions.gd`); it draws no random numbers. The rail fallbacks (a
   self-timed legacy weapon built from `rail_*` config fields, `SniperTelegraph`'s rail cycle, the Bomber's `_process`
   clock) were deleted in Phase 15 t11-t14, and the rails themselves (`EnemyPathMover`, `.move()`) in t23. The Ram
   Corvette keeps its ARMOR contact armed. Recipe: [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
-- **A formation is a spawn layout; the squad board decides roles.** `WaveBuilder`'s V / W / wedge / line / diagonal /
-  cluster only place ships in time and space; an AI enemy then reads its role (LEAD, FLANK_LEFT/RIGHT, REAR) from its
-  `SquadController` and the layout is forgotten. At most three fighters attack at once (LEAD + the two flanks); a
-  fourth and later are REARs. A Gatling pair shares `SquadController.convergence_point` / `convergence_stage`.
 
 ---
 

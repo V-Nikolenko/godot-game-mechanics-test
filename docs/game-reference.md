@@ -245,7 +245,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Enemy routes | Drawn paths that Assault ships fly, attacking at marked points. | Implemented | [assault_routes.md](architecture/modules/assault_routes.md#route-data) |
 | Difficulty | The chosen setting changes how enemies behave and what appears, not how tough they are. | Implemented | [global_enemy_ai.md](architecture/modules/global_enemy_ai.md#enemy-difficulty) |
 | Encounters | Groups of hub enemies that appear, give chase, give up and come back. | Implemented | [open_space.md](architecture/modules/open_space.md#the-encounter-director) |
-| Squads and messages | Ships of a group tell each other what has happened, and some change tactics. | Implemented | [global_enemy_ai.md](architecture/modules/global_enemy_ai.md#squadcomms) |
+| Squads and messages | Ships of a group share roles, and in the hub tell each other what has happened. | Implemented | [squads.md](game/systems/squads.md) |
 | Enemy behaviour | When enemies notice the player, how long they fight and when they leave. | Implemented | [enemy_behaviour.md](game/systems/enemy_behaviour.md) |
 | Boss phases and reinforcements | Large ships change their behaviour as they are damaged and launch escorts. | Implemented | [boss_phases.md](game/systems/boss_phases.md) |
 | Destructible parts | Large enemies are made of guns, engines and cores that are destroyed one by one. | Implemented | [destructible_parts.md](game/systems/destructible_parts.md) |

@@ -129,6 +129,9 @@ On each section it transitions the background, calls `wave_manager.load_section(
 `waves_complete`, then `_wait_enemies_cleared()`). It emits `section_started` / `level_complete`; after the last section it switches
 its physics process off.
 
+**A ship that leaves ordnance behind is never placed in an `ENEMIES_CLEARED` section.** A Bomber's mines and a Missile Corvette's rockets
+persist in the enemy container and would hold the section open until the timeout (layout lint L8 `clears_in_time`, see *Layout lint*).
+
 **`LevelSection.enemies_cleared_timeout`** is the safety net for `ENEMIES_CLEARED`: seconds to wait for `enemy_container` to empty
 before giving up. It defaults to `10.0`, sized for "wait for the last stragglers to leave", which is what `cloud_descent` wants;
 `station_assault` sets `240.0`, because there the fight *is* the section. The timeout runs from the moment `waves_complete` fires.
@@ -409,6 +412,11 @@ top). No other level ship's compiled route meets a lit beam at any difficulty (w
 not covered), so retiming a neighbouring wave can fail `test_level1_patterns.gd`. The 7.5 s and 15.5 s rams are
 `ram_line_charge_top` (x 640 and x 400, both from the top) with the action's own lead rule. `carrier_hold_top.tres` holds at the same
 y 120. Gate `tests/integration/test_level1_patterns.gd`.
+
+**Level 1's corvettes and support ships.** Three Missile Corvettes (deep_space 12.0 s, planet_approach 40.0 s and 85.0 s), each with one
+`salvo` cue, and two Support Ships (with deep_space's 26.0 s ram pair and planet_approach's 28.0 s ram triple), each with a `ward` cue on
+the first ram. All are route spawns in DURATION sections, held to the specialist density ceiling by layout lint L10. Level 1's snipers,
+rams and bombers are route spawns too, and act only on their cues; the cue names are in each ship's `ENEMY.md`.
 
 **Level 1's Hacker Frigate and jamming tower.** planet_approach has one [Hacker Frigate](../../../assault/scenes/enemies/hacker_frigate/ENEMY.md),
 in its 42.0 s wave (`PlanetApproach/W12_42_0s/HackerFrigate`, a `hijack_pulse` cue at its stop; its drawn route ends about 11 s after

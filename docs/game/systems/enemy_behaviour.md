@@ -8,7 +8,7 @@ Assault it fights from the first moment and leaves by itself when its time is up
 
 **Concepts:** [attack warnings](attack_warnings.md) (the blink of noticing) · [wrecks and cover](wrecks_and_cover.md) (what
 blocks sight) · [hazards](hazards.md#how-enemies-avoid-hazards) (how ships steer round dangers) · [scoring](scoring.md) (what
-a ship that escapes pays) · `squads` · `encounters` · `enemy_routes`
+a ship that escapes pays) · [squads](squads.md) · `encounters` · `enemy_routes`
 
 **On this page:** [Open Space](#open-space) · [Assault](#assault) · [Sight](#sight) · [Breaking contact](#breaking-contact) ·
 [Ships on a route](#ships-on-a-route) · [Interactions](#interactions) · [Stats](#stats) · [Implementation](#implementation)
@@ -29,7 +29,7 @@ a ship that escapes pays) · `squads` · `encounters` · `enemy_routes`
   waiting. When you pass the let-go range, the ship stops and flies back to its post.
 - **A ship on its way home notices you again** if you come back inside its notice range.
 - **A squad fights together.** A mate that has noticed you wakes the others, and a ship keeps fighting as long as one of its
-  mates still does (see `squads`).
+  mates still does (see [squads](squads.md)).
 - **A ship finishes what it has started.** A ship that is aiming, winding up, charging or laying a run is not called home in the
   middle of it: the return waits until that attack ends.
 - **There is no time limit in the hub.** A ship fights for as long as you stay inside its let-go range.
@@ -91,7 +91,7 @@ avoidance of hazards and no flying of its own. It acts only when its route tells
 | Hazards | A ship steers round dangers; a committed attack ignores them. | [hazards.md](hazards.md#how-enemies-avoid-hazards) |
 | Wrecks and cover | A wreck blocks sight and decides who holds fire. | [wrecks_and_cover.md](wrecks_and_cover.md) |
 | Scoring | A ship that leaves because its time is up is an escape, not a kill. | [scoring.md](scoring.md) |
-| Squads | A squad wakes and returns together. | `squads` |
+| Squads | A squad wakes and returns together. | [squads](squads.md) |
 | Encounters | Leash, search, return home and respawn of hub groups. | `encounters` |
 | Level routes | A route ship has neither time limit nor notice. | `enemy_routes` |
 

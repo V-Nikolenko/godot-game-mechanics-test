@@ -11,61 +11,47 @@ motion, targeting and the difficulty seam. It was split off [the `global/` modul
 
 ## SquadController
 
-Source: `squad_controller.gd`.
+Source: `squad_controller.gd`. Rules of play (roles, the attack window, sides): [squads](../../game/systems/squads.md).
 
-`SquadController` (`class_name SquadController extends RefCounted`) is a **role board, not a
-mover** — it holds `LEAD` / `FLANK_LEFT` / `FLANK_RIGHT` / `REAR` assignments for a group of
-`Node2D` members and moves nothing itself, so it never touches the single-writer gate. It is
-**event-driven**: roles are recomputed only inside `join()`, `leave()` and `release_lead()` —
-there is no clock and no `_process`.
+`SquadController` (`class_name SquadController extends RefCounted`) is a **role board, not a mover**: it holds `LEAD` / `FLANK_LEFT` /
+`FLANK_RIGHT` / `REAR` assignments for a group of `Node2D` members and moves nothing itself, so it never touches the single-writer
+gate. It is **event-driven**: roles are recomputed only inside `join()`, `leave()` and `release_lead()`; there is no clock and no
+`_process`.
 
-- `join(member)` / `leave(member)` (explicit and idempotent — route suspension calls `leave()`
-  directly, same as a free) / `role_of(member)` / `members()`.
-- **Assignment is a full recompute every time**, not an incremental fill: on any join/leave/
-  release it re-sorts every current member by distance to `target_position_hint` (ties by join
-  order) and reassigns LEAD/FLANK_LEFT/FLANK_RIGHT/REAR from scratch. LEAD always goes to
-  whoever is currently closest — "the closest steals the token" is a **steady-state property**,
-  not a one-time election. `release_lead(member)` is the one exception: it pins the releasing
-  member to REAR for that call only, so a plain recompute cannot just re-elect the same member
-  and stall the rotation.
-- `update_target(position, heading)` is how members report `TargetInfo` to the board each tick
-  (`target_position_hint` / `target_heading_hint`); left/right is the sign of
-  `heading.cross(member_pos - position)`, falling back to the squad-centroid → target direction
-  when the heading is zero.
-- `claim_side(member, preferred: int)` / `release_side(member)` hand out one of four sectors
-  (`Side.LEFT/RIGHT/FRONT/BACK`, relative to the target's heading) so two attackers don't
-  converge on one point; if every sector is taken, the preferred one is shared. **`claim_side`
-  and `role_changed` pass `Side`/`Role` as plain `int`, not the enum type** — Godot 4.6's static
-  checker treats `SquadController.Side` named from outside the script as a different type from
-  `Side` named from inside, so a caller passes `SquadController.Side.LEFT`-shaped values and
-  compares/keys on the underlying int.
-- `set_engaged(member, on)` / `is_engaged()` is shared *state*, not a message: it is how a whole
-  hub squad wakes and returns together (§*AnchorIdle* below and
-  [assault.md](assault.md) → *Enemy AI in Assault*). `attack_window_open` is set by the current
-  LEAD entering its committed state so FLANKs know to start their own wind-up, and is cleared
-  automatically whenever `_reassign()` changes who holds LEAD — not just on a clean end-of-burst.
-- **Membership is weak** (a member that joins inside a tree is dropped by its own `tree_exiting`; while one that
-  joined from outside any tree is on the board, every read also prunes `!is_instance_valid` entries — Ph12 t1, a
-  bit-identical speed-up; the class doc names the two things that rule rests on) and **members hold the only
-  strong reference to the board** — `join()` connects `member.tree_exiting -> leave(member)`, but
-  that connection does not itself keep a `RefCounted` alive in this Godot version, so the board
-  dies once every member drops its own reference. A caller that wants to keep a board across
-  spawns (`WaveManager`, see [assault_levels.md](assault_levels.md) → *Spawning*) must store only a
-  `WeakRef`.
-- **Convergence fields (Ph3, `convergence_point` / `convergence_stage`).** Two plain data fields, *no clock*, for a pair
-  of Gatlings that cross their streams: `convergence_point: Vector2` (`Vector2.INF` = unset) is the shared aim point
-  the LEAD rewrites every tick while its window is open, and `convergence_stage: Dictionary` maps member → `0`
-  answered / `1` ready / `2` stream done for the rendezvous. `_reassign()` clears both whenever the LEAD changes (the
-  `attack_window_open` rule — the window and its point belong to the lead that opened them), and `leave()` erases only
-  the leaving member's key. Brains read the *LEAD's intended side* through `members()` / `role_of()`; there is no
-  further `SquadController` API.
-- Brains read it through a duck-typed `actor.squad` property; `null` means "a squad of one".
-  `EnemyBrain` itself gained nothing — this is entirely a brain-side convention.
-- **Consumers:** the Swarm Drone (`swarm_drone_brain.gd`, Ph2), the Fighter (`fighter_brain.gd`, Ph3 t9) and the Gatling Interceptor (`gatling_interceptor_brain.gd`, Ph3 t11 — LEAD opens the window at SWING_IN, FLANKs answer from APPROACH / COOLDOWN / REPOSITION, the window closes on the *later* COOLDOWN). Each
-  brain gives `attack_window_open` its own timing — the Fighter LEAD opens it on its RUN_IN entry and closes it on its
-  own EXTEND entry, and FLANKs answer each window once; REARs fly dry passes in a slot between windows. Details beside
-  each entity (`assault/scenes/enemies/fighter/ENEMY.md` → *Squad*). Every board role is recomputed by distance on
-  every join/leave, so a brain must expect a role (and its station) to change after any death.
+- `join(member)` / `leave(member)` (explicit and idempotent; route suspension calls `leave()` directly, same as a free) /
+  `role_of(member)` / `members()`.
+- **Assignment is a full recompute every time**, not an incremental fill: on any join, leave or release it re-sorts every current
+  member by distance to `target_position_hint` (ties by join order) and reassigns LEAD / FLANK_LEFT / FLANK_RIGHT / REAR from
+  scratch (the flank count is `clamp(members - 1, 0, 2)`). LEAD always goes to whoever is currently closest: "the closest steals the
+  token" is a steady-state property, not a one-time election. `release_lead(member)` is the one exception: it pins the releasing
+  member to REAR for that call only, so a plain recompute cannot re-elect the same member and stall the rotation.
+- `update_target(position, heading)` is how members report `TargetInfo` to the board each tick (`target_position_hint` /
+  `target_heading_hint`); left or right is the sign of `heading.cross(member_pos - position)`, falling back to the direction from
+  the squad's centroid to the target when the heading is zero.
+- `claim_side(member, preferred: int)` / `release_side(member)` hand out one of four sectors (`Side.LEFT/RIGHT/FRONT/BACK`, relative
+  to the target's heading); if every sector is taken, the preferred one is shared. **`claim_side` and `role_changed` pass `Side` and
+  `Role` as plain `int`, not the enum type**: Godot 4.6's static checker treats `SquadController.Side` named from outside the script
+  as a different type from `Side` named from inside, so a caller compares and keys on the underlying int.
+- `set_engaged(member, on)` / `is_engaged()` is shared *state*, not a message: it is how a whole hub squad wakes and returns
+  together (see [AnchorIdle](#anchoridle)). `attack_window_open` is set by the current LEAD entering its committed state so the
+  FLANKs know to start their own wind-up, and is cleared automatically whenever `_reassign()` changes who holds LEAD, not only at a
+  clean end of burst.
+- **Membership is weak and members hold the only strong reference to the board.** A member that joins inside a tree is dropped by its
+  own `tree_exiting`; while one that joined from outside any tree is on the board, every read also prunes `!is_instance_valid`
+  entries (a bit-identical speed-up; the class doc names the two things that rule rests on). `join()` connects
+  `member.tree_exiting -> leave(member)`, but that connection does not keep a `RefCounted` alive in this Godot version, so the board
+  dies once every member drops its own reference. A caller that wants to keep a board across spawns (`WaveManager`, see
+  [assault_levels.md](assault_levels.md) → *Spawning*) must store only a `WeakRef`.
+- **Convergence fields**, plain data with no clock, for a pair of Gatlings that cross their streams: `convergence_point: Vector2`
+  (`Vector2.INF` = unset) is the shared aim point the LEAD rewrites every tick while its window is open, and `convergence_stage:
+  Dictionary` maps member → `0` answered / `1` ready / `2` stream done for the rendezvous. `_reassign()` clears both whenever the
+  LEAD changes (the window and its point belong to the lead that opened them), and `leave()` erases only the leaving member's key.
+  Brains read the LEAD's intended side through `members()` / `role_of()`; there is no further `SquadController` API.
+- Brains read the board through a duck-typed `actor.squad` property; `null` means "a squad of one". `EnemyBrain` itself has nothing
+  of it: this is a brain-side convention.
+- **Consumers:** `swarm_drone_brain.gd`, `fighter_brain.gd` and `gatling_interceptor_brain.gd`. Each gives `attack_window_open` its
+  own timing (details beside each ship, for example `assault/scenes/enemies/fighter/ENEMY.md` → *Squad*), and a brain must expect a
+  role, and its station, to change after any join or death.
 
 ## AnchorIdle
 
@@ -192,47 +178,56 @@ the default `PI/2`, and correct for any other value (see "Facing, one rule" belo
 
 ## SquadComms
 
-Source: `squad_comms.gd`.
+Source: `squad_comms.gd`. Rules of play (what each message means, who reacts): [squads](../../game/systems/squads.md).
 
-`SquadComms` (`class_name SquadComms extends RefCounted`) is the **encounter's message channel**: one per `Encounter` (`Encounter.comms`, built in
-`Encounter._init`, cleared by `cleanup()`), handed to every member's brain (`EnemyBrain.comms`) by `EncounterDirector` before `add_child()` in
-`_spawn_instance()` and in `_adopt()`. It is null for a scene-placed enemy, in Assault, and when the director's test-only `comms_enabled` export is
-false. It sits **beside** `SquadController` (the same-family role board, unchanged). The Fighter reacts since t4 (`FighterBrain._read_comms()`, [fighter ENEMY.md](../../../assault/scenes/enemies/fighter/ENEMY.md) -> *Squad reactions*); the Swarm Drone, Razor Drone and Sniper since t5, the Bomber, Mine Layer and Missile Corvette since t6 and the Support Ship and Carrier since t8 (their ENEMY.md → *Squad reactions*); the rest follow later.
+`SquadComms` (`class_name SquadComms extends RefCounted`) is the **encounter's message channel**: one per `Encounter`
+(`Encounter.comms`, built in `Encounter._init`, cleared by `cleanup()`), handed to every member's brain (`EnemyBrain.comms`) by
+`EncounterDirector` before `add_child()` in `_spawn_instance()` and in `_adopt()`. It is null for a scene-placed enemy, in Assault, and
+when the director's test-only `comms_enabled` export is false. It sits **beside** `SquadController`, which is the same-family role
+board and is not a message bus. Each family's reactions are in its `ENEMY.md` → *Squad reactions*.
 
 - **Messages are facts, never orders.** `enum Type { TARGET_MARKED, BEGIN_ATTACK, PLAYER_BOOSTING, ALLY_DAMAGED, ALLY_DESTROYED, RETREAT,
-  REPOSITION, FORMATION_BROKEN }` (append-only) with `DEFAULT_TTL` 3.0 / 1.5 / 1.5 / 1.0 / 3.0 / 3.0 / 3.0 / 5.0 s. A `SquadComms.Message` holds `seq`,
-  `type`, `sender` (a `Variant`: it may be freed), `sender_id`, `kind`, `position`, `direction`, `value`, `posted_at`, `ttl`, `claims`.
-- **Deferred, double-buffered delivery.** `post()` goes to an outbox; `Encounter.tick()` calls `flush(delta)` **last**, which resolves queued claims, advances
-  `time`, drops messages with `time - posted_at >= ttl - 1e-6` and appends the outbox in post order. A receiver reads on the next tick; a sender never reads its
-  own (`unread()` skips `sender_id == reader_id`). `last_seq` counts the outbox too.
-- **Claims** (`claims` 2 = two side slots −1 / +1): `claim(msg, reader_id, side, required := false)` only queues; `flush()` grants required requests first,
-  then preferred ones, each in request order (a required one is refused without taking a slot when its side is taken; a preferred one falls back to the other
-  free slot), so two grants never share a side. `claim_result()` is `CLAIM_PENDING` (2) until the flush, then the side or `CLAIM_NONE` (0).
-  A message grants at most `claim_slots` sides (channel var, default 2; 1 = only the first resolved request, every later one is refused).
-- **Brain side** (`EnemyBrain`): `comms` (its setter floors the read cursor at the channel's `last_seq`: **a brain handed a channel reads no history**, so a
-  reinforcement or adopted hangar child never reacts to the message that summoned it), `comms_kind()` (virtual, default `&""`), `post()`, `inbox(type)`,
-  `react_ready(type)` / `reacted(type)` (per-receiver cooldown `comms.react_cooldown`, default `REACT_COOLDOWN` 3.0 s of channel time, counted by
-  `note_reaction()`; the Support Ship's damage switch reads the same value). With `comms == null` every
-  brain is exactly what it was.
-- **Difficulty (Phase 16 t9).** `react_cooldown` and `claim_slots` are configuration (`clear()` keeps them), set once by `Encounter._init()` from the
-  director's level: `EnemyDifficulty.COMMS`, Easy 4.5 s / 1 slot, Hard and Very Hard 2.4 s / 2; Normal keeps the defaults.
-- **Encounter-side sensors (t3, `Encounter.tick(delta, player, player_cruise)`, all skipped with `comms == null`, `flush()` last):** `PLAYER_BOOSTING` (only while
-  `engaged()`: speed > `BOOST_START_FACTOR` 1.15 x cruise posts once and sets `player_boosting` / `boost_direction` / `boost_started_at`; below cruise for
-  `BOOST_END_HOLD` 0.5 s ends it, state only; no second start before an end; the director reads the player node's duck-typed `cruise_speed()` once per tick, else
-  `DEFAULT_CRUISE` 420), `ALLY_DAMAGED` (a second `Health.amount_changed` connection per member: a leading post, then one trailing post per `DAMAGE_COALESCE` 0.5 s
-  window carrying the latest lower fraction; a repair back to the last post cancels it), `ALLY_DESTROYED` (the member's `died`, never a cleanup free),
-  `FORMATION_BROKEN` (once: a `LINCHPIN_KINDS` (`support`) death, or killed combat members >= `BREAK_LOSS_FRACTION` 0.5 x the combat members added with
-  `adopted = false`; position = centroid of the live combat members) and `support_alive`.
-- **Brain-side posts (t3)**, one line at the phase entry, each family answering `comms_kind()`: Sniper LOCK `TARGET_MARKED` (claims 2) / BREAK_CONTACT `REPOSITION`;
-  Hacker TELEGRAPH `TARGET_MARKED` / BREAK_OFF `REPOSITION`; Swarm WINDUP (LEAD or solo), Fighter RUN_IN (LEAD or solo), Bomber RUN, Missile Corvette TELEGRAPH, Ram
-  WIND_UP and Razor WINDUP `BEGIN_ATTACK`; Mine Layer BREAK_OFF `REPOSITION`; Heavy Gunship EMERGENCY and Carrier PANIC `RETREAT`. Gatling answers a kind
-  and posts nothing; the Twin-Laser, Tender, bosses, turrets and the Salvage Drone post nothing this phase.
-- Single writer of motion stays: the channel never writes `velocity` / `rotation` or calls `move_and_slide()`. Gates `tests/unit/test_squad_comms.gd`,
-  `tests/integration/test_squad_comms_routing.gd`, `tests/integration/test_squad_comms_sensing.gd`.
+  REPOSITION, FORMATION_BROKEN }` is append-only; the life of each kind is `DEFAULT_TTL` (values on the page). A `SquadComms.Message`
+  holds `seq`, `type`, `sender` (a `Variant`: it may be freed), `sender_id`, `kind`, `position`, `direction`, `value`, `posted_at`,
+  `ttl`, `claims`.
+- **Deferred, double-buffered delivery.** `post()` goes to an outbox; `Encounter.tick()` calls `flush(delta)` **last**, which resolves
+  queued claims, advances `time`, drops messages with `time - posted_at >= ttl - 1e-6` and appends the outbox in post order. A
+  receiver reads on the next tick; a sender never reads its own (`unread()` skips `sender_id == reader_id`). `last_seq` counts the
+  outbox too.
+- **Claims** (`claims` 2 = two side slots −1 / +1): `claim(msg, reader_id, side, required := false)` only queues; `flush()` grants
+  required requests first, then preferred ones, each in request order (a required one is refused without taking a slot when its side
+  is taken; a preferred one falls back to the other free slot), so two grants never share a side. `claim_result()` is
+  `CLAIM_PENDING` (2) until the flush, then the side or `CLAIM_NONE` (0). A message grants at most `claim_slots` sides (channel
+  variable, default 2; 1 = only the first resolved request, every later one is refused).
+- **Brain side** (`EnemyBrain`): `comms` (its setter floors the read cursor at the channel's `last_seq`: **a brain handed a channel
+  reads no history**, so a reinforcement or adopted hangar child never reacts to the message that summoned it), `comms_kind()`
+  (virtual, default `&""`), `post()`, `inbox(type)`, `react_ready(type)` / `reacted(type)` (per-receiver cooldown
+  `comms.react_cooldown`, default `REACT_COOLDOWN`, in channel time, counted by `note_reaction()`; the Support Ship's damage switch
+  reads the same value). A reaction is a bounded impulse read in the phase where the family decides anyway, never interrupting a
+  committed phase, and every reaction test carries a comms-off control. With `comms == null` every brain is exactly what it is alone.
+- **Difficulty:** `react_cooldown` and `claim_slots` are configuration (`clear()` keeps them), set once by `Encounter._init()` from the
+  director's level out of `EnemyDifficulty.COMMS`; Normal keeps the defaults (values on the page).
+- **Encounter-side sensors** (`Encounter.tick(delta, player, player_cruise)`, all skipped with `comms == null`, `flush()` last):
+  `PLAYER_BOOSTING` (only while `engaged()`: speed above `BOOST_START_FACTOR` x cruise posts once and sets `player_boosting` /
+  `boost_direction` / `boost_started_at`; below cruise for `BOOST_END_HOLD` ends it, state only; no second start before an end; the
+  director reads the player node's duck-typed `cruise_speed()` once per tick, else `DEFAULT_CRUISE` 420), `ALLY_DAMAGED` (a second
+  `Health.amount_changed` connection per member: a leading post, then one trailing post per `DAMAGE_COALESCE` window carrying the
+  latest lower fraction; a repair back to the last post cancels it), `ALLY_DESTROYED` (the member's `died`, never a cleanup free),
+  `FORMATION_BROKEN` (once: a `LINCHPIN_KINDS` (`support`) death, or killed combat members >= `BREAK_LOSS_FRACTION` x the combat
+  members added with `adopted = false`; position = centroid of the live combat members; `Encounter` then orders `AnchorIdle.regroup()`
+  for `REGROUP_SECONDS`, and the director summons the definition's reinforcement once) and `support_alive`.
+- **Brain-side posts**, one line at the phase entry, each family answering `comms_kind()`: Sniper LOCK `TARGET_MARKED` (claims 2) /
+  BREAK_CONTACT `REPOSITION`; Hacker TELEGRAPH `TARGET_MARKED` / BREAK_OFF `REPOSITION`; Swarm WINDUP (LEAD or solo), Fighter RUN_IN
+  (LEAD or solo), Bomber RUN, Missile Corvette TELEGRAPH, Ram WIND_UP and Razor WINDUP `BEGIN_ATTACK`; Mine Layer BREAK_OFF
+  `REPOSITION`; Heavy Gunship EMERGENCY and Carrier PANIC `RETREAT`. Reads: `FighterBrain._read_comms()` and the other families'
+  `_read_comms()`; the Gatling answers a kind and posts nothing; nobody reads `ALLY_DESTROYED`.
+- Single writer of motion stays: the channel never writes `velocity` / `rotation` or calls `move_and_slide()`. Gates
+  `tests/unit/test_squad_comms.gd`, `tests/integration/test_squad_comms_routing.gd`,
+  `tests/integration/test_squad_comms_sensing.gd`.
 
 ## IdleProfile
 
-Source: `idle_profile.gd`.
+Source: `idle_profile.gd`. What waiting ships of a group do: [squads](../../game/systems/squads.md#waiting-as-a-group).
 
 `IdleProfile` (`class_name IdleProfile extends RefCounted`) is the shared idle motion a brain can use **instead of** its `mover.orbit(...)` ring line while `AnchorIdle`
 says IDLE. `enum Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }` and `enum Burst { PERCH, ENGINE_TEST }` are append-only; RING is "no profile object".
@@ -246,20 +241,20 @@ says IDLE. `enum Kind { RING, LOOP, FIGURE_EIGHT, BURSTS, FORMATION, ESCORT }` a
   both followed by a point `LOOKAHEAD_RAD` 0.35 ahead; the first tick after `reset()` picks the curve phase nearest the ship. **BURSTS** hop to a perch (0.6-1.0 r out, 60-150 degrees round),
   hold (`PERCH` 2-4 s, `ENGINE_TEST` 0.4-0.8 s) and, for ENGINE_TEST, surge 0.4 s along the ring. Requested points of these three stay within `radius` of the anchor.
 - **FORMATION** `mover.formation_slot()` behind `host` (the squad lead) by `slot_index` rank, at `min(1.75 x travel + host speed, cap_speed)`; the slot frame turns toward the
-  leader's heading at most `FORMATION_TURN_FACTOR` 2.0 x `idle_speed` rad/s (t13: a LOOP's tight ends would otherwise swing the slot faster than a wingman flies).
+  leader's heading at most `FORMATION_TURN_FACTOR` 2.0 x `idle_speed` rad/s (a LOOP's tight ends would otherwise swing the slot faster than a wingman flies).
   **ESCORT** a ring of `escort_radius` 220 round `host` spaced by `Steering.ring_slot()`.
   A freed or queued-for-deletion `host` (or none) falls back: FORMATION to its own LOOP, ESCORT to the ring round the anchor (`mover.orbit`).
-- **ESCORT dock legs (t13, §2.13):** on when `host` answers duck-typed `dock_point(member)` and `member` (the ship) is set. Every 3-5 escort laps (profile rng) the member claims
+- **ESCORT dock legs:** on when `host` answers duck-typed `dock_point(member)` and `member` (the ship) is set. Every 3-5 escort laps (profile rng) the member claims
   the host's dock (`Carrier.dock_claim(member)`; refused = one more lap), flies IN (`arrive` at the mouth; `DOCK_REACH` 12 px), HOLDs 2-4 s keeping station on the mouth and facing
   the hull (`face_toward`), backs OUT 120 px along `dock_outward(member)` (kept in the host's frame) still facing the hull, then releases the claim (`dock_release()`) and rejoins its slot. A dock leg frees nothing and changes no hangar count.
   A mouth that turns `Vector2.INF` (the hangar died) or a 15 s IN / 6 s OUT timeout ends the leg. `release_dock()` (the brain calls it on leaving IDLE, `reset()` too) ends any
   leg at once and releases the claim; `is_docking()` / `is_docked()`; `dock_now()` is a test seam. Gate `tests/integration/test_idle_escort.gd`.
-- **Brain side (t12):** `EnemyBrain.idle_profile` / `tick_idle_profile(delta, kind, burst, anchor, radius, idle_speed, cap_speed) -> bool` (builds lazily on the first IDLE tick from `rng_seed`, ticks, returns false for RING so the caller flies its own `mover.orbit` line) / `reset_idle_profile()` (IDLE entry). A family config carries `@export var idle_profile: int = IdleProfile.Kind.RING` (and `idle_burst_preset` for BURSTS); the shipped `.tres` of the Bomber, Missile Corvette and Heavy Gunship set LOOP, the Mine Layer FIGURE_EIGHT, the Sniper BURSTS PERCH, the Ram Corvette BURSTS ENGINE_TEST. Only `_tick_idle()` ticks it. Gates `tests/unit/test_idle_profile.gd`, `tests/integration/test_idle_profile_families.gd`.
-- **Brain side (t13):** `EnemyBrain.tick_idle_squad(delta, kind, squad, anchor, radius, idle_speed, cap_speed)` (Fighter / Gatling pairs: the squad LEAD, a lone member and a
+- **Brain side, solo families:** `EnemyBrain.idle_profile` / `tick_idle_profile(delta, kind, burst, anchor, radius, idle_speed, cap_speed) -> bool` (builds lazily on the first IDLE tick from `rng_seed`, ticks, returns false for RING so the caller flies its own `mover.orbit` line) / `reset_idle_profile()` (IDLE entry). A family config carries `@export var idle_profile: int = IdleProfile.Kind.RING` (and `idle_burst_preset` for BURSTS); the shipped `.tres` of the Bomber, Missile Corvette and Heavy Gunship set LOOP, the Mine Layer FIGURE_EIGHT, the Sniper BURSTS PERCH, the Ram Corvette BURSTS ENGINE_TEST. Only `_tick_idle()` ticks it. Gates `tests/unit/test_idle_profile.gd`, `tests/integration/test_idle_profile_families.gd`.
+- **Brain side, squads and hangar children:** `EnemyBrain.tick_idle_squad(delta, kind, squad, anchor, radius, idle_speed, cap_speed)` (Fighter / Gatling pairs: the squad LEAD, a lone member and a
   squadless ship fly `kind`, every other member FORMATION on the LEAD, slot = join order among the non-LEADs; rebuilt from `rng_seed` only when the needed kind changes);
   `idle_host` (set by `EncounterDirector._adopt()` on a child whose launcher answers `dock_point(member)`, i.e. a Carrier's hangar child; `has_idle_host` stays true after
   the host dies), `follow_idle_host(idle) -> Vector2` (the swarm, fighter and Gatling brains call it at the top of their tick: while the host lives `patrol_anchor` and
-  `anchor_idle.anchor` follow it, so RETURNING goes to the carrier; a Carrier's children die or leave with it since Phase 18 t2, a child that did outlive its host would keep its last position), `tick_idle_escort(...)` (ESCORT round the host at the
+  `anchor_idle.anchor` follow it, so RETURNING goes to the carrier; a Carrier's children die or leave with it, and a child that did outlive its host would keep its last position), `tick_idle_escort(...)` (ESCORT round the host at the
   family's `escort_radius`, slot = the payload squad's `member_index()`, `member` = the ship, so dock legs run) and `release_idle_dock()` (every non-IDLE `enter_phase`).
   The Fighter / Gatling configs carry `idle_profile` (shipped LOOP) and `escort_radius` 220; the Swarm Drone config `escort_radius` 220 (copied to the brain); the
   Support Ship config `idle_profile` (shipped ESCORT), `idle_escort_radius` 220 and `idle_host_period` 5.0 s: it circles `best_candidate()` (chosen on IDLE entry and

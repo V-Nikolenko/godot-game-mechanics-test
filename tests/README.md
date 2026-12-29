@@ -16,7 +16,7 @@ project boot. The framework is GUT 9.7.1, vendored in `addons/gut/` and enabled 
 |---|---|
 | `unit/` | One file per autoload or `global/components/` component. No scene loading. |
 | `integration/` | Several systems wired together (the player damage chain), plus project-wide integrity checks over the resource files themselves. |
-| `helpers/` | Shared fixtures. **Never** named `test_*`, or GUT tries to collect them as tests. |
+| `helpers/` | Shared fixtures. **Never** named `test_*`, or GUT tries to collect them as tests. `enemy_ai_harness.gd` runs one enemy brain in both modes (the base of `integration/test_enemy_dual_mode.gd` and the dual-mode rows of each ship's test). |
 
 ## Before you write a test
 

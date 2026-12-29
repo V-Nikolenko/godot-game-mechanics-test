@@ -37,7 +37,7 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 | 129 | **Its weapons (t7):** | already there | carrier/ENEMY.md → Weapons |
 | 129 | **Its hangars (t8; on the shared launcher | already there | carrier/ENEMY.md → Hangars |
 | 129 | a lost gun makes the hangar on its side | already there | carrier/ENEMY.md → A lost gun; carrier/ENEMY.md → Emergency deployment |
-| 129 | **The screen (Phase 19 t15):** | already there | carrier/ENEMY.md → The screen; assault.md → drones screen it first |
+| 129 | **The screen (Phase 19 t15):** | already there | carrier/ENEMY.md → The screen; swarm_drone/ENEMY.md → Screening its Carrier |
 | 129 | **Its phase ladder (Phase 18 t5):** | merged | carrier/ENEMY.md → Phase ladder |
 | 129 | **Its side beam and attack gate | merged | carrier/ENEMY.md → Side beam; carrier/ENEMY.md → The attack gate |
 | 129 | **a new Carrier mount must be bound to it** | merged | carrier/ENEMY.md → The attack gate; carrier/ENEMY.md → Death; carrier/ENEMY.md → Side beam |
