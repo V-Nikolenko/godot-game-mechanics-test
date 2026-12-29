@@ -38,7 +38,7 @@ that no such page exists yet.
 | Ally | `ALLY.md` in its scene folder (later) |
 | Player character | `PLAYER.md` in its scene folder: `assault/scenes/player/`, `open_space/scenes/entities/player/`, `infiltration/scenes/entities/player/` (later) |
 | Race track pieces | one shared page, [RACE_HAZARDS.md](../../assault/scenes/race/track/RACE_HAZARDS.md) |
-| Enemy weapon family | one page per family in its folder under `assault/scenes/projectiles/`, named after the family: [BEAMS.md](../../assault/scenes/projectiles/enemy_beams/BEAMS.md), [MINES.md](../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md), [ROUNDS.md](../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md), [ROCKETS.md](../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) |
+| Enemy weapon family | one page per family in its folder under `assault/scenes/projectiles/`, named after the family: [BEAMS.md](../../assault/scenes/projectiles/enemy_beams/BEAMS.md), [MINES.md](../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md), [ROUNDS.md](../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md), [ROCKETS.md](../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md). An enemy weapon with exactly one firer is a section of the firer's document (the hijack pulse in the Hacker Frigate's). The bombs and the torpedo get `BOMBS.md` in `assault/scenes/projectiles/enemy_ordnance/` |
 | Main weapon, sub-weapon | `docs/game/weapons/<id>.md` (later). Their projectile folders get no page |
 | Ship module, permanent upgrade | `docs/game/upgrades/<id>.md` (later); until then modules stay in [SHIP_MODULES.md](../../global/ship_modules/SHIP_MODULES.md) |
 | Pickup | `docs/game/pickups/<id>.md` (later) |
@@ -160,10 +160,13 @@ the comparison is the subject of the page, and it names the setting of each valu
 | Enemy, stationary enemy, enemy variant | [enemy.md](templates/enemy.md) |
 | Boss, or a large ship with parts and a phase ladder | [boss.md](templates/boss.md) |
 | Hazard, structure | [structure_hazard.md](templates/structure_hazard.md) |
+| Racer | [racer.md](templates/racer.md) |
+| Race track piece | [race_track_piece.md](templates/race_track_piece.md) |
+| Ally | [ally.md](templates/ally.md) |
+| Enemy weapon family | [enemy_weapon_family.md](templates/enemy_weapon_family.md) |
 | Main weapon, sub-weapon | [weapon.md](templates/weapon.md) |
 | Pickup | [pickup.md](templates/pickup.md) |
 | Ship module, permanent upgrade | [upgrade.md](templates/upgrade.md) |
 | Gameplay system | [system.md](templates/system.md) |
 
-Racers, race track pieces, missions, interactables, allies, enemy weapon families and player characters have no
-template yet: use the shape in section 3.
+Missions, interactables and player characters have no template yet: use the shape in section 3.

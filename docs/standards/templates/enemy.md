@@ -33,7 +33,8 @@ Use it for an enemy, a stationary enemy or an enemy variant: `ENEMY.md` in the s
 
 ### Difficulty
 
-<What changes with the difficulty, without numbers.>
+<What changes with the difficulty, without numbers: this element's own changes in one sentence, and a link to
+[difficulty](../../../../docs/game/systems/difficulty.md) for the shared rule.>
 
 > **Undecided:** <an open question; delete this line when there is none>
 
@@ -76,6 +77,8 @@ Use it for an enemy, a stationary enemy or an enemy variant: `ENEMY.md` in the s
 | Health | <value> | `<max_health>` |
 | <property> | <value> | `<exported name or resource field>` |
 
+<No points: they are on [scoring](../../../../docs/game/systems/scoring.md).>
+
 <Difficulty values go in a second table with one column per level, naming the setting.>
 
 ## Implementation
@@ -94,11 +97,13 @@ Use it for an enemy, a stationary enemy or an enemy variant: `ENEMY.md` in the s
 
 ### Route actions
 
-<What it can do on an Assault route with its brain suspended.>
+<What it can do on an Assault route with its brain suspended: this ship's own actions and their values, and the file that
+accepts them. The shared rule is a link to [enemy routes](../../../../docs/game/systems/enemy_routes.md).>
 
 ### Encounter use
 
-<How Open Space encounters spawn and lead it, what it posts and answers.>
+<How Open Space encounters spawn and lead it: the messages this ship posts and answers, its idle profile. The shared rule
+is a link to [encounters](../../../../docs/game/systems/encounters.md) and [squads](../../../../docs/game/systems/squads.md).>
 
 ### Spawning
 

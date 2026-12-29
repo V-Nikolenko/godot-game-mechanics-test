@@ -36,6 +36,7 @@ const ENTRY_CHARACTERS := 12000
 
 const ENEMY_GATE := "res://tests/integration/test_enemy_docs.gd"
 const ENEMY_TEMPLATE := "res://docs/standards/templates/enemy.md"
+const BOSS_TEMPLATE := "res://docs/standards/templates/boss.md"
 
 const REFERENCE := "res://docs/game-reference.md"
 const SYSTEMS := "res://docs/game/systems"
@@ -811,6 +812,18 @@ func test_an_entry_page_at_its_limits_passes() -> void:
 func test_the_enemy_template_satisfies_the_enemy_gate() -> void:
 	var messages := _template_messages(FileAccess.get_file_as_string(ENEMY_TEMPLATE), load(ENEMY_GATE))
 	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+func test_the_boss_template_satisfies_the_enemy_gate() -> void:
+	var messages := _template_messages(FileAccess.get_file_as_string(BOSS_TEMPLATE), load(ENEMY_GATE))
+	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+func test_a_boss_template_without_the_checklist_fails() -> void:
+	var gate: GDScript = load(ENEMY_GATE)
+	var text := FileAccess.get_file_as_string(BOSS_TEMPLATE)
+	assert_gt(_template_messages(text.replace(gate.HEADING, "## Checklist"), gate).size(), 0, "no checklist section")
+	assert_gt(_template_messages(text.replace(gate.GAPS_PREFIX, "Gaps:"), gate).size(), 0, "no known gaps")
 
 
 func test_a_template_the_enemy_gate_would_reject_fails() -> void:

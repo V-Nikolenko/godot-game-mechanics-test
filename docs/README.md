@@ -9,7 +9,7 @@ not match the game.
 |---|---|
 | [standards/documentation.md](standards/documentation.md) | How is a game document written, named and placed? |
 | [standards/gdscript.md](standards/gdscript.md) | How is game code written? |
-| `standards/templates/`: [enemy](standards/templates/enemy.md), [boss](standards/templates/boss.md), [structure or hazard](standards/templates/structure_hazard.md), [weapon](standards/templates/weapon.md), [pickup](standards/templates/pickup.md), [upgrade](standards/templates/upgrade.md), [system](standards/templates/system.md) | What does a new document of each kind hold? |
+| `standards/templates/`: [enemy](standards/templates/enemy.md), [boss](standards/templates/boss.md), [structure or hazard](standards/templates/structure_hazard.md), [racer](standards/templates/racer.md), [race track piece](standards/templates/race_track_piece.md), [ally](standards/templates/ally.md), [enemy weapon family](standards/templates/enemy_weapon_family.md), [weapon](standards/templates/weapon.md), [pickup](standards/templates/pickup.md), [upgrade](standards/templates/upgrade.md), [system](standards/templates/system.md) | What does a new document of each kind hold? |
 | [game-reference.md](game-reference.md) | What is in the game, and where is each thing described? |
 | [game-structure.md](game-structure.md) | How does the game fit together? |
 | [discrepancies.md](discrepancies.md) | Where do the documents and the game disagree? |

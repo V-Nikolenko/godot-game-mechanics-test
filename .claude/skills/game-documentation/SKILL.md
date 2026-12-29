@@ -83,8 +83,10 @@ the documents for the setting's name and the old value.
 1. Make sure there is none yet: read the element's row in [game-reference.md](../../../docs/game-reference.md) and the
    text it links to.
 2. Find its home and name by the [location rule](../../../docs/standards/documentation.md#2-where-it-goes-and-what-it-is-called).
-3. Pick the template from [the template table](../../../docs/standards/documentation.md#11-which-template). A kind with
-   no template takes the [shape of an element document](../../../docs/standards/documentation.md#3-shape-of-an-element-document).
+3. Pick the template from [the template table](../../../docs/standards/documentation.md#11-which-template): enemy, boss,
+   hazard or structure, racer, race track piece, ally, enemy weapon family, weapon, pickup, upgrade, system. A kind with
+   no template (mission, interactable, player character) takes the
+   [shape of an element document](../../../docs/standards/documentation.md#3-shape-of-an-element-document).
 4. Read the code: `tools/codegraph/q explain <Class>`, then the script, scene and resources. A value set in a `.tscn`
    or `.tres` beats the script's default.
 5. Write. Leave out sections that do not apply and every placeholder of the template. What you cannot confirm is
