@@ -211,16 +211,7 @@ Source: `assault/scenes/projectiles/`. Pooling: `global/components/bullet_pool.g
   Pinned by `tests/integration/test_player_bullet_lifetime.gd` and `tests/integration/test_enemy_bullet_lifetime.gd`.
 - `enemy_bullet/` — `EnemyBullet` (`enemy_bullet.gd`) and the six enemy rounds in `rounds/`, with `EnemyRounds`
   (`enemy_rounds.gd`). One pool per round per shooter: [ROUNDS.md](../../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md).
-- `enemy_ordnance/` — **enemy ordnance**: `enemy_ordnance.gd` (`EnemyOrdnance`, an `Area2D` with a `Kind` enum),
-  `gravity_bomb.tscn`, `mine.tscn`, `pursuit_bomb.tscn`, `energy_torpedo.tscn` (a second `PURSUIT_BOMB` scene; the named
-  const `ENERGY_TORPEDO`, not in `scene_for()`), and `enemy_ordnance_scenes.gd` (`EnemyOrdnanceScenes`: the scene constants,
-  `scene_for(kind)`, `pool_size_for(kind, cfg)`). Not an `EnemyBullet` and not a `BaseEnemy` (never in `enemies`, no
-  score). A `ProximityArea` (mask 128) is polled each tick once armed; set off, the ordnance blinks for `warning_time` and
-  detonates via `ContactBlast.spawn` into its parent. One accumulated clock, no `Timer`. Pools should set
-  `persist_after_owner_death`. Its speeds are NOT in `_every_shipped_enemy_bullet_speed()`;
-  `test_enemy_bullet_lifetime.gd` has per-kind rows. Behaviour: `tests/integration/test_enemy_ordnance.gd`. Its values
-  and flight are in [bomber/ENEMY.md](../../../assault/scenes/enemies/bomber/ENEMY.md) (the bombs and the mine) and
-  [dreadnought/ENEMY.md](../../../assault/scenes/enemies/dreadnought/ENEMY.md) (the torpedo); the mine family is in [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md).
+- `enemy_ordnance/` — **enemy ordnance**: `enemy_ordnance.gd` (`EnemyOrdnance`, an `Area2D` with a `Kind` enum), the scenes of the gravity bomb, pursuit bomb, energy torpedo and mine, and `enemy_ordnance_scenes.gd` (`EnemyOrdnanceScenes`). Not an `EnemyBullet` and not a `BaseEnemy`. Kinds, values, the launcher contract, the pools and the traps: [BOMBS.md](../../../assault/scenes/projectiles/enemy_ordnance/BOMBS.md); the mine family: [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md).
 - `enemy_rockets/` — `EnemyRocket` (`enemy_rocket.gd`), `EnemyRocketScenes` and five scenes. Kinds, values, the launcher contract and
   the traps: [ROCKETS.md](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md).
 - `missiles/` — `homing/` and `warhead/` secondary munitions fired by `RocketState`. The homing rocket expires through a
@@ -284,7 +275,7 @@ Source: `assault/scenes/enemies/defense_turret/` ([ENEMY.md](../../../assault/sc
   `_fire_tick`, `_pre_tick`, `_weapon_tick`, `_stop_weapon`, `pool_specs`); an optional `telegraph_gate: Callable` is a group's stagger. Tuning lives in its scene's exports, read by gates through `TurretMountScenes.export_of()`.
 - **Mount classes.** `BeamTurretMount` (`beam_turret_mount.gd`; `lance_mount` / `beam_cannon_mount`) and `SweepBeamMount` each own one `EnemyBeam` as a mount child at the muzzle (host = the turret, owner group = the turret's), ticked from `_pre_tick` before the phase step.
   `RocketBatteryMount` builds two root `BulletPool`s with `persist_after_owner_death`; the turret answers `launch_velocity()` ZERO and `rocket_clear_radius()` body radius + 4. `PulseRingMount` owns one `EnergyRing` child ticked from `_pre_tick`.
-  `RocketBatteryMount.fan_count` / `fan_spread_deg` (1 / 0 = the original single rocket) make the `MISSILE_FAN` scene; `pool_specs()` sizes pools for `salvo_count × fan_count`. `TorpedoTubeMount` (`torpedo_tube_mount.gd`) keeps one persistent `TorpedoPool` of `ceil(max_time / (period × pool_period_factor)) + 1` (4 at 0.45) and counts `torpedoes_refused` on a dry pool; the torpedo (`projectiles/enemy_ordnance/energy_torpedo.tscn`, a PURSUIT_BOMB `EnemyOrdnance`) is not in `EnemyOrdnanceScenes.scene_for()`.
+  `RocketBatteryMount.fan_count` / `fan_spread_deg` (1 / 0 = the original single rocket) make the `MISSILE_FAN` scene; `pool_specs()` sizes pools for `salvo_count × fan_count`. `TorpedoTubeMount` (`torpedo_tube_mount.gd`) keeps one persistent `TorpedoPool` for the energy torpedo: [BOMBS.md](../../../assault/scenes/projectiles/enemy_ordnance/BOMBS.md#pools).
   Gates: `tests/integration/test_turret_mount_variants.gd`, `test_enemy_ordnance.gd`, `test_enemy_bullet_lifetime.gd`.
 - **Structures and heavies on the mounts.** Each is described in its own document, with its code: [turret group and power source](../../../assault/scenes/structures/turret_group/STRUCTURE.md) ([power source](../../../assault/scenes/enemies/power_source/ENEMY.md)),
   [shield generator](../../../assault/scenes/enemies/shield_generator/ENEMY.md), [heavy emplacement](../../../assault/scenes/enemies/heavy_emplacement/ENEMY.md), [laser fence](../../../assault/scenes/structures/laser_fence/STRUCTURE.md) ([laser emitter](../../../assault/scenes/enemies/laser_emitter/ENEMY.md)),

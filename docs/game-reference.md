@@ -89,7 +89,7 @@ Verbs, sizes, distances and where each one appears:
 | Energy beams (`enemy_beams`) | Warned beams that hold still, sweep, strike far or stretch between two points. | Implemented | [BEAMS.md](../assault/scenes/projectiles/enemy_beams/BEAMS.md) |
 | Pulse ring (`energy_ring`) | An expanding ring of energy with gaps for the player to slip through. | Implemented | [BEAMS.md](../assault/scenes/projectiles/enemy_beams/BEAMS.md#pulse-ring-energyring-t3) |
 | Enemy rockets (`enemy_rockets`) | Rockets that fly straight, chase, split apart or lie in wait, and can be shot down. | Implemented | [ROCKETS.md](../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) |
-| Bombs and torpedo (`enemy_ordnance`) | Slow bombs and a heavy torpedo that the player can shoot down before they burst. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
+| Bombs and torpedo (`enemy_ordnance`) | Slow bombs and a heavy torpedo that the player can shoot down before they burst. | Implemented | [BOMBS.md](../assault/scenes/projectiles/enemy_ordnance/BOMBS.md) |
 | Mines (`mines`) | Charges that wait or creep, warn and then go off when a ship comes near. | Implemented | [MINES.md](../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
 | Hijack pulse (`hijack_pulse`) | Control darts that seize the player's homing missiles and turn them back on the player. | Implemented | [ENEMY.md](../assault/scenes/enemies/hacker_frigate/ENEMY.md) |
 

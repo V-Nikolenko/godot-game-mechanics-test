@@ -58,7 +58,7 @@ hardly at all. You feel them in full.
 - **Open Space:** a pull works on your velocity. Your thrust loses to a well when you are close to its core, so you have to
   boost out. An engine boost ignores the pull for as long as it runs.
 - **Assault:** a pull makes your ship drift, and you are kept inside the arena. A slow cuts your movement and dash speed.
-- **Bending:** guided rockets of both sides and gravity bombs bend in a pull. Bullets, enemy rounds, mines and beams fly
+- **Bending:** guided rockets of both sides and every bomb (gravity bomb, pursuit bomb, energy torpedo; see [BOMBS.md](../../../assault/scenes/projectiles/enemy_ordnance/BOMBS.md)) bend in a pull. Bullets, enemy rounds, mines and beams fly
   straight.
 - **A level's route ships feel no pull.** They keep their scripted flight and fire; in the first level these are its Heavy
   Gunships and its Carrier. Other enemies that fly freely feel it.

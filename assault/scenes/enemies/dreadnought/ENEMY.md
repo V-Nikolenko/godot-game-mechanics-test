@@ -208,8 +208,7 @@ mount's global position). In a steady orbit the player is abeam (≈ 90° off th
 - whenever the player crosses ahead of the bow; during the ram's LINE_UP (t10); in `crippled` HOLD once no broadside lives (the thrusters then turn the bow on);
   and in **Assault** through the left-end U-turn (heading left → down → right): the bow is within ±55° of a player below the leg end for ≈ 110° of the 180°
   turn, ≈ 2.6 s of the ≈ 4.2 s U-turn.
-It fills the broadsides' silences, never a steady stream (7.0 s cooldown: ≤ 0.125 launches/s). The torpedo (§2.4) steers for 3 s (flying straight while inside a lit jammer field, Phase 19), is a second pursuit-bomb scene (`energy_torpedo.tscn`, 120 `Health`, not in `EnemyOrdnanceScenes.scene_for()`), takes three Standard
-shots to defuse and lives ≤ 10 s.
+It fills the broadsides' silences, never a steady stream (7.0 s cooldown: ≤ 0.125 launches/s). What the torpedo is, how it steers and how it is shot down: [BOMBS.md](../../projectiles/enemy_ordnance/BOMBS.md).
 
 **The per-part gate** (`attack_gate_for(part_id)`, bound per mount as `attack_gate_for.bind(id)`; asked only on a mount's TRACK → TELEGRAPH step), in order:
 1. **Ram:** nothing in WIND_UP or CHARGE, no fan in LINE_UP (see *The critical ram*).
@@ -237,8 +236,7 @@ the bow tube outside).
 3. `attacks_snapshot()` = `[cooldown factor, attack cap, broadside_ripple_gap]`.
 
 **Own fire never hits the Dreadnought** (static half; the moving half is t10's): the Heavy Shell's HitBox masks no 512; a DUMB rocket arms only beyond the
-root's `rocket_clear_radius()` (half the hull diagonal + 8 = 255 px, past every part's farthest corner); the torpedo's proximity masks only the player (128),
-its HurtBox (mask 96) never sees a part or the contact box, and its `ContactBlast` (256) is in no part's or the hull's hurtbox mask. The one own-on-own
+root's `rocket_clear_radius()` (half the hull diagonal + 8 = 255 px, past every part's farthest corner); the torpedo hits nothing of the Dreadnought (its watch circle and its HurtBox see only the player's side, and its blast is in no part's or the hull's hurtbox mask: [BOMBS.md](../../projectiles/enemy_ordnance/BOMBS.md)). The one own-on-own
 collision, a fan rocket on its own torpedo, is what gate rule 2 prevents.
 
 **Difficulty (Phase 16 t8)** (Easy / Normal / Hard / Very Hard): `broadside_cooldown_seconds` 4.16 / 3.2 / 2.56 / 2.4 s (the same
@@ -397,7 +395,7 @@ hurtbox and the hull's sockets are exact.
 | 16 | Better combined with? | The interceptors its wrecked weapons release; no encounter adds allies to it. |
 | 17 | Deterministic tests? | Yes: `test_dreadnought.gd`, `test_dreadnought_weapons.gd`, `test_dreadnought_ram.gd`, `test_dreadnought_wake.gd`, `test_dreadnought_density.gd`, `test_dreadnought_movement.gd`, `test_heavy_hazards.gd`, `test_gun_line_of_sight.gd`. Nothing was play-tested. |
 
-**Known gaps:** the raised Hard caps do nothing against one player (a third weapon at once needs wider gun arcs and is not planned); it cannot steer round a danger that appears inside its turning circle, and its ram ignores hazards (both by design); the torpedo passes through a wreck or asteroid (`EnemyOrdnance` collides with neither, as for the Bomber's pursuit bomb), so cover never stops it; the fan is plain by design and dies on cover even at a player well behind it; beside a well or reactor field its herding cannot stop at the far point, so it turns back and forth about every 10 s and its broadsides stay quiet while it does (the plan reviewer's prototype: about half the broadside rounds at a moving player; not re-measured on the built ship); with one engine it clears a wreck only when the wreck is on its path (the prototype: 18-35 px from the hull centre with the wreck 60 px to one side); in Assault its stern piece can fall onto a fighter that stays at the hull's centre; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
+**Known gaps:** the raised Hard caps do nothing against one player (a third weapon at once needs wider gun arcs and is not planned); it cannot steer round a danger that appears inside its turning circle, and its ram ignores hazards (both by design); the torpedo flies through cover ([BOMBS.md](../../projectiles/enemy_ordnance/BOMBS.md)); the fan is plain by design and dies on cover even at a player well behind it; beside a well or reactor field its herding cannot stop at the far point, so it turns back and forth about every 10 s and its broadsides stay quiet while it does (the plan reviewer's prototype: about half the broadside rounds at a moving player; not re-measured on the built ship); with one engine it clears a wreck only when the wreck is on its path (the prototype: 18-35 px from the hull centre with the wreck 60 px to one side); in Assault its stern piece can fall onto a fighter that stays at the hull's centre; in no level, and in Assault the camera pan can put the upper leg out of view (accepted: placement is level design); an Open Space attack can start outside the view with no warning (accepted: no off-screen marker is in Phase 17's scope).
 
 ## Tests
 

@@ -9,6 +9,7 @@ and read the tactics to use enemy rockets against enemies.
 **Concepts:** [health and armour](health_and_armour.md) (what a hit does to the target) · [jamming and EMP](jamming_and_emp.md) (rockets
 seized by the Hacker Frigate) · [enemy rounds](../../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md) ·
 [enemy rockets](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) ·
+[bombs and the torpedo](../../../assault/scenes/projectiles/enemy_ordnance/BOMBS.md) ·
 [energy beams](../../../assault/scenes/projectiles/enemy_beams/BEAMS.md) ·
 [mines](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md)
 
@@ -152,15 +153,15 @@ own page.
 | Player bullet and warhead end | the edge of the screen | `VisibleOnScreenNotifier2D` of `bullet.tscn` |
 | Homing rocket ends | 6 s, 2400 px, the Assault world rectangle | `ProjectileLifetime` of `homing_missile.tscn` |
 | Enemy round, rocket, bomb: Assault world rectangle | x −164 to 1444, y −444 to 1164 (64 px outside the corridor) | `EnemyWorld.projectile_world_rect()` |
-| Enemy round, rocket, bomb: time and distance | per scene: see [ROUNDS.md](../../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md), [ROCKETS.md](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) | `ProjectileLifetime` `max_time`, `max_distance` |
+| Enemy round, rocket, bomb: time and distance | per scene: see [ROUNDS.md](../../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md), [ROCKETS.md](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md), [BOMBS.md](../../../assault/scenes/projectiles/enemy_ordnance/BOMBS.md) | `ProjectileLifetime` `max_time`, `max_distance` |
 | Pierce: damage left for each further target | 55 % of the one before | `Bullet.PIERCE_DAMAGE_FACTOR` |
 | Pierce: hits one bullet survives | at most 3 | `Bullet.MAX_PIERCE` |
 | Mining Laser length | 1200 px | `_RAY_LENGTH` in `beam_behavior.gd` |
 | Mining Laser: how close to the line a target must be | 12 px from its centre | `beam_behavior.gd` `tick()` |
 | Mining Laser: damage ramp on one target | 1× rising to 3× while the beam stays on it | `_HEAT_RATE`, `_COOL_RATE`, `_MAX_DPS_MULT` |
 
-The damage of a round or a rocket is in [ROUNDS.md](../../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md) and
-[ROCKETS.md](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md).
+The damage of a round, a rocket or a bomb is in [ROUNDS.md](../../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md),
+[ROCKETS.md](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) and [BOMBS.md](../../../assault/scenes/projectiles/enemy_ordnance/BOMBS.md).
 
 ## Implementation
 
