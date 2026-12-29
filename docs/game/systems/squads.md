@@ -27,11 +27,13 @@ lights that tell you a lead has begun) · [waves and level layouts](waves_and_la
   back. The lead is whoever is nearest *now*: a ship that comes closer takes the lead from the one that has it.
 - **Roles are worked out again** every time a ship joins, leaves or dies, and when a lead hands its place on after its attack.
   After any death a ship can find that it has a new role and a new place to go to.
-- **Only the lead and the two flanks attack.** The ships at the back do not fire. A Swarm Drone at the back circles on a ring round
-  you and never attacks. A Fighter at the back flies dry passes on a lane of its own and fires nothing, so at most three
-  Fighters ever shoot at once. A Fighter that falls back to the rear in the middle of a run stops firing at once.
-- **Two Gatling Interceptors cross their streams.** The lead and a flank come from the same side and aim at the same point; the
-  other side is left open. A Gatling that is not one of the pair never joins the crossing and fires its own windows.
+- **Swarm Drones and Fighters attack only as the lead or a flank.** A Swarm Drone at the back circles on a ring round you and never
+  attacks. A Fighter at the back flies dry passes on a lane of its own and fires nothing, so at most three Fighters ever shoot at
+  once. A Fighter that falls back to the rear in the middle of a run stops firing at once. A Gatling Interceptor has no such rule:
+  at the back it keeps firing its own windows (nothing places three or more Gatlings in one squad today).
+- **Gatling Interceptors cross their streams.** The lead opens the window; a flank that is close enough to you joins it, comes from
+  the same side as the lead and aims at the same point, so the other side is left open. A Gatling at the back never joins the
+  crossing.
 - **Two attackers do not take the same side of you.** The sectors round you are handed out one at a time. When all are taken, the
   one asked for is shared.
 - **A Support Ship picks a ward that no other Support Ship has.** This is the ship's own rule: see its [document](../../../assault/scenes/enemies/support_ship/ENEMY.md).
@@ -127,7 +129,7 @@ Values belong to the shared part, not to one ship. Each setting is named.
 
 | Property | Value | Setting |
 |---|---|---|
-| Ships that attack at once in a squad | 3: the lead and two flanks | `SquadController` roles |
+| Ships that attack at once in a squad of Swarm Drones or Fighters | 3: the lead and two flanks | each family's brain, from the roles of `SquadController` |
 | Wait before a ship reacts to a kind again | 3.0 s on Normal | `SquadComms.REACT_COOLDOWN` |
 | Speed above which you count as boosting | 1.15 × your cruise speed | `Encounter.BOOST_START_FACTOR` |
 | Time below cruise before the boost has ended | 0.5 s | `Encounter.BOOST_END_HOLD` |
