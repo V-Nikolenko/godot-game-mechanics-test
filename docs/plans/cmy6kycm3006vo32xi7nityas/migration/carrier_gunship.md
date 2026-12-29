@@ -57,10 +57,10 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 132 | **Level 1's Carrier (Phase 10 t12):** | already there | assault_levels.md → Level 1 as a layout; carrier/ENEMY.md → Spawn notes |
+| 132 | **Level 1's Carrier (Phase 10 t12):** | already there | assault_levels.md → How the layout is drawn; carrier/ENEMY.md → Spawn notes |
 | 132 | its pin, its column-lane checks | history | docs/epics-done/cmug256uq0059m52wv34kmb52/REPORT.md (t1, t20b) |
 | 132 | (level lasers hit only the player | already there | assault.md → Hazards; assault_levels.md → Layout lint |
-| 133-134 | **Since Phase 18 t15** | already there | assault_levels.md → Level 1's §20 patterns; carrier/ENEMY.md → Spawn notes |
+| 133-134 | **Since Phase 18 t15** | already there | assault_levels.md → Level 1's patterns; carrier/ENEMY.md → Spawn notes |
 | 134-135 | Easy drops the port side beam | already there | assault_levels.md → Level 1's variants; carrier/ENEMY.md → Spawn notes |
 | 135-136 | **Also Phase 20:** the hull `StateLight` | already there | carrier/ENEMY.md → Lights; carrier/ENEMY.md → Its escorts can be baited |
 

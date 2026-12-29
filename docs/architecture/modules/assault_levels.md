@@ -10,72 +10,108 @@ dock, and Level 1. It was split off [the Assault module](assault.md); enemy rout
 
 ## Spawning
 
-Source: `assault/scenes/systems/wave_manager/wave_manager.gd`,
-`assault/scenes/systems/wave_builder.gd`,
-`assault/scenes/enemies/base_enemy.gd`.
-See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md).
+Rules of play (stretches, waves, events, where a ship appears): [waves and level layouts](../../game/systems/waves_and_layouts.md).
+Source: `assault/scenes/systems/wave_manager/wave_manager.gd`, `assault/scenes/systems/wave_builder.gd`,
+`assault/scenes/enemies/base_enemy.gd`. The spawn reference is the [enemy roster & WaveBuilder](../../enemy-roster.md).
 
-- **`WaveManager`** is a time-driven spawner. Each wave has a `trigger` time (relative to
-  section start) and a list of spawn descriptors. `load_section()` resets the clock and
-  loads a new section's waves; `advance(delta)`, called from `_physics_process` (Phase 15 t5,
-  see *The level clock* below), fires each wave on the tick its trigger is reached. On spawn it
-  instantiates the ship scene at `WaveManager.spawn_position(tree, offset)` (static): the offset
-  scaled by `ArenaCamera.WORLD_SCALE` from the camera's **current view**, shake excluded —
-  `cam.global_position + ArenaCamera.follow_offset()` (a plain `Camera2D`'s `offset` in tests),
-  not just `global_position`, since `ArenaCamera` pans entirely through `offset` while pinning
-  `global_position` at the level origin — so a spawn meant to land off the visible edge stays off
-  the visible edge regardless of how far the player has panned (`world_anchored_x` drops the x
-  pan). Before `add_child()` (and before any `on_spawned` props) it stamps the spawn's seed:
-  `WaveManager.spawn_seed(level_seed, section, wave, entry, slot)` (`hash(...) & 0x7FFFFFFF`, never
-  0; `level_seed` export, default `0x5EED15`; `entry` is `SpawnEntryResource.seed_index` when ≥ 0, see *Difficulty variants*) on a `Brain` child that has an `rng_seed` and on the
-  node itself if it has one (`stamp_seed()`); a node that spawns brained members forwards
-  `WaveManager.member_seed(its seed, member index)` (`TurretGroup.rng_seed` does since t5; 0 =
-  writes nothing, the Open Space / hub behaviour). Emits `enemy_spawned(enemy, wave_index)` for `ScoreTracker`, and — when the
-  descriptor carries a `route` — gives the ship a `RouteFollower`. It also expands
-  `FormationResource`s into per-slot spawns.
-- **`WaveBuilder`** is a fluent authoring DSL (`b.fighter().route(b.straight_route(...))
-  .delay(...)` …). It builds `SpawnEntryResource` / `WaveResource`
-  objects and centralizes the enemy scene-path constants. `straight_route()` and
-  formation helpers (`v_`, `w_`, `wedge_`, `line_`, `diagonal_`, `cluster_`) live here — a formation is a *spawn layout* only; an AI enemy takes its squad role from `SquadController` once it is alive (the `w_` shape is Ph3's `WFormation`).
-- **The old path mover is gone (Phase 15 t23).** `EnemyPathMover`, `MovementResource` and its eight subclasses, `SpawnEntryResource.movement` / `exit_mode` / `exit_time` / `look_*`, `WaveBuilder.move()` / `free_after()` / `look_*()` / `shoot_*()` and the movement builders, `ArenaCamera.enemy_cull_rect()` / `EnemyWorld.cull_rect()` and level 2 were deleted; a `RouteFollower` is the only writer of a route ship's motion. Gate `tests/integration/test_no_rails.gd` keeps the names out and `WORLD_SCALE` out of movement code.
-- **Squads from spawns.** `WaveBuilder.SpawnConfig.squad(id: StringName)` stamps a
-  `SpawnEntryResource.squad_id`; a `formation()` is automatically one squad, and loose entries in
-  one `b.wave()` that share a `squad()` id form one squad (squads stay per family — see [enemy roster](../../enemy-roster.md)). This
-  only matters to a brain-driven ship: level 1 sets no squad ids, and its ships fly routes with their brains suspended. A loose
-  entry with no id gets a squad of one. `WaveManager` never stores a `SquadController` object in
-  its own spawn dicts, only a `"<wave index>:<id-or-slot-index>"` **key** string; `_spawn_ship()`
-  resolves that key against its own `_squads: Dictionary` of key → `WeakRef(SquadController)` —
-  reusing a live board or building a new one — and, for an entity with a duck-typed `squad`
-  property, sets it **before** `add_child()` (the same window `on_spawned` uses), so a squad is
-  readable from the entity's own `_ready()`. `_squads` is cleared in `load_section()`. Because
-  `WaveManager` keeps only weak references, a squad whose members have all died is released even
-  mid-section — a delayed spawn whose squad mates already died gets a fresh board rather than an
-  empty one. See [global_enemy_ai.md](global_enemy_ai.md) → *SquadController*.
+Three nodes run a mission and are siblings in the level scene, with their `@export` references set in the Inspector;
+every other connection is made at run time:
+
+```
+LevelDirector   advances sections, calls WaveManager.load_section()
+WaveManager     times the spawns of a section, emits enemy_spawned(entity, wave_index)
+ScoreTracker    wires die / escape onto each ship, does the scoring math (see the internals page)
+```
+
+- **A section** (`LevelSection`) owns an array of `WaveResource`s. `LevelDirector._advance()` calls
+  `wave_manager.load_section(section.waves)`, which resets the section clock to zero, re-indexes the waves from 0 (**wave
+  indices are section-local**: wave 0 of one section and wave 0 of the next are different waves), clears `_squads` and `_named`,
+  emits `section_loaded` and **keeps** the pending list of delayed spawns. Level 1's sections are not written in code:
+  `Level1Director` compiles them from `level_1_layout.tscn` (`LayoutCompiler`, see *How to draw a level*).
+- **`WaveManager`** is a time-driven spawner. Each wave has a `trigger` time (section-relative) and a list of spawn descriptors.
+  `advance(delta)`, called from `_physics_process` (see *The level clock*), fires waves **in list order**: it stops at the first
+  wave whose time has not come, so a wave listed behind a later one waits for it. `_trigger_wave()` expands each formation into one
+  descriptor per slot and a route entry into its train members and mirrored copy, then calls `_spawn_with_delay()` for each: a
+  spawn with a delay joins the pending list (a V of five staggers by 0.0, 0.1 … 0.4 s), the rest spawn at once. It also emits
+  `enemy_spawned(enemy, wave_index)` for `ScoreTracker`, and gives a ship with a `route` a `RouteFollower`.
+- **One spawn, `_spawn_ship()`, in order.**
+  1. The start position: `AssaultFrame.origin(anchor)` plus the route's point 0 for a route entry, otherwise
+     `WaveManager.spawn_position(tree, offset)` (static): the offset scaled by `ArenaCamera.WORLD_SCALE` from the camera's
+     **current view**, shake excluded, that is `cam.global_position + ArenaCamera.follow_offset()` (a plain `Camera2D`'s `offset` in
+     tests). `ArenaCamera` pans entirely through `offset` and pins `global_position` at the level origin, so `global_position`
+     alone would put a spawn on screen for a panned player. `world_anchored_x` drops the x pan.
+  2. `instantiate()`, then **before `add_child()`**: the seed, the mission difficulty, the entry's initial properties
+     (`on_spawned`) and the squad board.
+  3. A route entry gets its `RouteFollower` child, also before `add_child()`. The follower is the only writer of that ship's
+     position and rotation.
+  4. `enemy_container.add_child(entity)`: `_ready()` runs.
+  5. `enemy_spawned.emit(entity, wave_index)`: `ScoreTracker` connects to `died` and `tree_exited` **after** the ship is fully set up.
+- **Seeds.** `WaveManager.spawn_seed(level_seed, section, wave, entry, slot)` (`hash(...) & 0x7FFFFFFF`, never 0; `level_seed`
+  export, default `0x5EED15`; `entry` is `SpawnEntryResource.seed_index` when ≥ 0, see *Difficulty variants*) is stamped by
+  `stamp_seed()` on a `Brain` child that has an `rng_seed` and on the node itself if it has one. A node that spawns brained members
+  forwards `WaveManager.member_seed(its seed, member index)` (`TurretGroup.rng_seed` does; 0 writes nothing, the Open Space / hub
+  behaviour). `AssaultLayout.level_seed` is read by nothing.
+- **`WaveBuilder`** is a fluent authoring DSL (`b.fighter().route(b.straight_route(...)).delay(...)` …). It builds
+  `SpawnEntryResource` / `WaveResource` objects and holds the enemy scene-path constants. `straight_route()` and the formation
+  helpers (`v_`, `w_`, `wedge_`, `line_`, `diagonal_`, `cluster_`) live here: a formation is a *spawn layout* only; an AI enemy takes its
+  squad role from `SquadController` once it is alive.
+- **There is no path mover.** A `RouteFollower` is the only writer of a route ship's motion. `tests/integration/test_no_rails.gd`
+  keeps the retired names and `WORLD_SCALE` out of movement code.
+- **How a ship leaves.** A route ship is freed by its `RouteFollower`'s end rule: at the end of the route at once if its hull is out
+  of the view, otherwise it keeps its last heading until it is. A ship with no route (brain-driven, or a boss with its own motion)
+  leaves by its own logic: an engagement budget, or death. There is no camera-margin cull.
+- **Squads from spawns.** `WaveBuilder.SpawnConfig.squad(id: StringName)` stamps a `SpawnEntryResource.squad_id`; a `formation()` is
+  automatically one squad, and loose entries in one `b.wave()` that share a `squad()` id form one squad (squads stay per family, see
+  the [enemy roster](../../enemy-roster.md)). This matters only to a brain-driven ship: Level 1 sets no squad ids, and its ships fly
+  routes with their brains suspended. A loose entry with no id gets a squad of one. `WaveManager` never stores a `SquadController` in
+  its spawn dicts, only a `"<wave index>:<id-or-slot-index>"` **key**; `_spawn_ship()` resolves it against `_squads` (key →
+  `WeakRef(SquadController)`), reusing a live board or building a new one, and for an entity with a duck-typed `squad` property
+  sets it **before** `add_child()`, so a squad is readable from the entity's `_ready()`. Because only weak references are kept, a
+  squad whose members have all died is released even mid-section: a delayed spawn whose squad mates already died gets a fresh board.
+  See [global_enemy_ai.md](global_enemy_ai.md) → *SquadController*.
+- **Ships outside a wave (orphans).** Anything that is not spawned by `WaveManager` tells `ScoreTracker` itself with
+  `EventBus.enemy_spawned_orphan`, which `ScoreTracker._on_orphan_spawned` forwards as `_on_enemy_spawned(enemy, -1)`. A
+  `BigAsteroid`'s 2–4 `SmallAsteroid` shards are one case. `BigAsteroid._on_destroyed()` calls
+  `parent.call_deferred("add_child", small)` and then `call_deferred("_announce_shard", small)`: both go into Godot's FIFO
+  message queue, so the shard's `_ready()` has run when the announcement fires, and its exported values (`score_value`) are the scene's.
+- **The Bonus Drone** is not in any wave. `Level1Director._spawn_bonus_drone()` spawns it with `WaveManager.spawn_now(spawn, -1)` on a
+  straight route that frees it after 4.0 s, so `enemy_spawned` fires as for any ship. The drone's config has
+  `counts_toward_wave_clear = false` (no wave tally) and `counts_as_escape = false` (no escape penalty): the two flags are independent.
+- **Traps.**
+  - A new script that spawns ships seeds them before `add_child()` and is listed in the determinism test (see *The level clock*).
+  - A pickup or an interactable sent through `WaveManager` is treated as an enemy: `_spawn_ship` emits `enemy_spawned` for any
+    `PackedScene`, and a node with neither `counts_toward_wave_clear` nor `counts_as_escape` defaults both to `true`, so collecting it
+    would spoil the wave tally and cost the escape penalty. Place such a node statically (as `LogRecord` is, see *Level 1*).
+  - `section_loaded` is emitted before any spawn of the new section, so the listener has reset its per-wave tally first.
+  - Compiled formations are shared: the compiler passes the layout's own `formation` sub-resource through, so a director that hands
+    sections to callers duplicates it (`Level1Director._build_sections()` does).
 
 ## The level clock
 
-Level time advances **only on physics ticks**, so the same level spawns every ship, lights every laser and ends every section
-on the same tick at any frame rate (task plan `docs/plans/cmxw5vw3h002bpk2xtgdc2ddr/3-plan.md`, epic plan §2.6). One rule
-everywhere: a clock edge is reached when what is left is `<= 1e-6` (wave triggers, DURATION ends, the director schedule,
+Level time advances **only on physics ticks**, so the same level spawns every ship, lights every laser and ends every section on
+the same tick at any frame rate (the rule of play: [waves and level layouts](../../game/systems/waves_and_layouts.md#the-same-every-time)).
+One rule everywhere: a clock edge is reached when what is left is `<= 1e-6` (wave triggers, DURATION ends, the director schedule,
 delayed spawns, waits, the ray).
-- **`WaveManager.advance(delta)`** from `_physics_process` (no `_process`: an idle frame advances nothing). A `.delay()` or a
-  formation slot's stagger is a **pending list** (`{ time_left, spawn }`, counted down first each tick, due ones spawn in
-  trigger order), not a `SceneTreeTimer`; its wait is the delay less the trigger tick's overshoot, so it lands on the first
-  tick at which section time reaches trigger + delay. **`load_section()` keeps the pending list**, so a spawn pending across a
-  section boundary still appears on its tick; `pending_count()` reports it. Physics processing stays on after the last wave.
+- **`WaveManager.advance(delta)`** from `_physics_process` (no `_process`: an idle frame advances nothing). First the pending list is
+  counted down and the due spawns run in trigger order; then the section clock advances and every wave whose trigger it reached
+  fires. A `.delay()` or a formation slot's stagger is an entry of the **pending list** (`{ time_left, spawn }`), not a
+  `SceneTreeTimer`; its wait is the delay less the trigger tick's overshoot, so it lands on the first tick at which section time reaches
+  trigger + delay. A spawn whose overshoot already covers its delay spawns at once, so a wave started late by an earlier, later-timed
+  wave loses its stagger. **`load_section()` keeps the pending list**, so a spawn pending across a section boundary still appears on its
+  tick; `pending_count()` reports it. Physics processing stays on after the last wave.
 - **`LevelDirector`**: DURATION sections advance from `_physics_process`; every wait (`_wait_for_child_exit_or_timeout()`,
-  `_wait_seconds()`, the ENEMIES_CLEARED timeout) counts summed physics delta and is driven by `_wait_tick`, which is emitted
-  from a handler on **`get_tree().physics_frame`** (only while the director `can_process()`; the `_cancelled` / `_exit_tree()`
-  seam is unchanged) — a tree signal, not the director's own `_physics_process`, which `_advance()` switches off for
-  WAVES_COMPLETE / ENEMIES_CLEARED sections. **The ENEMIES_CLEARED wait also waits for `pending_count() == 0`**, so a delayed
-  spawn still pending while the container is momentarily empty no longer ends the section early; on the timeout the container is
-  freed and the pending list is kept (a still-pending spawn appears on its tick, in the next section).
-- **`Level1Director`** drains its column / bonus-drone / skill-challenge schedule from `_physics_process` and returns early while
-  `get_tree().paused` (it stays `PROCESS_MODE_ALWAYS`). After a DURATION boundary its clock runs one tick ahead of the
+  `_wait_seconds()`, the ENEMIES_CLEARED timeout) counts summed physics delta and is driven by `_wait_tick`, which is emitted from a
+  handler on **`get_tree().physics_frame`** (only while the director `can_process()`; `_cancelled` and `_exit_tree()` release a
+  suspended wait). It is a tree signal, not the director's own `_physics_process`, which `_advance()` switches off for
+  WAVES_COMPLETE / ENEMIES_CLEARED sections. A paused tree stops the waits as it stops the `WaveManager`.
+- **`Level1Director`** drains its column / bonus-drone / skill-challenge / wall schedule from `_physics_process` and returns early
+  while `get_tree().paused` (it stays `PROCESS_MODE_ALWAYS`). After a DURATION boundary its clock runs one tick ahead of the
   `WaveManager`'s (deterministic; the events themselves are the layout's `LayoutEvent`s).
-- **`LaserRay.physics_clock`** (see [Hazards](assault.md#hazards)): level lasers count every phase on physics; **level lasers hit only the player**.
+- **`LaserRay.physics_clock`** (see [Hazards](assault.md#hazards)): level lasers count every phase on physics, and **level lasers hit
+  only the player** (`hit_mask_override` = player hurtbox; a hit emits damage 9999).
 - **A new script that spawns ships with brains must seed them and be listed in `SEEDED` in `test_assault_determinism.gd`, or in
-  `EXEMPT` with a reason.** It seeds each ship before its `add_child()` (`WaveManager.stamp_seed()` with `member_seed()`, see *Spawning*). The sweep counts a script that instantiates a scene and adds it to an enemy or escort container.
+  `EXEMPT` with a reason.** It seeds each ship before its `add_child()` (`WaveManager.stamp_seed()` with `member_seed()`, see
+  *Spawning*). The sweep counts a script that instantiates a scene and adds it to an enemy or escort container.
 - Gate: `tests/integration/test_level_clock.gd`.
 - Gate: `tests/integration/test_assault_determinism.gd` hashes every live enemy (scene file, position to 0.01 px, rotation to
   1e-4 rad, turret mounts), asteroid and enemy round on each physics tick. These runs are equal: deep_space 0–12 s at 16× and 8×,
@@ -85,30 +121,30 @@ delayed spawns, waits, the ray).
 
 ## The level director
 
-The generic **`LevelDirector`** (`systems/level_director/level_director.gd`) sequences an
-ordered list of `LevelSection` resources. On each section it transitions the background,
-calls `wave_manager.load_section()`, and advances on the section's `EndCondition`
-(`DURATION`, `WAVES_COMPLETE`, or `ENEMIES_CLEARED`). It emits `section_started` /
-`level_complete`.
+Rules of play (how a stretch ends, what is left over, how a mission ends): [waves and level layouts](../../game/systems/waves_and_layouts.md).
 
-**`LevelSection.enemies_cleared_timeout`** is the safety net for `ENEMIES_CLEARED`: seconds to
-wait for `enemy_container` to empty before giving up. It defaults to `10.0` — the constant it
-replaced, sized for "wait for the last stragglers to leave", which is what `cloud_descent` wants —
-and `station_assault` sets `240.0` (the Space Fortress, Ph11 t10; it was 180.0 for the station), because there the fight *is* the section. On expiry
-`LevelDirector` now **frees whatever is left** in the container before advancing, rather than
-carrying it into the next section: a boss has no `RouteFollower`, so nothing else would ever
-remove it, and `_wait_enemies_cleared()` polls that same container, so a leftover would block the
-next `ENEMIES_CLEARED` section forever. Each freed child takes `ScoreTracker`'s escape path, so
-timing out costs one combo penalty (x0.75) per leftover.
+The generic **`LevelDirector`** (`systems/level_director/level_director.gd`) sequences an ordered list of `LevelSection` resources.
+On each section it transitions the background, calls `wave_manager.load_section()`, and advances on the section's `EndCondition`:
+`DURATION` (from its own `_physics_process`), `WAVES_COMPLETE` (on `WaveManager.waves_complete`), or `ENEMIES_CLEARED` (on
+`waves_complete`, then `_wait_enemies_cleared()`). It emits `section_started` / `level_complete`; after the last section it switches
+its physics process off.
 
-**How the wait actually polls.** `_wait_enemies_cleared()` loops on the container's child count (and, since Phase 15 t5,
-`WaveManager.pending_count()`), each poll bounded by what is left of the timeout, so the timeout is tick-exact in physics time
-(a 0.3 s timeout expires on the tick 0.3 s is used up), plus a 0.2 s settle in `_wait_seconds()` before `_advance()`. Both
-helpers count summed physics delta (they used `Time.get_ticks_msec()` until t5) and create **no** `SceneTreeTimer`: the old implementation raced a `create_timer(poll_seconds)` against
-`child_exiting_tree`, so every early return — which is the normal case, since a dying enemy ends
-the poll on the next frame — abandoned a timer that kept ticking for the rest of the window and
-leaked if anything tore the tree down first. Physics time is the level clock, so the waits agree
-with the `WaveManager` at any `Engine.time_scale`. Pinned by
+**`LevelSection.enemies_cleared_timeout`** is the safety net for `ENEMIES_CLEARED`: seconds to wait for `enemy_container` to empty
+before giving up. It defaults to `10.0`, sized for "wait for the last stragglers to leave", which is what `cloud_descent` wants;
+`station_assault` sets `240.0`, because there the fight *is* the section. The timeout runs from the moment `waves_complete` fires.
+On expiry `LevelDirector` **frees whatever is left** in the container before advancing: a boss has no `RouteFollower`, so nothing else
+would ever remove it, and `_wait_enemies_cleared()` polls that same container, so a leftover would block the next `ENEMIES_CLEARED`
+section forever. The pending list of delayed spawns is kept. Each freed child takes `ScoreTracker`'s escape path (it emits
+`tree_exited` without `died`), so timing out costs the combo penalty (x0.75) per leftover that counts as an escape. The container is
+not enemies-only: `bullet_pool.gd` reparents in-flight bullets to `get_parent().get_parent()`, which for an enemy ship is this
+container, so mines, rockets and shards are polled and freed too.
+
+**How the wait polls.** `_wait_enemies_cleared()` loops while the container has children **or `WaveManager.pending_count() > 0`**
+(a delayed spawn pending while the container is momentarily empty must not end the section early), each poll bounded by what is left
+of the timeout, so the timeout is tick-exact in physics time (a 0.3 s timeout expires on the tick 0.3 s is used up), plus a 0.2 s
+settle in `_wait_seconds()` before `_advance()`. Both helpers count summed physics delta and create **no** `SceneTreeTimer`: a timer
+raced against `child_exiting_tree` would keep ticking after every early return and leak if anything tore the tree down first. Physics
+time is the level clock, so the waits agree with the `WaveManager` at any `Engine.time_scale`. Pinned by
 `tests/integration/test_level_director_polling.gd` and `test_level_clock.gd`.
 
 ## How to draw a level
@@ -315,117 +351,101 @@ seen the dock**: it has only run headless.
 
 ## Level 1
 
+Rules of play and the table of its five stretches: [waves and level layouts → Level 1](../../game/systems/waves_and_layouts.md#level-1).
 Source: `assault/scenes/levels/edelia/1/`.
 
-**`level_1_director.gd`** is the level-specific orchestrator, and since Phase 15 t20b it plays the **drawn layout**
-`level_1_layout.tscn` (below). In `_ready()` it reads the mission difficulty (Phase 16 t10a, *Difficulty variants*), instantiates the layout once, adds every section
-`LayoutCompiler.compile()` makes of it at that difficulty, builds the per-section event schedule from `LayoutCompiler.events()`, boots `ScoreTracker` and spawns the HUD. `_build_sections()`,
-`_build_schedules()` and the static `laser_column_schedule()` are the off-tree entry points tests call (each instantiates and frees its own
-layout; `load()` is lazy, so preloading the script loads no enemy scene). `_build_sections()` hands every caller resources no other call
-shares: the compiler passes the layout's own `formation` sub-resource through, so the director duplicates it (a caller may write to what
-it gets). The event schedule, drained on the physics clock by `_physics_process` (a paused tree skipped): `LASER_COLUMNS` →
-`_spawn_laser_columns(columns, warn, active)`, `SKILL_CHALLENGE` → `_launch_skill_challenge(challenge.duplicate())`, `BONUS_DRONE` →
-`_spawn_bonus_drone_at(point)` (offset = point − (640, 360), flying toward the far side), and `LASER_WALL` → `_spawn_laser_wall(scene,
-position)`: **the opening wall is no longer a node of `level_1.tscn`**; the director instances the event's `laser_wall.tscn` into the level
-root at the event position (anchor WORLD), just after its own node (the index the scene node had, so it draws under the player), on
-deep_space's first physics tick, the tick the `WaveManager` triggers the 0.0 s wave (`test_level1_laser_columns.gd` asserts the rays start
-on that very tick). The old `_build_section_*()` bodies are deleted. The five sections are:
+**`level_1_director.gd`** is the level-specific orchestrator and plays the **drawn layout** `level_1_layout.tscn`. In `_ready()` it
+reads the mission difficulty (*Difficulty variants*), instantiates the layout once, adds every section `LayoutCompiler.compile()`
+makes of it at that difficulty, builds the per-section event schedule from `LayoutCompiler.events()`, boots `ScoreTracker` and spawns
+the HUD. `_build_sections()`, `_build_schedules()` and the static `laser_column_schedule()` are the off-tree entry points tests call
+(each instantiates and frees its own layout; `load()` is lazy, so preloading the script loads no enemy scene). `_build_sections()` hands
+every caller resources no other call shares: the compiler passes the layout's own `formation` sub-resource through, so the director
+duplicates it (a caller may write to what it gets). The event schedule is drained on the physics clock by `_physics_process` (a paused
+tree skipped): `LASER_COLUMNS` → `_spawn_laser_columns(columns, warn, active)`, `SKILL_CHALLENGE` →
+`_launch_skill_challenge(challenge.duplicate())`, `BONUS_DRONE` → `_spawn_bonus_drone_at(point)` (offset = point − (640, 360), flying
+toward the far side), and `LASER_WALL` → `_spawn_laser_wall(scene, position)`: the opening wall is not a node of `level_1.tscn`; the
+director instances the event's `laser_wall.tscn` into the level root at the event position (anchor WORLD), just after its own node, so
+it draws under the player, on deep_space's first physics tick, the tick the `WaveManager` triggers the 0.0 s wave
+(`test_level1_laser_columns.gd` asserts the rays start on that very tick).
 
-1. `deep_space` — 30 s timed, fighters/drones.
-2. `asteroid_belt` — 30 s timed asteroid gauntlet (no enemies).
-3. `station_assault` — the **Space Fortress boss** (Phase 11 t10; the legacy station was retired in t11), `ENEMIES_CLEARED` (see [*The level director*](#the-level-director)).
-4. `planet_approach` — 110 s, the long middle section; a Carrier enters at 65.0 s, holds at view (750, 120) and leaves by about 85 s
-   (*Level 1's §20 patterns* below).
-5. `cloud_descent` — the **boss-phase / climax** section.
+The five sections, in order: `deep_space`, `asteroid_belt`, `station_assault` (the Space Fortress, `ENEMIES_CLEARED`, see
+[*The level director*](#the-level-director)), `planet_approach` (a Carrier enters at 65.0 s, holds at view (750, 120) and leaves by
+about 85 s, see *Level 1's patterns*) and `cloud_descent` (`ENEMIES_CLEARED`, the climax).
 
-**Level 1 as a layout (Phase 15 t20a; played since t20b).** `assault/scenes/levels/edelia/1/level_1_layout.tscn` (`AssaultLayout` `Level1Layout`,
-`level_seed` 0x5EED15, budget `level_1_budget.tres`, UID-less) is the level the director plays (t20a drew it beside the old builder, t20b
-switched the director to it and deleted the builder). Written once by a converter (archived as
-text in `docs/plans/cmxw5vw4t003zpk2xbly13hr3/convert_level1_layout.gd.txt`, with its report `convert_report.txt`): one
-`LayoutSection` per old section at canvas x 2600 x index (PascalCase node, old `section_name`), one `LayoutWave` per old wave **in the
-old list order** (`W<index>_<time>s`; deep_space's 3.5 s wave stays before its 2.0 / 3.0 s waves, which is the order `WaveManager`
-fires them), and per old entry: a rail (ally, asteroids) its exact two-point `straight_route()`; the fortress, the `assault_pair`
-turret group and the local jammer `LayoutMotion.OWN` at the old point; the twin pair two `twin_laser_drone.tscn` spawns
-`TwinLaserDroneA` / `B` at the old drones' own points (midpoint -/+ 210, one template body translated, a `beam_on(partner)` /
-`beam_off` cue pair on A); every other ship its family template placed on the old point p = (640, 360) + 2 x `.at()` by
-`LayoutTimelineModel.add_spawn()` (30 fallbacks to a family's TOP template where it has none for that edge, e.g. a bottom drone or a
-side sniper), delays and formations carried, the Carrier `WORLD_X_VIEW_Y`. Converter-added cues: the twin pair's beam, the tender's
-two symmetric `RouteLaunchPath`s `LaunchA` / `LaunchB` and its `launch_pair`, the two Support Ships' `ward` on their wave's ram
-(*judgement* values). The Carrier has the template's battery / bow / ring cues and (t21) two `launch` cues onto its `Drones`
-`RouteLaunchPath`, one per hangar. Events: a `LASER_WALL` at deep_space 0.0 s at (0, -380) (`laser_wall.tscn`, the `LaserWallWave` position of
-`level_1.tscn` before t20b removed that node), the 12 column rows, 4 `BONUS_DRONE`s (position = the old spawn point in view
-pixels, (-40, 420) flying +x or (1320, 420) flying -x) and 2 `SKILL_CHALLENGE`s. Lint: 0 errors, 379 L9 and 39 L12 warnings; one L2
-push (the Laser Tender's point 0, (40, -40) -> (40, -56)) and 9 hand-fixed spawns (8 old entries), listed in DECISIONS (Phase 15,
-built in t20a). Gate: the lint sweep of `test_layout_lint.gd` (the one-time equivalence gate
-`test_level1_layout_conversion.gd` was deleted by t21).
+**How the layout is drawn.** `level_1_layout.tscn` (`AssaultLayout` `Level1Layout`, `level_seed` 0x5EED15 which nothing reads, budget
+`level_1_budget.tres`, UID-less) holds one `LayoutSection` per section at canvas x 2600 × index (PascalCase node), one `LayoutWave` per
+wave **in list order** (`W<index>_<time>s`; deep_space's 3.5 s wave stands before its 2.0 / 3.0 s waves, which is the order
+`WaveManager` fires them), and per entry:
 
-**Level 1's §20 patterns (Phase 15 t21).** deep_space 11.0 s: the sniper pair flies `sniper_corner_shot` (a `rail_shot` at each of its two
-stops; it leaves past an upper corner after the first and comes back at the other, out of the view between them: first stop
-1.9-4.1 s after spawn, second 12.9-15.1 s); the 13.5 s fighter (from the left, `fighter_low_sweep_left` unslid) and the
-14.0 s five (from the right, the same shape mirrored about x 640; `DiagonalFormation` `step_x` 30 / `step_y` 10 so every slot stays in the corridor)
-stop at view y 560 / 580 with an `aimed_burst` and fire at y >= 480 while the sniper is away. planet_approach 65.0 s: the carrier holds at view
-(750, 120) for 13 s (hull 176 x 280, bottom edge 260: a player at y 330 clears it by 56.5 px), launches two swarm drones from each hangar
-(`launch` cues at 1.5 s and 6.5 s onto the `Drones` `RouteLaunchPath`, mirrored for the starboard hangar), fires its batteries, bow cannon and pulse
-ring, and has left by about 85 s (before the 98.0 s column set). **Its beams and missiles (Phase 18 t15):** a starboard `side_beam` at 1.9 s into the
-hold (the starboard `battery` moved 4.7 → 5.9 s to make room), a port one at 8.7 s (not on Easy), both lying at view y 160 beside the hull, and a
-`missiles` cue at 11.0 s that does nothing until the player has opened the core; no `stern_gun` cue (the stern points off the top). No other
-level ship's compiled route meets a lit beam at any difficulty (with the camera's ±100 px horizontal pan; vertical pan is not covered), so
-retiming a neighbouring wave can fail `test_level1_patterns.gd`. The 7.5 s and 15.5 s rams are `ram_line_charge_top` (x 640 and x 400, both from the
-top; the 15.5 s one used to enter from the bottom) with the action's own lead rule. `carrier_hold_top.tres` was lowered to the same hold (y 120).
-Gate `tests/integration/test_level1_patterns.gd`.
+- a rail ship (ally, asteroids) its exact two-point `straight_route()`;
+- the fortress, the `assault_pair` turret group and the local jammer are `LayoutMotion.OWN` at their point;
+- the twin pair is two `twin_laser_drone.tscn` spawns `TwinLaserDroneA` / `B` (midpoint −/+ 210, one template body translated, a
+  `beam_on(partner)` / `beam_off` cue pair on A);
+- every other ship is its family template placed with `LayoutTimelineModel.add_spawn()` (a family's TOP template where it has none for
+  that edge, e.g. a bottom drone or a side sniper), delays and formations carried, the Carrier `WORLD_X_VIEW_Y`;
+- cues added by hand: the twin pair's beam, the tender's two symmetric `RouteLaunchPath`s `LaunchA` / `LaunchB` and its `launch_pair`,
+  the two Support Ships' `ward` on their wave's ram (*judgement* values), and the Carrier's two `launch` cues onto its `Drones`
+  `RouteLaunchPath`, one per hangar;
+- events: a `LASER_WALL` at deep_space 0.0 s at (0, −380) (`laser_wall.tscn`), 12 column rows, 4 `BONUS_DRONE`s (position = the spawn
+  point in view pixels, (−40, 420) flying +x or (1320, 420) flying −x) and 2 `SKILL_CHALLENGE`s.
+
+Gate: the lint sweep of `test_layout_lint.gd` (zero errors; L9 and L12 only warn).
+
+**Level 1's patterns.** deep_space 11.0 s: the sniper pair flies `sniper_corner_shot` (a `rail_shot` at each of its two stops; it leaves
+past an upper corner after the first and comes back at the other, out of the view between them: first stop 1.9–4.1 s after spawn,
+second 12.9–15.1 s); the 13.5 s fighter (from the left, `fighter_low_sweep_left` unslid) and the 14.0 s five (from the right, the same
+shape mirrored about x 640; `DiagonalFormation` `step_x` 30 / `step_y` 10 so every slot stays in the corridor) stop at view y 560 / 580
+with an `aimed_burst` and fire at y >= 480 while the sniper is away. planet_approach 65.0 s: the carrier holds at view (750, 120) for
+13 s (hull 176 x 280, bottom edge 260: a player at y 330 clears it by 56.5 px), launches two swarm drones from each hangar (`launch`
+cues at 1.5 s and 6.5 s onto the `Drones` `RouteLaunchPath`, mirrored for the starboard hangar), fires its batteries, bow cannon and
+pulse ring, and has left by about 85 s (before the 98.0 s column set). **Its beams and missiles:** a starboard `side_beam` at 1.9 s into
+the hold (the starboard `battery` at 5.9 s to make room), a port one at 8.7 s (not on Easy), both lying at view y 160 beside the hull,
+and a `missiles` cue at 11.0 s that does nothing until the player has opened the core; no `stern_gun` cue (the stern points off the
+top). No other level ship's compiled route meets a lit beam at any difficulty (with the camera's ±100 px horizontal pan; vertical pan is
+not covered), so retiming a neighbouring wave can fail `test_level1_patterns.gd`. The 7.5 s and 15.5 s rams are
+`ram_line_charge_top` (x 640 and x 400, both from the top) with the action's own lead rule. `carrier_hold_top.tres` holds at the same
+y 120. Gate `tests/integration/test_level1_patterns.gd`.
 
 **Level 1's Hacker Frigate and jamming tower.** planet_approach has one [Hacker Frigate](../../../assault/scenes/enemies/hacker_frigate/ENEMY.md),
 in its 42.0 s wave (`PlanetApproach/W12_42_0s/HackerFrigate`, a `hijack_pulse` cue at its stop; its drawn route ends about 11 s after
 it appears). After it has gone, the 62.0 s wave brings one local [jamming tower](../../../assault/scenes/enemies/jamming_structure/ENEMY.md)
 (`…/W19_62_0s/JammingStructure`, an `OWN` spawn at world x 480 that drifts down), clear of every laser column lit while it is there; on
-Hard and Very Hard the `JammedPair` turret preset stands there instead (*Difficulty variants*). No level holds an EMP source or the
+Hard and Very Hard the `JammedPair` turret preset stands there instead (*Variants by difficulty*). No level holds an EMP source or the
 sector jammer (lint L13, *Layout lint*).
 
-**Level 1's gates since t20b (the old AI gates retired rule by rule).** No gate pins level 1's waves, offsets or paths as a whole
-(owner choice 5). Parts of it are pinned: `test_level1_patterns.gd` the patterns above, `test_difficulty_layouts.gd` each section's
-wave count, every seed position and the difficulty variants, `test_level1_laser_columns.gd` the column times and column counts.
-What replaced the retired `test_engagement_deadline.gd` and `test_level1_{fighter,drone,specialist,heavy}_spawns.gd` *(all retired in
-Phase 15 t20b)*: lint L8 (an ENEMIES_CLEARED section's route copies clear by the last trigger + the timeout over the pan box; an OWN
-spawn there only for `cleared_own_allowlist`), L10 (density ceilings in `level_1_budget.tres`), L13 (no EMP in Assault), L7 (strict
-motion), all gated by the `test_layout_lint.gd` sweep; `tests/integration/test_layout_boss_tails.gd` (an allowlisted boss's death sequence
-+ its longest persisting round < its section's timeout, read off the built ship; a synthetic section 1 s short fails); and
-`tests/integration/test_level1_layout_play.gd` (two section builds share no formation; the real `level_1.tscn` for 3 s of deep_space at
-16x: every `BaseEnemy` route-driven and AI-suspended; cloud_descent's tail replayed with the camera parked at pan y −380 and +380: empty
-before the timeout, every ship freed by its own follower's end rule). The "no DURATION-section ship outlives the next ENEMIES_CLEARED
-section's last trigger" rows have **no error-level replacement** (*Layout lint*, **Known gap**). Helpers retired with
-them: `level1_carrier_timeline.gd`, `level1_drone_concurrency.gd`, `level1_column_replay*.gd`, `scripts/measure-level1-columns.sh`;
-`level1_slice_replay.gd` keeps only `section()` / `placed()`.
+**What pins Level 1.** No gate pins Level 1's waves, offsets or paths as a whole. Parts of it are pinned: `test_level1_patterns.gd` the
+patterns above, `test_difficulty_layouts.gd` each section's wave count, every seed position and the difficulty variants,
+`test_level1_laser_columns.gd` the column times and column counts. The rest is lint, all gated by the `test_layout_lint.gd` sweep: L8
+(an ENEMIES_CLEARED section's route copies clear by the last trigger + the timeout over the pan box; an OWN spawn there only for
+`cleared_own_allowlist`), L10 (density ceilings in `level_1_budget.tres`), L13 (no EMP in Assault) and L7 (strict motion). Also
+`tests/integration/test_layout_boss_tails.gd` (an allowlisted boss's death sequence + its longest persisting round < its section's
+timeout, read off the built ship; a synthetic section 1 s short fails) and `tests/integration/test_level1_layout_play.gd` (two section
+builds share no formation; the real `level_1.tscn` for 3 s of deep_space at 16x: every `BaseEnemy` route-driven and AI-suspended;
+cloud_descent's tail replayed with the camera parked at pan y −380 and +380: empty before the timeout, every ship freed by its own
+follower's end rule). Nothing checks that a ship of a DURATION section outlives the next ENEMIES_CLEARED section's last trigger (*Layout
+lint*, **Known gap**). `level1_slice_replay.gd` offers `section()` / `placed()` to tests.
 
-**The climax (there is no boss entity in it; the level's boss is in `station_assault`).** It is encoded entirely in
-the layout's `CloudDescent` section.
-Instead of a single boss node, the phase is an **`ENEMIES_CLEARED` section**: it opens with
-a 5-ship ally escort arrowhead, then escalates through fighter sweeps, sniper crossfire,
-ram surprises, and two **Heavy Gunship waves** (50.0 s, and a pair at 62.0 s; the heaviest ships of the section) interleaved
-with drone screens. The gunships fly authored routes with their brains suspended and fire only on cues (level 1 cues only
-`battery`, port then starboard; `cannon` and `rear_missiles` exist but no level-1 gunship uses them). The cues follow the hull's phase, so a
-gunship at 60 % hull fires broadside walls wherever a healthy one fires bursts (`test_level1_patterns.gd`). Because the section
-ends on `ENEMIES_CLEARED` (not a timer), the level will not complete until the enemy container is empty — the director's
-`_wait_enemies_cleared()` polls it before advancing, and lint L8 `clears_in_time` checks that every route copy has left
-by the section's last trigger plus its timeout.
-`_on_level_complete()` then plays the debrief dialog, computes the final score/stars from
-`ScoreTracker`, shows `gui/level_debrief.tscn`, persists to `MissionState`, and transitions
-to the exit cutscene.
+**The climax is the `CloudDescent` section; there is no boss entity in it (the level's boss is in `station_assault`).** It is
+`ENEMIES_CLEARED`: it opens with a 5-ship ally escort arrowhead, then escalates through fighter sweeps, sniper crossfire, ram surprises
+and two **Heavy Gunship waves** (50.0 s, and a pair at 62.0 s; the heaviest ships of the section) interleaved with drone screens. The
+gunships fly authored routes with their brains suspended and fire only on cues (Level 1 cues only `battery`, port then starboard;
+`cannon` and `rear_missiles` exist but no Level 1 gunship uses them). The cues follow the hull's phase, so a gunship at 60 % hull fires
+broadside walls wherever a healthy one fires bursts (`test_level1_patterns.gd`). The section does not wait until the container is
+empty: `_wait_enemies_cleared()` waits at most `enemies_cleared_timeout` (the default 10 s) after the last wave and then frees what is
+left, and lint L8 `clears_in_time` checks that every route copy has left by the section's last trigger plus its timeout.
+`_on_level_complete()` then plays the debrief dialog, computes the final score/stars from `ScoreTracker`, shows
+`gui/level_debrief.tscn`, persists to `MissionState`, and transitions to the exit cutscene (`LevelExitCutscene.go_to_hub` is set from
+`MissionState.is_complete()` before the result is saved: the first clear goes to Infiltration, a replay to the hub).
 
-**`level_1.tscn` also carries static, non-wave children** — `PlayerFighter` (the `LaserWallWave` node
-was removed in Phase 15 t20b: the director spawns the wall from the layout's `LASER_WALL` event) and (added for the log-records epic) one `InfoLogInteractable` instance (node name `LogRecord`,
-see [global.md](global.md)) — parented directly under the level root at a resolved-pixel
-`position`, never routed through `WaveManager`. A pickup or interactable spawned through
-`WaveManager` would fire `ScoreTracker`'s `enemy_spawned`/`enemy_freed` bookkeeping (`_spawn_ship`
-emits `enemy_spawned` for *any* `PackedScene`, and a spawned node with neither
-`counts_in_wave` nor `counts_as_escape` defaults both to `true`), so collecting it would silently
-misfire the wave-clear tally and the escape-combo penalty — static placement sidesteps that
-entirely. `LogRecord`'s position is derived from the same design-space formula waves use, at
-`t = 0` (`world_pos = Vector2(640, 360) + design_offset * ArenaCamera.WORLD_SCALE`), with the
-derivation written as a `;`-comment in the `.tscn` file.
+**`level_1.tscn` also carries static, non-wave children:** `PlayerFighter` and one `InfoLogInteractable` instance (node name
+`LogRecord`, see [global.md](global.md)), parented directly under the level root at a resolved-pixel `position`, never routed through
+`WaveManager` (see the pickup trap under *Spawning*). `LogRecord`'s position is derived from the same design-space formula waves use,
+at `t = 0` (`world_pos = Vector2(640, 360) + design_offset * ArenaCamera.WORLD_SCALE`), with the derivation written as a `;`-comment in
+the `.tscn` file.
 
 ### Variants by difficulty
 
-**Level 1's variants (Phase 16 t12, Phase 20 t13; judgement, not play-tested).** In `level_1_layout.tscn`; Normal flies what it flew before.
+**Level 1's variants (judgement, not play-tested).** In `level_1_layout.tscn`; Normal flies what it flew before.
 
 | Difficulty | Change | Where (`<section>/<wave>/<spawn>`) |
 |---|---|---|
@@ -457,11 +477,11 @@ parts it crosses 12 HP: a play-check item, not a bug.
 
 **Level 1's** is `assault/scenes/levels/edelia/1/level_1_budget.tres`:
 
-| Group | Source (frozen legacy peak) | deep_space | planet_approach | cloud_descent | x |
+| Group | Source (frozen legacy peak, in a deleted test) | deep_space | planet_approach | cloud_descent | x |
 |---|---|---|---|---|---|
-| fighters | `test_level1_fighter_spawns.gd::_LEGACY_PEAK_FIGHTERS` *(retired in Phase 15 t20b)* | 10 | 10 | 8 | 2.0 |
-| specialists | `test_level1_specialist_spawns.gd::_LEGACY_PEAK_SPECIALISTS` *(retired in Phase 15 t20b)* | 5 | 3 | 4 | 2.5 |
-| drones | `test_level1_drone_spawns.gd::_EXPECTED_LEGACY_PEAKS` *(retired in Phase 15 t20b)* | 14 | 6 | 5 | 2.5 |
-| heavies | `test_level1_heavy_spawns.gd::_LEGACY_PEAK_HEAVIES` *(retired in Phase 15 t20b)* (+ the planet_approach carrier, `EXPECTED_PH10_CARRIER`) | 1 | 1 | 3 | 1.0 |
+| fighters | `test_level1_fighter_spawns.gd::_LEGACY_PEAK_FIGHTERS` | 10 | 10 | 8 | 2.0 |
+| specialists | `test_level1_specialist_spawns.gd::_LEGACY_PEAK_SPECIALISTS` | 5 | 3 | 4 | 2.5 |
+| drones | `test_level1_drone_spawns.gd::_EXPECTED_LEGACY_PEAKS` | 14 | 6 | 5 | 2.5 |
+| heavies | `test_level1_heavy_spawns.gd::_LEGACY_PEAK_HEAVIES` (+ the planet_approach carrier) | 1 | 1 | 3 | 1.0 |
 
 `asteroid_belt` and `station_assault` are listed empty (every group 0).

@@ -24,7 +24,7 @@ numbers inside a passage are history: the dossier `docs/epics-done/cmug256uq0059
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 257 | **The old path mover is deleted | already there | assault_levels.md → The old path mover is gone |
+| 257 | **The old path mover is deleted | already there | assault_levels.md → There is no path mover |
 | 258 | **Waves spawn route ships (Phase 15 t6).** | already there | assault_routes.md → Route spawning |
 | 259 | **Asteroids, allies and the Bonus Drone fly routes | already there | assault_routes.md → Asteroids, allies and the Bonus Drone |
 
