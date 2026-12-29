@@ -319,14 +319,26 @@ defaults the owner can still change when approving the plan.
 - The nine rows about these pages are resolved (racers, `spin_rate`, route action classes, the `cruise_factor` comment). Code comments that
   change: `race_participant.gd` (`cruise_factor`) and the header of `isac_prowl_state.gd` (owner), nothing else.
 - *Undecided* rows stay open and the pages carry `> **Undecided:**` lines (racers' 10 shield charges among them).
-- The owner's 2026-12-28 weapons decision is read as applying to the **player's** weapons; enemy weapon pages use the normal Undecided rule.
+- The owner's 2026-12-28 weapons decision applies to **every** weapon, the enemies' included (rounds, rockets, bombs, mines, beams, the hijack
+  pulse, turret mounts), as the phase scope and `docs/discrepancies.md` state it (owner): pages state today's behaviour with no *Undecided*
+  line, and a new odd point goes under *Waiting for the weapon rework*. Rows already under *Undecided* stay there.
+- The bosses' let-go rule on `encounters.md` is corrected in place (the Dreadnought waits `lose_seconds` and has a `hunt_leash_radius`);
+  the other bosses' values stay on their pages.
+- The bombs page states from the code: the Bomber drops the gravity and pursuit bombs (and lays mines); only the Dreadnought's torpedo tube
+  fires the energy torpedo; only the gravity bomb and the torpedo blink a warning.
 
-**The gate** (`tests/integration/test_docs_integrity.gd`, file reads only)
-- Every `.md` under `assault/scenes/` must open with a valid status line, name no `docs/plans/`, `docs/epics-done/`, `docs/ideas/` or
-  *Build state*, and have no history (`§`, `IDEAS`, `Phase <n>`, task keys, `R<n>.<n>`) in headings. During the phase an allow-list
-  `UNCONVERTED` shrinks with each conversion; the last consistency task removes it.
-- Index rows that link a heading compare their status with the page too. Every row of the nine combat sections links a page (no `not documented
-  yet`, no module page).
+**The gate** (`tests/integration/test_docs_integrity.gd`, file reads only, no allow-lists)
+- `_element_doc_messages()` checks a page under `assault/scenes/`: status line first and valid, `**Concepts:**`, `## Design` → `## Stats` →
+  `## Implementation` in order (`RACE_HAZARDS.md`: per piece, as `###`), no `docs/plans/` / `docs/epics-done/` / `docs/ideas/` / *Build state*,
+  no history in headings (`§`, `IDEAS`, `Phase <n>`, task keys, `R<n>.<n>`), no `IDEAS §`, `epic §`, `plan §`, `Phase <n> t<n>` in the text.
+  During the phase it applies to every page that has a `**Status:**` line; at the end the status line is compulsory for every page there.
+- Index rows that link a heading compare their status with the page too. `_combat_row_messages()`: every row of the nine combat sections
+  links a page (no `not documented yet`, no module page); asserted on the real index at the end of the phase.
+- Later phases that add element pages elsewhere (player weapons, pickups, upgrades) can reuse `_element_doc_messages()` for their folders.
+
+**How the phase runs**
+- The tasks run strictly one at a time (`dependsOn` chain), because they share the index, `docs/discrepancies.md`, system pages and records,
+  and the record check compares with `HEAD`. A run that cannot finish leaves its record and notes and the next continues.
 
 **Records**
 - Source commit `3d46c7df`. `docs/plans/cmy8mfnbl01czo32xx4s3sexz/check_move.py` (phase 3's script, this phase's pages) and records in

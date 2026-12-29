@@ -77,8 +77,10 @@ The renamed first-pass section: its table is history of an idea ("the idea's rec
   folder, and the folder holds `mines/` as well.
 - `mines/` stays a child folder with `MINES.md`. `EnemyMine extends EnemyOrdnance`, but the mines have their own variants, pages and
   tests. `BOMBS.md` links to `MINES.md` and holds no mine values.
-- Who uses them: the Bomber uses all three bomb pools. The Dreadnought uses the torpedo only, through `TorpedoTubeMount`
-  (`TurretMount.Variant.TORPEDO_TUBE` = 10, authored only in `dreadnought.tscn`). The Mine Layer uses only `mine.tscn`. No other element
+- Who uses them: the Bomber drops the gravity bomb and the pursuit bomb, and lays mines (its three pools are `GravityBombPool`,
+  `PursuitBombPool` and `MinePool`, `bomber.gd`); it never fires the torpedo. The energy torpedo is fired only by the Dreadnought, through
+  `TorpedoTubeMount` (`TurretMount.Variant.TORPEDO_TUBE` = 10, authored only in `dreadnought.tscn`). Only the gravity bomb (`warning_time`
+  1.0) and the torpedo (0.5) blink a warning; the pursuit bomb's `warning_time` is 0.0. (Corrected at the re-plan, 2026-12-29.) The Mine Layer uses only `mine.tscn`. No other element
   uses them.
 - Sources of the facts to move, not copy:
   - `bomber/ENEMY.md` lines 64–67, 85 and 146.
