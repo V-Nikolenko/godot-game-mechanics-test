@@ -136,24 +136,20 @@ var state := anchor_idle.update(delta, actor.global_position, TargetInfo.player(
 
 ## StateLight
 
-Source: `state_light.gd`.
+Source: `state_light.gd`. What the colours mean and who shows them: [attack warnings](../../game/systems/attack_warnings.md).
 
-`StateLight` (`class_name StateLight extends Node2D`) is the **one small light** an enemy shows
-to telegraph its own attack intent (IDEAS §21.1 — one gameplay light per state, never a recoloured
-hull): `set_state(OFF | ARMED | CHARGING | COMMIT | VENTING | SHIELDED)` maps to invisible / red / yellow / white / orange / cyan
-(`VENTING_COLOR`, `SHIELDED_COLOR`; the enum is append-only), and
-`blink_once()` flashes CHARGING for `BLINK_SECONDS` then restores whatever state was active
-before the call (used for a NOTICING beat, which is not a threat level of its own). Its texture is
-a radial `GradientTexture2D` **built in code in `_ready()`**, 8×8 px, white fading to alpha 0 at
-the edge — never scene-authored, so `test_entity_sprite_transparency.gd`'s `.tscn` sweep never
-sees it; the state colour lives entirely in `modulate`, capped at `MAX_ALPHA = 0.85` so a
-projectile stays the most vivid thing on screen. Brains resolve it duck-typed
-(`actor.get_node_or_null("StateLight")`).
+`StateLight` (`class_name StateLight extends Node2D`) is the one small light an enemy shows for its own attack intent.
+`set_state(OFF | ARMED | CHARGING | COMMIT | VENTING | SHIELDED)` picks the colour (`VENTING_COLOR`, `SHIELDED_COLOR`; the enum is
+append-only); `blink_once()` flashes CHARGING for `BLINK_SECONDS` and then restores the state that was active before the call (a
+NOTICING beat is not a threat level of its own); `set_state()` cancels a blink. The texture is a radial `GradientTexture2D` **built in
+code in `_ready()`**, 8×8 px, white fading to alpha 0 at the edge, never scene-authored, so `test_entity_sprite_transparency.gd`'s
+`.tscn` sweep never sees it. The state colour lives entirely in `modulate`, capped at `MAX_ALPHA = 0.85` so a projectile stays the
+most vivid thing on screen. Brains resolve it duck-typed (`actor.get_node_or_null("StateLight")`).
 
 **Size.** The host light's `scale` is authored per scene by the hull's longest drawn side (used rect × sprite scale): up to 40 px →
-1.0, up to 120 px → 1.5, above → 2.0. Part lights (`Modules/*/Light`) keep their own scale. Power Source, Bonus Drone, Support
-Ship, Space Fortress and Dreadnought have no host light (glow / never attacks / projector and tether / their parts' lights);
-the test's `NO_LIGHT` gives the reason. A new enemy owes `tests/integration/test_state_light_sizes.gd`.
+1.0, up to 120 px → 1.5, above → 2.0. Part lights (`Modules/*/Light`) keep their own scale. A scene with no host light is listed in
+the test's `NO_LIGHT` with its reason (Power Source, Bonus Drone, Support Ship, Space Fortress, Dreadnought: the last two have part
+lights). A new enemy owes `tests/integration/test_state_light_sizes.gd`.
 
 **Seen.** A light must not lie under opaque art drawn after it, and a part's `Light` comes after its `MountSlots` (the gun heads are built
 at runtime). The same file sweeps every scene under `assault/scenes/enemies/` for both (tree order, `z_index`, `show_behind_parent`).
@@ -161,39 +157,24 @@ at runtime). The same file sweeps every scene under `assault/scenes/enemies/` fo
 **Red is honest.** A gun-driven brain lights ARMED for a mount that fires, or one that tracks or cools down with its last `can_fire`
 (`DefenseTurretBrain`, `CarrierBrain` and `HeavyGunshipBrain` remember it per mount), so a blocked or held gun shows no red.
 
-**The state language** (the rule, also in `state_light.gd`'s header):
-
-| State | Colour | Means |
-|---|---|---|
-| ARMED | red | the threat is live |
-| CHARGING | yellow | winding up |
-| COMMIT | white | **the aim is frozen** ("locked on, move now"), shown from the tick the attack direction can no longer change |
-| VENTING | orange | overheating, or a critical reactor (the Heavy Gunship's vents, the two bosses' `critical` core blink, the overloaded Carrier's core) |
-| SHIELDED | cyan | sustaining a shield (a Space Fortress generator, the Dreadnought's generator, the Shield Generator) |
-| OFF | invisible | destroyed, unpowered or harmless |
-
-A hull is never tinted by state. A feint may only ever show CHARGING. A route dash (`RouteDash`) is COMMIT from its lock: a Ram for
-the whole charge, a Swarm or Razor Drone for 0.15 s and then ARMED; the Ram brain turns white when its wind-up aim freezes, the
-Carrier's final ram is white from that freeze to the end of the charge, the Dreadnought's engine lights turn white on the tick its ram line freezes, and a Swarm lunge starts white (0.12 s). A beam's own drawn line is its lock cue (its light stays yellow); the Fighter, Gatling and
-Missile Corvette re-aim or fan while firing, so they go yellow → red and never white; baked cyan pixels on a sprite are cockpit
-glass (a shield is always a ring, arc or bubble).
-
-**Two exceptions** show white with no aim to freeze, and are left as they are: an explosive wreck's burning fuse blinks white /
-yellow (`assault/scenes/hazards/wreck/wreck.gd`, "about to explode"), and the Hacker Frigate shows white for its whole 1.6 s
-Hijack Pulse (`hacker_frigate_brain.gd`, `hacker_frigate_route_actions.gd`, "the pulse is out").
+**Setting it.** Each brain sets the light in its own phase changes through its `_set_light()`. COMMIT is set
+on the tick the attack direction freezes (`RouteDash` and the Swarm Drone's lunge return to ARMED after `COMMIT_LIGHT_SECONDS` /
+`BURST_COMMIT_LIGHT`; a dash cut inside that window drops to ARMED too). The wreck sets its own fuse light in `_tick_fuse()`;
+`jamming_structure.gd` sets ARMED while its field is lit. Sources of the two white exceptions: `wreck.gd` and
+`hacker_frigate_brain.gd` / `hacker_frigate_route_actions.gd`.
 
 ## AttackController
 
 Source: `attack_controller.gd`.
 
 `AttackController` (`class_name AttackController extends Node`) drives an `AttackPatternResource`
-on a timer; add it as a child of any ship with `pattern` and `bullet_pool` set. Two exports beyond
-the original per-ship timer: `enabled: bool = true` is a **hold-fire switch** — while `false` the
+on a timer; add it as a child of any ship with `pattern` and `bullet_pool` set. Two exports
+beside `pattern` and `bullet_pool`: `enabled: bool = true` is a **hold-fire switch** — while `false` the
 fire-interval timer keeps running and wrapping, but the shot itself is withheld, so re-enabling
 mid-interval never fires early or double-fires; `driven_by_brain: bool = false` hands the timer to
 the owner — `_process` becomes a no-op and something else (an `EnemyBrain`) must call `tick(delta)`
-itself, on the same clock as its own AI tick. Existing timer-driven users leave both at their
-defaults and are unaffected. `fire_now()` fires immediately regardless of the timer's phase, for a
+itself, on the same clock as its own AI tick. A timer-driven user leaves both at their defaults.
+`fire_now()` fires immediately regardless of the timer's phase, for a
 telegraphed shot the caller triggers directly — it ignores `enabled` and never touches the timer.
 
 `aimed_attack_pattern.gd` and `gatling_attack_pattern.gd` both add `accuracy: float = 0.0` and aim
@@ -205,8 +186,7 @@ default) reproduces today's direct aim exactly; `1.0` aims at the full lead/inte
 Both patterns also carry `aim_point: Vector2 = Vector2.INF` — when finite (`.is_finite()`), the
 shot aims there instead of querying `TargetInfo` (a squad's shared convergence point); a per-instance
 `rng: RandomNumberGenerator = null` — `null` (every existing consumer) draws jitter from the global
-`randf_range`, as before; and `AimedAttackPattern` gained `spread_angle: float = 0.0` (Gatling
-already had it), so both patterns jitter the same way. Their non-aimed (`aim_at_player = false`)
+`randf_range`, as before; and both patterns carry `spread_angle: float = 0.0`, so both jitter the same way. Their non-aimed (`aim_at_player = false`)
 branch is `Vector2.RIGHT.rotated(ship.rotation + EnemyMover.sprite_forward_angle_of(ship))` — equal
 to the legacy `Vector2.DOWN.rotated(ship.rotation)` only when the actor's `sprite_forward_angle` is
 the default `PI/2`, and correct for any other value (see "Facing, one rule" below).

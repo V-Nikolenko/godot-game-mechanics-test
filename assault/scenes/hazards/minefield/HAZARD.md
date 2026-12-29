@@ -2,7 +2,7 @@
 
 **Role / threat:** area denial the player has to remember. A `Minefield` (`minefield.tscn`, `Minefield extends Node2D`) holds
 `EnemyMine`s as `placed` mines (self-owned, hostility **ALL** by default, so they hurt and are set off by enemies as well as
-the player) and marks itself with a blinking warning-buoy beacon. Plan §2.10 (`docs/plans/cmug23omu000lm52wu7rak0q5/3-plan.md`).
+the player) and marks itself with a blinking warning-buoy beacon.
 Placed in the hub (`TacticalSpace/Minefield`, see Placement below); no Assault level places one.
 
 ## Nodes
@@ -38,7 +38,7 @@ Placed in the hub (`TacticalSpace/Minefield`, see Placement below); no Assault l
   `HazardInfo` velocity is the drift and the avoidance stage leads a carried mine.
 - **Runtime spawn:** `spawn_into(container, at)` (deferred, safe in a physics callback; a freed container frees the field).
 
-## What enemies do at a field (measured, plan §2.3)
+## What enemies do at a field (measured)
 
 Avoidance >= 0.8 never sets it off (closest >= 140 px to a mine centre in both modes, a ship that flies *with* the Assault
 scroll). 0.6 skirts it at 96–130 px and can graze it with a large hull. The 0.5 Ram grazes it at 68–114 px. A ship with avoidance 0

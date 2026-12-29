@@ -16,7 +16,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 188-189 | **Mines are one family | merged | MINES.md → Variants; assault.md → The family |
+| 188-189 | **Mines are one family | merged | MINES.md → Variants; MINES.md → Files |
 | 189-190 | A mine **registers as a | merged | MINES.md → Rules every mine follows; global_hazards.md → The hazard contract |
 | 190-192 | its `Hostility` is `PLAYER` | already there | MINES.md → Rules every mine follows |
 | 192-193 | A pulse mine's `PlayerBase.apply_boost_disruption()` | already there | global_hazards.md → Boost disruption |

@@ -1,12 +1,8 @@
 # Mine Layer — area-denial minelayer
 
 **Role:** Flies sideways across an encounter laying mines from its stern, so the player has to remember where the unsafe regions are.
-**Fantasy / threat:** A slow, easy-to-hit hull whose threat is what it leaves behind. Enemies steer round its mines too (Phase 6 hazard perception).
+**Fantasy / threat:** A slow, easy-to-hit hull whose threat is what it leaves behind. Enemies steer round its mines too.
 
-> **Build state (Phase 7, complete).** Built: the scene, config, per-variant persistent pools, `drop_mine()`, the `WaveBuilder` entry, the pass AI
-> (APPROACH / LAY / BREAK_OFF / REPOSITION / DISENGAGE, the live-mine cap and the tail drop), the Open Space hub idle (IDLE / NOTICING / RETURNING) with its
-> persistence rules, the hull art, the dispenser hatch and the `MineWake` trail (see **Art, hatch and wake** below), the hub patrol and the level-1 placement
-> (see **Placement** below). Plan: `docs/plans/cmug23omu000lm52wu7rak0q5/3-plan.md` §2.11–§2.16; t11's own plan `docs/plans/cmvkb0hdc00uiqs2xhvb2awai/3-plan.md`.
 > The mine family itself is documented in `assault/scenes/projectiles/enemy_ordnance/mines/MINES.md`.
 
 ---
@@ -105,7 +101,7 @@
 
 ## Placement
 
-- **Level 1:** two route spawns of `level_1_layout.tscn`: brain suspended, mines laid on `lay` cues. Neither sits in an
+- **Level 1:** two route spawns of `level_1_layout.tscn` (DeepSpace's 16.0 s wave and PlanetApproach's 47.0 s wave): brain suspended, mines laid on `lay` cues. Neither sits in an
   `ENEMIES_CLEARED` section. Gates: `tests/integration/test_layout_lint.gd` and `test_level1_layout_play.gd`.
 - **Hub:** one Mine Layer patrols `SectorHub` on a 2600 px ring at bearing −22.5° (anchor ≈ (2402, −995)), seed draw 15 (earlier seeds unchanged), idle 160 / perceive
   650 / lose 1500; its mines land in `EnemyContainer`. A placed RING `Minefield` (9 mines, radius 200, seed 7, hostility ALL) sits beside the battleground at (3300, 560),

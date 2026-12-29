@@ -21,7 +21,7 @@ Every enemy, one row. The full answers (with their evidence) are in each enemy's
 (`tests/integration/test_enemy_docs.gd`, which also fails a directory with no row). Class and drawn size are px against the 64 × 64
 player (`test_sprite_readability.gd`; class is the allowed range of the longest side). Distances are px, the Assault value in
 brackets where it differs. **Appears:** *hub* = the ambient group of that id, *enc.* = dynamic encounters that can bring it, *L1* =
-level 1, *launched by* = a child of that ship. Telegraphs and states are light colours of the state language (yellow winding up, white aim
+level 1, *launched by* = a child of that ship. Telegraphs and states are light colours of [attack warnings](game/systems/attack_warnings.md) (yellow winding up, white aim
 frozen, red live, orange venting or critical, cyan shielding).
 
 | Enemy | Combat verb | Class · drawn | Preferred distance | Movement signature | Telegraph | Visible state change | Appears |

@@ -46,7 +46,7 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 | 272-277 | **A new enemy scene owes a both-modes entry | already there | tests/README.md → Both modes |
 | 278-281 | **A new enemy also owes a design checklist | already there | tests/README.md → Coverage today; documentation.md → Where it goes; tests/README.md → What a new enemy owes |
 | 281-283 | It cannot tell whether an answer | merged | global_enemy_ai.md → StateLight; tests/README.md → Coverage today; tests/README.md → What a new enemy owes |
-| 284 | `global/components/state_light.gd` | already there | global_enemy_ai.md → The state language |
+| 284 | `global/components/state_light.gd` | already there | attack_warnings.md → Colours |
 
 Lines 68-69 say the raised attack caps do nothing against one player. The two boss documents say the same with the
 reason for each boss.
