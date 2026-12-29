@@ -51,7 +51,7 @@ Art: every mount scene carries a `Head` `Sprite2D`, `assault/assets/sprites/enem
 
 ---
 
-# Behaviour
+## Behaviour
 
 - **Root (`DefenseTurret`).** It never rotates (`rotation` stays 0) and never moves itself.
   - `is_ai_driven()` is false and `accept_tow()` is false.
