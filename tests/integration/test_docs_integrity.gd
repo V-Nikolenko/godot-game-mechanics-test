@@ -2,8 +2,8 @@
 ##
 ## NOT characterization: every relative link in a living document leads to a file or folder that exists, every `#anchor` into a
 ## Markdown file names one of its headings, the enemy template still has the shape `test_enemy_docs.gd` asks of an `ENEMY.md`,
-## and `docs/game-reference.md` has one well-formed row for every element the code has, and the points table of the scoring page
-## agrees with every enemy's `*_config.tres`.
+## `docs/game-reference.md` has one well-formed row for every element the code has and for every page in `docs/game/systems/`,
+## and the points table of the scoring page agrees with every enemy's `*_config.tres`.
 ## Living documents are every `.md` in the project except `addons/`, `graphify-out/`, dot folders and the records under `docs/`.
 ## Skills and rules under `.claude/` have their links checked too, and every rule file its frontmatter, patterns and size.
 ## `CLAUDE.md`, which every session loads whole, has a size limit of its own.
@@ -34,6 +34,8 @@ const ENEMY_GATE := "res://tests/integration/test_enemy_docs.gd"
 const ENEMY_TEMPLATE := "res://docs/standards/templates/enemy.md"
 
 const REFERENCE := "res://docs/game-reference.md"
+const SYSTEMS := "res://docs/game/systems"
+const SYSTEMS_SECTION := "Gameplay systems"
 const STATUSES: Array[String] = ["Implemented", "Experimental", "Designed, not implemented", "Proposed"]
 const NOT_DOCUMENTED := "not documented yet"
 
@@ -400,6 +402,37 @@ func _status_label(cell: String) -> String:
 	return ""
 
 
+# --- the system pages ------------------------------------------------------------------------------------------------------------
+
+## `text` is the game reference, `pages` the file names of the pages in `SYSTEMS`. Each page has one row in the systems section
+## that links to the page itself: `_row_messages()` compares the two statuses only without `#`. Rows that lead elsewhere are free.
+func _system_page_messages(text: String, pages: PackedStringArray) -> Array[String]:
+	var out: Array[String] = []
+	var index := REFERENCE.trim_prefix("res://")
+	var seen := {}
+	for row in _tables(text).get(SYSTEMS_SECTION, []):
+		var cells: PackedStringArray = row["cells"]
+		var link := _one_link.search(cells[cells.size() - 1])
+		if link == null:
+			continue
+		var target := link.get_string(1)
+		var dest := REFERENCE.get_base_dir().path_join(target.get_slice("#", 0)).simplify_path()
+		var file := dest.get_file()
+		if dest.get_base_dir() != SYSTEMS or not pages.has(file):
+			continue
+		var at := "%s:%d" % [index, row["line"]]
+		if target.contains("#"):
+			out.append("%s: a row links to the system page '%s' itself, without '#%s'" % [at, file, target.get_slice("#", 1)])
+		if seen.has(file):
+			out.append("%s: a second row for the system page '%s'" % [at, file])
+		seen[file] = true
+	for file in pages:
+		if not seen.has(file):
+			out.append("%s: no row for the system page '%s' under '## %s' - add one (docs/standards/documentation.md, section 10)"
+					% [index, file, SYSTEMS_SECTION])
+	return out
+
+
 # --- the points table ------------------------------------------------------------------------------------------------------------
 
 ## The `score_value` of every enemy folder's config, by id.
@@ -751,6 +784,48 @@ func test_a_status_that_differs_from_its_document_fails() -> void:
 	assert_eq(_made_up_messages(row, {page: "# A\n\nNo status line.\n"}), [] as Array[String])
 	assert_eq(_made_up_messages(_a_row("Implemented", "[A](a.md#part)"), {page: "**Status:** Proposed\n"}), [] as Array[String],
 			"a link to a heading is not compared")
+
+
+# --- tests: the system pages ---------------------------------------------------------------------------------------------------
+
+func test_every_system_page_has_its_row() -> void:
+	var pages := PackedStringArray()
+	for file in DirAccess.get_files_at(SYSTEMS):
+		if file.ends_with(".md"):
+			pages.append(file)
+	assert_gt(pages.size(), 0, "found the system pages")
+	var messages := _system_page_messages(FileAccess.get_file_as_string(REFERENCE), pages)
+	assert_eq(messages.size(), 0, "\n" + "\n".join(messages))
+
+
+## A row of the made-up index with `document` in its document cell.
+func _system_row(document: String) -> String:
+	return "| X | A rule. | Implemented | %s |" % document
+
+
+func test_a_system_page_without_exactly_one_row_fails() -> void:
+	var pages := PackedStringArray(["x.md"])
+	var row := _system_row("[x](game/systems/x.md)")
+	var other := _system_row("[y](architecture/y.md)")
+	var none: Array[String] = [
+		"docs/game-reference.md: no row for the system page 'x.md' under '## Gameplay systems' - add one (docs/standards/documentation.md, section 10)"]
+	assert_eq(_system_page_messages(_made_up_page({"Gameplay systems": [other]}), pages), none, "no row")
+	assert_eq(_system_page_messages(_made_up_page({"Gameplay systems": [row, row]}), pages),
+			["docs/game-reference.md:10: a second row for the system page 'x.md'"] as Array[String], "two rows")
+	assert_eq(_system_page_messages(_made_up_page({"Gameplay systems": [_system_row("[x](game/systems/x.md#y)")]}), pages),
+			["docs/game-reference.md:9: a row links to the system page 'x.md' itself, without '#y'"] as Array[String],
+			"the only row has an anchor")
+	assert_eq(_system_page_messages(_made_up_page({"Gameplay systems": [other], "Hazards": [row]}), pages), none,
+			"the only row stands under another section")
+
+
+func test_system_rows_that_must_not_fail() -> void:
+	var pages := PackedStringArray(["x.md"])
+	var row := _system_row("[x](game/systems/x.md)")
+	assert_eq(_system_page_messages(_made_up_page({"Gameplay systems": [row]}), pages), [] as Array[String], "one good row")
+	var module := _system_row("[y](architecture/modules/y.md#part)")
+	assert_eq(_system_page_messages(_made_up_page({"Gameplay systems": [row, module]}), pages), [] as Array[String],
+			"a row into a module document with an anchor")
 
 
 # --- tests: the points table ---------------------------------------------------------------------------------------------------

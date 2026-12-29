@@ -5,6 +5,14 @@
 Scoring turns what you destroy in an Assault mission into a total and a star rating. To score high, keep destroying
 things without taking a hit or letting anything slip past.
 
+**On this page:** [Points for kills](#points-for-kills) · [The combo multiplier](#the-combo-multiplier) ·
+[Wave clear bonuses](#wave-clear-bonuses) · [Carrier and boss launches](#ships-launched-by-a-carrier-or-a-boss) ·
+[Asteroid shards](#asteroids-split-and-the-shards-score-too) · [Bonus Drones](#bonus-drones) ·
+[Skill challenges](#skill-challenges) · [Survival bonus](#survival-bonus) · [Star ratings](#star-ratings) ·
+[Unlocks](#unlocking-content-with-score) · [Screen](#what-the-screen-tells-you) ·
+[Debrief](#the-end-of-mission-debrief) · [Interactions](#interactions) · [Stats](#stats) ·
+[Implementation](#implementation)
+
 ## Design
 
 Only Assault missions score, and the one built today is Edelia's Orbit.

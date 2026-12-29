@@ -109,7 +109,8 @@ grep -nE '^\|.*\]\((architecture/|\.\./global/ship_modules/SHIP_MODULES)' docs/g
 ```
 
 The check finds an element with no row for the kinds it reads from the code (`_rosters()` in
-`tests/integration/test_docs_integrity.gd`). The other sections you compare with the code yourself.
+`tests/integration/test_docs_integrity.gd`), and a page in `docs/game/systems/` with no row under *Gameplay systems*.
+The other sections you compare with the code yourself; it does not find a system that has no page yet.
 
 **Outdated.** File dates do not show it: a document can be newer than its code and still be wrong.
 
@@ -145,6 +146,8 @@ After a change to an `ENEMY.md` or the roster, run it again with `test_enemy_doc
 | `no row for the … '<id>'` | the code has an element the index lacks: add the row |
 | `the code has no … '<id>'` | a row is for something removed, or is in the wrong section |
 | `a second row for …` / `needs the …'s id in backticks` | one row per element, its id first in the name cell |
+| `no row for the system page '…'` / `a second row for the system page '…'` | each page in `docs/game/systems/` has exactly one row under *Gameplay systems* |
+| `a row links to the system page '…' itself, without '#…'` | link that row to the whole page, so the two statuses are compared |
 | `status '…' is not one of …` / `differs from …` | use one of the four labels, the same as in the document |
 | `a row has four cells …` / `the document cell is one Markdown link …` | fix the row's shape |
 | `the table under '## …' is in no list of sections` / `no '## …' section with a row` | step 4 of [Keep the index](#keep-the-index) |

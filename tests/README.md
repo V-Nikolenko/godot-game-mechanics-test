@@ -1263,6 +1263,8 @@ and `.claude/rules/`. It fails on:
 - an enemy, hazard, structure, ally, racer, track piece, main weapon, sub-weapon, ship module, pickup or interactable without
   exactly one row in [`docs/game-reference.md`](../docs/game-reference.md), a row for an id the code does not have, or a table under
   a heading the test does not list;
+- a page in [`docs/game/systems/`](../docs/game/systems) without exactly one row under *Gameplay systems* of the index, or whose
+  row links to a heading of the page;
 - an index row without four cells, with an unknown status, a status that differs from the linked document's `**Status:**` line, or
   a document cell that is neither one link nor `not documented yet`;
 - an enemy template that no longer has what `test_enemy_docs.gd` requires;

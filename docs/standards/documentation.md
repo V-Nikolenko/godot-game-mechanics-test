@@ -61,12 +61,13 @@ The order is fixed. A section that does not apply is left out, not filled with "
 2. `**Status:** <label>[ — note]`
 3. Two sentences that stand alone: what it is, and what the player has to do about it.
 4. `**Concepts:**` links to shared pages, when there are any.
-5. `## Design`: what the player meets. No class names, file names or node names.
-6. `## Stats`: the only place with numbers. A table `Property | Value | Setting`, where *Setting* is the exported
+5. `**On this page:** ` links to the main headings, in any page longer than 100 lines, system pages included.
+6. `## Design`: what the player meets. No class names, file names or node names.
+7. `## Stats`: the only place with numbers. A table `Property | Value | Setting`, where *Setting* is the exported
    name or resource field the value comes from.
-7. `## Implementation`: scenes, scripts, settings, signals, how it is spawned, tests, files. Says how, never why it
+8. `## Implementation`: scenes, scripts, settings, signals, how it is spawned, tests, files. Says how, never why it
    is fun.
-8. `## Proposals`, only when there are any.
+9. `## Proposals`, only when there are any.
 
 An enemy document also has a design checklist and may have variants; the enemy template places them.
 
@@ -138,6 +139,8 @@ the comparison is the subject of the page, and it names the setting of each valu
 - **Add** a row in the change that adds the element, or when a plan for it is approved.
 - **Change** it when the name, the status, the one sentence or the best document changes.
 - **Remove** it only when the element leaves the code and no approved plan brings it back.
+- Every page in `docs/game/systems/` has one row under *Gameplay systems*, linked without a heading; the gate checks
+  it (`tests/integration/test_docs_integrity.gd`).
 
 | Column | What it may hold |
 |---|---|
