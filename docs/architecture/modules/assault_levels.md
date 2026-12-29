@@ -147,6 +147,10 @@ raced against `child_exiting_tree` would keep ticking after every early return a
 time is the level clock, so the waits agree with the `WaveManager` at any `Engine.time_scale`. Pinned by
 `tests/integration/test_level_director_polling.gd` and `test_level_clock.gd`.
 
+**A boss holds its section open without a `LevelDirector` change.** The wait polls the enemy container's child count, so a wreck that stays parented
+holds the section, and so does the boss's escort container, which is a child of that container (`EscortContainer.ensure()`,
+[global_combat.md](global_combat.md) → *Boss reinforcements*).
+
 ## How to draw a level
 
 An Assault level is a scene the owner draws; the sections below (*Layouts and the compiler*, *Layout lint*, *The timeline dock*) are the reference.

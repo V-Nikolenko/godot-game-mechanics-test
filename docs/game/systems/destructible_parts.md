@@ -7,7 +7,7 @@ and is destroyed on its own. You choose which part to shoot, and what a part doe
 
 **Concepts:** [health and armour](health_and_armour.md) (what a hull, a plate or a shield does with a hit) ·
 [projectiles](projectiles.md) (what each shot reaches) · [hazards](hazards.md#big-ships) (blasts on a big hull) ·
-[wrecks and cover](wrecks_and_cover.md) (what the ship leaves when it dies) · `boss_phases` (what opens the locked parts and
+[wrecks and cover](wrecks_and_cover.md) (what the ship leaves when it dies) · [boss phases](boss_phases.md) (what opens the locked parts and
 what the ship does as parts fall) · the four ships: [Heavy Gunship](../../../assault/scenes/enemies/heavy_gunship/ENEMY.md),
 [Carrier](../../../assault/scenes/enemies/carrier/ENEMY.md),
 [Space Fortress](../../../assault/scenes/enemies/space_fortress/ENEMY.md),
@@ -72,7 +72,7 @@ A part is hurt by the same shots that hurt any enemy, with the differences below
 - **The core is the ship.** When the core of the Carrier, the Space Fortress or the Dreadnought is destroyed, the ship dies
   at that moment, whatever else is left on it. The core is locked until it is meant to be hit (see below).
 - **What a lost part costs the ship** is told in the ship's own document: a gun is silent for good, an engine slows or
-  bends the ship's path, a hangar launches no more. What a lost part changes in the fight is on `boss_phases`.
+  bends the ship's path, a hangar launches no more. What a lost part changes in the fight is on [boss phases](boss_phases.md).
 
 #### Locked parts
 
@@ -124,7 +124,7 @@ A part may have no health to lose. The two vents of the Heavy Gunship are such p
 | Projectiles | Each shot has its own list of what it reaches. Parts are on that list. | [projectiles](projectiles.md) |
 | Blasts on big hulls | The nearest open part pays, one for each blast. | [hazards](hazards.md#big-ships) |
 | Wrecks and cover | A destroyed part leaves no wreck of its own. A dead ship leaves pieces of hull. | [wrecks and cover](wrecks_and_cover.md) |
-| Boss phases | What a lost part opens, speeds up or silences. | `boss_phases` |
+| Boss phases | What a lost part opens, speeds up or silences. | [boss phases](boss_phases.md) |
 | Scoring | Only the ship's death is scored, not a part's. | [scoring](scoring.md) |
 | Jamming and EMP | An EMP is measured from the edge of a big hull, not from its centre. | [jamming and EMP](jamming_and_emp.md) |
 

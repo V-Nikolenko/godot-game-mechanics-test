@@ -82,7 +82,7 @@ global/
 │   ├── idle_profile.gd        # IdleProfile (RefCounted) — shared idle motion: LOOP / FIGURE_EIGHT / BURSTS (PERCH, ENGINE_TEST) / FORMATION / ESCORT (+ dock legs) through mover requests (Ph14 t11-t13)
 │   └── enemy_world.gd         # EnemyWorld — the one lookup of the &"assault_arena" mode provider
 ├── hazards/                   # shared hazard description + registry (enemy rework phase 6): HazardInfo, Hazards, HazardField, HazardDrift
-├── boss/                      # shared boss machinery (enemy rework phase 11): BossPhase, BossPhaseDriver, ShieldSector, BossDeathSequence, ReinforcementBay, BossReinforcements, EscortContainer (free of any one boss's names)
+├── boss/                      # shared boss machinery: BossPhase, BossPhaseDriver, ShieldSector, BossDeathSequence, ReinforcementBay, BossReinforcements, EscortContainer, RamCycle, RamLane, WakeTrail (free of any one boss's names)
 ├── physics/
 │   └── collision_layers.gd    # CollisionLayers — named constants, one per project.godot layer_names entry
 ├── entities/

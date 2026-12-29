@@ -157,40 +157,16 @@ wait for their own pages; new text does not go here.
 
 ## Per-entity behaviour docs
 
-Each combat entity carries a behaviour doc **beside its scene**, mirroring a common format:
+Each combat entity carries a behaviour document **beside its scene**:
 
-- **Racers:** `assault/scenes/race/racers/<name>/RACER.md` (6 racers)
-- **Assault enemies:** `assault/scenes/enemies/<name>/ENEMY.md` (the wave enemies + the `space_fortress` and `dreadnought` bosses)
-- **Assault hazards:** `assault/scenes/hazards/<name>/HAZARD.md` (11 hazard folders: big/small asteroid, laser_ray, gravity_well, energy_anomaly, gravity_field, reactor_field, engine_wake, emp_zone, wreck — wrecks, derelict structures and drifting debris — and minefield)
-- **Assault structures:** `assault/scenes/structures/<name>/STRUCTURE.md` (Ph8: turret_group, laser_fence)
-- **Race track hazards:** `assault/scenes/race/track/RACE_HAZARDS.md` (walls, asteroids, lasers + the lethal-hazard / AI-avoidance system)
-
-Level 1's **finale** is the `ENEMIES_CLEARED` `CloudDescent` section of
-`assault/scenes/levels/edelia/1/level_1_layout.tscn`, documented in
-[assault_levels.md](modules/assault_levels.md) — it is a run of waves, not an entity.
-
-The first **boss entity** is `assault/scenes/enemies/space_fortress/` — the **Space Fortress** (Phase 11), a 360° armoured ring hull
-over nine destructible parts (five batteries, a hangar, two shield generators, a core) that runs four boss phases (`batteries` →
-`shields_exposed` → `core_exposed` → `critical`) and dies with its core. It is placed in Level 1 by the `station_assault` section
-(the section keeps its internal name), between `asteroid_belt` and `planet_approach`, which uses `EndCondition.ENEMIES_CLEARED` so the
-level cannot continue until the fortress is destroyed, and it patrols its own combat zone in the Open Space hub. See
-[`space_fortress/ENEMY.md`](../../assault/scenes/enemies/space_fortress/ENEMY.md). It replaced the legacy two-phase **space station**
-mini-boss, retired with its tests in Phase 11 t11 (history: `docs/epics-done/station-mini-boss/`).
-
-A second boss entity is Phase 12's: `assault/scenes/enemies/dreadnought/` — the **Dreadnought**, a hunting boss with an armoured
-208 × 448 hull over eight parts that are all vulnerable from the start (the player picks the order), a generator bubble on core and engines, and
-**two** phase tracks on one host (`PhaseDriver` hull `hunting` → `critical`, `EngineDriver` engines `twin_engines` → `listing` → `crippled`). Not
-placed in a level (Phase 15); it hunts on long arcs (engine loss changes the path), fires broadsides, a missile fan and a torpedo (each silenced by its part's death), lays an engine-wake hazard, rams when critical, bursts interceptors from wrecked weapons, has hand-drawn modular art and patrols the Open Space hub (draw 22). Nothing in it was play-tested. See [`dreadnought/ENEMY.md`](../../assault/scenes/enemies/dreadnought/ENEMY.md).
-
-Its shared machinery lives in `global/boss/` so later bosses, and since Phase 18 the Carrier (hangars, shield, ram, trail, ladder) and the Heavy Gunship (ladder), reuse it: `BossPhase` / `BossPhaseDriver` (the phase ladder and its "every
-phase changes two things" rule), `ShieldSector`, `ReinforcementBay` / `BossReinforcements` / `EscortContainer` (escorts launch from
-specific parts into one `<boss>Escorts` container, a sibling of the boss freed with it, announced on
-`EventBus.boss_escort_spawned(escort, boss)`; `ScoreTracker` pays their kills and nothing else), `RamCycle` / `RamLane` (a capital ship's ram and its lane), `WakeTrail` (its exhaust trail) and `BossDeathSequence` (the death
-spectacle; the boss itself owns the timer that frees the wreck) — [global_combat.md](modules/global_combat.md) → *Boss reinforcements*. The
-handoff into `planet_approach` needs **no** `LevelDirector` change: `_wait_enemies_cleared()` polls the enemy container's child
-count, so a wreck that stays parented (and its escort container) holds its section open for free.
-
-For spawning enemies via `WaveBuilder`, see [`docs/enemy-roster.md`](../enemy-roster.md).
+- **Racers:** `assault/scenes/race/racers/<name>/RACER.md`
+- **Assault enemies and bosses:** `assault/scenes/enemies/<name>/ENEMY.md`: [Heavy Gunship](../../assault/scenes/enemies/heavy_gunship/ENEMY.md), [Carrier](../../assault/scenes/enemies/carrier/ENEMY.md), [Space Fortress](../../assault/scenes/enemies/space_fortress/ENEMY.md), [Dreadnought](../../assault/scenes/enemies/dreadnought/ENEMY.md) and the rest
+- **Assault hazards:** `assault/scenes/hazards/<name>/HAZARD.md`
+- **Assault structures:** `assault/scenes/structures/<name>/STRUCTURE.md`
+- **Race track hazards:** `assault/scenes/race/track/RACE_HAZARDS.md`
+- **Shared rules of the bosses** (ladder, reinforcements, ram, wake, death): [boss phases](../game/systems/boss_phases.md); the code: [global_combat.md](modules/global_combat.md) → *Boss phase ladder*
+- **The finale of Level 1:** [assault_levels.md](modules/assault_levels.md)
+- **Spawning an enemy with `WaveBuilder`:** [`docs/enemy-roster.md`](../enemy-roster.md)
 
 ---
 

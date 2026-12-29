@@ -94,7 +94,7 @@ lasts long enough to react to. The factors are on `difficulty`.
 | Mines, bombs and rockets | The blinking circle is the sign; the blast size follows the circle. | [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md), [ROCKETS.md](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) |
 | Noticing and engagement | The yellow blink marks the moment an idle enemy notices you. | `enemy_behaviour` |
 | Shields | Cyan on a ship marks a shield it is feeding. | [health and armour](health_and_armour.md) |
-| Large ships | Each destructible part carries its own light. | `destructible_parts`, `boss_phases` |
+| Large ships | Each destructible part carries its own light. | [destructible parts](destructible_parts.md), [boss phases](boss_phases.md) |
 
 ## Stats
 

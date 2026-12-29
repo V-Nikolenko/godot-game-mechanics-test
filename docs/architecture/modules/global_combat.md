@@ -3,7 +3,8 @@
 The code behind a hit (health, hurtboxes and hitboxes, armour, shields, destructible parts, collision layers, contact damage and
 projectile lifetime) and the shared machinery of bosses. It was split off [the `global/` module](global.md).
 The rules of play for a hit (the order of defences, armour, shields, contact) are on
-[Health, armour and shields](../../game/systems/health_and_armour.md); this page is the code.
+[Health, armour and shields](../../game/systems/health_and_armour.md); this page is the code. The same holds for the boss machinery (phase ladder, reinforcements, ram, exhaust trail), whose rules of play are on
+[Boss phases and reinforcements](../../game/systems/boss_phases.md).
 
 **On this page:** [Health](#health) · [Hurtbox and hitbox](#hurtbox-and-hitbox) · [Armour](#armour) ·
 [Enemy shields](#enemy-shields) · [Destructible parts](#destructible-parts) · [Boss phase ladder](#boss-phase-ladder) ·
@@ -209,12 +210,11 @@ Gated by `tests/integration/test_enemy_module.gd` (fixture `tests/helpers/fixtur
 
 ## Boss phase ladder
 
-Source: `boss/boss_phase.gd`, `boss/boss_phase_driver.gd`.
+Source: `boss/boss_phase.gd`, `boss/boss_phase_driver.gd`. The rules of play (one way, in order, two changes a step, the four ships' ladders)
+are on [Boss phases and reinforcements](../../game/systems/boss_phases.md); this section is the code.
 
-A boss is built from `global/boss/` and `EnemyModule` parts, and launches escorts only through `BossReinforcements` (below).
-Never call one a "station": Open Space has the "Fortuna Space Station".
-
-A boss's phases are data, and the driver that walks them applies nothing (IDEAS §25).
+A boss is built from `global/boss/` and `EnemyModule` parts, and launches escorts only through `BossReinforcements` (below). A boss's phases are
+data, and the driver that walks them applies nothing.
 
 - **`BossPhase`** (flat `Resource`, authored as sub-resources of the driver, never written at runtime): `phase_id`, `Trigger { START,
   PARTS_DESTROYED, HEALTH_AT_OR_BELOW }`, `module_ids` (else `roles`, else any part) + `count`, `health_module` (empty = the host root) +
@@ -223,46 +223,44 @@ A boss's phases are data, and the driver that walks them applies nothing (IDEAS 
 - **`BossPhaseDriver`** (Node `PhaseDriver`, a host root child): `bind(hull, host_health)` enters phase 0 and listens to the hull's
   `module_destroyed` / `module_damaged` and to `Health.amount_changed` of the host and of every part a HEALTH rule names. `evaluate()` enters
   each **next** phase whose condition holds, in order, one `phase_entered(index, phase_id)` each (one hit satisfying two rules enters both
-  inside the same call). One way: a repair never steps back and a later phase never jumps its predecessor. A HEALTH rule holds at
-  `current <= ratio × max` (+ 1e-6 slack, so 0.29 × 100 enters at 29). `current_index()`, `current_id()`, `has_reached(id)`, `phase(i)`.
+  inside the same call). A HEALTH rule holds at `current <= ratio × max` (+ 1e-6 slack, so 0.29 × 100 enters at 29). A part already destroyed when `bind()` runs counts.
+  `current_index()`, `current_id()`, `has_reached(id)`, `phase(i)`.
   `validate(hull := null)` returns the authoring errors: no phases, index 0 not START, a later START, a duplicate id, a non-START phase
   changing fewer than two aspects, `count` < 1 or above the parts it can count, an id the hull lacks, a ratio outside (0, 1).
 - **The host listens to `phase_entered` and changes itself**; its `phase_snapshot()` (every host above has one, with the same six keys) must show every declared change in the hub; where a phase cannot change something (the Carrier's crossing, a route) at least two aspects still must.
+- **The Heavy Gunship** is no boss: its three rungs sit on the driver so that one ladder serves Open Space, Assault and a route (where its brain, suspended, cannot read the bar). Its brain calls `evaluate()` on its tick as well, for a health write that emits nothing.
+- **Two ladders on one ship need two drivers.** The Dreadnought carries two ordinary `BossPhaseDriver` nodes (no driver change): `PhaseDriver` (hull) and `EngineDriver` (engines). The host connects each `phase_entered` with its track bound and forwards `(track, phase_id)` to its brain; `test_boss_phase_rules.gd` sweeps every driver in a scene and `BossReinforcements` binds exactly one (the hull track).
+- **The per-part mount gate.** After `ModularHull.build_mounts()` the host rebinds `mount.telegraph_gate = brain.attack_gate_for.bind(part_id)` on each WEAPON part's mounts, so the gate knows which part asks and a side counts once. The mount variants `MISSILE_FAN` (9, `RocketBatteryMount.fan_count` / `fan_spread_deg`) and `TORPEDO_TUBE` (10, `TorpedoTubeMount`, an `EnemyOrdnance` energy torpedo) are in [assault.md](assault.md); `HazardField.damage_exempt_group` / `Hazards.pulse_damage(..., exempt_group)` let a hazard burn everything but its owner set (the Dreadnought's `EngineWake`, `assault/scenes/hazards/engine_wake/`).
 
 Gated by `tests/unit/test_boss_phase_driver.gd` and the intent gate `tests/integration/test_boss_phase_rules.gd`, which validates every scene
 under `assault/` / `open_space/` holding a `BossPhaseDriver`: the Space Fortress, the Carrier and the Heavy Gunship (one driver each) and the Dreadnought (two). All five ladders' rungs are also reached by damage in both modes (the `phases` spec of `test_mode_compatibility.gd`, `tests/helpers/mode_specs.gd`).
 
-**A heavy can use it too (Phase 18).** The Heavy Gunship is no boss: its three rungs (`controlled`, then two on hull health) sit on the driver so that one ladder serves Open Space, Assault and a route (where its brain, suspended, cannot read the bar). Its brain calls `evaluate()` on its tick as well, for a health write that emits nothing.
-
-**A boss may run several tracks (Phase 12).** When the destruction order is free one ordered ladder cannot express it, so a host carries **two or more ordinary `BossPhaseDriver` nodes** (no driver change): the Dreadnought's `PhaseDriver` (`hunting` → `critical`) and `EngineDriver` (`twin_engines` → `listing` → `crippled`). The host connects each `phase_entered` with its track bound and forwards `(track, phase_id)` to its brain; `test_boss_phase_rules.gd` sweeps every driver in a scene and `BossReinforcements` binds exactly one (the hull track). `ReinforcementBay.Trigger.ON_OWN_DESTROYED` (see *Boss reinforcements*) and the **per-part mount gate** are the other Phase 12 additions to the shared boss machinery, both opt-in (every earlier boss is bit-identical): after `ModularHull.build_mounts()` the host rebinds `mount.telegraph_gate = brain.attack_gate_for.bind(part_id)` on each WEAPON part's mounts, so the gate knows which part asks and a side counts once. New mount variants `MISSILE_FAN` (9, `RocketBatteryMount.fan_count` / `fan_spread_deg`) and `TORPEDO_TUBE` (10, `TorpedoTubeMount`, an `EnemyOrdnance` energy torpedo) are in [assault.md](assault.md); `HazardField.damage_exempt_group` / `Hazards.pulse_damage(..., exempt_group)` let a hazard burn everything but its owner set (the Dreadnought's `EngineWake`, `assault/scenes/hazards/engine_wake/`).
-
 ## Shield sector
 
-- **`ShieldSector`** (RefCounted, `shield_sector.gd`; t15): `ShieldSector.new(generator, protected, params)` builds one 360° `EnemyShield` (child of the part, attached to its
+- **`ShieldSector`** (RefCounted, `shield_sector.gd`): `ShieldSector.new(generator, protected, params)` builds one 360° `EnemyShield` (child of the part, attached to its
   `HurtBox`, `sustain_mode` false, radius = hurtbox circle radius or rectangle half-diagonal + `radius_pad`) per live protected `EnemyModule`; a part whose
   absorber slot is taken is skipped, never displaced. The generator's `destroyed` detaches and frees every bubble in the same call (`is_exposed()` true for
   good); a protected part's death frees its own only. The generator's `Light` shows `StateLight.State.SHIELDED` (cyan, appended) while it lives.
-  **Without a generator (Phase 18 t5):** `ShieldSector.new(null, parts, params, true)` (`standalone`) builds the same bubbles and touches no light; the host ends them with `collapse()`, which is what a generator's death
+  **Without a generator:** `ShieldSector.new(null, parts, params, true)` (`standalone`) builds the same bubbles and touches no light; the host ends them with `collapse()`, which is what a generator's death
   calls. The Carrier's engines and hangars use it (`Carrier.part_shield()`).
   `shield_of(id)`, `shields()`, `generator()`, `protected_ids()`. A locked part's bubble absorbs nothing (`EnemyShield` reads `is_armored()`). Gate
   `tests/integration/test_shield_sector.gd`.
 
 ## Boss reinforcements
 
-Source: `boss/reinforcement_bay.gd`, `boss/boss_reinforcements.gd`, `boss/escort_container.gd`.
-
-Defenders launch from specific parts, so destroying a part changes what the player fights next (IDEAS §10, §26).
+Source: `boss/reinforcement_bay.gd`, `boss/boss_reinforcements.gd`, `boss/escort_container.gd`. The rules of play (warning doors, a wrecked bay, the cap, escorts that die with
+their ship) are on [Boss phases and reinforcements](../../game/systems/boss_phases.md#reinforcements); the bays of each ship are in its `ENEMY.md`.
 
 - **`ReinforcementBay`** (Node2D `Bay`, a child of the launching `EnemyModule`; optional `Marker2D` `Mouth`): data only. `bay_id`,
-  `Trigger { PERIODIC, ON_SECTOR_LOSS, ON_PHASE, ON_OWN_DESTROYED }` (append-only; ON_OWN_DESTROYED, Phase 12 t2: an activated bay whose own part is destroyed runs one door cycle on the wreck, launches `count` once from its `Mouth`, then dies; one chance, no retry), `payload_scene` / `assault_payload_scene` (null = the first), `count` 2,
+  `Trigger { PERIODIC, ON_SECTOR_LOSS, ON_PHASE, ON_OWN_DESTROYED }` (append-only; ON_OWN_DESTROYED: an activated bay whose own part is destroyed runs one door cycle on the wreck, launches `count` once from its `Mouth`, then dies; one chance, no retry), `payload_scene` / `assault_payload_scene` (null = the first), `count` 2,
   `assault_count` / `assault_period` (−1 = `count` / `period`; `count_for(assault)`, `period_for(assault)`), `period` 12.0 / `first_delay` 3.0 (PERIODIC), `active_from_phase` (empty = from the start), `watch_ids` (ON_SECTOR_LOSS), `on_phase`,
   `door_seconds` 0.8, `open_hold_seconds` 0.0, `opens_part` (the part hittable only while its doors are open), `assault_launch_limit` −1, `config_overrides` (`{}`: config fields written on each escort's private config copy before it enters the tree, the WaveManager spawn-override idiom; never the shared `.tres`).
   `part()`, `mouth_position()`, `launch_direction()` (host centre → mouth).
-  **Assault routes (Phase 15 t18):** `assault_routes: Array[EnemyRoute]` (relative to the `Mouth`), compiled in `_ready()` from `RouteLaunchPath` children named `AssaultRoute<N>`
+  **Assault routes:** `assault_routes: Array[EnemyRoute]` (relative to the `Mouth`), compiled in `_ready()` from `RouteLaunchPath` children named `AssaultRoute<N>`
   (`LayoutCompiler.route_from_path()`, no `.tres`; stops and cues as the layout's marker children); `route_for(i)` = route `i mod n`, `mirrored(0.0)` when the mouth lies left of the host's
   centre. In Assault a bay with routes gives each escort a `RouteFollower` (origin = the mouth, brain suspended, no `start_engaged`, no outward boost) seeded
   `hash([hash([hash([boss Brain.rng_seed, bay index]), launch index]), escort index])` (never 0, no `_rng` draw; `boss_reinforcements.gd` writes the forwarding rule out and names neither `WaveManager`
-  nor a wave class). Empty (default; every Open Space launch, the fortress hangar, every Dreadnought bay) = today's `start_engaged` launch bit for bit. Gate `tests/integration/test_boss_escort_routes.gd`.
+  nor a wave class). Empty (default; every Open Space launch, the fortress hangar, every Dreadnought bay) = the `start_engaged` launch. Gate `tests/integration/test_boss_escort_routes.gd`.
 - **`BossReinforcements`** (RefCounted, built by the host, ticked by its brain): `new(host, hull, driver, rng, owner_group, live_cap,
   boost_speed, boost_seconds)`; `tick(delta, active)` is the only clock (`active` false freezes PERIODIC clocks, puts a launch mid-OPENING back
   in its queue and closes open doors). Door cycle CLOSED → OPENING (`door_seconds`, part `Light` CHARGING, `opens_part` → vulnerable) →
@@ -274,7 +272,7 @@ Defenders launch from specific parts, so destroying a part changes what the play
   (`Brain.rng_seed`, non-zero), `start_engaged`, one `SquadController` per payload scene for the object's life, spread at the mouth, collision
   exceptions both ways, added to the escort container, owner group, `mover.boost` outward, `EventBus.boss_escort_spawned(escort, boss)`.
   **Never writes `counts_toward_wave_clear` / `counts_as_escape`** and never emits `enemy_spawned_orphan`.
-- **Hangar options (Phase 18 t1), all opt-in; only the Carrier's hangars use them (t2, `CarrierHangars`, [ENEMY.md](../../../assault/scenes/enemies/carrier/ENEMY.md) → *Hangars*).** On the bay: `live_cap` −1 (its own cap beside
+- **Hangar options**, all opt-in; only the Carrier's hangars use them (`CarrierHangars`, [ENEMY.md](../../../assault/scenes/enemies/carrier/ENEMY.md) → *Hangars*). On the bay: `live_cap` −1 (its own cap beside
   the total one), `wait_for_room` (PERIODIC: the clock never queues; the bay opens once `due` is reached **and** there is room, so a full bay keeps
   its doors shut; every launch opening sets `due = clock + period`), `finish_cycle` (going inactive lets a door cycle under way run out),
   `outward_from_part` (`launch_direction()` = part centre → mouth), `loss_count` (each lost part among `watch_ids` queues one launch of that many, on
@@ -285,12 +283,11 @@ Defenders launch from specific parts, so destroying a part changes what the play
   `hold_open()` (test hook), `children_of()`, `door_progress()`, `clock()`, `due()`. **A queued launch (surge, loss) without room is skipped on a waiting
   bay too**, and `due` does not move.
 - **`EscortContainer`** (static): `ensure(host)` creates (lazily) a `Node2D` `<host name>Escorts` sibling of the host (group `&"boss_escorts"`,
-  meta `boss`), freed on the host's `tree_exiting`; `of(host)`; `linger(host, seconds)` (opt-in, Phase 18 t1) frees it that long after the host instead
-  (a `Timer` node in the container), for a boss that frees itself on the tick it dies. `LevelDirector` keeps counting the enemy container's children, so an
-  `ENEMIES_CLEARED` section waits on the boss, its bullets and this one container. Escort pools resolve their container as the nearest
-  `BulletPool.CONTAINER_GROUP` ancestor (`ensure()` joins the group), so escort bullets live and die there too.
-- **Scoring:** `ScoreTracker._on_boss_escort_spawned` pays an escort kill `floor(score_value × combo)` and the combo step, nothing else (no
-  wave tally, no escape penalty) and nothing once the boss is freed or `is_dying()` (duck-typed).
+  meta `boss`), freed on the host's `tree_exiting`; `of(host)`; `linger(host, seconds)` (opt-in) frees it that long after the host instead
+  (a `Timer` node in the container), for a boss that frees itself on the tick it dies. Escort pools resolve their container as the nearest
+  `BulletPool.CONTAINER_GROUP` ancestor (`ensure()` joins the group), so escort bullets live and die there too. That the container is a child of the enemy container is
+  what holds an `ENEMIES_CLEARED` section open: see [assault_levels.md](assault_levels.md) → *The level director*.
+- **Scoring:** `ScoreTracker._on_boss_escort_spawned` pays an escort kill and the combo step, nothing else, and nothing once the boss is freed or `is_dying()` (duck-typed); the rule is on [scoring](../../game/systems/scoring.md#ships-launched-by-a-carrier-or-a-boss).
 
 Gated by `tests/integration/test_boss_reinforcements.gd` (fixture `tests/helpers/fixture_boss_host.tscn`: a `Hangar` PERIODIC bay with
 `opens_part`, a `Sector` ON_SECTOR_LOSS bay watching `WatchA` / `WatchB`, and `Other`).
@@ -313,9 +310,8 @@ Pinned by `tests/integration/test_boss_death_sequence.gd`, `test_fortress_incomi
 
 ## Capital-ship ram
 
-Source: `boss/ram_cycle.gd`, `boss/ram_lane.gd`.
-
-One fair ram for every capital ship. The Dreadnought flies it in `critical` (it was cut out of `DreadnoughtBrain` with no behaviour change), the Carrier in `overload`, Open Space only (Phase 18 t10).
+Source: `boss/ram_cycle.gd`, `boss/ram_lane.gd`. The rules of play (the lane, the freeze, the rest, what calls it off) are on
+[Boss phases and reinforcements](../../game/systems/boss_phases.md#the-ram). One cycle serves the Dreadnought (`critical`) and the Carrier (`overload`, Open Space only).
 
 - **`RamCycle`** (RefCounted, built by the brain): `Step { IDLE, LINE_UP, WIND_UP, CHARGE, RECOVER }` (append-only), `step_changed(step)`.
   `new(params, mover, lane, contact_box, hull_size)`; `begin(pos, heading)`; `tick(delta, pos, heading, target, turn, length_limit, clamp_dir)` once per owner tick
@@ -324,28 +320,27 @@ One fair ram for every capital ship. The Dreadnought flies it in `critical` (it 
   CHARGE is one `mover.boost` of a whole number of ticks to a fixed end point, contact damage `damage` meanwhile. RECOVER is only a clock.
 - **The cycle owns** the aim, the clocks, the freeze, the lane, the boost and the contact damage. **The brain owns** when to begin and the cooldowns, its turning (`turn`), its speed in
   every step but CHARGE, its lights, and its own movement `Phase`, set from `step_changed`.
-- **`RamCycle.Params`** has no defaults: fill every field from the ship's config before `new()` (it is read once). `min_length` above 0 calls off a shorter charge at the freeze.
+- **`RamCycle.Params` has no defaults except `min_length` (0, never called off)**: fill every other field from the ship's config before `new()` (it is read once). `min_length` above 0 calls off a shorter charge at the freeze.
 - `length_limit(pos, dir)` is the ship's boundary, measured from where the line froze: a crawl afterwards never lengthens the charge. `clamp_dir(v)` returns a unit direction (the
   Dreadnought's Assault dive cone). An invalid `Callable()` means no boundary / any direction.
 - `line_frozen()`, `aim_point()`, `charge_dir()` / `charge_point()` / `charge_length()` / `charge_limit()` keep their last values after the cycle ends; ask `step()` too.
 - **`RamLane`** (Node2D, a child of the hull): the drawn warning, the hull's beam wide from the bow, as long as the charge. No collision; the hull's contact box hurts.
 
 - **The mover decides how a charge ends.** `RamCycle` only lets the boost run out. The Dreadnought's mover has no limits, so it stops at once; one with a `braking` limit coasts on
-  (560 px/s at the Carrier's 40 px/s²: 3.9 km). `CarrierBrain._on_ram_step()` calls `mover.halt()` on every step but CHARGE, which also keeps the frozen lane still.
+  (560 px/s at the Carrier's 40 px/s²: 3.9 km). **A ship with a braking limit must call `mover.halt()` or it coasts for kilometres.** `CarrierBrain._on_ram_step()` calls `mover.halt()` on every step but CHARGE, which also keeps the frozen lane still.
 
 Gated by `tests/unit/test_ram_cycle.gd` (a bare rig), `tests/integration/test_dreadnought_ram.gd` and `tests/integration/test_carrier_ram.gd`.
 
 ## Capital-ship exhaust trail
 
-Source: `boss/wake_trail.gd`.
-
-The burning puffs behind a capital ship's engines. The Dreadnought lays it (it was cut out of `DreadnoughtBrain` with no behaviour change), and the overloaded Carrier (Phase 18 t10), whose **root** ticks it, also from `route_tick()`, because a route
-never ticks a brain.
+Source: `boss/wake_trail.gd`. The rules of play are on [Boss phases and reinforcements](../../game/systems/boss_phases.md#the-exhaust-wake).
+The Dreadnought lays it, and the overloaded Carrier, whose **root** ticks it, also from `route_tick()`, because a route never ticks a brain.
 
 - **`WakeTrail`** (RefCounted, built by the ship): `new(tree_host, points, spacing, max_live, owner_group)`; `tick()` once per owner tick while the engines burn
-  (its only clock), `reset()` on every tick they do not (the next `tick()` starts a fresh spacing). `set_factors(radius_factor, life_factor)` applies to later puffs.
-- `points` is id -> `Callable` returning that engine's live exhaust `Node2D`, or null once it is a wreck (a dead engine stops at once and is forgotten). Make them from
-  methods, not lambdas.
+  (its only clock), `reset()` on every tick they do not (the next `tick()` starts a fresh spacing). `reset()` runs while the engines are off, or the next
+  burn continues from a stale spacing. `set_factors(radius_factor, life_factor)` applies to later puffs.
+- `points` is id -> `Callable` returning that engine's live exhaust `Node2D`, or null once it is a wreck (a dead engine stops at once and is forgotten). **Make them from
+  methods, not lambdas**: a lambda holds whatever it captured.
 - Every `spacing` px a point travels, one `engine_wake.tscn` puff ([HAZARD.md](../../../assault/scenes/hazards/engine_wake/HAZARD.md)) goes deferred into
   `Hazards.container()`; with no container, or `max_live` of this trail's own puffs alive, the slot is skipped. `spawned()` / `skipped()` / `live()`. Puffs never hurt or
   steer `owner_group`.
