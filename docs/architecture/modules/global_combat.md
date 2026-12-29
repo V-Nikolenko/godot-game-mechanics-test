@@ -453,13 +453,7 @@ wrong origin and never resolve the rect. `EnemyBullet` carries one with derived 
 (`max_time = 18 s`, `max_distance = 2400 px`) that reproduce its old hardcoded arena-bounds check
 exactly against every shipped enemy-bullet speed; a new, slower bullet source must be added to
 `tests/integration/test_enemy_bullet_lifetime.gd`'s source list and the defaults re-derived.
-**Container (Ph15 t24):** `BulletPool.resolved_container()` = the `container` export, else the nearest ancestor in `CONTAINER_GROUP` (`projectile_container`: `WaveManager.enemy_container` via its setter, the hub's `EnemyContainer` in `sector_hub.tscn`, every `EscortContainer`), else the old `get_parent().get_parent()` (logged under `--verbose`). Gate `tests/integration/test_bullet_pool_container.gd`.
-`persist_after_owner_death` is built (Ph4) as a `BulletPool` `@export` (default false): with it on,
-the pool's `_exit_tree()` hands in-flight bullets over (recycle callable disconnected, `expired ->
-queue_free` one-shot) instead of `cancel_active()`, which ignores the flag. Pinned by
-`tests/unit/test_bullet_pool.gd`. An empty pool's `acquire()` returns null on every call but warns
-("Pool exhausted") only the first time that pool runs dry, and again only under `--verbose` (Ph10 t5:
-a refused shooter asks every tick, and the repeats overflowed the harness's 1 MiB gate output).
+The pool side of a projectile's end (container, `persist_after_owner_death`, an empty pool) is in [BULLET_POOL.md](../../BULLET_POOL.md).
 
 ## Shield
 

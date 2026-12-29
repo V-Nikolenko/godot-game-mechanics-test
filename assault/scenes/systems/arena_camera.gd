@@ -5,8 +5,8 @@
 ##   global_position stays permanently at the level origin (640, 360).
 ##   All player-follow panning is done through Camera2D.offset.
 ##   This keeps cam.global_position stable so:
-##     • EnemyPathMover's cam-scroll delta (cam.global_position.y - initial)
-##       is always 0 — enemies are never displaced by player panning.
+##     • anything that measures a scroll against cam.global_position (the camera's resting
+##       position) sees a delta of 0 — enemies are never displaced by player panning.
 ##   Spawn positions (WaveManager, Level1Director's bonus drones) resolve
 ##   against cam.global_position + cam.offset — the camera's CURRENT view, not its resting
 ##   position — so a delayed spawn lands relative to wherever the player has panned to by the time
@@ -34,7 +34,7 @@
 class_name ArenaCamera
 extends Camera2D
 
-## Scale factor applied to all spawn offsets and EnemyPathMover movements.
+## Scale factor applied to all spawn offsets (route points are drawn in view pixels and are not scaled).
 ## Keeps level_director spawn numbers in 640×360 "design units" that auto-scale.
 const WORLD_SCALE : float = 2.0
 const SCREEN_W : float = 1280.0

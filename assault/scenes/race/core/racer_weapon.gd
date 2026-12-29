@@ -11,7 +11,7 @@ func setup(host: RaceShip) -> void:
 	_pool = BulletPool.new()
 	_pool.bullet_scene = bullet_scene
 	_pool.pool_size = pool_size
-	## Parent under the racer so BulletPool resolves the EnemyContainer as grandparent.
+	## Parent under the racer so BulletPool resolves the EnemyContainer as grandparent (the race has no group ancestor, so the fallback is used).
 	host.add_child.call_deferred(_pool)
 
 func fire(from: Vector2, dir: Vector2, damage: int, speed: float) -> void:

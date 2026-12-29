@@ -1,6 +1,6 @@
 ## INTENT tests for the brain + mover contract on `BaseEnemy` (docs/plans/cmug33ldn00d3m52wfe1j6fct/
-## 3-plan.md): the physics tick (brain, then mover, once per frame), `suspend_ai()`, suspension by an
-## `EnemyPathMover` rail, the seedable rng, and the "no brain → inert" legacy path.
+## 3-plan.md): the physics tick (brain, then mover, once per frame), `suspend_ai()`, suspension by a
+## `RouteFollower` route, the seedable rng, and the "no brain → inert" legacy path.
 ##
 ## Fixture: `tests/helpers/fixture_enemy.tscn` — a `BaseEnemy` root with an `EnemyMover` and a
 ## configurable `fixture_brain.gd`. Every case except the real-frames one calls

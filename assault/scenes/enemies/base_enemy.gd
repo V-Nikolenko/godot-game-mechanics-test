@@ -16,7 +16,7 @@ const SMOKE_MIN_MAX_HEALTH := 40
 @onready var contact_hit_box: HitBox = get_node_or_null("ContactHitBox") as HitBox
 
 ## The direction the *art's nose* points in texture space, before any node rotation is applied.
-## Default is nose-down, the Assault path-mover convention (`EnemyPathMover`'s facing rule reads
+## Default is nose-down, the Assault convention (the route follower's facing rule and `EnemyMover` read
 ## this). A ported enemy whose art points up sets `-PI / 2` instead — `atan2(dir.x, -dir.y)` equals
 ## `dir.angle() + PI / 2`, so its on-screen facing is unchanged from before it declared this.
 @export var sprite_forward_angle: float = PI / 2
@@ -243,7 +243,7 @@ func _physics_process(delta: float) -> void:
 		_mover.step(delta)
 
 
-## Hands the enemy over to something else (a rail — `EnemyPathMover` calls this): the brain gets
+## Hands the enemy over to something else (a route — `RouteFollower` calls this): the brain gets
 ## `on_suspended()` once, the mover halts (it zeroes velocity, so the mover stays velocity's only
 ## writer), and the tick above never runs again. A live EMP window ends on this call. Idempotent. Timer-driven fire (`AttackController`
 ## on `_process`) is not touched, so a rail-driven ship keeps shooting as it always has; a

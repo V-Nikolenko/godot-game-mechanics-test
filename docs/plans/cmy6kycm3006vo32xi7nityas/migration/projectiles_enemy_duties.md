@@ -29,7 +29,7 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 | 103-107 | **Breakable armour is parts, not a mask** | merged | global_combat.md → Armour; ram_corvette/ENEMY.md → Armour |
 | 107-109 | The hull stays a full-size `HurtBox` | already there | global_combat.md → Armour; ram_corvette/ENEMY.md → Armour |
 | 109-111 | The armour's **shove** on touch | merged | global_combat.md → ContactProfile and ContactBlast |
-| 111-115 | Persistent enemy ordnance | already there | BULLET_POOL.md → Outliving the Owner; assault.md → Projectiles & bullet pool; global_combat.md → Armour |
+| 111-115 | Persistent enemy ordnance | already there | BULLET_POOL.md → Cancelling and outliving the owner; assault.md → Projectiles & bullet pool; global_combat.md → Armour |
 
 ## Wrecks, runtime hazards and the bullet pool
 
@@ -37,7 +37,7 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 |---|---|---|---|
 | 142-145 | **A wreck is cover for both sides | already there | wreck/HAZARD.md → Shots from both sides stop on it |
 | 145-146 | A runtime hazard (wreck | already there | PROJECT.md → Conventions; wreck/HAZARD.md → Runtime spawns |
-| 254 | **A `BulletPool` resolves its bullet container | already there | global_combat.md → Container; BULLET_POOL.md → Usage From a Ship |
+| 254 | **A `BulletPool` resolves its bullet container | already there | global_combat.md → Container; BULLET_POOL.md → The container |
 
 ## What a new enemy owes
 

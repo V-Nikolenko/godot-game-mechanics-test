@@ -1,6 +1,6 @@
 ## One live encounter: its members, their tethers, and the group rules that make them act as a unit
 ## (docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md §2.7). Membership is a **registry**, never a parent node: every ship lives
-## flat in `EnemyContainer` (a `BulletPool` resolves its container as the ship's grandparent).
+## flat in `EnemyContainer` (a `BulletPool` finds its container by its export, then by group `projectile_container`, and only then as the pool's grandparent).
 ##
 ## `tick()` runs after the members' own ticks (the director is the hub's last child, and hand-ticked rows tick members first):
 ## (1) **unit leash**, edge-triggered: on the tick a member *enters* LEASHED, every other member with a leash is ordered home

@@ -22,7 +22,7 @@ extends AsteroidBase
 @export var rng_seed: int = 0
 
 # Sampled in _process so we know how the big asteroid was moving at the
-# moment it died. EnemyPathMover sets global_position directly (without
+# moment it died. A `RouteFollower` sets global_position directly (without
 # touching velocity), so we can't read `velocity` here.
 var _prev_pos: Vector2
 var _last_velocity: Vector2 = Vector2.DOWN * 70.0

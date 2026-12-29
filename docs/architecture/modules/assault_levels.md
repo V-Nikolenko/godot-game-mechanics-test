@@ -136,7 +136,7 @@ On expiry `LevelDirector` **frees whatever is left** in the container before adv
 would ever remove it, and `_wait_enemies_cleared()` polls that same container, so a leftover would block the next `ENEMIES_CLEARED`
 section forever. The pending list of delayed spawns is kept. Each freed child takes `ScoreTracker`'s escape path (it emits
 `tree_exited` without `died`), so timing out costs the combo penalty (x0.75) per leftover that counts as an escape. The container is
-not enemies-only: `bullet_pool.gd` reparents in-flight bullets to `get_parent().get_parent()`, which for an enemy ship is this
+not enemies-only: `BulletPool` reparents in-flight bullets to its container (see [BULLET_POOL.md](../../BULLET_POOL.md)), which for an enemy ship is this
 container, so mines, rockets and shards are polled and freed too.
 
 **How the wait polls.** `_wait_enemies_cleared()` loops while the container has children **or `WaveManager.pending_count() > 0`**

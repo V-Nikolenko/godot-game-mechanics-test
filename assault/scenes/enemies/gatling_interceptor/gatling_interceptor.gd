@@ -12,9 +12,9 @@ extends BaseEnemy
 ## `rng` (a scene sub-resource would be shared by every Gatling). It runs AFTER its children's
 ## `_ready()`, so the brain builds its `EngagementBudget` on its first tick.
 ##
-## `StreamPool` is a direct child of this root: `BulletPool` resolves its container as
-## `get_parent().get_parent()`, so a pool authored under the `AttackController` would put live rounds
-## under the ship and they would move with it.
+## `StreamPool` is a direct child of this root: `BulletPool` takes its `container` export, else the nearest ancestor in group
+## `projectile_container`, and only then its grandparent (pool -> ship -> container). Where no ancestor is in the group (a bare test
+## harness) a pool authored under the `AttackController` would put live rounds under the ship and they would move with it.
 ##
 ## Route ships (Phase 15 t11): a `RouteFollower` suspends the brain for good and the ship fires only through
 ## `GatlingRouteActions` (`stream`, rounds from `StreamPool`). The rail fallback stream is gone.

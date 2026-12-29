@@ -33,8 +33,8 @@
 
 - `AimedAttack` + `ForwardAttack` — `AttackController`s, `driven_by_brain`, `enabled = false`;
 - `AimedPool` (Pulse Round, 20) and `ForwardPool` (Scatter Round, 8) — **direct children of the root**:
-  `BulletPool` resolves its container as `get_parent().get_parent()`, so a pool under a controller would carry its live
-  bullets with the ship. Gated by `tests/integration/test_fighter.gd`.
+  `BulletPool` takes its `container` export, else the nearest ancestor in group `projectile_container`, and only then its
+  grandparent, so where no ancestor is in the group a pool under a controller would carry its live bullets with the ship. Gated by `tests/integration/test_fighter.gd`.
 
 There is no `AIStateMachine` and no `states/` folder.
 

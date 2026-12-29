@@ -11,9 +11,9 @@ extends BaseEnemy
 ## shared by every fighter). It runs AFTER its children's `_ready()`, so the brain builds its
 ## `EngagementBudget` on its first tick.
 ##
-## Both bullet pools are direct children of this root: `BulletPool` resolves its container as
-## `get_parent().get_parent()`, so a pool authored under an `AttackController` would put live bullets
-## under the ship and they would move with it.
+## Both bullet pools are direct children of this root: `BulletPool` takes its `container` export, else the nearest ancestor in group
+## `projectile_container`, and only then its grandparent (pool -> ship -> container). Where no ancestor is in the group (a bare test
+## harness) a pool authored under an `AttackController` would put live bullets under the ship and they would move with it.
 ##
 ## Route ships (Phase 15 t11): a `RouteFollower` suspends the brain for good and the ship fires only through
 ## `FighterRouteActions` (`aimed_burst` / `forward_burst`, rounds from `AimedPool` / `ForwardPool`). The rail fallback weapon is gone.
