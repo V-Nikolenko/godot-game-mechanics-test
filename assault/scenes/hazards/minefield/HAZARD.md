@@ -31,6 +31,7 @@ Placed in the hub (`TacticalSpace/Minefield`, see Placement below); no Assault l
 - **Generated mines** draw their variant from the weights with the field's own seeded rng (position first, then variant, then a
   drift direction for a DRIFTING mine), so a seed builds the same field twice. A DRIFTING mine gets a random direction and
   `drift_leash` 120: it ping-pongs within 120 px of its place and never wanders off.
+- **Registered as hazards.** Every mine reports `kind = &"mine"` to `Hazards` (see [global_hazards.md](../../../../docs/architecture/modules/global_hazards.md) → *The hazard contract*), so ships steer round them by their own avoidance. Unlike a wreck, a mine does not come from a death roll and is placed in the scene, not in the `HazardContainer`.
 - **Dark and gone:** when the last mine is gone the beacon goes dark; the field frees itself 1 s later.
 - **Open Space:** the field is still. **Assault** (an `assault_arena` provider exists): the field moves itself down at
   `assault_drift_speed` (the wreck precedent for scrolling), frees itself once every mine is below

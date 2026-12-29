@@ -60,6 +60,7 @@
 | `engine_boost_module.gd` `_BOOST_DURATION` | the menu text says 0.4 s; the value is 0.55 s, and [Ship modules](../global/ship_modules/SHIP_MODULES.md) says 0.55 s | which duration is meant | 2026-12-28 |
 | `plasma_nova_module.gd`, `emp_blast_module.gd` `get_description()` | the menu text limits Plasma Nova to enemies "on screen" and EMP Blast to "nearby" enemies. Neither has a range limit | whether the text or the reach is wrong | 2026-12-28 |
 | `fortuna_station_01_race_mission_first_cup.tres` `mission_number` | First Cup is mission 1, as is Edelia's Orbit, so the two share a stored result and the race shows the other mission's stars | which number First Cup should have | 2026-12-28 |
+| `hazards.gd` `pulse_damage()` (reads only groups `enemies` and `player`) | allied fighters (group `allies`) take no hull stress from wells, reactor fields or engine wakes, no blast from an exploding wreck and no placed mine, although enemy beams and asteroids hurt them. [Hazards](game/systems/hazards.md#hull-stress) says so, and no document says whether it is meant | whether allied fighters should take hull stress and blasts | 2026-12-29 |
 
 ## Waiting for the weapon rework
 

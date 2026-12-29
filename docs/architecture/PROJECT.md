@@ -179,23 +179,6 @@ wait for their own pages; new text does not go here.
   max_rate, delta)` every tick from the actor's *current* velocity; the true heading then turns by
   at most `max_rate·delta` per tick, and a config that curves pins `turn_rate × speed ≤
   acceleration` so the mover can keep up. Recipe: [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
-- **Hazards (enemy rework phase 6):** (1) **hazards are sampled by the body** — a hazard node answers duck-typed
-  `hazard_info() -> HazardInfo` and registers in `_enter_tree()` / unregisters in `_exit_tree()` (a *pooled* hazard, i.e. a mine, registers on `launch()` instead) with the static `Hazards`
-  registry (`global/hazards/`); ships query `Hazards.accel_at / penalty_at / around`, no `Area2D` field, collision bit 12
-  stays unallocated, and a hazard never writes a ship's velocity, position or rotation. A **wall is a segment** (Phase 8):
-  `HazardInfo.segment_half != ZERO` makes `contains` / `penalty_at` / `around` measure to `closest_point()` and `context_avoid` steer round its
-  ends; `exempt_group` lets an actor in that group (a twin pair) ignore its own wall. With no segment hazard every result is bit-identical. (2) **The mover owns enemy drift** —
-  `EnemyMover` adds the pull as a decaying `HazardDrift`, applies the slow and the context-steering avoidance stage, and
-  exposes `own_velocity()` (`actor.velocity − drift`); a brain's "am I stopped / settled" gate reads that, never raw
-  `actor.velocity`. A committed attack is `mover.boost()` and ignores avoidance. With no hazard in reach, velocity and rotation
-  are bit-identical to before. (3) **Runtime hazards are spawned deferred into the `HazardContainer`** — wrecks, debris
-  fragments, Gravity Fields and reactor fields call `spawn_into(container, at, rot)` (a `call_deferred` attach, because kills
-  happen inside a physics flush); the container is the node in group `hazard_container` (level 1 and the hub), never the enemy
-  container; no container means nothing spawns and no rng is drawn. Randomness only from the dying enemy's seeded `rng`.
-  Direct hazard damage is `Hazards.pulse_damage`. **A big hull is reached at its hull, not its centre (Ph19):** the Heavy Gunship,
-  Carrier, Space Fortress and Dreadnought answer `hazard_hurt_box(at, radius)` / `hull_gap(at)` (`HullReach`), for `pulse_damage`
-  and for `EmpPulse`; a blast touching an armoured hull is paid by the nearest open part. The same four crush the wrecks they run
-  into (`HullCrusher`, placed structures only while `is_ramming()`). Details: [global_hazards.md](modules/global_hazards.md).
 - **The heavy ships and the battlefield (Phase 19).** Every shared change is opt-in (a duck-typed question or an export whose default
   is the old behaviour), so a world with no hazard, wreck or asteroid is bit-identical. (1) **A gun asks for its own line:**
   `TurretMount.line_clear(target)`, from the muzzle, is passed by the host brain as `can_fire` and is **never** asked inside `tick()`,

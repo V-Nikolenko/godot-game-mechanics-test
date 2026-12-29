@@ -428,48 +428,29 @@ the end-of-level debrief.
 
 ### Hazards
 
-Source: `assault/scenes/hazards/`.
+Source: `assault/scenes/hazards/`. Rules of play: [hazards](../../game/systems/hazards.md). Shared code (the registry, the
+field script, how ships feel and avoid hazards): [global_hazards.md](global_hazards.md). Values, scenes and tests are in each
+hazard's `HAZARD.md`:
 
-Hazards share `asteroid_base.gd` (`AsteroidBase`, which emits `died(world_position)` and
-splits into shards) and include `big_asteroid/`, `small_asteroid/`, and `laser_ray/`
-(telegraphed vertical laser columns lit by the level director). Asteroids are spawned by
-`WaveManager` like enemies: in level 1 as route spawns of the layout, from code through
-`WaveBuilder` (`b.big_asteroid()`, `b.small_asteroid()`). For per-hazard detail, see the source folders under `assault/scenes/hazards/<type>/`
-(each has its `.gd` + `.tscn`).
+- Asteroids: [big](../../../assault/scenes/hazards/big_asteroid/HAZARD.md), [small](../../../assault/scenes/hazards/small_asteroid/HAZARD.md)
+- [Laser Ray](../../../assault/scenes/hazards/laser_ray/HAZARD.md)
+- [Gravity Well](../../../assault/scenes/hazards/gravity_well/HAZARD.md)
+- [Energy Anomaly](../../../assault/scenes/hazards/energy_anomaly/HAZARD.md)
+- [Gravity Field](../../../assault/scenes/hazards/gravity_field/HAZARD.md)
+- [Reactor Field](../../../assault/scenes/hazards/reactor_field/HAZARD.md)
+- [Engine Wake](../../../assault/scenes/hazards/engine_wake/HAZARD.md)
+- [EMP Zone](../../../assault/scenes/hazards/emp_zone/HAZARD.md)
+- [Minefield](../../../assault/scenes/hazards/minefield/HAZARD.md), and the mines in [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md)
+- Wrecks: [HAZARD.md](../../../assault/scenes/hazards/wreck/HAZARD.md), below
 
-`LaserRay` is also used **outside** the wave path, as a component: the race gauntlet instances it
-with `race_hazard`/`loop`, and the retired space station's laser phase spawned it per volley. Its
-`hit_mask_override` export was added for that second case; since Phase 15 t5 level 1's columns and all 12 rays of
-`laser_wall.tscn` set it to 128 (player hurtbox): **level lasers hit only the player** (owner choice 10; a route ship cannot
-dodge). They also set **`physics_clock`**: every phase (the warning, INIT and INCREASE with lengths read from the
-`SpriteFrames`, the active span, DISSOLVE, the loop's OFF) is counted on the ray's own physics tick, a ray started on a tick
-counts from the next one, and the re-hit timer runs on physics; static `LaserRay.lethal_window(warn, active)` gives the lethal
-span from `start()` without instantiating anything. The race keeps the defaults (timers, full mask) — see
-[`laser_ray/HAZARD.md`](../../../assault/scenes/hazards/laser_ray/HAZARD.md).
+Both asteroids share `asteroid_base.gd` (`AsteroidBase`, which emits `died(world_position)` and splits into shards).
+`WaveManager` spawns asteroids like enemies: in level 1 as route spawns of the layout, from code through `WaveBuilder`
+(`b.big_asteroid()`, `b.small_asteroid()`).
 
-**Gravity Well (Phase 6 t6).** `assault/scenes/hazards/gravity_well/gravity_well.tscn` — a `GravityWell` (`class_name`, extends
-`HazardField`; `gravity_well.gd` adds the `_draw()` radius ring and `glow_strength()`, `gravity_well_glow.gd` draws the inner
-glow) with radius 420, core 90, pull 520, hull stress 5 / 0.5 s inside 150 px, over the t5 `swirl` sprite. No physics body, no
-LOS block; stress bypasses `EnemyShield` and a plated Ram deflects it. See
-[`HAZARD.md`](../../../assault/scenes/hazards/gravity_well/HAZARD.md); tests `tests/integration/test_gravity_well.gd`.
-
-**Energy Anomaly (Phase 6 t7).** `assault/scenes/hazards/energy_anomaly/energy_anomaly.tscn` — a plain `HazardField` (`kind
-&"anomaly"`) with radius 300, core 80, `tangential_force` 260 (an instance swirls the other way with −260) and the cycle
-TELEGRAPH 1.0 s / ACTIVE 2.5 s / QUIET 3.0 s; `avoid_weight` 0.7, 0 while QUIET. Only ACTIVE swirls. Its sprite carries
-`energy_anomaly_sprite.gd` (`EnergyAnomalySprite`), which follows `phase_changed` / `phase_progress()` for the look. See
-[`HAZARD.md`](../../../assault/scenes/hazards/energy_anomaly/HAZARD.md); tests `tests/integration/test_energy_anomaly.gd`.
-
-**Gravity Field (Phase 6 t17).** `assault/scenes/hazards/gravity_field/gravity_field.tscn` — a `GravityField` (`class_name`, extends
-`HazardField`; `gravity_field.gd` adds the radius ring and the sprite fade over the last 0.5 s): radius 150, `movement_penalty` 0.4,
-`duration` 3.5, `avoid_weight` 0.6, no pull or stress. A gravity bomb's `EnemyOrdnance._detonate()` leaves one at the blast point
-through the deferred `spawn_into(Hazards.container(tree), …)` (no container → nothing; mines, pursuit bombs and a defused bomb leave
-none). See [`HAZARD.md`](../../../assault/scenes/hazards/gravity_field/HAZARD.md); tests `tests/integration/test_enemy_ordnance.gd`.
-
-**EMP Zone (Phase 9 t11).** `assault/scenes/hazards/emp_zone/emp_zone.tscn` — `EmpZone` (`Node2D`, `emp_seconds` 2.0) composing a child `Field`
-`HazardField` (kind `&"emp_zone"`, radius 260, `avoid_weight` 0.6, cycle 1.0 / 0.25 / 4.75; never a `HazardField` subclass) and a code-drawn
-`EmpZoneArt` (arming ring shrinking to 0.6 · radius, `EmpRing` on the pulse). On each TELEGRAPH → ACTIVE edge it makes one
-`EmpPulse.emit(..., TARGET_ALL)`: the player, every enemy that answers EMP, and seekers. Scene-placed only (hub `TacticalSpace`, t13); no
-Assault level holds one in Phase 9. See [`HAZARD.md`](../../../assault/scenes/hazards/emp_zone/HAZARD.md); tests `tests/integration/test_emp_zone.gd`.
+`LaserRay` (telegraphed vertical laser columns lit by the level director) is also used **outside** the wave path, as a
+component: the race gauntlet instances it with `race_hazard` / `loop`, and an emitter mounted on an entity sets
+`hit_mask_override` so that the beam does not kill its own ship. Level 1's columns and the 12 rays of `laser_wall.tscn` set it
+to 128 and `physics_clock` on; see [`laser_ray/HAZARD.md`](../../../assault/scenes/hazards/laser_ray/HAZARD.md).
 
 **Wrecks, structures and debris (Phase 6 t10).** `assault/scenes/hazards/wreck/`: `Wreck` (`wreck.gd`, a `CharacterBody2D` on layer 1,
 group `wrecks`) runs `wreck_small` / `wreck_medium` / `wreck_large.tscn` (r 13 / 25 / 40, HP 200, Open Space life 40 s) and the placed

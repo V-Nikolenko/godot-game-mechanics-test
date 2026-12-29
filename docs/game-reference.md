@@ -248,7 +248,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Squads and messages | Ships of a group tell each other what has happened, and some change tactics. | Implemented | [global_enemy_ai.md](architecture/modules/global_enemy_ai.md#squadcomms) |
 | Boss phases and reinforcements | Large ships change their behaviour as they are damaged and launch escorts. | Implemented | [global_combat.md](architecture/modules/global_combat.md#boss-phase-ladder) |
 | Destructible parts | Large enemies are made of guns, engines and cores that are destroyed one by one. | Implemented | [global_combat.md](architecture/modules/global_combat.md#destructible-parts) |
-| Hazards | Dangers in the world that hurt, pull or block, and that enemies steer round. | Implemented | [global_hazards.md](architecture/modules/global_hazards.md#the-hazard-contract) |
+| Hazards | Dangers in the world that hurt, pull or block, and that enemies steer round. | Implemented | [hazards.md](game/systems/hazards.md) |
 | Wrecks and cover | Dead hulls that stop shots and block sight for both sides. | Implemented | [HAZARD.md](../assault/scenes/hazards/wreck/HAZARD.md) |
 | Ability jamming and EMP | Jamming fields and pulses that shut off abilities and stun ships. | Implemented | [PROJECT.md](architecture/PROJECT.md#conventions) |
 | Mission select and unlocking | Choosing a mission at a destination, with later ones locked until earlier ones are done. | Implemented | [open_space.md](architecture/modules/open_space.md#35-mission-select-overlay--missionselectmenu--missionlistitem) |

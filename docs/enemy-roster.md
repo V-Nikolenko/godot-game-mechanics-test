@@ -703,15 +703,14 @@ b.small_asteroid().route(b.straight_route(330, 0.0, -65, -400)).delay(0.3)
 
 ---
 
-### Hazard profile and wrecks (Phase 6)
+### Hazard profile and wrecks
 
-Every mover-driven enemy carries three flat `ShipConfig` hazard fields and three wreck fields (`@export_group("Hazards")`).
-Avoidance 0..1 is how readily the mover's context-steering stage steers round a hazard, margin is the skim distance in px,
-resistance 0..1 scales the pull and slow the ship feels. A `boost()` (every committed attack) ignores avoidance. The wreck
-columns are rolled once on death from the brain's seeded `rng`; with no `HazardContainer` nothing spawns. Wreck size:
-0 small, 1 medium, 2 large, or *hull pieces* for the four capital ships (`capital_wreck`, Phase 19). A route ship ignores avoidance (it flies its path). The Carrier and the Space Fortress also avoid nothing within 250 px of a
-fixed destination or in Assault; the Carrier drives out of a gravity well while an engine lives, and feels no pull in its Assault crossing or while its ram
-is armed.
+Rules of play: [hazards](game/systems/hazards.md) (pull, slow, burns, how enemies avoid them) and `wrecks_and_cover`. Every
+mover-driven enemy carries three flat `ShipConfig` hazard fields and three wreck fields (`@export_group("Hazards")`).
+Avoidance 0..1 is how readily the mover steers round a hazard, margin is the skim distance in px, resistance 0..1 scales the
+pull and slow the ship feels. The wreck columns are rolled once on death from the brain's seeded `rng`; with no
+`HazardContainer` nothing spawns. Wreck size: 0 small, 1 medium, 2 large, or *hull pieces* for the four capital ships
+(`capital_wreck`). The configs carry the values.
 
 | Enemy | avoidance | margin | resistance | wreck chance | wreck size | explosive chance |
 |---|---|---|---|---|---|---|
@@ -724,19 +723,19 @@ is armed.
 | Ram Corvette | 0.5 | 60 | 0.5 | 0.5 | medium | - |
 | Missile Corvette | 0.7 | 80 | 0.4 | 0.5 | medium | 0.5 |
 | Support Ship | 1.0 | 80 | 0.1 | 0.3 | small | - |
+| Mine Layer | 0.8 | 24 | 0.2 | 0.35 | medium | - |
+| Hacker Frigate | 0.7 | 80 | 0.4 | 0.4 | medium | - |
+| Hacker Disruptor | 0.7 | 80 | 0.4 | 0.4 | medium | - |
+| Laser Tender | 0.8 | 24 | 0.3 | 0.35 | medium | - |
+| Twin-Laser Drone | 0.6 | 16 | 0.1 | 0 | small | - |
+| Salvage Drone | 1.0 | 60 | 0.0 | 0 | small | - |
 | Heavy Gunship | 1.0 | 90 | 0.6 | 0.5 | 1 hull piece | - |
 | Carrier | 1.0 | 140 | 0.8 | 0.75 | 2 hull pieces | - |
 | Space Fortress | 1.0 | 190 | 0.95 | 1.0 | 3 hull pieces | - |
 | Dreadnought | 1.0 | 60 (4 s lookahead) | 0.85 | 1.0 | 3 hull pieces | - |
 
-Hazards as tools: the Sniper fires from the far side of a wreck, a solo Fighter or squad LEAD waits behind one (COVER) before a
-pass, and a Ram near a gravity well lines up its charge to shove the player in. Breaking a Ram plate throws a 12-damage
-`DebrisFragment`. See each `ENEMY.md` and `assault/scenes/hazards/*/HAZARD.md`.
+**The four heavy ships on the battlefield.** Heavy Gunship, Carrier, Space Fortress and Dreadnought (hull-edge blasts: [hazards](game/systems/hazards.md#big-ships)):
 
-**The four heavy ships on the battlefield (Phase 19).** Heavy Gunship, Carrier, Space Fortress and Dreadnought:
-
-- A mine, well, exploding wreck or EMP counts from the **hull's edge**. On the three armoured ships the nearest open part pays, one
-  part per blast; another ship's laser beam or ring pays the part it crosses.
 - Each gun holds fire when a wreck or asteroid is in **its own** way (rocket and torpedo launchers fire past cover). Guided
   missiles bend round cover unless you hug it (on Easy they never do, so cover always works).
 - Each breaks any wreck a ship left that it runs into; a charging Carrier or Dreadnought, or a boosting Gunship, also breaks a
@@ -746,7 +745,6 @@ pass, and a Ram near a gravity well lines up its charge to shove the player in. 
 - One trick each, in Open Space: the Gunship boosts behind a wreck when nearly dead, the Carrier's drones shield it from you until
   its core opens, the Fortress keeps danger zones between itself and you (on Easy it only avoids them; harder levels try
   harder), the Dreadnought drives you towards one (not on Easy).
-- A level's route ships (the Gunships and Carrier of level 1) feel no pull and keep their scripted flight and fire.
 
 ---
 
