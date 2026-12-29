@@ -207,3 +207,171 @@ Each needs a synthetic failing case in `test_an_element_document_off_the_shape_f
 - Add `enemy-roster.md:585` to §6.14, or hand it to t24.
 - Tell t23 to find its tests with `grep -rl AllyFighter tests`.
 - Point §4 at `test_enemy_docs.gd:4`.
+
+# Round 2
+
+VERDICT: APPROVED
+
+I read the revised `3-plan.md` (all of it), `tasks.json` (all 27 tasks: t1–t26 and t9b), the diff of `2-research.md` and
+`DECISIONS.md` since `3d46c7df`, and checked the plan's claims against the code, the system pages, `test_docs_integrity.gd`,
+`test_enemy_docs.gd`, and the phase 2 and phase 3 tools. Read-only runs today: phase 2 `check_migration.py coverage` → `coverage: ok`;
+phase 3 `check_move.py all` → `moves: ok (1718 rows, 23 records)`; `pointers.py` → `53 pointers, 0 lead to no heading`.
+`git diff --stat 3d46c7df HEAD` touches only the plan folder and `DECISIONS.md`, so `SOURCE = 3d46c7df` holds.
+
+## Round 1 findings
+
+| # | Finding | Resolved? | Evidence |
+|---|---|---|---|
+| 1 | Parallel conversions collide; record check judges against `HEAD` | **Yes** | `tasks.json`: a strict chain t1→t2→t3→t4→t5→t6→…→t9→t9b→t10→…→t26 (t6, t14, t20 also list t4). *For every task* → *One task at a time* (plan line 27), §1.3 line 100, §2.3 line 158, §11 line 565. The `UNCONVERTED` allow-list is gone: the shape check switches on per page with its status line (§3.1 item 1, line 205). Cross-page edits have one owner each: the let-go paragraph (t6), the `attack_warnings.md` rows (t10 for the Swarm, t15 for the Hacker), the fence cells (t17), and each boss its own `destructible_parts.md` line (§2.4). |
+| 2 | t14 links `BOMBS.md` without depending on t4 | **Yes** | t14 `dependsOn: ["t13","t4"]`; §6.12 line 399 states it. |
+| 3 | Boss sections refer to sections their tasks do not get; the leash row depends on order | **Yes** | New §2.4 holds the shared boss mapping, the `#parts` / `#parts-1` rule and the let-go ownership. t5–t8 list `2.4`, and §6.2–§6.5 no longer say "as §6.2" or "see §6.3". t6 alone corrects `encounters.md` (§6.3 line 317; t6 acceptance criteria). t5, t7 and t8 are told not to touch it. I checked the brains: `carrier_brain.gd:380`, `fortress_brain.gd:535` and `twin_laser_drone_brain.gd:149` build `AnchorIdle` with `lose_radius`. `dreadnought_config.tres:72-74` sets `lose_radius` 1800, `lose_seconds` 4.0 and `hunt_leash_radius` 1400. |
+| 4 | The bombs page would say the Bomber fires the torpedo and every bomb blinks | **Yes** | §6.1 lines 293–294 and t4's description and acceptance criteria are now right. `bomber.gd:42-44` has the gravity, mine and pursuit pools. `variant = 10` (`TORPEDO_TUBE`) appears only in `dreadnought.tscn`. `ENERGY_TORPEDO` is used only by `torpedo_tube_mount.gd`. `warning_time` is 1.0 in `gravity_bomb.tscn:22`, 0.0 in `pursuit_bomb.tscn:22` and 0.5 in `energy_torpedo.tscn:23`. `Bomber.drop()` overrides the gravity bomb's `warning_time` only, not the pursuit bomb's (`bomber.gd:104-125`). The `2-research.md` §D sentence is corrected. |
+| 5 | Three tasks are over the 45 KB limit | **Yes** (accepted remedy) | t9 is split into t9 (Fighter, 32.8 KB) and t9b (Gatling + `ROUNDS.md`). The Carrier (56 KB) and the Dreadnought (53 KB) stay one page per task under the rule "a run that cannot finish continues" (*For every task* line 28, §2.4, both task descriptions). Every other group measures 45 KB or less. |
+| 6 | The shape check is too weak | **Yes** | §3.1 now also requires `**Concepts:**`, the Design → Stats → Implementation order (per piece in `RACE_HAZARDS.md`), and the body patterns `IDEAS §`, `epic §`, `plan §` and `Phase \d+ t\d+`. §3.3 gives a failing synthetic case for each and passing safe cases (`Phase ladder`, `phase 2 of the fight`, `## Design checklist` between Design and Stats). `ROUNDS.md`, `ROCKETS.md` and `big_asteroid/HAZARD.md` pass every one of these today (I checked headings, Concepts and patterns). |
+| 7 | The weapons decision was narrowed without the owner | **Yes** | It is now listed as an owner choice with its default (Summary line 19). It is applied to every weapon in *For every task* line 42, §1.3 and §10. It is recorded in `DECISIONS.md` (Phase 4, *Truth and discrepancies*), and it matches `docs/discrepancies.md:7`. |
+| 8 | Missing per-task hints | **Yes** | *Undecided* lines are named: t7 for the Fortress 240 s (§6.4), t19 for the Power Source (§6.17), t21 for the graze, including the stale cell, and the dash panel (§6.19), and t20/t23 for allies (§6.18, §6.21). `enemy-roster.md:585` is in §6.15 and in t17's acceptance criteria (verified: "0.9 s warning line first"). t23 is told to `grep -rl AllyFighter tests`, and the list in §6.21 matches today's grep exactly. §4 names `test_enemy_docs.gd:4`, and a grep confirms the hit list (25 `ENEMY.md`, the roster, `templates/enemy.md`, `test_enemy_docs.gd`). |
+
+**All 8 round-1 findings are resolved.**
+
+## Fresh review: what holds
+
+- **planSections, task by task.** Each conversion task gets *For every task*, §2.1–§2.3, its own §6.x and §10; the four bosses also
+  get §2.4. I found no remaining reference to a section a task does not get.
+  - The §6.x texts now point only at §2.4 (given to t5–t8), at the audits, and at the earlier tasks' results.
+  - t1 gets §3 (with 3.1–3.3) and §2.3, which hold the area table and the page keys.
+  - t3 gets §5, §2.2 and §2.4 (the boss template's content).
+  - t24 gets §7. t25 gets §8 and §3.1 (`_combat_row_messages()`). t26 gets §9, §1.2, §11 and §12.
+- **Ordering.** The strict chain removes the collisions. The real content dependencies are respected inside it:
+  - t6, t14 and t20 come after t4 (`BOMBS.md`);
+  - t22 comes after t21 (the track mine);
+  - t10 comes after t5 (the Carrier's pointer to the Swarm);
+  - t17 comes after t16 (the twin beam rows in `BEAMS.md`);
+  - t24 and t25 come after every conversion.
+- **The gate design works with the existing code.**
+  - `_row_messages()` already compares only the label before ` — ` (`test_docs_integrity.gd:390`). So `Implemented — placed nowhere` on a
+    heading link to a page with `Implemented` passes, as §3.3 expects.
+  - `_slugs()` numbers duplicate anchors `-1`, so `#parts` / `#parts-1` is right.
+  - `_template_messages()` takes the gate script, so a boss-template test reuses it.
+  - Everything is cheap: file reads and regular expressions only.
+- **Facts spot-checked in the code.** These are true:
+  - Ordernance and torpedo tube:
+    - `Kind` enum (`PURSUIT_BOMB` = 2) and `hazard_pull_scale()` (`enemy_ordnance.gd:212`);
+    - `max_travel_margin` 120;
+    - gravity bomb lifetime 16 s / 1800 px;
+    - `Bomber._bomb_pool_size()`;
+    - tube `launch_speed` 160 and `charge_seconds` 1.0.
+  - Hijack pulse:
+    - `speed` 900 and `claim_radius` 16;
+    - lifetime 1.6 s / 1400 px (`hijack_pulse.tscn:11-12`);
+    - the config's `hijack_range` 650, `max_claims_per_pulse` 3, `pulse_telegraph` 0.9 and period 6–8.
+  - Values on system pages:
+    - the hijacked-rocket tuning on `jamming_and_emp.md:194`;
+    - the Swarm's 0.12 s (`BURST_COMMIT_LIGHT`) and the Hacker's 1.6 s on `attack_warnings.md`.
+  - Track mine: 30 / 0.4 / 46 / 8 in group `mines`.
+  - Heavy Gunship: `ContactHitBox` damage 30, against "20" at `assault.md:459`; the cue conflict at `assault_levels.md:457` / `487`;
+    `lose_radius` 1500.
+  - Other ships:
+    - Carrier `lose_radius` 1800 and `idle_radius` 220;
+    - idle profiles LOOP / LOOP / ESCORT;
+    - the Swarm's `boost_lead` read from the config (`swarm_drone.gd:67`).
+  - Rockets: `turn_rate` and `lead_max` exist with difficulty levers.
+  - Lasers:
+    - the fence's `telegraph_seconds` 0.8 is not overridden anywhere in the fence or emitter;
+    - `laser_wall.tscn` sets `hit_mask_override = 128`, and `ally_fighter.tscn`'s HurtBox is on layer 128, so allies die in it.
+  - Routes: no `*RouteActions` class exists outside the real `RouteActions`; the invented names are in exactly 8 enemy pages, the
+    roster and the discrepancy row.
+- **Scope.** Every item of the phase scope maps to a task or to §12 with a reason. The research weighs its approaches against each other
+  (A–E tables). Nothing duplicates an existing tool: `check_move.py` is a copy of phase 3's, and `rehome.py` is new because nothing did that before.
+
+## New findings
+
+All are minor. An implementing agent can handle each with the fix below, and none would make an unattended run write false
+documentation or stall the chain.
+
+### 1. Minor — the Fighter page already has a `**Status:**` text, so the t1 sweep may catch it
+
+**Task:** t1
+
+**Evidence**
+- `assault/scenes/enemies/fighter/ENEMY.md:7` reads `> **Status:** the brain flies attack runs — …` (a blockquote).
+- §3.1 item 1 (plan line 205) switches the check on for "each file that has a `**Status:**` line anywhere". It then says "Today exactly
+  `big_asteroid/HAZARD.md`, `ROUNDS.md`, `ROCKETS.md` have one".
+- t1's acceptance criteria say every other page is skipped.
+- A filter of the form `text.contains("**Status:**")` sweeps the Fighter page and fails t1's gate. The plan's fallback, "fix that page's
+  shape in t1", would then pull t9's conversion into t1.
+
+**Fix:** in §3.1, define the switch as "a line that begins with `**Status:**`", the same test `_row_messages()` uses at line 389. Say that
+the Fighter's `> **Status:**` blockquote does not count, and that t9 removes it.
+
+### 2. Minor — §6.10 tells t12 to move the Support Ship's shield timings out of a comparison table that §2.2 says stays
+
+**Task:** t12
+
+**Evidence**
+- §6.10 (line 380) and §2.2 (line 146) say to move "Support Ship repair, shield and regen (3.0 / 1.5 / 4.0, stated only there)" from
+  `health_and_armour.md`.
+- In `health_and_armour.md`, 3.0 / 1.5 / 4.0 is:
+  - the *Support Ship ward* row of the enemy-shield comparison table (line 212);
+  - and also the stated default "a shield that sets nothing of its own" (line 208; `enemy_shield.gd:60,64`).
+- Only the Stats rows *Support Ship repair* (line 204) and *Plates of a Ram Corvette* (line 205) are one element's values.
+- `support_ship_config.tres:32-34` sets the three timings explicitly.
+
+**Fix:** in §6.10, move only the *Support Ship repair* and *Ram plates* rows, leaving a link. The ward row stays in the comparison table.
+The Support Ship page states its own shield values (`shield_capacity`, `shield_regen_delay`, `shield_regen_seconds`,
+`shield_reboot_seconds`) in Stats and links the table.
+
+### 3. Minor — `rehome.py` re-homes only the phase 2 and phase 3 records, but this phase's own records are checked as a whole
+
+**Tasks:** t1 (and every later conversion)
+
+**Evidence**
+- Phase 3 `check_move.py`'s `records()` checks `home_problem()` for every row of every record in the folder, not just the running
+  task's.
+- In this phase, a later task that renames or removes a heading named as a home in an earlier task's `migration/tN.md` therefore fails
+  its own `check_move.py <key>`. Examples: rows homed into the roster's per-enemy sections that t24 cuts, or a Carrier row homed into a
+  Swarm heading.
+- §3.2 has `rehome.py` rewrite only the phase 2 and phase 3 folders.
+
+**Fix:** in §3.2, have `rehome.py` also rewrite the *Home* cells in `docs/plans/cmy8mfnbl01czo32xx4s3sexz/migration/`, and say in §2.3 that
+an earlier task's record of this phase may be re-homed this way. The failure message names the record, so the agent can also fix it
+by hand; this only makes the fix mechanical.
+
+### 4. Minor — the count of phase 3 sentences that survive only word for word is low
+
+**Tasks:** t9b, t11, t14, t17, t18, t19, t20 (and t21, t24)
+
+**Evidence**
+- I used phase 3's own `sentences()` / `owner()` and counted the phase 3 old sentences whose only living copy is under
+  `assault/scenes/` or in the roster. There are 117, not 82:
+  - `RACE_HAZARDS.md` 53;
+  - roster 33;
+  - `MINES.md` 8, `ROCKETS.md` 6, `ROUNDS.md` 1;
+  - 16 more spread over the Bomber, Fighter, Bonus Drone, Defense Turret, Shield Generator, Hacker, Laser Tender, Ram, Swarm, `BEAMS.md`,
+    Turret Group and Wreck pages.
+- The general rule in *For every task* (line 47) already covers them: run phase 3's `check_move.py all`, and add a row to the record it
+  names.
+- But §1.1 S2, §2.3 and §6.19 / §7 present 51 + 31 as the complete set, so an agent may be surprised.
+
+**Fix:** in §2.3, say "about 117, mostly in `RACE_HAZARDS.md` and the roster; also `MINES.md`, `ROCKETS.md` and single sentences on about a
+dozen element pages", and keep the general instruction.
+
+### 5. Minor — a wording conflict about who edits `test_docs_integrity.gd`
+
+**Task:** t3
+
+**Evidence**
+- §3.1 (line 196) says "only t25 changes it again" after t1.
+- But §5 (line 278) and *For every task* line 24 have t3 add `test_the_boss_template_satisfies_the_enemy_gate` to the same file.
+- t3 does not get §3.1, so it builds correctly. The sentence is only misleading for t25, which reads §3.1.
+
+**Fix:** in §3.1, say "only t3 (the boss-template test) and t25 change it again".
+
+## Calibration
+
+- None of the five findings can make the chain stall without a clear message, or make a page state something false:
+  - 1 and 3 fail loudly in the gate or the record check, with a message that names the cause;
+  - 2 conflicts with the plan's own border rule in §2.2, which t12 also receives;
+  - 4 is covered by the general rule;
+  - 5 is wording.
+- The two largest pages (t5, t6) are still a run-length risk. The plan names it and gives the continue rule, as phase 3 did.
+- The plan is ready for unattended implementation.
