@@ -57,7 +57,10 @@ comes back. This page is about the hub only; a mission has none of it (see [wave
 #### Ships that keep their own rules
 
 The Carrier, the Space Fortress, the Dreadnought and the Twin-Laser Drones keep their own rules in every group they belong to.
-They have no leash, no chase and no search: the moment you pass the let-go range they go home. A hit does not bring them
+They have no leash, no chase and no search. The Carrier, the Space Fortress and the Twin-Laser Drones go home the moment
+you pass the let-go range. The Dreadnought keeps hunting for a few seconds after that: it goes home only when you have
+stayed beyond its let-go range for that long, or when it has been led beyond its own hunt radius from its post (its values are on
+[its page](../../../assault/scenes/enemies/dreadnought/ENEMY.md#stats)). A hit does not bring any of them
 back, and a hit on a mate does not count for them. A mate that notices you still wakes the Carrier, the Space Fortress and
 the Dreadnought; the pair of Twin-Laser Drones is never woken that way (see [boss phases](boss_phases.md)).
 

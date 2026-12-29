@@ -9,18 +9,18 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 |---|---|---|---|
 | 47 | **Bosses are built from `global/boss/` | merged | global_combat.md → Boss phase ladder |
 | 47 | the Space Fortress (`assault/scenes/enemies/space_fortress/` | already there | space_fortress/ENEMY.md → The armoured hull; space_fortress/ENEMY.md → Phase ladder; global_combat.md → Boss phase ladder; global_combat.md → Boss reinforcements |
-| 47 | The Phase 12 **Dreadnought** | already there | dreadnought/ENEMY.md → Role |
+| 47 | The Phase 12 **Dreadnought** | already there | assault/scenes/enemies/dreadnought/ENEMY.md → Dreadnought |
 | 47 | shell built in t6, spawn and test through | merged | dreadnought/ENEMY.md → Spawn and test a Dreadnought |
 | 47 | movement in t7, where the brain owns the heading | merged | dreadnought/ENEMY.md → Movement |
 | 47 | weapons in t8, every WEAPON mount bound | already there | dreadnought/ENEMY.md → The per-part gate |
 | 47 | a movement row spawns `opts.bare` | moved | dreadnought/ENEMY.md → Spawn and test a Dreadnought |
 | 47 | its wake in t9 | already there | dreadnought/ENEMY.md → Engine wake; global_combat.md → Capital-ship exhaust trail |
 | 47 | its critical ram in t10 | already there | dreadnought/ENEMY.md → The critical ram; global_combat.md → Capital-ship ram |
-| 47 | its bays in t11 | already there | dreadnought/ENEMY.md → Interceptors from a wrecked weapon |
-| 47 | its Assault bullet density in t12 | already there | dreadnought/ENEMY.md → Measured Assault density; dreadnought/ENEMY.md → Art |
-| 47 | and its hub draw 22 in t14 | already there | dreadnought/ENEMY.md → Hub placement; dreadnought/ENEMY.md → Role; dreadnought/ENEMY.md → Design checklist |
-| 47 | It is the second: all eight parts | already there | dreadnought/ENEMY.md → Two phase tracks; global_combat.md → Boss phase ladder |
-| 47 | Never call a boss a "station" | merged | global_combat.md → Boss phase ladder; dreadnought/ENEMY.md → Role; space_fortress/ENEMY.md → Role |
+| 47 | its bays in t11 | already there | assault/scenes/enemies/dreadnought/ENEMY.md → Reinforcement bays |
+| 47 | its Assault bullet density in t12 | already there | assault/scenes/enemies/dreadnought/ENEMY.md → Tests; assault/scenes/enemies/dreadnought/ENEMY.md → Scene |
+| 47 | and its hub draw 22 in t14 | already there | assault/scenes/enemies/dreadnought/ENEMY.md → Placement; assault/scenes/enemies/dreadnought/ENEMY.md → Dreadnought; dreadnought/ENEMY.md → Design checklist |
+| 47 | It is the second: all eight parts | already there | assault/scenes/enemies/dreadnought/ENEMY.md → Phase driver; global_combat.md → Boss phase ladder |
+| 47 | Never call a boss a "station" | merged | global_combat.md → Boss phase ladder; assault/scenes/enemies/dreadnought/ENEMY.md → Dreadnought; space_fortress/ENEMY.md → Role |
 
 ## Destructible parts and their guns
 
