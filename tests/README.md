@@ -1595,6 +1595,51 @@ the ground hazards, and sweeps the project for any reference to the retired hub 
 placed later within a patrol's reach. What a new object in the hub must add to it is in
 [open_space.md](../docs/architecture/modules/open_space.md) → *Adding something to the hub*.
 
+The sweeps, and the margin each one demands:
+
+| Sweep | What it covers | Margin |
+|---|---|---|
+| Patrol | each group in `_patrol_groups()` (anchor, worst idle offset, `perceive_radius`) against every `MissionTrigger`, `PickupBase` and the player spawn | the distance to the nearest of them, minus idle offset, minus `perceive_radius`, must be above 0 |
+| A | every `TurretGroup` / `LaserFence` child of `EnemyContainer`: its fire reach (the largest over slots of the slot offset plus the larger of `perceive_radius` and the longest mount reach; 1360 px, the lance turret) against the spawn, triggers and pickups | more than 300 px (+544 px today) |
+| B | every patrol's idle ring against the site's footprint (largest slot offset plus body radius, plus the barrier's half length, plus 100 px: 416 px) | tightest is the Bomber, +761 px |
+| C | every `JammingStructure` under `EnemyContainer`: its `Field.radius` against the spawn, every `MissionTrigger` and every `PickupBase` | field radius plus 300 px, so the player is never jammed while spawning or waiting at a planet |
+| `TacticalSpace` | every element's position and `_element_radius()` against every patrol's anchor, and against the spawn, triggers and pickups | patrols: idle ring plus `perceive_radius` plus 100 px (tightest: the Bomber against the well, +427 px over it); the rest: radius plus 300 px |
+| `HeavyGround` | the same rules for its two elements, with the Heavy Gunship cleared by its idle ring plus 100 px only | tightest: the well against the Dreadnought (+120 px) and the derelict against the Sniper |
+
+Each sweep has a row that proves it can reject (a pickup, a jammer, a patrol or a well moved into the margin). Further pins:
+
+- The hub's Minefield clears the Mine Layer group by 586 px and the Gatling group by 775 px.
+- The Hacker's anchor is at least `idle_radius` 160 + `preferred_range` 720 + the jammer's field radius away from each jammer (the Hacker's anchor is about 1903 px from the sector jammer against 1520 needed).
+  The EMP zone is at least 500 px edge to edge from both jammer fields. The sector jammer's field covers at least two of the site's
+  turrets.
+- A Dreadnought's reach is `hunt_leash_radius` 1400 + `perceive_radius` 1100 = 2500 px; a row asserts every other anchor lies outside
+  it (the Heavy Gunship's and the Laser Tender's are about 2596 px away).
+- The Twin-Laser pair's worst idle offset is `rig_length / 2`, 210 px: the drones spawn either side of the anchor.
+- The `TacticalSpace` debris has speed 0, and a real Sniper is refused a line through each placed structure.
+- The idle Heavy Gunship circles for 60 s without entering the `HeavyGround` well.
+- An unengaged hub Carrier launches nothing in 30 s; with the player inside its `perceive_radius` it launches escorts into its
+  encounter.
+- A Heavy Gunship at 22.5° does not fit: it would stand about 120 px from the site and the sector jammer.
+
+Measured clearances of the patrols (distance to the nearest interactable minus idle offset minus `perceive_radius`), at the time
+they were last measured; the test computes them again on every run:
+
+| Patrol | Clearance | Nearest |
+|---|---|---|
+| Fighters | +233 px | `LoreLogFortunaManifest` |
+| Gatlings | +89 px | `ShipBoostUpPickup` (the tightest of all) |
+| Sniper | +145 px | `fortuna_station` |
+| Bomber | +253 px | `edelia` |
+| Ram Corvette and Support Ship | +309 px | `voeter_k05m` |
+| Missile Corvette | +417 px | `ShipBoostUpPickup` |
+| Mine Layer | +1036 px | |
+| Laser Tender, Twin-Laser pair | +1104 px, +1109 px | |
+| Hacker | +1081 px | |
+| Carrier (idle offset is its `idle_radius` 220 plus its 900 px leash) | +597.7 px | |
+| Space Fortress (idle offset is its 600 px zone plus the 176 px hull) | +1376.8 px | |
+
+A pickup or planet placed closer than these clearances to a patrol fails the sweep.
+
 ### The Strike Group replay
 
 `integration/test_emergent_strike_group.gd` spawns one `strike_group` through `EncounterDirector.spawn_at()` into an Open Space

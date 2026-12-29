@@ -11,7 +11,7 @@ arguments), `SquadComms.react_cooldown`
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 130 | **Hub placement (Phase 10 t10):** | merged | modules/open_space.md → Heavy ships in the hub |
+| 130 | **Hub placement (Phase 10 t10):** | merged | modules/open_space.md → Patrols |
 | 266 | **Open Space enemies belong to encounters | already there | modules/open_space.md → The encounter director |
 | 266 | because `BulletPool` resolves its container as the ship's grandparent | wrong | `global/components/bullet_pool.gd` `resolved_container()`: the grandparent is only the last fallback, after the `container` export and group `projectile_container`. Ships still stay flat in `EnemyContainer`. The old reason in PROJECT.md has a row in `docs/discrepancies.md` |
 | 266 | spawns the hub's 16 ambient encounters | already there | modules/open_space.md → The encounter director |
@@ -57,6 +57,6 @@ arguments), `SquadComms.react_cooldown`
 | 443-448 | `tests/integration/test_sector_hub_patrol.gd` is a | merged | modules/open_space.md → Adding something to the hub; tests/README.md → The hub clearance check |
 | 449-451 | Phase 3 shooters joined it: | merged | modules/open_space.md → Patrols |
 | 452-453 | Phase 7 added the Mine Layer | already there | modules/open_space.md → Patrols |
-| 454-457 | Phase 8 (t18) added the Laser Tender | merged | modules/open_space.md → Defended derelict site; modules/open_space.md → Adding something to the hub |
-| 458-460 | Phase 9 (t13) added the Hacker Frigate | merged | modules/open_space.md → Electronic warfare in the hub; modules/open_space.md → Adding something to the hub |
-| 461-462 | Phase 19 (t16) added `HeavyGround` | merged | modules/open_space.md → Heavy ground; modules/open_space.md → Adding something to the hub |
+| 454-457 | Phase 8 (t18) added the Laser Tender | merged | modules/open_space.md → Placed sites; modules/open_space.md → Adding something to the hub |
+| 458-460 | Phase 9 (t13) added the Hacker Frigate | merged | modules/open_space.md → Placed sites; modules/open_space.md → Adding something to the hub |
+| 461-462 | Phase 19 (t16) added `HeavyGround` | merged | modules/open_space.md → Placed sites; modules/open_space.md → Adding something to the hub |

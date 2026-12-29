@@ -250,79 +250,114 @@ Covered by `tests/integration/test_open_space_flight_feel.gd`: `_step_bank()` dr
 
 #### Patrols
 
-`SectorHub._spawn_patrol()` (`open_space/scenes/levels/sector_hub.gd`) spawns the hub's ambient
-patrols (dynamic encounters and the Salvage Drone come from the `EncounterDirector`, below). It reuses the Assault roster's Tier-1 drones directly — `assault/scenes/enemies/
-swarm_drone/swarm_drone.tscn` and `.../razor_drone/razor_drone.tscn` — rather than a hub-local
-enemy scene; see [`./assault.md`](./assault.md) and each drone's own `ENEMY.md` for behaviour.
-The `PatrolDrone` this replaced (a straight-line-drift `CharacterBody2D` with no AI) is gone.
+Who patrols where (post, sight, leash, threat) is the table in [encounters](../../game/systems/encounters.md#patrols). This part is
+how the hub builds them. `SectorHub._spawn_patrol()` (`open_space/scenes/levels/sector_hub.gd`) hands
+`EncounterCatalog.hub_ambient(self)` to `EncounterDirector.spawn_ambient()`: 16 definitions for 17 groups (the Ram Corvette and
+the Support Ship share one). The ships are the Assault roster's own scenes; the hub has no enemy scene of its own. Behaviour is in
+[assault.md](./assault.md) and each ship's `ENEMY.md`.
 
-The Fighter and Gatling Interceptor (`.../fighter/fighter.tscn`, `.../gatling_interceptor/gatling_interceptor.tscn`) join them as a squad of 2 each (`SHOOTER_SQUAD_SIZE`), on a wider ring: `shooter_ring_radius` (`1500`), `fighter_anchor_bearing_deg` (`180`, left of the hub) and `gatling_anchor_bearing_deg` (`0`, right). Each pair shares one `SquadController` and one `patrol_anchor`, set on the brains before `add_child()`; their rng seeds are drawn from `patrol_seed` after the drones', so the drones' seeds did not move. Measured clearances (distance to the nearest interactable − `idle_radius` − `perceive_radius`): fighter +233 px (`LoreLogFortunaManifest`), Gatling +89 px (`ShipBoostUpPickup`), so a pickup placed closer than that fails the sweep.
+**Draw order.** `patrol_seed` (`0` = randomize) seeds one `RandomNumberGenerator`. `spawn_ambient()` sorts every entry by its
+`order` in the catalog and draws one seed per ship from that generator, in that order, for the ship's `EnemyBrain.rng_seed`.
+With `squad_size` 4 the draws are:
 
-The Sniper, Bomber and Ram Corvette (`.../sniper/sniper.tscn`, `.../bomber/bomber.tscn`, `.../ram_corvette/ram_corvette.tscn`) are lone patrols on a third ring: `specialist_ring_radius` (`1700`), `sniper_anchor_bearing_deg` (`135`), `bomber_anchor_bearing_deg` (`45`) and `ram_anchor_bearing_deg` (`225`); 315 deg is left free. Each brain gets its `patrol_anchor` and a seed (draws 10-12, after all earlier groups) before `add_child()`, then idles and notices the player as described in each `ENEMY.md` "Hub idle". Measured clearances: Sniper +145 px (`fortuna_station`), Bomber +253 px (`edelia`), Ram Corvette +309 px (`voeter_k05m`). Bomber ordnance lands in `EnemyContainer`. Pinned in `tests/integration/test_sector_hub_patrol.gd`.
+| Draw | Ship |
+|---|---|
+| 1-4 | Swarm Drones |
+| 5 | Razor Drone |
+| 6-7 | Fighters |
+| 8-9 | Gatling Interceptors |
+| 10, 11 | Sniper, Bomber |
+| 12, 13, 14 | Ram Corvette, Missile Corvette, Support Ship |
+| 15, 16 | Mine Layer, Laser Tender |
+| 17 | Twin-Laser Drone pair: the pair spawner's seed; drone A takes it, drone B takes it + 1 |
+| 18-22 | Hacker Frigate, Heavy Gunship, Carrier, Space Fortress, Dreadnought |
 
-The Missile Corvette (`.../missile_corvette/missile_corvette.tscn`) patrols the free 315 deg diagonal on a fourth ring, `missile_corvette_ring_radius` (`1900`) / `missile_corvette_anchor_bearing_deg` (`315`), with seed draw 13: anchor (1344, -1344), nearest interactable 1287 px (`ShipBoostUpPickup`), clearance 1287 - 150 - 720 = +417 px. The Support Ship (`.../support_ship/support_ship.tscn`) has no anchor of its own: it shares the Ram Corvette's (seed draw 14), and its idle / perceive radii (150 / 600) equal the Ram's, so the Ram's +309 px clearance holds. Once both engage it wards the Ram (Support + Ram). A hub corvette's rockets land in `EnemyContainer`. Pinned in `tests/integration/test_sector_hub_patrol.gd`.
+The Dreadnought is the last ambient draw (22 draws, 23 ships). A new patrol is appended after it, so no earlier seed moves; a
+different `squad_size` shifts every draw after the Swarm's. The reason to keep this order is `test_sector_hub_patrol.gd`, which
+pins every seed against a fixed `patrol_seed`.
 
-The Mine Layer (`.../mine_layer/mine_layer.tscn`, Phase 7) patrols a fifth ring: `mine_layer_ring_radius` (`2600`) / `mine_layer_anchor_bearing_deg` (`-22.5`), seed draw 15, anchor about (2402, -995), nearest interactable 1846 px (clearance +1036 px past idle + perceive). Its mines land in `EnemyContainer` and persist (Open Space `mine_life` 0). `TacticalSpace/Minefield` (3300, 560) is a placed RING of 9 mines (`rng_seed` 7, hostility ALL, element radius 400 px incl. the drift leash) that clears the Mine Layer group by 586 px and the Gatling group by 775 px. Pinned in `tests/integration/test_sector_hub_patrol.gd`.
+**Exports on `sector_hub.gd`.** `patrol_seed`, `squad_size` (`4`), `encounter_seed` and `dynamic_encounters` (off = only the
+ambient patrols). Each group also has `<name>_ring_radius` and `<name>_anchor_bearing_deg`: its anchor is
+`Vector2.RIGHT.rotated(bearing) * ring_radius`. The rings are shared:
 
-The Laser Tender (`.../laser_tender/laser_tender.tscn`, Phase 8) and a standalone Twin-Laser Drone pair share the 2600 ring: `laser_tender_ring_radius` / `laser_tender_anchor_bearing_deg` (`2600` / `112.5`, anchor about (-995, 2402), seed draw 16) and `twin_pair_ring_radius` / `twin_pair_anchor_bearing_deg` (`2600` / `-157.5`, anchor about (-2402, -995), seed draw 17). The pair is a `TwinLaserPairSpawn` placed on its anchor with draw 17 as its `rng_seed` (drone A draw 17, drone B draw 17 + 1); `_spawn_patrol()` calls `spawn_pair()` at once, so both drones exist on frame 0, and the spawner frees itself at the end of the frame (it stays a queued `EnemyContainer` child until then: count live children). Nearest other anchors: the Sniper's and the Ram's, 1218 px. Clearances past idle + perceive: tender +1104 px, pair +1109 px (its worst idle offset is `rig_length / 2` 210 px: the drones spawn either side of the anchor). Both idle at frame 0. Pinned in `tests/integration/test_sector_hub_patrol.gd`.
+| Export prefix | Ring | Groups |
+|---|---|---|
+| `patrol_ring_radius` with `swarm_` and `razor_` bearings | 1300 | Swarm squad, Razor Drone |
+| `shooter_ring_radius` with `fighter_` and `gatling_` | 1500 | Fighter pair, Gatling pair |
+| `specialist_ring_radius` with `sniper_`, `bomber_` and `ram_` | 1700 | Sniper, Bomber, Ram Corvette and Support Ship |
+| `missile_corvette_` | 1900 | Missile Corvette |
+| `mine_layer_`, `laser_tender_`, `twin_pair_`, `hacker_`, `heavy_gunship_` | 2600 | one group each |
+| `carrier_` | 3400 | Carrier |
+| `fortress_` | 4200 | Space Fortress |
+| `dreadnought_` | 4800 | Dreadnought |
 
-**Electronic warfare in the hub (Phase 9, t13).** The Hacker Frigate (`.../hacker_frigate/hacker_frigate.tscn`) takes **draw 18** on the same 2600 ring: `hacker_ring_radius` / `hacker_anchor_bearing_deg` (`2600` / `67.5`, anchor about (995, 2402); -22.5, 112.5 and -157.5 are taken), appended after draw 17 so every earlier seed is unchanged; it is the last brain in `EnemyContainer`, and `test_sector_hub_patrol.gd::_patrol_groups()` lists it (`"Hacker"`, idle 160, perceive 760) so every sweep covers it (nearest interactable clears idle + perceive by +1081 px). Three scene placements, none a draw: a `SectorJammer` at (2260, 980) beside `HubDefenseSite` (its r 640 field covers the site's turrets; since Phase 20 t3 the site's `jammer_path` links it: faster turrets while it is lit, a 2 s stun when it dies, and the site's beams spare it; it is still not a power provider), a `PulsedJammer` at (2900, 0) (r 300, next to the Ph6 / Ph7 hazards so a crossing is a timing choice) — **both under `EnemyContainer`, like every enemy**, because `_element_radius()` reads a `BaseEnemy` in `TacticalSpace` as radius 0 and the radius-aware sweeps would skip it (a row fails any `JammingStructure` there) — and one `EmpZone` at (3100, 2300) in `TacticalSpace` (r 260, read by `_element_radius()`; the Ph6 sweep applies to it unchanged). **Sweep C** (`test_sector_hub_patrol.gd`): every `JammingStructure` under `EnemyContainer` keeps its `Field.radius` + 300 px clear of the spawn, every `MissionTrigger` and every `PickupBase`, so the player is never jammed while spawning or dwelling at a planet; a synthetic jammer inside the margin fails it. Also pinned: the Hacker's anchor is ≥ `idle_radius` 160 + `preferred_range` 720 + the jammer's field radius from each jammer (the site's is 1903 px from the sector jammer against 1520 needed), the EMP zone is ≥ 500 px edge to edge from both fields, and the sector jammer's field covers at least two site turrets.
+The Support Ship has no export: it takes the Ram Corvette's anchor and encounter. The first ring is 1300 and not 1000 because at
+1000 the nearest pickup was only 285 px clear of the Razor's idle ring, short of its 450 px sight range.
 
-**Heavy ships in the hub (Phase 10, t10).** `sector_hub.gd` appends draw 19, a Heavy Gunship (`heavy_gunship_ring_radius` / `heavy_gunship_anchor_bearing_deg`, `2600` / `157.5`, anchor about (-2402, 995)), and draw 20, a Carrier (`carrier_ring_radius` / `carrier_anchor_bearing_deg`, `3400` / `-112.5`, anchor about (-1301, -3141)), after the Hacker, so every earlier seed is unchanged; they are the last two brains in `EnemyContainer`. Both get `patrol_anchor` and `rng_seed` before `add_child()` and idle (`start_engaged` false). `test_sector_hub_patrol.gd::_patrol_groups()` lists `"Heavy Gunship"` (idle 180, perceive 900) and `"Carrier"` (footprint `idle_radius` 220 + `leash_radius` 900, perceive 1100), so every sweep covers them (Carrier: nearest interactable clears footprint + perceive by +597.7 px). Pre-approved levers, not needed: the gunship to -67.5 degrees, the carrier ring anywhere in 3200-3800. An unengaged hub carrier launches nothing in 30 s; with the player inside its perceive radius it notices, then its first hangar launches escorts into `<carrier>Escorts`, which join its encounter. The escort container is a sibling of the carrier, inside `EnemyContainer`. A bearing of 22.5 degrees is unusable for the gunship: it is about 120 px from `HubDefenseSite` and the sector jammer.
+**Setup before `add_child()`.** Each ship's brain gets its `patrol_anchor` and its `rng_seed` before it enters the tree: a
+`SwarmDrone`'s `_ready()` joins its squad at once. The Swarm, the Fighters and the Gatlings each share one `SquadController` and
+one anchor; every other ship patrols its own anchor, except the Support Ship. The Space Fortress's anchor is the centre of its 600 px
+combat zone.
 
-**The Space Fortress in the hub (Phase 11, t13).** `sector_hub.gd` appends draw 21, one Space Fortress (`fortress_ring_radius` / `fortress_anchor_bearing_deg`, `4200` / `-45`, anchor about (2970, -2970)), after the Carrier, so every earlier seed is unchanged; it is the last brain in `EnemyContainer`. `patrol_anchor` (the centre of its 600 px combat zone) and `rng_seed` are set before `add_child()`; it idles on `AnchorIdle` (`start_engaged` false), so at frame 0 it is IDLE and `is_engaged()` is false. Its escort container is created lazily on the first launch, so frame 0 adds no child. `test_sector_hub_patrol.gd::_patrol_groups()` lists `"Space Fortress"` (idle offset `zone_radius` 600 + hull radius 176, perceive 1400), so every sweep covers it (nearest interactable clears footprint + perceive by +1376.8 px; anchor spacing > 1000 px). Hard counts: 16 groups, 22 brains, 21 draws, 22 live children. Pre-approved levers, not needed: ring 3800-4600, bearing -45 ± 22.5 degrees. The hub calls it the Space Fortress; "Fortuna Space Station" is a `MissionTrigger`.
+**Idle.** The hub has no `ArenaCamera`, so `EnemyWorld.arena()` finds no provider and each brain builds an `AnchorIdle`
+(`global/enemy_ai/anchor_idle.gd`) around its anchor and starts idle (`start_engaged` false). A ship notices the player only when
+the player is within `perceive_radius` of the live ship, not of the anchor. Nobody notices on frame 0. Every round, mine and rocket a
+hub ship fires lands in `EnemyContainer`; a hub Mine Layer's mines persist (`open_space_mine_life` 0). The Twin-Laser pair spawner
+makes both drones on frame 0 and frees itself at the end of that frame, so count live children, not the spawner.
 
-**The Dreadnought in the hub (Phase 12, t14).** `sector_hub.gd` appends draw 22, one Dreadnought (`dreadnought_ring_radius` / `dreadnought_anchor_bearing_deg`, `4800` / `135`, anchor about (-3394, 3394)), after the fortress, so every earlier seed is unchanged; it is the last brain in `EnemyContainer`. `patrol_anchor` and `rng_seed` are set before `add_child()`; it idles on `AnchorIdle` (`start_engaged` false). `_patrol_groups()` lists `"Dreadnought"` (footprint `hunt_leash_radius` 1400, perceive 1100: its reach is 2500 px), and a row asserts every other patrol anchor lies outside that reach (the Heavy Gunship and Laser Tender are about 2596 px away). A chase can still drag it into a neighbour's fight once engaged: intended, Ph13 / Ph14 own encounters. Hard counts: 17 groups, 23 brains, 22 draws, 23 live children.
-
-- `@export var patrol_seed`, `squad_size` (`4`), `patrol_ring_radius` (`1300`),
-  `swarm_anchor_bearing_deg` (`90`, below the hub) and `razor_anchor_bearing_deg` (`270`, above
-  it) — both anchors sit `patrol_ring_radius` px from the origin on `Vector2.RIGHT.rotated(bearing)`.
-  `patrol_ring_radius` is 1300, not the 1000 the drones' own idle-radius/perceive-radius geometry
-  would suggest is enough — see `docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECISIONS.md`, Phase 2,
-  "t16-hub-patrol", for the closer pickup the smaller radius missed.
-- `patrol_seed` (`0` = randomize) seeds a local `RandomNumberGenerator` that in turn draws each
-  spawned drone's own `EnemyBrain.rng_seed`, so the whole patrol is reproducible.
-- One `SquadController` (`global/enemy_ai/squad_controller.gd`) is shared by the whole Swarm
-  squad, along with one shared `patrol_anchor`; the Razor Drone patrols its own `patrol_anchor`
-  alone. Both anchors are set directly on each drone's `Brain` node before `add_child()`, since a
-  `SwarmDrone`'s own `_ready()` joins its `squad` immediately.
-- With no `ArenaCamera` in the hub, `EnemyWorld.arena()` finds no provider, so both drones' brains
-  build an `AnchorIdle` (`global/enemy_ai/anchor_idle.gd`) around their anchor and start idling —
-  they never start in combat the way an Assault spawn does — and notice the player only once it
-  is within `perceive_radius` of the live drone (not the anchor).
-- `tests/integration/test_sector_hub_patrol.gd` pins the geometry (every `MissionTrigger` and
-  `PickupBase` child of the hub, plus the player spawn, clears each group's own idle ring plus its
-  `perceive_radius`), that nobody perceives the player on frame 0, that a fixed `patrol_seed`
-  reproduces the same derived rng seeds, and that a Razor pulse bullet's parent (and a fighter Pulse and a Gatling round's) is the hub's
-  `EnemyContainer` — and sweeps the whole project to confirm no `PatrolDrone` reference remains.
-- **Known gap:** no headless test can confirm the drones stay quiet while the player dwells at a
-  planet's mission trigger or browses the pickup bench — hand-playtest that before relying on the
-  geometry pin alone.
+**Known gap.** No headless test shows that the drones stay quiet while the player waits at a planet or browses the pickup bench.
+Hand-play that before relying on the clearance check alone.
 
 #### Placed sites
 
-**Defended derelict site (Phase 8, t18).** `EnemyContainer` holds one scene child, `HubDefenseSite` (`assault/scenes/structures/turret_group/presets/hub_defense_site.tscn`) at (2520, 1040), guarding the TacticalSpace derelicts: a heavy emplacement, a sweep-beam, a rocket-battery and a lance turret, a shield generator, a power source and a CYCLE laser barrier (`laser_fence/hub_barrier.tscn`). It is a `TurretGroup`, so its seven members spawn deferred into `EnemyContainer` on the hub's first frame, all powered, and the generator bubbles every member but itself and the barrier's posts; it draws nothing from `patrol_seed`. Two sweeps in `test_sector_hub_patrol.gd` hold it in place: **A**, every `TurretGroup` / `LaserFence` child of `EnemyContainer` keeps its fire reach (max over slots of |offset| + max(`perceive_radius`, the largest mount reach): 1360 px, the lance turret) more than 300 px off the player spawn, every `MissionTrigger` and every `PickupBase` (+544 px today); **B**, every patrol group's idle ring clears the site's footprint (max over slots of |offset| + body radius, + the barrier's half length, + 100 px: 416 px; tightest the Bomber, +761 px). Each has a rejecting boundary. Headless frame time of the whole hub (600 frames, `TIME_PHYSICS_PROCESS + TIME_PROCESS`): ≈ 9.1 ms with the site, ≈ 7.9 ms without.
+Everything below is a node of `sector_hub.tscn`, so none of it draws from `patrol_seed` and none of it is an encounter. The
+`Background` rect spans x -3800 to 4400 so that every ground sits on the hub's backdrop.
 
-**Tactical space (Phase 6, t18).** `sector_hub.tscn` carries a `TacticalSpace` `Node2D` at the hub origin whose children are plain scene instances, so it draws nothing from `patrol_seed` and every seed above is unchanged: a `gravity_well.tscn` at (2956, 1225) (bearing 22.5 deg on a 3200 px ring, between the Gatling at 0 deg and the Bomber at 45 deg), an `energy_anomaly.tscn` 700 px behind it at (3656, 1225), a cover line of `structure_station_module`, `structure_cargo_platform` and `structure_satellite` 500 px from the well on the hub side (lifetime 0, no drift: solid but harmless while still), and three `debris_drift.tscn` pieces with `speed` 0 and `lifetime` 0 that spin in place. A patrol chases the player inside its `lose_radius` (1300 px for the Ram and Sniper), so the player can lead one onto the well. The `Background` rect's right edge moved from 1720 to 4400 so the space sits on the hub's backdrop. Positions are whatever the sweep in `tests/integration/test_sector_hub_patrol.gd` accepts: every element clears every patrol group's anchor by hazard radius + worst idle offset + `perceive_radius` + 100 px (tightest: the Bomber against the well, +427 px over the rule), and every `MissionTrigger`, `PickupBase` and the player spawn by radius + 300 px. The same file asserts the placed debris has speed 0, that a real Sniper is refused a line through each structure, and that the patrol seeds, composition and frame-0 idleness hold with the space's hazards registered.
+| Node | Parent | Where | What it is |
+|---|---|---|---|
+| `HubDefenseSite` | `EnemyContainer` | (2520, 1040) | The defended derelict site: a `TurretGroup` preset (`assault/scenes/structures/turret_group/presets/hub_defense_site.tscn`) of seven members: heavy emplacement, sweep-beam, rocket battery, lance turret, shield generator, power source and a cycling laser barrier. They spawn deferred into `EnemyContainer` on the hub's first frame, all powered. Its `jammer_path` links the `SectorJammer` |
+| `SectorJammer` | `EnemyContainer` | (2260, 980) | Field radius 640, beside the site; the site's turrets lie inside it |
+| `PulsedJammer` | `EnemyContainer` | (2900, 0) | Field radius 300, next to the hazards, so crossing it is a timing choice |
+| `EncounterObjective` | hub | (2520, 1040) | The `derelict_site` point that the Convoy and the Carrier escort gather at |
+| `TacticalSpace` | hub, at the origin | see below | Plain scene instances: the east ground |
+| `HeavyGround` | hub, at the origin | see below | Plain scene instances: the Heavy Gunship's ground |
 
-**Heavy ground (Phase 19, t16).** `sector_hub.tscn` also carries `HeavyGround`, a `Node2D` at the hub origin beside `TacticalSpace`: a second `gravity_well.tscn` at (-2900, 395), 780 px from the Heavy Gunship's anchor, and one permanent `structure_station_module` derelict (r 45) at (-2130, 690), 409 px from it on the hub side. They exist so the heavy ships' hazard and cover behaviour (well pull and avoidance, guns holding behind a wreck, the emergency boost into cover) can be met in play; the `TacticalSpace` well is over 2,000 px from every heavy ship. Both are scene nodes, so no `patrol_seed` draw moves and `EncounterDirector` is unchanged. The `Background` rect's left edge moved from -2280 to -3800 so the ground sits on the hub's backdrop. **Sweep** (`test_sector_hub_patrol.gd`): the `TacticalSpace` rules (every patrol's idle ring + `perceive_radius` + 100 px; every trigger, pickup and the spawn by radius + 300 px) with one named exception, `"Heavy Gunship"`, which is cleared by its idle ring + 100 px only, because this is its ground (both elements sit inside its 900 px `perceive_radius`). Tightest: the well against the Dreadnought (+120 px over its footprint and perceive) and the derelict against the Sniper. Rows also pin that a well moved onto the twin pair is rejected, that the idle gunship circles for 60 s without entering the field, and that seeds and composition are unchanged. The gunship's `HullCrusher` smashes the derelict only while it boosts into it (a placed structure), after which this cover is gone until the hub reloads. Not play-tested.
+`TacticalSpace` holds a `GravityWell` (2956, 1225), at 22.5° on a 3200 px ring, between the Gatling pair (0°) and the Bomber (45°); an `EnergyAnomaly` 700 px behind it (3656, 1225); a cover line of a station
+module, a cargo platform and a satellite (about 500 px from the well on the hub side; lifetime 0, no drift); three `Debris` pieces
+with `speed` 0 and `lifetime` 0, which spin in place; a `Minefield` at (3300, 560), a ring of 9 mines with `rng_seed` 7 and
+hostility ALL, whose element radius is 400 px including the mines' drift leash; and an `EmpZone` at (3100, 2300), radius 260.
+A patrol chases the player inside its let-go range, so the player can lead one onto the well.
+
+`HeavyGround` holds a second `GravityWell` at (-2900, 395), 780 px from the Heavy Gunship's anchor, and one permanent station-module
+derelict (radius 45) at (-2130, 690), 409 px from the well on the hub side. They exist so that the heavy ships' hazard and cover behaviour can be met in play. The `TacticalSpace`
+well is over 2000 px from every heavy ship. The gunship's `HullCrusher` smashes the derelict only while it boosts into it; after
+that the cover is gone until the hub reloads. Not play-tested.
+
+**Traps.**
+
+- A `JammingStructure` goes under `EnemyContainer`, never under `TacticalSpace`: `_element_radius()` in the test reads a
+  `BaseEnemy` in `TacticalSpace` as radius 0, so the sweeps would skip it.
+- A hazard kind that `_element_radius()` does not know counts as radius 0 in the sweep: a new kind needs a branch there.
+- A patrol's anchor is not where the ship stays. Clearances are measured from the anchor plus the ship's worst idle offset; for a
+  ship with a leash the leash is part of it.
 
 #### Adding something to the hub
 
-**Adding something to the hub.** `tests/integration/test_sector_hub_patrol.gd` is the hub's clearance gate. It reads the
-real `sector_hub.tscn`. A new patrol, field, site or jammer must be covered by it:
+`tests/integration/test_sector_hub_patrol.gd` is the hub's clearance gate. It reads the real `sector_hub.tscn`, so a new object is
+checked without being listed, except where the table says otherwise. What it measures and the margins are in
+[tests/README.md](../../../tests/README.md#the-hub-clearance-check).
 
-| New object | Where it goes | What the test needs |
-|---|---|---|
-| Ambient patrol | an entry in `EncounterCatalog.hub_ambient()`, appended after the last draw so earlier seeds do not move; ring and bearing are exports on `sector_hub.gd`; `patrol_anchor` and `rng_seed` are set before `add_child()` | add it to `_patrol_groups()` (anchor, worst idle offset, `perceive_radius`; a leash is part of the footprint), add its clearance rows and move the composition, seed and count rows |
-| `TurretGroup`, `LaserFence` | a child of `EnemyContainer` | sweeps A and B find it by themselves; move the row that counts one `TurretGroup` |
-| `JammingStructure` | a child of `EnemyContainer`, never of `TacticalSpace` | sweep C finds it by itself; move the row that counts two jammers |
-| Hazard, wreck, minefield, EMP zone | a child of `TacticalSpace`, or of `HeavyGround` for the Heavy Gunship's ground | the ground's sweep finds it. A kind `_element_radius()` does not know counts as radius 0, so add a branch. The rows that pin each ground's contents move too |
-| `MissionTrigger`, `PickupBase` | a direct child of the hub | nothing to add: it must be clear of every patrol's reach and of every site, jammer and ground element |
+| New object | Where it goes | What the test needs | Trap |
+|---|---|---|---|
+| Ambient patrol | an entry in `EncounterCatalog.hub_ambient()` with the next `order`; ring and bearing as exports on `sector_hub.gd`; `patrol_anchor` and `rng_seed` set before `add_child()` | an entry in `_patrol_groups()` (anchor, worst idle offset, `perceive_radius`; a leash is part of the footprint), its own clearance rows, and the composition, seed and count rows moved | append after the last draw, or every later seed moves |
+| `TurretGroup`, `LaserFence` | a child of `EnemyContainer` | sweeps A and B find it; move the row that counts one `TurretGroup` | its fire reach, not its position, is measured |
+| `JammingStructure` | a child of `EnemyContainer` | sweep C finds it; move the row that counts two jammers | never under `TacticalSpace` |
+| Hazard, wreck, minefield, EMP zone | a child of `TacticalSpace`, or of `HeavyGround` for the Heavy Gunship's ground | the ground's sweep finds it; the rows that pin each ground's contents move | an unknown kind has radius 0: add a branch to `_element_radius()` |
+| `MissionTrigger`, `PickupBase` | a direct child of the hub | nothing: it must be clear of every patrol's reach and of every site, jammer and ground element | no test shows the drones stay quiet while you wait there |
 
-An element of `TacticalSpace` or `HeavyGround` keeps clear of every patrol's idle ring plus `perceive_radius` plus 100 px,
-and of the spawn, triggers and pickups by its radius plus 300 px. The one exception is in `HeavyGround`, for the Heavy
-Gunship. `TacticalSpace` has no exception: it holds one gravity well, and its rows stay as they are.
+An element of `TacticalSpace` or `HeavyGround` keeps clear of every patrol's idle ring plus `perceive_radius` plus 100 px, and of
+the spawn, triggers and pickups by its radius plus 300 px. The one exception is in `HeavyGround`, for the Heavy Gunship.
+`TacticalSpace` has no exception: it holds one gravity well, and its rows stay as they are.
 
 #### Where groups appear
 
