@@ -183,7 +183,7 @@ A racer takes hits in a simpler order: a shield charge first, then the hull, wit
 | Parts of a large enemy | Each part has its own hull, and may carry a shield | [destructible parts](destructible_parts.md#shields-on-parts) |
 | Ship modules | Armour Plating, Parry, Overclock, Shield Overload, Boost Drive, Warp touch the order above | [Ship modules](../../../global/ship_modules/SHIP_MODULES.md) |
 | Enemy beams, mines, wrecks | Deal damage directly and go past shields and plates | [Projectiles](projectiles.md) |
-| Racers | Take hits through a charge, then the hull | `race` |
+| Racers | Take hits through a charge, then the hull | [race](race.md#what-hurts) |
 
 ## Stats
 

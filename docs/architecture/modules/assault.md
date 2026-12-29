@@ -523,52 +523,45 @@ sequence) is in [global_combat.md](global_combat.md). A boss that stays parented
 
 ### Race sub-mode
 
-Source: `assault/scenes/race/` (high-level only).
+Source: `assault/scenes/race/`. The rules of play are on [the race page](../../game/systems/race.md); this section is the code.
 
-The race sub-mode reuses the assault scene/background/effects stack but swaps the shmup
-director for a **racing** one:
+The race reuses the Assault scene, background and effects stack, but swaps the shmup director for a racing one. One
+level, `assault/scenes/levels/race/race_level_1.tscn`, wires it.
 
-- **`race/core/race_director.gd`** owns the participant list and standings (sorted by
-  `track_y`), the finish line, and the fail-on-player-death signal.
-- **`race/core/race_world.gd`** implements a **track-space scroll model**: it scrolls the
-  Track `Node2D` downward at the player's top speed (objects authored at negative Track-Y
-  are encountered as the player advances) and maps each AI racer's `track_y` to a screen Y.
-- **`race/core/`** also holds the shared racer chassis (`race_ship.gd`,
-  `race_participant.gd`, `racer_state_machine.gd`, `racer_weapon.gd`, `sensors.gd`,
-  `lateral_mover.gd`) and the side-wall/barrier collision pieces.
-- **Lethal track-hazard system** (`race/core/hazard_system.gd`): hazards in group
-  `race_hazards` expose a duck-typed contract (`danger_rect()`, `is_lethal_now()`).
-  `HazardSystem` polls every ship vs every lethal hazard each frame and applies a
-  **shield-bypassing one-shot** — player → `RaceDirector.fail_race()` (restart); AI →
-  `RaceShip.apply_lethal_hazard()` (explode + eliminate = attrition). The same hazard data
-  feeds AI avoidance: `sensors.gd` (`race_hazard_ahead()`, `safe_x()`) drives a pre-FSM
-  **dodge reflex** in `race_ship.gd`. Hazard entities live in `race/track/`: breakable
-  `RaceWall`, static `RaceAsteroid`, and pulsing `RaceLaser` (an inherited scene of the
-  assault `laser_ray.gd` in `race_hazard`/`loop` mode — horizontal timing gate or vertical
-  lateral band). See [RACE_HAZARDS.md](../../../assault/scenes/race/track/RACE_HAZARDS.md).
-- **Laser timing & player throttle:** horizontal lasers can't be dodged — the AI brakes and
-  crosses during the dark gap (`sensors.blocking_laser_ahead()` / `laser_should_brake()`),
-  and the player has a **brake** (`race_brake`, Left Shift) that lowers their
-  `RaceParticipant.cruise_factor` to slow and time the beam (`player_race_controller.gd`).
-- **Trapped panels:** a wall authored within `panel_lunge` (650) ahead of a dash panel in
-  its lane is rocket-or-die (the boost lunges you into it). `sensors.panel_is_trapped()`
-  makes every AI panel-seeker refuse such panels (filtered in `nearest_panel_ahead()`).
-- **Speed feel:** `race/ui/speed_streaks.gd` (a CanvasLayer overlay) draws vertical streaks
-  whose speed/opacity scale with the player's `top_speed_fraction()`, and
-  `player_race_controller.gd` adds a quick `Camera2D` zoom-out punch on each panel boost.
-- **`race/track/`** holds furniture (dash panels, mines, obstacles, finish line) and the
-  **lethal hazards** (`race_wall`, `race_asteroid` — [RACE_HAZARDS.md](../../../assault/scenes/race/track/RACE_HAZARDS.md));
-  **`race/ui/`** the race HUD, and **`race/player_race_controller.gd`** /
-  `race_level_config.gd` the player input + level wiring.
+- **`core/race_director.gd` (`RaceDirector`)** owns the participant list, the standings (sorted by `track_y`, cached once per
+  physics frame), the finish and the failure. It emits `standings_changed`, `race_finished` and `race_failed`. A ship is a
+  participant when its `RaceParticipant` registers in `_ready()`. `fail_race()` and a player hull of 0 both set the
+  race over and emit `race_failed`; `notify_finished()` emits `race_finished` once, when the player's participant arrives.
+- **`core/race_participant.gd` (`RaceParticipant`)** is on every ship, the player's included. It owns `track_y`, the top-speed
+  economy (`cross_panel()`, `lose_top_speed_on_hit()`, the decay) and `cruise_factor`. Every ship advances its own
+  `track_y` by `top_speed * cruise_factor` per second, plus the remaining leap at a fixed rate. A ship that reaches
+  `track_length` is finished. The player's participant is made in `race_level_config.gd` with the class defaults.
+- **`core/race_world.gd` (`RaceWorld`)** scrolls the `Track` node so that `Track.position.y = base_screen_y + player.track_y`,
+  maps a rival's `track_y` to its screen Y (`get_screen_y()`) and sets the background scroll from the player's top-speed
+  fraction, spiked during a leap. Objects at negative Track-local Y are met when the player's `track_y` reaches that distance.
+- **`core/` also holds** the shared racer chassis (`race_ship.gd`, `racer_state_machine.gd`, `racer_weapon.gd`, `sensors.gd`,
+  `lateral_mover.gd`) and the wall pieces (`wall_barrier.gd`, `wall_impact.gd`, `track_side_walls.gd`). Each rival's brain is
+  a state machine under `racers/<name>/states/`; see the
+  [racers](../../game-reference.md#racers) documents.
+- **`core/hazard_system.gd` (`HazardSystem`)** polls every ship in groups `player` and `racers` against every node in
+  `race_hazards` that answers `is_lethal_now()` and `danger_rect()`. The player's overlap calls `RaceDirector.fail_race()`; a rival's
+  calls `RaceShip.apply_lethal_hazard()`. The same hazard data feeds `sensors.gd` (`race_hazard_ahead()`, `safe_x()`,
+  `blocking_laser_ahead()`, `laser_should_brake()`), which drives the survival reflex in `race_ship.gd`.
+  The pieces are in [RACE_HAZARDS.md](../../../assault/scenes/race/track/RACE_HAZARDS.md).
+- **`race_level_config.gd` (`RaceLevelConfig`)** attaches a `RaceParticipant` and a `PlayerRaceController` to the player, binds the
+  player's `Health` to the director, copies the finish marker's distance into `track_length`, connects every `DashPanel` in group
+  `dash_panels` (`body_boosted`, `body_wall_hit`), checks every pair of ships for a bump each physics frame (`BUMP_*`
+  constants) and reloads the scene 2 s after `race_failed`.
+- **`player_race_controller.gd` (`PlayerRaceController`)** clamps the player's screen Y to the band round `RaceWorld.base_screen_y`
+  and sets `cruise_factor` to `brake_throttle` while `race_brake` is held. On `panel_boosted` it zooms the `Camera2D` out and
+  back and sets the thruster state `BOOST_PANEL`.
+- **`ui/race_hud.gd` (`RaceHUD`)** shows the standings, the top-speed bar and the end overlay from the director's signals.
+  `ui/speed_streaks.gd` draws streaks that follow the player's `top_speed_fraction()`.
+- **`track/`** holds the boost pad, the mine, `obstacle.gd`, the finish marker and the lethal hazards (`race_wall`,
+  `race_asteroid`, `race_laser.tscn`, an inherited scene of `laser_ray.gd` in `race_hazard` and `loop` mode).
 
-Each AI rival has a **bespoke FSM** under `assault/scenes/race/racers/<name>/states/`.
-Rather than re-document each here, see the per-racer design docs:
-[bogomol](../../../assault/scenes/race/racers/bogomol/RACER.md) ·
-[booster_gold](../../../assault/scenes/race/racers/booster_gold/RACER.md) ·
-[fang](../../../assault/scenes/race/racers/fang/RACER.md) ·
-[isac](../../../assault/scenes/race/racers/isac/RACER.md) ·
-[pacer](../../../assault/scenes/race/racers/pacer/RACER.md) ·
-[reacher](../../../assault/scenes/race/racers/reacher/RACER.md).
+Traps: `track_y` and the screen are two things. Never read a ship's screen Y as its place. The pad poll skips a pad that is above
+the screen (see [RACE_HAZARDS.md](../../../assault/scenes/race/track/RACE_HAZARDS.md#dashpanel--boost-pad)). No test covers a race rule.
 
 ### GUI
 

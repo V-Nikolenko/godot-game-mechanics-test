@@ -8,7 +8,7 @@ column of laser light. Ships of both sides feel it, enemies try to steer round i
 **Concepts:** [health and armour](health_and_armour.md) (what a burn does to a ship that is shielded or armoured) ·
 [projectiles](projectiles.md) (what bends in a field, and what hits a rock) · [jamming and EMP](jamming_and_emp.md) (the EMP zone and the
 jamming fields) · [wrecks and cover](wrecks_and_cover.md) (wrecks, which are hazards and cover) ·
-[mines](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) · [enemy behaviour](enemy_behaviour.md) · `race`
+[mines](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) · [enemy behaviour](enemy_behaviour.md) · [race](race.md)
 
 **On this page:** [The kinds of hazard](#the-kinds-of-hazard) · [How a field acts](#how-a-field-acts) ·
 [Who feels a hazard](#who-feels-a-hazard) · [Hull stress](#hull-stress) · [Big ships](#big-ships) ·
@@ -96,7 +96,7 @@ Two hazards hurt by touch and are not fields.
   into nothing.
 - **Laser columns** warn with a thin line and then kill. In a level they hurt only the player's side: you and your allied
   fighters, never an enemy. A shield charge or the moment of invincibility after a hit only delays it, because the column
-  strikes again while you stay in it. Lasers set up by the race track hit every kind of ship: see `race`.
+  strikes again while you stay in it. Lasers set up by the race track hit every kind of ship: see [race](race.md#lasers).
 
 #### How enemies avoid hazards
 
@@ -139,7 +139,7 @@ wake) fades and then frees itself. A laser column warns, charges, fires and diss
 | Mines | A placed mine is a hazard for steering and a blast for damage. | [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
 | Enemy behaviour | Avoidance is part of how an enemy flies; a committed attack ignores it. | [enemy behaviour](enemy_behaviour.md) |
 | Level routes | A route ship avoids nothing and feels no pull. | [enemy_routes.md](enemy_routes.md#who-flies-a-route) |
-| Race | The race track places asteroids, walls and lasers with their own rules. | `race` |
+| Race | The race track places asteroids, walls and lasers with their own rules. | [race](race.md) |
 
 ## Stats
 

@@ -114,7 +114,7 @@ Verbs, sizes, distances and where each one appears:
 
 | Name | What it is | Status | Document |
 |---|---|---|---|
-| Dash panel (`dash_panel`) | A boost pad between side walls that lunges a ship forward and hurts one that clips the frame. | Implemented — the race cannot be opened from the hub | [RACE_HAZARDS.md](../assault/scenes/race/track/RACE_HAZARDS.md#trapped-panels--player-throttle-phase-23-mechanics) |
+| Dash panel (`dash_panel`) | A boost pad between side walls that lunges a ship forward and hurts one that clips the frame. | Implemented — the race cannot be opened from the hub | [RACE_HAZARDS.md](../assault/scenes/race/track/RACE_HAZARDS.md#dashpanel--boost-pad) |
 | Finish line (`finish_line`) | The marker that sets where the race ends and shows it on screen. | Implemented — the race cannot be opened from the hub | not documented yet |
 | Track mine (`mine`) | A short-lived mine that Bogomol drops on the track, hurting a ship that comes close. | Implemented — the race cannot be opened from the hub | [RACER.md](../assault/scenes/race/racers/bogomol/RACER.md#mine_drop-bogomol_mine_stategd) |
 | Track obstacle (`obstacle`) | A hand-placed block that damages a ship touching it. | Implemented — placed nowhere | not documented yet |
@@ -253,7 +253,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Wrecks and cover | Dead hulls that stop shots and block sight for both sides. | Implemented | [wrecks_and_cover.md](game/systems/wrecks_and_cover.md) |
 | Ability jamming and EMP | Jamming fields and pulses that shut off abilities and stun ships. | Implemented | [jamming_and_emp.md](game/systems/jamming_and_emp.md) |
 | Mission select and unlocking | Choosing a mission at a destination, with later ones locked until earlier ones are done. | Implemented | [open_space.md](architecture/modules/open_space.md#35-mission-select-overlay--missionselectmenu--missionlistitem) |
-| Race | A sprint to a finish line against rival ships, on a track of boost pads and hazards. | Implemented — cannot be opened from the hub | [assault.md](architecture/modules/assault.md#race-sub-mode) |
+| Race | A sprint to a finish line against rival ships, on a track of boost pads and hazards. | Implemented — cannot be opened from the hub | [race.md](game/systems/race.md) |
 | Dialog and cutscenes | Scripted conversations and short films between missions. | Implemented — the intro cannot start level 1 | [shell.md](architecture/modules/shell.md#3-cutscenes--cinematic-playback) |
 | Menus, HUD and settings | The pause and ship menus, the on-screen readouts and the stored options. | Implemented | [global.md](architecture/modules/global.md#settings-panel--pause_menusettings_panelgd-settingspanel) |
 | Infiltration movement | Eight-way walking, dashing and jumping in the isometric mode. | Experimental | [infiltration.md](architecture/modules/infiltration.md#31-player-controller) |

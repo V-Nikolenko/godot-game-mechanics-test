@@ -200,7 +200,7 @@ the order of deep space's waves and the unread seed.
 
 ### Who uses it
 
-Every Assault mission. Race missions are a separate mode: `race`.
+Every Assault mission. Race missions are a separate mode: [race](race.md).
 
 ### Tests
 

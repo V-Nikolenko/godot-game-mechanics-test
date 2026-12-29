@@ -1,19 +1,16 @@
-# Race Track Hazards
+# Race track pieces
 
-Lethal, authored hazards placed as children of `Track/RaceTrack` (negative Y, like dash
-panels) so they scroll with the world. Each one-shots any ship on contact and is sensed by
-the AI for avoidance. See the system overview in
-[assault.md → Race sub-mode](../../../../docs/architecture/modules/assault.md).
-
-> **Phases 1–3 of the race hazard gauntlet** are implemented (breakable walls, asteroids,
-> pulsing lasers, the player throttle/brake, and trapped-panel route refusal). Speed-feel FX
-> is Phase 4 — see `docs/superpowers/specs/2026-06-14-race-hazard-gauntlet-design.md`.
+The boost pad and the lethal hazards (wall, asteroid, laser), placed as children of
+`Track/RaceTrack` (negative Y) so they scroll with the world. The rules of the race, such as
+what a lethal hazard does to a ship, what a pad gives and how a laser is crossed, are on
+[the race page](../../../../docs/game/systems/race.md); this file holds the pieces. How the
+code works: [assault.md → Race sub-mode](../../../../docs/architecture/modules/assault.md#race-sub-mode).
 
 ---
 
 ## The hazard contract
 
-Every hazard joins group **`race_hazards`** and implements (duck-typed):
+Every lethal hazard joins group **`race_hazards`** and implements (duck-typed):
 
 | Method | Meaning |
 |---|---|
@@ -26,10 +23,11 @@ Lasers add timing accessors the AI uses: `is_safe_to_cross()` (true only in the 
 `core/hazard_system.gd` (`HazardSystem`, one per race level) polls every ship in
 `["player","racers"]` against every lethal hazard each `_physics_process`. On overlap
 (`danger_rect().grow(6)` contains the ship): **player →** `RaceDirector.fail_race()`
-(instant restart); **AI →** `RaceShip.apply_lethal_hazard()` (explode + `queue_free`,
-unregistered from standings = attrition). The kill **bypasses shields** (it is an obstacle,
-not a combat hit). The same hazards feed `sensors.race_hazard_ahead()` / `sensors.safe_x()`,
-which drive the pre-FSM dodge reflex in `race_ship.gd`.
+(the level restarts after a delay); **AI →** `RaceShip.apply_lethal_hazard()` (explode +
+`queue_free`, unregistered from standings). The kill **bypasses shields**. The same hazards
+feed `sensors.race_hazard_ahead()` / `sensors.safe_x()`, which drive the pre-FSM dodge reflex
+in `race_ship.gd`. What this means in play:
+[the race page](../../../../docs/game/systems/race.md#what-destroys-a-ship-at-once).
 
 ---
 
@@ -38,7 +36,8 @@ which drive the pre-FSM dodge reflex in `race_ship.gd`.
 **Role:** Lethal bar that blocks part of the lane; weave around it, or shoot a rocket to
 clear it.
 **Threat:** Instant kill on contact. Narrower than the lane, so a gap always exists —
-deadly only if you fly into it (or get lunged into it by a dash panel: a "trap", Phase 3).
+deadly only if you fly into it (or get lunged into it by a boost pad: a
+[trapped pad](../../../../docs/game/systems/race.md#trapped-pads)).
 
 | Property | Value |
 |---|---|
@@ -97,7 +96,8 @@ etc. — still apply; `one_shot_speed_threshold` is unused here since contact is
 **Role:** A telegraphed beam that periodically becomes lethal. Read the warning and either
 boost through before it fires or wait it out, then cross.
 **Threat:** Indestructible. No gaps — you cannot dodge a horizontal beam laterally; you
-**time** it.
+**time** it. The stages and the safe gap are on
+[the race page](../../../../docs/game/systems/race.md#lasers).
 
 | Property | Value |
 |---|---|
@@ -125,17 +125,59 @@ boost through before it fires or wait it out, then cross.
 
 ---
 
-## Trapped panels & player throttle (Phase 2–3 mechanics)
+## DashPanel — boost pad
 
-- **Trapped panel** (no node — emergent from authoring): a wall placed within
-  `RaceParticipant.panel_lunge` (650) **ahead** of a dash panel in the same lane. Crossing
-  the panel lunges you into the wall → rocket it or skip the panel. `sensors.panel_is_trapped()`
-  detects this and `sensors.nearest_panel_ahead()` skips trapped panels, so **all AI
-  panel-seekers refuse the route** (lasers excluded — they pulse).
-- **Player throttle/brake** (`race_brake`, default **Left Shift**): `PlayerRaceController`
-  lowers the player's `RaceParticipant.cruise_factor` to `brake_throttle` (0.3) to slow the
-  forward advance and time a laser; release = full speed. `RaceParticipant` applies
-  `cruise_factor` to the player as well as AI.
+**Role:** A strip between two side frames. Crossing its middle raises the ship's top speed
+and leaps it forward; clipping a frame hurts. What a pad gives and how the speed economy
+works is on [the race page](../../../../docs/game/systems/race.md#boost-pads).
+**Threat:** The two frames (15 hull, a sideways push), not the strip. A pad with a wall or
+rock placed ahead of it is a [trapped pad](../../../../docs/game/systems/race.md#trapped-pads).
+
+| Property | Value |
+|---|---|
+| Scene / script | `dash_panel.tscn` / `dash_panel.gd` (`class_name DashPanel`, `Node2D`) |
+| Group | `dash_panels` |
+| Nodes it reads | `PadBoostCollision` (the strip, scaled 2.88 × 1), `WallL/FrameCollisionL`, `WallR/FrameCollisionR`, `PadArrows` (animations `idle_active` / `use`) |
+| Signals | `body_boosted(ship, participant)`, `body_wall_hit(ship, participant, push_dir, damage, pushback)` |
+
+- **Detection is a geometric poll**, not physics areas: each tick the pad tests every ship in
+  `player` and `racers` against its collision shapes. The effects are external:
+  `RaceLevelConfig` connects both signals (`participant.cross_panel()` and
+  `WallImpact.resolve()`).
+- **A ship inside the strip is immune to the frames.** The frame test is widened by
+  `WALL_MARGIN` (20 px), because the player is a physics body that stops one body radius
+  outside the frame.
+- **The pad serves one ship, then is off for everyone:** a boost sets `_disabled` to
+  `disabled_duration`, and no ship boosts until it has run out (the arrows play `use`, then
+  `idle_active` again).
+- **A pad does not process while it is above the screen** (`global_position.y < -cull_margin`),
+  for every ship, including a rival standing on it. A pad that has scrolled past the bottom is
+  not removed: trailing racers still cross it.
+- **Frame damage** goes through the ship's `HurtBox`, so a shield charge takes it first.
+  `wall_pushback` is the sideways nudge of an AI ship; the player always gets the fixed
+  knockback of `WallImpact`.
+
+### Exports
+
+| Export | Default | Meaning |
+|---|---|---|
+| `disabled_duration` | `2.0` | Seconds the pad is dead for every ship after one boost. |
+| `retrigger_cooldown` | `1.2` | Seconds before the same ship can boost again. |
+| `wall_damage` | `15` | Hull per frame hit. |
+| `wall_pushback` | `60.0` | Sideways nudge of an AI ship per frame hit, px. |
+| `wall_hit_cooldown` | `0.6` | Seconds before the same ship can clip this pad's frames again. |
+| `cull_margin` | `160.0` | How far above the screen the pad stops working, px. |
+
+**Keep `disabled_duration` longer than `retrigger_cooldown`.** The script comment gives the
+reason: every ship's personal cooldown must have run out before the pad switches on again, or
+one ship would be held back while another is not.
+
+### Authoring a trap
+
+A trapped pad is not a node: it is a wall or a rock placed within `RaceParticipant.panel_lunge`
+(650) **ahead** of a pad, within 150 px of the pad's X. `sensors.panel_is_trapped()` finds it
+and `sensors.nearest_panel_ahead()` skips it, so the rivals' pad-seekers refuse the pad. Lasers
+do not count. `race_level_1.tscn` has one: `TrapPanel` with `TrapWall`.
 
 ---
 
@@ -147,8 +189,8 @@ race/track/
 ├── race_wall.gd / .tscn
 ├── race_asteroid.gd / .tscn
 ├── race_laser.tscn       (inherits assault hazards/laser_ray; race_hazard + loop)
-├── dash_panel.gd         (boost pads + side-wall hits; "trapped" when a wall is placed ahead)
-├── mine.gd, obstacle.gd, finish_line.gd
+├── dash_panel.gd / .tscn (boost pad + frame hits; "trapped" when a wall is placed ahead)
+├── mine.gd, obstacle.gd, finish_line.gd  (obstacle.tscn is placed in no level)
 core/
 ├── hazard_system.gd      (central lethal-contact poll)
 └── sensors.gd            (race_hazard_ahead / safe_x / blocking_laser_ahead / panel_is_trapped)
