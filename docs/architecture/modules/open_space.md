@@ -49,14 +49,14 @@ open_space/scenes/
     ├── mission_list_item.tscn
     └── planet_motion_blur.gdshader       # directional blur applied to planet/points while panning
 
-open_space/systems/encounters/     # Phase 13: the encounter director and its data (raw world px, Open Space only)
-├── encounter_director.gd          # EncounterDirector (Node, child of SectorHub): spawn_ambient(), try_spawn() / spawn_at() (dynamic, t8), pacing, budgets, tick(), encounters(), encounter_of(), child capture; hands each encounter's `comms` to its members (test-only `comms_enabled`, Ph14 t2)
-├── encounter.gd                   # Encounter (RefCounted): member registry, unit leash / re-engage / home hold, damage wiring, CLEARED, cleanup(); owns `comms` (SquadComms, flushed last in tick(), Ph14 t2)
+open_space/systems/encounters/     # the encounter director and its data (raw world px, Open Space only)
+├── encounter_director.gd          # EncounterDirector (Node, child of SectorHub): spawn_ambient(), try_spawn() / spawn_at() (dynamic, t8), pacing, budgets, tick(), encounters(), encounter_of(), child capture; hands each encounter's `comms` to its members (test-only `comms_enabled`)
+├── encounter.gd                   # Encounter (RefCounted): member registry, unit leash / re-engage / home hold, damage wiring, CLEARED, cleanup(); owns `comms` (SquadComms, flushed last in tick())
 ├── encounter_definition.gd        # EncounterDefinition (RefCounted data): id, kind, entries, anchor, leash / grace / search, respawn
 ├── encounter_entry.gd             # EncounterEntry (RefCounted data): scene, count, squad key, global draw order
-├── encounter_catalog.gd           # EncounterCatalog (static): hub_ambient(), hub_dynamic() (t8), threat_of() / reach_of() / leash_for(), tether_for(), BESPOKE_SCENES, TYPE_CAPS
-├── spawn_placement.gd             # SpawnPlacement + placement_context.gd (PlacementContext): semantic spawn points (t7)
-└── encounter_objective.gd         # EncounterObjective: a marker an encounter may be placed round (t7)
+├── encounter_catalog.gd           # EncounterCatalog (static): hub_ambient(), hub_dynamic(), threat_of() / reach_of() / leash_for(), tether_for(), BESPOKE_SCENES, TYPE_CAPS
+├── spawn_placement.gd             # SpawnPlacement + placement_context.gd (PlacementContext): semantic spawn points
+└── encounter_objective.gd         # EncounterObjective: a marker an encounter may be placed round
 ```
 
 > Naming note: several scripts carry a header comment with a different (legacy) `global/resources/...` path — e.g. `mission_select_hub.gd` calls itself `class_name MissionTrigger`, and `mission_select_hub_config_resource.gd` declares `class_name PlanetConfigResource`. The `class_name` is authoritative; the header path is stale. This doc uses the `class_name`.
@@ -83,7 +83,7 @@ open_space/systems/encounters/     # Phase 13: the encounter director and its da
   actually leaving the mission-select lane. `tests/integration/test_hub_log_placement.gd` asserts
   the placed count and the catalogue-total match, and exercises one of each end to end.
 
-The script's only logic is in `_ready()`: it builds an `EncounterDirector` (a child of the hub, `SectorHub.director`) and `_spawn_patrol()` hands it `EncounterCatalog.hub_ambient(self)`, the ambient patrol described in §3.3 (all reused from `assault/scenes/enemies/`), spawned into the `EnemyContainer`. Since Phase 13 t5 every group is an encounter (§3.3, *Encounters*).
+The script's only logic is in `_ready()`: it builds an `EncounterDirector` (a child of the hub, `SectorHub.director`) and `_spawn_patrol()` hands it `EncounterCatalog.hub_ambient(self)`, the ambient patrol described in §3.3 (all reused from `assault/scenes/enemies/`), spawned into the `EnemyContainer`. Every group is an encounter (§3.3, *Encounters*).
 
 ### 3.2 Player entity — `OpenSpacePlayerShip`
 
@@ -168,7 +168,7 @@ The numbers above are judgement calls **no headless gate can validate** and are 
 
 With `engine_boost` equipped, `_step_boost()`'s press branch stops running the hold-to-boost model at all and instead spends one tank on the module's own burst: `if drive.can_activate() and _boost_meter.try_spend_tank(): drive.try_activate(self)`, returning immediately on success so the module's 1500 px/s frame-one burst does not run into `_step_boost()`'s own tail clamp. Readiness is checked **before** the spend — `can_activate()` mirrors `try_activate()`'s own `not _active and _cooldown_left <= 0.0` guard — because the module's cooldown (2.0 s) outlasts the Shift-side retrigger floor (`boost_hold_sec = 0.35 s`); spending first would burn a tank on every press in that 0.35-2.0 s window for an activation that was always going to refuse. `EngineBoostModule.is_open_space_boost_verb() == true` closes the matching hole on **H**: `OpenSpacePlayerShip._input`'s module loop skips any module reporting it, so the same burst cannot also fire for free on H while Shift is the paid verb — `AssaultPlayer`'s own H loop does not consult this at all, so Boost Drive is unaffected in assault.
 
-A **boost disruption** (`PlayerBase.apply_boost_disruption()`, Phase 7, see [global_hazards.md](./global_hazards.md) → "Boost disruption") is checked first in both branches: below `MIN_BOOST_EFFICIENCY` a press is refused with no tank spent and no velocity write, and a disruption that drops below the floor mid-sustain stops the boost on that tick exactly like an empty meter. Above the floor the hold-to-boost speed is `max_speed + (boost_exit_speed − max_speed) × efficiency` and the drain is unchanged, so a disrupted boost costs the same and buys less; `BoostBar` tints violet and flickers for the duration.
+A **boost disruption** (`PlayerBase.apply_boost_disruption()`, see [global_hazards.md](./global_hazards.md) → "Boost disruption") is checked first in both branches: below `MIN_BOOST_EFFICIENCY` a press is refused with no tank spent and no velocity write, and a disruption that drops below the floor mid-sustain stops the boost on that tick exactly like an empty meter. Above the floor the hold-to-boost speed is `max_speed + (boost_exit_speed − max_speed) × efficiency` and the drain is unchanged, so a disrupted boost costs the same and buys less; `BoostBar` tints violet and flickers for the duration.
 
 Two shape decisions are load-bearing:
 

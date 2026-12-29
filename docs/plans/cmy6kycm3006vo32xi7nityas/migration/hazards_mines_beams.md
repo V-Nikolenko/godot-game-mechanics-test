@@ -7,7 +7,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 179-180 | **Hazards are sampled by the body | already there | global_hazards.md → The hazard contract; PROJECT.md → Conventions |
+| 179-180 | **Hazards are sampled by the body | already there | global_hazards.md → The hazard contract |
 | 180-182 | **A laser wall is a segment hazard | already there | global_hazards.md → A laser wall is a segment |
 | 182-187 | Phase 6 gates: `tests/unit/test_hazards.gd` | merged | global_hazards.md → Hazard gates |
 | 187 | (the old level-1 exit guard is replaced | already there | assault_levels.md → Layout lint |

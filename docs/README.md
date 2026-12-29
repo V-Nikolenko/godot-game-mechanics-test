@@ -14,8 +14,7 @@ not match the game.
 | [game-structure.md](game-structure.md) | How does the game fit together? |
 | [discrepancies.md](discrepancies.md) | Where do the documents and the game disagree? |
 | [enemy-roster.md](enemy-roster.md) | Which enemies exist, and how is each spawned? |
-| [game/systems/scoring.md](game/systems/scoring.md) | How does the player score? |
-| [game/systems/skill_challenges.md](game/systems/skill_challenges.md) | How do the timed bonus windows work? |
+| [game/systems/](game/systems/) | What are the rules of play shared by several elements: armour, projectiles, hazards, squads, difficulty, scoring, the race? Each page has a row in the game reference. |
 | [BULLET_POOL.md](BULLET_POOL.md) | How are bullets pooled? |
 | [architecture/PROJECT.md](architecture/PROJECT.md) | How is the code built? |
 | [architecture/modules/assault.md](architecture/modules/assault.md) | How does the Assault mode work? |

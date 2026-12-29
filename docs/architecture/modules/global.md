@@ -40,17 +40,17 @@ global/
 │   ├── hitbox_component.gd        # HitBox (Area2D) — deals hits, DamageType enum
 │   ├── armor_query.gd             # ArmorQuery (static) — "does this target refuse my hit?": `deflects_hit(hit_box)` first, else `is_armored()`
 │   ├── armor_plate.gd             # ArmorPlate (Node2D) — breakable armour piece: HurtBox + Health + Sprite; rockets / high-impact shots break it, bullets glance off
-│   ├── enemy_module.gd            # EnemyModule (Node2D) — Ph10: one destructible part of a large enemy (own HurtBox / Health / DefenseProfile, lockable, local-shield-able); a destroyed part stays as wreckage
-│   ├── modular_hull.gd            # ModularHull (Node) — Ph10: collects a host's `Modules/*`, forwards `hull_share` to the host Health, re-emits part signals, queries
+│   ├── enemy_module.gd            # EnemyModule (Node2D) — one destructible part of a large enemy (own HurtBox / Health / DefenseProfile, lockable, local-shield-able); a destroyed part stays as wreckage
+│   ├── modular_hull.gd            # ModularHull (Node) — collects a host's `Modules/*`, forwards `hull_share` to the host Health, re-emits part signals, queries
 │   ├── emp_pulse.gd               # EmpPulse (static) — the one EMP entry point, `emit(tree, at, radius, seconds, source, targets := TARGET_PLAYER) -> int`; player / enemies (`answers_emp()`) / seekers (`jam_guidance`)
-│   ├── emp_static.gd              # EmpStatic (Node2D) — Ph9 t5: code-built blue-white jagged ring BaseEnemy shows while `is_emp_disrupted()`
+│   ├── emp_static.gd              # EmpStatic (Node2D) — code-built blue-white jagged ring BaseEnemy shows while `is_emp_disrupted()`
 │   ├── shield_component.gd        # Shield (Node) — discrete-charge shield
 │   ├── damage_reaction.gd         # DamageReaction (Node) — generic "take a hit" router
 │   ├── defense_profile.gd         # DefenseProfile (Node) — per-instance HurtBox mask/damage-type data
 │   ├── contact_profile.gd         # ContactProfile (Node) — what touching an enemy does: NONE / COLLISION / RAMMING / EXPLOSIVE / ARMOR
 │   ├── contact_blast.gd           # ContactBlast (HitBox) — code-built blast an EXPLOSIVE profile leaves in the owner's parent
 │   ├── state_light.gd             # StateLight (Node2D) — one small red/yellow/white/orange/cyan attack-telegraph light
-│   ├── assault_drift.gd           # AssaultDrift (Node) — Ph8: static structures scroll down with the Assault corridor and free below the world; no-op in Open Space
+│   ├── assault_drift.gd           # AssaultDrift (Node) — static structures scroll down with the Assault corridor and free below the world; no-op in Open Space
 │   ├── overheat_component.gd      # Overheat (Node) — weapon heat
 │   ├── attack_controller.gd       # AttackController (Node) — drives an AttackPatternResource
 │   ├── projectile_lifetime.gd     # ProjectileLifetime (Node) — world-space projectile expiry
@@ -61,27 +61,27 @@ global/
 │   ├── explosion_effect.gd        # ExplosionEffect — death burst
 │   ├── thruster_effect.gd         # ThrusterEffect — engine flame
 │   ├── rocket_trail.gd            # RocketTrail — missile trail (set_colors() / birth_color())
-│   ├── seeking_ordnance.gd        # SeekingOrdnance (RefCounted) — the retarget contract's group + eligible(); ENEMY_GROUP for enemy seekers (Phase 9)
+│   ├── seeking_ordnance.gd        # SeekingOrdnance (RefCounted) — the retarget contract's group + eligible(); ENEMY_GROUP for enemy seekers
 │   ├── low_health_smoke.gd        # LowHealthSmoke — smoke below an HP threshold
 │   └── wreck_sparks.gd            # WreckSparks — bursts from a wrecked weapon part
-├── enemy_ai/                  # mode-neutral enemy AI stack (enemy rework phase 1, squads/idle phase 2)
+├── enemy_ai/                  # mode-neutral enemy AI stack
 │   ├── enemy_brain.gd         # EnemyBrain (Node) — decides: tick(delta), on_suspended(), on_emp_started(), seeded rng
 │   ├── enemy_mover.gd         # EnemyMover (Node) — the single writer of an AI enemy's velocity/rotation
 │   ├── movement_constraint.gd # MovementConstraint (RefCounted) — identity filter; mode constraints extend it
 │   ├── steering.gd            # Steering — pure seek/arrive/orbit/intercept/evade/strafe/hold/drift/spiral/corkscrew/… primitives + context_avoid (hazard avoidance)
 │   ├── target_info.gd         # TargetInfo — player resolver + prediction/intercept snapshot
-│   ├── cover_detour.gd        # CoverDetour (RefCounted): a guided rocket's way round a wreck / asteroid (Ph19); steer_point(), shot_is_blocked()
+│   ├── cover_detour.gd        # CoverDetour (RefCounted): a guided rocket's way round a wreck / asteroid; steer_point(), shot_is_blocked()
 │   ├── line_of_sight.gd       # LineOfSight (RefCounted) — opt-in-blocker ray between two points (asteroids / blocks_line_of_sight()): clear() / first_blocker() / blocks()
 │   ├── engagement_budget.gd   # EngagementBudget (RefCounted) — Assault-only per-brain exit timer
 │   ├── burst_clock.gd         # BurstClock (RefCounted) — counts down an exact-size, evenly-spaced burst
 │   ├── dubins_path.gd         # DubinsPath (RefCounted) — shortest turn-radius-limited path between two poses
 │   ├── squad_controller.gd    # SquadController (RefCounted) — event-driven lead/flank/rear role board
-│   ├── anchor_idle.gd         # AnchorIdle (RefCounted) — generic idle-around-an-anchor → combat handover; opt-in encounter lifecycle (Ph13 t2)
-│   ├── encounter_tether.gd    # EncounterTether (RefCounted) — the leash / grace / search / slot numbers an encounter hands a member (Ph13 t2), + idle_tier (Ph14 t14)
-│   ├── squad_comms.gd         # SquadComms (RefCounted) — the encounter's message channel: 8 append-only message types, deferred double-buffered delivery, claim slots (Ph14 t2)
-│   ├── idle_profile.gd        # IdleProfile (RefCounted) — shared idle motion: LOOP / FIGURE_EIGHT / BURSTS (PERCH, ENGINE_TEST) / FORMATION / ESCORT (+ dock legs) through mover requests (Ph14 t11-t13)
+│   ├── anchor_idle.gd         # AnchorIdle (RefCounted) — generic idle-around-an-anchor → combat handover; opt-in encounter lifecycle
+│   ├── encounter_tether.gd    # EncounterTether (RefCounted) — the leash / grace / search / slot numbers an encounter hands a member, + idle_tier
+│   ├── squad_comms.gd         # SquadComms (RefCounted) — the encounter's message channel: 8 append-only message types, deferred double-buffered delivery, claim slots
+│   ├── idle_profile.gd        # IdleProfile (RefCounted) — shared idle motion: LOOP / FIGURE_EIGHT / BURSTS (PERCH, ENGINE_TEST) / FORMATION / ESCORT (+ dock legs) through mover requests
 │   └── enemy_world.gd         # EnemyWorld — the one lookup of the &"assault_arena" mode provider
-├── hazards/                   # shared hazard description + registry (enemy rework phase 6): HazardInfo, Hazards, HazardField, HazardDrift
+├── hazards/                   # shared hazard description + registry: HazardInfo, Hazards, HazardField, HazardDrift
 ├── boss/                      # shared boss machinery: BossPhase, BossPhaseDriver, ShieldSector, BossDeathSequence, ReinforcementBay, BossReinforcements, EscortContainer, RamCycle, RamLane, WakeTrail (free of any one boss's names)
 ├── physics/
 │   └── collision_layers.gd    # CollisionLayers — named constants, one per project.godot layer_names entry
@@ -135,7 +135,7 @@ All twelve are registered in `project.godot` under `[autoload]`. The `*` prefix 
 ## 4. Shared systems (`global/systems/`)
 
 ### `event_bus.gd` — `EventBus`
-Autoload signal hub for decoupling gameplay from UI. Declares typed signals only (no logic): player health/overheat/weapon/rocket/death, ability activate/deselect, mission wave/complete/failed, and scoring (`score_changed`, `combo_changed`, `score_event`, `skill_challenge_completed`, `enemy_spawned_orphan`, `boss_escort_spawned(escort, boss)` — a boss escort, never paired with the orphan signal; Phase 11 t2). Subscribe here instead of `get_nodes_in_group()`.
+Autoload signal hub for decoupling gameplay from UI. Declares typed signals only (no logic): player health/overheat/weapon/rocket/death, ability activate/deselect, mission wave/complete/failed, and scoring (`score_changed`, `combo_changed`, `score_event`, `skill_challenge_completed`, `enemy_spawned_orphan`, `boss_escort_spawned(escort, boss)` — a boss escort, never paired with the orphan signal). Subscribe here instead of `get_nodes_in_group()`.
 
 ### `camera_shake.gd` — `CameraShake`
 Trauma-model screen shake (Eiserloh). Systems call `CameraShake.add(amount)` to inject trauma in `[0,1]` (saturating); trauma decays at `_DECAY = 1.5`/s. The visible offset is quadratic — `get_offset()` returns a random vector scaled by `trauma² * _MAX_OFFSET (8.0 px)`. Cameras add this to their own offset each frame.
@@ -312,7 +312,7 @@ All are `Node2D` wrappers around `CPUParticles2D` (`WreckSparks` extends it). Se
 - **`ExplosionEffect`** — bigger one-shot burst on death; call `explode()` just before `queue_free()`. Resolves its **actor** by walking up from its own parent to the nearest `Node2D` ancestor — so it may sit under a non-`Node2D` behaviour node (`DamageReaction`) without losing its position — and spawns particles at that actor's world position, into that actor's parent by default. `explode(at, container)`: `at` (optional `Vector2`) overrides *where* the blast lands, for entities whose death is a chain of blasts across a large hull rather than one central burst (`BossDeathSequence`); `container` (optional `Node`) overrides *what it lands in*, for an actor whose default parent is not a safe home (an `EnemyModule` part, whose particles would otherwise die with the hull or inherit its spin). Both default to the historic behaviour when omitted. A `container` that is null, freed, or outside the tree falls back to the actor's parent. If no `Node2D` ancestor exists at all, it `push_warning()`s and does nothing, rather than failing silently. `always_process: bool = false` lets the player death burst render while paused.
 - **`ThrusterEffect`** — continuous engine flame. Call `set_state(state)` each physics frame with `State.{IDLE,THRUST,BOOST,POWER,BOOST_PANEL}`; transitions are instant and de-duplicated.
 - **`LowHealthSmoke`** — call `setup(health)` after `add_child()`; it connects `health.amount_changed` and emits smoke automatically when HP ≤ `threshold` (default `0.3`) and `current > 0`. `deactivate()` stops it. `refresh()` applies the current HP at once, for a caller that adds it in answer to the very change `setup()` was too late for. Its particles have zero gravity (`CPUParticles2D` pulls down by default), so the wisps drift up. The same component is the plain ships' smoke, the damaged parts' `Sparks` and the player's Assault fighter's.
-- **Plain ships smoke when nearly dead (Ph19 t18).** `BaseEnemy._maybe_start_smoke()` (from `_on_health_changed()`) creates a `LowHealthSmoke` the first time HP is ≤ `SMOKE_HEALTH_RATIO` 0.35, emission radius a third of the body circle (a rectangle body: the circle inside it); a repair above 35 % stops it, death stops it before the explosion. Not on a ship without an `EnemyMover` (structures), with a `ModularHull` (parts spark) or with `max_health` under `SMOKE_MIN_MAX_HEALTH` 40 (swarm, razor and twin-laser drones). Rows in `tests/integration/test_base_enemy.gd`.
+- **Plain ships smoke when nearly dead.** `BaseEnemy._maybe_start_smoke()` (from `_on_health_changed()`) creates a `LowHealthSmoke` the first time HP is ≤ `SMOKE_HEALTH_RATIO` 0.35, emission radius a third of the body circle (a rectangle body: the circle inside it); a repair above 35 % stops it, death stops it before the explosion. Not on a ship without an `EnemyMover` (structures), with a `ModularHull` (parts spark) or with `max_health` under `SMOKE_MIN_MAX_HEALTH` 40 (swarm, razor and twin-laser drones). Rows in `tests/integration/test_base_enemy.gd`.
 - **`WreckSparks`** — a wrecked weapon part's bursts (6 particles every 0.6–1.4 s), configured in code, off by default, `start()` / `stop()` / `is_running()`. `WreckSparks.attach(parts)` adds one under each WEAPON part and starts it on `destroyed` (the Carrier and the Heavy Gunship only). Own generator and `use_fixed_seed`, so its bursts draw nothing from the global random stream.
 - **`RocketTrail`** — continuous world-space trail; add under a rocket scene. `offset_behind: float = 8.0` places it behind the nose.
   `set_colors(birth, death)` recolours its ramp at any time (a hijacked homing rocket turns it amber); `birth_color()` reads the live ramp.
@@ -334,7 +334,7 @@ hit.burst()
 - Owns the unified damage path `_apply_damage(damage)`: post-hit invincibility (`invincibility_sec = 0.5`), then shield → temp-HP → health, with `damage_reduction` applied only against health.
 - Holds the multipliers/flags that ship modules write: `damage_multiplier`, `fire_rate_multiplier`, `damage_reduction`, `overdrive_active`, `can_attack`, `pierce_module_active`, `engine_boost_active`.
 - Provides the temporary damage buff API (`apply_temp_damage_buff(bonus, duration)`, persisted via `SessionState`), the bubble-shield auto-setup, and knockback helpers (`apply_knockback`, `is_knockback_active`, `apply_knockback_motion`).
-- Provides the disruption hooks other systems apply by duck type: the Phase 7 boost disruption and EMP (`apply_boost_disruption`, `apply_emp`) and the Phase 9 ability lock (`apply_ability_lock`, `abilities_locked`, `allow_ability_press`; see [global_hazards.md](global_hazards.md) → *Ability lock*), all stepped by `_step_disruption(delta)`, which both ships call first in `_physics_process`.
+- Provides the disruption hooks other systems apply by duck type: the boost disruption and EMP (`apply_boost_disruption`, `apply_emp`) and the ability lock (`apply_ability_lock`, `abilities_locked`, `allow_ability_press`; see [global_hazards.md](global_hazards.md) → *Ability lock*), all stepped by `_step_disruption(delta)`, which both ships call first in `_physics_process`.
 - Calls `SessionState.apply_to(self)` to restore cross-level temp buffs on spawn.
 
 Subclasses call `super()` in `_ready()` (and in the overridable hooks `_setup_effects`, `_on_health_changed`, `_on_overheat_updated`) then add mode-specific behaviour.
@@ -400,8 +400,8 @@ Pure-data `Resource` types (shareable `.tres` assets; runtime state is kept out 
 - **attack/** — `AttackPatternResource` (base; `fire_interval = 0.8`, `start_delay = 0.0`, abstract `fire(ship, pool)`). Subtypes: `forward_attack_pattern` (straight up, exports `bullet_damage`, `spawn_offset`), `aimed_attack_pattern`, `gatling_attack_pattern`, `radial_attack_pattern`. Usually driven at runtime by `AttackController` (holds the per-ship timer), but a pattern is just a `fire(ship, pool)` call — `FortressBrain` builds a `RadialAttackPattern` at runtime and calls `fire()` from its own tick for the core ring.
   - `radial_attack_pattern.gd` (`RadialAttackPattern`) fires `bullet_count` bullets spread around `base_angle` in one shot, and covers both boss shapes in one resource: **`arc >= TAU` is a full ring** (spacing `TAU / count`, no duplicate at the seam) and **`arc < TAU` is a fan** of that width *centred* on the base direction (spacing `arc / (count - 1)`). `aim_at_player` adds the angle to the player (`Vector2.DOWN` fallback); `spawn_radius` offsets each bullet **along its own angle**, so a ring emerges from the hull rim and a fan from the barrel mouth. `bullet_count <= 0` fires nothing.
     ⚠️ Unlike its two siblings it **deliberately ignores `ship.rotation`** — `base_angle` is absolute world space and the caller owns any precession. A boss hull spins while its core ring fires (the Space Fortress's `critical` spin; first the retired station's 0.5 rad/s laser phase, where folding in the hull rotation would have added ~1.6 ring spacings of uncontrolled drift per ring). Pinned by `tests/integration/test_radial_attack_pattern.gd`.
-- **movement/** — deleted in Phase 15 t23 (`MovementResource` and its subtypes; Assault ships fly `EnemyRoute`s).
-- **formation/** — `FormationResource` (base; `compute_slots() -> Array[FormationSlot]`, each slot an `offset` + `delay`). Subtypes: `line`, `v`, `w` (`WFormation`, Ph3: centre first, odd slots trailing at `−depth`, delay growing outward), `wedge`, `diagonal`, `cluster`. `WaveManager` spawns one ship per slot. **A formation is a spawn layout, not a behaviour**: for an AI enemy it only decides where and when the ships appear — their squad roles come from `SquadController` afterwards.
+- **movement/** — does not exist; Assault ships fly `EnemyRoute`s.
+- **formation/** — `FormationResource` (base; `compute_slots() -> Array[FormationSlot]`, each slot an `offset` + `delay`). Subtypes: `line`, `v`, `w` (`WFormation`, centre first, odd slots trailing at `−depth`, delay growing outward), `wedge`, `diagonal`, `cluster`. `WaveManager` spawns one ship per slot. **A formation is a spawn layout, not a behaviour**: for an AI enemy it only decides where and when the ships appear — their squad roles come from `SquadController` afterwards.
 - **waves/** — `WaveResource` (`trigger_time` + `entries`), `SpawnEntryResource` (one ship/formation: `ship_scene`, `base_offset`, `spawn_delay`, `route` fields, optional `formation`, `initial_props`).
 - **levels/** — `LevelSection` (one timed segment: `background_phase`, `transition_in_duration`, section-relative `waves`, `end_condition` ∈ {DURATION, WAVES_COMPLETE, ENEMIES_CLEARED}, `duration`) and `BackgroundPhase` (target alphas/scales/timings for the background renderer to tween toward).
 - **logs/** — `LogEntryResource` (`id`, `title`, `body`, `sequence`). One `.tres` per lore-log

@@ -51,10 +51,15 @@ the documents for the setting's name and the old value.
 3. **Update the module document:** its directory map and the affected mechanic section, with real file paths and
    values read from source.
 4. **Update [PROJECT.md](../../../docs/architecture/PROJECT.md)** only when module boundaries, the module map table,
-   the autoload set or the shared-systems list changed. Never add a bullet under its *Conventions*: a code rule goes
-   into [the coding standards](../../../docs/standards/gdscript.md).
-5. **Shared parts have no page of their own.** A shared component: its integration recipe or list in
-   [global.md](../../../docs/architecture/modules/global.md) or the file its *Where the rest is* table names. A ship module:
+   the autoload set or the shared-systems list changed. The page takes no rules: a code rule goes into
+   [the coding standards](../../../docs/standards/gdscript.md), a rule of play onto its page under
+   [`docs/game/systems/`](../../../docs/game/systems/).
+5. **Rules shared by several elements** have a page in [`docs/game/systems/`](../../../docs/game/systems/): change the
+   rule there, with its row in the game reference, and leave only the code in the module file. **A shared component:**
+   its integration recipe or list in [global.md](../../../docs/architecture/modules/global.md),
+   [global_combat.md](../../../docs/architecture/modules/global_combat.md),
+   [global_enemy_ai.md](../../../docs/architecture/modules/global_enemy_ai.md) or
+   [global_hazards.md](../../../docs/architecture/modules/global_hazards.md). A ship module:
    [SHIP_MODULES.md](../../../global/ship_modules/SHIP_MODULES.md), until it has a page under `docs/game/upgrades/`.
 6. **Update the element's own document:**
    - added: [create it](#create-a-document);

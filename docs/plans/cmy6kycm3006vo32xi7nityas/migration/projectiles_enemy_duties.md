@@ -36,7 +36,7 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
 | 142-145 | **A wreck is cover for both sides | already there | wreck/HAZARD.md → Shots from both sides stop on it |
-| 145-146 | A runtime hazard (wreck | already there | PROJECT.md → Conventions; wreck/HAZARD.md → Runtime spawns |
+| 145-146 | A runtime hazard (wreck | already there | wreck/HAZARD.md → Runtime spawns |
 | 254 | **A `BulletPool` resolves its bullet container | already there | global_combat.md → Container; BULLET_POOL.md → The container |
 
 ## What a new enemy owes

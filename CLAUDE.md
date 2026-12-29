@@ -14,8 +14,9 @@ New knowledge goes there, not here.
 | Who calls, emits, listens to or instances something; what a change breaks | the code graph, next section |
 | How the code is built: modules, autoloads, game loop | [PROJECT.md](docs/architecture/PROJECT.md): look things up in it, don't read it whole |
 | How code is written here | [coding standards](docs/standards/gdscript.md) |
-| How one mode works | [assault](docs/architecture/modules/assault.md), [open space](docs/architecture/modules/open_space.md), [infiltration](docs/architecture/modules/infiltration.md), [shell](docs/architecture/modules/shell.md) |
-| A shared component and how to wire it | [global.md](docs/architecture/modules/global.md), its integration recipes; edge cases in its test in `tests/unit/` |
+| A rule of play shared by several elements: armour, hazards, squads, difficulty, routes, race | a page in `docs/game/systems/`; find it in the [game reference](docs/game-reference.md) under *Gameplay systems* |
+| How one mode works | [assault](docs/architecture/modules/assault.md) (levels: [assault_levels.md](docs/architecture/modules/assault_levels.md), routes: [assault_routes.md](docs/architecture/modules/assault_routes.md)), [open space](docs/architecture/modules/open_space.md), [infiltration](docs/architecture/modules/infiltration.md), [shell](docs/architecture/modules/shell.md) |
+| A shared component and how to wire it | [global.md](docs/architecture/modules/global.md) and its integration recipes; combat in [global_combat.md](docs/architecture/modules/global_combat.md), enemy AI in [global_enemy_ai.md](docs/architecture/modules/global_enemy_ai.md), hazards in [global_hazards.md](docs/architecture/modules/global_hazards.md); edge cases in its test in `tests/unit/` |
 | One enemy, hazard, structure or racer, and the traps of testing it | `ENEMY.md`, `HAZARD.md`, `STRUCTURE.md` or `RACER.md` beside its scene |
 | Mines or enemy beams | [MINES.md](assault/scenes/projectiles/enemy_ordnance/mines/MINES.md), [BEAMS.md](assault/scenes/projectiles/enemy_beams/BEAMS.md) |
 | What is in the game, and where it is described | [game reference](docs/game-reference.md) |
@@ -24,8 +25,8 @@ New knowledge goes there, not here.
 | Why something was built that way | `docs/epics-done/` |
 | Every other document | [map of docs](docs/README.md) |
 
-`assault.md`, `global.md`, `open_space.md` and `tests/README.md` are very long (60–220 KB). Find the heading first, then read
-that section.
+`tests/README.md` (230 KB) and `open_space.md` (80 KB) are very long; `assault.md`, `assault_levels.md`, `global.md`,
+`global_combat.md` and `global_enemy_ai.md` are 50–60 KB. Find the heading first, then read that section.
 Opening a file of one area loads a short reminder from `.claude/rules/`. It does not load when you only search or use a
 script, so read the area's document before you change something there.
 

@@ -28,7 +28,7 @@ mission and links out where a mechanic crosses into `global/`.
 
 ## Directory map
 
-Annotated tree of `assault/scenes/` (plus `assault/layout/`, the Phase 15 level-layout nodes, compiler, lint and timeline model, see [assault_levels.md](./assault_levels.md#layouts-and-the-compiler) → *Layouts and the compiler*
+Annotated tree of `assault/scenes/` (plus `assault/layout/`, the level-layout nodes, compiler, lint and timeline model, see [assault_levels.md](./assault_levels.md#layouts-and-the-compiler) → *Layouts and the compiler*
 and *Layout lint*):
 
 ```
@@ -46,9 +46,9 @@ assault/scenes/
 │   ├── bullets/bullet.gd        Player bullet — UNPOOLED, frees itself off-screen (pierce, sniper)
 │   ├── enemy_bullet/            EnemyBullet
 │   │   └── rounds/              The pooled enemy round family: pulse_round / scatter_round / gatling_stream_round / heavy_shell / rail_round .tscn + EnemyRounds + RailTrail (the sniper shot's fading trail)
-│   ├── enemy_ordnance/         EnemyOrdnance: gravity_bomb / mine / pursuit_bomb .tscn + EnemyOrdnanceScenes (persistent, shoot-down-able, not in `enemies`); mines/ = the Ph7 EnemyMine family (6 variant scenes, EnemyMineScenes, PulseRing, EmpRing)
-│   ├── enemy_rockets/           EnemyRocket: dumb / pursuit / cluster / submunition / delayed_warhead .tscn + EnemyRocketScenes (Ph5; impact hurts enemies, blast hurts the player)
-│   ├── enemy_beams/             EnemyBeam: beam / sweep_beam / lance / twin_beam .tscn + EnergyRing (energy_ring.tscn, the Pulse Ring) + EnergyHitScan + EnemyBeamScenes (Ph8; owner-ticked lasers that hurt everything on the line but their owner set)
+│   ├── enemy_ordnance/         EnemyOrdnance: gravity_bomb / mine / pursuit_bomb .tscn + EnemyOrdnanceScenes (persistent, shoot-down-able, not in `enemies`); mines/ = the EnemyMine family (6 variant scenes, EnemyMineScenes, PulseRing, EmpRing)
+│   ├── enemy_rockets/           EnemyRocket: dumb / pursuit / cluster / submunition / delayed_warhead .tscn + EnemyRocketScenes (impact hurts enemies, blast hurts the player)
+│   ├── enemy_beams/             EnemyBeam: beam / sweep_beam / lance / twin_beam .tscn + EnergyRing (energy_ring.tscn, the Pulse Ring) + EnergyHitScan + EnemyBeamScenes (owner-ticked lasers that hurt everything on the line but their owner set)
 │   ├── missiles/                homing/ + warhead/ missiles
 │   └── piercing_beam/           Sustained BEAM weapon projectile
 ├── systems/                     Mission orchestration (non-visual)
@@ -64,8 +64,8 @@ assault/scenes/
 │   │                            + level_1_layout.tscn (level 1 drawn as an AssaultLayout; the director plays it)
 │   └── race/                    Race-level scenes/config
 ├── enemies/                     base_enemy.gd + one folder per enemy type
-├── hazards/                     asteroid_base.gd + big/small asteroids, laser_ray, gravity_well, energy_anomaly, gravity_field, reactor_field, engine_wake (Ph12 Dreadnought exhaust puff), emp_zone (Ph9 neutral EMP pulse area), wreck (wrecks, structures, debris), minefield (Ph7 placed mines + beacon)
-├── structures/                  Ph8 coordinators that are not enemies: turret_group/ (TurretGroup, TurretGroupSlot, presets/assault_pair.tscn, presets/jammed_pair.tscn, presets/hub_defense_site.tscn)
+├── hazards/                     asteroid_base.gd + big/small asteroids, laser_ray, gravity_well, energy_anomaly, gravity_field, reactor_field, engine_wake (Dreadnought exhaust puff), emp_zone (neutral EMP pulse area), wreck (wrecks, structures, debris), minefield (placed mines + beacon)
+├── structures/                  coordinators that are not enemies: turret_group/ (TurretGroup, TurretGroupSlot, presets/assault_pair.tscn, presets/jammed_pair.tscn, presets/hub_defense_site.tscn)
 ├── allies/ally_fighter/         AI escort fighters (group "allies")
 ├── gui/                         HUD, score widgets/popups, weapon selector, game-over, debrief
 └── race/                        Race sub-mode (core/, racers/, track/, ui/)

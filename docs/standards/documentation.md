@@ -14,7 +14,7 @@ is [README.md](../README.md). The templates are in `docs/standards/templates/` (
 | Kind of fact | Home |
 |---|---|
 | One element's behaviour and values | that element's document |
-| Rules of play shared by several elements | `docs/game/systems/<id>.md`; until it exists, the section the index links to |
+| Rules of play shared by several elements | `docs/game/systems/<id>.md` |
 | How a shared component works and how to use it | [global.md](../architecture/modules/global.md), [global_combat.md](../architecture/modules/global_combat.md), [global_enemy_ai.md](../architecture/modules/global_enemy_ai.md), [global_hazards.md](../architecture/modules/global_hazards.md) |
 | Project-wide code conventions | [gdscript.md](gdscript.md) |
 | How to write a test | [tests/README.md](../../tests/README.md) |

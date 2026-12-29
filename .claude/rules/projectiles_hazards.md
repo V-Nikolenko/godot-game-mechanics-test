@@ -9,7 +9,7 @@ paths:
 
 # Projectiles, hazards and structures
 
-Who can hit whom and what can be shot down: [projectiles](../../docs/game/systems/projectiles.md). Enemy rounds and rockets:
+Who can hit whom and what can be shot down: [projectiles](../../docs/game/systems/projectiles.md). Other rules of play: [hazards](../../docs/game/systems/hazards.md), [wrecks and cover](../../docs/game/systems/wrecks_and_cover.md), [jamming and EMP](../../docs/game/systems/jamming_and_emp.md), [attack warnings](../../docs/game/systems/attack_warnings.md). Enemy rounds and rockets:
 [ROUNDS.md](../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md), [ROCKETS.md](../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md).
 
 Read the document of the thing first: `HAZARD.md` or `STRUCTURE.md` beside it, [BEAMS.md](../../assault/scenes/projectiles/enemy_beams/BEAMS.md)

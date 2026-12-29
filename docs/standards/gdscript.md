@@ -58,7 +58,8 @@ or not fully, follow yet. A rule marked *(new)* is one the project adds here. Ho
 - A ramming enemy re-applies `collision_damage` to its `ContactHitBox` in `_ready()`; the scene's node has its own
   default. Gate: `test_enemy_contact_damage.gd`.
 - Difficulty is applied once, to the private copy
-  ([global_enemy_ai.md → Enemy difficulty](../architecture/modules/global_enemy_ai.md#enemy-difficulty)).
+  ([global_enemy_ai.md → Enemy difficulty](../architecture/modules/global_enemy_ai.md#enemy-difficulty); what it changes:
+  [difficulty](../game/systems/difficulty.md)).
 - Offsets of waves, spawns and formation slots are **design units** (640 × 360), scaled by `ArenaCamera.WORLD_SCALE`:
   never pre-multiply. Routes and layouts are drawn in view pixels (1280 × 720) and are not scaled.
 - Every physics layer bit in use has a name in `project.godot` and a constant in `CollisionLayers`; code uses the
@@ -133,7 +134,7 @@ or not fully, follow yet. A rule marked *(new)* is one the project adds here. Ho
 - **One line reads the mouse** (`player_ship.gd::_handle_rotation`); everything after it takes the cursor as a
   `Vector2`. A headless test cannot place a cursor, so code that reads the mouse itself cannot be tested.
 - **Every projectile has exactly one owner:** a `BulletPool` recycles it, or it frees itself when it leaves the world.
-  Gate for player bullets: `test_player_bullet_lifetime.gd`.
+  Who can hit whom: [projectiles](../game/systems/projectiles.md). Gate for player bullets: `test_player_bullet_lifetime.gd`.
 - Scripts that name each other by class can form a cycle that leaks at exit; `laser_tender.gd` therefore names neither
   `RouteFollower` nor `WaveManager`. A script using its own class as a type is normal (`Array[FighterBrain]`,
   `Array[Wreck]`). Leave that type out only when `scripts/check-test-leaks.sh` reports a leak, as `enemy_mine.gd` does.

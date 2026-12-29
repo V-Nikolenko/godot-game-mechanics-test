@@ -371,7 +371,7 @@ every `EnemyWorld` getter returns empty/null. `arena(tree)` returns the provider
 `projectile_world_rect(tree)`, `movement_constraint(tree)` and `view_rect(tree)` each have a
 `has_*` companion, because an absent result and a legitimately empty `Rect2()` are not
 distinguishable by value alone. `EnemyMover`'s `AUTO` constraint mode and `ProjectileLifetime`
-([global_combat.md](global_combat.md) → *ProjectileLifetime*) are its two callers; tests inject a rect/constraint directly instead of building a provider. **`view_rect(tree)` (Ph5 t4, with `has_view_rect(tree)`) is what the camera shows right now** (`ArenaCamera.enemy_view_rect()`: centre `global_position + follow_offset()`, i.e. the camera's offset **without its shake** since Phase 15 t3, size `viewport size / zoom`), unlike the 1480 x 1480 corridor rect; enemy brains and route actions read it to stay on screen, or to act only on screen, in Assault. Gate `tests/unit/test_enemy_world.gd`.
+([global_combat.md](global_combat.md) → *ProjectileLifetime*) are its two callers; tests inject a rect/constraint directly instead of building a provider. **`view_rect(tree)` (with `has_view_rect(tree)`) is what the camera shows right now** (`ArenaCamera.enemy_view_rect()`: centre `global_position + follow_offset()`, i.e. the camera's offset **without its shake**, size `viewport size / zoom`), unlike the 1480 x 1480 corridor rect; enemy brains and route actions read it to stay on screen, or to act only on screen, in Assault. Gate `tests/unit/test_enemy_world.gd`.
 
 ## Target and line of sight
 

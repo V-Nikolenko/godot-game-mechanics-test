@@ -1,7 +1,7 @@
 # Project Knowledge Base
 
-Authoritative map of the project's structure and game mechanics: how the code is built.
-The per-module docs go deeper into one module each.
+A short map of the code: the modes, the shared module, the autoloads and where each document lives. The module files
+go deeper into one module each; the rules of play are not here (see *Rules and where they live*).
 
 What the game contains: the [game reference](../game-reference.md). How a game document is written and where it goes: the
 [writing rules](../standards/documentation.md).
@@ -34,10 +34,10 @@ otherwise it loads the Open Space hub. Full detail: [`docs/game-structure.md`](.
 
 | Module | Path | Role | Doc |
 |---|---|---|---|
-| Assault Mission | `assault/` | Autoscroller shmup; hosts the race sub-mode | [assault.md](modules/assault.md) |
+| Assault Mission | `assault/` | Autoscroller shmup; hosts the race sub-mode | [assault.md](modules/assault.md); levels, spawning and the level clock: [assault_levels.md](modules/assault_levels.md); drawn enemy paths: [assault_routes.md](modules/assault_routes.md) |
 | Open Space | `open_space/` | Persistent hub world + mission select | [open_space.md](modules/open_space.md) |
 | Infiltration | `infiltration/` | Isometric ground combat | [infiltration.md](modules/infiltration.md) |
-| Global (shared) | `global/` | Components, entities, ship modules, state machine, pickups, interactables, resources, UI, autoloads | [global.md](modules/global.md) |
+| Global (shared) | `global/` | Components, entities, ship modules, state machine, pickups, interactables, resources, UI, autoloads | [global.md](modules/global.md); health, armour, destructible parts and boss machinery: [global_combat.md](modules/global_combat.md); enemy brains, squads and difficulty: [global_enemy_ai.md](modules/global_enemy_ai.md); hazards, EMP and ability locks: [global_hazards.md](modules/global_hazards.md) |
 | Shell | `boot/`, `cutscenes/`, `dialog/` | Boot entry, cutscenes, dialog data | [shell.md](modules/shell.md) |
 | Tests | `tests/` (+ `addons/gut/`) | GUT suite over every mode, `global/` and the project's files | [tests/README.md](../../tests/README.md) |
 
@@ -80,12 +80,12 @@ Detail and APIs: [global.md](modules/global.md).
 
 ---
 
-## Conventions
+## Rules and where they live
 
-General code rules are in the [coding standards](../standards/gdscript.md); tests and gates are described in
-[tests/README.md](../../tests/README.md). The bullets below describe single systems and
-wait for their own pages; new text does not go here.
-
+This page holds no rules. A code rule is in the [coding standards](../standards/gdscript.md); a rule of play is on its
+page under [`docs/game/systems/`](../game/systems/), which the [game reference](../game-reference.md) lists; how a
+shared part or a mode is built is in the module files of the table above; tests and gates are in
+[tests/README.md](../../tests/README.md).
 
 ---
 
@@ -111,7 +111,7 @@ Each combat entity carries a behaviour document **beside its scene**:
 - [`docs/standards/documentation.md`](../standards/documentation.md) — the writing rules and templates for game documents
 - [`docs/game-structure.md`](../game-structure.md) — game loop & mode transitions
 - [`docs/enemy-roster.md`](../enemy-roster.md) — WaveBuilder spawn reference
-- [`docs/game/systems/scoring.md`](../game/systems/scoring.md) and [`skill_challenges.md`](../game/systems/skill_challenges.md) — scoring and its timed bonus windows; the scoring code is under *Scoring* in [assault.md](modules/assault.md#scoring)
+- [`docs/game/systems/`](../game/systems/) — one page per rule of play shared by several elements (armour, hazards, squads, difficulty, scoring, race …), each with a row in the game reference
 - [`docs/BULLET_POOL.md`](../BULLET_POOL.md) — bullet pooling
 - [`tests/README.md`](../../tests/README.md) — how to run and write tests
 - [`addons/gut/LOCAL_PATCHES.md`](../../addons/gut/LOCAL_PATCHES.md) — the three changes made

@@ -110,15 +110,17 @@ Each store is one `ConfigFile` under `user://`, owned by one autoload.
 
 ## Global Systems
 
-The autoload list is in [PROJECT.md](architecture/PROJECT.md) → *Autoloads*, everything shared in
-[global.md](architecture/modules/global.md) and the files its *Where the rest is* table names. The pieces that cross modes:
+The autoload list is in [PROJECT.md](architecture/PROJECT.md) → *Autoloads*. Everything shared is in
+[global.md](architecture/modules/global.md), [global_combat.md](architecture/modules/global_combat.md),
+[global_enemy_ai.md](architecture/modules/global_enemy_ai.md) and [global_hazards.md](architecture/modules/global_hazards.md);
+the rules of play that use it are the pages in [`game/systems/`](game/systems/). The pieces that cross modes:
 
 | System | Location | What it does |
 |---|---|---|
-| Components | `global/components/` | health, hit and hurt boxes, shields, armour, destructible parts, projectile pools and lifetimes, lights and effects |
-| Enemy AI | `global/enemy_ai/` | one brain and one mover per enemy, squads and messages, idle motion, difficulty |
-| Boss machinery | `global/boss/` | phase ladders, reinforcement bays, death sequence |
-| Hazards | `global/hazards/` | gravity, slows, jammers and beams as one hazard registry that AI avoids |
+| Components | `global/components/` | health, hit and hurt boxes, shields, armour, destructible parts, projectile pools and lifetimes, lights and effects: [health and armour](game/systems/health_and_armour.md), [destructible parts](game/systems/destructible_parts.md) |
+| Enemy AI | `global/enemy_ai/` | one brain and one mover per enemy, squads and messages, idle motion, difficulty: [enemy behaviour](game/systems/enemy_behaviour.md), [squads](game/systems/squads.md), [difficulty](game/systems/difficulty.md) |
+| Boss machinery | `global/boss/` | phase ladders, reinforcement bays, death sequence: [boss phases](game/systems/boss_phases.md) |
+| Hazards | `global/hazards/` | gravity, slows, jammers and beams as one hazard registry that AI avoids: [hazards](game/systems/hazards.md), [jamming and EMP](game/systems/jamming_and_emp.md) |
 | Ship modules | `global/ship_modules/` | the player's installable abilities |
 | Wave and level data | `global/resources/` | `LevelSection`, `WaveResource`, `SpawnEntryResource`, formations |
 | Player base | `global/entities/` | `PlayerBase`, shared by the two ships |
