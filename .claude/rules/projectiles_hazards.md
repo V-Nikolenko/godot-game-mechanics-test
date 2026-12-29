@@ -24,5 +24,5 @@ or [MINES.md](../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md).
 - A hazard is sampled by the body and never writes a ship's motion:
   [hazards](../../docs/architecture/modules/global_hazards.md#the-hazard-contract).
 - A runtime hazard is attached deferred, through `spawn_into()`:
-  [hazards in Assault](../../docs/architecture/modules/assault.md#hazards).
+  [the hazard contract](../../docs/architecture/modules/global_hazards.md#the-hazard-contract).
 - A beam has one clock, its owner's `tick()`: [owner contract](../../assault/scenes/projectiles/enemy_beams/BEAMS.md#the-owner-contract).
