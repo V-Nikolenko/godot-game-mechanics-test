@@ -146,7 +146,7 @@ What every part shares. The health, place and role of each part are in the docum
 | Colour of a wreck without its own picture | grey-blue tint | `EnemyModule.WRECK_TINT` |
 
 Per-ship health of parts: [Heavy Gunship](../../../assault/scenes/enemies/heavy_gunship/ENEMY.md#parts-modules-enemymodules-modularhull-beside-them),
-[Carrier](../../../assault/scenes/enemies/carrier/ENEMY.md#parts-modules-enemymodules-modularhull-beside-them),
+[Carrier](../../../assault/scenes/enemies/carrier/ENEMY.md#parts-1),
 [Space Fortress](../../../assault/scenes/enemies/space_fortress/ENEMY.md#parts-modules-enemymodules-modularhull-beside-them),
 [Dreadnought](../../../assault/scenes/enemies/dreadnought/ENEMY.md#parts-modules-enemymodules-modularhull-beside-them).
 

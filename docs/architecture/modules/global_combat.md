@@ -272,7 +272,7 @@ their ship) are on [Boss phases and reinforcements](../../game/systems/boss_phas
   (`Brain.rng_seed`, non-zero), `start_engaged`, one `SquadController` per payload scene for the object's life, spread at the mouth, collision
   exceptions both ways, added to the escort container, owner group, `mover.boost` outward, `EventBus.boss_escort_spawned(escort, boss)`.
   **Never writes `counts_toward_wave_clear` / `counts_as_escape`** and never emits `enemy_spawned_orphan`.
-- **Hangar options**, all opt-in; only the Carrier's hangars use them (`CarrierHangars`, [ENEMY.md](../../../assault/scenes/enemies/carrier/ENEMY.md) → *Hangars*). On the bay: `live_cap` −1 (its own cap beside
+- **Hangar options**, all opt-in; only the Carrier's hangars use them (`CarrierHangars`, [ENEMY.md](../../../assault/scenes/enemies/carrier/ENEMY.md) → *Reinforcement bays*). On the bay: `live_cap` −1 (its own cap beside
   the total one), `wait_for_room` (PERIODIC: the clock never queues; the bay opens once `due` is reached **and** there is room, so a full bay keeps
   its doors shut; every launch opening sets `due = clock + period`), `finish_cycle` (going inactive lets a door cycle under way run out),
   `outward_from_part` (`launch_direction()` = part centre → mouth), `loss_count` (each lost part among `watch_ids` queues one launch of that many, on

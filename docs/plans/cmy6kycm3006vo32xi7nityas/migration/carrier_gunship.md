@@ -31,9 +31,9 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 129 | **The Carrier (Phase 10 t6) has an armoured hull** | merged | carrier/ENEMY.md → The armoured hull; carrier/ENEMY.md → Spawn notes; carrier/ENEMY.md → The core |
+| 129 | **The Carrier (Phase 10 t6) has an armoured hull** | merged | carrier/ENEMY.md → Part nodes; carrier/ENEMY.md → Placement; carrier/ENEMY.md → The core |
 | 129 | Engine loss cuts turn rate / speed | already there | carrier/ENEMY.md → Behaviour |
-| 129 | `accepts_ward()` false | merged | carrier/ENEMY.md → Behaviour; carrier/ENEMY.md → Spawn notes |
+| 129 | `accepts_ward()` false | merged | carrier/ENEMY.md → Behaviour; carrier/ENEMY.md → Placement |
 | 129 | **Its weapons (t7):** | already there | carrier/ENEMY.md → Weapons |
 | 129 | **Its hangars (t8; on the shared launcher | already there | carrier/ENEMY.md → Hangars |
 | 129 | a lost gun makes the hangar on its side | already there | carrier/ENEMY.md → A lost gun; carrier/ENEMY.md → Emergency deployment |
@@ -41,28 +41,28 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 | 129 | **Its phase ladder (Phase 18 t5):** | merged | carrier/ENEMY.md → Phase ladder |
 | 129 | **Its side beam and attack gate | merged | carrier/ENEMY.md → Side beam; carrier/ENEMY.md → The attack gate |
 | 129 | **a new Carrier mount must be bound to it** | merged | carrier/ENEMY.md → The attack gate; carrier/ENEMY.md → Death; carrier/ENEMY.md → Side beam |
-| 129 | The route cue `side_beam(side)` ignores | already there | carrier/ENEMY.md → On an Assault route |
+| 129 | The route cue `side_beam(side)` ignores | already there | carrier/ENEMY.md → Route actions |
 | 129 | A row at a side angle from `underway` | moved | carrier/ENEMY.md → Tests |
-| 129 | **The AI's warning is `CarrierConfig.side_beam_telegraph`** | already there | carrier/ENEMY.md → Side beam; carrier/ENEMY.md → longer warnings and openings |
-| 129 | **The answer** (Phase 20 t8 | merged | carrier/ENEMY.md → The answer |
+| 129 | **The AI's warning is `CarrierConfig.side_beam_telegraph`** | already there | carrier/ENEMY.md → Side beam; carrier/ENEMY.md → Difficulty |
+| 129 | **The answer** (Phase 20 t8 | merged | carrier/ENEMY.md → Very Hard answer |
 | 129 | **Open-core weapons (Phase 18 t7):** | merged | carrier/ENEMY.md → Weapons |
-| 129 | **Its overload and ram (Phase 18 t10):** | already there | carrier/ENEMY.md → Overload and the final ram |
-| 129 | (`Phase.RAM_*` appended; ask `_panicking()` | merged | carrier/ENEMY.md → The ram steps are panic too; carrier/ENEMY.md → It stands still |
-| 129 | the hull never leaves the leash circle | already there | carrier/ENEMY.md → It never leaves its leash circle; carrier/ENEMY.md → Due means it could happen now |
+| 129 | **Its overload and ram (Phase 18 t10):** | already there | carrier/ENEMY.md → Overload and ram |
+| 129 | (`Phase.RAM_*` appended; ask `_panicking()` | merged | carrier/ENEMY.md → The ram steps are panic too; carrier/ENEMY.md → The ram steps are panic too |
+| 129 | the hull never leaves the leash circle | already there | carrier/ENEMY.md → The ram; carrier/ENEMY.md → Due means it could happen now |
 | 129 | A row that lowers the core to 240 HP | moved | carrier/ENEMY.md → Tests |
 | 129 | Gate `test_carrier_ram.gd`. `test_carrier.gd`'s | moved | carrier/ENEMY.md → Tests |
-| 129 | **Art of both heavies (t9):** | merged | carrier/ENEMY.md → Art; heavy_gunship/ENEMY.md → Art |
+| 129 | **Art of both heavies (t9):** | merged | carrier/ENEMY.md → Scene; heavy_gunship/ENEMY.md → Art |
 
 ## Level 1
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 132 | **Level 1's Carrier (Phase 10 t12):** | already there | assault_levels.md → How the layout is drawn; carrier/ENEMY.md → Spawn notes |
+| 132 | **Level 1's Carrier (Phase 10 t12):** | already there | assault_levels.md → How the layout is drawn; carrier/ENEMY.md → Placement |
 | 132 | its pin, its column-lane checks | history | docs/epics-done/cmug256uq0059m52wv34kmb52/REPORT.md (t1, t20b) |
 | 132 | (level lasers hit only the player | already there | assault.md → Hazards; assault_levels.md → Layout lint |
-| 133-134 | **Since Phase 18 t15** | already there | assault_levels.md → Level 1's patterns; carrier/ENEMY.md → Spawn notes |
-| 134-135 | Easy drops the port side beam | already there | assault_levels.md → Level 1's variants; carrier/ENEMY.md → Spawn notes |
-| 135-136 | **Also Phase 20:** the hull `StateLight` | already there | carrier/ENEMY.md → Lights; carrier/ENEMY.md → Its escorts can be baited |
+| 133-134 | **Since Phase 18 t15** | already there | assault_levels.md → Level 1's patterns; carrier/ENEMY.md → Placement |
+| 134-135 | Easy drops the port side beam | already there | assault_levels.md → Level 1's variants; carrier/ENEMY.md → Placement |
+| 135-136 | **Also Phase 20:** the hull `StateLight` | already there | carrier/ENEMY.md → Lights; carrier/ENEMY.md → Escorts can be baited |
 
 The four Heavy Gunship lines of level 1 and their cues are also in `assault_levels.md` → *Level 1* (the climax).
 `assault.md` already held all of lines 131-136 that belong to it, so it is unchanged.

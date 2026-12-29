@@ -38,7 +38,7 @@ arguments), `SquadComms.react_cooldown`
 | 271 | the Swarm Drone (leads a boosting player | already there | swarm_drone/ENEMY.md → Squad reactions; razor_drone/ENEMY.md → Squad reactions; sniper/ENEMY.md → Squad reactions |
 | 271 | and the Bomber (a MINE re-choice | already there | assault/scenes/enemies/bomber/ENEMY.md → Encounter use; mine_layer/ENEMY.md → Squad reactions; missile_corvette/ENEMY.md → Squad reactions |
 | 271 | **The collapse (t7):** | already there | global_enemy_ai.md → AnchorIdle |
-| 271 | The Support Ship (t8: a damaged or retreating | already there | support_ship/ENEMY.md → Squad reactions; carrier/ENEMY.md → Squad reactions |
+| 271 | The Support Ship (t8: a damaged or retreating | already there | support_ship/ENEMY.md → Squad reactions; carrier/ENEMY.md → Encounter use |
 | 271 | no other brain reacts (Gatling | already there | modules/open_space.md → Squad channel |
 | 271 | **The reinforcement (t10):** | already there | modules/open_space.md → Reinforcement |
 | 271 | Gates `tests/unit/test_squad_comms.gd` | already there | global_enemy_ai.md → SquadComms |

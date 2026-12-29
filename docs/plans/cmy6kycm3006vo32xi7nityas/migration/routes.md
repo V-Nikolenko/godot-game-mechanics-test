@@ -45,9 +45,9 @@ numbers inside a passage are history: the dossier `docs/epics-done/cmug256uq0059
 | 483 | **Twin pairs and the tender on cue | already there | assault_routes.md → Cues and route actions; twin_laser_drone/ENEMY.md → On an Assault route; laser_tender/ENEMY.md → On an Assault route |
 | 483 | **`laser_tender.gd` names neither | moved | assault_routes.md → Three script cycles stay open; laser_tender/ENEMY.md → On an Assault route |
 | 483 | Lint L8 sums `RouteActions.cue_tail | already there | assault_routes.md → Cues and route actions |
-| 484 | **The Carrier on cue (Phase 15 t17):** | already there | assault_routes.md → Cues and route actions; carrier/ENEMY.md → On an Assault route |
+| 484 | **The Carrier on cue (Phase 15 t17):** | already there | assault_routes.md → Cues and route actions; carrier/ENEMY.md → Route actions |
 | 484 | **`carrier_hangars.gd` / `carrier.gd` name neither | moved | assault_routes.md → Three script cycles stay open |
-| 484 | Carrier spawns use `WORLD_X_VIEW_Y` | already there | carrier/ENEMY.md → On an Assault route |
+| 484 | Carrier spawns use `WORLD_X_VIEW_Y` | already there | carrier/ENEMY.md → Route actions |
 | 485 | **Boss escorts on routes (Phase 15 t18):** | already there | global_combat.md → Boss reinforcements; space_fortress/ENEMY.md → Reinforcements |
 
 ## The determinism test
