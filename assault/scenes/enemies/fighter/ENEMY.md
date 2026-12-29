@@ -244,7 +244,7 @@ there. They run in the Open Space hub and would run for an unrouted Assault spaw
 Fortress fighter escort flies its bay's `AssaultRoute`).
 Gates: `tests/integration/test_layout_lint.gd` (density), `test_level1_layout_play.gd`, `test_level1_patterns.gd`.
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you evade its attack run?
 

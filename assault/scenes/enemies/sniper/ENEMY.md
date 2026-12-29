@@ -152,7 +152,7 @@ sniper/
 └── sniper_config.gd / .tres
 ```
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you break the line before it locks?
 

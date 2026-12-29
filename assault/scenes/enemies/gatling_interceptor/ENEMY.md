@@ -128,7 +128,7 @@ Level 1's Gatlings are route spawns of `level_1_layout.tscn`: brain suspended, o
 points, swings and convergence above run in the Open Space hub and for an unrouted Assault spawn: the Dreadnought's Gatling
 escorts, whose bays have no route (the Space Fortress's Gatling escorts fly theirs). Gates: `tests/integration/test_layout_lint.gd` (density), `test_level1_layout_play.gd`.
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you leave its lane before the stream?
 

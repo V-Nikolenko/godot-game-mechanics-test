@@ -145,7 +145,7 @@ What the `test_support_ship.gd` rows hold, controls included:
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you kill it before the formation becomes overwhelming?
 

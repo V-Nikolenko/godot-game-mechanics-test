@@ -179,7 +179,7 @@ ram_corvette/
 └── ram_corvette_config.gd / .tres
 ```
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you open the armour, then sidestep?
 

@@ -149,7 +149,7 @@ Spawn with `b.twin_laser_pair().at(x, y)` (the pair's midpoint, camera-relative)
   `length_tolerance` and collapses it.
 - **Use the beam on the formation:** the beam hurts every `player` / `allies` / `enemies` / `asteroids` target on its line except its own pair and controller.
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Which end of the beam can you reach?
 

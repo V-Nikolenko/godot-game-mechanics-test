@@ -74,7 +74,7 @@ power_source/
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you find a lane to the reactor?
 

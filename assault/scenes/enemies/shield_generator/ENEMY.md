@@ -87,7 +87,7 @@ shield_generator/
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Do you kill the shield before you fight the guns?
 

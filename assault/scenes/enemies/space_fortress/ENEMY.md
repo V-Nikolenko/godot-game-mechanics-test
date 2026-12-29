@@ -286,7 +286,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 `b.space_fortress()` (`WaveBuilder.SPACE_FORTRESS`) in code; in a level an `AssaultLayout` spawn with its own motion (`OWN`), with no delay.
 `world_anchored_x` (a wave spawn's x is world-anchored, the Carrier's rule).
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Which sector do you open?
 

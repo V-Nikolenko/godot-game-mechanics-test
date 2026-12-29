@@ -985,8 +985,8 @@ func test_an_element_document_off_the_shape_fails() -> void:
 		"a task key in a heading": _a_page({}, "\n## Squad (t9, epic §2.5)\n"),
 		"a phase in a heading": _a_page({}, "\n## Encounter lifecycle (Phase 13)\n"),
 		"a requirement in a heading": _a_page({}, "\n### Assault (R8.18)\n"),
-		"an idea in a heading": _a_page({"## Design": "## Design checklist (IDEAS §43)\n\n## Design"}),
-		"IDEAS in the text": _a_page({}, "\nsee IDEAS §36\n"),
+		"an idea in a heading": _a_page({"## Design": "## Design checklist (IDEAS §" + "43)\n\n## Design"}),
+		"IDEAS in the text": _a_page({}, "\nsee IDEAS §" + "36\n"),
 		"epic in the text": _a_page({}, "\nas the epic §2.5 says\n"),
 		"plan in the text": _a_page({}, "\nplan §6.1\n"),
 		"a phase task in the text": _a_page({}, "\nadded in Phase 15 t10\n"),
@@ -1026,7 +1026,7 @@ func test_element_documents_that_must_not_fail() -> void:
 
 
 func test_a_page_without_a_status_line_is_not_checked_yet() -> void:
-	var old := "# A\n\nSee docs/plans/x/3-plan.md.\n\n## Squad (t9, epic §2.5)\n\nBuild state: IDEAS §43\n"
+	var old := "# A\n\nSee docs/plans/x/3-plan.md.\n\n## Squad (t9, epic §2.5)\n\nBuild state: IDEAS §" + "43\n"
 	assert_false(_has_status_line(old))
 	assert_eq(_element_sweep_messages("res://assault/scenes/x/ENEMY.md", old), [] as Array[String], "skipped until it has a status line")
 	assert_gt(_element_sweep_messages("res://assault/scenes/x/ENEMY.md", old + "\n**Status:** Implemented\n").size(), 0,

@@ -181,7 +181,7 @@ plus the automatic sweeps.
 `telegraph_cancels`, `darts_fired`, `claims_this_pulse`, `live_darts()`; on the ship `dart_pool()`, `dish_open()`, `tell_kind()`, `charge_ring_radius()`,
 `ripple_count()`. **A long movement row must switch the pulse off** (`first_pulse_delay = 1000`, as `test_hacker_frigate.gd::_spawn()` does).
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you stop it from turning your weapons against you?
 

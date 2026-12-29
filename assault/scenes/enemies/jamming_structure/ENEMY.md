@@ -140,7 +140,7 @@ and `tests/unit/test_hazard_field.gd` (`suppress`).
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Do you fight on without abilities, or stop to kill the tower?
 

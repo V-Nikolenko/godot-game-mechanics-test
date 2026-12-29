@@ -59,11 +59,11 @@ frozen, red live, orange venting or critical, cyan shielding).
 
 **Difficulty:** what the setting changes and what it never changes: [difficulty](game/systems/difficulty.md). Per-enemy numbers are in each `ENEMY.md`.
 
-## First-pass roster (IDEAS §36)
+## First-pass roster
 
-The idea's recommended first pass, eleven combat types and two bosses. All thirteen are built and placed.
+Thirteen ships the roster was first built around: eleven combat types and two bosses. All thirteen are built and placed.
 
-| §36 entry | Scene (`assault/scenes/enemies/`) |
+| Entry | Scene (`assault/scenes/enemies/`) |
 |---|---|
 | Swarm Drone | `swarm_drone` |
 | Fighter | `fighter` |

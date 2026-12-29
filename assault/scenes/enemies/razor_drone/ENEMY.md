@@ -193,7 +193,7 @@ What a level changes in general: [difficulty](../../../../docs/game/systems/diff
 `pulse_accuracy` is a config field and 0.0 is its Normal value. Gate
 `tests/integration/test_difficulty_small_craft.gd`.
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Is this dash a bluff or real?
 

@@ -36,7 +36,7 @@ post, not the gap.
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Do you shoot the post, or fly round the beam?
 

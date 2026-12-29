@@ -216,7 +216,7 @@ swarm_drone/
 └── swarm_drone_config.gd / .tres
 ```
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you dodge the lunge twice?
 

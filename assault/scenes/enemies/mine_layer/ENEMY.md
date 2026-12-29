@@ -119,7 +119,7 @@ Spawn with `b.mine_layer().at(x, y)`. No Mine Layer (or anything else dropping p
 The hub row is in `test_sector_hub_patrol.gd` (patrol group, seed draw 15, clearance sweep including the field); the level-1
 rows are the layout gates above.
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you remember where it is unsafe?
 

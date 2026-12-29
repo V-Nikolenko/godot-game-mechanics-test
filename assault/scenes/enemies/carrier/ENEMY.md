@@ -381,7 +381,7 @@ player as target, `can_fire` only for a gun with a running cue and only while th
   until the player has opened the core, and spares one who has climbed within 450 px of the hull centre. No `stern_gun` cue: the hull hangs
   nose-down, so its stern points off the top of the view. Gate `tests/integration/test_level1_patterns.gd`.
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Which part do you take apart first?
 

@@ -138,7 +138,7 @@ actions that leaks at exit. The actions build the followers and hand them over.
 - Lure a drone into a wreck or a well (t12's strain and collapse).
 - Kill the tender: no more walls. It rearms for 7 s between pairs, and a lone survivor flies home to dock, which shows you it is out of drones.
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you stop the launch, or slip through the wall?
 

@@ -68,7 +68,7 @@ The Bonus Drone stays the route-driven Assault score medal and is untouched by P
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you hit it before it is gone?
 

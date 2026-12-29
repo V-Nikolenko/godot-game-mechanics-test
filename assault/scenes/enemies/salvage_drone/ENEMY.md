@@ -51,7 +51,7 @@ Tests: `tests/integration/test_salvage_drone.gd` plus the roster rows in `test_e
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you catch it before it warps out?
 

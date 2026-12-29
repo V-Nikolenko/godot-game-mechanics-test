@@ -37,7 +37,7 @@ Use it for an enemy, a stationary enemy or an enemy variant: `ENEMY.md` in the s
 
 > **Undecided:** <an open question; delete this line when there is none>
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** <the one question it asks the player>?
 

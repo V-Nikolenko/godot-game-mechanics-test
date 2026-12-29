@@ -119,7 +119,7 @@ bomber/
 └── bomber_config.gd / .tres
 ```
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Will you leave this lane before the drop?
 

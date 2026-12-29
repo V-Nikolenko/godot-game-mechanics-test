@@ -373,7 +373,7 @@ hurtbox and the hull's sockets are exact.
   `chunk_generator.png`, `chunk_engine.png`.
 - Gate `tests/integration/test_dreadnought_sprites.gd`; the transparency sweep covers the scene's textures too.
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** What do you dismantle while it hunts you?
 

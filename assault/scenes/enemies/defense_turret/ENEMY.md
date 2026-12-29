@@ -220,7 +220,7 @@ Tests: `tests/integration/test_defense_turret.gd` (both harnesses), the turret c
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you break the structure before it makes this space unsafe?
 

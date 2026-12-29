@@ -255,7 +255,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 - **Why the body mask is 0:** a `CharacterBody2D` in GROUNDED mode takes a ship it lands on as a platform and, sliding off, adds that ship's
   velocity, which threw the heavy sideways. It still steers round hazards (`EnemyMover`), and its hurtbox and contact box are areas, unchanged.
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Which side do you strip first?
 
