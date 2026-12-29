@@ -72,7 +72,7 @@ The hull is armour (the fortress / Carrier rule): `deflects_hit()` / `is_armored
 refused (`armor_deflected(damage)`, a white flash, no HP lost) and a projectile flies on to the part behind it. `homing_point(from)` = the nearest live part's
 centre (the hull centre once none is left). `is_laser_blocking()`, `can_be_repaired()`, `accepts_ward()` false; tow refused in every brain phase;
 `launch_velocity()` = its velocity; `rocket_clear_radius()` = half the hull diagonal + 8 ≈ 254.97 px. Group `enemies` and its owner group
-`dreadnought_<instance id>` (its own ordnance, puffs and escorts never hurt the owner set).
+`dreadnought_<instance id>` (its own beams, rings, puffs and escorts never hurt the owner set; its own rockets hurt its parts once armed, see [friendly fire](../../../../docs/game/systems/projectiles.md#friendly-fire)).
 
 ## Two phase tracks (plan §2.1)
 

@@ -6,7 +6,7 @@ A hit passes through a fixed order of defences before it costs hull, and an enem
 your shot is used up, flies on or does damage. To fight well, learn which of your shots an enemy refuses, which it
 swallows, and which go straight past its defences.
 
-**Concepts:** [Projectiles](projectiles.md) (what reaches a target) · `destructible_parts` (the parts of large enemies) ·
+**Concepts:** [Projectiles](projectiles.md) (what reaches a target) · [Destructible parts](destructible_parts.md) (the parts of large enemies) ·
 [Ship modules](../../../global/ship_modules/SHIP_MODULES.md) ·
 [Enemy roster](../../enemy-roster.md)
 
@@ -117,7 +117,7 @@ plates or parts behind it. Guided rockets aim at the nearest live plate or open 
   by the plate it breaks; a plate already broken takes nothing, so the next rocket of a volley flies on to the next
   plate. When the last plate breaks the hull is exposed and takes every hit.
 - **Carrier, Space Fortress and Dreadnought.** Their hulls refuse every shot for the whole fight. Only their parts can
-  be hurt (see `destructible_parts`).
+  be hurt (see [destructible parts](destructible_parts.md)).
 
 A part that is locked or already wrecked also refuses; the shot flies on through it.
 
@@ -180,7 +180,7 @@ A racer takes hits in a simpler order: a shield charge first, then the hull, wit
 | With | What happens | Where it is defined |
 |---|---|---|
 | Player shots | Armour refuses and a shield swallows; piercing is kept on refusal and spent on a swallow | [Projectiles](projectiles.md#piercing) |
-| Parts of a large enemy | Each part has its own hull, and may carry a shield | `destructible_parts` |
+| Parts of a large enemy | Each part has its own hull, and may carry a shield | [destructible parts](destructible_parts.md#shields-on-parts) |
 | Ship modules | Armour Plating, Parry, Overclock, Shield Overload, Boost Drive, Warp touch the order above | [Ship modules](../../../global/ship_modules/SHIP_MODULES.md) |
 | Enemy beams, mines, wrecks | Deal damage directly and go past shields and plates | [Projectiles](projectiles.md) |
 | Racers | Take hits through a charge, then the hull | `race` |

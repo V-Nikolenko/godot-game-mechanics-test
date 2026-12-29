@@ -25,7 +25,7 @@ seized by the Hacker Frigate) · [enemy rounds](../../../assault/scenes/projecti
 #### Who can hit whom
 
 Each kind of shot has a fixed list of what it hurts. "Parts" are the guns, engines and cores of a large enemy (see
-`destructible_parts`). "Passes" means the shot flies on and nothing happens.
+[destructible parts](destructible_parts.md)). "Passes" means the shot flies on and nothing happens.
 
 | Shot | You | Allies | Enemy ships and parts | Enemy rockets, bombs, mines | Asteroids | Wrecks |
 |---|---|---|---|---|---|---|

@@ -50,9 +50,12 @@ A part is hurt by the same shots that hurt any enemy, with the differences below
   locked part refuses the burn. See [the Mining Laser](projectiles.md#the-mining-laser).
 - **The Plasma Nova** hits every live part on the map at once, wherever it is. A locked part refuses it.
 - **Rocks, drifting wrecks and debris** that touch a part hurt it like any ship.
-- **Enemy rockets** hurt a part they touch. A ship's own weapons never hurt its own parts.
-- **Enemy beams and rings** that cross one of the three armoured ships hurt the open part they cross, the one nearest to
-  where they came from. A beam does one hit each time it strikes again, and a ring does one hit. With no open part crossed,
+- **Enemy rockets** hurt a part they touch once they are armed. The Heavy Gunship's and the Carrier's own rockets pass their
+  own parts altogether. The Space Fortress's and the Dreadnought's own rockets are kept off their parts only until they
+  arm, which is when they are clear of the hull. After that they hurt those ships' parts like any other. See
+  [friendly fire](projectiles.md#friendly-fire).
+- **Enemy beams and rings** never hurt the ship that fired them or its group. Those that cross one of the three armoured
+  ships from another ship hurt the open part they cross, the one nearest to where they came from. A beam does one hit each time it strikes again, and a ring does one hit. With no open part crossed,
   the armour only flashes. On the Heavy Gunship they hurt the hull like any ship.
 - **Mines, gravity wells and other blasts** that touch one of the three armoured ships are paid by the nearest open part, one
   part for each blast. The part need not lie inside the blast. A locked or destroyed part is never picked, and a ship
