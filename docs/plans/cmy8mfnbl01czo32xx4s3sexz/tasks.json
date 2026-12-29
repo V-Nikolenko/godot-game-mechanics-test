@@ -1,0 +1,498 @@
+{
+ "tasks": [
+  {
+   "key": "t1",
+   "title": "The documentation check fails on an element page with plan pointers, history in its headings or no status line, and the record tools for this phase exist",
+   "description": "Add to `tests/integration/test_docs_integrity.gd` the shape check of every `.md` under `assault/scenes/` (with the shrinking allow-list `UNCONVERTED`), the status comparison for index rows that link a heading, and the check that every row of the nine combat sections links a page (allow-list `UNDOCUMENTED_ROWS`). Write `docs/plans/cmy8mfnbl01czo32xx4s3sexz/check_move.py` (phase 3's script with source `3d46c7df`, this phase's pages and areas) and `rehome.py`, and create `migration/`. Update `tests/README.md` and the documentation skill's *Check links* table with the new messages.",
+   "acceptanceCriteria": "- The six tests of plan §3.3 exist, each synthetic case gives its own message, and each new test was seen running in the GUT output.\n- `UNCONVERTED` lists exactly the swept documents that fail today; `UNDOCUMENTED_ROWS` = Ally Fighter, Finish line, Track obstacle, Bombs and torpedo.\n- The new checks read files only; GUT time is reported before and after.\n- `check_move.py list t4` on the untouched project lists nothing; a trial edit in a scratch copy is listed; `rehome.py --dry-run` shows the cells it would change and touches nothing else.\n- `bash /agent/verify.sh` passes.",
+   "type": "test",
+   "complexity": "medium",
+   "dependsOn": [],
+   "planSections": [
+    "3",
+    "2.3"
+   ]
+  },
+  {
+   "key": "t2",
+   "title": "Enemy pages and the roster carry no idea-section numbers in their required headings",
+   "description": "Rename `## Design checklist (IDEAS §43)` to `## Design checklist` and `## First-pass roster (IDEAS §36)` to `## First-pass roster` together with `tests/integration/test_enemy_docs.gd` (constants and the synthetic table header), the 25 `ENEMY.md` files, the enemy template, the documentation skill, `tests/README.md` and the roster's table header and sentence.",
+   "acceptanceCriteria": "- `grep -rn \"IDEAS §43\\|IDEAS §36\\|§36 entry\"` outside `docs/plans/`, `docs/epics-done/`, `docs/ideas/` finds nothing.\n- `test_enemy_docs.gd` (9 tests) and `test_docs_integrity.gd` pass; the template test still passes.\n- Phase 2 `check_migration.py coverage` and phase 3 `check_move.py all` stay ok; a row is written for the roster's rewritten sentence if a check lists it.\n- `bash /agent/verify.sh` passes.",
+   "type": "chore",
+   "complexity": "small",
+   "effort": "medium",
+   "dependsOn": [
+    "t1"
+   ],
+   "planSections": [
+    "4",
+    "2.3"
+   ]
+  },
+  {
+   "key": "t3",
+   "title": "Writers have templates for racers, race track pieces, allies and enemy weapon families, and a complete boss template the enemy test accepts",
+   "description": "Write `docs/standards/templates/racer.md`, `race_track_piece.md`, `ally.md`, `enemy_weapon_family.md`; make `boss.md` a complete skeleton with the gate's checklist and verb and test it like the enemy template; add the link guides to `enemy.md`; update §2 (one-firer weapon rule) and §11 of `docs/standards/documentation.md` and the template list of the documentation skill.",
+   "acceptanceCriteria": "- The four templates follow the shapes of plan §5 and name good examples that exist.\n- `test_the_boss_template_satisfies_the_enemy_gate` passes and fails when the checklist is removed from the boss template (tried once).\n- §11 names a template for each of the four kinds; only missions, interactables and player characters remain without one.\n- `bash /agent/verify.sh` passes.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t2"
+   ],
+   "planSections": [
+    "5",
+    "2.2"
+   ]
+  },
+  {
+   "key": "t4",
+   "title": "The Bomber's page is on the standard, and bombs and the energy torpedo have a page of their own",
+   "description": "Convert `assault/scenes/enemies/bomber/ENEMY.md`; write `assault/scenes/projectiles/enemy_ordnance/BOMBS.md` and move (not copy) the bomb and torpedo facts into it from the Bomber and Dreadnought pages and `assault.md`; fix candidates 5, 6 and 7; repoint the *Bombs and torpedo* index row.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- `BOMBS.md` exists on the enemy weapon family template; the *Bombs and torpedo* row links it without an anchor and is gone from `UNDOCUMENTED_ROWS`; `projectiles.md` and `documentation.md` §2 link it.\n- The torpedo's own facts are no longer in the Dreadnought page (its tube stays there); `assault.md` keeps one line of code description and a link.\n- `check_move.py t4` (this phase) prints `moves: ok`; `migration/t4.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.1",
+    "10"
+   ]
+  },
+  {
+   "key": "t5",
+   "title": "The Carrier's page reads as a boss page: parts, phases, escorts and death in words, every number with its setting",
+   "description": "Convert `assault/scenes/enemies/carrier/ENEMY.md` (56 KB) on the boss template; it stays under *Enemy ships* in the index.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- The parts link from `destructible_parts.md` points at the new heading; the Carrier's let-go behaviour was checked against `encounters.md` and the leash row extended if it applies.\n- `check_move.py t5` (this phase) prints `moves: ok`; `migration/t5.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.2",
+    "10"
+   ]
+  },
+  {
+   "key": "t6",
+   "title": "The Dreadnought's page reads as a boss page and links the torpedo page instead of retelling it",
+   "description": "Convert `assault/scenes/enemies/dreadnought/ENEMY.md` (53 KB) on the boss template; add the row about the bosses' leash on `encounters.md`.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- The torpedo is described by link to `BOMBS.md`; the tube's own values stay in Stats; `tests/README.md`'s pointer to its tests still leads somewhere.\n- A row under *The document is wrong* records the leash contradiction with its proof.\n- `check_move.py t6` (this phase) prints `moves: ok`; `migration/t6.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3",
+    "t4"
+   ],
+   "planSections": [
+    "2",
+    "6.3",
+    "10"
+   ]
+  },
+  {
+   "key": "t7",
+   "title": "The Space Fortress's page reads as a boss page and names the real setting of its spinning beams",
+   "description": "Convert `assault/scenes/enemies/space_fortress/ENEMY.md` (43 KB) on the boss template; resolve the `spin_rate` row and the hull health setting.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- The `spin_rate` row is gone from `docs/discrepancies.md`; Stats name `beam_spin_rate` and `max_health`.\n- `check_move.py t7` (this phase) prints `moves: ok`; `migration/t7.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.4",
+    "10"
+   ]
+  },
+  {
+   "key": "t8",
+   "title": "The Heavy Gunship's page reads as a boss page, and two wrong module sentences about it are recorded",
+   "description": "Convert `assault/scenes/enemies/heavy_gunship/ENEMY.md` (35 KB) on the boss template; it stays under *Enemy ships*. Add rows for candidates 3 and 4.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- Two rows (Level 1 cannon cue; contact damage 30) are under *The document is wrong* with their proofs, or the task says why one did not hold.\n- `check_move.py t8` (this phase) prints `moves: ok`; `migration/t8.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.5",
+    "10"
+   ]
+  },
+  {
+   "key": "t9",
+   "title": "The Fighter and Gatling Interceptor pages are on the standard, and the rounds page keeps numbers out of its design",
+   "description": "Convert `fighter/ENEMY.md` and `gatling_interceptor/ENEMY.md`; check links and the Design/Stats border of `enemy_bullet/ROUNDS.md`; fix the hub-idle contradiction; repoint the prose pointers named in §6.6.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- Both pages say the hub idle flies a loop; no `FighterRouteActions` or `GatlingRouteActions` remains in them.\n- `check_move.py t9` (this phase) prints `moves: ok`; `migration/t9.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.6",
+    "10"
+   ]
+  },
+  {
+   "key": "t10",
+   "title": "The Swarm Drone and Razor Drone pages are on the standard and hold their own warning values",
+   "description": "Convert `swarm_drone/ENEMY.md` and `razor_drone/ENEMY.md`; fix the boost-lead statement; move the Swarm's warning value from `attack_warnings.md`.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- `attack_warnings.md` no longer states the Swarm's value and links its page; the Carrier page's pointer to the screening heading works.\n- `check_move.py t10` (this phase) prints `moves: ok`; `migration/t10.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.7",
+    "10"
+   ]
+  },
+  {
+   "key": "t11",
+   "title": "The Missile Corvette page is on the standard, and the rockets page names every ship that fires its rockets",
+   "description": "Convert `missile_corvette/ENEMY.md`; retitle `enemy_rockets/ROCKETS.md`, list its launchers and add its missing Stats rows; move the Corvette's rocket table where `ROCKETS.md` lacks it.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- `ROCKETS.md`'s title and Concepts name no single launcher; per-level turn rates of the Cluster and Warhead rockets and `lead_max` are in its Stats with settings.\n- `check_move.py t11` (this phase) prints `moves: ok`; `migration/t11.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.8",
+    "10"
+   ]
+  },
+  {
+   "key": "t12",
+   "title": "The Ram Corvette and Support Ship pages are on the standard and hold their own armour, repair and shield values",
+   "description": "Convert `ram_corvette/ENEMY.md` and `support_ship/ENEMY.md`; move their values from `health_and_armour.md`; fix the EMP and hub-idle statements.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- `health_and_armour.md` links the two pages for their values; the Ram page states what an EMP does to it and carries the open *Undecided* line.\n- `check_move.py t12` (this phase) prints `moves: ok`; `migration/t12.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.9",
+    "10"
+   ]
+  },
+  {
+   "key": "t13",
+   "title": "The Sniper, Bonus Drone and Salvage Drone pages are on the standard",
+   "description": "Convert `sniper/ENEMY.md`, `bonus_drone/ENEMY.md` and `salvage_drone/ENEMY.md`.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- `check_move.py t13` (this phase) prints `moves: ok`; `migration/t13.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.10",
+    "10"
+   ]
+  },
+  {
+   "key": "t14",
+   "title": "The Mine Layer, the mines page and the minefield page are on the standard, each fact in one of them",
+   "description": "Convert `mine_layer/ENEMY.md`, `enemy_ordnance/mines/MINES.md` (enemy weapon family template) and `hazards/minefield/HAZARD.md`; re-home the 55 earlier record rows of `MINES.md`.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- `check_move.py t14` (this phase) prints `moves: ok`; `migration/t14.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.11",
+    "10"
+   ]
+  },
+  {
+   "key": "t15",
+   "title": "The Hacker Frigate, Jamming Structure and EMP zone pages are on the standard, with the hijack pulse described on the Hacker's page",
+   "description": "Convert `hacker_frigate/ENEMY.md` (with the Hacker Disruptor variant and the hijack pulse section), `jamming_structure/ENEMY.md` (with its two variants) and `hazards/emp_zone/HAZARD.md`; move the Hacker's values from `attack_warnings.md` and `jamming_and_emp.md`; repoint the *Hijack pulse* index row.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- The *Hijack pulse* row links `hacker_frigate/ENEMY.md#the-hijack-pulse`; the hijacked-rocket tuning is only on `jamming_and_emp.md`; the Hacker's warning and lock per level are in its Stats and linked from the system pages.\n- `## Variants` passes the enemy gate for all three variants.\n- `check_move.py t15` (this phase) prints `moves: ok`; `migration/t15.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.12",
+    "10"
+   ]
+  },
+  {
+   "key": "t16",
+   "title": "The Twin-Laser Drones and Laser Tender pages are on the standard and tell the launched laser wall once",
+   "description": "Convert `twin_laser_drone/ENEMY.md` and `laser_tender/ENEMY.md` together.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- `check_move.py t16` (this phase) prints `moves: ok`; `migration/t16.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.13",
+    "10"
+   ]
+  },
+  {
+   "key": "t17",
+   "title": "The beams page, the Laser Emitter, the Laser Fence and the Laser Ray are on the standard, and the fence's warning time is right everywhere",
+   "description": "Convert `enemy_beams/BEAMS.md` (enemy weapon family template), `laser_emitter/ENEMY.md`, `structures/laser_fence/STRUCTURE.md`, `hazards/laser_ray/HAZARD.md`; fix the 0.9 s warning in three places; repoint the *Pulse ring* row and the rule file's link.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- The fence warning reads 0.8 s with its setting in the emitter, fence and roster; the *Pulse ring* row and `.claude/rules/projectiles_hazards.md` link existing headings.\n- `check_move.py t17` (this phase) prints `moves: ok`; `migration/t17.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.14",
+    "10"
+   ]
+  },
+  {
+   "key": "t18",
+   "title": "The Defense Turret and Turret Group pages are on the standard, and the turret mounts are described once",
+   "description": "Convert `defense_turret/ENEMY.md` (mount table kept there) and `structures/turret_group/STRUCTURE.md`.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- `check_move.py t18` (this phase) prints `moves: ok`; `migration/t18.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.15",
+    "10"
+   ]
+  },
+  {
+   "key": "t19",
+   "title": "The Heavy Emplacement, Power Source and Shield Generator pages are on the standard",
+   "description": "Convert `heavy_emplacement/ENEMY.md`, `power_source/ENEMY.md` and `shield_generator/ENEMY.md`.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- `check_move.py t19` (this phase) prints `moves: ok`; `migration/t19.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.16",
+    "10"
+   ]
+  },
+  {
+   "key": "t20",
+   "title": "Every hazard page is on the standard and links the shared hazard, wreck and bomb rules",
+   "description": "Convert seven `HAZARD.md` files (small asteroid, energy anomaly, engine wake, gravity field, gravity well, reactor field, wreck) and check the links of `big_asteroid/HAZARD.md`.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- `gravity_field` links `BOMBS.md`; `wreck` has an *On this page* line.\n- `check_move.py t20` (this phase) prints `moves: ok`; `migration/t20.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3",
+    "t4"
+   ],
+   "planSections": [
+    "2",
+    "6.17",
+    "10"
+   ]
+  },
+  {
+   "key": "t21",
+   "title": "The race track page describes every track piece, including the finish line, the track obstacle and the track mine",
+   "description": "Convert `assault/scenes/race/track/RACE_HAZARDS.md` on the race track piece template; add the finish line, track obstacle and track mine (moved from Bogomol's page); repoint the seven index rows and the links from `race.md` and `assault.md`; write rows into phase 3's `t22.md` for reworded word-for-word sentences.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- All seven *Race track pieces* rows link a heading of `RACE_HAZARDS.md`; *Finish line* and *Track obstacle* are gone from `UNDOCUMENTED_ROWS`; the track obstacle is marked placed nowhere.\n- `check_move.py t21` (this phase) prints `moves: ok`; `migration/t21.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.18",
+    "10"
+   ]
+  },
+  {
+   "key": "t22",
+   "title": "The six racer pages are on the standard and state the racers' real fire rates, cooldowns and decay",
+   "description": "Convert the six `RACER.md` files on the racer template; resolve the Fang, Isac, Booster Gold and Bogomol rows; correct the `cruise_factor` comment in `race_participant.gd` and the header comment of `isac_prowl_state.gd`.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- The six racer rows and the `cruise_factor` row are gone from `docs/discrepancies.md`; the shield charges row stays and each page carries its *Undecided* line.\n- Only those two comments changed in code.\n- `check_move.py t22` (this phase) prints `moves: ok`; `migration/t22.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3",
+    "t21"
+   ],
+   "planSections": [
+    "2",
+    "6.19",
+    "10"
+   ]
+  },
+  {
+   "key": "t23",
+   "title": "The Ally Fighter has a page of its own",
+   "description": "Write `assault/scenes/allies/ally_fighter/ALLY.md` on the ally template from the code and the facts scattered over module and system pages; link it from the index and §2 of the writing rules.",
+   "acceptanceCriteria": "- Each page is on its template: status equal to its index row, two sentences, Concepts, On this page where over 100 lines, Design without numbers or code names, Stats with a Setting for every value, Implementation; for an ENEMY.md the gate's checklist, verb and Variants.\n- Every Stats value was checked in the scene, `.tres` or script; shared rules are one sentence and a link; no Build state, plan pointer or history remains.\n- The *Ally Fighter* row links `ALLY.md` and is gone from `UNDOCUMENTED_ROWS`; the page carries the open *Undecided* line about allies.\n- `check_move.py t23` (this phase) prints `moves: ok`; `migration/t23.md` ends with *Dropped*, *Corrected* and *Not confirmed*; what `list` printed under *To read* was read.\n- Phase 2 `check_migration.py coverage` prints `coverage: ok`, phase 3 `check_move.py all` prints `moves: ok` (homes re-homed with `rehome.py`, rows added to phase 3 records for reworded word-for-word sentences), `pointers.py` lists no new dead pointer.\n- The converted pages are gone from `UNCONVERTED` (and rows from `UNDOCUMENTED_ROWS` where named) and pass the shape check; every inbound link and pointer to a changed heading is repaired.\n- No game behaviour, scene, resource value or art changed; `bash /agent/verify.sh` passes; sizes before and after are in the final message.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t1",
+    "t2",
+    "t3"
+   ],
+   "planSections": [
+    "2",
+    "6.20",
+    "10"
+   ]
+  },
+  {
+   "key": "t24",
+   "title": "The enemy roster is an overview and spawning guide that links each enemy's page instead of retelling it",
+   "description": "Cut from `docs/enemy-roster.md` the per-enemy parts that repeat the element pages, keeping builders, examples, the gated tables and the comparison tables; remove history from headings; point *Enemy weapons* at `BOMBS.md`; fix candidates 12 and 13 and remove the route action classes row when no page names such a class.",
+   "acceptanceCriteria": "- Each per-enemy section opens with a link to its page and keeps only spawning facts; nothing was cut that the element page lacks.\n- `test_enemy_docs.gd` passes (glance verbs, first-pass rows); every link to a roster heading works.\n- No invented `<Family>RouteActions` class is named in a living document, and its row is gone.\n- Rows for the 31 word-for-word sentences are in phase 3's records; this phase's `check_move.py t24` prints `moves: ok`; phase 2/3 checks ok; `bash /agent/verify.sh` passes; size before and after reported.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t4",
+    "t5",
+    "t6",
+    "t7",
+    "t8",
+    "t9",
+    "t10",
+    "t11",
+    "t12",
+    "t13",
+    "t14",
+    "t15",
+    "t16",
+    "t17",
+    "t18",
+    "t19",
+    "t23"
+   ],
+   "planSections": [
+    "2",
+    "7",
+    "10"
+   ]
+  },
+  {
+   "key": "t25",
+   "title": "Every entry point leads to the converted pages, and the check holds for every element page without exceptions",
+   "description": "Empty and remove the gate's allow-lists; read every index row of the nine combat sections once more; update `docs/README.md`, the rule files, the documentation skill, `tests/README.md` and the templates' good examples; final pass over `docs/discrepancies.md`; run all record checks; collect sizes.",
+   "acceptanceCriteria": "- `UNCONVERTED` and `UNDOCUMENTED_ROWS` are gone and the shape check holds for every `.md` under `assault/scenes/`.\n- No living document under `assault/scenes/` names `docs/plans/` or `docs/epics-done/`.\n- Every open *Undecided* row about these elements has its marker on the page, and no *document is wrong* row names a fixed statement.\n- This phase's `check_move.py all`, phase 3 `check_move.py all`, phase 2 `check_migration.py coverage` are ok; `pointers.py` lists no dead pointer; `bash /agent/verify.sh` passes.",
+   "type": "chore",
+   "complexity": "medium",
+   "dependsOn": [
+    "t4",
+    "t5",
+    "t6",
+    "t7",
+    "t8",
+    "t9",
+    "t10",
+    "t11",
+    "t12",
+    "t13",
+    "t14",
+    "t15",
+    "t16",
+    "t17",
+    "t18",
+    "t19",
+    "t20",
+    "t21",
+    "t22",
+    "t23",
+    "t24"
+   ],
+   "planSections": [
+    "8",
+    "3.1",
+    "2.3",
+    "10"
+   ]
+  },
+  {
+   "key": "t26",
+   "title": "A fresh reader finds the facts of the old element pages and confirms them in the code, and the epic closes with a report",
+   "description": "Truth check of at least 75 statements by readers who did not write them; lookup of at least 60 questions from the old text by readers who see only living documents; fix every miss and wrong statement; write `docs/epics-done/cmy8mfnbl01czo32xx4s3sexz/` (PRD, SOURCES, REPORT) and append *Phase 4 - as built* to the idea's `DECISIONS.md`.",
+   "acceptanceCriteria": "- `lookup/truth.md` and `lookup/questions.md` exist with verdicts and proofs; every wrong statement and every miss is fixed (rows in `migration/t25.md`) and re-checked.\n- The dossier names sizes, record totals, corrections, rows added and removed, and known gaps honestly (nothing played; truth sampled).\n- All record checks ok; `bash /agent/verify.sh` passes.",
+   "type": "test",
+   "complexity": "medium",
+   "dependsOn": [
+    "t25"
+   ],
+   "planSections": [
+    "9",
+    "1.2",
+    "2.3",
+    "11",
+    "12"
+   ]
+  }
+ ]
+}

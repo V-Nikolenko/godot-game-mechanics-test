@@ -284,3 +284,57 @@ Full report: `docs/epics-done/cmy7e55mf00izo32xr8unk4rf/REPORT.md`. Records of m
 - Nothing was played. The truth check proved 75 rules in the code; one in 25 was wrong, so some wrong sentences probably remain.
 - The long module pages (`assault_levels.md`, `global_combat.md`, `open_space.md`, `tests/README.md`) have contents lines but no line numbers; readers page through them.
 - No reason was found for the rule "never remove a hub enemy by camera, screen or distance"; it is stated as a rule only.
+
+## Phase 4 - Combat content documents: every enemy, boss, hazard, structure, racer and enemy weapon on the standards, linking to the shared rules (2026-12-29)
+
+Plan: `docs/plans/cmy8mfnbl01czo32xx4s3sexz/3-plan.md`; context, research and four audits (`audit/`) beside it. Decisions marked (owner) are
+defaults the owner can still change when approving the plan.
+
+**Pages and shapes**
+- All 49 `.md` files under `assault/scenes/` are converted in place, paths unchanged, on `documentation.md` §3. Templates: `enemy.md`;
+  `boss.md` for the Space Fortress, the Dreadnought, the Carrier and the Heavy Gunship (the last two stay under *Enemy ships* in the
+  index) (owner); `structure_hazard.md`; and four new ones: `racer.md`, `race_track_piece.md`, `ally.md`, `enemy_weapon_family.md`.
+- `boss.md` becomes a complete skeleton that contains the enemy gate's checklist and verb; a test checks it like the enemy template.
+- The enemy gate's headings lose their history (owner): `## Design checklist` and `## First-pass roster` (`test_enemy_docs.gd` changes with them).
+  `## Variants` stays.
+- New pages: `assault/scenes/allies/ally_fighter/ALLY.md`; `assault/scenes/projectiles/enemy_ordnance/BOMBS.md` (gravity bomb, pursuit bomb,
+  energy torpedo: in the code the torpedo is a pursuit bomb); the finish line, the track obstacle and the **track mine** as sections of
+  `RACE_HAZARDS.md` (the mine's values move there from Bogomol's page). `mines/MINES.md` stays a child page.
+- `RACE_HAZARDS.md` is one `##` block per piece (Design, Stats, Implementation inside it); index rows link the piece's heading. A piece may
+  carry its own status line when its note differs (the track obstacle: `Implemented — placed nowhere`).
+- An enemy weapon with exactly one firer is a section of the firer's page: the hijack pulse is `### The Hijack Pulse` in
+  `hacker_frigate/ENEMY.md` (owner); `documentation.md` §2 says so. Turret mounts stay on `defense_turret/ENEMY.md`; no mount family page.
+- `ROCKETS.md` is retitled to name no single launcher (owner); `ROUNDS.md` only gets its border checked.
+
+**Borders** (adding to phase 3's)
+- A shared rule is one sentence in the element's words plus a link; the element keeps its own values, actions, traps and tests.
+- Points are never in an element's Stats (only `scoring.md`); `threat_cost` and the hazard and wreck profile fields are.
+- A value of one element on a system page moves to the element page and the system page links it (Hacker warning and lock, Swarm warning,
+  Ram plates, Support Ship repair, shield and regen). Comparison tables whose point is the comparison stay on system pages.
+- The hub's positions and patrols stay in `open_space.md`; element pages link them.
+- The roster keeps the overview, the gated tables, the spawning guide (builders, examples, level-author fields) and comparison tables; it loses
+  what retells an element page.
+
+**Truth and discrepancies**
+- The nine rows about these pages are resolved (racers, `spin_rate`, route action classes, the `cruise_factor` comment). Code comments that
+  change: `race_participant.gd` (`cruise_factor`) and the header of `isac_prowl_state.gd` (owner), nothing else.
+- *Undecided* rows stay open and the pages carry `> **Undecided:**` lines (racers' 10 shield charges among them).
+- The owner's 2026-12-28 weapons decision is read as applying to the **player's** weapons; enemy weapon pages use the normal Undecided rule.
+
+**The gate** (`tests/integration/test_docs_integrity.gd`, file reads only)
+- Every `.md` under `assault/scenes/` must open with a valid status line, name no `docs/plans/`, `docs/epics-done/`, `docs/ideas/` or
+  *Build state*, and have no history (`§`, `IDEAS`, `Phase <n>`, task keys, `R<n>.<n>`) in headings. During the phase an allow-list
+  `UNCONVERTED` shrinks with each conversion; the last consistency task removes it.
+- Index rows that link a heading compare their status with the page too. Every row of the nine combat sections links a page (no `not documented
+  yet`, no module page).
+
+**Records**
+- Source commit `3d46c7df`. `docs/plans/cmy8mfnbl01czo32xx4s3sexz/check_move.py` (phase 3's script, this phase's pages) and records in
+  `migration/<task>.md`, same format, fates and closing lists as phase 3. `rehome.py` rewrites the *Home* cells of phase 2 and 3 records when a
+  heading changes; those checks (`check_migration.py coverage`, phase 3 `check_move.py all`) stay ok. Rows for phase 3 sentences that survived
+  only word for word in `RACE_HAZARDS.md` and the roster go into phase 3's `t22.md`, `t18.md`, `t9.md`.
+
+**Deferred to later phases**
+- Player weapons, ship modules, upgrades, pickups, missions, interactables, lore logs, player characters, Infiltration and their templates.
+- A turret-mount family page; a separate hijack pulse page; the hub map's positions; splitting module pages or `tests/README.md`.
+- Settling any *Undecided* row; stale code comments that no discrepancy row names (for example "(Phase 15 t10)" in `ally_fighter.gd`).
