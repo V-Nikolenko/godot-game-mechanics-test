@@ -23,9 +23,10 @@ There are six rounds. Each is a plain bullet scene with its own speed, damage, l
 | Ring | stubby red-pink bead | the Space Fortress's core ring |
 
 - The Bomber and the Ram Corvette fire no rounds.
-- No enemy fires the orange bolt of the base scene. Only the racers of the race mode do, through `RacerWeapon` (gate: `test_enemy_rounds.gd`).
+- No enemy fires the orange bolt of the base scene. Only the racers of the race mode do.
 - A shooter may fire a round faster or harder than its scene says: the Razor Drone fires Pulse at a higher speed and
-  damage, the Space Fortress fires Ring at a lower speed. Such a number is in the shooter's document.
+  damage, the Space Fortress fires Ring at a lower speed. Such a number is in the shooter's document
+  ([Razor Drone](../../enemies/razor_drone/ENEMY.md), [Space Fortress](../../enemies/space_fortress/ENEMY.md)).
 - A pooled round that is used again comes back with its **scene's own** speed and damage, never with the numbers of
   the round that used the slot before.
 - A round's life ends when it hits you, an ally or a wreck, or when its time, its distance or the corridor ends it.
@@ -39,19 +40,18 @@ the trail owns itself.
 
 ## Stats
 
-| Round | Speed | Damage | Lifetime | Width |
+| Round | Speed (`speed`, px/s) | Damage (`damage`) | Lifetime (`max_time` s / `max_distance` px) | Width |
 |---|---|---|---|---|
-| Pulse | 300 | 8 | 8 s / 1400 px | 3 px |
-| Scatter | 420 | 6 | 2 s / 450 px | 4 px, hitbox radius 2 |
-| Gatling Stream | 240 | 4 | 8 s / 1400 px | 2 px |
-| Rail | 2200 | 28 | 4 s / 2400 px | 3 px core |
-| Heavy Shell | 160 | 20 | 12 s / 1800 px | 12 px |
-| Ring | 250 | 10 | 18 s / 2400 px | 4 px |
+| Pulse | 300 | 8 | 8 / 1400 | 3 px |
+| Scatter | 420 | 6 | 2 / 450 | 4 px, hitbox radius 2 |
+| Gatling Stream | 240 | 4 | 8 / 1400 | 2 px |
+| Rail | 2200 | 28 | 4 / 2400 | 3 px core |
+| Heavy Shell | 160 | 20 | 12 / 1800 | 12 px |
+| Ring | 250 | 10 | 18 / 2400 | 4 px |
 
-Speed in px/s. Lifetime is `max_time` / `max_distance` of the round's `ProjectileLifetime`, authored in the scene. All of
-them also end at the edge of the Assault corridor (see [projectiles](../../../../docs/game/systems/projectiles.md#stats)).
-
-Values that a shooter changes: Razor Drone fires Pulse at 250 speed and 10 damage; the Space Fortress fires Ring at 210.
+`speed` and `damage` are exports of `EnemyBullet`, set by each round's scene. `max_time` and `max_distance` are those of the
+round's `ProjectileLifetime`, authored in the scene. All rounds also end at the edge of the Assault corridor (see
+[projectiles](../../../../docs/game/systems/projectiles.md#stats)). The values a shooter changes are in its own document.
 
 ## Implementation
 
@@ -87,6 +87,8 @@ Values that a shooter changes: Razor Drone fires Pulse at 250 speed and 10 damag
 
 ### Tests
 
+- The race mode's racers fire the base scene's orange bolt through `RacerWeapon`; `test_enemy_rounds.gd` also guards that
+  no enemy uses it.
 - `tests/integration/test_enemy_rounds.gd`: what a round is (an `EnemyBullet` with a `ProjectileLifetime`), `reset()`
   restoring the scene's own speed and damage, the Scatter round expiring at 450 px, and `pool_size_for()`. A fixture shooter
   exercises the Heavy Shell.

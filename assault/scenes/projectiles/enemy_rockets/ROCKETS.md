@@ -29,7 +29,7 @@ not a ship: it is never counted as an enemy and never scores. It is drawn nose-u
 
 - **Impact and blast.** A rocket that has armed bursts on the first thing it touches. The touch hurts enemies, bombs and
   mines, plates and asteroids; it never hurts you or your allies. The blast it leaves is the only thing that does. One
-  rocket is one hit against you: the blast gets through your 0.5 s of invulnerability only once.
+  rocket is one hit against you: the blast gets through your invulnerability window only once.
 - **Arming.** A rocket does not arm until it is clear of its launcher. The Heavy Gunship and the Carrier are spared by their own rockets
   for good. An armoured hull lets a rocket through. See [projectiles](../../../../docs/game/systems/projectiles.md#friendly-fire).
 - **Shooting down.** One bullet or one rocket of yours destroys a rocket with no blast, and your shot is used up. Other
@@ -54,27 +54,32 @@ not a ship: it is never counted as an enemy and never scores. It is drawn nose-u
 
 - **Cluster:** it ends without a blast when it splits. The submunitions are launched with no launcher, so nothing spares
   anything. They fan about the predicted point of the player.
-- **Warhead:** after its arming time it polls for your hurtbox, and anyone's hurtbox on the player's layer, in its trigger
-  radius. On the first hit it stops, blinks at 12 Hz for the warning time, and bursts. The trigger is a polled `ProximityArea` of radius 70 px that sees layer 128. Its sprite glows dimly in
-  flight and blinks while it counts down.
+- **Warhead:** after its arming time it watches for your hurtbox, and anyone's hurtbox on the player's side, within its
+  trigger radius. On the first hit it stops, blinks for the warning time, and bursts. Its sprite glows dimly in flight and
+  blinks while it counts down. The values are under Stats.
+
 
 ## Stats
 
-Speeds in px/s, `turn` in rad/s, lifetime is time / distance, blast is radius px and damage.
+Each value is the export of `enemy_rocket.gd` that the kind's scene sets. Speeds in px/s, `turn_rate` in rad/s, times in s,
+distances and radii in px.
 
-| Kind | Scene | Speed (launch → cruise), accel | Steering | Impact damage | Blast | Lifetime |
+| Kind | Scene | `launch_speed` → `cruise_speed`, `accel`, `boost_seconds` | `turn_rate` for `guidance_seconds` | `impact_damage` | `blast_radius`, `blast_damage` | `max_time` / `max_distance` |
 |---|---|---|---|---|---|---|
-| Dumb | `dumb_rocket.tscn` | 140 → 520, 900 | none | 16 | 36 px, 16 | 4 s / 1800 px |
-| Pursuit | `pursuit_rocket.tscn` | 120 → 440, 600 | 1.6 for 3.0 s after a 0.35 s boost; leads up to `lead_max` 0.8 s | 18 | 40 px, 18 | 6 s / 2400 px |
-| Cluster | `cluster_rocket.tscn` | 120 → 380, 600 | 0.7 for 4.0 s; splits within `split_distance` 260 px of you or at `split_time` 2.0 s into `cluster_count` 4 on a 36° fan | 16 | 36 px, 16 | 4 s / 1200 px |
-| Delayed Warhead | `delayed_warhead.tscn` | 100 → 240, 300 | 0.6 for 4.0 s; trigger radius 70 px, arms after `prox_arm_seconds` 0.6, warns for `warning_time` 0.4 s | 12 | 110 px, 30 | 7.0 s / 1300 px |
-| Submunition | `submunition.tscn` | 520, no accel | none | 8 | 22 px, 8 | 1.2 s / 600 px |
+| Dumb | `dumb_rocket.tscn` | 140 → 520, 900, 0.25 | none | 16 | 36, 16 | 4 / 1800 |
+| Pursuit | `pursuit_rocket.tscn` | 120 → 440, 600, 0.35 | 1.6 for 3.0; `lead_max` 0.8 | 18 | 40, 18 | 6 / 2400 |
+| Cluster | `cluster_rocket.tscn` | 120 → 380, 600, 0.35 | 0.7 for 4.0 | 16 | 36, 16 | 4 / 1200 |
+| Delayed Warhead | `delayed_warhead.tscn` | 100 → 240, 300, 0.35 | 0.6 for 4.0 | 12 | 110, 30 | 7.0 / 1300 |
+| Submunition | `submunition.tscn` | 520 (no `accel`, no boost) | none | 8 | 22, 8 | 1.2 / 600 |
 
-- The boost before cruising is 0.25 s for Dumb, 0.35 s for Pursuit, Cluster and the Warhead, and none for a Submunition.
-- `arm_clearance` 8 px past the launcher's clear radius and the rocket's own radius before the impact box opens.
-- The Warhead's fairness inequality, (trigger + blast) / warning = 450 ≥ 420.
-- A launcher's speed along the launch direction is added to the rocket's.
-- The Delayed Warhead lives 7 s or 1300 px, whichever comes first.
+Settings of one kind only:
+
+- **Cluster:** it splits within `split_distance` 260 px of you or at `split_time` 2.0 s, into `cluster_count` 4 on a
+  `cluster_fan_deg` 36° fan.
+- **Delayed Warhead:** `trigger_radius` 70 px, armed after `prox_arm_seconds` 0.6, `warning_time` 0.4 s. It blinks at
+  12 Hz during the warning. Fairness inequality: (trigger + blast) / warning = 450 ≥ 420 px/s (the slowest crosser).
+- **All kinds:** `arm_clearance` 8 px past the launcher's clear radius and the rocket's own `body_radius` before the
+  impact box opens. A launcher's speed along the launch direction is added to the rocket's.
 - A difficulty level moves `turn_rate` up to a ceiling of 1.76 and `lead_max` (see `difficulty`).
 - Who fires which: the Missile Corvette fires all four kinds from four pools (Dumb 3, Pursuit 6, Cluster 3, Warhead 4) and its [document](../../enemies/missile_corvette/ENEMY.md) holds its salvos. Rocket battery mounts fire Dumb and Pursuit rockets, and the Dreadnought's missile rack fires a fan of five Dumb rockets; their documents hold the salvos.
 
