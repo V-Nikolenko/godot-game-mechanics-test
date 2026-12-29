@@ -6,7 +6,7 @@ Rounds are the plain bullets that enemy ships, turrets and cannons fire at you, 
 hurt you and your allies, pass every other enemy and cannot be shot down.
 
 **Concepts:** [projectiles](../../../../docs/game/systems/projectiles.md) (who a round can hit, what stops it, what happens
-to rounds when the shooter dies) · `health_and_armour` ·
+to rounds when the shooter dies) · [health and armour](../../../../docs/game/systems/health_and_armour.md) ·
 [BULLET_POOL.md](../../../../docs/BULLET_POOL.md)
 
 ## Design

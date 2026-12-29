@@ -101,15 +101,6 @@ wait for their own pages; new text does not go here.
   from route templates, mirrors, stops and cues as undoable scene edits, shows the lint, and previews the level at any difficulty
   (Phase 16 t11; view state, never saved). All logic is `LayoutTimelineModel`
   (`assault/layout/`, GUT-tested); the plugin holds none. [assault_levels.md](modules/assault_levels.md) → *The timeline dock*.
-- **Touching an enemy is governed by an explicit contact profile, not a hard-coded hitbox.**
-  `ContactProfile` (`global/components/contact_profile.gd`) is the offensive twin of
-  `DefenseProfile`: `NONE` (no hitbox), `COLLISION` (today's always-on hitbox, the default —
-  every legacy enemy), `RAMMING` (the hitbox is live only while the brain calls `set_armed(true)`)
-  `ARMOR` (Ph4: armed from `setup()`, never detonates and never hurts its owner, with an optional `shove_speed` that hands the touched ship an `apply_knockback(impulse)`) or `EXPLOSIVE` (RAMMING, plus a `ContactBlast` — a separate `HitBox` re-homed into the *owner's
-  parent* so it survives the owner's death, following `ExplosionEffect`'s pattern, since a child
-  node dies with its parent in the same frame it would need to be detected in). `BaseEnemy.
-  suspend_ai()` arms the profile, so a route-driven rammer still hurts on contact. Recipe:
-  [global_combat.md](modules/global_combat.md) → *ContactProfile and ContactBlast*.
 - **Open Space enemies belong to encounters, not to the camera (Phase 13).** `EncounterDirector` (`open_space/systems/encounters/`, a child of `SectorHub`, never of `EnemyContainer`) spawns the hub's ambient patrols, paced dynamic encounters and the Salvage Drone event; membership is a registry (ships stay flat in `EnemyContainer`, because `BulletPool` resolves its container as the ship's grandparent). An enemy leaves only by dying, by its launcher's warp-out, or through `EncounterDirector._tick_cleanup()`, the **only non-death removal path** (a cleared dynamic encounter the player left beyond its reach + 1200 px for 30 s); never by camera, screen or distance culling. The lifecycle (VISIBLE → FAR → SEARCHING → REENGAGE, RETURNING, LEASHED) is `AnchorIdle`'s, opt-in through an `EncounterTether`; a brain with no tether is bit-identical to before and Assault never builds one. The director writes no motion (single writer rule). Gates: `test_open_space_no_camera_despawn.gd`, `test_encounter_director.gd`, `test_encounter_dynamic.gd`, `test_encounter_cleanup.gd`, `test_encounter_children.gd`. See [open_space.md](modules/open_space.md) → *Encounters*.
 - **Open Space encounters share a message channel (Phase 14).** `SquadComms` (`global/enemy_ai/squad_comms.gd`, `RefCounted`) is owned by each `Encounter` and handed to every member's `EnemyBrain.comms` by `EncounterDirector` (null in Assault and for scene-placed enemies). Eight append-only message types (`TARGET_MARKED`, `BEGIN_ATTACK`, `PLAYER_BOOSTING`, `ALLY_DAMAGED`, `ALLY_DESTROYED`, `RETREAT`, `REPOSITION`, `FORMATION_BROKEN`) are **facts, never orders**; delivery is one tick late (outbox flushed last in `Encounter.tick()`), a sender never reads its own message, and a brain handed a channel reads no history (the `comms` setter floors its cursor at `last_seq`, so a joiner never reacts to the message that summoned it). A reaction is a bounded impulse read in the phase where the family decides anyway, never interrupting a committed phase, with a per-receiver cooldown; every reaction test carries a comms-off control. `AnchorIdle.Lifecycle.REGROUPING` (appended) is the 2.5 s collapse `Encounter` orders on survivors when `FORMATION_BROKEN` posts; the `strike_group.reinforcement` Carrier is summoned once by the director after a break. `IdleProfile` (`global/enemy_ai/idle_profile.gd`; RING / LOOP / FIGURE_EIGHT / BURSTS / FORMATION / ESCORT, mover requests only, own rng) gives each family its idle motion via `config.idle_profile`. Nothing in it was play-tested. See [global_enemy_ai.md](modules/global_enemy_ai.md) → *SquadComms*, [open_space.md](modules/open_space.md) → *Encounters*.
 - **Drones and fighters in a group share roles through a board; encounters also have a deferred `SquadComms` channel beside it (above), the board itself is not a message bus.** `SquadController`
@@ -132,25 +123,11 @@ wait for their own pages; new text does not go here.
   self-timed legacy weapon built from `rail_*` config fields, `SniperTelegraph`'s rail cycle, the Bomber's `_process`
   clock) were deleted in Phase 15 t11-t14, and the rails themselves (`EnemyPathMover`, `.move()`) in t23. The Ram
   Corvette keeps its ARMOR contact armed. Recipe: [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
-- **Armour is a deflection rule on a full-size hurtbox, built from breakable parts (Ph4).** An armoured enemy keeps one
-  full-size `HurtBox` and answers `is_armored()` / `deflects_hit(hit_box)`; the breakable parts are `ArmorPlate`s
-  (`global/components/armor_plate.gd`) under a group node (`Plates`), never direct children of the enemy root, so the
-  hurtbox-geometry gate still sees one hurtbox covering the body. A plate breaks on a rocket, or on a projectile that
-  answers `is_high_impact()` (the player's Sniper Shot), and glances off anything else. A mask-based armour is rejected:
-  it silently consumes bullets. Recipe: [global_combat.md](modules/global_combat.md) → *Armour*.
 - **An enemy can break contact and can ask whether a rock is in the way (Ph4).** `Steering.break_contact()` /
   `EnemyMover.break_contact()` back away from a threat at an angle, and `TargetInfo.line_of_sight()` casts a real ray
   through `LineOfSight` (`global/enemy_ai/line_of_sight.gd`): only the group `asteroids` or a collider answering
   `blocks_line_of_sight()` blocks it. A guided enemy rocket goes round such a blocker (`CoverDetour`, Ph19). Recipe:
   [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
-- **Enemy shields are a temporary resource on a `HurtBox` absorb hook, not a second health bar (Ph5).** `EnemyShield`
-  (`global/components/enemy_shield.gd`) attaches through `HurtBox.set_absorber()`; its arc (360° = bubble), capacity,
-  regeneration, reboot and lifetime are fields. A hit it absorbs emits `hit_absorbed` instead of `received_damage`, and a
-  shielded enemy **consumes** a default player bullet (the shield counts as the hit, unlike a deflection). It never absorbs
-  while its host answers `is_armored()`. Direct emitters (beam, nova, dash, overload, boost) bypass it as they bypass armour
-  plates. `BaseEnemy` does **not** adopt `DamageReaction` (Ph1 P-15, closed in Ph5): `DamageReaction` stays a racer component.
-  Allies act on enemies through `BaseEnemy.repair()` (never flashes) and `accept_tow()` (refused by the target's own brain in
-  committed phases via `EnemyBrain.accepts_tow()`). Detail: [global_combat.md](modules/global_combat.md) → *Enemy shields*.
 - **A large enemy is built from destructible parts that stay as wreckage (Ph10).** Each part is an `EnemyModule`
   (`global/components/enemy_module.gd`, group `enemy_parts`) under the host's `Modules` node, with its own `HurtBox`, `Health`,
   optional `DefenseProfile` and local `EnemyShield`; `ModularHull` (`global/components/modular_hull.gd`) collects them, forwards

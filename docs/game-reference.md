@@ -227,7 +227,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 
 | Name | What it is | Status | Document |
 |---|---|---|---|
-| Health, armour and shields | How hull, shield charges and enemy armour decide what a hit does. | Implemented | [global_combat.md](architecture/modules/global_combat.md#health) |
+| Health, armour and shields | How hull, shield charges and enemy armour decide what a hit does. | Implemented | [health_and_armour.md](game/systems/health_and_armour.md) |
 | Projectiles | Which shots hit whom, what can be shot down and where shots end. | Implemented | [projectiles.md](game/systems/projectiles.md) |
 | Overheat | Firing heats the guns, and too much heat stops them until they cool. | Implemented | [global.md](architecture/modules/global.md#overheat--overheat_componentgd) |
 | Dash | A double-tapped burst of movement in Assault, which slips through attacks when it rolls sideways. | Implemented | [assault.md](architecture/modules/assault.md#player-ship) |

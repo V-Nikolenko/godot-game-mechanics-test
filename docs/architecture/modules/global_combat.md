@@ -2,6 +2,8 @@
 
 The code behind a hit (health, hurtboxes and hitboxes, armour, shields, destructible parts, collision layers, contact damage and
 projectile lifetime) and the shared machinery of bosses. It was split off [the `global/` module](global.md).
+The rules of play for a hit (the order of defences, armour, shields, contact) are on
+[Health, armour and shields](../../game/systems/health_and_armour.md); this page is the code.
 
 **On this page:** [Health](#health) · [Hurtbox and hitbox](#hurtbox-and-hitbox) · [Armour](#armour) ·
 [Enemy shields](#enemy-shields) · [Destructible parts](#destructible-parts) · [Boss phase ladder](#boss-phase-ladder) ·
@@ -16,7 +18,7 @@ Source: `health_component.gd` (+ `temp_health_component.gd`).
 
 Add a `Health` node (`class_name Health extends Node`) as a child named `HealthComponent`. Exports: `max_health: int = 100`, `current_health: int = 100`, `invincibility_frames_enabled: bool = false`, `invincibility_time_in_sec: float = 0.5`. API: `increase(amount)`, `decrease(amount)`, `set_health(v)`; signal `amount_changed(current_health: int)`, emitted by `set_health()` on **every** call including no-op ones, so handlers must tolerate repeats and must take one argument. `decrease()` is ignored while its internal invincibility timer is running (only when `invincibility_frames_enabled`); it also traces the hit to stdout, but only under `--verbose` (see the logging rule in [gdscript.md](../../standards/gdscript.md#10-performance)), and it does not require the component to have a parent.
 
-`TempHealth` (`class_name TempHealth extends Node`, child named `TempHealthComponent`) is an optional buffer that drains *before* `Health`. `add_stack(base_health)` adds one stack of `base_health/2` HP (cap `MAX_STACKS = 5`); `take_damage(amount)` drains and returns the overflow that should hit `Health`. Signal `amount_changed(current, maximum)`.
+`TempHealth` (`class_name TempHealth extends Node`, child named `TempHealthComponent`) is an optional buffer placed in front of `Health`. `add_stack(base_health)` adds one stack (capped at `MAX_STACKS`); `take_damage(amount)` drains and returns the overflow that should hit `Health`. Signal `amount_changed(current, maximum)`.
 
 Read-only properties `max_temp` (the cap, `MAX_STACKS * stack_hp`) and `stack_hp` (what one stack is worth, locked in by the first `add_stack`/`restore` and `0` before that). **Anything persisting the pool must save `stack_hp` and feed it back through `restore(current, saved_stack_hp)` — never recover it as `max_temp / MAX_STACKS`.** That division inverts an invariant the component is free to change, and truncates toward zero if it stops holding, silently handing the player back a smaller pool than they earned. `SessionState` does this correctly by binding the component into its `amount_changed` handler.
 
@@ -33,12 +35,12 @@ Source: `hurtbox_component.gd`, `hitbox_component.gd`.
 
 `HitBox` (`extends Area2D`) is the *attacker* side: exports `damage: int = 1` and `damage_type: DamageType` (`enum DamageType { LASER, ROCKET, CONTACT }`). Put it on bullets, rockets, and ramming bodies.
 
-**Sparing a host (Phase 18).** `HitBox.exempt_host: Node` (not exported; null spares nobody) and `spares(node) -> bool`: true while
+**Sparing a host.** `HitBox.exempt_host: Node` (not exported; null spares nobody) and `spares(node) -> bool`: true while
 `exempt_host` is alive and `node` is it or lies under it. **The exemption lives on the hit box because the damage is dealt by the
 target**: a projectile that only ignores the contact in its own handler flies through *and still hurts*. So both handlers read it:
 `HurtBox._on_area_entered()` first, and the projectile's own. One user: `EnemyRocket.launch()` sets it to the launcher when that
-answers the duck-typed `rockets_pass_through() -> bool` with true (the Heavy Gunship and the Carrier), and `reset()` clears it
-(rockets are pooled). The rocket still hits every other enemy, and its blast still hurts the player. Gates
+answers the duck-typed `rockets_pass_through() -> bool` with true, and `reset()` clears it
+(rockets are pooled). Gates
 `tests/unit/test_hitbox_hurtbox.gd`, the "own rockets" rows of `tests/integration/test_enemy_rockets.gd` and the 60 s chases of
 `test_heavy_gunship.gd`.
 
@@ -51,19 +53,17 @@ one shared object per scene file, so this reproduces object-identity sharing, no
 whose `scale` is copied verbatim from the body node. `layer`/`mask`/`damage`/`damage_type` are
 authored directly on the node; a script only overwrites `.damage` in `_ready()` when a
 `*_config.tres` needs to override the scene's default (see `BaseEnemy.contact_hit_box` below).
-Copying only the `Shape2D` and skipping the node's `scale` is how every code-built contact box in
-the game used to end up smaller than its visible hull — the gunship rammed with an 18 px box
-against a 41.5 px ship — which is why this is authored geometry now, not code. See
+Copying only the `Shape2D` and skipping the node's `scale` gives a box smaller than the visible hull, which is why
+the geometry is authored in the scene and not built in code. See
 `assault/scenes/hazards/big_asteroid/big_asteroid.tscn` for the pattern this was modelled on, and
 `assault/scenes/enemies/bomber/bomber.tscn` for a `BaseEnemy` subclass's version.
 `tests/integration/test_contact_hitbox_geometry.gd` sweeps every entity that has one and fails the
 gate if a hitbox stops matching its body; the same file also asserts `damage_type` is authored as
-`CONTACT` rather than the `HitBox` class default of `LASER`, since a ram is contact damage.
+`CONTACT` rather than the `HitBox` class default of `LASER`.
 
 `BaseEnemy` exposes the node as `@onready var contact_hit_box: HitBox =
-get_node_or_null("ContactHitBox") as HitBox` (nullable — `bonus_drone` authors none, which is its
-"contact-harmless" behaviour). `AllyFighter` (not a `BaseEnemy`) does the same under its own
-`_contact_hit_box`.
+get_node_or_null("ContactHitBox") as HitBox` (nullable: `bonus_drone` authors none). `AllyFighter` (not a
+`BaseEnemy`) does the same under its own `_contact_hit_box`. No player scene has a contact `HitBox`.
 
 `HurtBox` (`extends Area2D`) is the *target* side. In `_ready()` it connects `area_entered`; when an overlapping area is a `HitBox` that passes the optional `accepted_damage_types` filter, it re-emits `received_damage(damage)` — unless its absorber took the hit (see *Enemy shields* below). Before either, a hit box that `spares()` this hurtbox's parent is ignored altogether (no filter, no absorber, no signal). Filtering by type is via the exported `accepted_damage_types: Array[HitBox.DamageType]` (empty = accept all).
 
@@ -90,29 +90,27 @@ refused the hit. **A new target that must deflect a shot without consuming it an
 `deflects_hit()`.** An armoured hull that covers its own parts depends on this: if crossing the hull used up the shot, the
 parts, and so the boss, could not be killed.
 The hurtbox's parent may answer `deflects_hit(hit_box: HitBox) -> bool` (hit-aware, tried first) or
-the older hit-blind `is_armored() -> bool` (the retired space station's core implemented only this; the Carrier and the Space Fortress answer both and are
-armoured for their whole life). Projectiles do not duck-type either method directly any more.
+the hit-blind `is_armored() -> bool` (the Ram Corvette, Carrier, Space Fortress, Dreadnought and `EnemyModule` answer both).
+Projectiles never duck-type either method directly.
 
 `ArmorPlate` (a `Node2D`, `HurtBox` layer `ENEMY_HURTBOX` / mask `PLAYER_ROCKETS | PLAYER_HITBOX` with **empty**
 `accepted_damage_types`, plus `Health` and a `Sprite2D` named `Sprite`; built in `_ready()` if the scene omits them) is
-the first reusable breakable part. It never connects `received_damage` (that carries no type): it classifies each
+the reusable breakable part. It never connects `received_damage` (that carries no type): it classifies each
 `HitBox` itself. `breaks_on(hb)` is true for `DamageType.ROCKET` or a projectile answering `is_high_impact()`
-(`Bullet.is_high_impact()` returns `unlimited_pierce`, the player's Sniper Shot; a later heavy weapon opts in the same
-way); a break applies `hb.damage` to the
+(`Bullet.is_high_impact()` returns `unlimited_pierce`); a break applies `hb.damage` to the
 plate's Health, anything else emits `deflected(hit_box)`. `deflects_hit(hb)` = "not alive, or not breakable". The
 projectile's query and the plate's own `area_entered` have no defined order, so both go through one idempotent
 `_resolve(hb)`: the first caller decides and applies damage, later callers read the recorded answer. A rocket is
-therefore consumed by the plate it breaks whichever callback runs first, and a plate already broken consumes nothing
-(the next rocket of a volley flies on to the next plate). Break = hurtbox closed deferred, sprite hidden, an
+therefore consumed by the plate it breaks whichever callback runs first, and a plate already broken consumes nothing.
+Break = hurtbox closed deferred, sprite hidden, an
 `ExplosionEffect`, `broken(plate)`, `queue_free()`. Keep plates under a `Plates` node, never as direct children of the
-entity root (the hurtbox-geometry gate). A target made of parts may also answer `homing_point(from: Vector2) ->
+entity root (the hurtbox-geometry gate); never ask an `ArmorPlate` whether it deflects out of curiosity, because the
+question applies the damage. A target made of parts may also answer `homing_point(from: Vector2) ->
 Vector2`; `homing_missile._fly_to_target` steers at it instead of `global_position`. Gated by
 `tests/integration/test_armor_query.gd` (fixture: `tests/helpers/armored_fixture.gd`).
 
-First shipped user: the **Ram Corvette** (`assault/scenes/enemies/ram_corvette/`, t16) — three plates over a hull whose
-`deflects_hit` / `is_armored()` are true while any plate lives (every projectile passes the hull to reach a plate,
-and `_on_received_damage` deflects the direct emitters), `homing_point` = nearest live plate, exposure deferred one
-step after the last plate breaks. See its `ENEMY.md`; gated by `tests/integration/test_ram_corvette.gd`.
+User: the **Ram Corvette** (`assault/scenes/enemies/ram_corvette/`, see its `ENEMY.md`); gated by
+`tests/integration/test_ram_corvette.gd`.
 
 ## Enemy shields
 
@@ -128,9 +126,7 @@ player's hurtbox, every plate, every existing enemy). Direct emitters (beam, nov
 laser ray) call `received_damage.emit()` themselves and **bypass** shields, as they bypass plates.
 
 The projectile is not told: the shielded target answers neither `deflects_hit` nor `is_armored` for the shield, so
-`ArmorQuery` reports no deflection and the shot is **consumed** ("the shield eats bullets"; a pierce charge is spent;
-the Sniper Shot passes on as through any target; a player rocket detonates). The player's ram contact hitbox is a
-`HitBox` too, so a shield in its arc absorbs a ram contact.
+`ArmorQuery` reports no deflection and the shot is consumed.
 
 `EnemyShield` (`Node2D`, a child of what it protects) is the absorber: `attach(hurt_box) -> bool`; the **host** is the
 hurtbox's parent, so a shield on a part's own hurtbox (a local module) protects that part only. Exports (defaults =
@@ -140,13 +136,11 @@ Open Space projected values): `arc_deg` 110 (≥ 360 = bubble; read live, so it 
 `fade_seconds` 0.3. Methods: `face(world_dir)` (snap; initial facing `Vector2.DOWN`), `set_threat_point(world)` (the
 arc turns toward that bearing at `turn_rate`), `sustain(threat_point)`, `absorbs_hit(hb)`, `points()`, `is_up()`,
 `facing()`. Signals: `absorbed(hit_box, remaining)`, `broken()`, `restored()` (every refill to full), `lapsed()`.
-A hit inside the arc costs its `damage`; **the breaking hit is absorbed whole**. **It never absorbs while its host
-answers the hit-blind `is_armored() == true`** (an armoured Ram lets every shot through to its plates) and never asks
-`deflects_hit` (an `ArmorPlate`'s damages the plate). A sustained shield that misses its heartbeat releases the slot at
+A hit inside the arc costs its `damage`; the breaking hit is absorbed whole. **It never absorbs while its host
+answers the hit-blind `is_armored() == true`** and never asks `deflects_hit` (an `ArmorPlate`'s damages the plate). A sustained shield that misses its heartbeat releases the slot at
 once, fades, then frees. It draws a cyan arc in world angles and never writes `rotation`. **Limitation:** it does not
-cover an `ArmorPlate`, which damages itself in its own `area_entered`. `BaseEnemy` does **not** adopt `DamageReaction`
-(Phase 1 P-15, closed in Phase 5). Shipped shields: the Heavy Gunship's cannon (scene-authored), the Support Ship's projected
-shield, the Shield Generator's bubbles and `ShieldSector`'s. Gated by
+cover an `ArmorPlate`, which damages itself in its own `area_entered`. `BaseEnemy` does **not** adopt `DamageReaction`;
+it stays a racer component. Gated by
 `tests/unit/test_hitbox_hurtbox.gd`, `tests/unit/test_enemy_shield.gd` (the component: arc, capacity, break, reboot,
 regeneration, sustain / lapse, nothing absorbed while the host is armoured) and
 `tests/integration/test_enemy_shield_hits.gd` (real bullets and player rockets against a shielded hurtbox, the
@@ -390,10 +384,10 @@ writes `mask()` and `accepted_damage_types` onto a `HurtBox`.
 `BaseEnemy._ready()` resolves a `DefenseProfile` child by type if the scene authored one (no shipped
 scene does today), otherwise creates a default one on the fly (mask 1121, so no scene needs editing)
 and exposes it as `defense_profile`. **Armour is never a narrowed mask**: an armoured enemy keeps the
-default 1121 and refuses damage in `_on_received_damage` (`RamCorvette`, `Carrier`, `SpaceFortress`; see
-`ArmorPlate` / `ArmorQuery`). An `EnemyModule` part (not a `BaseEnemy`) writes its own hurtbox layer and mask (1120) through
-the same `CollisionLayers` constants rather than using a profile, since it has nothing to
-resolve one for it.
+default 1121 and refuses damage in `_on_received_damage` (`RamCorvette`, `Carrier`, `SpaceFortress`, `Dreadnought`; see
+`ArmorPlate` / `ArmorQuery`). An `EnemyModule` part (not a `BaseEnemy`) resolves an optional `DefenseProfile` child of its own
+and applies it to its own `HurtBox` (`BaseEnemy` applies only the root's); without one it writes the layer and the mask
+(1120, `EnemyModule.DEFAULT_MASK`) from the `CollisionLayers` constants.
 
 ## ContactProfile and ContactBlast
 
@@ -415,7 +409,8 @@ type, otherwise creates a default, exposes it as `contact_profile`, and calls
 - **The `ARMOR` shove** goes into the Open Space ship's `velocity`. Never send it through `apply_knockback_motion()`
   there: that clamps the ship to the Assault bounds.
 - **Damage is always the hitbox's own `damage`** (`config.collision_damage`); "ramming only hurts while
-  committed" is full damage while armed and none at rest.
+  committed" is full damage while armed and none at rest. The rules of play per mode are on
+  [Health, armour and shields](../../game/systems/health_and_armour.md#contact-modes).
 - `set_armed(bool)` (RAMMING / EXPLOSIVE / ARMOR only; a no-op otherwise) toggles `monitorable` + `monitoring` with
   `set_deferred`, so it is legal from a physics callback. Arming while already overlapping the player registers
   exactly one hit (pinned engine behaviour). `BaseEnemy.suspend_ai()` arms the profile, so a route-driven enemy hurts
@@ -470,11 +465,11 @@ a refused shooter asks every tick, and the repeats overflowed the harness's 1 Mi
 
 Source: `shield_component.gd`, `bubble_shield.tscn`; the order of a hit is in `damage_reaction.gd`.
 
-`Shield` (`class_name Shield extends Node`, child named `ShieldComponent`) is a *discrete-charge* shield: each charge absorbs one whole hit regardless of damage. Exports: `max_temporary: int = 5`, `bind_progression: bool = false`, `permanent_charges: int = 1` (range 0..10). When `bind_progression` is true the permanent count comes from `ShipProgressionState` and tracks it; otherwise it uses `permanent_charges` (use this for racers/generic ships to avoid the autoload dependency). Key API: `consume_one() -> bool` (temp stack first, then permanent; returns true if a hit was absorbed), `add_temporary()`, `restore_all_permanent()`, `set_all_zero()`, `set_hacked(bool)`. Permanent charges regenerate one per `REGEN_INTERVAL_SEC = 5.0` of no damage. Emits `shield_state_changed(snapshot)` (keys `perm_active`, `perm_max`, `temp_count`, `hacked`) and `shield_pickup_collected`.
+`Shield` (`class_name Shield extends Node`, child named `ShieldComponent`) is a *discrete-charge* shield: each charge absorbs one whole hit regardless of damage. Exports: `max_temporary: int = 5`, `bind_progression: bool = false`, `permanent_charges: int = 1` (range 0..10). When `bind_progression` is true the permanent count comes from `ShipProgressionState` and tracks it; otherwise it uses `permanent_charges` (use this for racers/generic ships to avoid the autoload dependency). Key API: `consume_one() -> bool` (temp stack first, then permanent; returns true if a hit was absorbed), `add_temporary()`, `restore_all_permanent()`, `set_all_zero()`, `set_hacked(bool)`. Permanent charges regenerate one per `REGEN_INTERVAL_SEC`; `consume_one()` and `set_all_zero()` restart that clock, a hull hit does not (the file's header says "of no damage"). `set_hacked(bool)` has no caller. Emits `shield_state_changed(snapshot)` (keys `perm_active`, `perm_max`, `temp_count`, `hacked`) and `shield_pickup_collected`.
 
 The visual `bubble_shield.tscn` (`BubbleShield extends AnimatedSprite2D`, animations `shield_idle` / `shield_pick_up` / `shield_break`) is wired automatically by `PlayerBase._setup_bubble_shield()` — it instantiates the scene under `SpriteAnchor` and calls `setup(shield_component)`. Do not add it manually.
 
-Ordering: in `DamageReaction._on_received_damage` the sequence is **on_hit hook → flash → `shield.consume_one()` (return if absorbed) → `health.decrease()`**. In `PlayerBase._apply_damage` it is **invincibility check → `shield.consume_one()` → `temp_health.take_damage()` → `health.decrease()`**, with `damage_reduction` applied only against Health.
+Ordering: in `DamageReaction._on_received_damage` the sequence is **on_hit hook → flash → `shield.consume_one()` (return if absorbed) → `health.decrease()`**. `PlayerBase._apply_damage` has its own order; it is told on [Health, armour and shields](../../game/systems/health_and_armour.md#when-you-are-hit).
 
 ```gdscript
 shield.consume_one()        # returns true and pops one charge if any available

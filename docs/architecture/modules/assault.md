@@ -578,7 +578,7 @@ under `assault/scenes/enemies/<type>/` and the consolidated
 
 #### BaseEnemy
 
-- **`BaseEnemy`** is the shared enemy root: it owns `Health` + `HurtBox`, a contact hitbox,
+- **`BaseEnemy`** is the shared enemy root (rules of play for a hit: [Health, armour and shields](../../game/systems/health_and_armour.md)): it owns `Health` + `HurtBox`, a contact hitbox,
   hit-flash/explosion effects, and emits `died` on death (setting `was_killed`). The death
   branch runs once (`_death_run`): `Health` re-emits on a second lethal hit in the same frame, and
   that call returns at once, so one death, one wreck roll, one payout. A subclass that works at
@@ -595,9 +595,8 @@ under `assault/scenes/enemies/<type>/` and the consolidated
   re-applied from config where one exists). Forgetting leaves the `.tres` value dead with no
   symptom; `tests/integration/test_enemy_contact_damage.gd` asserts it for the whole roster.
   *When* that hitbox is live is the enemy's `contact_profile` (`ContactProfile`, resolved like
-  `defense_profile`): every legacy enemy gets the default COLLISION (always live, hitbox untouched);
-  RAMMING and EXPLOSIVE arm it only in a committed state, and `suspend_ai()` arms it for a route ship — see
-  [global_combat.md](global_combat.md) → *ContactProfile and ContactBlast*.
+  `defense_profile`), see [global_combat.md](global_combat.md) → *ContactProfile and ContactBlast*; `suspend_ai()` arms it
+  for a route ship.
   The hitbox's *geometry* is handled for you: every `ContactHitBox` node's `CollisionShape2D`
   references the same `SubResource` shape id as the body's and copies its `scale`, so a scaled
   body gets a correctly sized ram box for free — see `global_combat.md`'s *Hurtbox and hitbox* section for the
@@ -608,20 +607,18 @@ under `assault/scenes/enemies/<type>/` and the consolidated
   `CollisionShape2D` the player collides with, swept over the whole roster by
   `tests/integration/test_enemy_hurtbox_geometry.gd`. Armour is a damage *rule* on a full-size
   hurtbox (deflect, flash, report 0), never a missing hurtbox — a shrunken one leaves visible hull
-  that swallows shots and reports nothing, which reads as a broken gun rather than as armour. The
-  space station (retired in Phase 11 t11) was the worked example and the reason the file exists; its boss today is the Space
-  Fortress, whose hull hurtbox covers the body and every part (see [ENEMY.md](../../../assault/scenes/enemies/space_fortress/ENEMY.md)),
-  and the file still fails the rejected "narrow the boss hurtbox to its core" proposal, re-expressed on the fortress.
+  that swallows shots and reports nothing, which reads as a broken gun rather than as armour. A boss's hull hurtbox
+  covers the body and every part (see the Space Fortress's [ENEMY.md](../../../assault/scenes/enemies/space_fortress/ENEMY.md)),
+  and the sweep fails a change that narrows it to the core.
 
   A third sweep polices the **art** rather than the collision shapes:
   `tests/integration/test_entity_sprite_transparency.gd` fails any texture an entity draws over
   the game world that is 90%+ fully opaque, because a painted-in background renders as a card that
-  cuts a hard rectangle out of the starfield. The retired space station's `station_core.png` shipped that way at 100% and
-  survived two cycles, since nothing in the gate renders a scene. Recovery for art that is already
+  cuts a hard rectangle out of the starfield, and nothing else in the gate renders a scene. Recovery for art that is already
   correct in angle and palette is `./scripts/strip-sprite-bg.sh` (border flood fill) rather than a
   regeneration.
 
-  A fourth polices **readability and size** (Phase 17): `tests/integration/test_sprite_readability.gd`.
+  A fourth polices **readability and size**: `tests/integration/test_sprite_readability.gd`.
   Enemy hulls, rockets and mines must keep ≥ 60 % of their outline readable against the hub's background
   and against the clouds, and each hull's longest drawn side must lie in its class (player 64 px; swarm
   24–36 up to boss 320–512). There is no list of exceptions. A too-dark sprite is fixed in place with `./scripts/rim-sprite.sh` (recolours dark outline

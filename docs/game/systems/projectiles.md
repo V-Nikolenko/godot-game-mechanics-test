@@ -6,7 +6,7 @@ Every shot in a fight follows the same few rules: which side it hurts, whether i
 when its shooter dies and where it ends. Read the table to know what your shots reach and what an enemy's shots reach,
 and read the tactics to use enemy rockets against enemies.
 
-**Concepts:** `health_and_armour` (what a hit does to the target) · `jamming_and_emp` (rockets
+**Concepts:** [health and armour](health_and_armour.md) (what a hit does to the target) · `jamming_and_emp` (rockets
 seized by the Hacker Frigate) · [enemy rounds](../../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md) ·
 [enemy rockets](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) ·
 [energy beams](../../../assault/scenes/projectiles/enemy_beams/BEAMS.md) ·
@@ -42,7 +42,7 @@ Each kind of shot has a fixed list of what it hurts. "Parts" are the guns, engin
 | Level laser column | kills, one shield charge saves you | kills | no | no | no | no |
 
 - The table says what *reaches* a target. What the target does with it (armour, shields, plates) is told on
-  `health_and_armour`.
+  [Health, armour and shields](health_and_armour.md).
 - Only the burst of a rocket, a bomb or an enemy-laid mine hurts you. The touch of a rocket itself never does.
 - An enemy round passes every enemy and every asteroid. It stops at a wreck without hurting it: a wreck is cover from
   both sides. See `wrecks_and_cover`.
@@ -107,7 +107,7 @@ A bullet of yours stops at the first hit that does damage. Three things change t
 
 - **A deflected hit does not count.** When armour refuses the shot, the bullet flies on at full damage and keeps all its
   piercing. That lets a shot cross an armoured hull to the part behind it. A hit that an enemy shield absorbs does use
-  the bullet up. See `health_and_armour`.
+  the bullet up. See [Health, armour and shields](health_and_armour.md#enemy-shields).
 - **The pierce module** lets a bullet go through a few damaging hits. Each further target takes less damage than the one
   before.
 - **The Sniper Shot** goes through every enemy at full damage. It stops at an asteroid and does no damage there, and
@@ -139,7 +139,7 @@ own page.
 
 | With | What happens | Where it is defined |
 |---|---|---|
-| Armour, plates, shields | They decide what a shot that reaches a target does | `health_and_armour` |
+| Armour, plates, shields | They decide what a shot that reaches a target does | [Health, armour and shields](health_and_armour.md) |
 | Wrecks | Stop enemy rounds, take hits from both sides | `wrecks_and_cover` |
 | Hacker Frigate | Seizes your homing rockets and turns them back | `jamming_and_emp` |
 | Ship difficulty | A harder ship tunes how well its rockets steer | `difficulty` |

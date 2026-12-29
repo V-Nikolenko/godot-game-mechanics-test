@@ -6,7 +6,7 @@ Enemy rockets are slow, visible warheads that fly straight, chase, split apart o
 burst, hurt any enemy they touch, and a single shot of yours takes one down.
 
 **Concepts:** [projectiles](../../../../docs/game/systems/projectiles.md) (shoot-down, friendly fire, what outlives the launcher,
-where a rocket ends) · `health_and_armour` ·
+where a rocket ends) · [health and armour](../../../../docs/game/systems/health_and_armour.md) ·
 `jamming_and_emp` · `difficulty` · [Missile Corvette](../../enemies/missile_corvette/ENEMY.md) ·
 [BULLET_POOL.md](../../../../docs/BULLET_POOL.md)
 
