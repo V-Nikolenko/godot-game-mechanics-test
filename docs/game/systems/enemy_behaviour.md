@@ -58,15 +58,23 @@ a ship that escapes pays) · [squads](squads.md) · `encounters` · `enemy_route
 
 #### Sight
 
-A ship that shoots from the centre of its hull needs a clear line to you; a wreck or an asteroid in between stops it
-(see [wrecks and cover](wrecks_and_cover.md)). A turret gun asks the same for each of its muzzles. A route ship fires on its cue
-whether it can see you or not.
+Sight works the same in both modes. A ship that shoots from the centre of its hull needs a clear line to you; a wreck or an
+asteroid in between stops it (see [wrecks and cover](wrecks_and_cover.md)). The Sniper, the Laser Tender and the Hacker Frigate
+ask for it before they aim, launch or send a pulse; the Fighter, once behind cover, counts how long it has been out of your sight. A turret gun
+asks the same for each of its muzzles. A route ship fires on its cue whether it can see you or not.
 
 #### Breaking contact
 
-Some ships back away from you when you press them: the Sniper, the Mine Layer, the Support Ship, the Salvage Drone and the Heavy
-Gunship. A ship that breaks contact does not flee in a straight line. It leaves at an angle, to one side, and turns more sharply
-to the side when you are flying at it.
+Some ships back away from you when you press them. A ship that breaks contact does not flee in a straight line. It leaves at an
+angle, to one side, and turns more sharply to the side when you are flying at it.
+
+- **In both modes:** the Sniper opens the range after a shot; the Missile Corvette blends the escape into its orbit while you are
+  inside its minimum range; the Support Ship blends it into following its ward while you are close; the Heavy Gunship makes one
+  hard burst away when you are inside its minimum range (in Assault only when enough of its time is left); the Hacker Frigate
+  breaks off inside its minimum range, in the hub with bursts, in Assault by steering along the same line without a burst and
+  kept on screen.
+- **In Open Space only:** the Mine Layer breaks off after laying a pass (in Assault it leaves after its one pass); the Salvage
+  Drone flees from you, and it is never placed in Assault.
 
 #### Ships on a route
 
@@ -121,9 +129,16 @@ all families are in one table. Distances are in view pixels, times in seconds.
 | Space Fortress | 1400 | 2600 | 0.8 | none | – |
 
 The ranges and the notice time are `perceive_radius`, `lose_radius` and `notice_time` of the family's configuration, the limit and
-the speed `engage_seconds` and `exit_speed`. The Sniper, the Bomber and the Mine Layer do not write the time limit and the exit
-speed in their resource; the values above are the defaults of their configuration script. The Swarm Drone keeps a second, equal
-time limit for the ships at the back of its squad (`rear_engage_seconds`).
+the speed `engage_seconds` and `exit_speed`. Not every resource writes every value; where it does not, the value is the default of
+the configuration script:
+
+| Family | Values taken from the configuration script |
+|---|---|
+| Sniper, Bomber | notice time, time limit, exit speed |
+| Ram Corvette | notice time |
+| Mine Layer | all five |
+
+The Swarm Drone keeps a second, equal time limit for the ships at the back of its squad (`rear_engage_seconds`).
 
 | Property | Value | Setting |
 |---|---|---|
