@@ -81,8 +81,13 @@ Escorts launch from particular parts, so destroying a part changes what you figh
 - **Escorts are ordinary ships on the boss's side.** Beams and rings of the boss pass them (see [projectiles](projectiles.md#who-can-hit-whom)). They pay their points and grow your
   combo, but belong to no wave and cost nothing if they get away (see [scoring](scoring.md#ships-launched-by-a-carrier-or-a-boss)).
 - **Escorts die with their ship.** When the boss dies or is removed, every escort is destroyed at once and pays nothing.
-- **The stretch waits for them.** A part of a mission that ends when every enemy is gone does not end while the boss or its
-  escorts remain.
+- **The stretch waits for them, but only up to its time limit.** A part of a mission that ends when every enemy is gone does
+  not end while the boss or its escorts remain. It waits at most as long as the stretch allows; then the boss is removed and the
+  mission goes on (see [waves and layouts](waves_and_layouts.md#how-a-stretch-ends)).
+
+> **Undecided:** the stretch with the Space Fortress has a long limit and nothing in the fortress's own behaviour ends the
+> fight, so after the limit it is removed without a message. Whether the limit is a rule of the fight or only a safety net is
+> open (see [discrepancies](../../discrepancies.md#undecided-the-game-may-be-wrong)).
 
 #### The ram
 
@@ -114,7 +119,7 @@ what a puff does.
 - **It never hurts its own side.** The ship, its escorts and everything in its group fly through it unharmed, and the AI of the
   others steers around it.
 - **A destroyed engine stops laying at once.**
-- **The Dreadnought lays it while it hunts.** Once it lists, the remaining engine burns bigger and longer. Crippled, it lays none.
+- **The Dreadnought lays it while it is engaged, until it is crippled.** Once it lists, the remaining engine burns bigger and longer. Crippled, it lays none.
 - **The Carrier lays it only once it is overloaded,** with smaller puffs.
 - **There is a limit.** A ship has a fixed number of its own puffs alive at once. Beyond it, a puff is simply not laid.
 
@@ -180,7 +185,7 @@ phase before the ladder starts.
 |---|---|---|---|---|
 | Live escorts at most, hub | 6 | 6 | 6 (3 per hangar) | `escort_cap_open_space`, `carrier_live_cap`, `hangar_live_cap` |
 | Live escorts at most, Assault | 4 | 4 | 6, and one launch per hangar per life | `escort_cap_assault`, `assault_launch_limit` of the bay |
-| Door warning | 0.8 s (defenders 1.0 s), held open 2.0 s | 0.8 s | 0.8 s, held open 2.0 s | `door_seconds`, `open_hold_seconds`, `door_open_seconds`, `door_hold_seconds` |
+| Door warning | 0.8 s (defenders 1.0 s), held open 2.0 s | 0.8 s, held open 0.6 s | 0.8 s, held open 2.0 s | `door_seconds`, `open_hold_seconds`, `door_open_seconds`, `door_hold_seconds` |
 | Launch boost | 300 px/s for 0.4 s | 300 px/s for 0.4 s | 300 px/s for 0.4 s | `escort_boost_speed`, `escort_boost_seconds`, `launch_boost_speed`, `launch_boost_seconds` |
 | Escorts kept after the ship goes | until the hull is freed | until the hull is freed | 1.0 s | `ESCORT_LINGER` (Carrier) |
 
@@ -206,7 +211,7 @@ phase before the ladder starts.
 
 | Property | Dreadnought | Carrier | Setting |
 |---|---|---|---|
-| Lays when | hunting, with an engine alive | overloaded | the ship's brain; the Carrier's root |
+| Lays when | engaged and not crippled, with an engine alive | overloaded | the ship's brain; the Carrier's root |
 | One puff every | 48 px of travel | 48 px of travel | `wake_spacing`, `exhaust_spacing` |
 | Own puffs alive at most | 40 | 24 | `wake_max_live`, `exhaust_max_live` |
 | Size of a puff | 1.0 (Listing: 1.3 wide and 1.3 longer) | 0.8 | `listing_wake_radius_factor`, `listing_wake_life_factor`, `exhaust_radius_factor` |
