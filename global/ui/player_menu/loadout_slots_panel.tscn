@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://global/ui/player_menu/loadout_slots_panel.gd" id="1_panel"]
+[ext_resource type="PackedScene" path="res://global/ui/player_menu/loadout_slot.tscn" id="2_slot"]
+
+[node name="LoadoutSlotsPanel" type="Node2D"]
+script = ExtResource("1_panel")
+
+[node name="MainHeader" type="Label" parent="."]
+offset_left = 17.0
+offset_top = 13.0
+offset_right = 169.0
+offset_bottom = 25.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.0156863, 0.572549, 0.478431, 1)
+theme_override_font_sizes/font_size = 10
+text = "MAIN LOADOUT"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SubHeader" type="Label" parent="."]
+offset_left = 185.0
+offset_top = 13.0
+offset_right = 337.0
+offset_bottom = 25.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.0156863, 0.572549, 0.478431, 1)
+theme_override_font_sizes/font_size = 10
+text = "SUB LOADOUT"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Caption" type="Label" parent="."]
+offset_left = 17.0
+offset_top = 73.0
+offset_right = 337.0
+offset_bottom = 87.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 10
+text = "MAIN 1:  Standard"
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+clip_text = true
+
+[node name="Main0" parent="." instance=ExtResource("2_slot")]
+position = Vector2(17, 27)
+
+[node name="Main1" parent="." instance=ExtResource("2_slot")]
+position = Vector2(69, 27)
+
+[node name="Main2" parent="." instance=ExtResource("2_slot")]
+position = Vector2(121, 27)
+
+[node name="Sub0" parent="." instance=ExtResource("2_slot")]
+position = Vector2(185, 27)
+
+[node name="Sub1" parent="." instance=ExtResource("2_slot")]
+position = Vector2(237, 27)
+
+[node name="Sub2" parent="." instance=ExtResource("2_slot")]
+position = Vector2(289, 27)

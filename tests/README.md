@@ -1375,6 +1375,10 @@ the rules of play: [difficulty](../docs/game/systems/difficulty.md).
   (`integration/test_rocket_state_launch.gd` pins in its `_player()`).
 - **A tree-less `LoadoutState` instance uses the real `user://loadout.cfg`** (`helpers/save_sandbox.gd` puts it back);
   `unit/test_loadout_state.gd` is the example. The guard is `integration/test_loadout_suite_guard.gd`.
+- **The menu's frames and lists** (`integration/test_player_menu_loadout.gd`): `PlayerMenu` draws the six frames from the live
+  `LoadoutState`, so set the loadout before `_menu()`. `WeaponFrame` keeps every row and hides those outside its window of six,
+  so a test of "what is on screen" reads `option.visible`, not `get_count()`. The module-list tests set `menu.visible = true`
+  and call `_open_module_list()` and `_input()` directly; the menu is not paused by that.
 
 ### Traps the boss tests had to work around
 

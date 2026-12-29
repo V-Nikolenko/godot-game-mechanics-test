@@ -33,3 +33,14 @@ enum Behavior { STRAIGHT = 0, BEAM = 2, SPREAD = 3, SNIPER = 4 }
 
 ## BEAM only.
 @export_range(0.0, 500.0, 1.0) var beam_dps: float = 30.0
+
+
+## The mode of [param mode_id] from `modes/<id>.tres`; null for `&""` and when the file does not exist. Loaded by path
+## when asked: preloading a `.tres` that uses this script would be a cycle.
+static func load_id(mode_id: StringName) -> WeaponModeResource:
+	if mode_id == &"":
+		return null
+	var path := "res://assault/scenes/player/weapons/modes/" + String(mode_id) + ".tres"
+	if not ResourceLoader.exists(path):
+		return null
+	return load(path) as WeaponModeResource

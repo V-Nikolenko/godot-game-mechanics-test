@@ -224,14 +224,31 @@ and icon from its `.tres`, [assault.md](./assault.md)). Confirming a weapon row 
 (`_equip_and_activate()`): the slot holding it becomes active; a weapon in no slot goes into the first empty slot of its
 kind, or replaces the active one when all three are full. The highlighted row of each column is
 `LoadoutState.get_active_id(kind)`, refreshed on `active_changed`. Gate `tests/integration/test_player_menu_loadout.gd`.
-The loadout frames and slot picking are designed, not built: until then this is the only way to equip a weapon.
+Slot picking is designed, not built: until then confirming a list row is the only way to equip a weapon.
 
-**Loadout slot look (`player_menu/loadout_slot_style.gd`, `LoadoutSlotStyle`; nothing draws with it yet).** `FRAME` is
+**The six loadout frames (`loadout_slots_panel.gd` `LoadoutSlotsPanel`, `loadout_slot.gd` `LoadoutSlot`).** `ShipLayout/LoadoutSlotsPanel`
+sits at (0, 0) and holds `Main0-2`, `Sub0-2` (48 × 44 frames at x 17/69/121 and 185/237/289, y 27), two headers and a
+`Caption` (y 73, 320 wide, cut with an ellipsis; shows the active main weapon, `MAIN 1:  Standard`). It shows `LoadoutState`
+and follows `slot_changed` and `active_changed`; `refresh()` keeps the cursor, the assigning mark and the preview. The
+menu drives it with `set_cursor(kind, slot)`, `set_assigning(kind, slot)` (slot -1 clears), `preview(kind, slot, id)`
+(draws a weapon without equipping; `&""` draws it empty), `clear_preview()` and `set_caption(text)`. **Nothing in the menu
+calls these yet**; the slot-picking task does. A `LoadoutSlot` is `Plate`, `Icon` (the weapon's `icon` at half size, or
+`EMPTY_ICON`), `ActiveMark`, `Frame` (the white `loadout_slot_frame.png` as a `NinePatchRect`, tinted by `set_state(active,
+cursor, assigning)`) and `Number`. All numbers are art pixels in `ShipLayout` (scale 2); the target picture and its drawing
+script are in `docs/plans/cmukamteg00e9p52xi2fuoxrx/mockup/`. Opening the module list hides the panel and both lists;
+closing it shows them (`_open_module_list()`, `_close_module_list()`).
+
+**The weapon lists (`weapon_frame.gd`, `WeaponFrame`).** 153 × 198 at y 192 (x 93 and 261), the list art as a
+`NinePatchRect` (margins 6/6/19/7), row pitch 28, header `title` ("MAIN WEAPONS" / "SUB WEAPONS"). Every row is kept; six show
+(`VISIBLE_ROWS`), a window that moves just far enough to include the cursor, the rest are hidden. With more than six rows the
+header's right edge shows the cursor row, `7/8`. `WeaponModeResource.load_id(id)` loads a main weapon's `.tres`.
+
+**Loadout slot look (`player_menu/loadout_slot_style.gd`, `LoadoutSlotStyle`).** `FRAME` is
 `loadout_slot_frame.png`, a white copy of the module frame to be tinted with a state colour (never tint the teal art: teal
 times pink is darker than teal); `EMPTY_ICON` is `icon_empty_slot.png` (brackets and a plus on the plate colour). Colours:
 `PLATE`, `RESTING`, `EMPTY`, `CURSOR` (yellow), `ASSIGNING` (pink), `ACTIVE_MARK`, and `frame_color(assigning, cursor,
 empty)` picks a frame's (first true argument wins, else `RESTING`). Gate `tests/unit/test_loadout_slot_art.gd` (contrast
-against the menu backgrounds).
+against the menu backgrounds); the frames' layout and states are in `tests/integration/test_player_menu_loadout.gd`.
 
 ### Lore Logs reader — `pause_menu/lore_log_list.gd` (`LoreLogList`), `lore_log_list_item.gd`
 

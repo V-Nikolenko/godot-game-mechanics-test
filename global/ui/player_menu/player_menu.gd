@@ -6,8 +6,6 @@
 class_name PlayerMenu
 extends CanvasLayer
 
-const _MODES_DIR := "res://assault/scenes/player/weapons/modes/"
-
 ## Main-weapon icons live on `WeaponModeResource.icon`, in the mode's own `.tres` next to its
 ## `display_name` — the same field the in-game HUD chip draws (`weapon_chip.gd`). There used to be
 ## a second id -> icon map here; it was keyed `&"piercing"`, an id that has not existed since the
@@ -19,6 +17,7 @@ const _MODES_DIR := "res://assault/scenes/player/weapons/modes/"
 @onready var _main_frame:    WeaponFrame      = $ShipLayout/MainWeaponFrame
 @onready var _sub_frame:     WeaponFrame      = $ShipLayout/SubWeaponFrame
 @onready var _modules_panel: ShipModulesPanel = $ShipLayout/ShipModulesPanel
+@onready var _loadout_panel: LoadoutSlotsPanel = $ShipLayout/LoadoutSlotsPanel
 @onready var _module_list:   ModuleList       = $ModuleList
 
 var _was_paused_by_us: bool     = false
@@ -156,9 +155,10 @@ func _confirm_selection() -> void:
 func _open_module_list() -> void:
 	var slot: StringName = ShipModuleState.SLOTS[_cursor_row]
 	var current_id: StringName = ShipModuleState.get_equipped(slot)
-	## Hide weapon frames while module list is showing.
+	## Hide the loadout frames and weapon lists while module list is showing.
 	_main_frame.visible = false
 	_sub_frame.visible = false
+	_loadout_panel.visible = false
 	_module_list.open(slot, current_id)
 	_module_list_open = true
 
@@ -166,6 +166,7 @@ func _close_module_list() -> void:
 	_module_list.close()
 	_main_frame.visible = true
 	_sub_frame.visible = true
+	_loadout_panel.visible = true
 	_module_list_open = false
 
 func _on_module_confirmed(module_id: StringName) -> void:
@@ -190,7 +191,7 @@ func _populate_lists() -> void:
 	var main_names: Array[String] = []
 	var main_icons: Array[Texture2D] = []
 	for id: StringName in ids:
-		var mode := _load_mode(id)
+		var mode := WeaponModeResource.load_id(id)
 		main_names.append(mode.display_name if mode != null else String(id))
 		main_icons.append(mode.icon if mode != null else null)
 	_main_frame.populate(main_names, main_icons)
@@ -201,12 +202,6 @@ func _populate_lists() -> void:
 		sub_names.append(sub.display_name if sub != null else String(id))
 		sub_icons.append(sub.icon if sub != null else null)
 	_sub_frame.populate(sub_names, sub_icons)
-
-func _load_mode(id: StringName) -> WeaponModeResource:
-	var path := _MODES_DIR + String(id) + ".tres"
-	if ResourceLoader.exists(path):
-		return load(path) as WeaponModeResource
-	return null
 
 func _refresh_selection() -> void:
 	var main_id: StringName = LoadoutState.get_active_id(LoadoutState.Kind.MAIN)
