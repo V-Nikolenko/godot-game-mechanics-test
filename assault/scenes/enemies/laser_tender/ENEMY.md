@@ -127,7 +127,7 @@ actions that leaks at exit. The actions build the followers and hand them over.
 ## Spawning
 
 - `b.laser_tender().at(x, y)` (`WaveBuilder.LASER_TENDER`), camera-relative like every ship spawn. See [`docs/enemy-roster.md`](../../../../docs/enemy-roster.md).
-- **Never in an `ENEMIES_CLEARED` section.** In the hub it is patrol draw 16 (`laser_tender_ring_radius` 2600, `laser_tender_anchor_bearing_deg` 112.5, anchor about (-995, 2402); `test_sector_hub_patrol.gd`). **Level 1:** one in Planet Approach's 2.0 s wave of `level_1_layout.tscn`, flying a drawn route with one `launch_pair` cue (`test_layout_lint.gd`).
+- **Never in an `ENEMIES_CLEARED` section** (its pair outlives being killed; layout lint L8 `clears_in_time` fails it). In the hub it is patrol draw 16 (`laser_tender_ring_radius` 2600, `laser_tender_anchor_bearing_deg` 112.5, anchor about (-995, 2402); `test_sector_hub_patrol.gd`). **Level 1:** one in Planet Approach's 2.0 s wave of `level_1_layout.tscn`, flying a drawn route with one `launch_pair` cue (`test_layout_lint.gd`).
 
 ---
 

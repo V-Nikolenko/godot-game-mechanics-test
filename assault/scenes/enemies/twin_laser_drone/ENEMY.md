@@ -136,7 +136,7 @@ Gate `tests/integration/test_route_actions_twin.gd`.
 `TwinLaserPairSpawn` (`twin_laser_pair_spawn.tscn`; not an enemy, never scored: `counts_toward_wave_clear` / `counts_as_escape` false, `score_value` 0) defers
 `spawn_pair()` (public and idempotent): two drones as siblings in its parent (A first, so A leads on real physics) at ∓`rig_length / 2` along its local X, brains
 seeded `rng_seed` / `rng_seed + 1` when non-zero, bound with `TwinLaserPair.bind()`, announced with `EventBus.enemy_spawned_orphan`, then it frees itself.
-Spawn with `b.twin_laser_pair().at(x, y)` (the pair's midpoint, camera-relative). **Never in an `ENEMIES_CLEARED` section.**
+Spawn with `b.twin_laser_pair().at(x, y)` (the pair's midpoint, camera-relative). **Never in an `ENEMIES_CLEARED` section** (a pair outlives being killed; layout lint L8 `clears_in_time` fails it).
 
 **Level 1:** one pair in Deep Space's 29.0 s wave of `level_1_layout.tscn`: `TwinLaserDroneA` and `TwinLaserDroneB` fly drawn routes, and A's `beam_on` / `beam_off` cues drive the beam.
 
