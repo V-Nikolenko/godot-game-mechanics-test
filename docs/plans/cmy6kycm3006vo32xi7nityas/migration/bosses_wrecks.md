@@ -56,7 +56,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | 161-164 | **The Carrier and the Fortress have mass (Phase 19 t7):** | already there | carrier/ENEMY.md → Hazards and wells; space_fortress/ENEMY.md → Brain; global_hazards.md → The hazard contract; global_enemy_ai.md → Enemy AI |
 | 165-167 | **The Dreadnought steers by its heading (Phase 19 t8):** | already there | dreadnought/ENEMY.md → Steering round danger; global_hazards.md → The hazard contract |
 | 168-170 | **Danger zones (Phase 19 t13):** | merged | space_fortress/ENEMY.md → Danger zones; dreadnought/ENEMY.md → Herding; global_hazards.md → The hazard contract |
-| 171-173 | **Hazard tactics by difficulty (Phase 20 t11):** | merged | global_enemy_ai.md → Late-system integration |
+| 171-173 | **Hazard tactics by difficulty (Phase 20 t11):** | merged | global_enemy_ai.md → Tactics that switch on by level |
 
 ## The rest of Phase 19
 

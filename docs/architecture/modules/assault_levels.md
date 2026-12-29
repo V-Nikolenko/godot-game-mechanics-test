@@ -226,7 +226,8 @@ AssaultLayout (Node2D)            level_name, level_seed, budget: LayoutBudget, 
 
 ## Difficulty variants
 
-Route ships always fly Normal numbers, so Assault difficulty is what a layout **contains**. A mission reads the difficulty once, at load.
+What a level changes: [difficulty](../../game/systems/difficulty.md). Route ships always fly Normal numbers, so Assault difficulty is
+what a layout **contains**. A mission reads the difficulty once, at load.
 
 - **`difficulty_mask`** (`@export_flags("Easy", "Normal", "Hard", "Very Hard")`, default 15 = all four; bit = `1 << EnemyDifficulty.Level`)
   is on `LayoutSpawn`, `RouteCueMarker` and `LayoutEvent`. `LayoutCompiler.compile(layout, issues, difficulty)`,
@@ -240,13 +241,15 @@ Route ships always fly Normal numbers, so Assault difficulty is what a layout **
 - **The mission's level.** `Level1Director` resolves `difficulty_override` (test seam, -1) or `EnemyDifficulty.current()` once in
   `_ready()`, compiles sections and events with it and sets `WaveManager.difficulty`. `WaveManager` (-1 = stamp nothing) writes
   `difficulty_override` on every spawned node that has it, before `add_child()` and before `on_spawned`; `TurretGroup` forwards it to
-  its members. A route ship ignores it. Not covered: children an OWN spawn creates by another path (a laser fence's posts, a
+  its members. A route ship ignores it; a spawn that flies no route (`motion` OWN: the Space Fortress, the turret pair, the jamming
+  tower and the `JammedPair`) takes it. Not covered: children an OWN spawn creates by another path (a laser fence's posts, a
   `TwinLaserPairSpawn`'s drones) read the live setting; level 1 has none. `Level1Director.layout_path` is the second test seam
   (which layout it plays).
 - `LayoutLint` checks any level (→ *Layout lint*, **Per difficulty**), and the editor previews any level (→
   *The timeline dock*, **Previewing a difficulty**).
-- Gates: the mask rows of `test_layout_compiler.gd`, `tests/integration/test_difficulty_layouts.gd` (seeds, stamp, turret group,
-  director) and the Easy rows of `test_assault_determinism.gd`, on `tests/fixtures/layout/difficulty_variant_layout.tscn`.
+- Tests: the mask rows of `test_layout_compiler.gd`, `test_difficulty_layouts.gd` (seeds, stamp, turret group, director) and the
+  Easy rows of `test_assault_determinism.gd`, on `tests/fixtures/layout/difficulty_variant_layout.tscn`; see
+  [Difficulty in tests](../../../tests/README.md#difficulty-in-tests).
 
 Level 1's own variants: [Variants by difficulty](#variants-by-difficulty).
 
@@ -484,16 +487,10 @@ the `.tscn` file.
 | Very Hard | a gunship fires its nose cannon between its two broadsides | `cloud_descent/W19_62_0s/HeavyGunship`, `cannon` at 2.6 s |
 
 The three added spawns are family templates placed with `LayoutTimelineModel.place()` and are the last child of their wave, so no
-Normal seed moves. Rows in `test_difficulty_layouts.gd` compare the content of the four difficulties, pin the wave counts and
-seed positions, and check each added spawn against its placed template (points, handles, speed, holds, cue actions). That row
-lists the added spawns in `LEVEL_1_ADDED`, so adding, renaming or re-templating one needs that edit; moving a cue mask does not.
-
-`JammedPair` is an OWN spawn (`turret_group/presets/jammed_pair.tscn`) with no template, the one Normal spawn Hard replaces
-(`LEVEL_1_SWAPPED`); its own rows check that there is one tower at every difficulty, two linked turrets only at Hard and Very Hard,
-the lone tower's point and the last place in the wave. The two Very Hard cues are flown in `test_level1_patterns.gd` (accepted, a
-round at a player at view y 600, over inside the hold). Level 1 has no window for a third Carrier side beam (measured). The pair's
-pulse ring (280 px, with a player within 300 px of that turret) can reach the Carrier's hull for about ten seconds and cost the
-parts it crosses 12 HP: a play-check item, not a bug.
+Normal seed moves. `JammedPair` is an OWN spawn (`turret_group/presets/jammed_pair.tscn`) with no template, the one Normal spawn Hard
+replaces. Level 1 has no window for a third Carrier side beam (measured). The pair's pulse ring (280 px, with a player within 300 px of
+that turret) can reach the Carrier's hull for about ten seconds and cost the parts it crosses 12 HP: a play-check item, not a bug.
+Tests of these variants: [Difficulty in tests](../../../tests/README.md#difficulty-in-tests).
 
 ### The layout budget
 

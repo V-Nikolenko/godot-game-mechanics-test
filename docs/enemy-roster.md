@@ -61,13 +61,7 @@ Carrier with a Missile Corvette beside it (threat 21). Five encounters can bring
 `carrier_sniper` can happen**; the other four never do (and so the reinforcement never comes). The hub's own patrolling Carrier is there
 at every difficulty.
 
-**Difficulty** (Easy / Normal / Hard / Very Hard) changes behaviour, never HP, damage or speed: warnings are longer on Easy and shorter
-above Normal, attack periods and target prediction shift the same way, the two bosses and the Carrier commit fewer or more attacks at once,
-and the Open Space budget for random encounters is 20 / 30 / 38 / 45. Some tactics are switched by tier: on Easy no rocket steers round
-cover, the Missile Corvette and the rocket mounts do not swap to guided rockets behind it, the Heavy Gunship does not take cover, and
-neither boss puts you between itself and a danger; on Very Hard the Carrier answers a crossing with its other side beam and an
-overheated Heavy Gunship hides behind a wreck. Route ships in a level are always Normal; a level changes with difficulty through what
-its layout spawns and cues. Per-enemy numbers are in each `ENEMY.md`.
+**Difficulty:** what the setting changes and what it never changes: [difficulty](game/systems/difficulty.md). Per-enemy numbers are in each `ENEMY.md`.
 
 ## First-pass roster (IDEAS §36)
 

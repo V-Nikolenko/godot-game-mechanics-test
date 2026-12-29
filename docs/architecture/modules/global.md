@@ -411,7 +411,7 @@ Pure-data `Resource` types (shareable `.tres` assets; runtime state is kept out 
 
 #### `ShipConfig` and per-instance config resources
 
-`ShipConfig` (`global/resources/ship_config.gd`) is the base of all ten entity configs
+`ShipConfig` (`global/resources/ship_config.gd`) is the base of every entity config
 (`max_health`, `collision_damage`, `score_value`, `counts_toward_wave_clear`,
 `counts_as_escape`). Every entity declares
 `@export var config: XConfig = load("res://.../x_config.tres")`, and `ResourceLoader` caches by

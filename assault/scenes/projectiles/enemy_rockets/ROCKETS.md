@@ -7,7 +7,7 @@ burst, hurt any enemy they touch, and a single shot of yours takes one down.
 
 **Concepts:** [projectiles](../../../../docs/game/systems/projectiles.md) (shoot-down, friendly fire, what outlives the launcher,
 where a rocket ends) · [health and armour](../../../../docs/game/systems/health_and_armour.md) ·
-[jamming and EMP](../../../../docs/game/systems/jamming_and_emp.md) · `difficulty` · [Missile Corvette](../../enemies/missile_corvette/ENEMY.md) ·
+[jamming and EMP](../../../../docs/game/systems/jamming_and_emp.md) · [difficulty](../../../../docs/game/systems/difficulty.md) · [Missile Corvette](../../enemies/missile_corvette/ENEMY.md) ·
 [BULLET_POOL.md](../../../../docs/BULLET_POOL.md)
 
 **On this page:** [Design](#design) · [Stats](#stats) · [Implementation](#implementation)
@@ -46,7 +46,7 @@ not a ship: it is never counted as an enemy and never scores. It is drawn nose-u
 - **Jamming and EMP.** A steering rocket is a seeker: a jamming field or an EMP pulse ends its guidance for that life.
   It flies straight and still bursts. See [jamming and EMP](../../../../docs/game/systems/jamming_and_emp.md).
 - **Difficulty.** A launcher tunes how sharply its rockets turn and how far they lead you to its ship's level, between
-  taking the rocket and launching it. See `difficulty`.
+  taking the rocket and launching it. See [difficulty](../../../../docs/game/systems/difficulty.md).
 - **Fairness of the Warhead.** Its warning is long enough to leave: the distance between the trigger and the edge of the
   blast, divided by the warning, is at least what the slowest crosser you can fly needs.
 
@@ -80,7 +80,7 @@ Settings of one kind only:
   12 Hz during the warning. Fairness inequality: (trigger + blast) / warning = 450 ≥ 420 px/s (the slowest crosser).
 - **All kinds:** `arm_clearance` 8 px past the launcher's clear radius and the rocket's own `body_radius` before the
   impact box opens. A launcher's speed along the launch direction is added to the rocket's.
-- A difficulty level moves `turn_rate` up to a ceiling of 1.76 and `lead_max` (see `difficulty`).
+- A difficulty level moves `turn_rate` up to a ceiling of 1.76 and `lead_max` up to a ceiling of 1.0 (see [difficulty](../../../../docs/game/systems/difficulty.md)). A PURSUIT rocket turns at 1.2 / 1.6 / 1.76 / 1.76 rad/s on Easy / Normal / Hard / Very Hard, with a turn radius of at least 250 px. `guidance_seconds` and `warning_time` are never tagged. `goes_round_cover` and `swaps_blocked_dumb` are off on Easy only.
 - Who fires which: the Missile Corvette fires all four kinds from four pools (Dumb 3, Pursuit 6, Cluster 3, Warhead 4) and its [document](../../enemies/missile_corvette/ENEMY.md) holds its salvos. Rocket battery mounts fire Dumb and Pursuit rockets, and the Dreadnought's missile rack fires a fan of five Dumb rockets; their documents hold the salvos.
 
 ## Implementation

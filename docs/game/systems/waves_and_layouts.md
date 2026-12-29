@@ -7,7 +7,7 @@ speed up, and moves on when its own end rule is met, not when you have beaten wh
 destroy before the next stretch arrives, and know what a stretch does with the ships you left alive.
 
 **Concepts:** [scoring](scoring.md) (wave clear bonus, escapes) · `enemy_routes` (how one ship flies) · [skill challenges](skill_challenges.md) ·
-`difficulty` · [hazards](../../../assault/scenes/hazards/laser_ray/HAZARD.md) (laser columns and wall)
+[difficulty](difficulty.md) · [hazards](../../../assault/scenes/hazards/laser_ray/HAZARD.md) (laser columns and wall)
 
 **On this page:** [A mission is a list of stretches](#a-mission-is-a-list-of-stretches) ·
 [How a stretch ends](#how-a-stretch-ends) · [What is left over](#what-happens-to-ships-and-waves-left-over) ·
@@ -108,7 +108,7 @@ for no wave bonus.
 - **Bonus Drones.** A drone that crosses the screen once and leaves. It belongs to no wave and costs nothing when it passes
   (see [scoring](scoring.md#bonus-drones)).
 
-An event can exist at some difficulties only: `difficulty`.
+An event can exist at some difficulties only: [difficulty](difficulty.md).
 
 #### The same every time
 
@@ -147,7 +147,7 @@ How to draw and check a level is in [How to draw a level](../../architecture/mod
 | Scoring | gets every spawned ship with its wave number; a leftover or removed ship escapes | [scoring](scoring.md) |
 | Enemy routes | a ship on a route flies it from the spawn on, and leaves when it ends | `enemy_routes` |
 | Skill challenges | an event starts one at its time | [skill challenges](skill_challenges.md) |
-| Difficulty | the layout is compiled at the mission's difficulty; some spawns, cues and events exist at some difficulties only | `difficulty` |
+| Difficulty | the layout is compiled at the mission's difficulty; some spawns, cues and events exist at some difficulties only | [difficulty.md](difficulty.md) |
 | Hazards | laser columns and the wall are events | [laser ray](../../../assault/scenes/hazards/laser_ray/HAZARD.md) |
 
 ## Stats

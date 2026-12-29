@@ -15,6 +15,6 @@ Read the `ENEMY.md` beside the scene first; shared AI is in [global_enemy_ai.md]
 - A brain acts only in its `tick()`, on the physics step: [Enemy AI](../../docs/architecture/modules/global_enemy_ai.md#enemy-ai).
 - A changed behaviour or number also goes into the `ENEMY.md`: [homes](../../docs/standards/documentation.md#1-before-you-write).
 - On a variant scene, a test calls `privatise_config()` before it writes a config field:
-  [difficulty in tests](../../tests/README.md#difficulty-in-tests-phase-16).
+  [difficulty in tests](../../tests/README.md#difficulty-in-tests).
 - A ship whose mines or rockets outlive it stays out of `ENEMIES_CLEARED` sections:
   [quick rules](../../docs/enemy-roster.md#quick-rules).

@@ -156,6 +156,18 @@ escorts, whose bays have no route (the Space Fortress's Gatling escorts fly thei
 
 ---
 
+## Difficulty
+
+What a level changes in general: [difficulty](../../../../docs/game/systems/difficulty.md). `GatlingInterceptorConfig` tags the spin-up
+(telegraph), the cooldown and both reposition times, accuracy and the two spreads, the squad waits (`sync_wait_max`, `swing_in_max`),
+`notice_time` and the aim and convergence leads (`aim_lead_*`, `convergence_lead_*`, config fields since the leads were promoted from
+the brain; its consts stay as the Normal defaults and a test pins that they are equal). Not tagged on purpose: `stream_interval`, the
+round counts (density and pool sizing) and `reposition_cap`. `spin_up_seconds` keeps the 0.25 s warning floor, so Hard and Very Hard
+leave it at the shipped 0.25. The Assault limit on how long a window may last holds at Normal, Hard and Very Hard; an Easy window is
+longer (2.53 s), which is registered for Normal only because a Gatling in a mission is a route ship and always plays as Normal.
+`GatlingInterceptor` sizes its pools from `difficulty_pool_sizes(cfg)`, which reads the round's lifetime without instancing it and
+the shortest window period. Gate `tests/integration/test_difficulty_small_craft.gd`.
+
 ## Tests
 
 - `tests/integration/test_gatling_interceptor.gd`: scene and pool sizing, the window rhythm and

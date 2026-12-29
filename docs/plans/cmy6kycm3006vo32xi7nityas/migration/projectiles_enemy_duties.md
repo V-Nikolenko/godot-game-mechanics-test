@@ -9,12 +9,12 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 | 56 | `tests/integration/test_config_instance_isolation.gd` | already there | global.md → ShipConfig and per-instance config resources |
 | 56-58 | **Difficulty (Phase 16 t3)** tunes that private copy | already there | global_enemy_ai.md → Enemy difficulty |
 | 59-60 | writes nothing, a `finish_route` child | already there | global_enemy_ai.md → Enemy difficulty |
-| 60-62 | **A new enemy owes the roster | merged | tests/README.md → What a new enemy owes; tests/README.md → Difficulty in tests; global_enemy_ai.md → The roster gate |
+| 60-62 | **A new enemy owes the roster | merged | tests/README.md → What a new enemy owes; tests/README.md → Difficulty in tests |
 | 62-63 | Before tagging a field | merged | tests/README.md → Difficulty in tests |
-| 64-67 | **Weapon scenes (t7)** are tuned | already there | global_enemy_ai.md → Weapon scenes: rockets and turret mounts |
-| 68 | **Heavies and bosses (t8):** | already there | global_enemy_ai.md → Heavies, bosses and defense turrets |
+| 64-67 | **Weapon scenes (t7)** are tuned | already there | global_enemy_ai.md → Weapon objects: rockets and turret mounts |
+| 68 | **Heavies and bosses (t8):** | already there | global_enemy_ai.md → The busy-time rule |
 | 68-69 | (weapon arcs let only two ever | already there | space_fortress/ENEMY.md → Difficulty; dreadnought/ENEMY.md → Weapons |
-| 69-70 | a period that restarts a weapon | already there | global_enemy_ai.md → Busy-time rule |
+| 69-70 | a period that restarts a weapon | already there | global_enemy_ai.md → The busy-time rule |
 
 ## Projectiles, armour and shields
 

@@ -465,10 +465,10 @@ track the samples with `Steering.turn_toward`). Tests: `tests/unit/test_dubins_p
 
 ## Enemy difficulty
 
-Difficulty (Easy / Normal / Hard / Very Hard, `EnemyDifficulty.Level`, `global/enemy_ai/enemy_difficulty.gd`) changes **behaviour
-numbers on an enemy's private config copy**, never HP, damage, speed, size, reach or upper-bounded warnings. Plans:
-`docs/plans/cmug256v6005tm52wh0nd6wxl/3-plan.md` §2.3-§2.5 (epic) and `docs/plans/cmxzvsae600vppk2xiug053oh/3-plan.md` (t3).
-Nothing here was play-tested; every number is judgement.
+What a level changes and what it never changes: [difficulty](../../game/systems/difficulty.md) (rules of play, the table of factors). This
+section is the code: `EnemyDifficulty` (`global/enemy_ai/enemy_difficulty.gd`) changes **behaviour numbers on an enemy's private
+config copy**, never health, damage, speed, size, reach or the upper bound of a warning. Nothing here was play-tested; every number is
+judgement. Tests: [Difficulty in tests](../../../tests/README.md#difficulty-in-tests).
 
 - **The seam** (`base_enemy.gd`). `privatise_config()` (public; called from `_init()` and `_enter_tree()`) wraps
   `ShipConfig.privatise(self)` (unchanged) and remembers, whenever `config` still holds a saved `.tres`, that resource as
@@ -479,113 +479,54 @@ Nothing here was play-tested; every number is judgement.
   `EnemyDifficulty.apply(config, shipped, level)` and then the virtual `_on_difficulty_applied(level)`, before any child's `_ready()`
   and the root's own. `difficulty_level()` reports the level (NORMAL until resolved). Once per enemy; a re-parent changes nothing.
   **At NORMAL nothing is read or written.** Children an enemy spawns resolve their own level the same way.
-- **An Assault mission stamps `difficulty_override`** (t10a): the level director reads the difficulty once at load,
-  `WaveManager.difficulty` writes it on every wave spawn and `TurretGroup` on its members, so a setting changed mid-mission waits for
-  the next one. Layout `difficulty_mask`s: [assault_levels.md](assault_levels.md) → *Difficulty variants*.
+- **The level in force.** `EnemyDifficulty.current()`: an override held in `Engine` metadata (tests and tools; never a `static var`, so a
+  script reload cannot reset it), else `SettingsState.get_difficulty()` found through the tree root (never by the autoload's global name:
+  layout code is `@tool` and runs in the editor, where autoloads are not instanced), else NORMAL. `Level` is append-only: the saved name
+  is the value, the bit (`1 << level`) is used in layout masks.
+- **An Assault mission stamps `difficulty_override`.** The level director reads the difficulty once at load, `WaveManager.difficulty`
+  writes it on every wave spawn and `TurretGroup` on its members, so a setting changed mid-mission waits for the next one. A route ship
+  ignores it. The Space Fortress, the turret pair and the jamming tower with its linked turrets take it because they fly no route.
+  Layout `difficulty_mask`s: [assault_levels.md](assault_levels.md#difficulty-variants).
 - **The maps** are consts in a config (or weapon) script: `DIFFICULTY_LEVERS { field: category }`, `DIFFICULTY_VALUES { field:
   [easy, normal, hard, very_hard] }` (absolute; the Normal entry is the shipped default), `DIFFICULTY_FLOORS` / `DIFFICULTY_CEILINGS
   { field: number }`. GDScript 4 rejects a subclass const named like its parent's, so a subclass adds a **suffixed** one
   (`DIFFICULTY_LEVERS_BURST_CANNON`). `EnemyDifficulty.merged_maps(script)` walks base → leaf and merges every own constant named
   exactly a prefix or `<prefix>_…` (a later script wins per field; a non-Dictionary constant is skipped), returning read-only
-  `{levers, values, floors, ceilings}` cached per `Script` (not in the editor). **`ShipConfig` declares no map.**
-  `SettingsState.DIFFICULTY_VALUES` (the saved names, an Array) shares the prefix and is not a map.
+  `{levers, values, floors, ceilings}` cached per `Script` (not in the editor). **`ShipConfig` declares no map**: it would reach every
+  config. `SettingsState.DIFFICULTY_VALUES` (the saved names, an Array) shares the prefix and is not a map.
 - **The applier** (`apply()`; `apply_to_object(obj, level)` takes the object's current values as shipped, for weapon objects, once on
   fresh values): (1) a field whose private value differs from the shipped one was written before `add_child()` and is left alone (types
   compared first: `==` across types is a script error in Godot 4); (2) a value entry is written only if the shipped value equals the
-  Normal entry (a variant `.tres` keeps its own); (3) multipliers `shipped × FACTORS[category][level]`, `accuracy` = Easy × 0.5, Hard /
-  Very Hard + 0.15, clamped 0..1; (4) an int rounds and never reaches 0 from ≥ 1, a bool only through values; (5) floors (global
-  telegraph 0.25 s, decision 0.1 s, or the field's own, the larger) and ceilings, each capped on the shipped side (effective floor =
-  min(floor, shipped), effective ceiling = max(ceiling, shipped)); (6) a malformed entry (missing field, non-numeric lever, unknown
-  category, accuracy on an int, a value entry not an Array of 4 of the field's type, a non-numeric bound) is a `push_error` that skips
-  that field or bound only.
+  Normal entry (a variant `.tres` keeps its own); (3) multipliers `shipped × FACTORS[category][level]`; `accuracy` is not a factor but
+  the formula `× ACCURACY_EASY_FACTOR` (0.5) on Easy, `+ ACCURACY_HARD_BONUS` (0.15) on Hard / Very Hard, clamped 0..1; (4) an int rounds and never
+  reaches 0 from ≥ 1, a bool only through values; (5) floors (`GLOBAL_FLOORS`: telegraph 0.25 s, decision 0.1 s, or the field's own, the
+  larger) and ceilings, each capped on the shipped side (effective floor = min(floor, shipped), effective ceiling = max(ceiling,
+  shipped)); (6) a malformed entry (missing field, non-numeric lever, unknown category, accuracy on an int, a value entry not an Array of 4
+  of the field's type, a non-numeric bound) is a `push_error` that skips that field or bound only.
 - **`EnemyDifficulty.map_issues(script)`** is the pure validator (no `push_error`): one line per defect, a superset of rule 6 (also a
   non-Dictionary map constant, a field tagged twice in one script, a field in both levers and values, a floor / ceiling on a non-lever,
   and `*_min` / `*_max` lever pairs with different categories or unordered bounds). A clean script never errors at runtime.
 - **Pools grow, never shrink:** a family whose scene `BulletPool`s are sized from a tuned field overrides `_on_difficulty_applied` and
   sets `pool_size = maxi(pool_size, …)` from a `static func difficulty_pool_sizes(cfg) -> Dictionary` on its root script (reach nodes
-  with `get_node()`: `@onready` vars are still null there). The fixture enemy shows the shape.
-- **Tests that write config fields on a variant scene** before `add_child()` call `enemy.privatise_config()`, never
-  `ShipConfig.privatise(enemy)`: a copy made behind the seam's back makes the written values the shipped ones, so a non-Normal level
-  scales them (harmless at Normal; `test_hijack_pulse.gd` / `test_enemy_dual_mode.gd` still use the old call).
-- **Gates:** `tests/integration/test_difficulty_seam.gd` (37 rows on the two-level fixture `tests/fixtures/difficulty/`: every
-  category, floors, ceilings, ints, values, the merge, resolution incl. a real `RouteFollower`, the variant capture, the pool hook, the
-  broken-map fixture's 17 `map_issues()` lines and 10 runtime errors), `test_difficulty_identity.gd` (every
-  `assault/scenes/enemies/<dir>/<dir>.tscn` × four levels: `Health`, `EnemyModule`, `ArmorPlate`, `EnemyShield`, `HitBox` and every
-  untagged config field equal Normal's, a `BulletPool` read as its distinct (round scene, damage) set; the forbidden-field sweep
-  `FORBIDDEN_FIELDS` over every production map). `tests/helpers/difficulty_inequalities.gd` is the fairness-inequality registry
-  (`rules()`, `evaluate(rule, entity)`; static checks only, never a lambda), evaluated per difficulty by t13; t4 registered
-  `fighter_cover_budget` (all four levels) and `gatling_assault_deferral` (NORMAL only: an Easy Gatling window is 2.53 s, and a level's Gatlings are route ships);
-  t5 added `ram_worst_case`, `ram_post_freeze`, `ram_hard_brake`, `sniper_rail_pool` (all four) and `ram_assault_deferral` (NORMAL only: an Easy
-  Ram's wind-up + charge is 2.295 s, and a level's Rams are route ships);
-  t6 added `corvette_assault_deferral`, `mine_layer_lead_cycle` and `hacker_assault_one_pulse` (below).
-- **Small craft (Phase 16 t4).** `FighterConfig`, `GatlingInterceptorConfig`, `RazorDroneConfig` and `SwarmDroneConfig` carry the first family
-  maps (plan §2.6): telegraphs, cooldowns, accuracy / spread, squad waits, decision times and prediction leads, plus Razor's absolute
-  `fake_chance` / `reverse_chance`. Promoted from brain consts to config fields (the consts stay as the Normal defaults, a test pins
-  equality): Fighter `aim_lead_min` / `aim_lead_max` / `reaction_lead`, Gatling `aim_lead_*` / `convergence_lead_*`, Swarm `boost_lead`
-  (the brain reads a `boost_lead` var), Razor `pulse_accuracy` (was `pattern.accuracy = 0.0`). `Fighter` and `GatlingInterceptor` override
-  `_on_difficulty_applied()` and size their pools from `static difficulty_pool_sizes(cfg)`, which reads the round's lifetime without
-  instancing it (`EnemyRounds.lifetime_of()`, off the scene state) and, for the Gatling, `min_window_period_of(cfg)`. Gate
-  `tests/integration/test_difficulty_small_craft.gd`.
-- **Specialists A (Phase 16 t5).** `SniperConfig`, `RamCorvetteConfig` and `BomberConfig` (plan §2.7). Sniper: aim time (floor 1.0),
-  `break_min` / `break_cap` / `settle_cap` (promoted from `SniperBrain.SETTLE_CAP`), aim tracking rate, and Very Hard absolutes
-  `decoy_telegraph`, `min_bearing_change` 60, `random_candidates` 5, `seed_jitter` 25 (`lock_seconds`, `relocate_cap` untagged). Ram:
-  wind-up (floor 0.625), `lead_min`, wind-up tracking rate, `line_up_cap` (floor 0.42), stagger (`lead_max`,
-  `windup_track_fraction` untagged). Bomber: re-plan / approach / reposition times, `min_run_period`, `lead_factor` (ceiling 1.0),
-  `horizon`; ordnance timings and guidance untouched. `Bomber` overrides `_on_difficulty_applied()` with
-  `static difficulty_pool_sizes(cfg)` (mines `pool_size_for(MINE)`, each bomb pool `maxi(4, ceil(bomb max_time / min_run_period))`).
-  Gate `tests/integration/test_difficulty_specialists_a.gd`.
-- **Specialists B (Phase 16 t6).** `MissileCorvetteConfig`, `SupportShipConfig`, `MineLayerConfig`, `HackerFrigateConfig`,
-  `LaserTenderConfig` and `TwinLaserDroneConfig` (plan §2.8; per-level tables in each `ENEMY.md`): telegraphs, attack periods, leads
-  and decision times. Frozen: the Support Ship's repair / shield numbers, the Mine Layer's mine timings, weights and caps, beam
-  numbers. Very Hard adds the Hacker's `pulse_lock_seconds` 1.0 (the Disruptor keeps its 1.5). `MissileCorvette` overrides
-  `_on_difficulty_applied()` with `static difficulty_pool_sizes(cfg)` (`EnemyRocketScenes.pool_size_for` per kind). Registry rules
-  added: `corvette_assault_deferral` (NORMAL), `mine_layer_lead_cycle` (all four), `hacker_assault_one_pulse` (NORMAL). Gate
-  `tests/integration/test_difficulty_specialists_b.gd`.
-- **Weapon scenes: rockets and turret mounts (Phase 16 t7).** A weapon object is tuned by whoever launches or builds it, with
+  with `get_node()`: `@onready` vars are still null there). The fixture enemy (`tests/fixtures/difficulty/`) shows the shape.
+  Fighter, Gatling Interceptor, Bomber and Missile Corvette do this; Fighter and Gatling read a round's lifetime without instancing it
+  (`EnemyRounds.lifetime_of()`).
+- **The busy-time rule.** A period a level shortens stays ≥ the busy time + 1/60 s of a weapon that refuses `start()` while running,
+  when the owner's countdown re-arms anyway (`FortressBrain._countdown()`); otherwise the harder level would fire half as often. Hence
+  `critical_ring_period`'s 3.2 floor (the ring is busy 3.133 s).
+- **Weapon objects: rockets and turret mounts.** A weapon object is tuned by whoever launches or builds it, with
   `apply_to_object(obj, EnemyDifficulty.host_level(host))` (`host_level()` is the host's duck-typed `difficulty_level()`, else NORMAL,
-  so a route ship and a test rig stay Normal). **`EnemyRocket`**: `turn_rate` (`guidance`, ceiling 1.76: PURSUIT turns at 1.2 / 1.6 /
-  1.76 / 1.76 rad/s, radius ≥ 250 px) and `lead_max` (`lead`, ceiling 1.0); applied by `MissileCorvette.fire()` and
+  so a route ship and a test rig stay Normal). **`EnemyRocket`** is tuned by `MissileCorvette.fire()` and
   `RocketBatteryMount._launch_one()` between `BulletPool.acquire()` (which `reset()`s the scene's numbers) and `launch()`, so it never
-  compounds; `guidance_seconds` / `warning_time` are never tagged. **`TurretMount`**: `cooldown_seconds` (`cooldown`) and `lead_blend`
-  (`accuracy`: 0.3 / 0.6 / 0.75 / 0.75); `charge_seconds` (`telegraph`) through the suffixed maps of `BurstCannonMount` (which also
-  serves the heavy, spread and rapid pulse scenes), `RocketBatteryMount` (and the missile fan) and `TorpedoTubeMount`.
-  `TurretMountBuilder.build()` applies it after `add_child()` and before `pool_specs()`, so the pools are sized for the tuned period,
-  and before a host writes its own value onto the mount. **Beam, sweep, lance and pulse-ring mounts are skipped.** A host value written
-  over a tuned field must carry the difficulty itself: `CarrierConfig.missile_cooldown` is tagged `cooldown`, so the dorsal bank is
-  7.0 × the factor, scaled once. Registry rules added: `pursuit_turn_radius`, `rocket_launcher_speed` (all four). Gates
-  `tests/integration/test_difficulty_weapons.gd` and the Very Hard self-hit row of `test_heavy_gunship.gd`.
-
-- **Heavies, bosses and defense turrets (Phase 16 t8).** `HeavyGunshipConfig`, `CarrierConfig`, `SpaceFortressConfig`,
-  `DreadnoughtConfig` and `DefenseTurretConfig` (plan §2.10; per-level tables in each `ENEMY.md`). Bosses:
-  `max_concurrent_attacks` [1, 2, 3, 3] and `critical_max_concurrent_attacks` [2, 3, 4, 4]; ladder thresholds, part HP and phase
-  structure are never tuned. **Busy-time rule:** a period a difficulty shortens stays ≥ the busy time + 1/60 s of a weapon that
-  refuses `start()` while running, when the owner's countdown re-arms anyway (`FortressBrain._countdown()`), hence
-  `critical_ring_period`'s 3.2 floor (the ring is busy 3.133 s; unfloored, the harder level would fire half as often). Registry
-  rules added (all four): `dreadnought_broadside_cooldown`, `dreadnought_ram_lane`, `fortress_ring_fits_period`,
-  `fortress_spoke_fits_period`, `heavy_gunship_emergency_boost`, `heavy_gunship_break_window`; Phase 18 t6 added `carrier_side_beam_fits_period` (`side_beam_period` floored at 4.0), t10 `carrier_ram_lane` (`ram_wind_up_seconds` floored at 1.0), and t6 gave the Carrier the
-  bosses' `max_concurrent_attacks` values. Phase 20 t7 added `carrier_side_beam_leave` (`side_beam_telegraph`, floored at 1.0, leaves
-  time to step off the line) and tagged the Carrier's ram lead, ram recovery and drone screen; t8 added the Very Hard bool
-  `side_beam_answer` (the Carrier's other side beam answers a player who crosses over; carrier `ENEMY.md`); t9 added
-  `broadside_wall_leave` (`BroadsideWallMount.charge_seconds`, floored at 0.5), tagged the Heavy Gunship's `heat_limit` and
-  `boost_takes_cover`, t10 added the Very Hard bool `vent_takes_cover` (the Heavy Gunship vents behind a wreck), and t9 removed the host-side cap on a rocket pod's guidance: a `RocketBatteryMount`'s rockets take the host's level.
-  The other structure configs (Laser Emitter, Power Source, Shield Generator) carry no map (the Jamming Structure has one since Phase 20,
-  below). Gate `tests/integration/test_difficulty_heavies.gd`.
-- **Late-system integration (Phase 20).** `JammingStructureConfig.link_cooldown_factor` (0.9 / 0.75 / 0.7 / 0.65: how much a linked tower
-  speeds its turret group); `CarrierConfig.guard_seconds` (3 / 6 / 7 / 8); `SpaceFortressConfig.danger_side_bonus` (0 / 250 / 350 / 450),
-  `DreadnoughtConfig.herds`, `EnemyRocket.goes_round_cover` and `swaps_blocked_dumb` (`RocketBatteryMount`, `MissileCorvetteConfig`), the last
-  three off on Easy only. A pooled rocket gets `goes_round_cover` back from `reset()` because it is in `_RESET_PROPS`. Difficulty decides
+  compounds; `guidance_seconds` and `warning_time` are never tagged. A pooled rocket gets `goes_round_cover` back from `reset()` because
+  it is in `_RESET_PROPS`. **`TurretMount`** gets `charge_seconds` through the suffixed maps of `BurstCannonMount` (which also serves
+  the heavy, spread and rapid pulse scenes), `RocketBatteryMount` (and the missile fan) and `TorpedoTubeMount`.
+  `TurretMountBuilder.build()` applies it after `add_child()` and before `pool_specs()`, so the pools are sized for the tuned period, and
+  before a host writes its own value onto the mount. **Beam, sweep, lance and pulse-ring mounts are skipped.** A host value written over
+  a tuned field must carry the difficulty itself: `CarrierConfig.missile_cooldown` is tagged `cooldown`, so the dorsal bank is 7.0 × the
+  factor, scaled once. Per-element values and what each family tags are in its `ENEMY.md` (and [ROCKETS.md](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md)).
+- **Tactics that switch on by level** are bool or absolute entries in `DIFFICULTY_VALUES` (`goes_round_cover`, `swaps_blocked_dumb`,
+  `herds`, `boost_takes_cover`, `vent_takes_cover`, `side_beam_answer`, `decoy_telegraph`, `pulse_lock_seconds` and others). They decide
   whether and how eagerly a tactic is used, never its distances, and the random draws are the same either way.
-
-- **The Open Space director and the squad channel (Phase 16 t9).** `EnemyDifficulty.DIRECTOR` / `COMMS` are not map categories but two
-  per-level tables, read by `EncounterDirector` ([open_space.md](open_space.md) → *Difficulty*) and `Encounter._init()`. Gates
-  `tests/integration/test_difficulty_director.gd` and the difficulty rows of `tests/unit/test_squad_comms.gd`.
-- **The roster gate (Phase 16 t13), `tests/integration/test_difficulty_roster.gd`: what a new enemy, weapon or pool owes.**
-  (1) Every `ShipConfig` subclass under `assault/scenes/enemies/`, and every enemy scene's config, has a `levers` or `values` map, or is
-  on the test's `EXEMPT` list with a reason (Bonus Drone, Salvage Drone, Laser Emitter, Power Source, Shield
-  Generator). (2) Every gun mount / rocket export named like a cooldown, charge, telegraph or lead is tagged (beam and ring mounts
-  excepted). (3) Every category reaches a field; `levers` never move the wrong way from Easy to Very Hard (`values` may);
-  `*_min ≤ *_max`; telegraphs keep their floors. (4) Every mine actually dropped passes the Phase 7 warning rule at all four levels.
-  (5) No `BulletPool` is smaller at Very Hard than at Normal; a scene pool of an enemy whose config tags a `cooldown` / `decision`
-  field is in `tests/helpers/difficulty_pool_rules.gd` (`rules()`, the family's `difficulty_pool_sizes()`) or in its `POOL_EXEMPT`.
-  (6) Every registry rule returns "" on its built scene at every level in its mask, and the sixteen rules of plan §2.16 exist with
-  those masks. Each check has a synthetic failing case.
+- **The hub director and the squad channel.** `EnemyDifficulty.DIRECTOR` / `COMMS` are not map categories but two per-level tables,
+  read by `EncounterDirector` ([open_space.md](open_space.md) → *Difficulty*) and `Encounter._init()`.

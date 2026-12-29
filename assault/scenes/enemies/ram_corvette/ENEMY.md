@@ -130,7 +130,7 @@ Signals: `armor_deflected(damage: int)`, `plate_broken(plate_name: StringName)`,
 
 `lead_max` 0.6 (the charge's worst case) and `windup_track_fraction` 0.6 (the dodge window) never move. The floors keep the post-freeze
 window at 0.25 s or more and the hard brake inside the line-up (registry rules `ram_worst_case`, `ram_post_freeze`, `ram_hard_brake`,
-and `ram_assault_deferral` for Normal). Gate `test_difficulty_specialists_a.gd`.
+and `ram_assault_deferral` for Normal: an Easy wind-up plus charge is 2.295 s, longer than the Assault deferral bound, which is safe because a mission's Rams are route ships and always play as Normal). Gate `test_difficulty_specialists_a.gd`.
 
 ---
 

@@ -7,7 +7,7 @@ large bonus and pushes your combo up. If you are hit, it pays a smaller one. The
 habit is to fly cleanly all the time.
 
 **Concepts:** [scoring](scoring.md) (what the bonus does to the score and the combo) ·
-[waves and layouts](waves_and_layouts.md) (the event that opens a window) · `difficulty`
+[waves and layouts](waves_and_layouts.md) (the event that opens a window) · [difficulty](difficulty.md)
 
 ## Design
 
@@ -71,7 +71,7 @@ a clean window and orange "SURVIVED" after a hit (see [scoring](scoring.md#what-
 | Scoring | adds the bonus to the total and, if clean, grows the combo | [scoring](scoring.md#skill-challenges) |
 | Waves and layouts | a layout event opens the window at its time | [waves and layouts](waves_and_layouts.md#events) |
 | Player damage | hull damage spoils it; shields and temporary health do not | [health and armour](health_and_armour.md) |
-| Difficulty | none: the windows do not depend on the setting | `difficulty` |
+| Difficulty | none: the windows do not depend on the setting | [difficulty.md](difficulty.md) |
 
 ### What is saved
 

@@ -121,7 +121,7 @@ intact or broken.
 | [Waves and level layouts](waves_and_layouts.md) | A formation only places ships; roles come from the squad. | [waves and level layouts](waves_and_layouts.md) |
 | [Boss phases](boss_phases.md) | A Carrier launches early when the group breaks; its drones are a group of their own. | [boss phases](boss_phases.md) |
 | Encounters | The channel belongs to one encounter; the director calls the reinforcement. | `encounters` |
-| Difficulty | The wait before a ship reacts again, and how many ships answer one mark. | `difficulty` |
+| Difficulty | The wait before a ship reacts again, and how many ships answer one mark. | [difficulty.md](difficulty.md) |
 
 ## Stats
 

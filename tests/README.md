@@ -1282,7 +1282,7 @@ For a new scene `assault/scenes/enemies/<dir>/<dir>.tscn` with a `BaseEnemy` roo
 |---|---|---|
 | A `<dir>_config.tres` with a `threat_cost`, listed in the test's table | `test_threat_cost.gd` | [Enemy roster](../docs/enemy-roster.md) → *Threat costs* |
 | A difficulty map on the config, or an `EXEMPT` reason | `test_difficulty_roster.gd` | [Enemy difficulty](../docs/architecture/modules/global_enemy_ai.md#enemy-difficulty) |
-| A pool rule or `POOL_EXEMPT` reason for a tuned family's scene pools; `MINE_DROPPERS` for a mine layer | `test_difficulty_roster.gd` | [Difficulty in tests](#difficulty-in-tests-phase-16) |
+| A pool rule or `POOL_EXEMPT` reason for a tuned family's scene pools; `MINE_DROPPERS` for a mine layer | `test_difficulty_roster.gd` | [Difficulty in tests](#difficulty-in-tests) |
 | A both-modes entry | `test_mode_compatibility.gd` | [Both modes](#both-modes-phase-17-a-new-enemy-owes-an-entry) |
 | Route actions for a `WaveBuilder` enemy with an `EnemyMover`, or a `ROUTE_EXEMPT` reason | `test_mode_compatibility.gd` | [Cues and route actions](../docs/architecture/modules/assault_routes.md#cues-and-route-actions) |
 | An `ENEMY.md` with a combat verb, the design checklist and a *Known gaps* line, or a *Variants* paragraph in its base's file | `test_enemy_docs.gd` | [Enemy template](../docs/standards/templates/enemy.md) |
@@ -1317,7 +1317,10 @@ It also requires every `WaveBuilder` scene with an `EnemyMover` to have its own 
 of Assault; `ROUTE_EXEMPT` takes a reason). The "assault" harness is the *constrained brain*, not a route ship. Hand ticks
 only; behaviour detail stays in the family's own suite.
 
-### Difficulty in tests (Phase 16)
+### Difficulty in tests
+
+How the level is applied, and what each family tags: [Enemy difficulty](../docs/architecture/modules/global_enemy_ai.md#enemy-difficulty);
+the rules of play: [difficulty](../docs/game/systems/difficulty.md).
 
 - **The suite runs at Normal.** `res://.gutconfig.json`'s pre-run hook calls `EnemyDifficulty.set_override(NORMAL)`. A row that
   wants another level uses `enemy.difficulty_override = level` before `add_child()` (one entity) or `EnemyDifficulty.set_override()`
@@ -1327,16 +1330,35 @@ only; behaviour detail stays in the family's own suite.
   field no longer equals the shipped value), **but on one of the four variant scenes** (Hacker Disruptor, Heavy Emplacement, Sector /
   Pulsed Jammer, whose `.tscn` reassigns `config`) make the private copy with `enemy.privatise_config()`, never
   `ShipConfig.privatise(enemy)`: a copy the seam did not make turns the written values into the shipped ones, and a non-Normal level
-  scales them (`test_difficulty_seam.gd::test_privatise_config_keeps_writes_on_a_variant_scene` pins both).
+  scales them (harmless at Normal; `test_difficulty_seam.gd::test_privatise_config_keeps_writes_on_a_variant_scene` pins both;
+  `test_hijack_pulse.gd` and `test_enemy_dual_mode.gd` still use the old call).
 - **Read the value the entity actually uses** (the config field after the spawn, a built pool's child count, a brain var), not the
   map. A route ship (a `RouteFollower` child) is always Normal.
 - **Before tagging a field with a difficulty lever,** search `tests/` for an inequality that reads it. Give the field a floor or
   a ceiling, and add the fairness inequality over a tagged field to `helpers/difficulty_inequalities.gd` as a static check,
-  never a lambda.
-- **`integration/test_difficulty_roster.gd` fails a new enemy that has not answered the difficulty question:** its config needs a
-  difficulty map (or an `EXEMPT` reason), a scene `BulletPool` beside a tuned cooldown / decision field needs a row in
-  `helpers/difficulty_pool_rules.gd` (or a `POOL_EXEMPT` reason), a mine-laying family goes on `MINE_DROPPERS`, and every registry
-  rule must hold at every level in its mask.
+  never a lambda (`rules()`, `evaluate(rule, entity)`; each rule has a mask of levels). A bound that only binds on Assault route
+  ships (always Normal) is registered for Normal only; the reason is in the rule's own `reason` field. A weapon pause a level
+  shortens must stay longer than the weapon's busy time, or the harder level fires less.
+- **`integration/test_difficulty_roster.gd` fails a new enemy that has not answered the difficulty question.** (1) Every `ShipConfig`
+  subclass under `assault/scenes/enemies/`, and every enemy scene's config, has a `levers` or `values` map, or is on the test's
+  `EXEMPT` list with a reason (Bonus Drone, Salvage Drone, Laser Emitter, Power Source, Shield Generator). (2) Every gun mount or
+  rocket export named like a cooldown, charge, telegraph or lead is tagged (beam and ring mounts excepted). (3) Every category reaches
+  a field; `levers` never move the wrong way from Easy to Very Hard (`values` may); `*_min ≤ *_max`; telegraphs keep their floors.
+  (4) Every mine actually dropped passes the mine warning rule at all four levels (a mine-laying family goes on `MINE_DROPPERS`).
+  (5) No `BulletPool` is smaller at Very Hard than at Normal; a scene pool of an enemy whose config tags a `cooldown` / `decision`
+  field needs a row in `helpers/difficulty_pool_rules.gd` (`rules()`, the family's `difficulty_pool_sizes()`) or a `POOL_EXEMPT`
+  reason. (6) Every registry rule returns "" on its built scene at every level in its mask. Each check has a synthetic failing case.
+- **The other gates.** `integration/test_difficulty_seam.gd` (on the two-level fixture `tests/fixtures/difficulty/`: every category,
+  floors, ceilings, ints, values, the merge, resolution including a real `RouteFollower`, the variant capture, the pool hook, the
+  broken-map fixture's `map_issues()` lines and runtime errors); `test_difficulty_identity.gd` (every
+  `assault/scenes/enemies/<dir>/<dir>.tscn` at four levels: `Health`, `EnemyModule`, `ArmorPlate`, `EnemyShield`, `HitBox` and every
+  untagged config field equal Normal's, a `BulletPool` read as its distinct (round scene, damage) set; the `FORBIDDEN_FIELDS` sweep
+  over every production map); one gate per family (`test_difficulty_small_craft.gd`, `_specialists_a.gd`, `_specialists_b.gd`,
+  `_heavies.gd`, `_weapons.gd`); `test_difficulty_director.gd` (the hub) with the difficulty rows of `test_squad_comms.gd`; and
+  `test_difficulty_layouts.gd` (masks, seeds, stamp, turret group, director), whose Level 1 rows list the spawns Level 1 adds in
+  `LEVEL_1_ADDED` and the one it swaps in `LEVEL_1_SWAPPED`: adding, renaming or re-templating one needs that edit, moving a cue mask
+  does not. Its `JammedPair` rows check one tower at every level, two linked turrets only at Hard and Very Hard, the lone tower's point
+  and its last place in the wave; the two Very Hard cues are flown in `test_level1_patterns.gd`.
 
 ### Loadout in tests
 

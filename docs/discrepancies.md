@@ -32,7 +32,6 @@
 | [Open Space](architecture/modules/open_space.md) | the ship's shield relies on the default of `bind_progression` | `player_ship.tscn` sets `bind_progression` = true on `ShieldComponent` | 2026-12-28 |
 | [Open Space](architecture/modules/open_space.md) | both planet resources set a `background_texture` | only `edelia.tres` does | 2026-12-28 |
 | [Global](architecture/modules/global.md) | there are 10 pickups | `global/pickups/scenes/` holds 12 | 2026-12-28 |
-| [Global](architecture/modules/global.md) | `ShipConfig` is the base of ten configs | 25 classes extend it | 2026-12-28 |
 | [Game structure](game-structure.md) | the player carries "homing and warhead rockets" | the two sub-weapons are named Homing Missile and Missiles Barrage (`display_name` in `homing_missile.tres` and `missile_barrage.tres`) | 2026-12-28 |
 | [Game structure](game-structure.md) | the saves hold boost charges, the steering scheme and the difficulty | `ship_progression.cfg` also holds `permanent_shield_count`, and `settings.cfg` also holds `camera_motion` | 2026-12-28 |
 | [Space Fortress](../assault/scenes/enemies/space_fortress/ENEMY.md) | a spoke's tip speed comes from `spin_rate` | the setting is `beam_spin_rate` in `space_fortress_config.gd` | 2026-12-28 |
@@ -42,6 +41,7 @@
 
 | Where | What does not match | What has to be decided | Found |
 |---|---|---|---|
+| `settings_panel.gd` difficulty row, `level_1_director.gd` `_ready()` | the Settings panel offers the same row in a mission as in the hub, but a mission reads the level once at load. A change made in a mission waits for the next start and nothing on the screen says so. See [Difficulty](game/systems/difficulty.md#where-the-level-takes-effect) | whether the panel should say that the change waits | 2026-12-29 |
 | `permanent_charges` in the six racer scenes under `assault/scenes/race/racers/` | every racer has 10 shield charges; the `RACER.md` files say 1, and 2 for Bogomol | whether 10 is meant or is a test value left in | 2026-12-28 |
 | `race_asteroid.gd` `_ready()`, `race_asteroid.tscn` `ContactHitBox` | the script and [Race hazards](../assault/scenes/race/track/RACE_HAZARDS.md) say the contact box is disabled. Only `monitoring` is switched off, so it still hits: a ship that grazes the asteroid, short of its lethal `danger_size`, takes `contact_damage` 40 | whether a graze should hurt | 2026-12-28 |
 | `score_tracker.gd` `_award_survival()`, `_on_skill_completed()` | they look for the player in group `players`; the group is `player`. The survival and skill popups are placed at the world origin, not beside the ship | whether to correct the group name | 2026-12-28 |

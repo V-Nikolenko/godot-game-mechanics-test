@@ -185,6 +185,14 @@ razor_drone/
 └── razor_drone_config.gd / .tres
 ```
 
+## Difficulty
+
+What a level changes in general: [difficulty](../../../../docs/game/systems/difficulty.md). `RazorDroneConfig` tags the wind-up
+(telegraph), the dash prediction time, `pulse_accuracy` and `notice_time`. `fake_chance` and `reverse_chance` are absolute per-level values
+(feints 0.15 / 0.35 / 0.45 / 0.6 and reversals 0.2 / 0.35 / 0.45 / 0.5, Easy to Very Hard), so Very Hard feints and reverses most.
+`pulse_accuracy` is a config field and 0.0 is its Normal value. Gate
+`tests/integration/test_difficulty_small_craft.gd`.
+
 ## Design checklist (IDEAS §43)
 
 **Combat verb:** Is this dash a bluff or real?

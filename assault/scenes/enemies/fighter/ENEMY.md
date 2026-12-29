@@ -270,6 +270,15 @@ Gates: `tests/integration/test_layout_lint.gd` (density), `test_level1_layout_pl
 
 **Known gaps:** never white: an AIMED burst locks its aim as the light turns red, with no lock window (accepted: fixing it would change the attack timing; a route burst does the same at its first round); state on the light only (accepted); against a boosting player its attack degrades to a breach-shaped pass about every 15 s (accepted: boosting away is how the player breaks off); two fighters can come together after a squad member dies, and a late flank can leave an Assault pass without firing (accepted, §Squad). An open space attack can start outside the view with no warning (accepted: no off-screen marker is in phase 17's scope). Nothing was play-tested.
 
+## Difficulty
+
+What a level changes in general: [difficulty](../../../../docs/game/systems/difficulty.md). `FighterConfig` tags the burst telegraph
+and the shortest period between bursts, the aimed burst's accuracy and both spreads, the squad waits (`flank_wait_max`,
+`lead_wait_max`, `flank_stagger`, `run_in_max`), the decision times (`cover_hold`, `reposition_max`, `notice_time`) and the prediction
+leads (`aim_lead_min` / `aim_lead_max`, `reaction_lead`). The leads are config fields; the brain's consts of the same names stay as
+the Normal defaults, and a test pins that they are equal. `Fighter` sizes its pools from `difficulty_pool_sizes(cfg)` after the level
+is applied, so a shorter period never starves a pool. Gate `tests/integration/test_difficulty_small_craft.gd`.
+
 ## Tests
 
 `tests/integration/test_fighter.gd` (scene, pools, pass geometry, weapons, Assault rules, idle, and

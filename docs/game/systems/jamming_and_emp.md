@@ -11,7 +11,7 @@ a guided rocket is, and what a bullet does in a field) · [health and armour](he
 [attack warnings](attack_warnings.md) · [Jamming Structure](../../../assault/scenes/enemies/jamming_structure/ENEMY.md) ·
 [Hacker Frigate](../../../assault/scenes/enemies/hacker_frigate/ENEMY.md) ·
 [EMP Zone](../../../assault/scenes/hazards/emp_zone/HAZARD.md) · [mines](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) ·
-[EMP Blast](../../../global/ship_modules/SHIP_MODULES.md#46-empblastmodule--electromagnetic-pulse) · `difficulty`
+[EMP Blast](../../../global/ship_modules/SHIP_MODULES.md#46-empblastmodule--electromagnetic-pulse) · [difficulty](difficulty.md)
 
 **On this page:** [Three ways to lose your tools](#three-ways-to-lose-your-tools) · [Jammers](#jammers) ·
 [Guided rockets in a jamming field](#guided-rockets-in-a-jamming-field) · [The turret link](#the-turret-link) ·
@@ -168,7 +168,7 @@ Disruptor goes in a mission is the owner's choice: it is placed nowhere today.
 | Mines | The pulse mine weakens boosts; the EMP mine is an EMP. | [mines](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
 | Enemy brains | An EMP stops a brain; the engagement time stops with it. | [enemy behaviour](enemy_behaviour.md) |
 | Route ships | An EMP holds the route clock and the running action. | `enemy_routes` |
-| Difficulty | Harder settings make the turret link stronger and give the Hacker Frigate its lock. | `difficulty` |
+| Difficulty | Harder settings make the turret link stronger and give the Hacker Frigate its lock. | [difficulty.md](difficulty.md) |
 
 ## Stats
 

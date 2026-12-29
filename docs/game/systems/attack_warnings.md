@@ -6,7 +6,7 @@ An enemy that is about to hurt you shows it first: a small light on the ship, an
 blinking circle on the ground. The colour of the light tells you how much time you have left, and white tells you the attack
 can no longer follow you.
 
-**Concepts:** `difficulty` (how much longer or shorter a warning gets) ·
+**Concepts:** [difficulty](difficulty.md) (how much longer or shorter a warning gets) ·
 [energy beams](../../../assault/scenes/projectiles/enemy_beams/BEAMS.md) ·
 [mines](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) ·
 [enemy rockets](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md)
@@ -83,13 +83,13 @@ attack can hurt.
 #### Difficulty
 
 Warnings get longer on Easy and shorter on Hard and Very Hard, but they never vanish: the shortest warning any ship gives still
-lasts long enough to react to. The factors are on `difficulty`.
+lasts long enough to react to. The factors are on [difficulty](difficulty.md).
 
 ### Interactions
 
 | With | What happens | Where it is defined |
 |---|---|---|
-| Difficulty | The length of every wind-up scales with the setting, down to a floor. | `difficulty` |
+| Difficulty | The length of every wind-up scales with the setting, down to a floor. | [difficulty.md](difficulty.md) |
 | Beams | A beam's line is its own warning, and its owner's light stays yellow. | [BEAMS.md](../../../assault/scenes/projectiles/enemy_beams/BEAMS.md) |
 | Mines, bombs and rockets | The blinking circle is the sign; the blast size follows the circle. | [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md), [ROCKETS.md](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) |
 | Noticing and engagement | The yellow blink marks the moment an idle enemy notices you. | [enemy behaviour](enemy_behaviour.md) |

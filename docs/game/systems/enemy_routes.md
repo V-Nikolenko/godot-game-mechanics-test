@@ -7,7 +7,7 @@ that the author marked. You can learn a ship's path, so you can learn where to s
 
 **Concepts:** [waves and layouts](waves_and_layouts.md) (where and when ships appear) · [attack warnings](attack_warnings.md) ·
 [jamming and EMP](jamming_and_emp.md) · [enemy behaviour](enemy_behaviour.md) (the brain that a route switches off) ·
-`difficulty` · [scoring](scoring.md)
+[difficulty](difficulty.md) · [scoring](scoring.md)
 
 **On this page:** [Who flies a route](#who-flies-a-route) · [The path](#the-path) · [Attacking at marked points](#attacking-at-marked-points) ·
 [Dashes and charges](#dashes-and-charges) · [Leaving](#leaving) · [Jamming](#jamming) · [Ships that are launched](#ships-that-are-launched) ·
@@ -83,7 +83,7 @@ every other EMP, see [jamming and EMP](jamming_and_emp.md#emp-on-enemies).
 #### Difficulty
 
 A ship on a route always plays as on Normal, whatever difficulty the player chose: its health, speed and fire rate do not
-change. See `difficulty`.
+change. See [difficulty](difficulty.md).
 
 #### Ships that are launched
 
@@ -119,7 +119,7 @@ the ordnance tail and the shared actions are the same everywhere.
 | EMP | An EMP holds the path, the clock and the running action. | [jamming and EMP](jamming_and_emp.md) |
 | Waves and layouts | A wave spawns the ship at the start of its path; trains and mirrored twins are copies of one path. | [waves and layouts](waves_and_layouts.md) |
 | Scoring | A kill pays; a ship that leaves alive is an escape. | [scoring](scoring.md) |
-| Difficulty | A route ship ignores the setting. | `difficulty` |
+| Difficulty | A route ship ignores the setting. | [difficulty.md](difficulty.md) |
 | Enemy projectiles | Rounds, rockets and mines are launched by the actions. | [projectiles](projectiles.md) |
 
 ## Stats

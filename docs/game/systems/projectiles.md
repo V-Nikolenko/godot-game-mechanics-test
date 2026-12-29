@@ -142,7 +142,7 @@ own page.
 | Armour, plates, shields | They decide what a shot that reaches a target does | [Health, armour and shields](health_and_armour.md) |
 | Wrecks | Stop enemy rounds, take hits from both sides | [wrecks and cover](wrecks_and_cover.md) |
 | Hacker Frigate | Seizes your homing rockets and turns them back | [jamming and EMP](jamming_and_emp.md) |
-| Ship difficulty | A harder ship tunes how well its rockets steer | `difficulty` |
+| Ship difficulty | A harder ship tunes how well its rockets steer | [difficulty.md](difficulty.md) |
 | Mines | Each variant has its own warning and blast | [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
 
 ## Stats
