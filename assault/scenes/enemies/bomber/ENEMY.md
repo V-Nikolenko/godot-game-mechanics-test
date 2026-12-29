@@ -161,7 +161,8 @@ One `note_reaction` per 3.0 s. Gate: `tests/integration/test_ordnance_reactions.
 
 The shipped `bomber_config.tres` sets **LOOP**: a lopsided patrol ellipse round `patrol_anchor` (aspect 1.4-2.0) at the ring's own speed, capped at `max_speed`. `config.idle_profile` (an `IdleProfile.Kind`, default `RING` = the brain's own `mover.orbit(...)` line) is built lazily by `EnemyBrain.tick_idle_profile()` on the first IDLE tick (after every draw the brain makes at start, from its own `IdleProfile` rng, so the brain `rng` never moves), reset on IDLE entry and ticked only from `_tick_idle()`: NOTICING, combat and RETURNING never touch it. Open Space only (Assault has no IDLE). Reach is the ring's: within `idle_radius` + 30 px. Gate `tests/integration/test_idle_profile_families.gd` (kind from the shipped config, 60 s reach, the handover rows from two profile moments, the snapping negative control). Nothing in it was play-tested.
 
-## Assault: route actions (Phase 15)
+## Assault: route actions
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **bay, mines, gravity_bomb, pursuit_bomb**. `BomberRouteActions`; drops only through `Bomber.drop()`; ordnance rests where dropped.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+In a mission this ship flies a drawn route and acts only on cues ([enemy routes](../../../../docs/game/systems/enemy_routes.md)); in the Open Space hub the brain runs. Actions: **bay, mines, gravity_bomb, pursuit_bomb**. `bomber_route_actions.gd`; drops only through `Bomber.drop()`; ordnance rests where dropped.
+
+Each action's parameters and durations are in the sections above and in `describe()` ([code](../../../../docs/architecture/modules/assault_routes.md#cues-and-route-actions)).

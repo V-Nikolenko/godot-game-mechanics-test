@@ -110,7 +110,7 @@ callback, where a caller must `call_deferred` it. Null with fewer than two point
 
 ---
 
-## On an Assault route (Phase 15 t16)
+## On an Assault route
 
 `laser_tender_route_actions.gd`: `launch_pair(route_a, route_b, beam_on 1.0, beam_off 4.0)` (defaults *judgement*). `route_a` / `route_b` name two
 `RouteLaunchPath` children of the tender's spawn (points relative to the launch point). Drone A (`CradleL`) flies `route_a`, B (`CradleR`)
@@ -200,10 +200,11 @@ laser_tender/
 
 In the Open Space hub this ship is a member of an `Encounter` (`open_space/systems/encounters/`), and its brain builds its idle through `EnemyBrain.new_anchor_idle()`. When the director gives the brain an `EncounterTether` it gains, on top of the hub idle above: a 2.0 s **track grace** after losing the player (it keeps chasing), a 5.0 s **search** at the last-seen point (cut short by the player re-entering `perceive_radius`: REENGAGE, a notice of `notice_time` x 0.5), a **leash** round the encounter anchor (past it the ship is LEASHED, goes home and ignores re-notice until it arrives; the group is ordered home on the tick a member enters LEASHED, and a hit re-engages members inside 0.75 x leash) and a **regroup slot**: RETURNING goes through `EnemyBrain.return_home()` -> `mover.regroup()`, so a squad spreads on a ring round its post instead of stacking. It is never despawned by the camera; only a dynamic encounter's cleanup frees it. With `tether == null` (Assault, any test that builds the brain alone) it behaves exactly as before. Gates: `tests/integration/test_encounter_lifecycle_brains.gd`, `test_encounter.gd`. Nothing here was play-tested.
 
-## Assault: route actions (Phase 15)
+## Assault: route actions
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **launch_pair**. `LaserTenderRouteActions`; launches the pair onto two `RouteLaunchPath`s.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+In a mission this ship flies a drawn route and acts only on cues ([enemy routes](../../../../docs/game/systems/enemy_routes.md)); in the Open Space hub the brain runs. Actions: **launch_pair**. `laser_tender_route_actions.gd`; launches the pair onto two `RouteLaunchPath`s.
+
+Each action's parameters and durations are in the sections above and in `describe()` ([code](../../../../docs/architecture/modules/assault_routes.md#cues-and-route-actions)).
 
 ## Difficulty (Phase 16 t6)
 

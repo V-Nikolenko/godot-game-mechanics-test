@@ -213,7 +213,7 @@ Every part texture is exactly its hurtbox's size and its outer side is the expos
 | A wrecked gun part (batteries, cannon, pod) | `WreckSparks`: short orange-white bursts every 0.6–1.4 s; vents never spark |
 | Cannon shield | cyan arc (the shield's own drawing) |
 
-## On an Assault route (Phase 15 t15)
+## On an Assault route
 
 A route suspends the brain for the ship's life, and the brain is what ticks the mounts, so `heavy_gunship_route_actions.gd` **ticks every
 mount itself** on the follower's tick: every mount, every tick, with the player as target (every live mount tracks), `can_fire` only for a
@@ -222,7 +222,7 @@ is the gate). Actions, one cue per part at a time (a part already running one, o
 
 | Action | Part | Default | Described duration |
 |---|---|---|---|
-| `battery(side, bursts)` | `battery_port` / `battery_starboard` (`side` `port` or `starboard`) | `port`, 2 bursts | 2 × (0.95 + 0.1) + 2.6 = 4.70 s (the wall's, the longer) |
+| `battery(side, bursts)` | `battery_port` / `battery_starboard` (`side` `port` or `starboard`) | `port`, 2 bursts | 2 × (0.95 + 0.1) + 2.6 = 4.70 s (the wall's, the longer; the aimed burst's is 3.92 s) |
 | `cannon(bursts)` | `cannon` (Heavy Shell) | 1 burst | 1.05 + 0.1 = 1.15 s |
 | `rear_missiles(kind)` | `missiles` (one salvo of 2) | `DUMB` (or `PURSUIT`) | 0.85 + 0.1 = 0.95 s, tail = the longer rocket `max_time` |
 
@@ -319,7 +319,8 @@ In the Open Space hub this ship is a member of an `Encounter` (`open_space/syste
 
 The shipped `heavy_gunship_config.tres` sets **LOOP** at the config's slow `idle_speed` (0.4 rad/s); the mounts keep `_scan_mounts()` every IDLE tick. `test_heavy_gunship.gd`'s hub-idle row, which pins the exact 180 px ring, sets `idle_profile` to RING on its private config copy. `config.idle_profile` (an `IdleProfile.Kind`, default `RING` = the brain's own `mover.orbit(...)` line) is built lazily by `EnemyBrain.tick_idle_profile()` on the first IDLE tick (after every draw the brain makes at start, from its own `IdleProfile` rng, so the brain `rng` never moves), reset on IDLE entry and ticked only from `_tick_idle()`: NOTICING, combat and RETURNING never touch it. Open Space only (Assault has no IDLE). Reach is the ring's: within `idle_radius` + 30 px. Gate `tests/integration/test_idle_profile_families.gd` (kind from the shipped config, 60 s reach, the handover rows from two profile moments, the snapping negative control). Nothing in it was play-tested.
 
-## Assault: route actions (Phase 15)
+## Assault: route actions
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **battery, cannon, rear_missiles**. `HeavyGunshipRouteActions`; every mount is ticked each tick and only the cued one may fire; no heat or VENT on a route.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+In a mission this ship flies a drawn route and acts only on cues ([enemy routes](../../../../docs/game/systems/enemy_routes.md)); in the Open Space hub the brain runs. Actions: **battery, cannon, rear_missiles**. `heavy_gunship_route_actions.gd`; every mount is ticked each tick and only the cued one may fire; no heat or VENT on a route.
+
+Each action's parameters and durations are in the sections above and in `describe()` ([code](../../../../docs/architecture/modules/assault_routes.md#cues-and-route-actions)).

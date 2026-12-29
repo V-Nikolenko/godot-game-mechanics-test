@@ -242,7 +242,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Scoring and combo | Points for kills, multiplied by a streak that breaks when the player is careless or idle. | Implemented | [scoring.md](game/systems/scoring.md) |
 | Skill challenges | Timed moments in a level that pay a bonus for getting through unhurt. | Implemented | [skill_challenges.md](game/systems/skill_challenges.md) |
 | Waves and level layouts | How an Assault mission runs: stretches, waves, events and the three ways a stretch ends. | Implemented | [waves_and_layouts.md](game/systems/waves_and_layouts.md) |
-| Enemy routes | Drawn paths that Assault ships fly, attacking at marked points. | Implemented | [assault_routes.md](architecture/modules/assault_routes.md#route-data) |
+| Enemy routes | Drawn paths that Assault ships fly, attacking at marked points. | Implemented | [enemy_routes.md](game/systems/enemy_routes.md) |
 | Difficulty | The chosen setting changes how enemies behave and what appears, not how tough they are. | Implemented | [global_enemy_ai.md](architecture/modules/global_enemy_ai.md#enemy-difficulty) |
 | Encounters | Groups of hub enemies that appear, give chase, give up and come back. | Implemented | [open_space.md](architecture/modules/open_space.md#the-encounter-director) |
 | Squads and messages | Ships of a group share roles, and in the hub tell each other what has happened. | Implemented | [squads.md](game/systems/squads.md) |

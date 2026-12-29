@@ -117,7 +117,7 @@ it**, once a tick before the rig's tick (one clock).
   10 px/s): worst **5.37 s** (from (−720, −720) heading down-right), plus `drone_reversal_seconds()` 0.463 s for a framed drone carrying `max_speed` against its
   exit = **5.83 s** (`drone_exit_bound()`), under 10 s.
 
-## On an Assault route (Phase 15 t16)
+## On an Assault route
 
 A route pair is two drones on two drawn paths (A, and B usually its mirror); the brain is suspended and the rig's own `tick()` never runs (its
 `is_intact()` is false for a suspended drone). `twin_laser_drone_route_actions.gd` drives the beam from drone **A**'s cues:
@@ -204,10 +204,11 @@ twin_laser_drone/
 └── twin_laser_drone_config.gd / .tres  TwinLaserDroneConfig (flat)
 ```
 
-## Assault: route actions (Phase 15)
+## Assault: route actions
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **beam_on, beam_off**. `TwinLaserDroneRouteActions`; drone A drives the beam to partner B.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+In a mission this ship flies a drawn route and acts only on cues ([enemy routes](../../../../docs/game/systems/enemy_routes.md)); in the Open Space hub the brain runs. Actions: **beam_on, beam_off**. `twin_laser_drone_route_actions.gd`; drone A drives the beam to partner B.
+
+Each action's parameters and durations are in the sections above and in `describe()` ([code](../../../../docs/architecture/modules/assault_routes.md#cues-and-route-actions)).
 
 ## Difficulty (Phase 16 t6)
 

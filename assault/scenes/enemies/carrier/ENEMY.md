@@ -319,7 +319,7 @@ hangar beside it *is* its emergency launch), and an Assault hangar that already 
 
 An EMP freezes the hangars with the brain (an open door stays open and hittable through the window).
 
-## On an Assault route (Phase 15 t17)
+## On an Assault route
 
 A route suspends the brain for the carrier's life, and the brain is what ticks the mounts, the ring and the hangars, so
 `carrier_route_actions.gd` **ticks all of them (the side beams too) itself** on the follower's tick, every tick: the hangars with the schedule off
@@ -349,8 +349,8 @@ player as target, `can_fire` only for a gun with a running cue and only while th
   hangar, `count` ≤ 0, `spacing` < 0, a missing route name, a **wrecked hangar**, a hangar whose door cycle still runs (the described duration
   excludes the 2.0 s hold: space launches on one hangar by hand) or a hull out of view; a drone whose release tick finds the hull out of view is
   skipped. A hangar wrecked mid-cycle releases nothing more. A cue launch draws nothing, boosts nothing and ignores the caps. The drones are escorts like
-  any other: they die with the carrier and **vanish when it leaves**, so draw their route to end before the carrier's does.
-- **Guns** follow the Heavy Gunship's rule (t15): a cue ends after its bursts (counted on the mount entering COOLDOWN) or its window
+  any other: they die with the carrier and **vanish when it leaves**, so draw their route to end before the carrier's does. The layout lint (L15) fails a Carrier whose route ends before a `launch` cue's tail does: the cue's tail is the 0.8 s door time, plus (count − 1) × spacing, plus the total time of the launch route (`cue_tail()`). A Laser Tender's drones are not escorts and do not vanish with it.
+- **Guns** follow the Heavy Gunship's rule: a cue ends after its bursts (counted on the mount entering COOLDOWN) or its window
   `bursts × (burst + 0.1) + (bursts − 1) × cooldown`; the mount's traverse, range and cone still apply; one cue per part; a wreck refuses.
 - **`pulse_ring`**: one ring from the hull centre, its first gap at the cue's `gap_deg` (never a draw); refused out of view or while a ring runs.
 - **`side_beam`** (Phase 18 t6): that gun's beam, in **any** phase; no phase lights one uncued. It burns where the hull points, so draw no turn under it. **Refused**: an unknown side, a wreck, a
@@ -461,7 +461,8 @@ encounter (a Carrier and a Corvette, threat 21, never on Easy) is where the two 
 
 The carrier is the idle host of its hangar children in Open Space: `EncounterDirector._adopt()` sets each adopted child's `EnemyBrain.idle_host` because the carrier answers duck-typed `dock_point(member)`. The children circle it while idle and, every 3-5 laps, one at a time, fly a dock leg to a live hangar's `Mouth`. The API: `dock_point(member)` (the claimed hangar's mouth while it lives, else the live hangar nearest the member; `Vector2.INF` with none), `dock_outward(member)` (hangar centre -> mouth), `dock_claim(member) -> bool` (one holder; a freed or queued holder counts as none), `dock_release(member)`, `docked_member()`; `CarrierHangars.nearest_live_hangar()` / `is_live()` / `mouth_position()` / `mouth_outward()` never offer a destroyed hangar. **Docking frees nothing and changes no launch count or cap: Ph10 t8's "children never dock" (are never taken back) stands.** Gate `tests/integration/test_idle_escort.gd`. Nothing in it was play-tested.
 
-## Assault: route actions (Phase 15)
+## Assault: route actions
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **launch, battery, bow_cannon, pulse_ring, side_beam, missiles, stern_gun**. `CarrierRouteActions`; `launch` opens a hangar door and releases drones onto a named `RouteLaunchPath`.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+In a mission this ship flies a drawn route and acts only on cues ([enemy routes](../../../../docs/game/systems/enemy_routes.md)); in the Open Space hub the brain runs. Actions: **launch, battery, bow_cannon, pulse_ring, side_beam, missiles, stern_gun**. `carrier_route_actions.gd`; `launch` opens a hangar door and releases drones onto a named `RouteLaunchPath`.
+
+Each action's parameters and durations are in the sections above and in `describe()` ([code](../../../../docs/architecture/modules/assault_routes.md#cues-and-route-actions)).

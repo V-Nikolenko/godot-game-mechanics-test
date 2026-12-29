@@ -213,11 +213,12 @@ In the Open Space hub this ship is a member of an `Encounter` (`open_space/syste
 
 The shipped `ram_corvette_config.tres` sets **BURSTS** with `idle_burst_preset` = `ENGINE_TEST`: hop, hold 0.4-0.8 s, then a 0.4 s surge along the ring, capped at `cruise_speed()` (read when the profile is built). `config.idle_profile` (an `IdleProfile.Kind`, default `RING` = the brain's own `mover.orbit(...)` line) is built lazily by `EnemyBrain.tick_idle_profile()` on the first IDLE tick (after every draw the brain makes at start, from its own `IdleProfile` rng, so the brain `rng` never moves), reset on IDLE entry and ticked only from `_tick_idle()`: NOTICING, combat and RETURNING never touch it. Open Space only (Assault has no IDLE). Reach is the ring's: within `idle_radius` + 30 px. Gate `tests/integration/test_idle_profile_families.gd` (kind from the shipped config, 60 s reach, the handover rows from two profile moments, the snapping negative control). Nothing in it was play-tested.
 
-## Route charge (Phase 15 t12)
+## Route charge
 
 A route Ram Corvette acts through `RamCorvetteRouteActions`: `charge(telegraph = wind_up_seconds, speed = charge_speed, seconds = charge_max_time, lead)`, the shared `RouteDash`. The lead is the brain's LINE_UP rule, `Steering.clamped_lead_time(distance, charge_speed, lead_min, lead_max)`, evaluated at the lock on the player's velocity: this is §20's "the ram predicts horizontal and diagonal movement" (an authored `lead` > 0 overrides it). Plates glow 0 to 1 across the telegraph and stay lit through the flight (`set_plate_glow()`); the light is CHARGING, then COMMIT from the lock for the whole charge, then OFF. The ARMOR contact is armed for life on a route, so the config's `collision_damage` applies during the charge (an exposed hull's `exposed_collision_damage` comes from `_expose()`); the charge speed is always `charge_speed` (not `exposed_charge_speed`). The Ram stays immune to EMP. Gate `tests/integration/test_route_actions_dash.gd`.
 
-## Assault: route actions (Phase 15)
+## Assault: route actions
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **charge**. `RamCorvetteRouteActions` over `RouteDash`; direction locked at the end of the telegraph on `aim_point(lead)`.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+In a mission this ship flies a drawn route and acts only on cues ([enemy routes](../../../../docs/game/systems/enemy_routes.md)); in the Open Space hub the brain runs. Actions: **charge**. `ram_corvette_route_actions.gd` over `RouteDash`; direction locked at the end of the telegraph on `aim_point(lead)`.
+
+Each action's parameters and durations are in the sections above and in `describe()` ([code](../../../../docs/architecture/modules/assault_routes.md#cues-and-route-actions)).

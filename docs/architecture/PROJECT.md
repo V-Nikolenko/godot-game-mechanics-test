@@ -87,12 +87,6 @@ General code rules are in the [coding standards](../standards/gdscript.md); test
 wait for their own pages; new text does not go here.
 
 - **Open Space enemies belong to encounters, not to the camera (Phase 13).** `EncounterDirector` (`open_space/systems/encounters/`, a child of `SectorHub`, never of `EnemyContainer`) spawns the hub's ambient patrols, paced dynamic encounters and the Salvage Drone event; membership is a registry (ships stay flat in `EnemyContainer`, because a `BulletPool` finds its container by its export, then by group `projectile_container`, and only then as the ship's parent). An enemy leaves only by dying, by its launcher's warp-out, or through `EncounterDirector._tick_cleanup()`, the **only non-death removal path** (a cleared dynamic encounter the player left beyond its reach + 1200 px for 30 s); never by camera, screen or distance culling. The lifecycle (VISIBLE → FAR → SEARCHING → REENGAGE, RETURNING, LEASHED) is `AnchorIdle`'s, opt-in through an `EncounterTether`; a brain with no tether is bit-identical to before and Assault never builds one. The director writes no motion (single writer rule). Gates: `test_open_space_no_camera_despawn.gd`, `test_encounter_director.gd`, `test_encounter_dynamic.gd`, `test_encounter_cleanup.gd`, `test_encounter_children.gd`. See [open_space.md](modules/open_space.md) → *Encounters*.
-- **A route ship's brain is suspended and it acts only through cues (Ph15).** A `RouteFollower` suspends the brain
-  (`suspend_ai()`, `on_suspended()`), and the ship fires, dashes or drops ordnance only when a `RouteCue` runs one of its
-  family's `RouteActions` (`<root script>_route_actions.gd`); it draws no random numbers. The rail fallbacks (a
-  self-timed legacy weapon built from `rail_*` config fields, `SniperTelegraph`'s rail cycle, the Bomber's `_process`
-  clock) were deleted in Phase 15 t11-t14, and the rails themselves (`EnemyPathMover`, `.move()`) in t23. The Ram
-  Corvette keeps its ARMOR contact armed. Recipe: [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
 
 ---
 

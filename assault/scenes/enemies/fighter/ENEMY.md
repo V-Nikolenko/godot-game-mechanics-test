@@ -151,7 +151,7 @@ leg, and at least `min_burst_period` (1.2 s) between two burst starts.
   (not the path) held on the player through the burst. Light OFF and `aim_point` released at the end.
 - A natural cycle against a holding player fires AIMED at ≈ 500 px on the run and FORWARD at ≈ 220–300 px in the TURN.
 
-## Route fire (Phase 15 t11)
+## Route fire
 
 `BaseEnemy.suspend_ai()` calls `FighterBrain.on_suspended()`, which now only leaves the squad, drops its claims, turns the light off
 and disables the attack controllers: **no fire starts there**. A route fighter fires only on a cue, through `FighterRouteActions`
@@ -338,7 +338,8 @@ comms-on run and its comms-null control), helper `tests/helpers/fighter_reaction
 The shipped `fighter_config.tres` sets `idle_profile` **LOOP**. In IDLE (Open Space only) `EnemyBrain.tick_idle_squad()` flies it: the squad's LEAD, a member alone in its squad and a fighter with no squad fly the lopsided LOOP round `patrol_anchor` (within `idle_radius` + 30 px); every other member flies **FORMATION** on the LEAD (70 px back and 90 px aside per rank, the slot frame turning at most 2 x `idle_speed` rad/s), measured within 28 px of its slot while the lead loops. A new LEAD rebuilds the profile (from `rng_seed`; the brain `rng` never moves). `RING` keeps the shared ring line (`_idle_ring_angle()`).
 **A Carrier's hangar child** (the director's `_adopt()` sets `idle_host` to the carrier) follows the carrier at the top of its tick (`follow_idle_host()`: `patrol_anchor` and `anchor_idle.anchor` move with it, so RETURNING goes to the carrier) and idles on **ESCORT**: a ring of `escort_radius` 220 round the carrier, slot = its squad's `member_index()`, with a dock leg every 3-5 laps into a live hangar's `Mouth` (one child per carrier at a time; it holds 2-4 s, backs out 120 px and rejoins; nothing is freed and no launch count or cap changes). Once the carrier is gone it circles its last position. Leaving IDLE (`enter_phase` of any other phase) ends a dock leg and releases the claim. The profile is ticked only from `_tick_idle()`. Gate `tests/integration/test_idle_escort.gd`. Nothing in it was play-tested.
 
-## Assault: route actions (Phase 15)
+## Assault: route actions
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **aimed_burst, forward_burst**. `FighterRouteActions`; fixed bursts, aimed at the player when they fire, only with the hull in view.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+In a mission this ship flies a drawn route and acts only on cues ([enemy routes](../../../../docs/game/systems/enemy_routes.md)); in the Open Space hub the brain runs. Actions: **aimed_burst, forward_burst**. `fighter_route_actions.gd`; fixed bursts, aimed at the player when they fire, only with the hull in view.
+
+Each action's parameters and durations are in the sections above and in `describe()` ([code](../../../../docs/architecture/modules/assault_routes.md#cues-and-route-actions)).

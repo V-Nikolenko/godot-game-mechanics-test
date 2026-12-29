@@ -806,24 +806,26 @@ The projectiles that enemies fire have their own documents, so the values are no
 
 ## Quick Rules
 
+Each row is one instruction.
+
 | Rule | Detail |
 |------|--------|
-| **Route-flying enemies** | Every non-boss level ship flies a route (`.route(...)` in code, a `LayoutSpawn` curve in a layout). |
-| **Routes suspend self-AI enemies** | `drone`, `razor_drone`, `heavy_gunship`, `carrier`, `fighter`, `gatling_interceptor`, `ram`, `sniper`, `bomber` — a `RouteFollower` suspends their AI (`suspend_ai()`); they act only on cues. The ram keeps its ARMOR contact armed. |
-| **Routes end by their own rule** | A route frees its ship at its end (off the view or flying out along its last heading). |
-| **`sniper` on a route** | The brain is suspended; it shoots only on a cue from a stop. Spawned without a route it runs its AI relocation loop. |
-| **Heavy Gunship spawns above the screen** | Use `y` between `-400` and `-600` in design units so it enters from off-screen top (level 1's are layout routes that start above the view). A Carrier uses `y` about `-260` (world-anchored x) and never goes in an `ENEMIES_CLEARED` section. |
-| **Offsets are design-unit (640×360 space)** | Do NOT multiply by 2. `WaveManager` handles the `WORLD_SCALE` conversion. |
-| **Rockets hurt enemies by impact only** | An `EnemyRocket`'s impact hits enemies, ordnance, Ram plates and asteroids; its blast hurts only the player and allies. A launcher whose rockets can come back over its own hull answers `rockets_pass_through()` true (the Heavy Gunship and the Carrier): they then neither hurt it or its parts nor detonate on them. Without it, never put a launcher where they can overlap (`rocket_clear_radius()` only covers the launch). |
-| **Supports never repair supports** | A `SupportShip` is never a ward and `can_be_repaired()` is false; it deals 0 contact damage. |
-| **`missile_corvette` and `support_ship` are DURATION-only** | Keep either out of an `ENEMIES_CLEARED` section: rockets persist and hold the section open, and a support has no wave-clear role. Layout lint L8 `clears_in_time` is the gate. |
-| **`mine_layer` (and anything that drops persistent mines) is DURATION-only** | Never place it in an `ENEMIES_CLEARED` section: mines outlive the layer (`assault_mine_life` 9 s) and the layer itself defers its budget to the end of a pass. A mine is never in `enemies` and never scored. |
+| **Give every non-boss level ship a route** | Draw it as a `LayoutSpawn` curve in a layout, or `.route(...)` in code. How a route ship flies: [enemy routes](game/systems/enemy_routes.md). |
+| **Put every attack of a route ship on a cue** | A `RouteFollower` suspends the brain (`suspend_ai()`), so the ship acts only through its family's actions, listed under *Assault route actions* below. The ram keeps its ARMOR contact armed. |
+| **Draw a route so that it ends where you want the ship gone** | The route frees its ship at its end if it is off the view; in view it flies out along its last heading. |
+| **Give a route `sniper` its `rail_shot` cue on a stop** | The brain is suspended and it shoots only from a stop on screen. Spawned without a route it runs its AI relocation loop. |
+| **Spawn a Heavy Gunship above the screen** | Use `y` between `-400` and `-600` in design units so it enters from off-screen top (level 1's are layout routes that start above the view). A Carrier uses `y` about `-260` (world-anchored x) and never goes in an `ENEMIES_CLEARED` section. |
+| **Write offsets in design units (640×360 space)** | Never multiply by 2: `WaveManager` handles the `WORLD_SCALE` conversion. |
+| **Never place a launcher where its rockets can overlap its own hull** | Unless it answers `rockets_pass_through()` true (the Heavy Gunship and the Carrier): then its rockets neither hurt it or its parts nor detonate on them. `rocket_clear_radius()` only covers the launch. Who a rocket hurts: [projectiles](game/systems/projectiles.md). |
+| **Never make a `SupportShip` the ward of another** | A support is never a ward, `can_be_repaired()` is false and it deals 0 contact damage. |
+| **Keep `missile_corvette` and `support_ship` out of an `ENEMIES_CLEARED` section** | Their rockets persist and hold the section open, and a support has no wave-clear role: both are DURATION-only. Layout lint L8 `clears_in_time` is the gate. |
+| **Keep `mine_layer`, and anything that drops persistent mines, out of an `ENEMIES_CLEARED` section** | Mines outlive the layer (`assault_mine_life` 9 s) and the layer itself defers its budget to the end of a pass. A mine is never in `enemies` and never scored. |
 
 ---
 
-## Assault route actions (Phase 15)
+## Assault route actions
 
-In Assault levels every non-boss ship flies a drawn route with its brain suspended and acts only on cues. Actions per family (`<family>_route_actions.gd`; detail in each ENEMY.md -> *Assault: route actions*):
+In Assault levels every non-boss ship flies a drawn route with its brain suspended and acts only on cues ([enemy routes](game/systems/enemy_routes.md)). Actions per family (`<family>_route_actions.gd`; detail in each ENEMY.md -> *Assault: route actions*):
 
 | Family | Actions |
 |---|---|

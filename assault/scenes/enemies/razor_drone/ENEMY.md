@@ -223,11 +223,12 @@ point lies within `REAR_SECTOR_DEG` 60 of the player's rear (-velocity), and oth
 (`_waits_for_rear_sector()`). It reads channel state, never the inbox, and velocity, never the player's facing (the ship's facing follows the mouse). A WINDUP or
 DASH in progress is never changed. With `comms == null` the brain is bit-identical.
 
-## Route dash and pulse (Phase 15 t12)
+## Route dash and pulse
 
 A route Razor Drone acts through `RazorDroneRouteActions`: `dash` (the shared `RouteDash` with `windup_seconds`, `dash_speed`, `max_dash_seconds` and `dash_prediction_time` as the lead) and `pulse(count 3, spread 12 deg)`, a fixed fan from its `BulletPool` at the player (`pulse_damage`, `pulse_speed`), released only while the hull is inside the shake-free view. A dash fires its pulse right after the flight ends (`pulse_count` param, 0 = none; an EMP-cut dash fires none). The dash locks its direction at the telegraph's end (light COMMIT for 0.15 s, then ARMED) and flies it out; see the Swarm Drone's section and `route_dash.gd`. Gate `tests/integration/test_route_actions_dash.gd`.
 
-## Assault: route actions (Phase 15)
+## Assault: route actions
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **dash, pulse**. `RazorDroneRouteActions`; `dash` is `RouteDash`.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+In a mission this ship flies a drawn route and acts only on cues ([enemy routes](../../../../docs/game/systems/enemy_routes.md)); in the Open Space hub the brain runs. Actions: **dash, pulse**. `razor_drone_route_actions.gd`; `dash` is `RouteDash`.
+
+Each action's parameters and durations are in the sections above and in `describe()` ([code](../../../../docs/architecture/modules/assault_routes.md#cues-and-route-actions)).

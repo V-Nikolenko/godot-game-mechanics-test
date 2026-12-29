@@ -194,7 +194,8 @@ In the Open Space hub this ship is a member of an `Encounter` (`open_space/syste
 
 The Fighter's (see `fighter/ENEMY.md` -> *Idle profile*): the shipped `.tres` sets `idle_profile` **LOOP**; a pair's LEAD (or a lone Gatling) loops and the other member flies **FORMATION** on it (measured within 20 px of its slot); a Carrier's hangar child flies **ESCORT** round its carrier at `escort_radius` 220 with dock legs. `RING` keeps the shared ring line. Convergence fire is untouched (combat only). Gate `tests/integration/test_idle_escort.gd`. Nothing in it was play-tested.
 
-## Assault: route actions (Phase 15)
+## Assault: route actions
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **stream**. `GatlingRouteActions`; a fixed stream of rounds.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+In a mission this ship flies a drawn route and acts only on cues ([enemy routes](../../../../docs/game/systems/enemy_routes.md)); in the Open Space hub the brain runs. Actions: **stream**. `gatling_interceptor_route_actions.gd`; a fixed stream of rounds.
+
+Each action's parameters and durations are in the sections above and in `describe()` ([code](../../../../docs/architecture/modules/assault_routes.md#cues-and-route-actions)).

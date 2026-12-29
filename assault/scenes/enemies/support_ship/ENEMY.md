@@ -194,10 +194,11 @@ and dropped, so one posted earlier never fires at a later phase's entry.
 
 The shipped `support_ship_config.tres` sets `idle_profile` **ESCORT**: in IDLE the support circles `best_candidate()` (chosen on IDLE entry and every `idle_host_period` 5.0 s; **no ward or claim is taken**, so the dish stays folded and nothing is refused another support) at `idle_escort_radius` 220 px, and flies its ring line while there is no candidate (or the chosen one is gone, until the next choice). `RING` is always the ring line. NOTICING, combat and RETURNING never touch the profile. Gate `tests/integration/test_idle_escort.gd` (within `idle_escort_radius` +- 40 of a looping bomber over 30 s, the ring with no candidate, the handover rows). Nothing in it was play-tested.
 
-## Assault: route actions (Phase 15)
+## Assault: route actions
 
-In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **ward, unward**. `SupportShipRouteActions`; the partner is named by its full spawn name.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+In a mission this ship flies a drawn route and acts only on cues ([enemy routes](../../../../docs/game/systems/enemy_routes.md)); in the Open Space hub the brain runs. Actions: **ward, unward**. `support_ship_route_actions.gd`; the partner is named by its full spawn name.
+
+Each action's parameters and durations are in the sections above and in `describe()` ([code](../../../../docs/architecture/modules/assault_routes.md#cues-and-route-actions)).
 
 ## Difficulty (Phase 16 t6)
 
