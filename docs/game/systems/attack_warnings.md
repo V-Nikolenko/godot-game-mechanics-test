@@ -40,7 +40,7 @@ something it carries can hit you now.
 | Red | The threat is live: it is firing or can fire now. On a jamming tower: the field is on | Fighter, Gatling Interceptor, Missile Corvette, Bomber, Mine Layer, Heavy Gunship, Carrier, Twin-Laser Drones, turrets, laser fences and the jamming towers, for as long as their weapon is live |
 | White | The aim is frozen: where it is pointing now is where it will go, so move now | a dash or lunge at the moment it locks (Razor Drone, Swarm Drone), the Ram Corvette's frozen wind-up and its whole charge, the Sniper's lock, a turret whose lance has committed, the Carrier's and the Dreadnought's ram |
 | Orange | Overheated, or a reactor close to failure | the Heavy Gunship while it vents, a boss core near its end, and the Carrier's core once it is overloaded |
-| Cyan | It is feeding a shield | the Shield Generator and the generators of the Space Fortress |
+| Cyan | It is feeding a shield | the Shield Generator and the shield generators of the Space Fortress and the Dreadnought |
 
 White is rarer than the colours before it on purpose. It appears from the moment the attack's direction can no longer change,
 never earlier. A fake attack, such as a Razor Drone's feint, only ever goes yellow. Guns that keep aiming while they fire, such
