@@ -199,7 +199,7 @@ Only a tick moves a beam, so **every way the brain stops ticking calls `cancel_s
 At 40 % of its core the ship goes critical, in every context: orange cracks over the hull (`CriticalOverlay`), and each **live** engine lays an `EngineWake` puff every `exhaust_spacing` 48 px it travels (`exhaust_max_live` 24, radius
 × 0.8 = 32 px; it never hurts the ship or its drones). The root ticks that trail, on a route too, through the flight out at its end.
 
-**In Open Space, with a live engine, it also rams.** The shared `RamCycle` ([global.md](../../../../docs/architecture/modules/global.md) → *Capital-ship ram*):
+**In Open Space, with a live engine, it also rams.** The shared `RamCycle` ([global_combat.md](../../../../docs/architecture/modules/global_combat.md) → *Capital-ship ram*):
 
 | Step | What happens |
 |---|---|
@@ -275,7 +275,7 @@ So a hangar has three door states (closed / open / wreck) and the core three pla
 `CarrierHangars` (`carrier_hangars.gd`, a `RefCounted` built by the root, held and ticked by the brain after the weapons) is a **front with no launch
 logic**: it writes the config onto the two hangars' `Bay`s, builds one `BossReinforcements` over them (`hangars().launcher()`), turns its door states into the
 four below and draws the doors. Timing, room, seeds and spawning are the launcher's
-([global.md](../../../../docs/architecture/modules/global.md) → *Boss reinforcements*). Each hangar module carries `Doors` (`CarrierHangarDoors`: its
+([global_combat.md](../../../../docs/architecture/modules/global_combat.md) → *Boss reinforcements*). Each hangar module carries `Doors` (`CarrierHangarDoors`: its
 `open_texture` is the open-bay art over the closed hangar sprite; code-drawn leaves when it is null), `Light` (a `StateLight`) and `Bay` (a `ReinforcementBay`
 whose id is the part's `module_id`) with its `Mouth` (a `Marker2D` 48 px outboard: hull x ±108). The scene authors only what is not tuning: `opens_part`,
 `wait_for_room`, `finish_cycle`, `outward_from_part`, `assault_launch_limit` 1 and `watch_ids` (the gun on the same side).
@@ -417,7 +417,7 @@ The gate files are listed under [Files](#files). Rules for a new test:
 - A row that stands at the ship's side from `underway` on meets a side beam. If it needs none, write `side_beam_first_delay = 1e6`.
 - A row that lowers the core to 240 HP in Open Space meets a ram. If it needs none, write `ram_first_delay = 1e6`.
 - A row that keeps a wreck inside the hull across physics frames frees or disables its `HullCrusher`, or the wreck is crushed
-  ([global.md](../../../../docs/architecture/modules/global.md) → *Hazards*).
+  ([global_hazards.md](../../../../docs/architecture/modules/global_hazards.md) → *Hull crushing*).
 
 ## Files
 

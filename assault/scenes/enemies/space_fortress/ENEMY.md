@@ -188,7 +188,7 @@ already run (min of the two); a due spoke volley or ring pulse that may not fire
 
 ## Reinforcements (t8)
 
-Three scene-authored `ReinforcementBay`s on parts (`BossReinforcements`, §2.2 of the shared machinery in [global.md](../../../../docs/architecture/modules/global.md)),
+Three scene-authored `ReinforcementBay`s on parts (`BossReinforcements`, §2.2 of the shared machinery in [global_combat.md](../../../../docs/architecture/modules/global_combat.md)),
 ticked by the brain with `active` = `is_engaged()` and not EMP and not dying. Escorts are ordinary AI ships in the fortress's owner group, born at the bay's `Mouth` (world space,
 so a panned Assault camera changes nothing), in `SpaceFortressEscorts`, never in the enemy container; they are scuttled when the death starts.
 
@@ -315,7 +315,7 @@ workbench (`pixelart_workbench draw`), the Phase 10 route (DECISIONS, Phase 11 t
 ## Tests
 
 **A row that keeps a wreck inside the hull across physics frames frees or disables its `HullCrusher`**, or the wreck is crushed
-([global.md](../../../../docs/architecture/modules/global.md) → *Hazards*).
+([global_hazards.md](../../../../docs/architecture/modules/global_hazards.md) → *Hull crushing*).
 
 **A hand-ticked movement row spawns through `_mover_spawn`** (`test_space_fortress.gd`). It silences the geometry weapons (`QUIET_GEOMETRY`),
 because a volley's spin turns the hull faster than the facing rule, and caps the escorts at 0. A row that reads the `attacks` / `arena`

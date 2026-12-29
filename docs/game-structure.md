@@ -109,7 +109,7 @@ Each store is one `ConfigFile` under `user://`, owned by one autoload.
 ## Global Systems
 
 The autoload list is in [PROJECT.md](architecture/PROJECT.md) → *Autoloads*, everything shared in
-[global.md](architecture/modules/global.md). The pieces that cross modes:
+[global.md](architecture/modules/global.md) and the files its *Where the rest is* table names. The pieces that cross modes:
 
 | System | Location | What it does |
 |---|---|---|

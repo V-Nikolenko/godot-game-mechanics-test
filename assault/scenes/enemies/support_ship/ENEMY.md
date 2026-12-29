@@ -7,7 +7,7 @@
 > emergency escort (t13), art (t14), hub idle (t15), hub placement (t16) and level 1 placement (t17) are all built.
 > Plan: `docs/plans/cmufs7elw001pnm2xr3b6fteb/3-plan.md` §2.11–§2.15. As built: `docs/epics-done/cmufs7elw001pnm2xr3b6fteb/REPORT.md`
 > and the "Phase 5 - as built" section of `docs/ideas/cmufkkgmx0001o02y6bnf52bq/DECISIONS.md`. The shield it projects is the shared
-> `EnemyShield` (`global/components/enemy_shield.gd`, see `docs/architecture/modules/global.md`); it repairs through
+> `EnemyShield` (`global/components/enemy_shield.gd`, see `docs/architecture/modules/global_combat.md`); it repairs through
 > `BaseEnemy.repair()` and drags through `BaseEnemy.accept_tow()`.
 
 ---

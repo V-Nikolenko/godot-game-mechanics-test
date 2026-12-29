@@ -12,7 +12,7 @@ and the *Testing* bullet of `PROJECT.md` (lines 346-417, second table).
 | 298-301 | `tests/integration/test_gut_local_patches.gd` | already there | tests/README.md → The exceptions |
 | 302-305 | `tests/integration/test_project_load_integrity.gd` | already there | tests/README.md → The exceptions |
 | 306-307 | and the boss family | already there | tests/README.md → The exceptions |
-| 308-312 | plus the boss-machinery and fortress gates | merged | tests/README.md → The exceptions; global.md → Boss phase ladder |
+| 308-312 | plus the boss-machinery and fortress gates | merged | tests/README.md → The exceptions; global_combat.md → Boss phase ladder |
 | 313 | and the Dreadnought family (Phase 12) | merged | dreadnought/ENEMY.md → Tests; tests/README.md → The exceptions |
 | 314 | (the space station's own files were retired | already there | tests/README.md → The exceptions |
 | 315-318 | which cover new code and so | already there | tests/README.md → The exceptions |
@@ -39,7 +39,7 @@ and the *Testing* bullet of `PROJECT.md` (lines 346-417, second table).
 | 410-418 | `tests/integration/test_ship_rotation_single_writer.gd` | already there | tests/README.md → The ship-rotation single-writer gate |
 | 419-424 | `tests/integration/test_enemy_mover_single_writer.gd` | already there | tests/README.md → The enemy-mover single-writer gate |
 | 425 | fires. A `RouteFollower` is the only override | already there | assault_routes.md → Flying a route |
-| 426-433 | `tests/integration/test_collision_layer_names.gd` | moved | tests/README.md → The exceptions; global.md → CollisionLayers |
+| 426-433 | `tests/integration/test_collision_layer_names.gd` | moved | tests/README.md → The exceptions; global_combat.md → CollisionLayers |
 | 434-441 | `tests/integration/test_enemy_contact_damage.gd::test_every | merged | tests/README.md → The exceptions |
 | 463-470 | `tests/integration/test_enemy_bullet_lifetime.gd` is an eighteenth | merged | enemy-roster.md → Enemy Rounds |
 | 470-473 | 18 s / 2400 px caps proves the sweep can reject | merged | enemy-roster.md → Enemy Rounds |
@@ -47,11 +47,11 @@ and the *Testing* bullet of `PROJECT.md` (lines 346-417, second table).
 | 488-489 | `test_bomber.gd`); what remains of them is | merged | bomber/ENEMY.md → Tests |
 | 489 | Level 1's specialists fly routes and attack on cues | already there | assault_levels.md → How to draw a level |
 | 489-493 | Behaviour | merged | tests/README.md → These are characterization tests |
-| 494 | **Guided rockets go round cover (Phase 19 t5):** | already there | global.md → Going round cover |
+| 494 | **Guided rockets go round cover (Phase 19 t5):** | already there | global_enemy_ai.md → Going round cover |
 | 494 | and a DUMB rocket or submunition still dies on it | merged | enemy-roster.md → Enemy rockets |
-| 494 | `RocketBatteryMount.pick_kind()` (only with | already there | global.md → Going round cover; missile_corvette/ENEMY.md → Behaviour |
+| 494 | `RocketBatteryMount.pick_kind()` (only with | already there | global_enemy_ai.md → Going round cover; missile_corvette/ENEMY.md → Behaviour |
 | 494 | A test that counts draws must run | moved | missile_corvette/ENEMY.md → Tests |
-| 494 | Gates `tests/unit/test_cover_detour.gd` | already there | global.md → Going round cover |
+| 494 | Gates `tests/unit/test_cover_detour.gd` | already there | global_enemy_ai.md → Going round cover |
 | 494 | (launch a ring at once | moved | enemy-roster.md → Enemy rockets |
 | 494 | A wreck placed outside the Assault world rect | moved | wreck/HAZARD.md → Lifetime |
 | 495-501 | The Phase 5 enemy rockets (`EnemyRocket` | merged | enemy-roster.md → Enemy rockets |
@@ -59,9 +59,9 @@ and the *Testing* bullet of `PROJECT.md` (lines 346-417, second table).
 | 502 | t8 adds the fight, hand-ticked in both harnesses | moved | missile_corvette/ENEMY.md → Tests |
 | 503 | `tests/integration/test_support_ship.gd` (t10) covers | merged | support_ship/ENEMY.md → Tests |
 | 503 | t11 adds the ward rows | merged | support_ship/ENEMY.md → Tests |
-| 504-506 | The Phase 5 shield, tow and view gates | merged | global.md → Enemy shields |
-| 506-507 | `tests/integration/test_base_enemy.gd` | already there | global.md → Ally hooks |
-| 508 | `tests/unit/test_enemy_world.gd` | moved | global.md → view_rect(tree) |
+| 504-506 | The Phase 5 shield, tow and view gates | merged | global_combat.md → Enemy shields |
+| 506-507 | `tests/integration/test_base_enemy.gd` | already there | global_enemy_ai.md → Ally hooks |
+| 508 | `tests/unit/test_enemy_world.gd` | moved | global_enemy_ai.md → view_rect(tree) |
 | 509 | Their level-1 pins and deadline rows were retired | history | docs/epics-done/cmug256uq0059m52wv34kmb52 |
 | 509-510 | `scripts/gate-time.sh` times the three gate steps | already there | tests/README.md → Gate time |
 | 511-513 | The Phase 3 behaviour specs for the Fighter | merged | tests/README.md → These are characterization tests |

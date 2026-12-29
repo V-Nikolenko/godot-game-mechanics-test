@@ -48,7 +48,7 @@ numbers inside a passage are history: the dossier `docs/epics-done/cmug256uq0059
 | 484 | **The Carrier on cue (Phase 15 t17):** | already there | assault_routes.md → Cues and route actions; carrier/ENEMY.md → On an Assault route |
 | 484 | **`carrier_hangars.gd` / `carrier.gd` name neither | moved | assault_routes.md → Three script cycles stay open |
 | 484 | Carrier spawns use `WORLD_X_VIEW_Y` | already there | carrier/ENEMY.md → On an Assault route |
-| 485 | **Boss escorts on routes (Phase 15 t18):** | already there | global.md → Boss reinforcements; space_fortress/ENEMY.md → Reinforcements |
+| 485 | **Boss escorts on routes (Phase 15 t18):** | already there | global_combat.md → Boss reinforcements; space_fortress/ENEMY.md → Reinforcements |
 
 ## The determinism test
 
@@ -72,7 +72,7 @@ fighter pair fire early. The Assault escorts fly routes, so the overrides do not
 | `BaseEnemy.step_emp()` | line 255: written as `BaseEnemy.step_emp(delta)` |
 | `BigAsteroid.rng_seed` | line 259: written as `BigAsteroid` gained `rng_seed` |
 | `LaserTenderRouteActions.launch_pair(route_a, route_b, beam_on, beam_off)` | line 483: the same signature, wrapped over two lines in `assault.md` |
-| `ReinforcementBay.assault_routes` | line 485: written as `assault_routes` under `ReinforcementBay` in `global.md` |
+| `ReinforcementBay.assault_routes` | line 485: written as `assault_routes` under `ReinforcementBay` in `global_combat.md` |
 | `RouteActions.start()` | line 255: written as `RouteActions.start(action, params)` |
 | `SupportShip.project_shield()` | line 482: written as `SupportShip.project_shield(ward, arc)` |
 | `WaveBuilder.straight_route(speed_units, angle, at_x, at_y)` | line 259: written with the default values |

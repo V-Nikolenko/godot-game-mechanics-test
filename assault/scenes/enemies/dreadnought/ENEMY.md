@@ -264,7 +264,7 @@ puffs live in world space (Assault: they stay put while the camera pans) and spa
 is t13's (see *Art*). Risk lever if the hazard count costs gate time: `wake_spacing` 48 → 64.
 
 - **Where it lives (Phase 18 t9):** the spacing, the puffs, the cap and the counters are the shared `WakeTrail` (`global/boss/wake_trail.gd`,
-  [global.md](../../../../docs/architecture/modules/global.md) → *Capital-ship exhaust trail*; unit gate `tests/unit/test_wake_trail.gd`).
+  [global_combat.md](../../../../docs/architecture/modules/global_combat.md) → *Capital-ship exhaust trail*; unit gate `tests/unit/test_wake_trail.gd`).
   `DreadnoughtBrain._tick_wake()` keeps the phases it burns in and the `listing` factors.
 
 ## The critical ram (t10, plan §2.10)
@@ -273,7 +273,7 @@ In `critical` with at least one engine (`ram_enabled`, `movement_snapshot()[6]`,
 Corvette's cycle: HUNT → LINE_UP → WIND_UP → CHARGE → RECOVER → HUNT. Never in `crippled` (both engines gone: HOLD, the cycle is cancelled at once).
 
 - **Where it lives (Phase 18 t8):** the steps, the aim, the freeze, the lane, the boost and the contact damage are the shared `RamCycle` (`global/boss/ram_cycle.gd`,
-  [global.md](../../../../docs/architecture/modules/global.md) → *Capital-ship ram*; unit gate `tests/unit/test_ram_cycle.gd`). `DreadnoughtBrain` keeps the start conditions,
+  [global_combat.md](../../../../docs/architecture/modules/global_combat.md) → *Capital-ship ram*; unit gate `tests/unit/test_ram_cycle.gd`). `DreadnoughtBrain` keeps the start conditions,
   the timers, the turning, the speed of each step, the Assault dive cone and edge limit, the engine lights, and `phase` (`_on_ram_step()`). It hands the config's ram numbers over once, in `bind()`.
 - **Start:** `ram_first_delay` 2.0 s after `critical` entry, `ram_cooldown` 8.0 s after a completed cycle, `ram_retry_delay` 2.0 s after an abort, **and** no own fan
   rocket live and the rack not mid-charge (a rocket must never fly into the charging hull's path; gate rule 1 refuses the rack from LINE_UP to the end of CHARGE).
@@ -400,7 +400,7 @@ hurtbox and the hull's sockets are exact.
 ## Tests
 
 **A row that keeps a wreck inside the hull across physics frames frees or disables its `HullCrusher`**, or the wreck is crushed
-([global.md](../../../../docs/architecture/modules/global.md) → *Hazards*).
+([global_hazards.md](../../../../docs/architecture/modules/global_hazards.md) → *Hull crushing*).
 
 **Spawn and test a Dreadnought through `tests/helpers/dreadnought_fixture.gd`.** Behaviour rows run in both harnesses. A movement row spawns with `opts.bare`: every
 `MountSlots` is freed before the hull enters the tree, so no gun is built. A bare hull also draws a different random sequence, so a row

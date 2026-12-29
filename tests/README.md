@@ -338,7 +338,7 @@ The **boss family** — `integration/test_station_assault_section.gd`, `test_las
 suites (`test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`, `test_fortress_sprites.gd`,
 `test_level1_fortress_section.gd`), the shared boss-machinery gates (`unit/test_boss_phase_driver.gd`, `test_boss_phase_rules.gd`,
 `test_boss_reinforcements.gd`, `test_shield_sector.gd`, `test_turret_mount_variants.gd`; see
-[global.md](../docs/architecture/modules/global.md) → *Boss phase ladder*) and the Dreadnought's suites (its
+[global_combat.md](../docs/architecture/modules/global_combat.md) → *Boss phase ladder*) and the Dreadnought's suites (its
 [ENEMY.md](../assault/scenes/enemies/dreadnought/ENEMY.md) → *Tests*) — are the other exceptions, for a different reason: the boss, the `station_assault` section, the boss machinery
 and `RadialAttackPattern` are all **new code**, so their tests assert intended behaviour rather than pinning existing quirks. The
 legacy space station and its own seven test files were retired in Phase 11 t11; every invariant they proved is proved on the fortress
@@ -1281,7 +1281,7 @@ For a new scene `assault/scenes/enemies/<dir>/<dir>.tscn` with a `BaseEnemy` roo
 | Duty | Fails without it | Detail |
 |---|---|---|
 | A `<dir>_config.tres` with a `threat_cost`, listed in the test's table | `test_threat_cost.gd` | [Enemy roster](../docs/enemy-roster.md) → *Threat costs* |
-| A difficulty map on the config, or an `EXEMPT` reason | `test_difficulty_roster.gd` | [Enemy difficulty](../docs/architecture/modules/global.md#enemy-difficulty-the-seam-the-maps-and-the-applier-phase-16-t3) |
+| A difficulty map on the config, or an `EXEMPT` reason | `test_difficulty_roster.gd` | [Enemy difficulty](../docs/architecture/modules/global_enemy_ai.md#enemy-difficulty) |
 | A pool rule or `POOL_EXEMPT` reason for a tuned family's scene pools; `MINE_DROPPERS` for a mine layer | `test_difficulty_roster.gd` | [Difficulty in tests](#difficulty-in-tests-phase-16) |
 | A both-modes entry | `test_mode_compatibility.gd` | [Both modes](#both-modes-phase-17-a-new-enemy-owes-an-entry) |
 | Route actions for a `WaveBuilder` enemy with an `EnemyMover`, or a `ROUTE_EXEMPT` reason | `test_mode_compatibility.gd` | [Cues and route actions](../docs/architecture/modules/assault_routes.md#cues-and-route-actions) |
@@ -1292,7 +1292,7 @@ For a new scene `assault/scenes/enemies/<dir>/<dir>.tscn` with a `BaseEnemy` roo
 | A contact hitbox geometry roster row | `test_contact_hitbox_geometry.gd` | [The exceptions](#the-exceptions-the-integrity-tests-the-boss-tests-the-module-unlock-gate-and-the-enemy-contact-damage-invariant) |
 | A hurtbox roster row | `test_enemy_hurtbox_geometry.gd` | [The exceptions](#the-exceptions-the-integrity-tests-the-boss-tests-the-module-unlock-gate-and-the-enemy-contact-damage-invariant) |
 | A readable outline and a size class | `test_sprite_readability.gd` | [Coverage today](#coverage-today) |
-| A scaled `StateLight` or a `NO_LIGHT` reason, and no light covered by art | `test_state_light_sizes.gd` | [StateLight](../docs/architecture/modules/global.md#statelight--state_lightgd) |
+| A scaled `StateLight` or a `NO_LIGHT` reason, and no light covered by art | `test_state_light_sizes.gd` | [StateLight](../docs/architecture/modules/global_enemy_ai.md#statelight) |
 
 ### Both modes (Phase 17): a new enemy owes an entry
 
@@ -1372,7 +1372,7 @@ only; behaviour detail stays in the family's own suite.
   node and failed with an *Unexpected Error* and no assertion to point at).
 - **`ScoreTracker._process` resets any forced combo to 1.0 on the first frame** when `_combo_decay_remaining` is 0, and
   `start_tracking()` turns `_process` on. Call `tracker.set_process(false)` and assert on `tracker.get("_combo")`.
-- **A heavy hull crushes a wreck inside it** (`HullCrusher`, [global.md](../docs/architecture/modules/global.md) → *Hazards*):
+- **A heavy hull crushes a wreck inside it** (`HullCrusher`, [global_hazards.md](../docs/architecture/modules/global_hazards.md) → *Hull crushing*):
   a row that keeps a wreck there across physics frames frees or disables the crusher.
 - **A test wreck drifts unless you stop it after it enters the tree.** Godot switches physics processing back on when a node
   with `_physics_process()` becomes ready, so call `set_physics_process(false)` after `add_child()`, or an Assault wreck drifts

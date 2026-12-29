@@ -44,7 +44,7 @@ the documents for the setting's name and the old value.
    | `assault/` | [assault.md](../../../docs/architecture/modules/assault.md); levels and spawning: [assault_levels.md](../../../docs/architecture/modules/assault_levels.md); routes: [assault_routes.md](../../../docs/architecture/modules/assault_routes.md) |
    | `open_space/` | [open_space.md](../../../docs/architecture/modules/open_space.md) |
    | `infiltration/` | [infiltration.md](../../../docs/architecture/modules/infiltration.md) |
-   | `global/` | [global.md](../../../docs/architecture/modules/global.md) |
+   | `global/` | [global.md](../../../docs/architecture/modules/global.md); combat and bosses: [global_combat.md](../../../docs/architecture/modules/global_combat.md); enemy AI: [global_enemy_ai.md](../../../docs/architecture/modules/global_enemy_ai.md); hazards and locks: [global_hazards.md](../../../docs/architecture/modules/global_hazards.md) |
    | `boot/`, `cutscenes/`, `dialog/` | [shell.md](../../../docs/architecture/modules/shell.md) |
    | `tests/` | [tests/README.md](../../../tests/README.md) |
 
@@ -54,7 +54,7 @@ the documents for the setting's name and the old value.
    the autoload set or the shared-systems list changed. Never add a bullet under its *Conventions*: a code rule goes
    into [the coding standards](../../../docs/standards/gdscript.md).
 5. **Shared parts have no page of their own.** A shared component: its integration recipe or list in
-   [global.md](../../../docs/architecture/modules/global.md). A ship module:
+   [global.md](../../../docs/architecture/modules/global.md) or the file its *Where the rest is* table names. A ship module:
    [SHIP_MODULES.md](../../../global/ship_modules/SHIP_MODULES.md), until it has a page under `docs/game/upgrades/`.
 6. **Update the element's own document:**
    - added: [create it](#create-a-document);

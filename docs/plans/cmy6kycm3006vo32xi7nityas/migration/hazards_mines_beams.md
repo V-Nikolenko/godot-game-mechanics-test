@@ -7,9 +7,9 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 179-180 | **Hazards are sampled by the body | already there | global.md → Hazards; PROJECT.md → Conventions |
-| 180-182 | **A laser wall is a segment hazard | already there | global.md → A laser wall is a segment |
-| 182-187 | Phase 6 gates: `tests/unit/test_hazards.gd` | merged | global.md → Hazard gates |
+| 179-180 | **Hazards are sampled by the body | already there | global_hazards.md → The hazard contract; PROJECT.md → Conventions |
+| 180-182 | **A laser wall is a segment hazard | already there | global_hazards.md → A laser wall is a segment |
+| 182-187 | Phase 6 gates: `tests/unit/test_hazards.gd` | merged | global_hazards.md → Hazard gates |
 | 187 | (the old level-1 exit guard is replaced | already there | assault_levels.md → Layout lint |
 
 ## Mines, minefields and the Mine Layer
@@ -17,15 +17,15 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
 | 188-189 | **Mines are one family | merged | MINES.md → Variants; assault.md → The family |
-| 189-190 | A mine **registers as a | merged | MINES.md → Rules every mine follows; global.md → Hazards |
+| 189-190 | A mine **registers as a | merged | MINES.md → Rules every mine follows; global_hazards.md → The hazard contract |
 | 190-192 | its `Hostility` is `PLAYER` | already there | MINES.md → Rules every mine follows |
-| 192-193 | A pulse mine's `PlayerBase.apply_boost_disruption()` | already there | global.md → Boost disruption |
-| 193-194 | an EMP mine goes through the one | already there | global.md → EMP, Phase 9; MINES.md → Variants |
+| 192-193 | A pulse mine's `PlayerBase.apply_boost_disruption()` | already there | global_hazards.md → Boost disruption |
+| 193-194 | an EMP mine goes through the one | already there | global_hazards.md → EMP, Phase 9; MINES.md → Variants |
 | 193-194 | whose Ph7 player effect is a stand-in | history | docs/epics-done/cmug23omu000lm52wu7rak0q5/REPORT.md (t7) |
 | 194 | **The Mine Layer's mines persist | already there | mine_layer/ENEMY.md → Gates |
 | 194-196 | Never name | already there | MINES.md → Rules every mine follows; MINES.md → Trap |
 | 196-198 | Phase 7 gates: `tests/integration/test_enemy_mines.gd` | already there | MINES.md → Tests; minefield/HAZARD.md → Tests; mine_layer/ENEMY.md → Gates |
-| 199-200 | `test_player_boost_disruption.gd` (both ships | already there | global.md → Boost disruption; MINES.md → Tests; mine_layer/ENEMY.md → Gates |
+| 199-200 | `test_player_boost_disruption.gd` (both ships | already there | global_hazards.md → Boost disruption; MINES.md → Tests; mine_layer/ENEMY.md → Gates |
 | 200 | (its level-1 pin and deadline rows | history | docs/epics-done/cmug256uq0059m52wv34kmb52/REPORT.md (t20b) |
 | 201 | (pre-approved levers on `mine.tscn` | merged | MINES.md → Rules every mine follows |
 
@@ -78,6 +78,6 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Name | Why |
 |---|---|
-| `EmpPulse.emit()` | line 193: written with its arguments, `EmpPulse.emit(tree, at, radius, …)`, in `global.md` → *Hazards* |
+| `EmpPulse.emit()` | line 193: written with its arguments, `EmpPulse.emit(tree, at, radius, …)`, in `global_hazards.md` → *EMP* |
 | `Mode { STATIC, CYCLE }` | line 215: `laser_fence/STRUCTURE.md` → *Modes* lists `STATIC` and `CYCLE` and writes `Mode.STATIC` or `Mode.CYCLE` |
 | `class_name PulseRing` | line 211: `BEAMS.md` writes that `PulseRing` is a different, visual-only ring |

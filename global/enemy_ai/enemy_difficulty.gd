@@ -16,8 +16,8 @@ extends RefCounted
 ## Every number in FACTORS is a judgement; none was play-tested.
 ##
 ## Below FACTORS: the per-config maps, their merge (`merged_maps()`), their validator (`map_issues()`) and the applier (`apply()`,
-## `apply_to_object()`) that `BaseEnemy`'s difficulty seam calls once per enemy (Phase 16 t3; docs/architecture/modules/global.md ->
-## "Enemy difficulty").
+## `apply_to_object()`) that `BaseEnemy`'s difficulty seam calls once per enemy (Phase 16 t3;
+## docs/architecture/modules/global_enemy_ai.md -> "Enemy difficulty").
 
 ## Append-only: the value is saved by name, the bit is used in layout masks.
 enum Level { EASY, NORMAL, HARD, VERY_HARD }

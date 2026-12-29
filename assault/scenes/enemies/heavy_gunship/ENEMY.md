@@ -292,7 +292,7 @@ The gate files are listed under [Files](#files). Rules for a new test:
   The helper scales `Engine.time_scale` by 1e-6 until `after_each`, so the delta is about 0 on any machine; waiting for a short frame instead failed
   on a slow one. The row awaits no physics frame afterwards, because none would come.
 - A row that keeps a wreck inside the hull across physics frames frees or disables its `HullCrusher`, or the wreck is crushed
-  ([global.md](../../../../docs/architecture/modules/global.md) → *Hazards*).
+  ([global_hazards.md](../../../../docs/architecture/modules/global_hazards.md) → *Hull crushing*).
 - A test that needs a ship with no brain uses the [Bonus Drone](../bonus_drone/ENEMY.md), not this one.
 
 ## Files

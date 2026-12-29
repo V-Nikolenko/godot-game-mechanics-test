@@ -7,28 +7,28 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 47 | **Bosses are built from `global/boss/` | merged | global.md → Boss phase ladder |
-| 47 | the Space Fortress (`assault/scenes/enemies/space_fortress/` | already there | space_fortress/ENEMY.md → The armoured hull; space_fortress/ENEMY.md → Phase ladder; global.md → Boss phase ladder; global.md → Boss reinforcements |
+| 47 | **Bosses are built from `global/boss/` | merged | global_combat.md → Boss phase ladder |
+| 47 | the Space Fortress (`assault/scenes/enemies/space_fortress/` | already there | space_fortress/ENEMY.md → The armoured hull; space_fortress/ENEMY.md → Phase ladder; global_combat.md → Boss phase ladder; global_combat.md → Boss reinforcements |
 | 47 | The Phase 12 **Dreadnought** | already there | dreadnought/ENEMY.md → Role |
 | 47 | shell built in t6, spawn and test through | merged | dreadnought/ENEMY.md → Spawn and test a Dreadnought |
 | 47 | movement in t7, where the brain owns the heading | merged | dreadnought/ENEMY.md → Movement |
 | 47 | weapons in t8, every WEAPON mount bound | already there | dreadnought/ENEMY.md → The per-part gate |
 | 47 | a movement row spawns `opts.bare` | moved | dreadnought/ENEMY.md → Spawn and test a Dreadnought |
-| 47 | its wake in t9 | already there | dreadnought/ENEMY.md → Engine wake; global.md → Capital-ship exhaust trail |
-| 47 | its critical ram in t10 | already there | dreadnought/ENEMY.md → The critical ram; global.md → Capital-ship ram |
+| 47 | its wake in t9 | already there | dreadnought/ENEMY.md → Engine wake; global_combat.md → Capital-ship exhaust trail |
+| 47 | its critical ram in t10 | already there | dreadnought/ENEMY.md → The critical ram; global_combat.md → Capital-ship ram |
 | 47 | its bays in t11 | already there | dreadnought/ENEMY.md → Interceptors from a wrecked weapon |
 | 47 | its Assault bullet density in t12 | already there | dreadnought/ENEMY.md → Measured Assault density; dreadnought/ENEMY.md → Art |
 | 47 | and its hub draw 22 in t14 | already there | dreadnought/ENEMY.md → Hub placement; dreadnought/ENEMY.md → Role; dreadnought/ENEMY.md → Design checklist |
-| 47 | It is the second: all eight parts | already there | dreadnought/ENEMY.md → Two phase tracks; global.md → Boss phase ladder |
-| 47 | Never call a boss a "station" | merged | global.md → Boss phase ladder; dreadnought/ENEMY.md → Role; space_fortress/ENEMY.md → Role |
+| 47 | It is the second: all eight parts | already there | dreadnought/ENEMY.md → Two phase tracks; global_combat.md → Boss phase ladder |
+| 47 | Never call a boss a "station" | merged | global_combat.md → Boss phase ladder; dreadnought/ENEMY.md → Role; space_fortress/ENEMY.md → Role |
 
 ## Destructible parts and their guns
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 116-120 | **A large enemy is built from destructible parts | already there | global.md → Destructible parts of a large enemy |
-| 121 | weapons (`EnergyHitScan`) never search that group | already there | global.md → Destructible parts of a large enemy; assault.md → EnergyHitScan |
-| 122 | **A part carries guns (Phase 10 t3):** | merged | global.md → Destructible parts of a large enemy; assault.md → TurretMount extends Node2D |
+| 116-120 | **A large enemy is built from destructible parts | already there | global_combat.md → Destructible parts |
+| 121 | weapons (`EnergyHitScan`) never search that group | already there | global_combat.md → Destructible parts; assault.md → EnergyHitScan |
+| 122 | **A part carries guns (Phase 10 t3):** | merged | global_combat.md → Destructible parts; assault.md → TurretMount extends Node2D |
 | 122 | and a mount's `traverse_deg` (360 = unlimited | merged | assault.md → TurretMount extends Node2D |
 | 123-125 | **Each gun checks its own line (Phase 19 t2):** | merged | assault.md → TurretMount extends Node2D |
 | 125-126 | Gate `tests/integration/test_gun_line_of_sight.gd` | merged | tests/README.md → Traps the boss tests had to work around; assault.md → TurretMount extends Node2D |
@@ -48,15 +48,15 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
 | 147-150 | **Capital wreck pieces (Phase 19 t10, t11):** | already there | wreck/HAZARD.md → Capital ship pieces and the ghost; assault.md → Capital wreck pieces |
-| 151-153 | **The four heavy hulls crush wrecks (Phase 19 t12):** | already there | global.md → Hull crushing; assault.md → The four heavy hulls crush wrecks |
-| 153-154 | A row that wants a wreck to stay inside | moved | tests/README.md → Traps the boss tests had to work around; global.md → Hull crushing |
+| 151-153 | **The four heavy hulls crush wrecks (Phase 19 t12):** | already there | global_hazards.md → Hull crushing; assault.md → The four heavy hulls crush wrecks |
+| 153-154 | A row that wants a wreck to stay inside | moved | tests/README.md → Traps the boss tests had to work around; global_hazards.md → Hull crushing |
 | 154 | Gate: the crushing rows of | already there | wreck/HAZARD.md → A capital hull crushes it |
-| 155-157 | **A big hull is reached at its hull (Phase 19 t6):** | already there | global.md → Hazards; space_fortress/ENEMY.md → Stats; heavy_gunship/ENEMY.md → Stats |
-| 158-160 | **Enemy beams and rings hurt parts too (Phase 19 t17):** | merged | assault.md → EnergyHitScan; global.md → Destructible parts of a large enemy; space_fortress/ENEMY.md → Stats |
-| 161-164 | **The Carrier and the Fortress have mass (Phase 19 t7):** | already there | carrier/ENEMY.md → Hazards and wells; space_fortress/ENEMY.md → Brain; global.md → Hazards; global.md → Enemy AI |
-| 165-167 | **The Dreadnought steers by its heading (Phase 19 t8):** | already there | dreadnought/ENEMY.md → Steering round danger; global.md → Hazards |
-| 168-170 | **Danger zones (Phase 19 t13):** | merged | space_fortress/ENEMY.md → Danger zones; dreadnought/ENEMY.md → Herding; global.md → Hazards |
-| 171-173 | **Hazard tactics by difficulty (Phase 20 t11):** | merged | global.md → Late-system integration |
+| 155-157 | **A big hull is reached at its hull (Phase 19 t6):** | already there | global_hazards.md → The hazard contract; space_fortress/ENEMY.md → Stats; heavy_gunship/ENEMY.md → Stats |
+| 158-160 | **Enemy beams and rings hurt parts too (Phase 19 t17):** | merged | assault.md → EnergyHitScan; global_combat.md → Destructible parts; space_fortress/ENEMY.md → Stats |
+| 161-164 | **The Carrier and the Fortress have mass (Phase 19 t7):** | already there | carrier/ENEMY.md → Hazards and wells; space_fortress/ENEMY.md → Brain; global_hazards.md → The hazard contract; global_enemy_ai.md → Enemy AI |
+| 165-167 | **The Dreadnought steers by its heading (Phase 19 t8):** | already there | dreadnought/ENEMY.md → Steering round danger; global_hazards.md → The hazard contract |
+| 168-170 | **Danger zones (Phase 19 t13):** | merged | space_fortress/ENEMY.md → Danger zones; dreadnought/ENEMY.md → Herding; global_hazards.md → The hazard contract |
+| 171-173 | **Hazard tactics by difficulty (Phase 20 t11):** | merged | global_enemy_ai.md → Late-system integration |
 
 ## The rest of Phase 19
 
@@ -72,10 +72,10 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | Name | Why |
 |---|---|
 | `DreadnoughtBrain._herd_side()` | line 169: `dreadnought/ENEMY.md` → *Herding* writes `_herd_side()` |
-| `EnemyMover.avoid_by_heading` | line 165: written as `avoid_by_heading` in `global.md` → *Hazards* and `dreadnought/ENEMY.md` |
+| `EnemyMover.avoid_by_heading` | line 165: written as `avoid_by_heading` in `global_hazards.md` → *How enemies feel and avoid hazards* and `dreadnought/ENEMY.md` |
 | `FortressBrain._tick_core_ring()` | line 139: `space_fortress/ENEMY.md` → *Core ring cue* writes `_tick_core_ring()` |
 | `FortressBrain.pick_station_point()` | line 168: `space_fortress/ENEMY.md` → *Brain* writes `pick_station_point()` |
-| `Hazards.pulse_damage()` | line 155: written as `pulse_damage` in the `Hazards` rows of `global.md` → *Hazards* |
+| `Hazards.pulse_damage()` | line 155: written as `pulse_damage` in the `Hazards` rows of `global_hazards.md` → *The hazard contract* |
 | `TurretMount.Variant.HEAVY_CANNON` | line 122: written as `HEAVY_CANNON`; "the first shooter of that round" is history, and the round's shooter is in `assault.md` (the Heavy Shell is the heavy cannon mounts') |
 | `TurretMountSlot.traverse_deg_override` | line 122: written as a slot's `traverse_deg_override` |
 | `begin_spin()` | line 137: written as `begin_spin(0)` |

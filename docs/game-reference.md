@@ -171,7 +171,7 @@ Verbs, sizes, distances and where each one appears:
 
 | Name | What it is | Status | Document |
 |---|---|---|---|
-| Shield slots | Extra shield charges that the ship keeps for good. | Implemented | [global.md](architecture/modules/global.md#shield--shield_componentgd-bubble_shieldtscn-ordering-in-damage_reactiongd) |
+| Shield slots | Extra shield charges that the ship keeps for good. | Implemented | [global_combat.md](architecture/modules/global_combat.md#shield) |
 | Boost charges | Extra boosts that the Open Space ship can hold, kept for good. | Implemented | [open_space.md](architecture/modules/open_space.md#323-the-cost--boostmeter) |
 
 ## Pickups
@@ -227,7 +227,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 
 | Name | What it is | Status | Document |
 |---|---|---|---|
-| Health, armour and shields | How hull, shield charges and enemy armour decide what a hit does. | Implemented | [global.md](architecture/modules/global.md#5-integration-recipes--how-to-add-x-to-an-entity) |
+| Health, armour and shields | How hull, shield charges and enemy armour decide what a hit does. | Implemented | [global_combat.md](architecture/modules/global_combat.md#health) |
 | Overheat | Firing heats the guns, and too much heat stops them until they cool. | Implemented | [global.md](architecture/modules/global.md#overheat--overheat_componentgd) |
 | Dash | A double-tapped burst of movement in Assault, which slips through attacks when it rolls sideways. | Implemented | [assault.md](architecture/modules/assault.md#player-ship) |
 | Open Space flight and boost | Flying with inertia round the hub and spending charges on bursts of speed. | Implemented | [open_space.md](architecture/modules/open_space.md#32-player-entity--openspaceplayership) |
@@ -241,12 +241,12 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Skill challenges | Timed moments in a level that pay a bonus for getting through unhurt. | Implemented | [assault-spawning-scoring-internals.md](assault-spawning-scoring-internals.md#4-skill-challenges) |
 | Waves and level layouts | A level is drawn in the editor as waves of ships and timed events. | Implemented | [assault_levels.md](architecture/modules/assault_levels.md#how-to-draw-a-level) |
 | Enemy routes | Drawn paths that Assault ships fly, attacking at marked points. | Implemented | [assault_routes.md](architecture/modules/assault_routes.md#route-data) |
-| Difficulty | The chosen setting changes how enemies behave and what appears, not how tough they are. | Implemented | [global.md](architecture/modules/global.md#enemy-difficulty-the-seam-the-maps-and-the-applier-phase-16-t3) |
+| Difficulty | The chosen setting changes how enemies behave and what appears, not how tough they are. | Implemented | [global_enemy_ai.md](architecture/modules/global_enemy_ai.md#enemy-difficulty) |
 | Encounters | Groups of hub enemies that appear, give chase, give up and come back. | Implemented | [open_space.md](architecture/modules/open_space.md#the-encounter-director) |
-| Squads and messages | Ships of a group tell each other what has happened, and some change tactics. | Implemented | [global.md](architecture/modules/global.md#squadcomms--squad_commsgd-phase-14-t2) |
-| Boss phases and reinforcements | Large ships change their behaviour as they are damaged and launch escorts. | Implemented | [global.md](architecture/modules/global.md#boss-phase-ladder--bossboss_phasegd-bossboss_phase_drivergd-enemy-rework-phase-11-t1) |
-| Destructible parts | Large enemies are made of guns, engines and cores that are destroyed one by one. | Implemented | [global.md](architecture/modules/global.md#destructible-parts-of-a-large-enemy--enemy_modulegd-modular_hullgd-enemy-rework-phase-10) |
-| Hazards | Dangers in the world that hurt, pull or block, and that enemies steer round. | Implemented | [global.md](architecture/modules/global.md#hazards--globalhazards-enemy-rework-phase-6) |
+| Squads and messages | Ships of a group tell each other what has happened, and some change tactics. | Implemented | [global_enemy_ai.md](architecture/modules/global_enemy_ai.md#squadcomms) |
+| Boss phases and reinforcements | Large ships change their behaviour as they are damaged and launch escorts. | Implemented | [global_combat.md](architecture/modules/global_combat.md#boss-phase-ladder) |
+| Destructible parts | Large enemies are made of guns, engines and cores that are destroyed one by one. | Implemented | [global_combat.md](architecture/modules/global_combat.md#destructible-parts) |
+| Hazards | Dangers in the world that hurt, pull or block, and that enemies steer round. | Implemented | [global_hazards.md](architecture/modules/global_hazards.md#the-hazard-contract) |
 | Wrecks and cover | Dead hulls that stop shots and block sight for both sides. | Implemented | [HAZARD.md](../assault/scenes/hazards/wreck/HAZARD.md) |
 | Ability jamming and EMP | Jamming fields and pulses that shut off abilities and stun ships. | Implemented | [PROJECT.md](architecture/PROJECT.md#conventions) |
 | Mission select and unlocking | Choosing a mission at a destination, with later ones locked until earlier ones are done. | Implemented | [open_space.md](architecture/modules/open_space.md#35-mission-select-overlay--missionselectmenu--missionlistitem) |

@@ -109,9 +109,9 @@ wait for their own pages; new text does not go here.
   parent* so it survives the owner's death, following `ExplosionEffect`'s pattern, since a child
   node dies with its parent in the same frame it would need to be detected in). `BaseEnemy.
   suspend_ai()` arms the profile, so a route-driven rammer still hurts on contact. Recipe:
-  [global.md](modules/global.md) → *ContactProfile and ContactBlast*.
+  [global_combat.md](modules/global_combat.md) → *ContactProfile and ContactBlast*.
 - **Open Space enemies belong to encounters, not to the camera (Phase 13).** `EncounterDirector` (`open_space/systems/encounters/`, a child of `SectorHub`, never of `EnemyContainer`) spawns the hub's ambient patrols, paced dynamic encounters and the Salvage Drone event; membership is a registry (ships stay flat in `EnemyContainer`, because `BulletPool` resolves its container as the ship's grandparent). An enemy leaves only by dying, by its launcher's warp-out, or through `EncounterDirector._tick_cleanup()`, the **only non-death removal path** (a cleared dynamic encounter the player left beyond its reach + 1200 px for 30 s); never by camera, screen or distance culling. The lifecycle (VISIBLE → FAR → SEARCHING → REENGAGE, RETURNING, LEASHED) is `AnchorIdle`'s, opt-in through an `EncounterTether`; a brain with no tether is bit-identical to before and Assault never builds one. The director writes no motion (single writer rule). Gates: `test_open_space_no_camera_despawn.gd`, `test_encounter_director.gd`, `test_encounter_dynamic.gd`, `test_encounter_cleanup.gd`, `test_encounter_children.gd`. See [open_space.md](modules/open_space.md) → *Encounters*.
-- **Open Space encounters share a message channel (Phase 14).** `SquadComms` (`global/enemy_ai/squad_comms.gd`, `RefCounted`) is owned by each `Encounter` and handed to every member's `EnemyBrain.comms` by `EncounterDirector` (null in Assault and for scene-placed enemies). Eight append-only message types (`TARGET_MARKED`, `BEGIN_ATTACK`, `PLAYER_BOOSTING`, `ALLY_DAMAGED`, `ALLY_DESTROYED`, `RETREAT`, `REPOSITION`, `FORMATION_BROKEN`) are **facts, never orders**; delivery is one tick late (outbox flushed last in `Encounter.tick()`), a sender never reads its own message, and a brain handed a channel reads no history (the `comms` setter floors its cursor at `last_seq`, so a joiner never reacts to the message that summoned it). A reaction is a bounded impulse read in the phase where the family decides anyway, never interrupting a committed phase, with a per-receiver cooldown; every reaction test carries a comms-off control. `AnchorIdle.Lifecycle.REGROUPING` (appended) is the 2.5 s collapse `Encounter` orders on survivors when `FORMATION_BROKEN` posts; the `strike_group.reinforcement` Carrier is summoned once by the director after a break. `IdleProfile` (`global/enemy_ai/idle_profile.gd`; RING / LOOP / FIGURE_EIGHT / BURSTS / FORMATION / ESCORT, mover requests only, own rng) gives each family its idle motion via `config.idle_profile`. Nothing in it was play-tested. See [global.md](modules/global.md) → *SquadComms*, [open_space.md](modules/open_space.md) → *Encounters*.
+- **Open Space encounters share a message channel (Phase 14).** `SquadComms` (`global/enemy_ai/squad_comms.gd`, `RefCounted`) is owned by each `Encounter` and handed to every member's `EnemyBrain.comms` by `EncounterDirector` (null in Assault and for scene-placed enemies). Eight append-only message types (`TARGET_MARKED`, `BEGIN_ATTACK`, `PLAYER_BOOSTING`, `ALLY_DAMAGED`, `ALLY_DESTROYED`, `RETREAT`, `REPOSITION`, `FORMATION_BROKEN`) are **facts, never orders**; delivery is one tick late (outbox flushed last in `Encounter.tick()`), a sender never reads its own message, and a brain handed a channel reads no history (the `comms` setter floors its cursor at `last_seq`, so a joiner never reacts to the message that summoned it). A reaction is a bounded impulse read in the phase where the family decides anyway, never interrupting a committed phase, with a per-receiver cooldown; every reaction test carries a comms-off control. `AnchorIdle.Lifecycle.REGROUPING` (appended) is the 2.5 s collapse `Encounter` orders on survivors when `FORMATION_BROKEN` posts; the `strike_group.reinforcement` Carrier is summoned once by the director after a break. `IdleProfile` (`global/enemy_ai/idle_profile.gd`; RING / LOOP / FIGURE_EIGHT / BURSTS / FORMATION / ESCORT, mover requests only, own rng) gives each family its idle motion via `config.idle_profile`. Nothing in it was play-tested. See [global_enemy_ai.md](modules/global_enemy_ai.md) → *SquadComms*, [open_space.md](modules/open_space.md) → *Encounters*.
 - **Drones and fighters in a group share roles through a board; encounters also have a deferred `SquadComms` channel beside it (above), the board itself is not a message bus.** `SquadController`
   (`global/enemy_ai/squad_controller.gd`, `RefCounted`) assigns `LEAD`/`FLANK_LEFT`/
   `FLANK_RIGHT`/`REAR` and reassigns them the instant the lead leaves — it moves nothing itself,
@@ -125,24 +125,24 @@ wait for their own pages; new text does not go here.
   a tether's `idle_tier` (every non-bespoke encounter member) also makes a calm IDLE member far from the player think once in
   6 ticks (`EnemyBrain.idle_tier_skip()`, asked by `BaseEnemy._physics_process`), its mover repeating the last request and still
   stepping in between; never in Assault. Recipes:
-  [global.md](modules/global.md) → *SquadController*, *AnchorIdle*.
+  [global_enemy_ai.md](modules/global_enemy_ai.md) → *SquadController*, *AnchorIdle*.
 - **A route ship's brain is suspended and it acts only through cues (Ph15).** A `RouteFollower` suspends the brain
   (`suspend_ai()`, `on_suspended()`), and the ship fires, dashes or drops ordnance only when a `RouteCue` runs one of its
   family's `RouteActions` (`<root script>_route_actions.gd`); it draws no random numbers. The rail fallbacks (a
   self-timed legacy weapon built from `rail_*` config fields, `SniperTelegraph`'s rail cycle, the Bomber's `_process`
   clock) were deleted in Phase 15 t11-t14, and the rails themselves (`EnemyPathMover`, `.move()`) in t23. The Ram
-  Corvette keeps its ARMOR contact armed. Recipe: [global.md](modules/global.md) → *Enemy AI*.
+  Corvette keeps its ARMOR contact armed. Recipe: [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
 - **Armour is a deflection rule on a full-size hurtbox, built from breakable parts (Ph4).** An armoured enemy keeps one
   full-size `HurtBox` and answers `is_armored()` / `deflects_hit(hit_box)`; the breakable parts are `ArmorPlate`s
   (`global/components/armor_plate.gd`) under a group node (`Plates`), never direct children of the enemy root, so the
   hurtbox-geometry gate still sees one hurtbox covering the body. A plate breaks on a rocket, or on a projectile that
   answers `is_high_impact()` (the player's Sniper Shot), and glances off anything else. A mask-based armour is rejected:
-  it silently consumes bullets. Recipe: [global.md](modules/global.md) → *Armour that deflects bullets but breaks to rockets*.
+  it silently consumes bullets. Recipe: [global_combat.md](modules/global_combat.md) → *Armour*.
 - **An enemy can break contact and can ask whether a rock is in the way (Ph4).** `Steering.break_contact()` /
   `EnemyMover.break_contact()` back away from a threat at an angle, and `TargetInfo.line_of_sight()` casts a real ray
   through `LineOfSight` (`global/enemy_ai/line_of_sight.gd`): only the group `asteroids` or a collider answering
   `blocks_line_of_sight()` blocks it. A guided enemy rocket goes round such a blocker (`CoverDetour`, Ph19). Recipe:
-  [global.md](modules/global.md) → *Enemy AI*.
+  [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
 - **Ordnance outlives its owner without breaking the one-owner rule (Ph4).** `BulletPool.persist_after_owner_death`
   hands every in-flight projectile over to self-freeing when the owning ship leaves the tree; the Bomber's gravity
   bombs, mines and pursuit bombs (`assault/scenes/projectiles/enemy_ordnance/`, `EnemyOrdnance`) are the first user; the Mine Layer (Ph7) is the second, its mines being `EnemyMine` (see *Mines, minefields and the Mine Layer* below).
@@ -165,15 +165,15 @@ wait for their own pages; new text does not go here.
   while its host answers `is_armored()`. Direct emitters (beam, nova, dash, overload, boost) bypass it as they bypass armour
   plates. `BaseEnemy` does **not** adopt `DamageReaction` (Ph1 P-15, closed in Ph5): `DamageReaction` stays a racer component.
   Allies act on enemies through `BaseEnemy.repair()` (never flashes) and `accept_tow()` (refused by the target's own brain in
-  committed phases via `EnemyBrain.accepts_tow()`). Detail: [global.md](modules/global.md) → *Enemy shields*.
+  committed phases via `EnemyBrain.accepts_tow()`). Detail: [global_combat.md](modules/global_combat.md) → *Enemy shields*.
 - **A large enemy is built from destructible parts that stay as wreckage (Ph10).** Each part is an `EnemyModule`
   (`global/components/enemy_module.gd`, group `enemy_parts`) under the host's `Modules` node, with its own `HurtBox`, `Health`,
   optional `DefenseProfile` and local `EnemyShield`; `ModularHull` (`global/components/modular_hull.gd`) collects them, forwards
   `hull_share` to the host and re-emits their signals. A part takes damage only through its `received_damage`; a locked part
   ignores every damage (the only guard against the beam, the nova and a `LaserRay`); a part killed this physics frame still
   consumes its killing shot; a destroyed part leaves `enemy_parts`, closes its hurtbox and stays on the hull with its wreck sprite.
-  The player's beam and nova reach parts; on the Carrier, the Space Fortress and the Dreadnought another ship's beam or ring damages the open part it crosses (`beam_hurt_boxes()`, Ph19), never its own. Recipe: [global.md](modules/global.md) → *Destructible
-  parts of a large enemy*. **On a vulnerable hull (the Heavy Gunship, Ph10 t4) every part a projectile must reach obeys the
+  The player's beam and nova reach parts; on the Carrier, the Space Fortress and the Dreadnought another ship's beam or ring damages the open part it crosses (`beam_hurt_boxes()`, Ph19), never its own. Recipe: [global_combat.md](modules/global_combat.md) → *Destructible
+  parts*. **On a vulnerable hull (the Heavy Gunship, Ph10 t4) every part a projectile must reach obeys the
   flush-edge rule:** its rectangle hurtbox's outer side lies exactly on the host's rectangle hurtbox, so a shot through that edge
   overlaps part and hull in the same physics step and both take it; a part buried inside the outline could never be hit
   ([ENEMY.md](../../assault/scenes/enemies/heavy_gunship/ENEMY.md), gate `test_heavy_gunship.gd`). Its root `Health` is a one-way
@@ -206,7 +206,7 @@ wait for their own pages; new text does not go here.
   `EnemyMover.sprite_forward_angle_of(node)` is the one reader of an actor's `sprite_forward_angle`, so a "fire forward"
   pattern leaves the nose whichever way the art was drawn. A weapon mode is chosen **by distance, with hysteresis,
   latched for the whole burst — never by a spawn property**. `DubinsPath` plans an attack run's lead-in. Recipes:
-  [global.md](modules/global.md) → *BurstClock*, *DubinsPath*.
+  [global_enemy_ai.md](modules/global_enemy_ai.md) → *BurstClock*, *DubinsPath*.
 - **A formation is a spawn layout; the squad board decides roles.** `WaveBuilder`'s V / W / wedge / line / diagonal /
   cluster only place ships in time and space; an AI enemy then reads its role (LEAD, FLANK_LEFT/RIGHT, REAR) from its
   `SquadController` and the layout is forgotten. At most three fighters attack at once (LEAD + the two flanks); a
@@ -218,20 +218,20 @@ wait for their own pages; new text does not go here.
   past that edge — the corridor constraint otherwise forces re-entry forever, so without this an
   AI drone would live until killed and stall a level's `ENEMIES_CLEARED` section. Scored as an
   escape, same as a route ship that flies out unshot. Recipe:
-  [global.md](modules/global.md) → *EngagementBudget*.
+  [global_enemy_ai.md](modules/global_enemy_ai.md) → *EngagementBudget*.
 - **`EnemyMover.max_turn_rate` turns the sprite only — a curved path is always a brain-side
   request.** `step()` moves `velocity` by `move_toward`, so bending a path (an overshoot after a
   missed attack, a wide turn-back) means calling `Steering.turn_toward(current_dir, desired_dir,
   max_rate, delta)` every tick from the actor's *current* velocity; the true heading then turns by
   at most `max_rate·delta` per tick, and a config that curves pins `turn_rate × speed ≤
-  acceleration` so the mover can keep up. Recipe: [global.md](modules/global.md) → *Enemy AI*.
+  acceleration` so the mover can keep up. Recipe: [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
 - **An enemy telegraphs its own attack state with one small light, never a recoloured hull.**
   `StateLight` (`global/components/state_light.gd`) is OFF / ARMED (red) / CHARGING (yellow) /
   COMMIT (white) / VENTING (orange: a hull cooling with its weak points open, or a critical boss core) / SHIELDED (cyan: sustaining
   a shield). COMMIT means **the aim is frozen** and shows from the tick the attack direction can no longer change, so a feint or a
-  fake can only ever show CHARGING (the two exceptions, a wreck's fuse and the Hijack Pulse, are listed in global.md). A large enemy's parts each carry their own (`Modules/<Part>/Light`). Its texture is a radial gradient built in code, never scene-authored, so it
+  fake can only ever show CHARGING (the two exceptions, a wreck's fuse and the Hijack Pulse, are listed in global_enemy_ai.md). A large enemy's parts each carry their own (`Modules/<Part>/Light`). Its texture is a radial gradient built in code, never scene-authored, so it
   never trips the sprite-transparency gate
-  ([tests/README.md](../../tests/README.md) → *Coverage today*). Recipe: [global.md](modules/global.md) →
+  ([tests/README.md](../../tests/README.md) → *Coverage today*). Recipe: [global_enemy_ai.md](modules/global_enemy_ai.md) →
   *StateLight*.
 - **Hazards (enemy rework phase 6):** (1) **hazards are sampled by the body** — a hazard node answers duck-typed
   `hazard_info() -> HazardInfo` and registers in `_enter_tree()` / unregisters in `_exit_tree()` (a *pooled* hazard, i.e. a mine, registers on `launch()` instead) with the static `Hazards`
@@ -249,7 +249,7 @@ wait for their own pages; new text does not go here.
   Direct hazard damage is `Hazards.pulse_damage`. **A big hull is reached at its hull, not its centre (Ph19):** the Heavy Gunship,
   Carrier, Space Fortress and Dreadnought answer `hazard_hurt_box(at, radius)` / `hull_gap(at)` (`HullReach`), for `pulse_damage`
   and for `EmpPulse`; a blast touching an armoured hull is paid by the nearest open part. The same four crush the wrecks they run
-  into (`HullCrusher`, placed structures only while `is_ramming()`). Details: [global.md](modules/global.md) → Hazards.
+  into (`HullCrusher`, placed structures only while `is_ramming()`). Details: [global_hazards.md](modules/global_hazards.md).
 - **The heavy ships and the battlefield (Phase 19).** Every shared change is opt-in (a duck-typed question or an export whose default
   is the old behaviour), so a world with no hazard, wreck or asteroid is bit-identical. (1) **A gun asks for its own line:**
   `TurretMount.line_clear(target)`, from the muzzle, is passed by the host brain as `can_fire` and is **never** asked inside `tick()`,
@@ -299,7 +299,7 @@ wait for their own pages; new text does not go here.
      returns to is still dangerous. **Nothing that drops persistent mines goes in an `ENEMIES_CLEARED` section** (layout lint
      L8 `clears_in_time`). In LAY the layer skips the avoidance stage (it drives `mover.boost()`); entering DISENGAGE calls
      `mover.release_constraint()` so the Assault corridor never holds an exit in.
-  Details: [assault.md](modules/assault.md) → *Mines and the Mine Layer*, [global.md](modules/global.md) → *Boost disruption* / *EMP*,
+  Details: [assault.md](modules/assault.md) → *Mines and the Mine Layer*, [global_hazards.md](modules/global_hazards.md) → *Boost disruption* / *EMP*,
   `assault/scenes/enemies/mine_layer/ENEMY.md`, `assault/scenes/hazards/minefield/HAZARD.md`.
 - **Enemy energy weapons (enemy rework phase 8, built from t2):**
   1. **One beam family, owner-driven.** `EnemyBeam extends Node2D` (`assault/scenes/projectiles/enemy_beams/enemy_beam.gd`,
@@ -397,7 +397,7 @@ wait for their own pages; new text does not go here.
   **The Jamming Structure (t7)** is three static towers (`assault/scenes/enemies/jamming_structure/`, `sector_jammer/`, `pulsed_jammer/`; one `JammingStructure` script) whose child `HazardField` (kind `&"jammer"`, `avoid_weight` 0) is the lock's field; its EMP answer is `HazardField.suppress(seconds)` (field quiet, tower shootable), enemy seekers (rockets and pursuit bombs) fly straight inside a lit field, and the Missile Corvette and every `RocketBatteryMount` fire Dumb at a player in one (an ordered `kind_override` stays); see [assault.md](modules/assault.md) → *Jamming Structure*.
   **The Hacker Frigate (t8)** (`assault/scenes/enemies/hacker_frigate/`) holds medium-long range on a lopsided arc (0.18 / 0.30 rad/s), slides out of the player's nose and route cones toward the nearer edge, breaks off with committed boosts when rushed (Open Space) or a view-clamped request (Assault), stays inside `view_rect().grow(-60)` for a 9 s Assault budget and idles round an anchor in the hub. **Its Hijack Pulse (t9):** a TELEGRAPH any damage cancels, then a PULSE in which `HijackPulse` control darts (`assault/scenes/projectiles/hijack_pulse/`, no collision areas, pooled with no `persist_after_owner_death`) fly from its hull centre to up to 3 eligible player homing rockets within 650 px and in sight (Ph6 LOS: enemy bodies never block) and hand them to the player through the t4 retarget contract; the player must be within `pulse_trigger_range` 870 and in sight; one pulse per Assault life; the Disruptor hook (`pulse_lock_seconds`, 0 on the base ship) locks abilities at PULSE end through `HackerFrigate.lock_player_abilities()`. Measured: a salvo a still player fires at it is claimed heading away and never blasts that player. Its measured exit is built only in `tests/helpers/ph9_exit_keys.gd`; see [assault.md](modules/assault.md) → *Hacker Frigate*.
   **Level 1 (t14)** places one Hacker (planet_approach 42.0 s) and, after it has gone, one local jammer (62.0 s, world x 480), both drawn in `level_1_layout.tscn`; layout lint L13 `no_emp_in_assault` keeps every EMP source and the sector jammer out of Assault levels.
-  Details: [global.md](modules/global.md) → *Ability lock*, *Seeking ordnance* and *EMP hook*.
+  Details: [global_hazards.md](modules/global_hazards.md) → *Ability lock*, *Seeking ordnance* and *EMP hook*.
 
 ---
 
@@ -432,7 +432,7 @@ Its shared machinery lives in `global/boss/` so later bosses, and since Phase 18
 phase changes two things" rule), `ShieldSector`, `ReinforcementBay` / `BossReinforcements` / `EscortContainer` (escorts launch from
 specific parts into one `<boss>Escorts` container, a sibling of the boss freed with it, announced on
 `EventBus.boss_escort_spawned(escort, boss)`; `ScoreTracker` pays their kills and nothing else), `RamCycle` / `RamLane` (a capital ship's ram and its lane), `WakeTrail` (its exhaust trail) and `BossDeathSequence` (the death
-spectacle; the boss itself owns the timer that frees the wreck) — [global.md](modules/global.md) → *Boss reinforcements*. The
+spectacle; the boss itself owns the timer that frees the wreck) — [global_combat.md](modules/global_combat.md) → *Boss reinforcements*. The
 handoff into `planet_approach` needs **no** `LevelDirector` change: `_wait_enemies_cleared()` polls the enemy container's child
 count, so a wreck that stays parented (and its escort container) holds its section open for free.
 

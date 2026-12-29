@@ -191,7 +191,7 @@ classes: `BigAsteroid`, `SmallAsteroid`, `Asteroid`, `RamCorvette`.
 - A node that answers `answers_emp()` true (a brain-driven or route ship, a jamming
   tower, a turret) gets `apply_emp(5.0, player)`: it halts and does not attack, but
   stays in physics and can be shot
-  ([global.md](../../docs/architecture/modules/global.md) → *EMP, Phase 9*).
+  ([global_hazards.md](../../docs/architecture/modules/global_hazards.md) → *EMP, Phase 9*).
 - Any other enemy (a legacy one) is stunned by `process_mode = DISABLED`, and a
   `SceneTree` timer re-enables it after the stun duration.
 

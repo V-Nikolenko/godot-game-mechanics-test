@@ -24,7 +24,7 @@ New knowledge goes there, not here.
 | Why something was built that way | `docs/epics-done/` |
 | Every other document | [map of docs](docs/README.md) |
 
-`assault.md`, `global.md`, `open_space.md` and `tests/README.md` are very long (90–220 KB). Find the heading first, then read
+`assault.md`, `global.md`, `open_space.md` and `tests/README.md` are very long (60–220 KB). Find the heading first, then read
 that section.
 Opening a file of one area loads a short reminder from `.claude/rules/`. It does not load when you only search or use a
 script, so read the area's document before you change something there.

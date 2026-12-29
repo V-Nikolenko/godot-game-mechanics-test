@@ -7,19 +7,19 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 222-224 | **The ability lock (Phase 9 t1) locks H abilities | already there | global.md → Ability lock; PROJECT.md → Electronic warfare |
-| 224-226 | Sources: a lit jammer | already there | global.md → Ability lock |
-| 227 | **Its tells (t2):** | already there | global.md → Lock tells |
+| 222-224 | **The ability lock (Phase 9 t1) locks H abilities | already there | global_hazards.md → Ability lock; PROJECT.md → Electronic warfare |
+| 224-226 | Sources: a lit jammer | already there | global_hazards.md → Ability lock |
+| 227 | **Its tells (t2):** | already there | global_hazards.md → Lock tells |
 
 ## Seeking ordnance and EMP
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 228 | **Seeking ordnance (t4):** a player seeker joins | already there | global.md → Seeking ordnance (Phase 9 t4) |
-| 228 | **A player rocket never hits another player rocket** | already there | global.md → Seeking ordnance (Phase 9 t4); PROJECT.md → Electronic warfare |
-| 229 | **EMP (t5):** | already there | global.md → EMP, Phase 9 |
-| 229 | A beam brain of a mover-driven ship must override | merged | global.md → Enemy AI |
-| 229 | Steering `EnemyRocket`s are in | already there | global.md → EMP, Phase 9 |
+| 228 | **Seeking ordnance (t4):** a player seeker joins | already there | global_hazards.md → Seeking ordnance (Phase 9 t4) |
+| 228 | **A player rocket never hits another player rocket** | already there | global_hazards.md → Seeking ordnance (Phase 9 t4); PROJECT.md → Electronic warfare |
+| 229 | **EMP (t5):** | already there | global_hazards.md → EMP, Phase 9 |
+| 229 | A beam brain of a mover-driven ship must override | merged | global_enemy_ai.md → Enemy AI |
+| 229 | Steering `EnemyRocket`s are in | already there | global_hazards.md → EMP, Phase 9 |
 
 ## A turret group linked to a jammer
 
@@ -62,7 +62,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | 241-242 | `test_emp_blast_module.gd` (the player's EMP Blast | merged | SHIP_MODULES.md → EMPBlastModule |
 | 242 | `test_emp_zone.gd` (`EmpZone` arm / pulse cycle | already there | emp_zone/HAZARD.md → Behaviour; emp_zone/HAZARD.md → Tests |
 | 242-243 | `test_ph9_sprites.gd` | merged | jamming_structure/ENEMY.md → Build state; hacker_frigate/ENEMY.md → Build state; emp_zone/HAZARD.md → Behaviour |
-| 243-244 | plus `test_jamming_structure.gd` | already there | jamming_structure/ENEMY.md → Files; hacker_frigate/ENEMY.md → Tests; global.md → Seeking ordnance (Phase 9 t4) |
+| 243-244 | plus `test_jamming_structure.gd` | already there | jamming_structure/ENEMY.md → Files; hacker_frigate/ENEMY.md → Tests; global_hazards.md → Seeking ordnance (Phase 9 t4) |
 | 244-245 | **Scenes:** `jamming_structure/` | already there | assault.md → Jammer variants, the Disruptor and the EMP zone |
 | 246 | ([PROJECT.md](docs/architecture/PROJECT.md) | already there | PROJECT.md → Electronic warfare |
 
@@ -76,7 +76,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | Name | Why |
 |---|---|
 | `.at(-80, -220)` | lines 237-238: the old builder's design point; the layout draws the tower at world x 480, which `assault.md` gives |
-| `EmpPulse.emit(..., targets := TARGET_PLAYER)` | line 229: `global.md` writes the whole signature, `targets: int = TARGET_PLAYER` |
+| `EmpPulse.emit(..., targets := TARGET_PLAYER)` | line 229: `global_hazards.md` writes the whole signature, `targets: int = TARGET_PLAYER` |
 | `Hazards.jammer_at()` | line 225: written as `Hazards.jammer_at(global_position)` |
 | `PlayerBase.allow_ability_press()` | lines 222-223: written as `allow_ability_press()` under `PlayerBase` |
 | `WaveBuilder.jammer(variant)` | line 234: written as `jammer(variant)`, `WaveBuilder.jammer()`, `jammer(&"pulsed")` |

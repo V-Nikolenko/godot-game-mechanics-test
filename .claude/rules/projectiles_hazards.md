@@ -17,9 +17,9 @@ or [MINES.md](../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md).
 - Player bullets are spawned through `WeaponBehavior._launch()`:
   [projectiles](../../docs/architecture/modules/assault.md#projectiles--bullet-pool).
 - A target that deflects a shot answers `is_armored()` or `deflects_hit()`:
-  [armour](../../docs/architecture/modules/global.md#armour-that-deflects-bullets-but-breaks-to-rockets--armor_querygd-armor_plategd).
+  [armour](../../docs/architecture/modules/global_combat.md#armour).
 - A hazard is sampled by the body and never writes a ship's motion:
-  [hazards](../../docs/architecture/modules/global.md#hazards--globalhazards-enemy-rework-phase-6).
+  [hazards](../../docs/architecture/modules/global_hazards.md#the-hazard-contract).
 - A runtime hazard is attached deferred, through `spawn_into()`:
   [hazards in Assault](../../docs/architecture/modules/assault.md#hazards).
 - A beam has one clock, its owner's `tick()`: [owner contract](../../assault/scenes/projectiles/enemy_beams/BEAMS.md#the-owner-contract).

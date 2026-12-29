@@ -30,16 +30,16 @@ Line 87 is true for spawn and formation offsets only: routes and layouts are dra
 | P86-91 | Assault level time runs on physics ticks | merged | `gdscript.md` → 7; detail already in `assault_levels.md` → *The level clock* and `assault_routes.md` → *Route spawning* |
 | P92-95 | Editor-callable code never instantiates an enemy scene | merged | `gdscript.md` → 2; detail already in `assault_levels.md` → *Layouts and the compiler* and `assault_routes.md` → *Cues and route actions* |
 | P111-113 | Composition over inheritance | merged | `gdscript.md` → 3 |
-| P114-134 | Config-driven enemies | merged | `gdscript.md` → 6; detail already in `global.md` → *`ShipConfig`*, *Enemy difficulty* and `open_space.md` → *Difficulty* |
-| P135-140 | One writer of its motion | merged | `gdscript.md` → 11; detail already in `global.md` → *Enemy AI* |
-| P272-276 | Brains tick on physics | merged | `gdscript.md` → 7; detail already in `global.md` → *Enemy AI*. The `AIStateMachine` sentence is history of the deleted path mover |
-| P277-283 | The mode is declared by the world | merged | `gdscript.md` → 11; detail already in `global.md` → *Enemy AI* (`EnemyWorld`) |
-| P284-290 | Every physics collision layer bit has a name | merged | `gdscript.md` → 6; detail already in `global.md` → *CollisionLayers* |
+| P114-134 | Config-driven enemies | merged | `gdscript.md` → 6; detail already in `global.md` → *`ShipConfig`*, `global_enemy_ai.md` → *Enemy difficulty* and `open_space.md` → *Difficulty* |
+| P135-140 | One writer of its motion | merged | `gdscript.md` → 11; detail already in `global_enemy_ai.md` → *Enemy AI* |
+| P272-276 | Brains tick on physics | merged | `gdscript.md` → 7; detail already in `global_enemy_ai.md` → *Enemy AI*. The `AIStateMachine` sentence is history of the deleted path mover |
+| P277-283 | The mode is declared by the world | merged | `gdscript.md` → 11; detail already in `global_enemy_ai.md` → *Enemy AI* (`EnemyWorld`) |
+| P284-290 | Every physics collision layer bit has a name | merged | `gdscript.md` → 6; detail already in `global_combat.md` → *CollisionLayers* |
 | P291-297 | The mouse is read in one line | merged | `gdscript.md` → 11; the `get_global_mouse_position()` choice added to `open_space.md` → 3.2.1 |
 | P298-300 | One writer per transform | merged | `gdscript.md` → 11; detail already in `open_space.md` → 3.2.1 |
 | P301-304 | State machines | merged | `gdscript.md` → 7; detail already in `global.md` → *State machine*. The deleted Fighter `states/` folder is history |
 | P305-310 | Signal arity | merged | `gdscript.md` → 5. The two fixed signals and their date are history |
-| P311-314 | Logging | merged | `gdscript.md` → 10; the link in `global.md` → *Health* now points there |
+| P311-314 | Logging | merged | `gdscript.md` → 10; the link in `global_combat.md` → *Health* now points there |
 | P315-316 | Coordinates | merged | `gdscript.md` → 6 |
 | P317-326 | Unlockable content needs a source | merged | `gdscript.md` → 6; detail already in `tests/README.md` → the two unlock gates |
 | P327-345 | Projectile lifetime | merged | `gdscript.md` → 11; the stop, deflect and pierce rules added to `assault.md` → *Projectiles & bullet pool* |

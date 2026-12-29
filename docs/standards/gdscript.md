@@ -58,7 +58,7 @@ or not fully, follow yet. A rule marked *(new)* is one the project adds here. Ho
 - A ramming enemy re-applies `collision_damage` to its `ContactHitBox` in `_ready()`; the scene's node has its own
   default. Gate: `test_enemy_contact_damage.gd`.
 - Difficulty is applied once, to the private copy
-  ([global.md → Enemy difficulty](../architecture/modules/global.md#enemy-difficulty-the-seam-the-maps-and-the-applier-phase-16-t3)).
+  ([global_enemy_ai.md → Enemy difficulty](../architecture/modules/global_enemy_ai.md#enemy-difficulty)).
 - Offsets of waves, spawns and formation slots are **design units** (640 × 360), scaled by `ArenaCamera.WORLD_SCALE`:
   never pre-multiply. Routes and layouts are drawn in view pixels (1280 × 720) and are not scaled.
 - Every physics layer bit in use has a name in `project.godot` and a constant in `CollisionLayers`; code uses the

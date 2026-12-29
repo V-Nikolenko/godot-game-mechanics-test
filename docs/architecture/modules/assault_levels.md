@@ -50,7 +50,7 @@ See the full spawn reference: [enemy roster & WaveBuilder](../../enemy-roster.md
   readable from the entity's own `_ready()`. `_squads` is cleared in `load_section()`. Because
   `WaveManager` keeps only weak references, a squad whose members have all died is released even
   mid-section — a delayed spawn whose squad mates already died gets a fresh board rather than an
-  empty one. See [global.md](global.md) → *SquadController*.
+  empty one. See [global_enemy_ai.md](global_enemy_ai.md) → *SquadController*.
 
 ## The level clock
 

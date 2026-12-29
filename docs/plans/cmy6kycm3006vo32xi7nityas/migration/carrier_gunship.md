@@ -20,7 +20,7 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 | 128 | **On Very Hard a VENT takes the same cover | already there | heavy_gunship/ENEMY.md → The covered vent |
 | 128 | **In Assault the pod fires only while | already there | heavy_gunship/ENEMY.md → Assault life |
 | 128 | The cannon's local `EnemyShield` | already there | heavy_gunship/ENEMY.md → The cannon shield |
-| 128 | Its own rockets pass through it | already there | heavy_gunship/ENEMY.md → Never towed; global.md → Sparing a host; heavy_gunship/ENEMY.md → Difficulty (Phase 16 t7) |
+| 128 | Its own rockets pass through it | already there | heavy_gunship/ENEMY.md → Never towed; global_combat.md → Sparing a host; heavy_gunship/ENEMY.md → Difficulty (Phase 16 t7) |
 | 128 | The wall's warning is floored at 0.5 s | already there | heavy_gunship/ENEMY.md → The broadside wall |
 | 128 | **A hand-ticked row with a boost starts | moved | heavy_gunship/ENEMY.md → Tests |
 | 131 | **Level 1's Heavy Gunships (Phase 10 t11):** | already there | heavy_gunship/ENEMY.md → Spawn notes |

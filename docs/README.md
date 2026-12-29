@@ -24,6 +24,9 @@ not match the game.
 | [architecture/modules/open_space.md](architecture/modules/open_space.md) | How does the Open Space mode work? |
 | [architecture/modules/infiltration.md](architecture/modules/infiltration.md) | How does the Infiltration mode work? |
 | [architecture/modules/global.md](architecture/modules/global.md) | How do the shared components and autoloads work? |
+| [architecture/modules/global_combat.md](architecture/modules/global_combat.md) | How do hits, armour, destructible parts and boss machinery work? |
+| [architecture/modules/global_enemy_ai.md](architecture/modules/global_enemy_ai.md) | How do enemy brains, squads and difficulty work? |
+| [architecture/modules/global_hazards.md](architecture/modules/global_hazards.md) | How do hazards, EMP and ability locks work? |
 | [architecture/modules/shell.md](architecture/modules/shell.md) | How do boot, cutscenes and dialog work? |
 | [tests/README.md](../tests/README.md) | How are tests run and written? |
 
