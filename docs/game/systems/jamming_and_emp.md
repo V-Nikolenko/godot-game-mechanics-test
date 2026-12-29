@@ -167,7 +167,7 @@ Disruptor goes in a mission is the owner's choice: it is placed nowhere today.
 | Turret groups | A lit jammer in a group speeds up its guns; killing it stuns the group. | [Turret group](../../../assault/scenes/structures/turret_group/STRUCTURE.md) |
 | Mines | The pulse mine weakens boosts; the EMP mine is an EMP. | [mines](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
 | Enemy brains | An EMP stops a brain; the engagement time stops with it. | [enemy behaviour](enemy_behaviour.md) |
-| Route ships | An EMP holds the route clock and the running action. | `enemy_routes` |
+| Route ships | An EMP holds the route clock and the running action. | [enemy_routes.md](enemy_routes.md#jamming) |
 | Difficulty | Harder settings make the turret link stronger and give the Hacker Frigate its lock. | [difficulty.md](difficulty.md) |
 
 ## Stats

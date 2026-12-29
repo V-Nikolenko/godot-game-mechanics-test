@@ -8,7 +8,7 @@ Assault it fights from the first moment and leaves by itself when its time is up
 
 **Concepts:** [attack warnings](attack_warnings.md) (the blink of noticing) · [wrecks and cover](wrecks_and_cover.md) (what
 blocks sight) · [hazards](hazards.md#how-enemies-avoid-hazards) (how ships steer round dangers) · [scoring](scoring.md) (what
-a ship that escapes pays) · [squads](squads.md) · `encounters` · `enemy_routes`
+a ship that escapes pays) · [squads](squads.md) · `encounters` · [enemy routes](enemy_routes.md)
 
 **On this page:** [Open Space](#open-space) · [Assault](#assault) · [Sight](#sight) · [Breaking contact](#breaking-contact) ·
 [Ships on a route](#ships-on-a-route) · [Interactions](#interactions) · [Stats](#stats) · [Implementation](#implementation)
@@ -79,7 +79,7 @@ angle, to one side, and turns more sharply to the side when you are flying at it
 #### Ships on a route
 
 A ship that flies a drawn route in a level is the exception to all of this: it has no notice range, no time limit, no
-avoidance of hazards and no flying of its own. It acts only when its route tells it to (see `enemy_routes`).
+avoidance of hazards and no flying of its own. It acts only when its route tells it to (see [enemy routes](enemy_routes.md)).
 
 ### States
 
@@ -101,7 +101,7 @@ avoidance of hazards and no flying of its own. It acts only when its route tells
 | Scoring | A ship that leaves because its time is up is an escape, not a kill. | [scoring.md](scoring.md) |
 | Squads | A squad wakes and returns together. | [squads](squads.md) |
 | Encounters | Leash, search, return home and respawn of hub groups. | `encounters` |
-| Level routes | A route ship has neither time limit nor notice. | `enemy_routes` |
+| Level routes | A route ship has neither time limit nor notice. | [enemy_routes.md](enemy_routes.md#who-flies-a-route) |
 
 ## Stats
 

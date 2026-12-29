@@ -336,7 +336,7 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 | `missiles(bursts)` | 1 salvo (ROCKET_BATTERY, `HullMounts/Dorsal`) | 0.85 + 0.1 = 0.95 s; ordnance tail = the PURSUIT rocket's `max_time` |
 | `stern_gun(bursts)` | 1 burst (RAPID_PULSE, `HullMounts/Stern`) | 0.93 + 0.1 = 1.03 s |
 
-- **`missiles` / `stern_gun`** (Phase 18 t7) are **refused until the core is open**: the author places the cue, the player's damage decides whether it happens.
+- **`missiles` / `stern_gun`** are **refused until the core is open**: the author places the cue, the player's damage decides whether it happens.
   Every rocket is PURSUIT (`RocketBatteryMount.kind_override`, no draw). The bank keeps the brain's minimum range: while the player is within
   `missile_min_range` 450 px of the hull centre a cue launches nothing. A route hull hangs nose-down, so its stern points up the screen.
 
@@ -353,7 +353,7 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 - **Guns** follow the Heavy Gunship's rule: a cue ends after its bursts (counted on the mount entering COOLDOWN) or its window
   `bursts × (burst + 0.1) + (bursts − 1) × cooldown`; the mount's traverse, range and cone still apply; one cue per part; a wreck refuses.
 - **`pulse_ring`**: one ring from the hull centre, its first gap at the cue's `gap_deg` (never a draw); refused out of view or while a ring runs.
-- **`side_beam`** (Phase 18 t6): that gun's beam, in **any** phase; no phase lights one uncued. It burns where the hull points, so draw no turn under it. **Refused**: an unknown side, a wreck, a
+- **`side_beam`**: that gun's beam, in **any** phase; no phase lights one uncued. It burns where the hull points, so draw no turn under it. **Refused**: an unknown side, a wreck, a
   hull out of view, a beam still running on either side, or that side's `battery` cue running; `battery` is refused while its side's beam runs. `setup()` clears the mounts' attack gate: the cue is the gate.
 - `cancel()` (route end, an EMP's start, leaving the tree) silences every mount, **ends the ring and the side beams at once** and seals every cue-opened hangar
   (closed, not hittable, nothing more comes out). Only the hull `StateLight` is driven; the hangar lights stay `CarrierHangars`'. It is red
@@ -374,7 +374,7 @@ player as target, `can_fire` only for a gun with a running cue and only while th
 - **Level 1** (`assault/scenes/levels/edelia/1/level_1_layout.tscn`): one Carrier in Planet Approach's 65.0 s wave on a drawn `WORLD_X_VIEW_Y`
   route (90 px/s, a 13 s hold, then 130 px/s). Cues, in seconds into the hold: port `battery` 0.5, port `launch` 1.5, starboard `side_beam`
   1.9, starboard `battery` 5.9, starboard `launch` 6.5, port `side_beam` 8.7, `bow_cannon` 9.0, `pulse_ring` 10.5, `missiles` 11.0 (each
-  `launch` is 2 drones onto its `Drones` launch path). **By difficulty (Phase 20 t13):** Easy has no port `side_beam`; Very Hard adds a one-burst
+  `launch` is 2 drones onto its `Drones` launch path). **By difficulty:** Easy has no port `side_beam`; Very Hard adds a one-burst
   port `battery` at 6.7, while the starboard battery is firing. It is gone before the 98.0 s laser columns. The beams lie at view y 160, beside the hull:
   a warning not to climb past it. Their times are clean windows measured against the other ships' routes at all four difficulties (starboard
   starts 1.84–2.14 or from 8.62, port 2.14–2.44 or from 7.10): **retime a neighbouring wave and `test_level1_patterns.gd` fails**. `missiles` is refused
@@ -426,7 +426,7 @@ carrier/
 ├── ENEMY.md                    ← this file
 ├── carrier.tscn / .gd          (Carrier extends BaseEnemy)
 ├── carrier_brain.gd            (CarrierBrain)
-├── carrier_route_actions.gd    (its route actions: launch, battery, bow_cannon, pulse_ring, side_beam, missiles, stern_gun; Phase 15 t17, Phase 18)
+├── carrier_route_actions.gd    (its route actions: launch, battery, bow_cannon, pulse_ring, side_beam, missiles, stern_gun)
 ├── carrier_engine_plume.gd     (CarrierEnginePlume: the code-drawn engine flame, each engine's Light)
 ├── carrier_pulse_ring.tscn     (the anti-approach ring: an inherited energy_ring.tscn, exports only)
 ├── carrier_side_beam.tscn      (the side beam: an inherited beam.tscn, exports only; one on each gun part)

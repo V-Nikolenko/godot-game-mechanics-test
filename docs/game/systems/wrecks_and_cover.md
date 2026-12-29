@@ -163,7 +163,7 @@ A wreck has three states. **Ghost**, only for a hull piece: faint, blocks nothin
 | Armour and plates | A blast is deflected by a plated Ram Corvette. Crushing costs a hull nothing. | [health and armour](health_and_armour.md) |
 | Enemy brains | Cover is a place to fire from, and a reason to hold fire. | [enemy behaviour](enemy_behaviour.md) |
 | Destructible parts | A destroyed part of a living hull leaves no wreck. | [destructible parts](destructible_parts.md) |
-| Level routes | A route ship fires its cues past cover and is not steered round wrecks. | `enemy_routes` |
+| Level routes | A route ship fires its cues past cover and is not steered round wrecks. | [enemy_routes.md](enemy_routes.md#attacking-at-marked-points) |
 
 ## Stats
 

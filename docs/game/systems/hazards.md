@@ -138,7 +138,7 @@ wake) fades and then frees itself. A laser column warns, charges, fires and diss
 | EMP and jamming | The EMP zone and the jamming field are hazards that act on abilities. | [jamming and EMP](jamming_and_emp.md) |
 | Mines | A placed mine is a hazard for steering and a blast for damage. | [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
 | Enemy behaviour | Avoidance is part of how an enemy flies; a committed attack ignores it. | [enemy behaviour](enemy_behaviour.md) |
-| Level routes | A route ship avoids nothing and feels no pull. | `enemy_routes` |
+| Level routes | A route ship avoids nothing and feels no pull. | [enemy_routes.md](enemy_routes.md#who-flies-a-route) |
 | Race | The race track places asteroids, walls and lasers with their own rules. | `race` |
 
 ## Stats
