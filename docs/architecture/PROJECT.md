@@ -123,35 +123,10 @@ wait for their own pages; new text does not go here.
   self-timed legacy weapon built from `rail_*` config fields, `SniperTelegraph`'s rail cycle, the Bomber's `_process`
   clock) were deleted in Phase 15 t11-t14, and the rails themselves (`EnemyPathMover`, `.move()`) in t23. The Ram
   Corvette keeps its ARMOR contact armed. Recipe: [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
-- **An enemy can break contact and can ask whether a rock is in the way (Ph4).** `Steering.break_contact()` /
-  `EnemyMover.break_contact()` back away from a threat at an angle, and `TargetInfo.line_of_sight()` casts a real ray
-  through `LineOfSight` (`global/enemy_ai/line_of_sight.gd`): only the group `asteroids` or a collider answering
-  `blocks_line_of_sight()` blocks it. A guided enemy rocket goes round such a blocker (`CoverDetour`, Ph19). Recipe:
-  [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
-- **A burst has an exact size, and "forward" is the nose.** `BurstClock` (`global/enemy_ai/burst_clock.gd`) is the one way
-  a brain sequences N shots at a gap — never a free-running interval timer — and
-  `EnemyMover.sprite_forward_angle_of(node)` is the one reader of an actor's `sprite_forward_angle`, so a "fire forward"
-  pattern leaves the nose whichever way the art was drawn. A weapon mode is chosen **by distance, with hysteresis,
-  latched for the whole burst — never by a spawn property**. `DubinsPath` plans an attack run's lead-in. Recipes:
-  [global_enemy_ai.md](modules/global_enemy_ai.md) → *BurstClock*, *DubinsPath*.
 - **A formation is a spawn layout; the squad board decides roles.** `WaveBuilder`'s V / W / wedge / line / diagonal /
   cluster only place ships in time and space; an AI enemy then reads its role (LEAD, FLANK_LEFT/RIGHT, REAR) from its
   `SquadController` and the layout is forgotten. At most three fighters attack at once (LEAD + the two flanks); a
   fourth and later are REARs. A Gatling pair shares `SquadController.convergence_point` / `convergence_stage`.
-- **An Assault AI enemy leaves the arena on a budget, not when killed.** `EngagementBudget`
-  (`global/enemy_ai/engagement_budget.gd`) is active only in Assault (`EnemyWorld.arena(tree) !=
-  null`); on expiry the brain releases its movement constraint, raises its exit speed, and seeks
-  the nearest point **outside `EnemyWorld.projectile_world_rect()`**, freeing itself once strictly
-  past that edge — the corridor constraint otherwise forces re-entry forever, so without this an
-  AI drone would live until killed and stall a level's `ENEMIES_CLEARED` section. Scored as an
-  escape, same as a route ship that flies out unshot. Recipe:
-  [global_enemy_ai.md](modules/global_enemy_ai.md) → *EngagementBudget*.
-- **`EnemyMover.max_turn_rate` turns the sprite only — a curved path is always a brain-side
-  request.** `step()` moves `velocity` by `move_toward`, so bending a path (an overshoot after a
-  missed attack, a wide turn-back) means calling `Steering.turn_toward(current_dir, desired_dir,
-  max_rate, delta)` every tick from the actor's *current* velocity; the true heading then turns by
-  at most `max_rate·delta` per tick, and a config that curves pins `turn_rate × speed ≤
-  acceleration` so the mover can keep up. Recipe: [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
 
 ---
 

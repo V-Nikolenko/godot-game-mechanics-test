@@ -92,7 +92,7 @@ lasts long enough to react to. The factors are on `difficulty`.
 | Difficulty | The length of every wind-up scales with the setting, down to a floor. | `difficulty` |
 | Beams | A beam's line is its own warning, and its owner's light stays yellow. | [BEAMS.md](../../../assault/scenes/projectiles/enemy_beams/BEAMS.md) |
 | Mines, bombs and rockets | The blinking circle is the sign; the blast size follows the circle. | [MINES.md](../../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md), [ROCKETS.md](../../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) |
-| Noticing and engagement | The yellow blink marks the moment an idle enemy notices you. | `enemy_behaviour` |
+| Noticing and engagement | The yellow blink marks the moment an idle enemy notices you. | [enemy behaviour](enemy_behaviour.md) |
 | Shields | Cyan on a ship marks a shield it is feeding. | [health and armour](health_and_armour.md) |
 | Large ships | Each destructible part carries its own light. | [destructible parts](destructible_parts.md), [boss phases](boss_phases.md) |
 

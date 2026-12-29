@@ -10,7 +10,7 @@ Both sides use cover, so you can hide behind a wreck and the enemy can hide from
 round a wreck) · [projectiles](projectiles.md) (who can hit whom, the [Mining Laser](projectiles.md#the-mining-laser)) ·
 [health and armour](health_and_armour.md) · [enemy roster](../../enemy-roster.md#hazard-profile-and-wrecks) (the chance of
 a wreck per ship) · [Wreck, structures and debris](../../../assault/scenes/hazards/wreck/HAZARD.md) (values and pieces) ·
-`enemy_behaviour`
+[enemy behaviour](enemy_behaviour.md)
 
 **On this page:** [What leaves a wreck](#what-leaves-a-wreck) · [What each kind of cover blocks](#what-each-kind-of-cover-blocks) ·
 [Wrecks](#wrecks) · [Hull pieces of the heavy ships](#hull-pieces-of-the-heavy-ships) ·
@@ -161,7 +161,7 @@ A wreck has three states. **Ghost**, only for a hull piece: faint, blocks nothin
 | Hazards | A wreck is a hazard: enemies steer round it. Its blast counts from a big hull's edge and spares allies. | [hazards](hazards.md) |
 | Projectiles | Who can hit a wreck and what stops at it. | [projectiles](projectiles.md) |
 | Armour and plates | A blast is deflected by a plated Ram Corvette. Crushing costs a hull nothing. | [health and armour](health_and_armour.md) |
-| Enemy brains | Cover is a place to fire from, and a reason to hold fire. | `enemy_behaviour` |
+| Enemy brains | Cover is a place to fire from, and a reason to hold fire. | [enemy behaviour](enemy_behaviour.md) |
 | Destructible parts | A destroyed part of a living hull leaves no wreck. | [destructible parts](destructible_parts.md) |
 | Level routes | A route ship fires its cues past cover and is not steered round wrecks. | `enemy_routes` |
 

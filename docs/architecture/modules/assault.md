@@ -136,9 +136,9 @@ launches on both ships; every catalogued id launches something).
 
 ### Enemy AI in Assault — the `ArenaCamera` provider and the corridor constraint
 
-Level 1's ships fly authored routes with their brains suspended and act only on cues ([*Flying a route*](./assault_routes.md#flying-a-route)). Everything
-this section says a **brain** does in Assault (corridor, lanes, engagement budget, exit) applies only to a brain-driven
-ship: the Space Fortress's hangar drones, and any ship spawned without a route.
+Rules of play: [Enemy behaviour](../../game/systems/enemy_behaviour.md). Everything this section says a **brain** does in Assault
+(corridor, lanes, engagement budget, exit) applies only to a brain-driven ship; a route ship has its brain suspended
+([*Flying a route*](./assault_routes.md#flying-a-route)).
 
 The mode-neutral enemy AI stack (`global/enemy_ai/`, see [global_enemy_ai.md](global_enemy_ai.md) → *Enemy AI*)
 knows nothing about Assault by name. It finds the mode by duck type, through one group:
@@ -151,7 +151,7 @@ provider" and "a legitimately empty `Rect2()`" are never confused:
   −444…1164. Consumed by `ProjectileLifetime` (above).
 - **`enemy_movement_constraint()`** — a fresh `AssaultCorridorConstraint` instance per call (a
   constraint holds a per-enemy "entered" latch, so `EnemyMover.AUTO` must get its own).
-- **`enemy_view_rect()`** (Phase 5, t4) — what the camera shows *right now*, **shake excluded since Phase 15 t3**: centre
+- **`enemy_view_rect()`** — what the camera shows *right now*, shake excluded: centre
   `global_position + follow_offset()` (`offset` minus the `_applied_shake` the camera added on its last follow tick; bit-identical to
   `offset` with no shake, so a hand-set `offset` still pans it), size
   `viewport size / zoom` (never `get_screen_center_position()`, which the pan limits distort). Read through
@@ -169,7 +169,7 @@ from its own `SCREEN_W`/`SCREEN_H`/`H_LIMIT`/`V_LIMIT` constants — never dupli
 | Not yet entered (an axis outside `visible`) | Outward velocity discarded; inward speed floored at `entry_speed` (60 px/s). Every Assault spawn starts above the screen, so a fresh enemy is governed by this rule alone until both axes are inside. |
 | Soft band (0–120 px past `visible`) | Outward component kept, reduced by `edge_pressure · d / soft_band` (200 px/s at the outer edge). |
 | Outer band (120–450 px) | Full `edge_pressure`; the outward component itself scales linearly to 0 at `hard_band` (450 px). |
-| Past `hard_band` | Outward component removed entirely, full `edge_pressure` applied — "forced to re-enter" (IDEAS §34). |
+| Past `hard_band` | Outward component removed entirely, full `edge_pressure` applied — "forced to re-enter". |
 
 The `entered` latch is permanent once set: an enemy that has been inside `visible` at least once
 never re-triggers the not-yet-entered rule. The tangential axis (already inside `visible`) is
