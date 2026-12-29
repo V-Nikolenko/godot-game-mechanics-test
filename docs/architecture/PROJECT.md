@@ -91,16 +91,16 @@ wait for their own pages; new text does not go here.
   sections that clear in time, density under the owner-editable `LayoutBudget`, names, section time, no EMP in Assault; L9
   `laser_crossing` and L12 are WARNINGs; well-formed difficulty masks) returns `LintIssue`s; the gate fails on an ERROR at any of the
   four difficulties. Level 1's ceilings live in
-  `level_1_budget.tres`. [assault.md](modules/assault.md) → *Layout lint*.
+  `level_1_budget.tres`. [assault_levels.md](modules/assault_levels.md) → *Layout lint*.
 - **Level 1 is a layout (Phase 15 t20a / t20b).** `assault/scenes/levels/edelia/1/level_1_layout.tscn` is level 1, drawn as an
   `AssaultLayout`: `Level1Director` instantiates it, compiles its sections through `LayoutCompiler` and plays them. Every non-boss
   ship flies an authored route with its brain suspended; the opening laser wall is a `LASER_WALL` event. The old code builder is
-  deleted. [assault.md](modules/assault.md) → *Levels & director*.
+  deleted. [assault_levels.md](modules/assault_levels.md) → *Level 1*.
 - **Levels have an editor clock (Phase 15 t9).** The `addons/assault_layout/` plugin's *Assault Timeline* bottom panel scrubs / plays
   a layout's section clock, lists waves (kept in child order = trigger order, the order `WaveManager` fires them), adds waves, spawns
   from route templates, mirrors, stops and cues as undoable scene edits, shows the lint, and previews the level at any difficulty
   (Phase 16 t11; view state, never saved). All logic is `LayoutTimelineModel`
-  (`assault/layout/`, GUT-tested); the plugin holds none. [assault.md](modules/assault.md) → *The timeline dock*.
+  (`assault/layout/`, GUT-tested); the plugin holds none. [assault_levels.md](modules/assault_levels.md) → *The timeline dock*.
 - **Touching an enemy is governed by an explicit contact profile, not a hard-coded hitbox.**
   `ContactProfile` (`global/components/contact_profile.gd`) is the offensive twin of
   `DefenseProfile`: `NONE` (no hitbox), `COLLISION` (today's always-on hitbox, the default —
@@ -335,7 +335,7 @@ wait for their own pages; new text does not go here.
      host's type (Ph10 bolts the same mounts onto ships), keeps its tuning in its scene's exports, and gets its pools as **root children of the host**
      (`pool_specs()`), so rounds land in the enemy container. Static structures (the `DefenseTurret` first) have no mover, never rotate their root, and scroll with
      the Assault corridor through `AssaultDrift` (`global/components/assault_drift.gd`), firing only inside `EnemyWorld.view_rect()`; their `.tres` sets
-     `counts_as_escape = false`. Details: [assault.md](modules/assault.md) → *Stationary Defense Turret and the turret mount*; gate `tests/integration/test_defense_turret.gd`.
+     `counts_as_escape = false`. Details: [assault.md](modules/assault.md) → *Turrets and the turret mount*; gate `tests/integration/test_defense_turret.gd`.
   7. **Turret groups are coordinators, not parents (t9).** `TurretGroup` (`assault/scenes/structures/turret_group/`; structures that are not enemies live in
      `assault/scenes/structures/`) spawns its members deferred as siblings in the enemy container, joins them to its `owner_group` and announces them as orphans; it is
      never in `enemies` and never scored. `set_powered(false)` on every member is the only power coupling: the last provider's (a `PowerSource`'s) `died` darkens the
@@ -413,7 +413,7 @@ Each combat entity carries a behaviour doc **beside its scene**, mirroring a com
 
 Level 1's **finale** is the `ENEMIES_CLEARED` `CloudDescent` section of
 `assault/scenes/levels/edelia/1/level_1_layout.tscn`, documented in
-[assault.md](modules/assault.md) — it is a run of waves, not an entity.
+[assault_levels.md](modules/assault_levels.md) — it is a run of waves, not an entity.
 
 The first **boss entity** is `assault/scenes/enemies/space_fortress/` — the **Space Fortress** (Phase 11), a 360° armoured ring hull
 over nine destructible parts (five batteries, a hangar, two shield generators, a core) that runs four boss phases (`batteries` →

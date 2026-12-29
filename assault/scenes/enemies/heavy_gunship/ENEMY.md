@@ -322,4 +322,4 @@ The shipped `heavy_gunship_config.tres` sets **LOOP** at the config's slow `idle
 ## Assault: route actions (Phase 15)
 
 In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **battery, cannon, rear_missiles**. `HeavyGunshipRouteActions`; every mount is ticked each tick and only the cued one may fire; no heat or VENT on a route.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).

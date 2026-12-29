@@ -38,14 +38,14 @@ and the *Testing* bullet of `PROJECT.md` (lines 346-417, second table).
 | 404-409 | every **self-emit** (`name.emit(...)` | already there | tests/README.md → House rules learned the hard way |
 | 410-418 | `tests/integration/test_ship_rotation_single_writer.gd` | already there | tests/README.md → The ship-rotation single-writer gate |
 | 419-424 | `tests/integration/test_enemy_mover_single_writer.gd` | already there | tests/README.md → The enemy-mover single-writer gate |
-| 425 | fires. A `RouteFollower` is the only override | already there | assault.md → Flying a route |
+| 425 | fires. A `RouteFollower` is the only override | already there | assault_routes.md → Flying a route |
 | 426-433 | `tests/integration/test_collision_layer_names.gd` | moved | tests/README.md → The exceptions; global.md → CollisionLayers |
 | 434-441 | `tests/integration/test_enemy_contact_damage.gd::test_every | merged | tests/README.md → The exceptions |
 | 463-470 | `tests/integration/test_enemy_bullet_lifetime.gd` is an eighteenth | merged | enemy-roster.md → Enemy Rounds |
 | 470-473 | 18 s / 2400 px caps proves the sweep can reject | merged | enemy-roster.md → Enemy Rounds |
 | 487-488 | **Every Phase 4 specialist also had an attack-in-budget row** | history | docs/epics-done/cmug256uq0059m52wv34kmb52 (the Sniper and Ram rows retired with the old director) |
 | 488-489 | `test_bomber.gd`); what remains of them is | merged | bomber/ENEMY.md → Tests |
-| 489 | Level 1's specialists fly routes and attack on cues | already there | assault.md → Levels are layouts |
+| 489 | Level 1's specialists fly routes and attack on cues | already there | assault_levels.md → How to draw a level |
 | 489-493 | Behaviour | merged | tests/README.md → These are characterization tests |
 | 494 | **Guided rockets go round cover (Phase 19 t5):** | already there | global.md → Going round cover |
 | 494 | and a DUMB rocket or submunition still dies on it | merged | enemy-roster.md → Enemy rockets |
@@ -88,7 +88,7 @@ sprite-transparency gate below"; it now links to the guide.
 | P346-417 | the Phase 17 roster gates | already there | tests/README.md → What a new enemy owes |
 | P346-417 | the boss family and `test_enemy_mover_single_writer.gd` | already there | tests/README.md → The exceptions; tests/README.md → The enemy-mover single-writer gate |
 | P346-417 | The Phase 4 specialist gates and the intent tests | moved | tests/README.md → These are characterization tests |
-| P346-417 | Level 1's spawns are checked by layout lint rules | already there | assault.md → Layout lint |
+| P346-417 | Level 1's spawns are checked by layout lint rules | already there | assault_levels.md → Layout lint |
 | P346-417 | Read `tests/README.md` before adding a test | moved | tests/README.md → Before you write a test |
 
 ## Statements corrected

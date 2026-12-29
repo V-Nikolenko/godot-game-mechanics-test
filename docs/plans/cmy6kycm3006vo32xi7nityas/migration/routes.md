@@ -7,46 +7,46 @@ numbers inside a passage are history: the dossier `docs/epics-done/cmug256uq0059
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 255 | **Assault route ships (Phase 15 t3):** | already there | assault.md → Flying a route |
-| 255 | `ArenaCamera.enemy_view_rect()` excludes camera shake | already there | assault.md → Enemy AI in Assault; assault.md → Flying a route |
-| 255 | **Cues (t4):** a route ship acts only | already there | assault.md → Cues and route actions |
+| 255 | **Assault route ships (Phase 15 t3):** | already there | assault_routes.md → Flying a route |
+| 255 | `ArenaCamera.enemy_view_rect()` excludes camera shake | already there | assault.md → Enemy AI in Assault; assault_routes.md → Flying a route |
+| 255 | **Cues (t4):** a route ship acts only | already there | assault_routes.md → Cues and route actions |
 
 ## The level clock
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 256 | **Assault level time runs on physics ticks | already there | assault.md → The level clock |
-| 256 | Level lasers set `LaserRay.physics_clock` | already there | assault.md → Hazards; assault.md → The level clock |
-| 256 | Every wave spawn is stamped before | already there | assault.md → Wave / spawn system |
+| 256 | **Assault level time runs on physics ticks | already there | assault_levels.md → The level clock |
+| 256 | Level lasers set `LaserRay.physics_clock` | already there | assault.md → Hazards; assault_levels.md → The level clock |
+| 256 | Every wave spawn is stamped before | already there | assault_levels.md → Spawning |
 | 256 | A test awaiting a director wait | already there | tests/README.md → House rules |
 
 ## The old mover, route spawns, things that are not enemies
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 257 | **The old path mover is deleted | already there | assault.md → The old path mover is gone |
-| 258 | **Waves spawn route ships (Phase 15 t6).** | already there | assault.md → Route spawning |
-| 259 | **Asteroids, allies and the Bonus Drone fly routes | already there | assault.md → Asteroids, allies and the Bonus Drone on routes |
+| 257 | **The old path mover is deleted | already there | assault_levels.md → The old path mover is gone |
+| 258 | **Waves spawn route ships (Phase 15 t6).** | already there | assault_routes.md → Route spawning |
+| 259 | **Asteroids, allies and the Bonus Drone fly routes | already there | assault_routes.md → Asteroids, allies and the Bonus Drone |
 
 ## Boss escorts must fire soon after launch
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
 | 474-477 | `tests/integration/test_fortress_reinforcements.gd | merged | space_fortress/ENEMY.md → Reinforcements |
-| 477-479 | gate. A route | already there | assault.md → Cues and route actions |
+| 477-479 | gate. A route | already there | assault_routes.md → Cues and route actions |
 
 ## Ships on cue
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 480 | **Dashes and charges on a route | already there | assault.md → Cues and route actions; ram_corvette/ENEMY.md → Route charge; swarm_drone/ENEMY.md → Route dash |
-| 481 | **Ordnance on cue (Phase 15 t14):** | merged | assault.md → Cues and route actions; bomber/ENEMY.md → Behaviour |
-| 482 | **Heavy hulls on cue (Phase 15 t15):** | already there | assault.md → Cues and route actions; heavy_gunship/ENEMY.md → On an Assault route; hacker_frigate/ENEMY.md → On an Assault route |
-| 483 | **Twin pairs and the tender on cue | already there | assault.md → Cues and route actions; twin_laser_drone/ENEMY.md → On an Assault route; laser_tender/ENEMY.md → On an Assault route |
-| 483 | **`laser_tender.gd` names neither | moved | assault.md → Three script cycles stay open; laser_tender/ENEMY.md → On an Assault route |
-| 483 | Lint L8 sums `RouteActions.cue_tail | already there | assault.md → Cues and route actions |
-| 484 | **The Carrier on cue (Phase 15 t17):** | already there | assault.md → Cues and route actions; carrier/ENEMY.md → On an Assault route |
-| 484 | **`carrier_hangars.gd` / `carrier.gd` name neither | moved | assault.md → Three script cycles stay open |
+| 480 | **Dashes and charges on a route | already there | assault_routes.md → Cues and route actions; ram_corvette/ENEMY.md → Route charge; swarm_drone/ENEMY.md → Route dash |
+| 481 | **Ordnance on cue (Phase 15 t14):** | merged | assault_routes.md → Cues and route actions; bomber/ENEMY.md → Behaviour |
+| 482 | **Heavy hulls on cue (Phase 15 t15):** | already there | assault_routes.md → Cues and route actions; heavy_gunship/ENEMY.md → On an Assault route; hacker_frigate/ENEMY.md → On an Assault route |
+| 483 | **Twin pairs and the tender on cue | already there | assault_routes.md → Cues and route actions; twin_laser_drone/ENEMY.md → On an Assault route; laser_tender/ENEMY.md → On an Assault route |
+| 483 | **`laser_tender.gd` names neither | moved | assault_routes.md → Three script cycles stay open; laser_tender/ENEMY.md → On an Assault route |
+| 483 | Lint L8 sums `RouteActions.cue_tail | already there | assault_routes.md → Cues and route actions |
+| 484 | **The Carrier on cue (Phase 15 t17):** | already there | assault_routes.md → Cues and route actions; carrier/ENEMY.md → On an Assault route |
+| 484 | **`carrier_hangars.gd` / `carrier.gd` name neither | moved | assault_routes.md → Three script cycles stay open |
 | 484 | Carrier spawns use `WORLD_X_VIEW_Y` | already there | carrier/ENEMY.md → On an Assault route |
 | 485 | **Boss escorts on routes (Phase 15 t18):** | already there | global.md → Boss reinforcements; space_fortress/ENEMY.md → Reinforcements |
 
@@ -54,8 +54,8 @@ numbers inside a passage are history: the dossier `docs/epics-done/cmug256uq0059
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 486 | **Determinism gate (Phase 15 t22):** | moved | assault.md → The level clock |
-| 486 | A new spawner of brained members | moved | assault.md → The level clock |
+| 486 | **Determinism gate (Phase 15 t22):** | moved | assault_levels.md → The level clock |
+| 486 | A new spawner of brained members | moved | assault_levels.md → The level clock |
 
 ## Added on the way
 

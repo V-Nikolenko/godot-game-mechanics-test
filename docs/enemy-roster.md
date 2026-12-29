@@ -6,7 +6,7 @@ Reference for every enemy in the game (Open Space and Assault share the scenes) 
 
 **Level 1 is not written with `WaveBuilder`.** It is drawn in the editor as an `AssaultLayout` (`level_1_layout.tscn`), where every
 non-boss ship flies a route with its brain suspended and acts only on cues (see *Assault route actions* below, and
-[assault.md](architecture/modules/assault.md) → *Levels are layouts*). `WaveBuilder` builds the same spawn entries from code (tests,
+[assault_levels.md](architecture/modules/assault_levels.md) → *How to draw a level*). `WaveBuilder` builds the same spawn entries from code (tests,
 code-built sections). The Open Space hub spawns through the encounter director
 ([open_space.md](architecture/modules/open_space.md)). In the per-enemy sections, **Movement** and **Assault exit** describe the
 brain; on a route the brain does nothing.

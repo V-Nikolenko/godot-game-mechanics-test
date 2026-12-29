@@ -56,7 +56,7 @@ appears.
 
 Level 1's sections and waves are not written in code: `Level1Director` compiles
 them from `level_1_layout.tscn` (`LayoutCompiler`), see
-[assault.md](architecture/modules/assault.md) → *Levels are layouts*.
+[assault_levels.md](architecture/modules/assault_levels.md) → *How to draw a level*.
 
 ### 2.2 Wave timing
 

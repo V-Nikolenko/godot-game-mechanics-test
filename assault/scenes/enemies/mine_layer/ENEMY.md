@@ -167,7 +167,7 @@ The shipped `mine_layer_config.tres` sets **FIGURE_EIGHT**: a 1 : 2 lissajous of
 ## Assault: route actions (Phase 15)
 
 In an Assault level this ship flies an authored route with its brain suspended (`RouteFollower`); it acts only through cues. Actions: **lay**. `MineLayerRouteActions`; lays through `MineLayer.drop_mine()`.
-Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault.md](../../../../docs/architecture/modules/assault.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
+Actions draw no RNG, aim when they fire and release rounds only with the hull inside the shake-free `EnemyWorld.view_rect()`. Parameters and durations come from `describe()`; see [assault_routes.md](../../../../docs/architecture/modules/assault_routes.md) -> *Cues and route actions*. Open Space is unchanged (the brain).
 
 ## Difficulty (Phase 16 t6)
 

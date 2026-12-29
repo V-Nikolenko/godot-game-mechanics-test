@@ -19,6 +19,8 @@ not match the game.
 | [BULLET_POOL.md](BULLET_POOL.md) | How are bullets pooled? |
 | [architecture/PROJECT.md](architecture/PROJECT.md) | How is the code built? |
 | [architecture/modules/assault.md](architecture/modules/assault.md) | How does the Assault mode work? |
+| [architecture/modules/assault_levels.md](architecture/modules/assault_levels.md) | How are Assault levels drawn, checked and run? |
+| [architecture/modules/assault_routes.md](architecture/modules/assault_routes.md) | How do enemy ships fly drawn paths? |
 | [architecture/modules/open_space.md](architecture/modules/open_space.md) | How does the Open Space mode work? |
 | [architecture/modules/infiltration.md](architecture/modules/infiltration.md) | How does the Infiltration mode work? |
 | [architecture/modules/global.md](architecture/modules/global.md) | How do the shared components and autoloads work? |

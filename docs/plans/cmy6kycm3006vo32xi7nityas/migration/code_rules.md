@@ -27,8 +27,8 @@ Line 87 is true for spawn and formation offsets only: routes and layouts are dra
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
 | P85 | Engine | merged | `gdscript.md` → 1 |
-| P86-91 | Assault level time runs on physics ticks | merged | `gdscript.md` → 7; detail already in `assault.md` → *The level clock* and *Route spawning* |
-| P92-95 | Editor-callable code never instantiates an enemy scene | merged | `gdscript.md` → 2; detail already in `assault.md` → *Level layouts* and *Cues and route actions* |
+| P86-91 | Assault level time runs on physics ticks | merged | `gdscript.md` → 7; detail already in `assault_levels.md` → *The level clock* and `assault_routes.md` → *Route spawning* |
+| P92-95 | Editor-callable code never instantiates an enemy scene | merged | `gdscript.md` → 2; detail already in `assault_levels.md` → *Layouts and the compiler* and `assault_routes.md` → *Cues and route actions* |
 | P111-113 | Composition over inheritance | merged | `gdscript.md` → 3 |
 | P114-134 | Config-driven enemies | merged | `gdscript.md` → 6; detail already in `global.md` → *`ShipConfig`*, *Enemy difficulty* and `open_space.md` → *Difficulty* |
 | P135-140 | One writer of its motion | merged | `gdscript.md` → 11; detail already in `global.md` → *Enemy AI* |

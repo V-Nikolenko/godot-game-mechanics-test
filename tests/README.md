@@ -1284,7 +1284,7 @@ For a new scene `assault/scenes/enemies/<dir>/<dir>.tscn` with a `BaseEnemy` roo
 | A difficulty map on the config, or an `EXEMPT` reason | `test_difficulty_roster.gd` | [Enemy difficulty](../docs/architecture/modules/global.md#enemy-difficulty-the-seam-the-maps-and-the-applier-phase-16-t3) |
 | A pool rule or `POOL_EXEMPT` reason for a tuned family's scene pools; `MINE_DROPPERS` for a mine layer | `test_difficulty_roster.gd` | [Difficulty in tests](#difficulty-in-tests-phase-16) |
 | A both-modes entry | `test_mode_compatibility.gd` | [Both modes](#both-modes-phase-17-a-new-enemy-owes-an-entry) |
-| Route actions for a `WaveBuilder` enemy with an `EnemyMover`, or a `ROUTE_EXEMPT` reason | `test_mode_compatibility.gd` | [Cues and route actions](../docs/architecture/modules/assault.md#cues-and-route-actions--routeactions-phase-15-t4) |
+| Route actions for a `WaveBuilder` enemy with an `EnemyMover`, or a `ROUTE_EXEMPT` reason | `test_mode_compatibility.gd` | [Cues and route actions](../docs/architecture/modules/assault_routes.md#cues-and-route-actions) |
 | An `ENEMY.md` with a combat verb, the design checklist and a *Known gaps* line, or a *Variants* paragraph in its base's file | `test_enemy_docs.gd` | [Enemy template](../docs/standards/templates/enemy.md) |
 | A row in *Roster at a glance* with the same verb | `test_enemy_docs.gd` | [Roster at a glance](../docs/enemy-roster.md#roster-at-a-glance) |
 | A row in the game reference | `test_docs_integrity.gd` | [The documentation check](#the-documentation-check-a-broken-link-or-a-missing-index-row-fails) |

@@ -41,7 +41,7 @@ the documents for the setting's name and the old value.
 
    | Code | Module document |
    |---|---|
-   | `assault/` | [assault.md](../../../docs/architecture/modules/assault.md) |
+   | `assault/` | [assault.md](../../../docs/architecture/modules/assault.md); levels and spawning: [assault_levels.md](../../../docs/architecture/modules/assault_levels.md); routes: [assault_routes.md](../../../docs/architecture/modules/assault_routes.md) |
    | `open_space/` | [open_space.md](../../../docs/architecture/modules/open_space.md) |
    | `infiltration/` | [infiltration.md](../../../docs/architecture/modules/infiltration.md) |
    | `global/` | [global.md](../../../docs/architecture/modules/global.md) |

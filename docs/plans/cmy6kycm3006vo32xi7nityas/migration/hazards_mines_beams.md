@@ -10,7 +10,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 | 179-180 | **Hazards are sampled by the body | already there | global.md → Hazards; PROJECT.md → Conventions |
 | 180-182 | **A laser wall is a segment hazard | already there | global.md → A laser wall is a segment |
 | 182-187 | Phase 6 gates: `tests/unit/test_hazards.gd` | merged | global.md → Hazard gates |
-| 187 | (the old level-1 exit guard is replaced | already there | assault.md → Layout lint |
+| 187 | (the old level-1 exit guard is replaced | already there | assault_levels.md → Layout lint |
 
 ## Mines, minefields and the Mine Layer
 
@@ -46,7 +46,7 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 214 | **Level 1's laser columns (Phase 8 t17):** | merged | laser_ray/HAZARD.md → registers_hazard; assault.md → Levels & director |
+| 214 | **Level 1's laser columns (Phase 8 t17):** | merged | laser_ray/HAZARD.md → registers_hazard; assault_levels.md → Level 1 |
 
 ## Turret groups, shield generators and laser fences
 

@@ -48,11 +48,11 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 237 | **Level 1 (t14)** places one Hacker | moved | assault.md → Level 1's Hacker Frigate and jamming tower |
+| 237 | **Level 1 (t14)** places one Hacker | moved | assault_levels.md → Level 1's Hacker Frigate and jamming tower |
 | 237 | alive 42.00–58.30 s | wrong | The drawn route of `PlanetApproach/W12_42_0s/HackerFrigate` in `assault/scenes/levels/edelia/1/level_1_layout.tscn` ends at about 52.8 s of the section (measured with `LayoutTimelineModel.alive_at()`); 58.30 was measured on the brain-flown ship. `assault.md` says so |
 | 238 | alive 62.00–89.23 s | history | docs/epics-done/cmug23onr001pm52w9swwophy/REPORT.md |
 | 238-239 | ), both carried into `level_1_layout.tscn` | history | docs/epics-done/cmug256uq0059m52wv34kmb52/REPORT.md |
-| 239 | `no_emp_in_assault` (over every layout) | already there | assault.md → Layout lint |
+| 239 | `no_emp_in_assault` (over every layout) | already there | assault_levels.md → Layout lint |
 
 ## Gates, scenes and builders
 

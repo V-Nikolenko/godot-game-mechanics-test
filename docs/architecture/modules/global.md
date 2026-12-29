@@ -599,7 +599,7 @@ there is no clock and no `_process`.
   strong reference to the board** — `join()` connects `member.tree_exiting -> leave(member)`, but
   that connection does not itself keep a `RefCounted` alive in this Godot version, so the board
   dies once every member drops its own reference. A caller that wants to keep a board across
-  spawns (`WaveManager`, see [assault.md](assault.md) → *Wave / spawn system*) must store only a
+  spawns (`WaveManager`, see [assault_levels.md](assault_levels.md) → *Spawning*) must store only a
   `WeakRef`.
 - **Convergence fields (Ph3, `convergence_point` / `convergence_stage`).** Two plain data fields, *no clock*, for a pair
   of Gatlings that cross their streams: `convergence_point: Vector2` (`Vector2.INF` = unset) is the shared aim point
@@ -1415,7 +1415,7 @@ Nothing here was play-tested; every number is judgement.
   **At NORMAL nothing is read or written.** Children an enemy spawns resolve their own level the same way.
 - **An Assault mission stamps `difficulty_override`** (t10a): the level director reads the difficulty once at load,
   `WaveManager.difficulty` writes it on every wave spawn and `TurretGroup` on its members, so a setting changed mid-mission waits for
-  the next one. Layout `difficulty_mask`s: [assault.md](assault.md) → *Difficulty variants of a layout*.
+  the next one. Layout `difficulty_mask`s: [assault_levels.md](assault_levels.md) → *Difficulty variants*.
 - **The maps** are consts in a config (or weapon) script: `DIFFICULTY_LEVERS { field: category }`, `DIFFICULTY_VALUES { field:
   [easy, normal, hard, very_hard] }` (absolute; the Normal entry is the shipped default), `DIFFICULTY_FLOORS` / `DIFFICULTY_CEILINGS
   { field: number }`. GDScript 4 rejects a subclass const named like its parent's, so a subclass adds a **suffixed** one
