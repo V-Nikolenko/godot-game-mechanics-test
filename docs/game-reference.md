@@ -247,7 +247,7 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 | Encounters | Groups of hub enemies that appear, give chase, give up and come back. | Implemented | [open_space.md](architecture/modules/open_space.md#the-encounter-director) |
 | Squads and messages | Ships of a group tell each other what has happened, and some change tactics. | Implemented | [global_enemy_ai.md](architecture/modules/global_enemy_ai.md#squadcomms) |
 | Boss phases and reinforcements | Large ships change their behaviour as they are damaged and launch escorts. | Implemented | [global_combat.md](architecture/modules/global_combat.md#boss-phase-ladder) |
-| Destructible parts | Large enemies are made of guns, engines and cores that are destroyed one by one. | Implemented | [global_combat.md](architecture/modules/global_combat.md#destructible-parts) |
+| Destructible parts | Large enemies are made of guns, engines and cores that are destroyed one by one. | Implemented | [destructible_parts.md](game/systems/destructible_parts.md) |
 | Hazards | Dangers in the world that hurt, pull or block, and that enemies steer round. | Implemented | [hazards.md](game/systems/hazards.md) |
 | Wrecks and cover | Dead hulls that stop shots and block sight for both sides. | Implemented | [wrecks_and_cover.md](game/systems/wrecks_and_cover.md) |
 | Ability jamming and EMP | Jamming fields and pulses that shut off abilities and stun ships. | Implemented | [jamming_and_emp.md](game/systems/jamming_and_emp.md) |

@@ -338,6 +338,8 @@ asserts every other patrol anchor lies outside that reach, so a player fighting 
 (once engaged it follows the player up to `lose_radius` 1800 / its leash): an emergent mixed fight, intended; who owns an encounter is Ph13 / Ph14. Pre-approved levers, none needed:
 ring 4800-5200, `hunt_leash_radius` 1400 -> 1100, then a bearing of 135 ± 10 degrees only with a ring of at least 5200.
 
+Spawn it in code with `b.dreadnought()` (`WaveBuilder.DREADNOUGHT`). No level places it, and the old text of the module page said that nothing in it was play-tested: its gates are headless tests.
+
 ## Brain (`DreadnoughtBrain`)
 
 `enum Phase { IDLE, NOTICING, RETURNING, ENTER, HUNT, LINE_UP, WIND_UP, CHARGE, RECOVER, HOLD }` (append-only; engaged = HUNT … HOLD). `phase` is a **field**

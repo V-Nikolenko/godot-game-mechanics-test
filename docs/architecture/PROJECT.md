@@ -128,33 +128,6 @@ wait for their own pages; new text does not go here.
   through `LineOfSight` (`global/enemy_ai/line_of_sight.gd`): only the group `asteroids` or a collider answering
   `blocks_line_of_sight()` blocks it. A guided enemy rocket goes round such a blocker (`CoverDetour`, Ph19). Recipe:
   [global_enemy_ai.md](modules/global_enemy_ai.md) → *Enemy AI*.
-- **A large enemy is built from destructible parts that stay as wreckage (Ph10).** Each part is an `EnemyModule`
-  (`global/components/enemy_module.gd`, group `enemy_parts`) under the host's `Modules` node, with its own `HurtBox`, `Health`,
-  optional `DefenseProfile` and local `EnemyShield`; `ModularHull` (`global/components/modular_hull.gd`) collects them, forwards
-  `hull_share` to the host and re-emits their signals. A part takes damage only through its `received_damage`; a locked part
-  ignores every damage (the only guard against the beam, the nova and a `LaserRay`); a part killed this physics frame still
-  consumes its killing shot; a destroyed part leaves `enemy_parts`, closes its hurtbox and stays on the hull with its wreck sprite.
-  The player's beam and nova reach parts; on the Carrier, the Space Fortress and the Dreadnought another ship's beam or ring damages the open part it crosses (`beam_hurt_boxes()`, Ph19), never its own. Recipe: [global_combat.md](modules/global_combat.md) → *Destructible
-  parts*. **On a vulnerable hull (the Heavy Gunship, Ph10 t4) every part a projectile must reach obeys the
-  flush-edge rule:** its rectangle hurtbox's outer side lies exactly on the host's rectangle hurtbox, so a shot through that edge
-  overlaps part and hull in the same physics step and both take it; a part buried inside the outline could never be hit
-  ([ENEMY.md](../../assault/scenes/enemies/heavy_gunship/ENEMY.md), gate `test_heavy_gunship.gd`). Its root `Health` is a one-way
-  phase bar (t5: CONTROLLED / OVERHEAT / EMERGENCY; since Phase 18 a `PhaseDriver` ladder `controlled` / `overheat` ≤ 60 % / `emergency`
-  ≤ 30 %, whose root shows a heat then a crack overlay and arms a broadside wall in place of the aimed battery burst (`armed_mount()`)
-  in every context, a route included, gate `test_heavy_gunship_phases.gd`); its weak points are indestructible `hull_share` 1.0 vents a brain opens
-  with `set_vulnerable()`, so an open vent doubles a hit and a closed one deflects; a local `EnemyShield` on a part's own hurtbox
-  covers that part only. **In Assault a pod of persistent rockets fires only while the `EngagementBudget` runs** (its gate and
-  `can_fire` ask the budget, DISENGAGE `scan(0.0)`s it): the bounded exception to "persistent ordnance stays out of
-  `ENEMIES_CLEARED` sections", bounded by `engage_seconds` + the rocket scene's `max_time`. **On an armoured hull (the
-  Carrier, Ph10 t6) the root answers `deflects_hit()` / `is_armored()` true and refuses every damage (`armor_deflected`), so
-  every player projectile crosses it to whichever part it meets; the core opens only after `core_exposure_count` outer parts
-  are wrecks, and its death is the host's; its guns (t7) are module-mounted BURST_CANNONs whose 150° traverse keeps each on its own
-  side, plus hull-mounted `HullMounts/*` slots built by `TurretMountBuilder` after `ModularHull.build_mounts()` with the returned
-  running index, and its brain owns and ticks an `EnergyRing` (`carrier_pulse_ring.tscn`) exempting its owner group; a HANGAR part (t8) is hittable only while its doors are open, and `CarrierHangars`
-  is a front over the bosses' `BossReinforcements` (Phase 18 t2): its children are escorts in `<carrier>Escorts` that die unpaid with the carrier; a wrecked
-  hangar never launches again, a lost gun makes the hangar beside it launch once, and PANIC deploys every live one after its door warning; in Open Space, until the core opens, its swarm drones first screen it from the player (`SwarmDroneBrain.Phase.GUARD`, `guard(host, seconds)`, asking the host `guard_wanted()` / `guard_index(child)`; Phase 19); its `PhaseDriver` ladder (Phase 18 t5: `screen` / `underway` / `core_exposed`, t10 `overload`) runs in the hub, the crossing and on a route, where a phase never moves the ship or adds an uncued action; from `underway` each gun part's `EnemyBeam` burns out of its flank and the hull is its aim, under one `attack_gate_for(part)` for mounts and beams (Phase 18 t6); the dorsal bank and a stern gun (own seeded generator) wake with the open core, on a route through `missiles` / `stern_gun` cues (Phase 18 t7); in `overload` it burns a `WakeTrail` and, in Open Space with a live engine, rams through the shared `RamCycle` inside its leash circle (Phase 18 t10)** ([ENEMY.md](../../assault/scenes/enemies/carrier/ENEMY.md), gates `test_carrier.gd`, `test_carrier_hangars.gd`, `test_carrier_phases.gd`, `test_carrier_side_beam.gd`, `test_carrier_density.gd`, `test_carrier_ram.gd`).
-  A hull answering duck-typed `accepts_ward() == false` is never a Support Ship's ward; `BaseEnemy.emp_seconds_left()` lets a
-  brain commit a move for exactly an EMP window.
 - **A burst has an exact size, and "forward" is the nose.** `BurstClock` (`global/enemy_ai/burst_clock.gd`) is the one way
   a brain sequences N shots at a gap — never a free-running interval timer — and
   `EnemyMover.sprite_forward_angle_of(node)` is the one reader of an actor's `sprite_forward_angle`, so a "fire forward"

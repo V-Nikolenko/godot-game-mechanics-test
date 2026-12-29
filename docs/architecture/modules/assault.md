@@ -472,11 +472,11 @@ Source: `assault/scenes/enemies/`.
 
 Each enemy type has its own folder with a scene, a `*_config.tres` (a `ShipConfig` carrying
 HP, score value, fire pattern, etc.), and — for AI-driven ships — bespoke state scripts
-(e.g. `razor_drone/razor_drone_brain.gd`). Roster: bomber, bonus_drone, razor_drone,
-salvage_drone (`SalvageDroneBrain`, Phase 13 t10: Open Space-only reward object that flees, warps out unless hit and pays pickups; never combat, [`ENEMY.md`](../../../assault/scenes/enemies/salvage_drone/ENEMY.md)), mine_layer (`MineLayerBrain`, six-mine lines across the player's path, Ph7), defense_turret (`DefenseTurretBrain`, no mover, a static gun whose runtime-built `TurretMount` aims and fires, Ph8), missile_corvette (`MissileCorvetteBrain` + four rocket pools), support_ship (`SupportShipBrain`, unarmed repair / shield / escort), heavy_gunship (`HeavyGunshipBrain`, a modular gun platform: six `EnemyModule` parts on a `ModularHull`, broadside arcs and break-away boosts, Ph10 t4; one-way hull phases off its `Health` (a `PhaseDriver` ladder since Phase 18 t12, with `phase_snapshot()` and heat / crack hull overlays that show on a route too): overheat-and-vent through two weak-point vents that double a hit while open, then emergency boosts with a rear missile pod (open in Assault only while its budget runs) and a shielded nose cannon, t5; from overheat a second mount on each battery fires a broadside wall (Phase 18 t13); [`ENEMY.md`](../../../assault/scenes/enemies/heavy_gunship/ENEMY.md)), carrier (`CarrierBrain`, an armoured capital ship of seven `EnemyModule` parts whose core opens after three outer parts die and whose death is the carrier's; Open Space screen band and leash, an Assault crossing at a constant 90 px/s, Ph10 t6; a one-way `PhaseDriver` ladder with `phase_snapshot()` (Phase 18 t5): `screen` (breakable bubbles on engines and hangars, half speed inside the band) → `underway` at two outer parts lost (bubbles gone, batteries faster, the side beam armed) → `core_exposed` at three (core open, PANIC) → `overload` at core ≤ 40 % (cracked hull, burning exhaust, the ram); side batteries that each cover only their own side, a bow heavy cannon and a brain-ticked anti-approach `EnergyRing` (`carrier_pulse_ring.tscn`), t7; from `underway` a 900 px side beam on each gun part (`carrier_side_beam.tscn`, never both at once, under a two-at-once attack gate, Phase 18 t6); a PURSUIT missile bank beyond 450 px and an aft stern gun, both held until the core opens (Phase 18 t7); hangars (`CarrierHangars`) whose doors open, and make them hittable, 0.8 s before each launch of swarm drones / fighters (Open Space, every 9 s under caps 3 / 6) or swarm drones (Assault, once per hangar at 3.0 / 7.0 s), a wrecked hangar never launching again and PANIC launching each live one once more, t8; since Phase 18 t2 on the shared boss launcher, a lost gun making the hangar on its side launch once and the children escorts that die with the carrier; in `overload` a burning exhaust everywhere and a ram in Open Space only, Phase 18 t10; [`ENEMY.md`](../../../assault/scenes/enemies/carrier/ENEMY.md)), space_fortress (`FortressBrain`, Phase 11's 360 degree boss: an armoured ring hull r 176 with five ring batteries, a hangar, two shield generators whose `ShieldSector`s bubble the batteries and hangar of their half, and a core whose death is the fortress's; a four-phase `BossPhaseDriver` ladder (batteries, shields_exposed, core_exposed, critical) with `phase_snapshot()` for the IDEAS §25 gate; t5 built the shell; t6 its movement: the stronger sector turned to the player slower than a circling player, volley and critical spins, an Open Space combat zone it repositions round (away from the player, from `core_exposed`) with a hub idle and leash, and an Assault descent, hold and vertical bob with x fixed; t7 five battery mounts (spread, rapid pulse, heavy artillery, rocket battery on the corner diagonals, a sweep beam) under a two-at-once `attack_gate()`, a dead battery silencing its lane; t16 its geometry weapons, all brain-ticked: hull spoke beams (`HullBeams/Spoke0..3`, `fortress_spoke_beam.tscn`) in volleys that spin the hull from `shields_exposed`, an arena-control `EnergyRing` pulse (`fortress_pulse_ring.tscn`) from `core_exposed` and the precessing core bullet ring (`CoreRingPool` + a runtime `RadialAttackPattern`) in `critical`, EMP and death cancelling them with the root finishing their fade, gated for fairness and a measured Assault bullet density; t8 its bays (hangar drones, sector defenders, the critical surge); t9 its art (`assault/assets/sprites/enemies/space_fortress/`: hull, five distinct battery bases, hangar doors, generator shutters and core plating each closed / open / wreck, thrusters, the critical crack overlay; gate `test_fortress_sprites.gd`); [`ENEMY.md`](../../../assault/scenes/enemies/space_fortress/ENEMY.md)), dreadnought (`DreadnoughtBrain`, Phase 12's hunting boss: an armoured 208 × 448 hull of eight parts all vulnerable from the start, a generator bubble on core and engines, two phase tracks — hull hunting → critical, engines twin_engines → listing → crippled; t6 built the shell; [`ENEMY.md`](../../../assault/scenes/enemies/dreadnought/ENEMY.md)), gatling_interceptor, fighter, ram_corvette (`RamCorvetteBrain` predicted-intercept charge with a glowing wind-up, overshoot and wide turn + three breakable `ArmorPlate`s over a deflecting hull and an ARMOR contact profile), sniper (`SniperBrain` relocation cycle + `SniperTelegraph` + a pooled rail round with a `RailTrail`), swarm_drone. For the
-catalogued stats and how to spawn each one, see the per-enemy detail in the source folders
-under `assault/scenes/enemies/<type>/` and the consolidated
-[enemy roster](../../enemy-roster.md).
+(e.g. `razor_drone/razor_drone_brain.gd`). What each enemy is and does is in its `ENEMY.md`; the list of
+all of them, with a link to each, is under *Enemy ships*, *Stationary enemies* and *Bosses* in the [game reference](../../game-reference.md), and how to
+spawn one is in the [enemy roster](../../enemy-roster.md). The large ships built from parts (Heavy Gunship,
+Carrier, Space Fortress, Dreadnought) follow [destructible parts](../../game/systems/destructible_parts.md); the shared
+boss code is in [global_combat.md](global_combat.md).
 
 #### BaseEnemy
 
@@ -538,7 +538,7 @@ afterwards and still lands before any child's `_ready()`, which a boss's behavio
 depend on. Full reasoning: the `ShipConfig` section of [global.md](global.md). Pinned by
 `tests/integration/test_config_instance_isolation.gd`.
 
-**Difficulty rides the same hooks (Phase 16 t3).** `BaseEnemy.privatise_config()` also remembers the shared `.tres` as the shipped
+**Difficulty rides the same hooks.** `BaseEnemy.privatise_config()` also remembers the shared `.tres` as the shipped
 values, and the first `_enter_tree()` resolves the difficulty (a `finish_route` child → Normal, so a route ship is always Normal; else
 `difficulty_override`; else `EnemyDifficulty.current()`) and, off Normal, tunes the private copy through `EnemyDifficulty.apply()`
 before any child's `_ready()`, then calls `_on_difficulty_applied(level)` for pool resizes. Normal writes nothing. Details: *Enemy
@@ -548,34 +548,11 @@ difficulty* in [global_enemy_ai.md](global_enemy_ai.md); gates `test_difficulty_
 process-wide balance data. The per-instance copy is what `entity.config` holds, not what the loader
 hands you.
 
-**`space_fortress/`** is the odd one out: a multi-part **boss** rather than a wave enemy (Phase 11; it replaced the legacy
-space station, whose folder, `WaveBuilder.space_station()` and tests were retired in Phase 11 t11). `SpaceFortress` (`extends
-BaseEnemy`) is an **armoured ring hull** (r 176) over nine `EnemyModule` parts under `Modules` — five batteries, a hangar, two shield
-generators and a core — coordinated by a `ModularHull`. The root answers `deflects_hit()` / `is_armored()` true and refuses all damage
-(`armor_deflected`), so every player projectile crosses the hull to the parts; its root body is on layer 0 and answers
-`is_laser_blocking()` false, so the mining laser is never blocked; **its death is the core's**. A `FortressBrain` drives the movement
-phases and the geometry weapons, a `BossPhaseDriver` the four boss phases, `BossReinforcements` the escorts (into a
-`<name>Escorts` container, scored through `EventBus.boss_escort_spawned`), and `BossDeathSequence` (`global/boss/`) the death
-spectacle while the fortress itself owns the timer that frees the wreck. It is spawned by the **`station_assault`** section
-of `level_1_layout.tscn`: one zero-delay wave holding one `LayoutMotion.OWN` spawn with no route. Behaviour,
-numbers and gates: [`space_fortress/ENEMY.md`](../../../assault/scenes/enemies/space_fortress/ENEMY.md); the shared boss machinery:
-[global_combat.md](global_combat.md).
-
-The handoff to `planet_approach` needs **no director change**: `LevelDirector._wait_enemies_cleared()` polls the enemy container's
-child count, so a boss that stays parented while it dies (and its escort container) holds `station_assault` open for free.
-`tests/integration/test_level_1_sequence.gd` walks Level 1's real five-section sequence with a real fortress killed in the middle and
-asserts it reaches `level_complete`; `test_level1_fortress_section.gd` replays the section. Two rules carried over from the station
-stay load-bearing: **the boss owns `queue_free()`, not the sequence node** (a renamed `DeathSequence` costs only the explosions), and
-**the `ExplosionEffect` is parented to the host, never to the sequence node** (one hop too deep puts every blast inside the spinning
-hull). Pinned by `tests/integration/test_boss_death_sequence.gd`, `test_fortress_incoming_damage_paths.gd` and `test_space_fortress.gd`.
-
-**`dreadnought/`** is the second boss (Phase 12, the fortress's opposite: it hunts). `Dreadnought` (`extends BaseEnemy`) is an **armoured
-208 × 448 rectangular hull** (nose local +y, port local +x) over eight `EnemyModule` parts under `Modules`, all vulnerable from the start so the
-player chooses the order: torpedo tube, missile rack and two broadsides (WEAPON), a shield generator whose one `ShieldSector` bubbles the core and both
-engines, the core (**its death is the Dreadnought's**) and two engines. The fortress's armour, laser, death and EMP rules carry over unchanged. Because
-the order is free it runs **two ordinary `BossPhaseDriver`s** on one host: `PhaseDriver` (hull: `hunting` → `critical` at core ≤ 35 %) and `EngineDriver`
-(engines: `twin_engines` → `listing` → `crippled`), each entry forwarded to `DreadnoughtBrain.on_boss_phase(track, phase_id)`. Built in tasks: t6 the shell and `tests/helpers/dreadnought_fixture.gd`; t7 the movement (`DreadnoughtBrain` keeps its own heading and turns it at per-side rates: the Open Space hunt round a 700 px loiter orbit with jets and a leash, engine loss as a path property, the Assault stadium loop); t8 the weapons (rippling six-shell broadsides, the `MISSILE_FAN` rack, the `TORPEDO_TUBE`, the per-part gate with own-ordnance turn-taking); t9 the `EngineWake` hazard behind each live engine; t10 the critical ram (`RamCycle` and its `RamLane`, both in `global/boss/` since Phase 18 t8); t11 two Gatling Interceptors bursting from each wrecked weapon (`ON_OWN_DESTROYED` bays); t12 the measured Assault density; t13 hand-drawn modular art with wreck stumps and visual `DreadnoughtChunk`s; t14 hub draw 22 (far south-west). Spawn with `b.dreadnought()`; **not placed in a level**, and nothing was play-tested. Behaviour, numbers and gates: [`dreadnought/ENEMY.md`](../../../assault/scenes/enemies/dreadnought/ENEMY.md); pinned by `test_dreadnought.gd`,
-`test_dreadnought_movement.gd`, `_weapons`, `_wake`, `_ram`, `_reinforcements`, `_density`, `_sprites` and `test_dreadnought_incoming_damage_paths.gd`.
+**Bosses.** The Space Fortress and the Dreadnought are multi-part bosses rather than wave enemies. Behaviour, numbers and gates of each
+are in [`space_fortress/ENEMY.md`](../../../assault/scenes/enemies/space_fortress/ENEMY.md) and
+[`dreadnought/ENEMY.md`](../../../assault/scenes/enemies/dreadnought/ENEMY.md); the shared machinery (phase ladder, escorts, death
+sequence) is in [global_combat.md](global_combat.md). A boss that stays parented while it dies, with its escort container, holds an
+`ENEMIES_CLEARED` section open without any director change (`LevelDirector._wait_enemies_cleared()` polls the container's children).
 
 ### Race sub-mode
 

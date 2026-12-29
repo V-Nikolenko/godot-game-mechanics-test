@@ -7,7 +7,7 @@ The rules of play for a hit (the order of defences, armour, shields, contact) ar
 
 **On this page:** [Health](#health) · [Hurtbox and hitbox](#hurtbox-and-hitbox) · [Armour](#armour) ·
 [Enemy shields](#enemy-shields) · [Destructible parts](#destructible-parts) · [Boss phase ladder](#boss-phase-ladder) ·
-[Shield sector](#shield-sector) · [Boss reinforcements](#boss-reinforcements) · [Capital-ship ram](#capital-ship-ram) ·
+[Shield sector](#shield-sector) · [Boss reinforcements](#boss-reinforcements) · [Boss death sequence](#boss-death-sequence) · [Capital-ship ram](#capital-ship-ram) ·
 [Capital-ship exhaust trail](#capital-ship-exhaust-trail) · [CollisionLayers](#collisionlayers) ·
 [DefenseProfile](#defenseprofile) · [ContactProfile and ContactBlast](#contactprofile-and-contactblast) ·
 [ProjectileLifetime](#projectilelifetime) · [Shield](#shield) · [DamageReaction](#damagereaction)
@@ -149,11 +149,12 @@ A shield **can** cover an `EnemyModule` (next section): a part takes damage thro
 
 ## Destructible parts
 
-Source: `enemy_module.gd`, `modular_hull.gd`.
+Source: `enemy_module.gd`, `modular_hull.gd`. The rules of play are on [destructible parts](../../game/systems/destructible_parts.md);
+this section is the code.
 
-A large enemy (the Ph10 Heavy Gunship and Carrier, the Ph11 / Ph12 bosses) is a host plus parts. Each part is an
-`EnemyModule` (`Node2D`, group `&"enemy_parts"`) under a `Modules` `Node2D` of the host — never a direct child of the enemy root
-(the hurtbox-geometry gate) — and the host carries one `ModularHull` (`Node`, named `ModularHull`) beside it:
+A large enemy is a host plus parts. Each part is an `EnemyModule` (`Node2D`, group `&"enemy_parts"`) under a `Modules` `Node2D` of
+the host — **never a direct child of the enemy root** (the hurtbox-geometry gate) — and the host carries one `ModularHull` (`Node`,
+named `ModularHull`) beside it:
 
 ```
 MyHeavy (BaseEnemy)
@@ -164,46 +165,47 @@ MyHeavy (BaseEnemy)
 │       ├── HurtBox (HurtBox)      one shape; the part writes layer 512 and, without a DefenseProfile, mask 1120
 │       ├── Health                 written from max_health (created if absent; never read when max_health is 0)
 │       ├── DefenseProfile         optional: applied to THIS hurtbox by the part (BaseEnemy applies only the root's)
-│       ├── MountSlots             optional TurretMountSlots (built by ModularHull.build_mounts(), t3)
+│       ├── MountSlots             optional TurretMountSlots (built by ModularHull.build_mounts())
 │       ├── HomingPoint (Marker2D) optional: homing_point()
 │       ├── Light                  optional StateLight: OFF on destruction (the host's brain drives it while the part lives)
 │       └── Shield                 optional EnemyShield the HOST attach()es to this part's HurtBox: it covers this part only
-│                                  (the Heavy Gunship's cannon, Ph10 t5; the host frees it on module_destroyed)
+│                                  (the Heavy Gunship's cannon; the host frees it on module_destroyed)
 └── ModularHull (Node)
 ```
 
 - **Exports:** `module_id`, `role` (`enum Role { WEAPON, ENGINE, HANGAR, CORE, WEAK_POINT }`, append-only), `max_health` (default 100;
   **0 = indestructible**: damage is still reported and forwarded, never destroyed), `starts_vulnerable` (true), `hull_share` (0),
   `intact_texture`, `wreck_texture` (null → intact + `WRECK_TINT` `Color(0.35, 0.35, 0.4)` on `Sprite`), `damaged_ratio` (0.5).
-- **API:** `is_destroyed()`, `is_vulnerable()`, `set_vulnerable(on)` (no-op on a wreck; defer it from inside a physics callback),
+- **API:** `is_destroyed()`, `is_vulnerable()`, `set_vulnerable(on)` (no-op on a wreck; **defer it from inside a physics callback**),
   `deflects_hit(hit_box)`, `is_armored()` (locked or wrecked), `destroy()`, `mounts()`, `attach_mount(mount)`,
   `visual_state()` (`enum VisualState { INTACT, DAMAGED, WRECK }`), `homing_point()`; vars `sprite`, `hurt_box`, `health`,
   `defense_profile`. Signals `damaged(module, amount)`, `destroyed(module)`, `deflected(module)`, `vulnerability_changed(module, vulnerable)`.
-- **The hit rule.** A projectile asks `deflects_hit` through `ArmorQuery`; one cached decision per HitBox (the `ArmorPlate` shape):
+- **The hit decision.** A projectile asks `deflects_hit` through `ArmorQuery`; one cached decision per HitBox (the `ArmorPlate` shape):
   deflect for a wreck from an earlier physics frame, a locked part or a refused damage type, else consume — so the **killing shot
   is consumed** under either callback order. Damage comes **only** through the part's `HurtBox.received_damage` (after its type
   filter and absorber, so a local `EnemyShield` works). A locked part ignores every damage and emits `deflected` (white ping): the
   only guard against the direct emitters (beam, nova, level `LaserRay`), which skip both hurtbox filters — a LASER-only part is
   still hurt by the nova. `deflected` fires once per refused hit (the vulnerability check, or the type filter via the part's own
   `area_entered`). `is_armored()` is read only by `EnemyShield`, so a shield on a locked part absorbs nothing.
-- **Destruction = wreckage that stays:** once; out of `enemy_parts`; hurtbox `monitoring` / `monitorable` / shapes off (deferred);
-  mounts `power_down()`; wreck sprite; light off; `Sparks` stop; an `ExplosionEffect` into the **host's parent**; `destroyed`. The node
-  stays until its host is freed. It blocks nothing (the
-  cover a dead **capital** ship leaves is separate: the capital wreck pieces, Phase 19).
+- **Destruction order** (once only): out of `enemy_parts`; hurtbox `monitoring` / `monitorable` / shapes off (deferred); mounts
+  `power_down()`; wreck sprite; light off; `Sparks` stop; an `ExplosionEffect` into the **host's parent** (so it neither turns with the
+  hull nor dies with it); `destroyed`. The node stays until its host is freed. The cover a dead capital ship leaves is separate: the
+  capital wreck pieces ([wrecks and cover](../../game/systems/wrecks_and_cover.md)).
 - **DAMAGED** reuses `LowHealthSmoke` (a child `Sparks` at `threshold = damaged_ratio`), so the look and `visual_state()` share one rule.
 - **`ModularHull`** collects the direct `EnemyModule` children of `Modules` (tree order), forwards `roundi(amount × hull_share)` to
   the host's `Health` child in the same call as the hit, re-emits `module_damaged(module, amount)` / `module_destroyed(module)`,
   and answers `modules()`, `module(id)`, `live(role)`, `destroyed_count(roles)` (empty = any role), `mounts_of(id)`. `build_mounts(host, rng, owner_group,
-  telegraph_gate := Callable(), first_index := 0) -> int` (t3) builds every part's `MountSlots` through `TurretMountBuilder` with one running pool index (pools are
+  telegraph_gate := Callable(), first_index := 0) -> int` builds every part's `MountSlots` through `TurretMountBuilder` with one running pool index (pools are
   host root children named `<spec>_<index>`), `attach_mount()`s each so it powers down with its part, and returns the next free index. It holds no
-  gameplay rule of any heavy (the Ph18 seam).
-- **Who reaches a part:** player bullets and rockets (through the host's geometry rule), the player's mining beam and Plasma Nova
-  (both also target group `enemy_parts`; the nova map-wide) and a level `LaserRay` (layer 512, 9999). **Enemy beams and rings**
-  reach them through the ship (`EnergyHitScan.VICTIM_GROUPS` has no `enemy_parts`): an armoured capital ship answers
-  `beam_hurt_boxes()` (Ph19 t17) and one crossed part takes the hit; a ship's own weapons never do. The Ram's plates are not parts.
+  gameplay rule of any heavy: what a lost part means is the host's.
+- **How a hit finds a part.** Player bullets and rockets arrive through the host's geometry rule. The player's mining beam and Plasma
+  Nova target group `enemy_parts` themselves (the nova map-wide), and a level `LaserRay` (layer 512, 9999) hits the hurtbox directly.
+  **Enemy beams and rings** reach parts through the ship: `EnergyHitScan.VICTIM_GROUPS` has no `enemy_parts`, so an armoured capital
+  ship answers `beam_hurt_boxes()` (`HullReach.open_hurt_boxes()`) and one crossed part takes the hit. Blasts ask `hazard_hurt_box(at, radius)`
+  (`HullReach.nearest_open_part()`). The Ram's plates are not parts.
 
 Gated by `tests/integration/test_enemy_module.gd` (fixture `tests/helpers/fixture_modular_host.tscn`: an armoured root and parts
-`Open` / `Locked` / `Laser`).
+`Open` / `Locked` / `Laser`). A test of a variant scene makes its private copy with `privatise_config()`, never writing to what `load()` returned.
 
 ## Boss phase ladder
 
@@ -292,6 +294,22 @@ Defenders launch from specific parts, so destroying a part changes what the play
 
 Gated by `tests/integration/test_boss_reinforcements.gd` (fixture `tests/helpers/fixture_boss_host.tscn`: a `Hangar` PERIODIC bay with
 `opens_part`, a `Sector` ON_SECTOR_LOSS bay watching `WatchA` / `WatchB`, and `Other`).
+
+## Boss death sequence
+
+Source: `boss/boss_death_sequence.gd`.
+
+`BossDeathSequence` is a boss's death spectacle: chained blasts across the hull, a camera rattle, a decaying spin and a burnt tint,
+driven off the host's `death_started`. It is the one allowed second writer of the host's `rotation` / `modulate` (after the host has
+called `suspend_ai()`), which is why it lives in `global/boss/`, outside the single-writer sweeps. Two rules are load-bearing:
+
+- **The boss owns `queue_free()`, not the sequence node.** The host holds the death timer and frees itself, so deleting or renaming
+  the sequence costs only the explosions. If the sequence owned the free, a renamed node would hang an `ENEMIES_CLEARED` section for
+  its full timeout with no error.
+- **The `ExplosionEffect` is parented to the host, never to the sequence node.** One hop too deep puts every blast inside the
+  spinning hull.
+
+Pinned by `tests/integration/test_boss_death_sequence.gd`, `test_fortress_incoming_damage_paths.gd` and `test_space_fortress.gd`.
 
 ## Capital-ship ram
 
