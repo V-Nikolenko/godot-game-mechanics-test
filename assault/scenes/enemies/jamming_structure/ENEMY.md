@@ -131,7 +131,7 @@ A `TurretGroup` may link a tower ([turret group](../../structures/turret_group/S
 
 ### Encounter use
 
-A static structure with no brain: it posts and answers nothing. The hub places its two variants as sites, not patrols: `SectorJammer` at (2260, 980) and `PulsedJammer` at (2900, 0), both under `EnemyContainer` ([placed sites](../../../../docs/architecture/modules/open_space.md#placed-sites)).
+A static structure with no brain: it posts and answers nothing. The hub places its two variants as sites, not patrols, both under `EnemyContainer` ([placed sites](../../../../docs/architecture/modules/open_space.md#placed-sites)).
 
 ### Spawning
 
