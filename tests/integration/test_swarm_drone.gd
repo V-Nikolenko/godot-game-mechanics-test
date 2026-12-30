@@ -18,7 +18,7 @@ extends GutTest
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
 const Fixture := preload("res://tests/helpers/contact_fixture.gd")
 const SCENE: PackedScene = preload("res://assault/scenes/enemies/swarm_drone/swarm_drone.tscn")
-## Shared, read-only: never written (CLAUDE.md config rule).
+## Shared, read-only: never written (docs/standards/gdscript.md, section 6).
 const CONFIG: SwarmDroneConfig = preload("res://assault/scenes/enemies/swarm_drone/swarm_drone_config.tres")
 
 const DT := 1.0 / 60.0

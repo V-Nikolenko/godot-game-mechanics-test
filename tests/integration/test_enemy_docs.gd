@@ -1,7 +1,7 @@
 ## The enemy design-checklist gate (Phase 17 t14; epic plan docs/plans/cmug256vl006dm52w4lr1k3yt/3-plan.md §2.14).
 ##
 ## NOT characterization: every `BaseEnemy` directory under `assault/scenes/enemies/` owes an `ENEMY.md` with a combat verb and the
-## 17-row design checklist (IDEAS §43), and no checked `ENEMY.md` may name something that was deleted.
+## 17-row design checklist, and no checked `ENEMY.md` may name something that was deleted.
 ## Since t17 it also checks `docs/enemy-roster.md`: every enemy directory has a row in *Roster at a glance* with the same verb, and
 ## the *First-pass roster* table names thirteen enemies that exist.
 ##
@@ -13,7 +13,7 @@ extends GutTest
 
 const ENEMY_ROOT := "res://assault/scenes/enemies"
 const TESTS_ROOT := "res://tests"
-const HEADING := "## Design checklist (IDEAS §43)"
+const HEADING := "## Design checklist"
 const VARIANTS_HEADING := "## Variants"
 const VERB_PREFIX := "**Combat verb:**"
 const GAPS_PREFIX := "**Known gaps:**"
@@ -21,7 +21,7 @@ const ROWS := 17
 
 const ROSTER_DOC := "res://docs/enemy-roster.md"
 const GLANCE_HEADING := "## Roster at a glance"
-const FIRST_PASS_HEADING := "## First-pass roster (IDEAS §36)"
+const FIRST_PASS_HEADING := "## First-pass roster"
 const FIRST_PASS_ROWS := 13
 
 ## A directory with no file of its own -> the directory whose `ENEMY.md` covers it in a *Variants* paragraph.
@@ -347,7 +347,7 @@ func test_a_first_pass_row_for_no_scene_fails() -> void:
 	for i in FIRST_PASS_ROWS:
 		dirs.append("e%d" % i)
 		rows += "| E%d | `e%d` |\n" % [i, i]
-	var text := "%s\n\n| §36 entry | Scene |\n|---|---|\n%s" % [FIRST_PASS_HEADING, rows]
+	var text := "%s\n\n| Entry | Scene |\n|---|---|\n%s" % [FIRST_PASS_HEADING, rows]
 	assert_eq(_first_pass_messages(text, dirs), [] as Array[String])
 	assert_eq(_first_pass_messages(text.replace("`e3`", "`gone`"), dirs).size(), 1, "a scene that is not there")
 	assert_eq(_first_pass_messages(text.replace("| E3 | `e3` |\n", ""), dirs).size(), 1, "a missing entry")

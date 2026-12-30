@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://bwrjwtgss7y8g" path="res://global/ui/player_menu/weapon_frame.tscn" id="4_wframe"]
 [ext_resource type="PackedScene" uid="uid://ilywdn6yayg3" path="res://global/ui/player_menu/ship_modules_panel.tscn" id="5_smp"]
 [ext_resource type="PackedScene" uid="uid://b0jrhlkvg1h7g" path="res://global/ui/player_menu/module_list.tscn" id="6_ml"]
+[ext_resource type="PackedScene" path="res://global/ui/player_menu/loadout_slots_panel.tscn" id="7_lsp"]
 
 [node name="PlayerMenu" type="CanvasLayer" unique_id=1746219549]
 layer = 10
@@ -24,11 +25,15 @@ texture = ExtResource("3_kttvs")
 [node name="ShipLayout" type="Node2D" parent="." unique_id=1492636392]
 scale = Vector2(2, 2)
 
+[node name="LoadoutSlotsPanel" parent="ShipLayout" instance=ExtResource("7_lsp")]
+
 [node name="MainWeaponFrame" parent="ShipLayout" unique_id=614383502 instance=ExtResource("4_wframe")]
-position = Vector2(93, 148)
+position = Vector2(93, 192)
+title = "MAIN WEAPONS"
 
 [node name="SubWeaponFrame" parent="ShipLayout" unique_id=1961283415 instance=ExtResource("4_wframe")]
-position = Vector2(261, 148)
+position = Vector2(261, 192)
+title = "SUB WEAPONS"
 
 [node name="ShipModulesPanel" parent="ShipLayout" unique_id=1128258438 instance=ExtResource("5_smp")]
 position = Vector2(488, 148)

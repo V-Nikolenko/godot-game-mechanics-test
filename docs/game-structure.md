@@ -38,9 +38,11 @@ One persistent free-flight level, `sector_hub.tscn` ([open_space.md](architectur
   weapon modes and ship modules.
 - **Missions:** three mission triggers (`MissionTrigger`): the planets Edelia and Voeter K05M and the Fortuna Space Station.
   Slow down near one and stay until its ring fills (about 2 s) to open the mission list. A locked mission shows as locked.
-- **Enemies:** every hub enemy belongs to an **encounter** run by the `EncounterDirector`: fixed patrols round the sector
+- **Enemies:** every roaming hub enemy belongs to an **encounter** run by the `EncounterDirector`: fixed patrols round the sector
   (from a Swarm Drone squad to the Space Fortress and the Dreadnought), dynamic encounters that arrive as you fly, and an
   optional Salvage Drone to chase. Encounters leash, search, give up and respawn; nothing is removed for leaving the screen.
+  The turrets of the derelict site and the two jamming towers are placed in the scene and belong to no encounter. See
+  [encounters](game/systems/encounters.md).
 - **Places:** a tactical space with a gravity well, an energy anomaly, wrecked structures, a minefield and an EMP zone; a defended derelict
   site (turrets, a shield generator, a power source, a laser fence) and two jamming towers.
 - **Bench:** pickups that unlock every ship module and weapon mode, and lore logs.
@@ -96,6 +98,7 @@ Each store is one `ConfigFile` under `user://`, owned by one autoload.
 |---|---|---|
 | `mission_state.cfg` | `MissionState` | per mission number: completed, stars, high score; which cutscenes were seen |
 | `upgrades.cfg` | `UpgradeState` | unlocked weapon modes |
+| `loadout.cfg` | `LoadoutState` | equipped main and sub-weapons and the active slot of each |
 | `ship_modules.cfg` | `ShipModuleState` | unlocked and equipped ship modules |
 | `ship_progression.cfg` | `ShipProgressionState` | permanent ship upgrades (boost charges) |
 | `session.cfg` | `SessionState` | temporary buffs carried between scenes |
@@ -107,15 +110,17 @@ Each store is one `ConfigFile` under `user://`, owned by one autoload.
 
 ## Global Systems
 
-The autoload list is in [PROJECT.md](architecture/PROJECT.md) → *Autoloads*, everything shared in
-[global.md](architecture/modules/global.md). The pieces that cross modes:
+The autoload list is in [PROJECT.md](architecture/PROJECT.md) → *Autoloads*. Everything shared is in
+[global.md](architecture/modules/global.md), [global_combat.md](architecture/modules/global_combat.md),
+[global_enemy_ai.md](architecture/modules/global_enemy_ai.md) and [global_hazards.md](architecture/modules/global_hazards.md);
+the rules of play that use it are the pages in [`game/systems/`](game/systems/). The pieces that cross modes:
 
 | System | Location | What it does |
 |---|---|---|
-| Components | `global/components/` | health, hit and hurt boxes, shields, armour, destructible parts, projectile pools and lifetimes, lights and effects |
-| Enemy AI | `global/enemy_ai/` | one brain and one mover per enemy, squads and messages, idle motion, difficulty |
-| Boss machinery | `global/boss/` | phase ladders, reinforcement bays, death sequence |
-| Hazards | `global/hazards/` | gravity, slows, jammers and beams as one hazard registry that AI avoids |
+| Components | `global/components/` | health, hit and hurt boxes, shields, armour, destructible parts, projectile pools and lifetimes, lights and effects: [health and armour](game/systems/health_and_armour.md), [destructible parts](game/systems/destructible_parts.md) |
+| Enemy AI | `global/enemy_ai/` | one brain and one mover per enemy, squads and messages, idle motion, difficulty: [enemy behaviour](game/systems/enemy_behaviour.md), [squads](game/systems/squads.md), [difficulty](game/systems/difficulty.md) |
+| Boss machinery | `global/boss/` | phase ladders, reinforcement bays, death sequence: [boss phases](game/systems/boss_phases.md) |
+| Hazards | `global/hazards/` | gravity, slows, jammers and beams as one hazard registry that AI avoids: [hazards](game/systems/hazards.md), [jamming and EMP](game/systems/jamming_and_emp.md) |
 | Ship modules | `global/ship_modules/` | the player's installable abilities |
 | Wave and level data | `global/resources/` | `LevelSection`, `WaveResource`, `SpawnEntryResource`, formations |
 | Player base | `global/entities/` | `PlayerBase`, shared by the two ships |

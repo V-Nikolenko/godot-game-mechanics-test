@@ -26,12 +26,15 @@ The Pulse Ring is `energy_ring.gd` / `energy_ring.tscn` (`EnergyRing`, see below
 
 ## The owner contract
 
+`EnemyBeam.Kind` and `EnemyBeam.Phase` are both append-only.
+
 - `setup(host, owner_group)` once, before the first `start()`: the **owner set** (never hit) is `host` and every node in `owner_group`.
 - `start(telegraph_override := -1.0, active_override := -1.0)`: OFF / FADE → TELEGRAPH (ignored while TELEGRAPH or ACTIVE: a beam never re-aims
   mid-shot). Negative = the scene export; `active` 0 = held until `cancel()`. Clears the per-target re-hit table.
 - `tick(delta)` on the owner's physics tick — **the only clock**: no `Timer`, no `create_timer`, no `_process`. `self_tick = true` makes
   `_physics_process` call it, for scene-placed props only.
 - `cancel()`: TELEGRAPH → OFF at once (it never hurt), ACTIVE → FADE.
+- **An EMP stops the owner's brain tick, and with it the beam's clock.** A brain that carries a beam (`EnemyBeam`, `TwinLaserPair`) on a mover-driven ship therefore overrides `on_emp_started()` to say what happens to it (a telegraph is cancelled, a pair released); `test_enemy_emp.gd` sweeps every `*_brain.gd` for the override. A turret's brain does it through its mounts' `scan(0.0)`.
 - Signals: `phase_changed(phase: int)` once per change, `target_hit(target: Node2D, damage: int)` per delivered hit.
 - Queries: `phase()`, `is_lethal()`, `is_committed()` (the Lance's last `commit_seconds` of TELEGRAPH), `hit_segments()` (the lethal parts after tips and cover), `hazard_info()` (the laser-wall info while a `registers_hazard` beam is
   registered, null otherwise).
@@ -60,18 +63,18 @@ Tests and owners read these through `EnemyBeamScenes.export_of(kind, property, f
 - **Geometry:** drawn from the emitter for `length`; the **hit** segment stops `tip_grace_px` short of the free tip. The hit band is
   `hit_half_width` either side; the drawn glow is `draw_half_width` (wider): a graze that looks safe is safe.
 - **Who it hurts:** every node in `player`, `allies`, `enemies` and `asteroids` whose hurtbox **shape** meets the band (`Shape2D.collide`, exact for
-  any shape, scale and rotation) — other enemies included — except the owner set. Enemy ordnance (rockets, mines) is never hit.
+  any shape, scale and rotation) — other enemies included — except the owner set. Enemy ordnance (rockets, mines) is never hit, and neither is group `enemy_parts`.
 - **Capital ships (Phase 19 t17):** the Carrier's, Space Fortress's and Dreadnought's armour refuses every hit, so they answer duck-typed
   `beam_hurt_boxes() -> Array[HurtBox]` (the live, vulnerable parts; empty while dying) and `EnergyHitScan.deliver()` puts the hit on the one the
   weapon crosses **nearest the emitter** (a twin beam: its end `a`). With no open part crossed the armour only flashes (`flash_armour()`, once per
   `rehit_interval`) and **the ship's hit is not spent**. One hit per ship per `rehit_interval`, whichever part takes it; the owner set is checked
-  on the ship, so a ship's own weapons never touch its parts. The part must lie on a ship whose hull the band meets (the hangars' outer 4 px do
+  on the ship, so a ship's own weapons never touch its parts. **Energy weapons name `ShapeGap`, never `HullReach`:** `HullReach` names `ModularHull`, which names the turret mounts and so the weapons, and that script cycle fails the import ("Parse Error: Busy"); `ShapeGap` is the leaf with the same maths. The part must lie on a ship whose hull the band meets (the hangars' outer 4 px do
   not count). The Heavy Gunship does not answer: its hull takes the hit.
 - **Tunnelling:** each lethal tick also tests the two triangles swept between the previous and the current hit segment, so a target the line
   crossed between two ticks is hit.
 - **Damage is a direct emit** (`HurtBox.received_damage.emit`), like every beam in the project: it bypasses `EnemyShield` bubbles, `ArmorPlate`s
-  and `HurtBox.accepted_damage_types` (so a beam cuts a big asteroid that only takes ROCKET from player fire, as `BeamBehavior` and `LaserRay`
-  already do); a plated Ram refuses it in its own hull rule; the player's i-frames and shield charge apply. The shape test does not read
+  and `HurtBox.accepted_damage_types` (so a beam cuts a big asteroid that only takes ROCKET from player fire, as `LaserRay`
+  already does); a plated Ram refuses it in its own hull rule; the player's i-frames and shield charge apply. The shape test does not read
   `HurtBox.monitoring`, so the player's barrel-roll does not dodge a beam (it never dodged `LaserRay` either).
 - **Re-hit:** at most one hit per target per `rehit_interval` (0.55 s on every held beam). It is strictly above the player's 0.5 s i-frames because
   Godot steps physics before idle: a re-hit on exactly 0.5 s lands before the i-frame `Timer` expires and is refused, so the player would feel
@@ -115,7 +118,10 @@ A later difficulty tier (Ph16) must stay inside them.
 
 `tests/integration/test_enemy_beams.gd` — the timeline, cancel, re-hit cadence (exact, hand-ticked), telegraph width and colour, swept hit, tips,
 ±1 px width, the Bomber-rectangle exact-shape row, the export table, victims, the owner set, the plated Ram, shield bypass, ordnance, scoring, the
-static `rehit_interval` row, the real-frame player cadence rows (4× clock) and the fairness rows, each with its synthetic boundary.
+static `rehit_interval` row, the real-frame player cadence rows and the fairness rows, each with its synthetic boundary.
+
+The real-player cadence rows run at a **4×** clock, never 8×. At 8× one headless idle frame is longer than the 0.05 s
+between the player's i-frames and the re-hit, so a re-hit is refused and the row goes red at random.
 
 ## Pulse Ring (`EnergyRing`, t3)
 

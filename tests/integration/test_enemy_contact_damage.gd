@@ -1,8 +1,8 @@
 ## Invariant test: every assault enemy's contact HitBox deals the damage its `*_config.tres` says.
 ##
-## NOT characterization. Config-driven enemy stats are a `CLAUDE.md` convention — "assault enemies
-## load stats from a `*_config.tres` applied in `_ready()`" — and a `.tres` field the runtime never
-## reads is a silent lie in the balance data, not a quirk to pin. So a failure here is a bug to fix.
+## NOT characterization. Config-driven enemy stats are a rule of `docs/standards/gdscript.md` (section 6):
+## tuning lives in a `*_config.tres`, and a ramming enemy re-applies `collision_damage` in `_ready()`. A `.tres`
+## field the runtime never reads is a silent lie in the balance data, not a quirk to pin. So a failure here is a bug to fix.
 ##
 ## ── Why this file exists ─────────────────────────────────────────────────────────────────────
 ##

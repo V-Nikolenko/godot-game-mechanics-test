@@ -381,7 +381,7 @@ func _decel() -> float:
 
 ## `node`'s `sprite_forward_angle`, read duck-typed; `PI / 2` (nose-down) when it has none. The one
 ## shared reader for every consumer of the convention (X7) — forward-fire direction
-## (`AimedAttackPattern`, `GatlingAttackPattern`), this mover's own facing, and `EnemyPathMover`'s.
+## (`AimedAttackPattern`, `GatlingAttackPattern`), this mover's own facing, and the route follower's.
 static func sprite_forward_angle_of(node: Node) -> float:
 	if node == null:
 		return DEFAULT_SPRITE_FORWARD_ANGLE

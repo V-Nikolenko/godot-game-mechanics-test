@@ -29,6 +29,7 @@ extends GutTest
 const SHIP_SCENE: PackedScene = preload("res://open_space/scenes/entities/player/player_ship.tscn")
 const FIGHTER_SCENE: PackedScene = preload("res://assault/scenes/player/player_fighter.tscn")
 const SaveSandbox := preload("res://tests/helpers/save_sandbox.gd")
+const LoadoutFixture := preload("res://tests/helpers/loadout_fixture.gd")
 
 const D: float = 1.0 / 60.0
 const MODES: Array = ["open_space", "assault"]
@@ -69,6 +70,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	LoadoutFixture.pin()
 	for action: StringName in [&"shoot", &"move_up", &"move_left", &"move_right", &"boost"]:
 		Input.action_release(action)
 	DialogPlayer.is_active = false

@@ -79,7 +79,7 @@ func _rig_with_forward_angle(angle: float) -> Dictionary:
 
 
 ## A `CharacterBody2D` with `sprite_forward_angle` as a real duck-typed property, for the
-## EnemyPathMover facing cases.
+## facing cases of a path-following actor.
 func _path_actor_with_forward_angle(angle: float) -> CharacterBody2D:
 	var actor: CharacterBody2D = \
 			_script("extends CharacterBody2D\nvar sprite_forward_angle: float = 0.0\n").new()
@@ -129,7 +129,7 @@ func test_gatling_pattern_forward_with_no_sprite_forward_angle_matches_legacy_do
 
 # ── Forward branch: the shot goes out of the nose, whichever way art was drawn ─────────────────
 
-## rotation is set via the same convention EnemyMover/EnemyPathMover use
+## rotation is set via the same convention EnemyMover and the route follower use
 ## (rotation = heading.angle() - sprite_forward_angle_of(actor)), so a forward-fired shot must
 ## come out exactly along `vel`, regardless of how the sprite's forward offset is authored.
 func _assert_forward_matches_travel(forward_angle: float, use_gatling: bool = false) -> void:

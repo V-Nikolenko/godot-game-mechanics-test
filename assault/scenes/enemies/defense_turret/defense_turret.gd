@@ -10,7 +10,7 @@
 ## `_ready()` runs after every child's: config first, then the owner group, then the mounts. For each slot it instantiates
 ## `TurretMountScenes.scene_for(variant)` (the slot's, or this node's `variant` export for the first slot when >= 0), copies the slot's
 ## `rest_bearing_deg` and a non-negative `turn_rate_override`, hands it the brain's rng, adds it under the slot, builds the `BulletPool`s its
-## `pool_specs()` asks for as **root children** (so their container - the pool's grandparent - is this turret's parent, the enemy container) and
+## `pool_specs()` asks for as **root children** (so their container, found by group `projectile_container` and else the pool's grandparent, is this turret's parent, the enemy container) and
 ## calls `setup()`. The brain gets the list.
 ##
 ## Power: `set_powered(false)` powers every mount down for good (a later `set_powered(true)` is ignored in this phase; Ph20 may lift that).

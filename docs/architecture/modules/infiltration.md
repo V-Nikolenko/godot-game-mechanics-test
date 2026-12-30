@@ -114,7 +114,7 @@ At runtime, `player.gd._build_jump_settings()` **duplicates** the base `PlayerJu
 
 ### 3.2 Entities / enemies
 
-The only implemented entity is the **player** (above). `scenes/entities/props/explosive_barrel/` is an empty placeholder — no enemies or destructible props are coded yet. When combat lands, the natural path is to reuse `global/` composition components (`HealthComponent`, `HurtBox`, `HitBox`, etc.) the same way `assault/` does — see the [`global/` module doc](./global.md).
+The only implemented entity is the **player** (above). `scenes/entities/props/explosive_barrel/` is an empty placeholder — no enemies or destructible props are coded yet. When combat lands, the natural path is to reuse `global/` composition components (`HealthComponent`, `HurtBox`, `HitBox`, etc.) the same way `assault/` does — see [`global_combat.md`](./global_combat.md).
 
 ### 3.3 Levels & systems
 
@@ -138,7 +138,7 @@ it comes back.
 | --- | --- | --- |
 | `global/ui/pause_menu/pause_menu.tscn` | `TestIsometricScene.tscn` | Instanced directly into the level. |
 | Global input-map actions (`move_*`, `jump`, `dash`) | `player.gd._read_input()` | Defined in `project.godot`, shared across modes. |
-| `global/` composition components (`HealthComponent`, `HurtBox`, …) | *not yet* | Available for future enemies/combat; see [`global/` doc](./global.md). |
+| `global/` composition components (`HealthComponent`, `HurtBox`, …) | *not yet* | Available for future enemies/combat; see [`global_combat.md`](./global_combat.md). |
 | `global/entities/player_base.gd` | *not used* | Infiltration's player is a standalone rig, not derived from the shared base. |
 
 ## 4. Links

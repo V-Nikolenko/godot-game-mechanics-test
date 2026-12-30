@@ -17,7 +17,7 @@
 ## - **Fire:** through `attack` (an `AttackController` with `driven_by_brain = true` is ticked by
 ##   the brain via `attack.tick(delta)`; `fire_now()` for telegraphed shots).
 ## - **EMP:** `on_emp_started()` runs once per EMP window (`BaseEnemy.apply_emp`); `tick()` is skipped for the window.
-## - **Suspension:** `on_suspended()` runs once when a rail (`EnemyPathMover`) takes the enemy
+## - **Suspension:** `on_suspended()` runs once when a route (`RouteFollower`) takes the enemy
 ##   over via `BaseEnemy.suspend_ai()`; `tick()` is never called again after it.
 ##
 ## State vocabulary (IDEAS §4). These are *names*, not an enforced enum: each enemy keeps a 3-5

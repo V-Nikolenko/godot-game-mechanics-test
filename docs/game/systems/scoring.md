@@ -5,6 +5,14 @@
 Scoring turns what you destroy in an Assault mission into a total and a star rating. To score high, keep destroying
 things without taking a hit or letting anything slip past.
 
+**On this page:** [Points for kills](#points-for-kills) · [The combo multiplier](#the-combo-multiplier) ·
+[Wave clear bonuses](#wave-clear-bonuses) · [Carrier and boss launches](#ships-launched-by-a-carrier-or-a-boss) ·
+[Asteroid shards](#asteroids-split-and-the-shards-score-too) · [Bonus Drones](#bonus-drones) ·
+[Skill challenges](#skill-challenges) · [Survival bonus](#survival-bonus) · [Star ratings](#star-ratings) ·
+[Unlocks](#unlocking-content-with-score) · [Screen](#what-the-screen-tells-you) ·
+[Debrief](#the-end-of-mission-debrief) · [Interactions](#interactions) · [Stats](#stats) ·
+[Implementation](#implementation)
+
 ## Design
 
 Only Assault missions score, and the one built today is Edelia's Orbit.
@@ -16,6 +24,8 @@ Only Assault missions score, and the one built today is Edelia's Orbit.
 Every enemy and asteroid you destroy is worth a base amount, set by what it is. A kill pays that amount times your
 current combo multiplier, rounded down, and then the multiplier grows. Enemy mines, bombs and rockets are worth
 nothing.
+
+A kill can arrive late: a homing missile that you launched earlier still pays when it lands, wherever you are by then.
 
 Destroying things one at a time is only the floor. The real score comes from the combo multiplier and the wave clear
 bonus stacked on top.
@@ -96,16 +106,10 @@ fighter, multiplied by your combo.
 
 #### Skill challenges
 
-The mission has short **skill challenges**: windows that pay for getting through without damage.
-
-- Nothing announces that a window has started. You see the result when it ends.
-- The bonus is paid at the end of the window, as long as you are alive.
-- Coming out **without hull damage** pays the full bonus and also pushes your combo up and fills its bar.
-- If you were hit, you get the smaller bonus and no combo growth.
-
-> **Undecided:** the first change to your hull inside a window is not read as damage, so a single hit there still
-> counts as a clean challenge. Whether that is meant is open (see
-> [discrepancies](../../discrepancies.md#undecided-the-game-may-be-wrong)).
+The mission has short **skill challenges**: unannounced windows that pay a bonus at their end. Coming out without hull
+damage pays the full bonus and also pushes your combo up and fills its bar; after a hit you get the smaller bonus and no
+combo growth. The combo multiplier does not multiply either bonus. When a window opens, what spoils it and the two
+challenges of the mission are on [skill challenges](skill_challenges.md).
 
 #### Survival bonus
 
@@ -267,12 +271,6 @@ its scene. An enemy that is not placed in an Assault mission still has a value.
 
 | Property | Value | Setting |
 |---|---|---|
-| ASTEROID CORRIDOR: start | 10 s into the deep space stretch | the event's `trigger_time`, in `level_1_layout.tscn` |
-| ASTEROID CORRIDOR: window | 4.0 s | `duration` |
-| ASTEROID CORRIDOR: clean / hit | 500 / 150 points | `clean_bonus` / `partial_bonus` |
-| BULLET WEAVE: start | 70 s into the planet approach | the event's `trigger_time`, in `level_1_layout.tscn` |
-| BULLET WEAVE: window | 5.0 s | `duration` |
-| BULLET WEAVE: clean / hit | 700 / 200 points | `clean_bonus` / `partial_bonus` |
 | Bonus Drones in Edelia's Orbit | 4: one in deep space, two on the planet approach, one in the cloud descent | `BONUS_DRONE` events of `level_1_layout.tscn` |
 | Time a Bonus Drone takes to cross the screen | about 1.2 s | `_BONUS_DRONE_SPEED` = 1120 px/s in `level_1_director.gd`, across a 1280 px view |
 | Edelia's Orbit: two and three stars | 6000 / 11000 points | `star_2_score` / `star_3_score` |
@@ -280,9 +278,8 @@ its scene. An enemy that is not placed in an Assault mission still has a value.
 | Edelia's Moon Base: score it asks for | 11000 points on mission 1, Edelia's Orbit | `required_score` / `required_score_mission` |
 | Edelia's Moon Base: mission to complete first | mission 2 | `required_mission` |
 
-The two challenges are resources inside `level_1_layout.tscn`; a field the scene does not write has the default of
-`skill_challenge_resource.gd`. The mission values are in the mission resources under
-`open_space/scenes/mission_data/`.
+The values of the two skill challenges are in [skill challenges](skill_challenges.md#stats). The mission values are in the
+mission resources under `open_space/scenes/mission_data/`.
 
 ### Worked examples
 
@@ -314,13 +311,14 @@ pay from no combo (149).
 
 ## Implementation
 
-The detail of spawning, tracking and the scoring code is in
-[spawning and scoring internals](../../assault-spawning-scoring-internals.md).
+The scoring code, in the order it runs, is described under *Scoring* in
+[assault.md](../../architecture/modules/assault.md#scoring). A skill challenge's window is on
+[skill challenges](skill_challenges.md#implementation).
 
 ### Owner scripts
 
 - `assault/scenes/systems/score_tracker/score_tracker.gd`: all scoring math.
-- `assault/scenes/systems/skill_challenge/skill_challenge_runner.gd`: one challenge window.
+- `assault/scenes/systems/skill_challenge/skill_challenge_runner.gd`: one challenge window ([skill challenges](skill_challenges.md#implementation)).
 - `assault/scenes/levels/edelia/1/level_1_director.gd`: starts scoring, the challenges and Bonus Drones, the debrief,
   and saves the result.
 - `assault/scenes/gui/`: `hud_score_widget.gd`, `score_popup_spawner.gd`, `score_popup.gd`, `level_debrief.gd`.

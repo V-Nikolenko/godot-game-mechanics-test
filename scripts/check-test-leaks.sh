@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the GUT suite exactly as /agent/verify.sh step 3 does, and additionally fails if the
+# Runs the GUT suite exactly as /agent/verify.sh step 3 does, the leak check included: it fails if the
 # Godot process leaked objects at exit.
 #
 # WHY THIS EXISTS
@@ -10,13 +10,12 @@
 #   ERROR: 1 resources still in use at exit (run with --verbose for details).
 #
 # Neither line matches the gate's FATAL regex, and both are printed after GUT has already set the
-# process exit code — so the gate reports GATE PASS on a suite that leaks. The usual cause is a
-# test that returns while a coroutine of the code under test is still suspended: freeing the
-# object strands its GDScriptFunctionState, which holds the script Resource open.
+# process exit code, so the gate's step 3 greps for them on their own and fails on a leak. The
+# usual cause is a test that returns while a coroutine of the code under test is still suspended:
+# freeing the object strands its GDScriptFunctionState, which holds the script Resource open.
 #
-# /agent is mounted read-only from inside the dev container, so the agent cannot add these
-# patterns to the gate itself. Run this instead, or fold it into the gate by hand — the only
-# change step 3 needs is a `grep -Eq "$LEAK" "$LOG" && fail ...` after the existing checks.
+# This script is the quick check on its own: the same run and the same grep, without the import
+# and boot steps.
 #
 # Exit 0 = suite green AND nothing leaked.
 set -uo pipefail

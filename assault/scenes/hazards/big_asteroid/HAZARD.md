@@ -7,7 +7,7 @@ is destroyed. The player has to fly round it, or break it with rockets and then 
 
 **Concepts:** [Small asteroid](../small_asteroid/HAZARD.md) ·
 [Enemy beams](../../projectiles/enemy_beams/BEAMS.md) ·
-[Asteroids on routes](../../../../docs/architecture/modules/assault.md#asteroids-allies-and-the-bonus-drone-on-routes-phase-15-t10) ·
+[Asteroids on routes](../../../../docs/architecture/modules/assault_routes.md#asteroids-allies-and-the-bonus-drone) ·
 [Scoring](../../../../docs/game/systems/scoring.md)
 
 ## Design
@@ -18,9 +18,9 @@ It flies a straight path that the level fixes when the rock appears. It does not
 
 ### Who it affects
 
-- The player and ally fighters are hurt by flying into it.
-- The heavy enemy ships (Ram Corvette, Heavy Gunship, Carrier, Space Fortress, Dreadnought) are touched by it too, and
-  their armour decides what gets through. Other enemy ships are not hurt by touching it.
+- The player, ally fighters and every enemy ship are hurt by flying into it (an enemy's hurtbox takes hazard contact
+  unless its `DefenseProfile` switches it off, and no scene does). The armour of a heavy ship (Ram Corvette, Heavy
+  Gunship, Carrier, Space Fortress, Dreadnought) decides what gets through.
 - Enemies do not steer round it.
 
 ### Field or contact rule
@@ -44,9 +44,6 @@ counts as an escape for the score.
 - Rockets damage it, the player's and the enemies' alike. So do enemy beams and energy rings.
 - The player's guns do not: an ordinary shot is used up on it for nothing, and the sniper shot ends on it. The mining
   laser stops at the rock without hurting it.
-
-> **Undecided:** whether the mining laser should hurt it.
-
 - When its health runs out it explodes, awards points and breaks into a few small shards. The shards carry on in the
   rock's direction, fanned out in a narrow cone, more slowly than the rock was flying. A rock that was barely moving
   still throws them at a minimum speed.
@@ -102,7 +99,9 @@ it shares with the small asteroid. The spawner adds a `RouteFollower`.
 - **Shards.** Each `SmallAsteroid` starts at the rock's position. Its `drift_velocity` is the rock's last direction
   (`Vector2.DOWN` if it never measurably moved) turned by a random angle within the cone, at the shard speed. Shards are
   added to the rock's parent with `call_deferred("add_child")` and announced on `EventBus.enemy_spawned_orphan`, so
-  `ScoreTracker` awards points for them.
+  `ScoreTracker` awards points for them. The announcement is a second deferred call, after the add, so the shard has run its `_ready()`
+  and carries its scene's `score_value`; announced at once, the tracker would read the default 0 (see
+  [assault_levels.md](../../../../docs/architecture/modules/assault_levels.md#spawning)).
 
 ### Lifetime
 

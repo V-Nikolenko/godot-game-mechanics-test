@@ -26,6 +26,31 @@ and you can out-strafe its partial lead.
 
 ---
 
+## Mounts
+
+One `TurretMount` scene per variant (`mounts/`), all built by `TurretMountBuilder.build()`. Every value is in the mount scene's exports; the turn rate is 2.0 rad/s unless a row says otherwise, and a mount's fire cone (`fire_cone_deg`, the full width: it fires within half of it either side of the aim) is 8° unless a row says otherwise. A gun mount's cooldown and charge move with the host's difficulty (*Difficulty: the gun mounts* below). "Past cover" means the mount fires without a clear line (`fires_past_cover()`); every other mount holds fire while a wreck or asteroid stands between its muzzle and the player.
+
+| Variant | Scene | What it fires | Wind-up | Range | Cooldown | Notes |
+|---|---|---|---|---|---|---|
+| `BURST_CANNON` | `burst_cannon_mount` | 4 Pulse rounds 0.12 s apart at 300 px/s | 0.4 s charge | 700 | 2.2 s | the default mount; 8 damage a round |
+| `HEAVY_CANNON` | `heavy_cannon_mount` | 2 Heavy Shells 0.35 s apart at 220 px/s | 0.7 s charge | 900 | 3.2 s | turn rate 0.9, cone 6°, `traverse_deg` 70; for ship hulls, no placed turret uses it |
+| `BROADSIDE_WALL` | `broadside_wall_mount` | 2 walls 0.35 s apart, each 5 Pulse rounds at once 28 px apart across the aim, at 300 px/s | 0.6 s charge | 700 | 2.6 s | the Heavy Gunship's batteries; no head sprite |
+| `SPREAD_CANNON` | `spread_cannon_mount` | 2 volleys 0.45 s apart of 5 Scatter rounds fanned over 40° at 260 px/s | 0.5 s charge | 420 | 2.8 s | a Space Fortress battery |
+| `RAPID_PULSE` | `rapid_pulse_mount` | 10 Pulse rounds 0.07 s apart at 340 px/s | 0.3 s charge | 760 | 2.6 s | turn rate 2.6 |
+| `BEAM_CANNON` | `beam_cannon_mount` | one beam, 1.2 s lit | 0.9 s warning line | 700 | 3.0 s | bearing frozen when the warning starts; the heavy emplacement's weapon |
+| `LANCE` | `lance_mount` | one 24-damage hit | 1.0 s warning line, white for the last 0.5 s | 1100 | 4.0 s | tracks for the first 0.5 s, frozen for the last 0.5 s |
+| `SWEEP_BEAM` | `sweep_beam_mount` | a beam turning 100° in 2.0 s (0.8727 rad/s) | 0.9 s warning line | 400 | 3.5 s | aimed at the start bearing, no turn-rate cap while lit |
+| `ROCKET_BATTERY` | `rocket_battery_mount` | a salvo of 2 rockets 0.35 s apart | 0.5 s tube glow | 900 | 5.5 s | past cover; the rockets outlive the turret |
+| `MISSILE_FAN` | `missile_fan_mount` | 5 Dumb rockets at once over 40° | 0.5 s glow | 900 | 6.0 s | past cover; the Dreadnought's rack; own head sprite (muzzle at x 21, the rack is shallow) |
+| `TORPEDO_TUBE` | `torpedo_tube_mount` | one energy torpedo at 160 px/s | 1.0 s lock glow (white muzzle lamp) | 1100 | 7.0 s | past cover; turn rate 1.2, cone 10°; the Dreadnought's bow-chaser; head sprite 40 × 40, muzzle at x 32 |
+| `PULSE_RING` | `pulse_ring_mount` | one expanding ring (gaps 2 × 45°, reach 280) | 0.8 s warning circle | trigger 300 | 3.5 s after the ring ends | does not aim; no cone |
+
+Art: every mount scene carries a `Head` `Sprite2D`, `assault/assets/sprites/enemies/turret_head_<variant>.png`, rotated -90° so nose-down art points along the mount's +X and drawn behind its parent (so the rocket muzzle lamp draws over it). The torpedo tube's and the missile rack's heads are their own sprites; the broadside wall has none. Gate `test_ph8_sprites.gd`.
+
+**The energy torpedo** (`projectiles/enemy_ordnance/energy_torpedo.tscn`, a pursuit-bomb `EnemyOrdnance`, not in `EnemyOrdnanceScenes.scene_for()`) is what the torpedo tube launches. It has `Health` 120 in damage units (shot down by 3 Standard, 3 Sniper, 5 Spread or 9 Gatling hits, with no blast), steers for 3 s at 0.6 rad/s, then flies straight, speeding up from 160 to 320 px/s. It detonates inside a trigger radius of 70 with a blast of 72 px and 25 damage. Its life is 10 s or 2400 px (3.0 s steering plus (2400 - 480) / 320 = 3.0 + 6.0 = 9.0 s of flight, so the distance ends it first). The tube keeps one persistent pool of `ceil(max_time / (period × pool_period_factor)) + 1` torpedoes (4 at a factor of 0.45) and counts `torpedoes_refused` when the pool is dry. Gates: `test_turret_mount_variants.gd`, `test_enemy_ordnance.gd`, `test_enemy_bullet_lifetime.gd`.
+
+---
+
 ## Behaviour
 
 - **Root (`DefenseTurret`).** It never rotates (`rotation` stays 0) and never moves itself.
@@ -35,7 +60,7 @@ and you can out-strafe its partial lead.
   - `variant` (≥ 0) overrides the first slot's mount variant. A wave sets it with `.prop("variant", TurretMount.Variant.X)`.
 - **Mounts.** `MountSlots` holds one `TurretMountSlot` marker per mount. It has `variant`, `rest_bearing_deg`, and `turn_rate_override`
   (−1 keeps the mount scene's `turn_rate`; ≥ 0 is copied onto the mount before `setup()`) and `traverse_deg_override` (same rule, for the mount's `traverse_deg`, Ph10 t3).
-  `TurretMountBuilder.build()` (`mounts/turret_mount_builder.gd`, static) is the one place a mount and its pools are built; `DefenseTurret._build_mounts()` and `ModularHull.build_mounts()` both call it.
+  `TurretMountBuilder.build()` (`mounts/turret_mount_builder.gd`, static) is the one place a mount and its pools are built; a slot's own `TurretMountSlot.rng`, when set, replaces the host's generator for that mount; `DefenseTurret._build_mounts()` and `ModularHull.build_mounts()` both call it.
   **`traverse_deg`** (default 360 = unlimited, bit-identical to Ph8): below 360 a mount works in offsets from rest, aims, scans and fires only inside `rest ± traverse/2`, turns linearly *along* the arc (never through the blocked sector) and holds fire (as if `can_fire` were false) while the target's bearing is outside it. In `_ready()` the turret does the following for
   each slot:
   - instantiates `TurretMountScenes.scene_for(variant)` under the slot (an unbuilt variant gives a warning and an empty slot);
@@ -69,7 +94,7 @@ and you can out-strafe its partial lead.
     otherwise.
 - **`TurretMount` cycle** (`mounts/turret_mount.gd`, `Phase { SCAN, TRACK, TELEGRAPH, FIRE, COOLDOWN, UNPOWERED }`). The mount writes **only its
   own `rotation`**, turn-rate limited.
-  - **Line of sight is per gun** (`line_clear(target)`, asked by the host brain for `can_fire`, never by `tick()`, so a route cue always fires): true
+  - **Line of sight is per gun** (`line_clear(target)`, asked by the host brain for `can_fire`, never by `tick()`, so a route cue always fires; **a new turret brain passes it into `can_fire` and nowhere else**: asked inside `tick()` it would stop route cues firing): true
     at once for a mount that `fires_past_cover()`, with no target, outside a physics frame, or while no hazard is registered and no asteroid
     exists (no ray). Otherwise a cached ray from the muzzle, cast again on a tick where it matters (TELEGRAPH, FIRE, TRACK about to
     telegraph) or once older than `LINE_REFRESH_TICKS` 12; `setup()`, `scan()` and `power_down()` put it out of date. One tick of warning light
@@ -81,21 +106,13 @@ and you can out-strafe its partial lead.
     the optional `telegraph_gate` (a group's stagger, t8).
   - The cooldown is its own clock. Any exit from FIRE except a power-down sets it, so a flickering perception never fires faster than the
     exports.
-- **Burst cannon** (`mounts/burst_cannon_mount.tscn`). In order:
-  - `charge_seconds` 0.4 (light CHARGING, no line);
-  - `burst_count` 4 Pulse rounds, `burst_gap` 0.12 s apart at `round_speed` 300, from a `BurstClock`;
-  - `cooldown_seconds` 2.2.
+- **Burst-cannon mounts** (`BurstCannonMount`, `mounts/burst_cannon_mount.tscn`, and the variants on it in the table above). In order: the charge (light CHARGING, no line), the
+  burst (`burst_count` rounds `burst_gap` apart from a `BurstClock`), the cooldown.
   - A due round outside the cone is held (`shots_held`), never fired wide.
-  - Pool `PulsePool_0`: size `EnemyRounds.pool_size_for(4, 8 s, 2.96 s)` = 12.
-  - **HEAVY_CANNON** (Ph10 t3, for ship hulls; `heavy_cannon_mount.tscn` on `BurstCannonMount`) - 0.7 s charge, 2 Heavy Shells 0.35 s apart at 220 px/s, range 900, cooldown 3.2, `turn_rate` 0.9, cone 6°, `traverse_deg` 70. No placed turret uses it yet.
-  - **BROADSIDE_WALL** (Ph18 t13, the Heavy Gunship's batteries; `broadside_wall_mount.tscn` on `BroadsideWallMount extends BurstCannonMount`) - 0.6 s charge, 2 walls 0.35 s apart, each `wall_count` 5 Pulse rounds leaving at once `wall_spacing` 28 px apart across the aim at 300 px/s, range 700, cooldown 2.6, `turn_rate` 2.0, cone 8°. The pool holds `burst_count × wall_count` rounds per period. No `Head` sprite (its host part draws the gun; `test_ph8_sprites.gd`'s `HEADLESS`). No placed turret uses it.
-  - **SPREAD_CANNON** (Ph11 t3, a Space Fortress battery; `spread_cannon_mount.tscn`, a standalone scene on `BurstCannonMount`) - 0.5 s charge, 2 volleys 0.45 s apart of `pellets` 5 Scatter rounds fanned over `pellet_spread_deg` 40° (outer pellets ±20° from the aim, one cone check per volley) at 260 px/s, `fire_range` 420 (inside the Scatter round's 450 px reach + the 28 px muzzle), cooldown 2.8. The pool holds `burst_count × pellets` rounds.
-  - **RAPID_PULSE** (Ph11 t3; `rapid_pulse_mount.tscn`, standalone) - 0.3 s charge, 10 Pulse rounds 0.07 s apart at 340 px/s, range 760, cooldown 2.6, `turn_rate` 2.6.
-  `BurstCannonMount.pellets` (default 1) / `pellet_spread_deg` (default 0) are what make a volley: at `pellets` 1 every older mount is bit-identical (`test_turret_mount_variants.gd` re-checks the traverse gate's `TRACE_360`). Gate: `tests/integration/test_turret_mount_variants.gd` (incl. the reach row: every bullet-firing variant has `fire_range <= its round's max_distance`).
-  - **MISSILE_FAN** (Ph12, the Dreadnought; `missile_fan_mount.tscn` on `RocketBatteryMount`) - 0.5 s glow, then `fan_count` 5 Dumb rockets at once over
-    `fan_spread_deg` 40° (`salvo_count` 1, `pursuit_chance` 0), range 900, cooldown 6.0.
-  - **TORPEDO_TUBE** (Ph12, the Dreadnought; `torpedo_tube_mount.tscn`, `TorpedoTubeMount`) - 1.0 s lock glow, then one energy torpedo at
-    `launch_speed` 160 from a persistent `TorpedoPool`, range 1100, `turn_rate` 1.2, cone 10°, cooldown 7.0. Fires past cover.
+  - The burst cannon's pool `PulsePool_0` is `EnemyRounds.pool_size_for(4, 8 s, 2.96 s)` = 12 rounds. A variant sizes its pool for what one period fires: `burst_count × wall_count` (broadside wall), `burst_count × pellets` (spread cannon).
+  - `BurstCannonMount.pellets` (default 1) / `pellet_spread_deg` (default 0) are what make a volley: the outer pellets leave ±`pellet_spread_deg / 2` from the aim, with one cone check per volley. At `pellets` 1 every older mount is bit-identical (`test_turret_mount_variants.gd` re-checks the traverse gate's `TRACE_360`).
+  - The spread cannon's `fire_range` 420 is inside the Scatter round's 450 px reach plus the 28 px muzzle; the reach row of the same test holds every bullet-firing variant to `fire_range <= its round's max_distance`.
+  - The broadside wall has no `Head` sprite: its host part draws the gun (`test_ph8_sprites.gd`'s `HEADLESS`). Its slot carries its own `rng`.
 - **Beam mounts** (`mounts/beam_turret_mount.gd`, `sweep_beam_mount.gd`; scenes `sweep_beam_mount`, `lance_mount`, `beam_cannon_mount`). Each fires one `EnemyBeam`
   that is a **mount child at the muzzle**, set up with the turret as host and its owner group (a turret group never burns its own members; killing the turret
   frees the beam). The mount ticks the beam from `_pre_tick`, **before** the phase step, so the mount and the host's light change on the beam's own tick.
@@ -203,7 +220,7 @@ Tests: `tests/integration/test_defense_turret.gd` (both harnesses), the turret c
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you break the structure before it makes this space unsafe?
 

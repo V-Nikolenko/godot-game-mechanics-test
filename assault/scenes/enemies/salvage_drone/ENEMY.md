@@ -1,57 +1,40 @@
-# Salvage Drone (Emergency Cache Drone)
+# Salvage Drone — emergency cache drone
 
-`assault/scenes/enemies/salvage_drone/` — a **world-event reward object**, not a combatant (plan
-`docs/plans/cmug256tu0045m52w1pbuu54i/3-plan.md` §2.13, task t10). It drifts, flees when the player closes in,
-warps out unless the player keeps hitting it, and drops pickups when destroyed. It never fights back and is never
-counted as combat. The Assault `bonus_drone/` is a different, untouched entity (a route-driven score medal).
+**Status:** Implemented
 
-Never in an `ENEMIES_CLEARED` section; the encounter director places it only in Open Space (`EncounterCatalog.salvage_event()`, `EncounterDirector.try_spawn_event()`: an EVENT encounter 1250 px ahead of the player every 120-200 s, never while anything is engaged, cleaned after 90 s + 10 s; `Encounter.engaged()` is always false for it). The Assault harness row in
-`test_salvage_drone.gd` exists only to prove the brain is mode-neutral.
+The Salvage Drone is a world-event reward in Open Space, not a combatant: it drifts, flees when you close in, warps out unless you keep hitting it, and drops pickups when destroyed. It never fights back and is never counted as combat; catch it before it warps.
 
-## Shape
+**Concepts:** [encounters](../../../../docs/game/systems/encounters.md) · [enemy behaviour](../../../../docs/game/systems/enemy_behaviour.md) · [attack warnings](../../../../docs/game/systems/attack_warnings.md) · [health and armour](../../../../docs/game/systems/health_and_armour.md) · [squads](../../../../docs/game/systems/squads.md) · [difficulty](../../../../docs/game/systems/difficulty.md) · [hazards](../../../../docs/game/systems/hazards.md) · [scoring](../../../../docs/game/systems/scoring.md#base-points)
 
-- `SalvageDrone extends BaseEnemy` + `SalvageDroneBrain extends EnemyBrain` + an `EnemyMover` + a `StateLight`.
-- One r 22 circle shared by body and hurtbox (frozen for the art task). **No `ContactHitBox`**; one scene-authored
-  `ContactProfile` in mode NONE (the contact-damage gate's `no_hitbox` exception, like the Bonus Drone).
-- In group `enemies` (player weapons target it). `counts_toward_wave_clear`, `counts_as_escape` false, `score_value` 0,
-  `threat_cost` 0: the Support Ship's ward filter skips it and the director never budgets it.
-- Art: `assault/assets/sprites/enemies/salvage_drone/salvage_drone.png`, 48 x 48 at scale 1 (strict top-down swept chevron drone: steel teal-blue hull with a pale cyan edge, an orange cargo pod on the centre line with a cyan beacon baked in, a cyan nose dot, two rear thrusters; no tint, no child beacon sprite). It was drawn with a throwaway Godot script, not PixelLab (PixelLab candidates came out as fighters or dark and 28 px wide); say so if you want it regenerated.
+## Design
 
-## Phases (`SalvageDroneBrain.Phase`, append-only)
+### Behaviour
 
-| Phase | What it does | Leaves when |
-|---|---|---|
-| IDLE | Orbits `idle_radius` 80 round its home at ≤ `idle_speed` 60 | player ≤ `perceive_radius` 700, or a hit -> FLEE; `idle_life` 60 s unnoticed and the player beyond `idle_warp_distance` 1200 (or absent) -> GONE, quietly |
-| FLEE | `Steering.break_contact` away from the player at ≤ `flee_speed` 370 (`burst_speed` 520 while a burst runs); beyond `roam_radius` 1500 it seeks home instead | `escape_after` 18 s -> ESCAPE |
-| ESCAPE | `StateLight` CHARGING, still fleeing, `escape_telegraph` 2 s | 2 s -> GONE; a hit -> FLEE with a `burst_seconds` 1.5 s burst and the next ESCAPE `interrupt_reset` 6 s later |
-| GONE | `SalvageDrone.warp_out()`: a burst, freed; `was_killed` stays false, no payout | terminal |
+- **Drift.** Unnoticed, it drifts slowly round its home point. If you come close, or hit it, it takes fright.
+- **Flee.** It runs away from you, from whichever side you are on, and does not calm down once it has started. If it strays too far from home, it turns back toward home instead.
+- **Warp warning.** After it has fled for a while it begins to warp out: its light warns for a short time, still fleeing, and then it is gone. If you hit it during the warning, the warp is cancelled: it bursts forward, and the next warp warning comes later than the first.
+- **Quiet exit.** If you never come near, it is gone after a while without any sign once you are far enough away.
+- **Death and payout.** A kill drops one or two pickups from a short list (health tank, armour tank, and the temporary shield, damage and health boosts), drawn from a seeded roll at the place it died. A second lethal hit in the same moment pays nothing more.
+- **It never fights.** It has no contact damage, nothing hurts on touch, and it sends nothing on the squad channel. A warp that ends it is not a kill: there is no payout.
 
-Every clock is `x -= delta` (over at `<= 1e-6`); no `Timer`. The brain only requests motion from the mover.
+### Telegraphs
 
-## Payout
+The yellow state light shows the warp charge for a short time before the warp ([attack warnings](../../../../docs/game/systems/attack_warnings.md)). The hull never changes. A hit during the warning cancels it.
 
-A kill draws `payout_min..payout_max` (1-2) scenes from `config.payout_scenes` (health tank, armor tank, temporary
-shield / damage / health up) with the brain's seeded rng, and adds them **deferred** at the death position into
-`reward_parent` (a field the director sets; null -> the drone's parent). Each pickup keeps an empty `persistent_id`, so
-`PickupState` never records it. A second lethal hit in the same frame draws and pays nothing (`BaseEnemy`'s death latch).
+### Counterplay
 
-## Files
+Keep hitting it. It has more health than one shot removes, so the chase continues; the warning is your last chance, and a hit then buys more time. Your cruise speed is only a little faster than its flee speed, so closing in takes a while.
 
-```
-salvage_drone/
-├── ENEMY.md
-├── salvage_drone.tscn
-├── salvage_drone.gd             ← SalvageDrone: config, hit -> brain, warp_out(), deferred payout
-├── salvage_drone_brain.gd       ← SalvageDroneBrain
-└── salvage_drone_config.gd / .tres   (flat; payout_scenes is one PackedStringArray)
-```
+### Assault and Open Space
 
-Tests: `tests/integration/test_salvage_drone.gd` plus the roster rows in `test_enemy_contact_damage.gd` (`no_hitbox`),
-`test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd` and `test_base_enemy.gd::_AUTHORED_CONTACT_MODES`.
+- **Open Space:** the encounter director places it as a world event, ahead of you, never while anything is engaged; if you do not notice it, it is gone after a while. See [encounters](../../../../docs/game/systems/encounters.md#the-salvage-drone).
+- **Assault:** no level spawns it, and it has no route actions. The brain is mode-neutral and runs unchanged there, which a test proves.
 
----
+### Difficulty
 
-## Design checklist (IDEAS §43)
+The level changes nothing about it ([difficulty](../../../../docs/game/systems/difficulty.md)).
+
+## Design checklist
 
 **Combat verb:** Can you catch it before it warps out?
 
@@ -75,4 +58,82 @@ Tests: `tests/integration/test_salvage_drone.gd` plus the roster rows in `test_e
 | 16 | Better combined with? | Nothing: the director spawns it only while no encounter is engaged (`try_spawn_event()`). |
 | 17 | Deterministic tests? | `test_salvage_drone.gd`, `test_mode_compatibility.gd`. |
 
-**Known gaps:** it never fights and combines with nothing (accepted: a reward object); no off-screen indicator, so a fled drone is easy to lose (accepted: a HUD idea outside this phase).
+**Known gaps:** it never fights and combines with nothing (accepted: a reward object); no off-screen indicator, so a fled drone is easy to lose (accepted: no marker exists for it).
+
+## Stats
+
+Every value is read from `salvage_drone_config.tres` (field named in Setting) unless another file is named. Distances in px, times in s, speeds in px/s, turn rates in rad/s.
+
+| Property | Value | Setting |
+|---|---|---|
+| Hull health | 120 | `max_health` |
+| Contact damage | 0; no `ContactHitBox` | `collision_damage`; `salvage_drone.tscn` |
+| Wave and escape counting | neither: it is not a wave ship and its escape costs nothing | `counts_toward_wave_clear`, `counts_as_escape` (both false) |
+| Points | none (the payout is its reward) | `score_value` 0 |
+| Encounter cost | 0: never budgeted; the Support Ship's ward filter skips it | `threat_cost` |
+| Acceleration / turn rate | 1200 / 8.0 | `acceleration`, `max_turn_rate` |
+| Hazard profile | avoidance 1.0, margin 60, resistance 0.0 | `hazard_avoidance`, `hazard_margin`, `hazard_resistance` |
+| Drift | circles home at radius 80, speed 60 | `idle_radius`, `idle_speed` |
+| Notice | the player within 700, or a hit | `perceive_radius` |
+| Unnoticed life | 60, and warps quietly only while the player is beyond 1200 (or absent) | `idle_life`, `idle_warp_distance` |
+| Flee speed | 370; a burst of 520 for 1.5 after an interrupted warp | `flee_speed`, `burst_speed`, `burst_seconds` |
+| Roam limit | beyond 1500 from home it seeks home | `roam_radius` |
+| Warp | starts after 18 of fleeing; warns for 2; the next warp after an interrupt comes 6 later | `escape_after`, `escape_telegraph`, `interrupt_reset` |
+| Payout | 1–2 pickups drawn from five scenes | `payout_min`, `payout_max`, `payout_scenes` |
+| Body | one circle, r 22, shared by the body and the hurtbox; one `ContactProfile` in mode NONE | `salvage_drone.tscn` → `CircleShape2D` |
+| Sprite | `salvage_drone.png`, 48 × 48 at scale 1: a strict top-down swept chevron drone, steel teal-blue hull with a pale cyan edge, an orange cargo pod on the centre line with a cyan beacon baked in, a cyan nose dot, two rear thrusters; no tint, no child beacon sprite. Drawn with a throwaway Godot script, not PixelLab | `assault/assets/sprites/enemies/salvage_drone/salvage_drone.png` |
+| Director placement | a world event 1250 ahead of the player every 120–200, never while engaged; cleaned after 90 + 10 | `EncounterCatalog.salvage_event()`, `EncounterDirector.try_spawn_event()`; the table on [encounters](../../../../docs/game/systems/encounters.md#limits-and-times) |
+
+## Implementation
+
+### Scene
+
+`salvage_drone.tscn` with `salvage_drone.gd` (`SalvageDrone extends BaseEnemy`) at the root, configured by the flat `SalvageDroneConfig` in `salvage_drone_config.tres`. Children: `Sprite2D`, the root `HurtBox` and `Health`, a hit-flash `AnimationPlayer`, a scene-authored `ContactProfile` in mode NONE (the contact-damage gate's `no_hitbox` exception, like the [Bonus Drone](../bonus_drone/ENEMY.md)), an `EnemyMover` (AUTO), the `Brain` (`SalvageDroneBrain extends EnemyBrain`) and a `StateLight`. Group `enemies`, so player weapons target it. No `ContactHitBox`.
+
+### Brain and phases
+
+`SalvageDroneBrain.Phase { IDLE, FLEE, ESCAPE, GONE }` (append-only). The brain only requests motion from the mover; the flee uses `mover.break_contact()` (`EnemyMover`, which wraps `Steering.break_contact`).
+
+| Phase | What it does | Leaves when |
+|---|---|---|
+| IDLE | Orbits `idle_radius` round its home at ≤ `idle_speed` | player ≤ `perceive_radius`, or a hit → FLEE; `idle_life` unnoticed and the player beyond `idle_warp_distance` (or absent) → GONE, quietly |
+| FLEE | `break_contact` away from the player at ≤ `flee_speed` (`burst_speed` while a burst runs); beyond `roam_radius` it seeks home instead | `escape_after` → ESCAPE |
+| ESCAPE | `StateLight` CHARGING, still fleeing, `escape_telegraph` | the telegraph ends → GONE; a hit → FLEE with a `burst_seconds` burst and the next ESCAPE `interrupt_reset` later |
+| GONE | `SalvageDrone.warp_out()`: a burst, freed; `was_killed` stays false, no payout | terminal |
+
+Every clock is `x -= delta` (over at `<= 1e-6`, `CLOCK_EPSILON`); no `Timer`.
+
+### Weapons
+
+None: it never attacks.
+
+### Route actions
+
+None: no level spawns it on a route ([enemy routes](../../../../docs/game/systems/enemy_routes.md)).
+
+### Encounter use
+
+The encounter director places it only in Open Space, as an EVENT encounter (`EncounterCatalog.salvage_event()`, `EncounterDirector.try_spawn_event()`; `Encounter.engaged()` is always false for it). It is never in an `ENEMIES_CLEARED` section. The numbers are on [encounters](../../../../docs/game/systems/encounters.md#limits-and-times); the spread and placement reach of `salvage_event()` and the refusal reasons are on the hub map ([open space](../../../../docs/architecture/modules/open_space.md)). It sends nothing on the squad channel ([squads](../../../../docs/game/systems/squads.md)). `threat_cost` 0 keeps it out of every budget. The Assault harness row in `test_salvage_drone.gd` exists only to prove the brain is mode-neutral.
+
+### Payout
+
+A kill draws `payout_min..payout_max` scenes from `config.payout_scenes` (health tank, armour tank, temporary shield, damage and health boosts) with the brain's seeded rng, and adds them **deferred** at the death position into `reward_parent` (a field the director sets; null → the drone's parent). Each pickup keeps an empty `persistent_id`, so `PickupState` never records it. A second lethal hit in the same frame draws and pays nothing (`BaseEnemy`'s death latch).
+
+### Spawning
+
+By the encounter director only (above); there is no WaveBuilder method and no level uses it.
+
+### Tests
+
+`tests/integration/test_salvage_drone.gd`, plus the roster rows in `test_enemy_contact_damage.gd` (`no_hitbox`), `test_contact_hitbox_geometry.gd`, `test_enemy_hurtbox_geometry.gd` and `test_base_enemy.gd::_AUTHORED_CONTACT_MODES`.
+
+### Files
+
+```text
+salvage_drone/
+├── ENEMY.md
+├── salvage_drone.tscn
+├── salvage_drone.gd                   SalvageDrone: config, hit -> brain, warp_out(), deferred payout
+├── salvage_drone_brain.gd             SalvageDroneBrain
+└── salvage_drone_config.gd / .tres    flat; payout_scenes is one PackedStringArray
+```

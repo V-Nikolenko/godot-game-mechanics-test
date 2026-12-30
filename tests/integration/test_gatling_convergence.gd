@@ -13,7 +13,7 @@ extends GutTest
 
 const HARNESS: GDScript = preload("res://tests/helpers/enemy_ai_harness.gd")
 const SCENE: PackedScene = preload("res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor.tscn")
-## Shared, read-only: never written (CLAUDE.md config rule).
+## Shared, read-only: never written (docs/standards/gdscript.md, section 6).
 const CONFIG: GatlingInterceptorConfig = \
 		preload("res://assault/scenes/enemies/gatling_interceptor/gatling_interceptor_config.tres")
 

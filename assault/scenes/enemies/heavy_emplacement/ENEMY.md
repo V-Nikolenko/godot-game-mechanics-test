@@ -57,7 +57,7 @@ entry. Plus its dual-mode case in `test_enemy_dual_mode.gd` and the roster gates
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Can you break two firing angles at once?
 

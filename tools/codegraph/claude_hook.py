@@ -4,7 +4,7 @@
   session  SessionStart: tell the agent the graph exists and how to ask it; refresh it in the
            background so the first query does not wait for a rebuild.
   pre      PreToolUse (Bash|Grep|Read): a one-line nudge toward the graph when the agent greps for a
-           symbol or opens a 100 KB architecture doc whole (at most twice per kind per session), and
+           symbol or opens a long architecture doc or the test guide whole (at most twice per kind per session), and
            a hard stop on `graphify update|extract|watch`, which would replace the graph with one
            that has no GDScript in it.
 
@@ -41,7 +41,7 @@ Never run `graphify update/extract/watch` (no GDScript support; it would wipe th
 GREP_NUDGE = (f"Code graph tip: for a symbol, `{Q} explain NAME` / `{Q} callers Class.method` / `{Q} def NAME` "
               "give definitions, callers, emitters and connected handlers with file:line in one call. "
               "Grep stays right for strings, comments and text.")
-DOC_NUDGE = ("This architecture doc is {kb} KB (~{tokens}k tokens). Read only the section you need: Grep its "
+DOC_NUDGE = ("This document is {kb} KB (~{tokens}k tokens). Read only the section you need: Grep its "
              f"heading for a line number, then Read with offset/limit. For structure (what calls/emits/"
              f"connects X) use `{Q} explain X` instead.")
 BLOCK_REASON = (f"graphify has no GDScript support: `graphify update/extract/watch` would replace the project "
@@ -51,7 +51,7 @@ BLOCK_REASON = (f"graphify has no GDScript support: `graphify update/extract/wat
 RE_GRAPHIFY_WRITE = re.compile(
     r"(?:^|[\s;&|(])(?:python3?\s+-m\s+)?graphify\s+(?:update|extract|watch|label|hook\s+install|claude\s+install)\b")
 RE_SHELL_SEARCH = re.compile(r"(?:^|[\s;&|(])(?:grep|rg|git\s+grep|ag)\s")
-ARCH_DOCS = ("docs/architecture/",)
+ARCH_DOCS = ("docs/architecture/", "tests/README.md")
 
 
 def emit(event: str, **fields) -> None:

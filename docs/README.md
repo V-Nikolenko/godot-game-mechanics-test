@@ -8,19 +8,24 @@ not match the game.
 | Page | What it answers |
 |---|---|
 | [standards/documentation.md](standards/documentation.md) | How is a game document written, named and placed? |
-| `standards/templates/`: [enemy](standards/templates/enemy.md), [boss](standards/templates/boss.md), [structure or hazard](standards/templates/structure_hazard.md), [weapon](standards/templates/weapon.md), [pickup](standards/templates/pickup.md), [upgrade](standards/templates/upgrade.md), [system](standards/templates/system.md) | What does a new document of each kind hold? |
+| [standards/gdscript.md](standards/gdscript.md) | How is game code written? |
+| `standards/templates/`: [enemy](standards/templates/enemy.md), [boss](standards/templates/boss.md), [structure or hazard](standards/templates/structure_hazard.md), [racer](standards/templates/racer.md), [race track piece](standards/templates/race_track_piece.md), [ally](standards/templates/ally.md), [enemy weapon family](standards/templates/enemy_weapon_family.md), [weapon](standards/templates/weapon.md), [pickup](standards/templates/pickup.md), [upgrade](standards/templates/upgrade.md), [system](standards/templates/system.md) | What does a new document of each kind hold? |
 | [game-reference.md](game-reference.md) | What is in the game, and where is each thing described? |
 | [game-structure.md](game-structure.md) | How does the game fit together? |
 | [discrepancies.md](discrepancies.md) | Where do the documents and the game disagree? |
 | [enemy-roster.md](enemy-roster.md) | Which enemies exist, and how is each spawned? |
-| [game/systems/scoring.md](game/systems/scoring.md) | How does the player score? |
-| [assault-spawning-scoring-internals.md](assault-spawning-scoring-internals.md) | How do spawning and scoring work inside? |
+| [game/systems/](game/systems/) | What are the rules of play shared by several elements: armour, projectiles, hazards, squads, difficulty, scoring, the race? Each page has a row in the game reference. |
 | [BULLET_POOL.md](BULLET_POOL.md) | How are bullets pooled? |
-| [architecture/PROJECT.md](architecture/PROJECT.md) | How is the code built, and which conventions hold? |
+| [architecture/PROJECT.md](architecture/PROJECT.md) | How is the code built? |
 | [architecture/modules/assault.md](architecture/modules/assault.md) | How does the Assault mode work? |
+| [architecture/modules/assault_levels.md](architecture/modules/assault_levels.md) | How are Assault levels drawn, checked and run? |
+| [architecture/modules/assault_routes.md](architecture/modules/assault_routes.md) | How do enemy ships fly drawn paths? |
 | [architecture/modules/open_space.md](architecture/modules/open_space.md) | How does the Open Space mode work? |
 | [architecture/modules/infiltration.md](architecture/modules/infiltration.md) | How does the Infiltration mode work? |
 | [architecture/modules/global.md](architecture/modules/global.md) | How do the shared components and autoloads work? |
+| [architecture/modules/global_combat.md](architecture/modules/global_combat.md) | How do hits, armour, destructible parts and boss machinery work? |
+| [architecture/modules/global_enemy_ai.md](architecture/modules/global_enemy_ai.md) | How do enemy brains, squads and difficulty work? |
+| [architecture/modules/global_hazards.md](architecture/modules/global_hazards.md) | How do hazards, EMP and ability locks work? |
 | [architecture/modules/shell.md](architecture/modules/shell.md) | How do boot, cutscenes and dialog work? |
 | [tests/README.md](../tests/README.md) | How are tests run and written? |
 

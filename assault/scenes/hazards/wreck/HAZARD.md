@@ -2,8 +2,10 @@
 
 **Role / threat:** A dead hull or a derelict structure is **cover for both sides**. It is solid for every ship, opaque to
 sight lines, and stops shots from the player and from enemies. It is harmless while it sits still and hurts when it
-drifts into a ship. Drifting debris is the opposite: no cover at all, but it hurts on touch. Plan §2.8
-(`docs/plans/cmug23om70001m52wqfwclf3l/3-plan.md`); build choices in `docs/plans/cmvg30aax007rqs2x14trnuf9/3-plan.md`.
+drifts into a ship. Drifting debris is the opposite: no cover at all, but it hurts on touch.
+
+The rules of play (what each kind of cover blocks, who uses cover, the crush) are on
+[Wrecks and cover](../../../../docs/game/systems/wrecks_and_cover.md). This file holds the values, the scenes and the traps.
 
 ## Scenes
 
@@ -16,15 +18,16 @@ drifts into a ship. Drifting debris is the opposite: no cover at all, but it hur
 | `structure_cargo_platform.tscn` | r 55 | 800 | permanent | `structure_cargo_platform.png` (~128 px) |
 | `structure_station_module.tscn` | r 45 | 800 | permanent | `structure_station_module.png` (~128 px) |
 | `debris_drift.tscn` | contact r 12, no body | — | 30 s | `environment/debris_1..6.png` at 0.5 scale |
-| `ram_fragment.tscn` | contact r 10, no body | — | 3 s | the broken Ram plate's own sprite; 200 px/s outward, decel 120, spin 6, contact 12, `source` = the Ram (t15) |
-| `capital/heavy_gunship.tscn` | r 50 | 500 | 45 s | `capital/heavy_gunship.png` (Phase 19) |
+| `ram_fragment.tscn` | contact r 10, no body | — | 3 s | the broken Ram plate's own sprite; 200 px/s outward, decel 120, spin 6, contact 12, `source` = the Ram |
+| `capital/heavy_gunship.tscn` | r 50 | 500 | 45 s | `capital/heavy_gunship.png` |
 | `capital/carrier_bow.tscn`, `carrier_stern.tscn` | r 65 | 500 | 45 s | `capital/carrier_*.png` |
 | `capital/dreadnought_bow.tscn`, `_mid`, `_stern` | r 60 | 500 | 45 s | `capital/dreadnought_*.png` |
 | `capital/fortress_a.tscn`, `_b`, `_c` | r 65 | 500 | 45 s | `capital/fortress_*.png` |
 
 All six wreck and structure scenes and the nine capital pieces run on `wreck.gd` (`Wreck`). The debris scenes run on `debris_fragment.gd`
 (`DebrisFragment`). `WreckScenes.scene_for(size, explosive)` (`wreck_scenes.gd`) maps `WreckScenes.Size` to the three
-wreck scenes, and returns `wreck_explosive.tscn` for any size when `explosive` is true. Spawning on death is t11's, and hub placement is t18's.
+wreck scenes, and returns `wreck_explosive.tscn` for any size when `explosive` is true. Spawning on death is under
+*Wrecks left by a death*, below.
 
 ## `Wreck` — behaviour
 
@@ -40,7 +43,7 @@ wreck scenes, and returns `wreck_explosive.tscn` for any size when `explosive` i
     still pass asteroids.
   - **The player's Sniper Shot stops on it too and deals its full damage.** `Bullet`'s piercing branch ends on a parent
     answering `stops_piercing() == true` without zeroing the damage.
-- **The player's beam:** the mining laser stops at any layer-1 body and damages only groups `enemies` and `asteroids`.
+- **The player's beam:** the mining laser stops at the wreck without hurting it: it stops at the first layer-1 body that does not answer `is_laser_blocking()` with false, and damages only groups `enemies` and `asteroids` (the rule: [projectiles](../../../../docs/game/systems/projectiles.md#the-mining-laser)).
   So **a wreck blocks the beam and cannot be cut by it.** This is intended, because it is cover. Use guns or rockets to
   destroy one.
 - **Contact: only a moving wreck hurts.** The `ContactHitBox` (layer 1024, damage 10, `CONTACT`) shares the body's
@@ -75,30 +78,49 @@ wreck scenes, and returns `wreck_explosive.tscn` for any size when `explosive` i
   40 s life.
 - **Assault** (`EnemyWorld.arena()` is non-null when the wreck enters the tree): velocity is
   `(drift_velocity.x, assault_drift)`. A wreck always drifts down at 60 px/s, whatever y velocity it inherited.
-  `ProjectileLifetime` (world rect plus a 30 s cap) emits `expired`, which calls `retire()`.
+  `ProjectileLifetime` (world rect plus a 30 s cap) emits `expired`, which calls `retire()`. So a wreck placed outside
+  the Assault world rect retires itself at once: a test row must place it inside.
   - **The mode is read once, in `_enter_tree()`.** In an Assault scene a wreck must enter the tree after the
-    `ArenaCamera` (a note for t18).
+    `ArenaCamera`.
 - **`retire(fade := 0.5)`** takes the wreck out of play without it vanishing on screen. It unregisters at once and
   drops any claim. It sets the body's and both areas' layers to 0, and switches monitoring off (deferred). It then fades
-  `modulate.a` to 0 and calls `queue_free()`. A retiring wreck takes no damage and never emits `destroyed`. t11's
+  `modulate.a` to 0 and calls `queue_free()`. A retiring wreck takes no damage and never emits `destroyed`. The
   alive cap uses it too (`Wreck._enforce_cap()`, Assault 4 / Open Space 8, oldest first).
 - **HP 0:** `ExplosionEffect`, `destroyed(world_position)`, then `queue_free()`. An explosive wreck detonates instead (below).
 - **Runtime spawns** use `spawn_into(container, at, rot)`. It is deferred, and the wreck frees itself if the container
-  is gone. It sets `spawned = true`, so t11's cap counts only runtime wrecks and never retires a placed structure.
+  is gone. It sets `spawned = true`, so the cap counts only runtime wrecks and never retires a placed structure.
 
-- **A capital hull crushes it (Phase 19 t12).** `crush()` is its normal death whatever its HP (an explosive one detonates);
+- **A capital hull crushes it.** `crush()` is its normal death whatever its HP (an explosive one detonates);
   a ghost, a retiring or a dead wreck ignores it. The `HullCrusher` (`global/components/hull_crusher.gd`) on the Heavy
   Gunship, Carrier, Space Fortress and Dreadnought calls it for every wreck whose body circle touches the hull hurtbox:
   always for a runtime wreck (`spawned`, another capital ship's pieces included), for a placed structure only while the
   host answers `is_ramming()` (Gunship boost, Carrier / Dreadnought ram charge; the Fortress never). Nothing while the
   host is dying or route-driven. Smaller ships carry no crusher. Rows in `tests/integration/test_heavy_hazards.gd`.
 
-## Capital ship pieces and the ghost (Phase 19 t10)
+## Wrecks left by a death
+
+`BaseEnemy._maybe_leave_wreck()` runs beside the explosion when a ship dies.
+
+- **It needs three things:** a brain (a ship without one leaves none), a `HazardContainer` (group `hazard_container`; in
+  `level_1.tscn` and `sector_hub.tscn`) and a positive `wreck_chance` in the ship's `ShipConfig` (export group Hazards).
+  `wreck_size` is 0 small, 1 medium, 2 large. With no container or a chance of 0 **nothing is drawn** from the random numbers.
+- **The roll** uses the **brain's seeded rng**, so a seeded fight repeats. The chances and sizes per ship are in the
+  roster's [table](../../../../docs/enemy-roster.md#hazard-profile-and-wrecks), not here.
+- **The explosive roll** is a second draw from the same rng, made only after a successful wreck roll and only when
+  `explosive_wreck_chance` is above 0 (Bomber and Missile Corvette 0.5, all others 0).
+- **The wreck inherits 25 %** of the ship's velocity (`WRECK_INHERIT`) and is attached with the deferred `spawn_into()`, because a
+  real kill runs inside a bullet's `area_entered` flush.
+- **Alive cap:** Assault 4, Open Space 8, enforced in `Wreck._ready()` as each runtime wreck enters its container
+  (`Wreck._enforce_cap()`; the oldest by a static sequence number is `retire()`d), so two deaths in one frame cannot slip
+  past it. A wreck never enters the enemy container, so `ENEMIES_CLEARED` is unaffected.
+- Tests: `tests/integration/test_wreck_spawning.gd`.
+
+## Capital ship pieces and the ghost
 
 The broken hull of a dead capital ship is one to three pieces, **each an ordinary `Wreck`**, so cover, avoidance, sight and drift
 rules all hold.
 
-**Who leaves them (t11).** `ShipConfig.capital_wreck` names the kind, `wreck_chance` the chance: `BaseEnemy._maybe_leave_wreck()`
+**Who leaves them.** `ShipConfig.capital_wreck` names the kind, `wreck_chance` the chance: `BaseEnemy._maybe_leave_wreck()`
 makes its usual single roll on the brain's rng (needs a `HazardContainer`, else nothing is drawn) and calls `spawn_capital()` instead
 of leaving one plain wreck, with 25 % of the ship's velocity and no explosive roll. It rolls **at most once** (`Health` re-emits on a
 second hit in the same frame).
@@ -128,6 +150,8 @@ where the hull was is run into by the piece behind it, as by any falling wreck.
 - **`WreckScenes.spawn_capital(kind, container, at, rot, velocity) -> Array[Wreck]`** lays them on the turned hull, gives each
   `velocity` plus its outward drift and one new `piece_group`, and attaches them with `spawn_into()`. In Assault only the
   sideways part of the drift applies and every piece falls at 60 px/s.
+- **Art:** `assault/assets/sprites/wrecks/capital/`. Each canvas is the diameter of the piece's collision circle, so **the picture
+  is the collision** ([art README](../../../assets/sprites/wrecks/README.md)). Gate `tests/integration/test_capital_wreck_sprites.gd`.
 - **`solid_once_clear`** (export, default false; true on the nine). Such a wreck is born a **ghost**: body layer 0, hurtbox shape
   disabled, contact box off, `blocks_line_of_sight()` / `stops_enemy_rounds()` / `stops_piercing()` false, alpha 0.55, no damage
   taken, no yield. It still drifts, ages and registers as a hazard, so ships steer round it, but `line_of_sight_blocker` is false,
@@ -136,7 +160,7 @@ where the hull was is run into by the piece behind it, as by any falling wreck.
 - **The alive cap counts a ship as one.** Wrecks of one `piece_group` are one entry, as old as the oldest piece, and retire
   together. `piece_group` 0 is a wreck of its own.
 
-## The explosive wreck (t12)
+## The explosive wreck
 
 `wreck_explosive.tscn` is a `Wreck` with `explosive = true` (r 25, HP 20, a `StateLight` held at CHARGING, a `Glow`
 overlay). Bombers and Missile Corvettes leave one in half of their wrecks (`ShipConfig.explosive_wreck_chance` 0.5),
@@ -162,7 +186,7 @@ for every wreck size. It is still cover until it goes off.
   sprite turns at `spin`. `configure(rng)` picks the texture, a speed in `[speed_min, speed_max]` (20–40 px/s) and a
   direction from the caller's seeded rng.
 - An optional `source` plus `source_clear_radius` keeps the contact box disarmed until the fragment's centre is farther
-  than that from a still-valid source. A freed source arms it at once. t15's Ram plate uses this.
+  than that from a still-valid source. A freed source arms it at once. The Ram plate's fragment uses this.
 - Hazard `kind = &"debris"`, `avoid_weight` 0.4, no LOS blocking. `lifetime` (30 s; 0 = permanent) drives
   `ProjectileLifetime`, which also ends it on leaving the Assault world rect, via `expired → queue_free`.
 
@@ -185,3 +209,6 @@ Tests: `tests/integration/test_wreck.gd`, which uses real physics on the 16× cl
 rows); `test_wreck_spawning.gd` holds the `spawn_capital()`, group-cap and four-ships-leave-their-hulls rows. The six scenes and the nine pieces are also in
 the rosters of `test_enemy_hurtbox_geometry.gd` and `test_contact_hitbox_geometry.gd`.
 `test_entity_sprite_transparency.gd` sweeps `assault/scenes/hazards/` itself.
+
+Before a test row places a wreck, read the two wreck traps in [tests/README.md](../../../../tests/README.md) →
+*Traps the boss tests had to work around* (a heavy hull crushes it; it drifts unless stopped after `add_child()`).

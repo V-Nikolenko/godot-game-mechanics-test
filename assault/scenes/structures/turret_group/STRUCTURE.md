@@ -107,6 +107,7 @@ coverage row loads every file there as one, which is why the barrier lives in `l
 
 - `b.turret_group(WaveBuilder.TURRET_GROUP_ASSAULT_PAIR).at(x, y)` (or `TURRET_GROUP_JAMMED_PAIR`).
 - **Never in an `ENEMIES_CLEARED` section** (persistent fire; guard row in `test_engagement_deadline.gd` *(retired in Phase 15 t20b)*).
+- **Deep Space placement.** A static thing placed in `deep_space` must clear the level-start `LaserWallWave` as well as `Level1Director.laser_column_schedule()` (the `assault_pair` arithmetic is under *Presets*).
 
 ## Tests
 

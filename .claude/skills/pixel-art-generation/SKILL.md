@@ -192,7 +192,7 @@ fails the build when a world sprite is near-solid.
 
 - Player fighter is 64×64. Turrets ≈ player size; station core ≈ 4× player.
 - Author at natural pixel size. **Never pre-multiply by `ArenaCamera.WORLD_SCALE` (2.0)** — the
-  scene applies scale, per `CLAUDE.md`.
+  scene applies scale ([coding standards](../../../docs/standards/gdscript.md#6-data-in-resources)).
 - Save under the owning module, e.g. `assault/assets/sprites/enemies/`.
 - Run `godot --headless --path /work/repo --import`, then commit the `.png` **and** its `.import`
   sidecar together.

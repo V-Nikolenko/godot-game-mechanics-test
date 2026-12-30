@@ -1,8 +1,8 @@
 ## SaveSandbox — protects the real `user://` save files from the test suite.
 ##
 ## Every persistent autoload (MissionState, UpgradeState, ShipProgressionState,
-## ShipModuleState, SessionState, LogState, PickupState, SettingsState) writes to a fixed `user://*.cfg` path, and the
-## live autoload instances read those files at boot. A test that exercises a save
+## ShipModuleState, SessionState, LogState, PickupState, SettingsState, LoadoutState) writes to a fixed
+## `user://*.cfg` path, and the live autoload instances read those files at boot. A test that exercises a save
 ## path would therefore leak into the next run of the game AND into the next run
 ## of the suite.
 ##
@@ -22,6 +22,7 @@ const PATHS: Array[String] = [
 	"user://log_state.cfg",
 	"user://pickup_state.cfg",
 	"user://settings.cfg",
+	"user://loadout.cfg",
 ]
 
 ## path -> file contents, or `null` if the file did not exist when captured.

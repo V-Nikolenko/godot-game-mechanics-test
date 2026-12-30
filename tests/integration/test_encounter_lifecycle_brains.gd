@@ -45,7 +45,7 @@ func _spawn(h, family: String, tether: EncounterTether, engaged: bool = false, p
 	var e := _scene(family).instantiate() as CharacterBody2D
 	var cfg: Variant = e.get("config")
 	if cfg != null and "first_pulse_delay" in cfg:
-		cfg.first_pulse_delay = 1000.0  # the Hijack Pulse stays off in a movement row (CLAUDE.md)
+		cfg.first_pulse_delay = 1000.0  # the Hijack Pulse stays off in a movement row (hacker_frigate/ENEMY.md)
 	var brain := e.get_node("Brain")
 	brain.set("rng_seed", 4242)
 	brain.set("patrol_anchor", ANCHOR)

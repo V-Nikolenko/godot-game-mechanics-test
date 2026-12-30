@@ -9,7 +9,8 @@ extends BaseEnemy
 ## children's `_ready()`, so the brain builds its `EngagementBudget` on its first tick.
 ##
 ## ROCKETS. `DumbPool`, `PursuitPool`, `ClusterPool` and `WarheadPool` are direct children of this root, all with
-## `persist_after_owner_death`: `BulletPool` resolves its container as `get_parent().get_parent()`, and a rocket
+## `persist_after_owner_death`: `BulletPool` takes its `container` export, else the nearest ancestor in group `projectile_container`, and
+## only then its grandparent (pool -> ship -> container), and a rocket
 ## already in flight must outlive the corvette that fired it. Their sizes are authored in the scene and gated against
 ## `EnemyRocketScenes.pool_size_for()` by `tests/integration/test_missile_corvette.gd`; a difficulty that shortens the salvo
 ## period grows them (`difficulty_pool_sizes()`, `tests/integration/test_difficulty_specialists_b.gd`).

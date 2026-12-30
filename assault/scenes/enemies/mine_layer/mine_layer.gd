@@ -9,7 +9,8 @@ extends BaseEnemy
 ## `enemies` (`BaseEnemy` does not; placed `Hostility.ALL` mines look for that group).
 ##
 ## One root `BulletPool` per variant with a weight above 0 (`ProximityPool`, `ChainPool`, `PulsePool`, `HomingPool`), all
-## with `persist_after_owner_death`: `BulletPool` resolves its container as `get_parent().get_parent()`, and a mine
+## with `persist_after_owner_death`: `BulletPool` takes its `container` export, else the nearest ancestor in group `projectile_container`,
+## and only then its grandparent (pool -> ship -> container), and a mine
 ## already laid must outlive the layer that laid it. Sizes are authored in the scene and gated against
 ## `EnemyMineScenes.pool_size_for()` by `tests/integration/test_mine_layer.gd`.
 ##

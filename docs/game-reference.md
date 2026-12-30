@@ -85,13 +85,13 @@ Verbs, sizes, distances and where each one appears:
 
 | Name | What it is | Status | Document |
 |---|---|---|---|
-| Enemy rounds (`enemy_bullet`) | The bullets that enemy ships and guns fire, from quick bolts to slow heavy shells. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
+| Enemy rounds (`enemy_bullet`) | The bullets that enemy ships and guns fire, from quick bolts to slow heavy shells. | Implemented | [ROUNDS.md](../assault/scenes/projectiles/enemy_bullet/ROUNDS.md) |
 | Energy beams (`enemy_beams`) | Warned beams that hold still, sweep, strike far or stretch between two points. | Implemented | [BEAMS.md](../assault/scenes/projectiles/enemy_beams/BEAMS.md) |
 | Pulse ring (`energy_ring`) | An expanding ring of energy with gaps for the player to slip through. | Implemented | [BEAMS.md](../assault/scenes/projectiles/enemy_beams/BEAMS.md#pulse-ring-energyring-t3) |
-| Enemy rockets (`enemy_rockets`) | Rockets that fly straight, chase, split apart or lie in wait, and can be shot down. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
-| Bombs and torpedo (`enemy_ordnance`) | Slow bombs and a heavy torpedo that the player can shoot down before they burst. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
+| Enemy rockets (`enemy_rockets`) | Rockets that fly straight, chase, split apart or lie in wait, and can be shot down. | Implemented | [ROCKETS.md](../assault/scenes/projectiles/enemy_rockets/ROCKETS.md) |
+| Bombs and torpedo (`enemy_ordnance`) | Slow bombs and a heavy torpedo that the player can shoot down before they burst. | Implemented | [BOMBS.md](../assault/scenes/projectiles/enemy_ordnance/BOMBS.md) |
 | Mines (`mines`) | Charges that wait or creep, warn and then go off when a ship comes near. | Implemented | [MINES.md](../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md) |
-| Hijack pulse (`hijack_pulse`) | Control darts that seize the player's homing missiles and turn them back on the player. | Implemented | [assault.md](architecture/modules/assault.md#projectiles--bullet-pool) |
+| Hijack pulse (`hijack_pulse`) | Control darts that seize the player's homing missiles and turn them back on the player. | Implemented | [ENEMY.md](../assault/scenes/enemies/hacker_frigate/ENEMY.md#the-hijack-pulse) |
 
 ## Allies
 
@@ -114,7 +114,7 @@ Verbs, sizes, distances and where each one appears:
 
 | Name | What it is | Status | Document |
 |---|---|---|---|
-| Dash panel (`dash_panel`) | A boost pad between side walls that lunges a ship forward and hurts one that clips the frame. | Implemented — the race cannot be opened from the hub | [RACE_HAZARDS.md](../assault/scenes/race/track/RACE_HAZARDS.md#trapped-panels--player-throttle-phase-23-mechanics) |
+| Dash panel (`dash_panel`) | A boost pad between side walls that lunges a ship forward and hurts one that clips the frame. | Implemented — the race cannot be opened from the hub | [RACE_HAZARDS.md](../assault/scenes/race/track/RACE_HAZARDS.md#dashpanel--boost-pad) |
 | Finish line (`finish_line`) | The marker that sets where the race ends and shows it on screen. | Implemented — the race cannot be opened from the hub | not documented yet |
 | Track mine (`mine`) | A short-lived mine that Bogomol drops on the track, hurting a ship that comes close. | Implemented — the race cannot be opened from the hub | [RACER.md](../assault/scenes/race/racers/bogomol/RACER.md#mine_drop-bogomol_mine_stategd) |
 | Track obstacle (`obstacle`) | A hand-placed block that damages a ship touching it. | Implemented — placed nowhere | not documented yet |
@@ -171,7 +171,7 @@ Verbs, sizes, distances and where each one appears:
 
 | Name | What it is | Status | Document |
 |---|---|---|---|
-| Shield slots | Extra shield charges that the ship keeps for good. | Implemented | [global.md](architecture/modules/global.md#shield--shield_componentgd-bubble_shieldtscn-ordering-in-damage_reactiongd) |
+| Shield slots | Extra shield charges that the ship keeps for good. | Implemented | [global_combat.md](architecture/modules/global_combat.md#shield) |
 | Boost charges | Extra boosts that the Open Space ship can hold, kept for good. | Implemented | [open_space.md](architecture/modules/open_space.md#323-the-cost--boostmeter) |
 
 ## Pickups
@@ -227,30 +227,33 @@ What is broken in opening these: [Known problems](game-structure.md#known-proble
 
 | Name | What it is | Status | Document |
 |---|---|---|---|
-| Health, armour and shields | How hull, shield charges and enemy armour decide what a hit does. | Implemented | [global.md](architecture/modules/global.md#5-integration-recipes--how-to-add-x-to-an-entity) |
+| Health, armour and shields | How hull, shield charges and enemy armour decide what a hit does. | Implemented | [health_and_armour.md](game/systems/health_and_armour.md) |
+| Projectiles | Which shots hit whom, what can be shot down and where shots end. | Implemented | [projectiles.md](game/systems/projectiles.md) |
+| Attack warnings | The lights, lines and blinks that announce an enemy attack. | Implemented | [attack_warnings.md](game/systems/attack_warnings.md) |
 | Overheat | Firing heats the guns, and too much heat stops them until they cool. | Implemented | [global.md](architecture/modules/global.md#overheat--overheat_componentgd) |
 | Dash | A double-tapped burst of movement in Assault, which slips through attacks when it rolls sideways. | Implemented | [assault.md](architecture/modules/assault.md#player-ship) |
 | Open Space flight and boost | Flying with inertia round the hub and spending charges on bursts of speed. | Implemented | [open_space.md](architecture/modules/open_space.md#32-player-entity--openspaceplayership) |
 | Aiming and camera | The Open Space ship turns toward the cursor while the camera leads and pulls back with speed. | Implemented | [open_space.md](architecture/modules/open_space.md#325-camera-feel--openspacecamerarig) |
 | Weapon modes and unlocks | Switching between main weapons, which have to be found before they can be used. | Implemented | [assault.md](architecture/modules/assault.md#player-ship) |
-| Weapon loadout | Fitting a few chosen main weapons and sub-weapons into slots and cycling through them. | Designed, not implemented — partly built | [global.md](architecture/modules/global.md#ship-menu--player_menuplayer_menugd-playermenu) |
+| Weapon loadout | Fitting a few chosen main weapons and sub-weapons into slots and cycling through them. | Designed, not implemented — partly built | [global.md](architecture/modules/global.md#3-autoloads) |
 | Ship modules | Fitting one found ability into each of the ship's module slots. | Implemented | [SHIP_MODULES.md](../global/ship_modules/SHIP_MODULES.md#1-overview) |
 | Progression and saves | What the game remembers between sessions. | Implemented | [game-structure.md](game-structure.md#persistence) |
 | Pickups | Things collected by flying into them. | Implemented | [global.md](architecture/modules/global.md#pickups-globalpickups) |
 | Scoring and combo | Points for kills, multiplied by a streak that breaks when the player is careless or idle. | Implemented | [scoring.md](game/systems/scoring.md) |
-| Skill challenges | Timed moments in a level that pay a bonus for getting through unhurt. | Implemented | [assault-spawning-scoring-internals.md](assault-spawning-scoring-internals.md#4-skill-challenges) |
-| Waves and level layouts | A level is drawn in the editor as waves of ships and timed events. | Implemented | [assault.md](architecture/modules/assault.md#levels-are-layouts--how-to-draw-one-phase-15-close) |
-| Enemy routes | Drawn paths that Assault ships fly, attacking at marked points. | Implemented | [assault.md](architecture/modules/assault.md#enemy-routes--the-drawn-path-data-and-its-math-phase-15-t2) |
-| Difficulty | The chosen setting changes how enemies behave and what appears, not how tough they are. | Implemented | [global.md](architecture/modules/global.md#enemy-difficulty-the-seam-the-maps-and-the-applier-phase-16-t3) |
-| Encounters | Groups of hub enemies that appear, give chase, give up and come back. | Implemented | [open_space.md](architecture/modules/open_space.md#33-ambient-patrol--swarm-drone-squad-razor-drone-fighter-pair-gatling-pair-sniper-bomber-ram-corvette-missile-corvette-support-ship-mine-layer-laser-tender-twin-laser-drone-pair-and-the-defended-derelict-site) |
-| Squads and messages | Ships of a group tell each other what has happened, and some change tactics. | Implemented | [global.md](architecture/modules/global.md#squadcomms--squad_commsgd-phase-14-t2) |
-| Boss phases and reinforcements | Large ships change their behaviour as they are damaged and launch escorts. | Implemented | [global.md](architecture/modules/global.md#boss-phase-ladder--bossboss_phasegd-bossboss_phase_drivergd-enemy-rework-phase-11-t1) |
-| Destructible parts | Large enemies are made of guns, engines and cores that are destroyed one by one. | Implemented | [global.md](architecture/modules/global.md#destructible-parts-of-a-large-enemy--enemy_modulegd-modular_hullgd-enemy-rework-phase-10) |
-| Hazards | Dangers in the world that hurt, pull or block, and that enemies steer round. | Implemented | [global.md](architecture/modules/global.md#hazards--globalhazards-enemy-rework-phase-6) |
-| Wrecks and cover | Dead hulls that stop shots and block sight for both sides. | Implemented | [HAZARD.md](../assault/scenes/hazards/wreck/HAZARD.md) |
-| Ability jamming and EMP | Jamming fields and pulses that shut off abilities and stun ships. | Implemented | [PROJECT.md](architecture/PROJECT.md#conventions) |
+| Skill challenges | Timed moments in a level that pay a bonus for getting through unhurt. | Implemented | [skill_challenges.md](game/systems/skill_challenges.md) |
+| Waves and level layouts | How an Assault mission runs: stretches, waves, events and the three ways a stretch ends. | Implemented | [waves_and_layouts.md](game/systems/waves_and_layouts.md) |
+| Enemy routes | Drawn paths that Assault ships fly, attacking at marked points. | Implemented | [enemy_routes.md](game/systems/enemy_routes.md) |
+| Difficulty | The chosen setting changes how enemies behave and what a mission spawns, never how tough they are or what they pay. | Implemented | [difficulty.md](game/systems/difficulty.md) |
+| Encounters | Groups of hub enemies that patrol, come for you, give up and come back. | Implemented | [encounters.md](game/systems/encounters.md) |
+| Squads and messages | Ships of a group share roles, and in the hub tell each other what has happened. | Implemented | [squads.md](game/systems/squads.md) |
+| Enemy behaviour | When enemies notice the player, how long they fight and when they leave. | Implemented | [enemy_behaviour.md](game/systems/enemy_behaviour.md) |
+| Boss phases and reinforcements | Large ships change their behaviour as they are damaged and launch escorts. | Implemented | [boss_phases.md](game/systems/boss_phases.md) |
+| Destructible parts | Large enemies are made of guns, engines and cores that are destroyed one by one. | Implemented | [destructible_parts.md](game/systems/destructible_parts.md) |
+| Hazards | Dangers in the world that hurt, pull or block, and that enemies steer round. | Implemented | [hazards.md](game/systems/hazards.md) |
+| Wrecks and cover | Dead hulls that stop shots and block sight for both sides. | Implemented | [wrecks_and_cover.md](game/systems/wrecks_and_cover.md) |
+| Ability jamming and EMP | Jamming fields and pulses that shut off abilities and stun ships. | Implemented | [jamming_and_emp.md](game/systems/jamming_and_emp.md) |
 | Mission select and unlocking | Choosing a mission at a destination, with later ones locked until earlier ones are done. | Implemented | [open_space.md](architecture/modules/open_space.md#35-mission-select-overlay--missionselectmenu--missionlistitem) |
-| Race | A sprint to a finish line against rival ships, on a track of boost pads and hazards. | Implemented — cannot be opened from the hub | [assault.md](architecture/modules/assault.md#race-sub-mode) |
+| Race | A sprint to a finish line against rival ships, on a track of boost pads and hazards. | Implemented — cannot be opened from the hub | [race.md](game/systems/race.md) |
 | Dialog and cutscenes | Scripted conversations and short films between missions. | Implemented — the intro cannot start level 1 | [shell.md](architecture/modules/shell.md#3-cutscenes--cinematic-playback) |
 | Menus, HUD and settings | The pause and ship menus, the on-screen readouts and the stored options. | Implemented | [global.md](architecture/modules/global.md#settings-panel--pause_menusettings_panelgd-settingspanel) |
 | Infiltration movement | Eight-way walking, dashing and jumping in the isometric mode. | Experimental | [infiltration.md](architecture/modules/infiltration.md#31-player-controller) |

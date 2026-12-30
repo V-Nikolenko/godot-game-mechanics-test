@@ -7,7 +7,7 @@
 ## own one-liner the only writer of the assault fighter's. A ship module that assigns
 ## `actor.rotation` directly fights whichever of those owns it — exactly what
 ## `ai_targeting_module.gd:38` did before it was rewritten to call the duck-typed `face_instant()`
-## every player class now exposes (same precedent as `Bullet.is_armored()` in `CLAUDE.md`).
+## every player class now exposes (same precedent as `Bullet.is_armored()` in `docs/standards/gdscript.md`, section 11).
 ## Allowlist is empty and stays empty: the sanctioned route for a module that needs to turn an
 ## actor is `face_instant()`, not a rotation write of any kind.
 ##

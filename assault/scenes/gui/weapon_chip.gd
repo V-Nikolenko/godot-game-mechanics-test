@@ -2,6 +2,8 @@
 class_name WeaponChip
 extends Control
 
+const _EMPTY_ICON: Texture2D = preload("res://assault/assets/gui/weaponselector/icon_empty_slot.png")
+
 @onready var _icon: TextureRect = $HBox/Icon
 @onready var _label: Label = $HBox/Label
 
@@ -22,6 +24,11 @@ func _ready() -> void:
 	# call the public re-emit so the chip renders the current mode immediately.
 	ws.emit_current_mode()
 
+## [param mode] is null when there is no main weapon.
 func _on_weapon_changed(mode: WeaponModeResource) -> void:
+	if mode == null:
+		_icon.texture = _EMPTY_ICON
+		_label.text = "EMPTY"
+		return
 	_icon.texture = mode.icon
 	_label.text = mode.display_name

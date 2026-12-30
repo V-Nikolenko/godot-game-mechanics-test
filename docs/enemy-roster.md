@@ -6,7 +6,7 @@ Reference for every enemy in the game (Open Space and Assault share the scenes) 
 
 **Level 1 is not written with `WaveBuilder`.** It is drawn in the editor as an `AssaultLayout` (`level_1_layout.tscn`), where every
 non-boss ship flies a route with its brain suspended and acts only on cues (see *Assault route actions* below, and
-[assault.md](architecture/modules/assault.md) → *Levels are layouts*). `WaveBuilder` builds the same spawn entries from code (tests,
+[assault_levels.md](architecture/modules/assault_levels.md) → *How to draw a level*). `WaveBuilder` builds the same spawn entries from code (tests,
 code-built sections). The Open Space hub spawns through the encounter director
 ([open_space.md](architecture/modules/open_space.md)). In the per-enemy sections, **Movement** and **Assault exit** describe the
 brain; on a route the brain does nothing.
@@ -21,7 +21,7 @@ Every enemy, one row. The full answers (with their evidence) are in each enemy's
 (`tests/integration/test_enemy_docs.gd`, which also fails a directory with no row). Class and drawn size are px against the 64 × 64
 player (`test_sprite_readability.gd`; class is the allowed range of the longest side). Distances are px, the Assault value in
 brackets where it differs. **Appears:** *hub* = the ambient group of that id, *enc.* = dynamic encounters that can bring it, *L1* =
-level 1, *launched by* = a child of that ship. Telegraphs and states are light colours of the state language (yellow winding up, white aim
+level 1, *launched by* = a child of that ship. Telegraphs and states are light colours of [attack warnings](game/systems/attack_warnings.md) (yellow winding up, white aim
 frozen, red live, orange venting or critical, cyan shielding).
 
 | Enemy | Combat verb | Class · drawn | Preferred distance | Movement signature | Telegraph | Visible state change | Appears |
@@ -55,30 +55,15 @@ frozen, red live, orange venting or critical, cyan shielding).
 | `pulsed_jammer` Pulsed Jammer | Do you fight on without abilities, or stop to kill the tower? | 32–96 · 56 × 56 | 300 field | none | ring flickers, yellow 0.8 s before it lights | light red / yellow / off | hub |
 | `salvage_drone` Salvage Drone | Can you catch it before it warps out? | 32–96 · 44 × 39 | wants to be beyond 700 | slow ring, then flees | yellow 2 s before the warp (a hit cancels) | light; smoke when nearly dead | hub `salvage` event |
 
-**Bait a salvo into an escort.** A Missile Corvette's rockets hurt any enemy they meet and never steer round a ship (only round wrecks
-and asteroids), so keep a Carrier's drone between the Corvette and yourself and the drone takes the salvo: two Pursuit or Dumb hits
-kill it. It is a matter of position (50 px beside the line still hits, 250 px does not), and the drones must be nearer to you than the
-Corvette is. The `carrier_missiles` encounter brings the two together. Both modes, `test_escort_bait.gd`.
+**Random encounters and patrols of the hub:** which groups come, how often and what each ship costs: [encounters](game/systems/encounters.md).
 
-**Random encounters.** The Open Space hub rolls thirteen (`EncounterCatalog.hub_dynamic()`); the thirteenth is `carrier_missiles`, a
-Carrier with a Missile Corvette beside it (threat 21). Five encounters can bring a Carrier: `convoy` (25), `carrier_sniper` (20),
-`carrier_escort` (22), `carrier_missiles` (21) and, as its reinforcement, `strike_group` (25). Easy's budget is 20, so **on Easy only
-`carrier_sniper` can happen**; the other four never do (and so the reinforcement never comes). The hub's own patrolling Carrier is there
-at every difficulty.
+**Difficulty:** what the setting changes and what it never changes: [difficulty](game/systems/difficulty.md). Per-enemy numbers are in each `ENEMY.md`.
 
-**Difficulty** (Easy / Normal / Hard / Very Hard) changes behaviour, never HP, damage or speed: warnings are longer on Easy and shorter
-above Normal, attack periods and target prediction shift the same way, the two bosses and the Carrier commit fewer or more attacks at once,
-and the Open Space budget for random encounters is 20 / 30 / 38 / 45. Some tactics are switched by tier: on Easy no rocket steers round
-cover, the Missile Corvette and the rocket mounts do not swap to guided rockets behind it, the Heavy Gunship does not take cover, and
-neither boss puts you between itself and a danger; on Very Hard the Carrier answers a crossing with its other side beam and an
-overheated Heavy Gunship hides behind a wreck. Route ships in a level are always Normal; a level changes with difficulty through what
-its layout spawns and cues. Per-enemy numbers are in each `ENEMY.md`.
+## First-pass roster
 
-## First-pass roster (IDEAS §36)
+Thirteen ships the roster was first built around: eleven combat types and two bosses. All thirteen are built and placed.
 
-The idea's recommended first pass, eleven combat types and two bosses. All thirteen are built and placed.
-
-| §36 entry | Scene (`assault/scenes/enemies/`) |
+| Entry | Scene (`assault/scenes/enemies/`) |
 |---|---|
 | Swarm Drone | `swarm_drone` |
 | Fighter | `fighter` |
@@ -139,7 +124,7 @@ s.waves.assign(raw_waves)
 **Builder:** `b.fighter()`  
 **Scene:** `fighter.tscn`  
 **Movement:** AI (`FighterBrain` + `EnemyMover`): attack runs — a lead-in to a start point, a pass at a set lane beside the player, a wide turn, a reposition and a second pass. In a level, a fighter flies an authored route (`.route(...)`) that suspends the brain and acts only on cues.  
-**Squads:** a `.formation()` is automatically one squad. Loose `b.fighter()` lines in one `b.wave()` form a squad only if they share `.squad(&"<id>")`. A loose line with no id is a squad of one. Roles: the closest leads head-on (FRONTAL pass), the next two close as a pincer (FLANK_LEFT / FLANK_RIGHT lanes), a 4th and later wait as REARs (dry passes, never fire). At most three fighters shoot at once. Details: `assault/scenes/enemies/fighter/ENEMY.md` → *Squad*.  
+**Squads:** a `.formation()` is automatically one squad. Loose `b.fighter()` lines in one `b.wave()` form a squad only if they share `.squad(&"<id>")`. A loose line with no id is a squad of one. Roles: the closest leads head-on (FRONTAL pass), the next two close as a pincer (FLANK_LEFT / FLANK_RIGHT lanes), a 4th and later wait as REARs (dry passes, never fire). At most three fighters shoot at once. Details: `assault/scenes/enemies/fighter/ENEMY.md` → *Brain and phases* (its *Squad* part).  
 **Shoots:** Yes — a burst per pass leg, chosen by **distance** (never by a spawn property): an AIMED burst of 3–5 Pulse Rounds at the player's predicted point from 385 px and beyond, a FORWARD burst of 5–7 Scatter Rounds out of the nose below 325 px (in between: the last mode). A yellow light shows 0.3 s before every burst.  
 **Assault exit:** leaves by the nearest edge after `engage_seconds` (6.0 s) or two passes, curving out of the corridor.  
 **HP:** Low (60)  
@@ -274,7 +259,7 @@ See `assault/scenes/enemies/sniper/ENEMY.md`.
 **Movement:** AI (`GatlingInterceptorBrain`): holds side-on range on the player's flank, swings to the other flank between windows. In Open Space it has no route; on an Assault route its brain is suspended and it acts only on cues (`GatlingRouteActions`). See `assault/scenes/enemies/gatling_interceptor/ENEMY.md`.  
 **Shoots:** Yes — pressure windows: yellow spin-up, one 8–12-round Gatling Stream **aimed at the player's predicted position**, a pause, a swing. On an Assault route it fires only on a cue, aimed at the player when it fires.  
 **Assault exit:** leaves after `engage_seconds` (7.0 s), never starting a window it cannot finish.  
-**Squads:** two Gatlings in one squad (a `.formation()` or a shared `.squad(&"<id>")`) charge together and cross their streams at the player's likely next position from the same side, leaving the other side open; a solo Gatling never does. See `ENEMY.md` → *Convergence fire*.  
+**Squads:** two Gatlings in one squad (a `.formation()` or a shared `.squad(&"<id>")`) charge together and cross their streams at the player's likely next position from the same side, leaving the other side open; a solo Gatling never does. See `ENEMY.md` → *Brain and phases* (its *Convergence fire* part).  
 **HP:** Low–Medium  
 **Score:** Medium
 
@@ -680,7 +665,7 @@ b.bonus_drone().route(b.straight_route(560, PI / 2, -680, 60))
 **Shoots:** No; contact profile NONE.  
 **Score:** 0; not counted for wave clear, escape or difficulty budget. Pays 1-2 pickups on a kill. See its `ENEMY.md`.
 
-**Threat costs (Phase 13, `ShipConfig.threat_cost`, Scoring group; read by `EncounterCatalog.threat_of()` for the encounter director's difficulty budget, 30 at Normal and 20 / 38 / 45 on Easy / Hard / Very Hard; 0 = never budgeted):** swarm drone 1; razor drone, fighter, laser emitter, shield generator 2; gatling interceptor, support ship, twin-laser drone, defense turret, pulsed jammer, jamming structure 3; bomber, sniper, ram corvette, laser tender 4; missile corvette, mine layer, sector jammer 5; hacker frigate, heavy emplacement 6; hacker disruptor 7; heavy gunship 10; carrier 16; Space Fortress and Dreadnought 30; power source 1; bonus drone and salvage drone 0.
+**Threat cost:** the weight of a ship in the hub's threat budget is its `ShipConfig.threat_cost` (0 = never budgeted); the table of costs is in [encounters](game/systems/encounters.md#threat-costs).
 
 ---
 
@@ -708,15 +693,14 @@ b.small_asteroid().route(b.straight_route(330, 0.0, -65, -400)).delay(0.3)
 
 ---
 
-### Hazard profile and wrecks (Phase 6)
+### Hazard profile and wrecks
 
-Every mover-driven enemy carries three flat `ShipConfig` hazard fields and three wreck fields (`@export_group("Hazards")`).
-Avoidance 0..1 is how readily the mover's context-steering stage steers round a hazard, margin is the skim distance in px,
-resistance 0..1 scales the pull and slow the ship feels. A `boost()` (every committed attack) ignores avoidance. The wreck
-columns are rolled once on death from the brain's seeded `rng`; with no `HazardContainer` nothing spawns. Wreck size:
-0 small, 1 medium, 2 large, or *hull pieces* for the four capital ships (`capital_wreck`, Phase 19). A route ship ignores avoidance (it flies its path). The Carrier and the Space Fortress also avoid nothing within 250 px of a
-fixed destination or in Assault; the Carrier drives out of a gravity well while an engine lives, and feels no pull in its Assault crossing or while its ram
-is armed.
+Rules of play: [hazards](game/systems/hazards.md) (pull, slow, burns, how enemies avoid them) and [wrecks and cover](game/systems/wrecks_and_cover.md). Every
+mover-driven enemy carries three flat `ShipConfig` hazard fields and three wreck fields (`@export_group("Hazards")`).
+Avoidance 0..1 is how readily the mover steers round a hazard, margin is the skim distance in px, resistance 0..1 scales the
+pull and slow the ship feels. The wreck columns are rolled once on death from the brain's seeded `rng`; with no
+`HazardContainer` nothing spawns. Wreck size: 0 small, 1 medium, 2 large, or *hull pieces* for the four capital ships
+(`capital_wreck`). The configs carry the values.
 
 | Enemy | avoidance | margin | resistance | wreck chance | wreck size | explosive chance |
 |---|---|---|---|---|---|---|
@@ -729,29 +713,22 @@ is armed.
 | Ram Corvette | 0.5 | 60 | 0.5 | 0.5 | medium | - |
 | Missile Corvette | 0.7 | 80 | 0.4 | 0.5 | medium | 0.5 |
 | Support Ship | 1.0 | 80 | 0.1 | 0.3 | small | - |
+| Mine Layer | 0.8 | 24 | 0.2 | 0.35 | medium | - |
+| Hacker Frigate | 0.7 | 80 | 0.4 | 0.4 | medium | - |
+| Hacker Disruptor | 0.7 | 80 | 0.4 | 0.4 | medium | - |
+| Laser Tender | 0.8 | 24 | 0.3 | 0.35 | medium | - |
+| Twin-Laser Drone | 0.6 | 16 | 0.1 | 0 | small | - |
+| Salvage Drone | 1.0 | 60 | 0.0 | 0 | small | - |
 | Heavy Gunship | 1.0 | 90 | 0.6 | 0.5 | 1 hull piece | - |
 | Carrier | 1.0 | 140 | 0.8 | 0.75 | 2 hull pieces | - |
 | Space Fortress | 1.0 | 190 | 0.95 | 1.0 | 3 hull pieces | - |
 | Dreadnought | 1.0 | 60 (4 s lookahead) | 0.85 | 1.0 | 3 hull pieces | - |
 
-Hazards as tools: the Sniper fires from the far side of a wreck, a solo Fighter or squad LEAD waits behind one (COVER) before a
-pass, and a Ram near a gravity well lines up its charge to shove the player in. Breaking a Ram plate throws a 12-damage
-`DebrisFragment`. See each `ENEMY.md` and `assault/scenes/hazards/*/HAZARD.md`.
-
-**The four heavy ships on the battlefield (Phase 19).** Heavy Gunship, Carrier, Space Fortress and Dreadnought:
-
-- A mine, well, exploding wreck or EMP counts from the **hull's edge**. On the three armoured ships the nearest open part pays, one
-  part per blast; another ship's laser beam or ring pays the part it crosses.
-- Each gun holds fire when a wreck or asteroid is in **its own** way (rocket and torpedo launchers fire past cover). Guided
-  missiles bend round cover unless you hug it (on Easy they never do, so cover always works).
-- Each breaks any wreck a ship left that it runs into; a charging Carrier or Dreadnought, or a boosting Gunship, also breaks a
-  placed derelict.
-- A dead one can leave large hull pieces as cover (Gunship 50 %, Carrier 75 %, the bosses always): ghostly until you are clear of
-  them, then solid, gone after 45 s.
-- One trick each, in Open Space: the Gunship boosts behind a wreck when nearly dead, the Carrier's drones shield it from you until
-  its core opens, the Fortress keeps danger zones between itself and you (on Easy it only avoids them; harder levels try
-  harder), the Dreadnought drives you towards one (not on Easy).
-- A level's route ships (the Gunships and Carrier of level 1) feel no pull and keep their scripted flight and fire.
+**The four heavy ships on the battlefield.** Heavy Gunship, Carrier, Space Fortress and Dreadnought: blasts count from the hull's
+edge ([hazards](game/systems/hazards.md#big-ships)); their guns hold fire behind cover, their guided rockets go round it, they crush
+wrecks and leave hull pieces ([wrecks and cover](game/systems/wrecks_and_cover.md)). The one trick each has in Open Space is in
+its own document: [Heavy Gunship](../assault/scenes/enemies/heavy_gunship/ENEMY.md), [Carrier](../assault/scenes/enemies/carrier/ENEMY.md),
+[Space Fortress](../assault/scenes/enemies/space_fortress/ENEMY.md), [Dreadnought](../assault/scenes/enemies/dreadnought/ENEMY.md).
 
 ---
 
@@ -805,95 +782,40 @@ b.drone().formation(b.cluster_formation(3, 30)).at(0, -400)
 
 ---
 
-## Enemy Rounds (the bullet family, Ph3)
+## Enemy weapons
 
-`assault/scenes/projectiles/enemy_bullet/rounds/` holds six **pooled** enemy rounds, each an inherited scene of
-`enemy_bullet.tscn` (so each is an `EnemyBullet` with a `ProjectileLifetime`). `EnemyRounds` (`enemy_rounds.gd`) holds
-the six `PackedScene` constants and `pool_size_for()`. A shooter picks one by giving its `BulletPool.bullet_scene`
-that scene — there is no per-bullet script and no per-round retuning.
+The projectiles that enemies fire have their own documents, so the values are not told twice here:
 
-| Round | Constant | Scene speed | Damage | Lifetime (`max_time` / `max_distance`) | Look | Used by |
-|---|---|---|---|---|---|---|
-| Pulse | `EnemyRounds.PULSE` | 300 | 8 | 8 s / 1400 px | red-pink bolt, 3 px wide | Fighter (AIMED burst), Razor Drone (fired at 250, damage 10), turret mounts |
-| Scatter | `EnemyRounds.SCATTER` | 420 | 6 | 2 s / 450 px | short pink pellet, 4 px wide, 2 px hitbox | Fighter (FORWARD burst) |
-| Gatling Stream | `EnemyRounds.GATLING_STREAM` | 240 | 4 | 8 s / 1400 px | thin red streak, 2 px wide | Gatling Interceptor |
-| Rail | `EnemyRounds.RAIL` | 2200 | 28 | 4 s / 2400 px | white-hot 3 px core with a glow, and a fading `RailTrail` behind it | Sniper (AI shot and its route cue) |
-| Heavy Shell | `EnemyRounds.HEAVY_SHELL` | 160 | 20 | 12 s / 1800 px | big pale-pink slug with a dark rim | `HEAVY_CANNON` mounts: the Heavy Gunship's nose cannon and the Carrier's bow cannon (Ph10), the Space Fortress's heavy artillery and the Dreadnought's two broadsides |
-| Ring | `EnemyRounds.RING` | 250 | 10 | 18 s / 2400 px | stubby red-pink bead, 4 px wide | Space Fortress core ring (fired at 210, Ph17) |
-
-- **One pool per round per shooter**, a direct child of the enemy root. Size it with
-  `EnemyRounds.pool_size_for(max_burst, round_lifetime, min_burst_period)`; a single self-timed shot is a burst of 1
-  at its own interval. The shooter's pattern may still override `speed` / `damage` on the acquired bullet;
-  `EnemyBullet.reset()` restores the scene's own authored values on reuse.
-- `enemy_bullet.tscn` itself stays the legacy orange bolt. Since Ph17 no enemy fires it, only the race mode's
-  `RacerWeapon` (gate: `test_enemy_rounds.gd`). The Bomber and the Ram fire no rounds.
-- Each round's `max_distance / slowest speed any shooter fires it at` must fit its `max_time`
-  (`test_enemy_bullet_lifetime.gd`), reading the speeds from the shooters' config fields.
-- Tests: `tests/integration/test_enemy_rounds.gd` (shape, reset, lifetimes, the Heavy Shell fixture shooter).
-
-### Enemy ordnance (Ph4)
-
-Not rounds: `assault/scenes/projectiles/enemy_ordnance/` holds the Bomber's gravity bomb, proximity mine and pursuit
-bomb (`EnemyOrdnance`, an `Area2D`; not an `EnemyBullet`, not in `enemies`, never scored). Any player hit defuses one.
-Its pools set `persist_after_owner_death`, so what a Bomber dropped outlives it. See `docs/BULLET_POOL.md` and
-`bomber/ENEMY.md`.
-
-The proximity mine is the first of the Ph7 **mine family** (`EnemyMine`, `mines/`): PROXIMITY (this one), DRIFTING, HOMING, CHAIN, PULSE (boost
-disruption) and EMP, laid by the Mine Layer (`mine_layer/ENEMY.md`) or placed in a `Minefield` (`hazards/minefield/HAZARD.md`). Every mine registers as a
-`&"mine"` hazard, so enemies steer round it. Detail: [assault.md](architecture/modules/assault.md) → *Mines and the Mine Layer*.
-
-
-### Enemy rockets (Ph5)
-
-`assault/scenes/projectiles/enemy_rockets/` holds the Missile Corvette's ordnance: `EnemyRocket` (`enemy_rocket.gd`, an
-`Area2D`; one script, `kind` plus exports, no per-kind subclass), `EnemyRocketScenes` (`scene_for(kind)`,
-`pool_size_for(kind, cfg)`, `export_of(kind, property, fallback)`) and five scenes. Not rounds and not in `enemies`; never
-scored. **Tuning lives in each scene's exports.** Art and `rotation` are nose-up.
-
-| Kind | Scene | Speed (launch → cruise) | Steering | Impact / blast | Life |
-|---|---|---|---|---|---|
-| Dumb | `dumb_rocket.tscn` | 140 → 520, accel 900 | none (straight at the aim point) | 16 / 36 px, 16 | 4 s / 1800 px |
-| Pursuit | `pursuit_rocket.tscn` | 120 → 440, accel 600 | `turn_rate` 1.6 rad/s for `guidance_seconds` 3.0 toward the player's predicted path (`lead_max` 0.8 s) | 18 / 40 px, 18 | 6 s / 2400 px |
-| Cluster | `cluster_rocket.tscn` | 120, accel 600 | `turn_rate` 0.7 for 4.0 s; splits within `split_distance` 260 px of the player or at `split_time` 2.0 s into 4 submunitions on a 36° fan, no blast | 16 / 36 px, 16 | 4 s / 1200 px |
-| Delayed Warhead | `delayed_warhead.tscn` | 100, accel 300 | `turn_rate` 0.6 for 4.0 s; a player (or any layer-128 hurtbox) inside `trigger_radius` 70 px after `prox_arm_seconds` 0.6 stops it dead; it blinks and detonates after `warning_time` 0.4 s | 12 / 110 px, 30 | 7 s / 1300 px |
-| Submunition | `submunition.tscn` | 520, no accel | none; unpooled, frees itself | 8 / 22 px, 8 | 1.2 s / 600 px |
-
-- **Collision (no layer renamed):** the impact `HitBox` is on layer 32 only (`CollisionLayers.PLAYER_ROCKETS`; the name predates
-  enemy rockets), mask 128 | 512, closed until the rocket is clear of its launcher (`rocket_clear_radius()`). The shoot-down
-  `HurtBox` is on 512, mask 96. So the **impact** hurts enemies, enemy ordnance, Ram plates and asteroids; the **blast**
-  (`ContactBlast`, layer 256) is the only thing that hurts the player or allies. A player bullet or missile and a rocket destroy
-  each other with no blast; rockets ignore each other; an armoured hull lets a rocket through (`ArmorQuery`).
-- **Cover:** a steering rocket goes round a wreck or asteroid (`CoverDetour`); from an Easy ship (`goes_round_cover` false) it
-  flies straight at its aim and dies on it.
-- **Launcher contract:** `launch(dir, aim_point, launcher)`; the launcher answers `launch_velocity()` (inherited along `dir`) and
-  `rocket_clear_radius()`. A launcher that counts `expired` must allow the two-tick lag after a detonation or shoot-down.
-- **Pools** are direct root children with `persist_after_owner_death`; submunitions are unpooled and own themselves. See
-  `docs/BULLET_POOL.md` ("Enemy rockets").
-- Tests: `tests/integration/test_enemy_rockets.gd` (both harnesses plus real-physics shoot-down, friendly-fire and pool hand-over
-  rows), `test_enemy_bullet_lifetime.gd` (lifetime rows), `tests/helpers/rocket_launcher_fixture.gd`.
+- **Rounds** (Pulse, Scatter, Gatling Stream, Rail, Heavy Shell, Ring): [ROUNDS.md](../assault/scenes/projectiles/enemy_bullet/ROUNDS.md).
+- **Rockets** (Dumb, Pursuit, Cluster, Delayed Warhead, Submunition): [ROCKETS.md](../assault/scenes/projectiles/enemy_rockets/ROCKETS.md).
+- **Beams and rings**: [BEAMS.md](../assault/scenes/projectiles/enemy_beams/BEAMS.md). **Mines**: [MINES.md](../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md).
+- **Bombs and the torpedo**: [Bomber](../assault/scenes/enemies/bomber/ENEMY.md) and [Dreadnought](../assault/scenes/enemies/dreadnought/ENEMY.md).
+- Who can hit whom, what can be shot down and what outlives its shooter: [projectiles](game/systems/projectiles.md).
 
 ---
 
 ## Quick Rules
 
+Each row is one instruction.
+
 | Rule | Detail |
 |------|--------|
-| **Route-flying enemies** | Every non-boss level ship flies a route (`.route(...)` in code, a `LayoutSpawn` curve in a layout). |
-| **Routes suspend self-AI enemies** | `drone`, `razor_drone`, `heavy_gunship`, `carrier`, `fighter`, `gatling_interceptor`, `ram`, `sniper`, `bomber` — a `RouteFollower` suspends their AI (`suspend_ai()`); they act only on cues. The ram keeps its ARMOR contact armed. |
-| **Routes end by their own rule** | A route frees its ship at its end (off the view or flying out along its last heading). |
-| **`sniper` on a route** | The brain is suspended; it shoots only on a cue from a stop. Spawned without a route it runs its AI relocation loop. |
-| **Heavy Gunship spawns above the screen** | Use `y` between `-400` and `-600` in design units so it enters from off-screen top (level 1's are layout routes that start above the view). A Carrier uses `y` about `-260` (world-anchored x) and never goes in an `ENEMIES_CLEARED` section. |
-| **Offsets are design-unit (640×360 space)** | Do NOT multiply by 2. `WaveManager` handles the `WORLD_SCALE` conversion. |
-| **Rockets hurt enemies by impact only** | An `EnemyRocket`'s impact hits enemies, ordnance, Ram plates and asteroids; its blast hurts only the player and allies. A launcher whose rockets can come back over its own hull answers `rockets_pass_through()` true (the Heavy Gunship and the Carrier): they then neither hurt it or its parts nor detonate on them. Without it, never put a launcher where they can overlap (`rocket_clear_radius()` only covers the launch). |
-| **Supports never repair supports** | A `SupportShip` is never a ward and `can_be_repaired()` is false; it deals 0 contact damage. |
-| **`missile_corvette` and `support_ship` are DURATION-only** | Keep either out of an `ENEMIES_CLEARED` section: rockets persist and hold the section open, and a support has no wave-clear role. Layout lint L8 `clears_in_time` is the gate. |
-| **`mine_layer` (and anything that drops persistent mines) is DURATION-only** | Never place it in an `ENEMIES_CLEARED` section: mines outlive the layer (`assault_mine_life` 9 s) and the layer itself defers its budget to the end of a pass. A mine is never in `enemies` and never scored. |
+| **Give every non-boss level ship a route** | Draw it as a `LayoutSpawn` curve in a layout, or `.route(...)` in code. How a route ship flies: [enemy routes](game/systems/enemy_routes.md). |
+| **Put every attack of a route ship on a cue** | A `RouteFollower` suspends the brain (`suspend_ai()`), so the ship acts only through its family's actions, listed under *Assault route actions* below. The ram keeps its ARMOR contact armed. |
+| **Draw a route so that it ends where you want the ship gone** | The route frees its ship at its end if it is off the view; in view it flies out along its last heading. |
+| **Give a route `sniper` its `rail_shot` cue on a stop** | The brain is suspended and it shoots only from a stop on screen. Spawned without a route it runs its AI relocation loop. |
+| **Spawn a Heavy Gunship above the screen** | Use `y` between `-400` and `-600` in design units so it enters from off-screen top (level 1's are layout routes that start above the view). A Carrier uses `y` about `-260` (world-anchored x) and never goes in an `ENEMIES_CLEARED` section. |
+| **Write offsets in design units (640×360 space)** | Never multiply by 2: `WaveManager` handles the `WORLD_SCALE` conversion. |
+| **Never place a launcher where its rockets can overlap its own hull** | Unless it answers `rockets_pass_through()` true (the Heavy Gunship and the Carrier): then its rockets neither hurt it or its parts nor detonate on them. `rocket_clear_radius()` only covers the launch. Who a rocket hurts: [projectiles](game/systems/projectiles.md). |
+| **Never make a `SupportShip` the ward of another** | A support is never a ward, `can_be_repaired()` is false and it deals 0 contact damage. |
+| **Keep `missile_corvette` and `support_ship` out of an `ENEMIES_CLEARED` section** | Their rockets persist and hold the section open, and a support has no wave-clear role: both are DURATION-only. Layout lint L8 `clears_in_time` is the gate. |
+| **Keep `mine_layer`, and anything that drops persistent mines, out of an `ENEMIES_CLEARED` section** | Mines outlive the layer (`assault_mine_life` 9 s) and the layer itself defers its budget to the end of a pass. A mine is never in `enemies` and never scored. |
 
 ---
 
-## Assault route actions (Phase 15)
+## Assault route actions
 
-In Assault levels every non-boss ship flies a drawn route with its brain suspended and acts only on cues. Actions per family (`<family>_route_actions.gd`; detail in each ENEMY.md -> *Assault: route actions*):
+In Assault levels every non-boss ship flies a drawn route with its brain suspended and acts only on cues ([enemy routes](game/systems/enemy_routes.md)). Actions per family (`<family>_route_actions.gd`; detail in each ENEMY.md -> *Assault: route actions*):
 
 | Family | Actions |
 |---|---|

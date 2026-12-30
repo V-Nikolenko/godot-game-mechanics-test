@@ -14,11 +14,13 @@ is [README.md](../README.md). The templates are in `docs/standards/templates/` (
 | Kind of fact | Home |
 |---|---|
 | One element's behaviour and values | that element's document |
-| Rules of play shared by several elements | `docs/game/systems/<id>.md`; until it exists, the section the index links to |
-| How a shared component works and how to use it | [global.md](../architecture/modules/global.md) |
-| Project-wide code conventions | [PROJECT.md → Conventions](../architecture/PROJECT.md#conventions) |
+| Rules of play shared by several elements | `docs/game/systems/<id>.md` |
+| How a shared component works and how to use it | [global.md](../architecture/modules/global.md), [global_combat.md](../architecture/modules/global_combat.md), [global_enemy_ai.md](../architecture/modules/global_enemy_ai.md), [global_hazards.md](../architecture/modules/global_hazards.md) |
+| Project-wide code conventions | [gdscript.md](gdscript.md) |
 | How to write a test | [tests/README.md](../../tests/README.md) |
 | Why something was built that way | the epic's dossier in `docs/epics-done/` |
+| An instruction every AI session needs before it opens a file | [CLAUDE.md](../../CLAUDE.md), only that |
+| A reminder for one area of files | [.claude/rules/](../../.claude/rules) |
 
 ## 2. Where it goes and what it is called
 
@@ -36,7 +38,7 @@ that no such page exists yet.
 | Ally | `ALLY.md` in its scene folder (later) |
 | Player character | `PLAYER.md` in its scene folder: `assault/scenes/player/`, `open_space/scenes/entities/player/`, `infiltration/scenes/entities/player/` (later) |
 | Race track pieces | one shared page, [RACE_HAZARDS.md](../../assault/scenes/race/track/RACE_HAZARDS.md) |
-| Enemy weapon family | one page per family in its folder under `assault/scenes/projectiles/`, named after the family: [BEAMS.md](../../assault/scenes/projectiles/enemy_beams/BEAMS.md), [MINES.md](../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md); later `ROUNDS.md`, `ROCKETS.md` |
+| Enemy weapon family | one page per family in its folder under `assault/scenes/projectiles/`, named after the family: [BEAMS.md](../../assault/scenes/projectiles/enemy_beams/BEAMS.md), [MINES.md](../../assault/scenes/projectiles/enemy_ordnance/mines/MINES.md), [ROUNDS.md](../../assault/scenes/projectiles/enemy_bullet/ROUNDS.md), [ROCKETS.md](../../assault/scenes/projectiles/enemy_rockets/ROCKETS.md). An enemy weapon with exactly one firer is a section of the firer's document (the hijack pulse in the Hacker Frigate's). The bombs and the torpedo have [BOMBS.md](../../assault/scenes/projectiles/enemy_ordnance/BOMBS.md) in `assault/scenes/projectiles/enemy_ordnance/` |
 | Main weapon, sub-weapon | `docs/game/weapons/<id>.md` (later). Their projectile folders get no page |
 | Ship module, permanent upgrade | `docs/game/upgrades/<id>.md` (later); until then modules stay in [SHIP_MODULES.md](../../global/ship_modules/SHIP_MODULES.md) |
 | Pickup | `docs/game/pickups/<id>.md` (later) |
@@ -59,12 +61,13 @@ The order is fixed. A section that does not apply is left out, not filled with "
 2. `**Status:** <label>[ — note]`
 3. Two sentences that stand alone: what it is, and what the player has to do about it.
 4. `**Concepts:**` links to shared pages, when there are any.
-5. `## Design`: what the player meets. No class names, file names or node names.
-6. `## Stats`: the only place with numbers. A table `Property | Value | Setting`, where *Setting* is the exported
+5. `**On this page:** ` links to the main headings, in any page longer than 100 lines, system pages included.
+6. `## Design`: what the player meets. No class names, file names or node names.
+7. `## Stats`: the only place with numbers. A table `Property | Value | Setting`, where *Setting* is the exported
    name or resource field the value comes from.
-7. `## Implementation`: scenes, scripts, settings, signals, how it is spawned, tests, files. Says how, never why it
+8. `## Implementation`: scenes, scripts, settings, signals, how it is spawned, tests, files. Says how, never why it
    is fun.
-8. `## Proposals`, only when there are any.
+9. `## Proposals`, only when there are any.
 
 An enemy document also has a design checklist and may have variants; the enemy template places them.
 
@@ -136,6 +139,8 @@ the comparison is the subject of the page, and it names the setting of each valu
 - **Add** a row in the change that adds the element, or when a plan for it is approved.
 - **Change** it when the name, the status, the one sentence or the best document changes.
 - **Remove** it only when the element leaves the code and no approved plan brings it back.
+- Every page in `docs/game/systems/` has one row under *Gameplay systems*, linked without a heading; the gate checks
+  it (`tests/integration/test_docs_integrity.gd`).
 
 | Column | What it may hold |
 |---|---|
@@ -155,10 +160,13 @@ the comparison is the subject of the page, and it names the setting of each valu
 | Enemy, stationary enemy, enemy variant | [enemy.md](templates/enemy.md) |
 | Boss, or a large ship with parts and a phase ladder | [boss.md](templates/boss.md) |
 | Hazard, structure | [structure_hazard.md](templates/structure_hazard.md) |
+| Racer | [racer.md](templates/racer.md) |
+| Race track piece | [race_track_piece.md](templates/race_track_piece.md) |
+| Ally | [ally.md](templates/ally.md) |
+| Enemy weapon family | [enemy_weapon_family.md](templates/enemy_weapon_family.md) |
 | Main weapon, sub-weapon | [weapon.md](templates/weapon.md) |
 | Pickup | [pickup.md](templates/pickup.md) |
 | Ship module, permanent upgrade | [upgrade.md](templates/upgrade.md) |
 | Gameplay system | [system.md](templates/system.md) |
 
-Racers, race track pieces, missions, interactables, allies, enemy weapon families and player characters have no
-template yet: use the shape in section 3.
+Missions, interactables and player characters have no template yet: use the shape in section 3.

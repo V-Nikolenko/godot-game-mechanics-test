@@ -1,0 +1,54 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://global/ui/player_menu/loadout_slot.gd" id="1_slot"]
+[ext_resource type="Texture2D" path="res://global/assets/sprites/player_menu_ui/ship_menu_ui/loadout_slot_frame.png" id="2_frame"]
+[ext_resource type="Texture2D" path="res://assault/assets/gui/weaponselector/icon_empty_slot.png" id="3_empty"]
+
+[node name="LoadoutSlot" type="Node2D"]
+script = ExtResource("1_slot")
+
+[node name="Plate" type="ColorRect" parent="."]
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 45.0
+offset_bottom = 41.0
+mouse_filter = 2
+color = Color(0, 0.0666667, 0.0666667, 1)
+
+[node name="Icon" type="Sprite2D" parent="."]
+position = Vector2(8, 6)
+texture = ExtResource("3_empty")
+centered = false
+
+[node name="ActiveMark" type="ColorRect" parent="."]
+visible = false
+offset_left = 12.0
+offset_top = 39.0
+offset_right = 36.0
+offset_bottom = 41.0
+mouse_filter = 2
+color = Color(0.658824, 1, 0.941176, 1)
+
+[node name="Frame" type="NinePatchRect" parent="."]
+offset_right = 48.0
+offset_bottom = 44.0
+mouse_filter = 2
+texture = ExtResource("2_frame")
+patch_margin_left = 8
+patch_margin_top = 8
+patch_margin_right = 8
+patch_margin_bottom = 8
+
+[node name="Number" type="Label" parent="."]
+offset_left = 34.0
+offset_top = 3.0
+offset_right = 44.0
+offset_bottom = 13.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0.0666667, 0.0666667, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 8
+text = "1"
+horizontal_alignment = 1
+vertical_alignment = 1

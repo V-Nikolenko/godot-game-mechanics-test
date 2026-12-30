@@ -7,7 +7,8 @@ godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude
 ```
 
 `bash /agent/verify.sh` runs this as its third step, after the headless import and the headless
-project boot.
+project boot. The framework is GUT 9.7.1, vendored in `addons/gut/` and enabled in the `[editor_plugins]` section of
+`project.godot`.
 
 ## Layout
 
@@ -15,7 +16,19 @@ project boot.
 |---|---|
 | `unit/` | One file per autoload or `global/components/` component. No scene loading. |
 | `integration/` | Several systems wired together (the player damage chain), plus project-wide integrity checks over the resource files themselves. |
-| `helpers/` | Shared fixtures. **Never** named `test_*`, or GUT tries to collect them as tests. |
+| `helpers/` | Shared fixtures. **Never** named `test_*`, or GUT tries to collect them as tests. `enemy_ai_harness.gd` runs one enemy brain in both modes (the base of `integration/test_enemy_dual_mode.gd` and the dual-mode rows of each ship's test). |
+
+## Before you write a test
+
+- **Never touch the real save files.** Sandbox them ([house rules](#house-rules-learned-the-hard-way)).
+- **GUT fails a test on any unexpected engine error**, so a signal handler with the wrong number of arguments reds it
+  ([house rules](#house-rules-learned-the-hard-way)).
+- **A test must not end while a coroutine of the code under test is suspended.** The gate fails on leaked objects
+  ([checking for leaks](#checking-for-leaks-scriptscheck-test-leakssh)).
+- **GUT `Time` stays within 240 s**, and the whole gate output well under 1 MiB ([gate time](#gate-time)).
+- **A bit-identical production speed-up, proven by a comparison run, is a legal way to buy gate room**
+  ([gate time](#gate-time), rule 4).
+- **Most of the suite pins today's behaviour** ([characterization tests](#these-are-characterization-tests)).
 
 ## The exceptions: the integrity tests, the boss tests, the module unlock gate, and the enemy contact-damage invariant
 
@@ -215,10 +228,11 @@ made to fail is worse than none.
 
 `integration/test_enemy_contact_damage.gd` is the sixth invariant test, and the only one that
 polices **balance data** rather than the files or the engine. It asserts that every assault
-enemy's contact `HitBox` deals the damage its `*_config.tres` declares — the `CLAUDE.md`
-convention that enemy stats live in the `.tres` and are applied in `_ready()`.
+enemy's contact `HitBox` deals the damage its `*_config.tres` declares, under
+[the rule](../docs/standards/gdscript.md#6-data-in-resources) that enemy stats live in the `.tres` and are applied in
+`_ready()`.
 
-It exists because every `BaseEnemy` subclass's `.tscn` authors a `ContactHitBox` node with a
+It exists because every `BaseEnemy` scene that rams authors a `ContactHitBox` node with a
 hardcoded `damage = 20` and no way to read `config` — that only exists at runtime — so every
 enemy that wants its configured `collision_damage` has to re-apply it in `_ready()` off
 `contact_hit_box` — `bomber.gd`, `fighter.gd`, `ram_corvette.gd`, `heavy_gunship.gd` and
@@ -234,9 +248,10 @@ Three things to know before extending it:
   `collision_damage` line and `sniper` has no config at all, so both inherit `ShipConfig`'s
   default of 20 (`ship_config.gd:8`) — which happens to equal the scene's hardcoded 20. They
   are listed so that if either value ever moves independently, the mismatch surfaces here.
-- **`bonus_drone` is the one deliberate exception**, asserted from both sides: `bonus_drone.tscn`
-  authors no `ContactHitBox` node at all, *and* its config asks for 0. Flipping the `.tres` to a
-  non-zero value without touching the scene fails the test rather than silently doing nothing.
+- **Harmless enemies are asserted from both sides.** The structures, the Bonus Drone and the Salvage Drone author no
+  `ContactHitBox` node at all *and* their config asks for 0 (`no_hitbox` in `ROSTER`). The Support Ship keeps the node, but
+  its `ContactProfile` is `NONE` and its config asks for 0. Flipping such a `.tres` to a non-zero value without touching the
+  scene fails the test rather than silently doing nothing.
 - **Only DIRECT children are searched for the HitBox.** Bullets carry their own, but they live
   under the enemy's `BulletPool`, and a modular boss's parts live under `Modules`.
 
@@ -261,7 +276,7 @@ Two things to know before extending it:
   harness next door fails its row with "root is not a BaseEnemy" — a failure that reads exactly
   like the bug under test but is not one. Do not "fix" that by dropping `ally_fighter`: it is the
   only coverage of the fourth build site.
-- **Both guards are load-bearing.** Four of the eleven roster entities author their body at
+- **Both guards are load-bearing.** Several roster entities author their body at
   `scale = 1`, where the main assertion passes even unfixed — so a vacuity guard asserts at least
   one entity still has a non-identity transform. The other guard rejects a *non-uniform* scale,
   the one case a copied transform genuinely cannot reproduce on every `Shape2D` type (the Godot
@@ -271,7 +286,7 @@ Two things to know before extending it:
 
 `integration/test_enemy_hurtbox_geometry.gd` is the eighth invariant test, and the other side of
 that same collision pair. The two files above police the box an enemy hits the player *with*; this
-one polices the box the player hits the enemy *on*. For all eleven roster entities the `HurtBox`'s
+one polices the box the player hits the enemy *on*. For every roster entity the `HurtBox`'s
 entity-local rect must **cover** the body `CollisionShape2D`'s, within 1.0 px per edge.
 
 The rule it states: **armour is a damage rule on a full-size hurtbox, never an absent hurtbox.** A
@@ -297,15 +312,34 @@ Four things to know before extending it:
   staying green — measured. So the guard asserts the composition **changes at least one rect**,
   not merely that some transform is non-identity. Copying `test_contact_hitbox_geometry.gd`'s
   guard verbatim would not catch it.
-- **The roster has a completeness guard**, which the two older files still lack: a `DirAccess`
-  pass over the top level of `assault/scenes/enemies/` and `assault/scenes/allies/` fails if a
-  `<dir>/<dir>.tscn` exists that the roster does not list. Top level only — the enemies directory
-  also holds loose scripts, and subdirectories hold non-entity scenes (`fighter/states/`).
+- **All three roster files have a completeness guard.** Here `test_every_enemy_scene_is_in_the_roster` is a `DirAccess`
+  pass over the top level of `assault/scenes/enemies/` and `assault/scenes/allies/`, and fails if a
+  `<dir>/<dir>.tscn` exists that the hand-kept `ROSTER` does not list. `test_enemy_contact_damage.gd` and
+  `test_contact_hitbox_geometry.gd` each have `test_every_baseenemy_scene_is_in_the_roster`, which does the same over
+  every `BaseEnemy` scene under `assault/scenes/enemies/`. So a new enemy scene cannot ship unchecked. Top level only — the
+  enemies directory also holds loose scripts, and subdirectories hold non-entity scenes (`fighter/states/`).
+
+`integration/test_config_instance_isolation.gd` polices resource **ownership**: no two entity instances share a
+`*_config.tres` object, each private copy is value-identical to the shipped `.tres`, and every config class stays flat
+enough for a shallow `duplicate()` to be a complete copy. Its roster is a directory sweep, so a new enemy is covered the
+day it lands. Two boundary rows hold the design: the copy survives a re-parent, and it exists before any **child's**
+`_ready()`. The second compares object identity from inside a probe child, because comparing values is green even on a
+`_ready()`-time copy. How the copy is made: [global.md](../docs/architecture/modules/global.md) →
+*`ShipConfig` and per-instance config resources*.
+
+`integration/test_collision_layer_names.gd` polices collision-layer **naming**, which Godot never checks. It sweeps every
+`.tscn` / `.tres` outside `addons/` for `collision_layer` / `collision_mask`, and fails on a set bit that
+`project.godot [layer_names]` does not name. It also requires one `CollisionLayers` constant
+(`global/physics/collision_layers.gd`), equal to `1 << (layer_number - 1)`, for every named layer. A synthetic unnamed
+bit is the boundary case.
 
 The **boss family** — `integration/test_station_assault_section.gd`, `test_laser_ray_hit_mask.gd`, `test_radial_attack_pattern.gd`,
 `test_level_1_sequence.gd`, `test_boss_death_sequence.gd` and `test_fortress_incoming_damage_paths.gd`, plus the Space Fortress's own
-suites (`test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`, `test_fortress_sprites.gd`, and the
-`global/boss/` rows) — are the other exceptions, for a different reason: the boss, the `station_assault` section, the boss machinery
+suites (`test_space_fortress.gd`, `test_fortress_weapons.gd`, `test_fortress_reinforcements.gd`, `test_fortress_sprites.gd`,
+`test_level1_fortress_section.gd`), the shared boss-machinery gates (`unit/test_boss_phase_driver.gd`, `test_boss_phase_rules.gd`,
+`test_boss_reinforcements.gd`, `test_shield_sector.gd`, `test_turret_mount_variants.gd`; see
+[global_combat.md](../docs/architecture/modules/global_combat.md) → *Boss phase ladder*) and the Dreadnought's suites (its
+[ENEMY.md](../assault/scenes/enemies/dreadnought/ENEMY.md) → *Tests*) — are the other exceptions, for a different reason: the boss, the `station_assault` section, the boss machinery
 and `RadialAttackPattern` are all **new code**, so their tests assert intended behaviour rather than pinning existing quirks. The
 legacy space station and its own seven test files were retired in Phase 11 t11; every invariant they proved is proved on the fortress
 (plan `docs/plans/cmug256so0031m52wbxomst72/3-plan.md` §2.11 maps each file to its replacement).
@@ -361,16 +395,15 @@ trap below.
 One trap `test_station_assault_section.gd` had to work around, worth knowing before you add
 a `LevelDirector` test:
 
-- **`_wait_enemies_cleared()` polls once per second.** Its deadline is only re-checked *after*
-  `_wait_for_child_exit_or_timeout(container, 1.0)` returns, so a 0.3 s timeout really fires at
-  ~1.0 s, plus a 0.2 s settle. Budget off the poll, not the nominal timeout.
+- **`_wait_enemies_cleared()` waits in physics time.** It polls in slices of at most 1 s, each bounded by what is left of
+  the section's timeout, and then settles 0.2 s before it advances. Budget for both.
 
 A test that ends while that coroutine is suspended used to leak the suspended
 `GDScriptFunctionState`, which holds `level_director.gd` open — freeing the director out from under
 its own coroutine stranded the state forever, since Godot has no way to resume a function bound to
 a deallocated object. `LevelDirector` now carries a cancel seam for this: a private `_wait_tick`
-signal, fed once per frame while the node is in the tree, that every wait helper awaits instead of
-`get_tree().process_frame`. `_exit_tree()` sets a `_cancelled` flag and emits `_wait_tick` once more,
+signal, fed once per physics tick while the node is in the tree, that every wait helper awaits instead of
+`get_tree().physics_frame`. `_exit_tree()` sets a `_cancelled` flag and emits `_wait_tick` once more,
 synchronously, *before* the node is deallocated, so every suspended wait resumes right there, sees
 `_cancelled`, and returns — releasing its function state instead of leaking it. A test no longer
 *needs* to manually drain a wait before tearing the director down; doing so (as
@@ -381,9 +414,9 @@ director mid-wait and asserting the coroutine actually returns.
 Separately, `_wait_for_child_exit_or_timeout()` used to race a `SceneTree.create_timer(poll_seconds)`
 against `child_exiting_tree`, so **every** early return — not only an abandoned one — left a timer
 ticking for the rest of the poll window, reported only at process exit as `ObjectDB instances
-leaked` / `resources still in use` (neither line matches the gate's fatal-error regex, so **the gate
-stays green while leaking** — run [`scripts/check-test-leaks.sh`](../scripts/check-test-leaks.sh) to
-see it). It now measures its deadline with `Time.get_ticks_msec()` and creates no timer at all.
+leaked` / `resources still in use` (the gate fails on either line, see
+[*Checking for leaks*](#checking-for-leaks-scriptscheck-test-leakssh)). It now sums its deadline from physics delta and
+creates no timer at all.
 `integration/test_level_director_polling.gd` test 3 is the regression test for that; it amplifies to
 100 polls because a single stranded timer is one object against the engine's own drift.
 
@@ -712,7 +745,7 @@ t13 1.0 · t14 2.5 · t15 0 = 22.6 s; the phase ends ≤ 235.0 s, and a task tha
 | Ph11 t3 mount variants (`SPREAD_CANNON`, `RAPID_PULSE`, `pellets`, two head sprites) | 0.5 s | 212.82 (t1's figure, not re-measured; t2 recorded none) → 212.34 s (two-run mean of `scripts/gate-time.sh`: 212.05 / 212.63; 3082 → 3095 tests), i.e. run noise | new `test_turret_mount_variants.gd`, 12 test functions (13 rows), hand-ticked at 1/60 s with no awaits and no physics (a 600-tick trace, bursts of 10, scene reads), well under its 0.5 s allotment on its own; plus rows in `test_ph8_sprites.gd` (HEADS) and `test_enemy_bullet_lifetime.gd` (two speeds). Gate output 436 – 440 KB. |
 | Ph11 t15 `ShieldSector` + `StateLight.SHIELDED` (`test_shield_sector.gd`) | 0.5 s | 212.34 (t3's figure, not re-measured) → 212.17 s (one `scripts/gate-time.sh` run, wall 220.1 s; 3095 → 3106 tests); the new file is 11 tests, 0.5 s on its own (one 8× row pair, the rest hand-driven) | gate output 436057 bytes |
 | Ph11 t2 boss reinforcements (`ReinforcementBay`, `BossReinforcements`, `EscortContainer`, `EventBus.boss_escort_spawned`, ScoreTracker's escort path; `test_boss_reinforcements.gd`) | 1.0 s | 212.17 (t15's figure, not re-measured) → 213.00 s (two `scripts/gate-time.sh` runs, 213.207 / 212.801; 3106 → 3123 tests, both green, output 440282 / 438828 bytes) | the new file is 17 tests, 0.96 s on its own: hand-ticked rows with real escort scenes, plus the real-`LevelDirector` `ENEMIES_CLEARED` row (waits for the host's free, ≈ 0.3 s) and a few frame waits. `check-test-leaks.sh` clean |
-| Ph11 t12 EMP on structures (turret, heavy emplacement, fence post, shield generator answer EMP; fence polling; the bonus drone keeps its freeze) | 0.5 s | 213.00 (t2's figure, not re-measured) → 213.97 s (one full `/agent/verify.sh` run, 3123 → 3132 tests, GATE PASS) | the nine new rows are hand-ticked; the blast row awaits the legacy stun's 5 s `SceneTreeTimer` (at 40×) so its freed-capture lambda cannot fire under the next file (a first version left it running and failed `test_enemy_beams.gd` with "Lambda capture was freed") |
+| Ph11 t12 EMP on structures (turret, heavy emplacement, fence post, shield generator answer EMP; fence polling; a bonus drone without a route keeps its freeze) | 0.5 s | 213.00 (t2's figure, not re-measured) → 213.97 s (one full `/agent/verify.sh` run, 3123 → 3132 tests, GATE PASS) | the nine new rows are hand-ticked; the blast row awaits the legacy stun's 5 s `SceneTreeTimer` (at 40×) so its freed-capture lambda cannot fire under the next file (a first version left it running and failed `test_enemy_beams.gd` with "Lambda capture was freed") |
 | Ph11 t5 Space Fortress shell (`space_fortress/`, `test_space_fortress.gd`, the fortress in the contact-damage / contact-geometry / hurtbox-geometry / base-enemy rosters, the config-isolation children row, `test_boss_phase_rules.gd` now finding it) | 2.0 s | 213.97 (t12's figure, not re-measured) → 215.70 s (two runs: `check-test-leaks.sh` 215.861 / `scripts/gate-time.sh` 215.529; 3132 → 3144 tests, both green, output 443349 bytes); after the death rows were hardened (0.2 s wreck, mid-sequence checked two frames in) two `/agent/verify.sh` runs read 216.254 / 216.234 s (mean 216.24 s, +2.27 s: over the allotment by 0.27 s, under the 1.5× escalation line; machine noise is ≈ 0.5 s) | the new file is 11 tests (22 rows over both harnesses), ≈ 2.4 s on its own: three real-physics rows at 8× (bare hull, a four-bullet battery lane, locked parts with a 60-frame beam and a nova) and two 0.25 s death waits per harness; the rest hand-driven. `check-test-leaks.sh` clean |
 | Ph11 t6 Space Fortress movement (`FortressBrain` facing rule, spins, Open Space zone / leash, Assault enter / hold / bob; the movement block of `test_space_fortress.gd`, the §25 movement key) | 2.0 s | 216.24 (t5's mean, not re-measured) → 216.62 s (two runs: `scripts/gate-time.sh` 216.663 / `/agent/verify.sh` 216.576; 3144 → 3156 tests, both green, output 442395 bytes), +0.38 s | 12 new test functions (20 rows over both harnesses), all hand-ticked (≈ 20 000 brain + mover ticks, no awaits): the file went 2.8 → 3.05 s on its own |
 | Ph11 t7 Space Fortress batteries (five mounts through `ModularHull.build_mounts()`, `FortressBrain.attack_gate()` cap 2 / 3, critical cooldown x 0.6 with `pool_period_factor` pools, `tests/integration/test_fortress_weapons.gd` rows A1-A6, the §25 `attacks` key) | 1.5 s | 216.62 (t6's mean) → 218.43 s (two `/agent/verify.sh` runs: 218.382 / 218.482; 3156 → 3168 tests, both green after one unrelated timing flake of `test_enemy_beams.gd::test_a_hand_ticked_beam_never_casts` on the first run, output 444875 bytes), +1.8 s | The new file is 12 hand-ticked test functions (≈ 1.25 s net; the dead-lane windows tick the brain at 0.05 s, the 30 s critical stress ticks one mount at a time and returns each round to its pool at its own `max_time`). The rest is the price of the feature itself: every fortress now builds five mounts and 68 pooled rounds in `_ready()`, which put about +0.75 s on `test_space_fortress.gd` (3.05 → 3.8 s). Over the 1.5 s allotment, inside the 1.5x escalation line (2.25 s) |
@@ -1078,6 +1111,18 @@ in the run's final message (known ones: `docs/discovered-bugs.md`). Do not "fix"
 make one of these read better without first deciding that the behaviour itself is wrong — the
 point of the suite is that a behaviour change is a *visible* change.
 
+**Intent tests** assert what must be true, so a failure there is a regression to fix. Besides the gates in *The exceptions*:
+
+- **The Fighter and Gatling specs** (`test_fighter.gd`, `test_fighter_squad.gd`, `test_gatling_interceptor.gd`,
+  `test_gatling_convergence.gd`, plus their cases in `test_enemy_dual_mode.gd`) run in both the Assault and Open Space
+  harnesses.
+- **The Sniper, Ram Corvette and Bomber specs** (`test_sniper.gd`, `test_ram_corvette.gd`, `test_bomber.gd`,
+  `test_enemy_ordnance.gd`, plus their cases in `test_enemy_dual_mode.gd` and `test_sector_hub_patrol.gd`) cover both
+  harnesses too. The primitives under them have `test_armor_query.gd`, `test_line_of_sight.gd`, and the `ContactProfile`
+  `ARMOR` and `BulletPool.persist_after_owner_death` rows in `unit/`.
+- **A few characterization files carry individually marked intent tests** (`test_health_component.gd`,
+  `test_state_machine.gd`, `test_ship_module_state.gd`); each says so in a comment.
+
 ## House rules learned the hard way
 
 - **Never let a test touch the real save files.** Every persistent autoload writes to a fixed
@@ -1139,6 +1184,13 @@ point of the suite is that a behaviour change is a *visible* change.
   — see the file's header). Its first run caught a live instance of the same drift in
   `MovementController.action_single_press`/`action_double_press`, fixed alongside it.
 
+- **After awaiting a `LevelDirector` wait, let the tick finish before you free the director**
+  (`await get_tree().physics_frame`). The test resumes inside the director's own `_wait_tick` emission, and freeing it there
+  is "Attempted to free a locked object", a `SCRIPT ERROR` that is fatal in the gate.
+
+- **Assert a reused pooled bullet on what `BulletPool.acquire()` returns, never on `_idle.size()`**, which reads healthy
+  even when the bullet was freed behind the pool's back.
+
 - Components that need a `_ready()` pass (`Health` builds its i-frame `Timer` there; `Shield`
   builds its regen `Timer` there) must actually be in the tree. Add the host to the tree *first*,
   then add the component to the host. `Health` no longer needs a parent to take damage — its
@@ -1147,7 +1199,7 @@ point of the suite is that a behaviour change is a *visible* change.
 ## Coverage today
 
 Autoloads: `MissionState`, `UpgradeState`, `ShipModuleState`, `ShipProgressionState`,
-`SessionState`, `EventBus`, `DialogPlayer`, `CameraShake`.
+`SessionState`, `EventBus`, `DialogPlayer`, `CameraShake`, `LoadoutState`.
 Components: `Health`, `HitBox`/`HurtBox`, `Shield`, `TempHealth`, `Overheat`, `DamageReaction`.
 Plus `global/statemachine/` and the `PlayerBase` damage chain.
 Project-wide: `[ext_resource]` UID integrity across every `.tscn`/`.tres` — pairwise agreement,
@@ -1166,11 +1218,16 @@ entity under `assault/scenes/{enemies,player,projectiles,hazards,allies}` draws 
 may be 90%+ fully opaque. Reads scenes via `PackedScene.get_state()` (never instantiated) and
 resolves `Sprite2D.texture`, `AnimatedSprite2D.sprite_frames` and `AtlasTexture.atlas`; walks 25
 scenes to 16 distinct textures. Two knowingly uncovered: both asteroid hazards assign their sheet
-at runtime from a `tileset_texture` export, so no node property holds it.
+at runtime from a `tileset_texture` export, so no node property holds it. A sprite it rejects but whose angle and palette are
+right is repaired with `./scripts/strip-sprite-bg.sh <png>` (border flood fill), then `--import`. Do not regenerate it: a new
+generation is a different sprite and breaks a set drawn to match it.
 Art: readability and size (`integration/test_sprite_readability.gd`, rules in `scripts/lib/sprite_edge.gd`, unit rows in
-`unit/test_sprite_edge.gd`): every enemy hull, rocket and mine has ≥ 60 % of its outline readable on the hub's background and
-on the clouds, and every hull is the size of its class (`SIZE_CLASSES`; a new enemy directory owes an entry). A sprite it rejects
-is fixed with `scripts/rim-sprite.sh`; there is no list of exceptions.
+`unit/test_sprite_edge.gd`): every enemy hull, rocket and mine has ≥ 60 % of its outline readable (contrast ≥ 3 within 2 px;
+a rocket's outline pixels also on their own) on the hub's background and on the clouds, and every hull is the size of its
+class (`SIZE_CLASSES`, no tolerance; a new enemy directory owes an entry). The hull is the first `Sprite2D` /
+`AnimatedSprite2D` child of the `BaseEnemy` root; three extra silhouette sprites are in `EXTRA`. A dark sprite is fixed with
+`./scripts/rim-sprite.sh <png> [--ordnance] [--keep x,y,w,h]`, then `--import`: it recolours only dark outline pixels and never
+touches alpha. Rim hulls, bases and ordnance, never wrecks, parts or overlays. There is no list of exceptions.
 Docs: the design checklists and the roster page (`integration/test_enemy_docs.gd`): every `BaseEnemy` directory has an `ENEMY.md`
 with a unique combat verb, the 17-row checklist and a *Known gaps* line, names no deleted thing or missing test, and has a row with
 the same verb in `docs/enemy-roster.md` → *Roster at a glance*. It cannot tell whether an answer is true.
@@ -1184,7 +1241,7 @@ Levels: the `station_assault` section (`integration/test_station_assault_section
 timeout and its free-on-expiry path, and Level 1's section order and boss wave; `integration/test_level1_fortress_section.gd` replays it.
 Projectiles: player-bullet lifetime (`integration/test_player_bullet_lifetime.gd`) — the pass-through rule the boss's armoured hull
 depends on, the off-screen self-free every `WeaponBehavior` must hand its bullets, the boundary case that the same free must **not**
-reach a pooled bullet (asserted on `BulletPool.acquire()`, never on `_idle.size()`, which reads healthy even on the broken build), and
+reach a pooled bullet, and
 a characterization pin on what `PierceModule` does today.
 Hazards: `LaserRay.hit_mask_override` (`integration/test_laser_ray_hit_mask.gd`) — pins the shared default mask `128 | 256 | 512` so
 the race hazards and Level 1's laser columns cannot be silently narrowed, and pins that `0` means "use the default" rather than
@@ -1194,20 +1251,60 @@ the race hazards and Level 1's laser columns cannot be silently narrowed, and pi
 ### The documentation check: a broken link or a missing index row fails
 
 `integration/test_docs_integrity.gd` reads every living document: every `.md` outside `addons/`, `graphify-out/`, dot folders and
-`docs/plans`, `docs/epics-done`, `docs/ideas` and `docs/superpowers`. It fails on:
+`docs/plans`, `docs/epics-done`, `docs/ideas` and `docs/superpowers`. It also reads the links of every `.md` in `.claude/skills/`
+and `.claude/rules/`. It fails on:
 
 - a relative link or `#heading` that leads nowhere;
+- a rule file without well-formed frontmatter (`paths:` and quoted patterns between two `---` lines, nothing else), with a pattern
+  whose folder or file does not exist, or over 40 lines or 4,000 characters. A broken rule loads in every session or never, and
+  Claude Code reports neither;
+- a `CLAUDE.md` over 200 lines or 12,000 characters. Every session loads it whole, so new text goes to its home
+  ([writing rules, section 1](../docs/standards/documentation.md#1-before-you-write)); never raise the limit;
 - an enemy, hazard, structure, ally, racer, track piece, main weapon, sub-weapon, ship module, pickup or interactable without
   exactly one row in [`docs/game-reference.md`](../docs/game-reference.md), a row for an id the code does not have, or a table under
   a heading the test does not list;
-- an index row without four cells, with an unknown status, a status that differs from the linked document's `**Status:**` line, or
-  a document cell that is neither one link nor `not documented yet`;
+- a page in [`docs/game/systems/`](../docs/game/systems) without exactly one row under *Gameplay systems* of the index, or whose
+  row links to a heading of the page;
+- an index row without four cells, with an unknown status, a status that differs from the linked document's `**Status:**` line
+  (also when the link ends in `#heading`: the page part decides; a page without a status line is skipped), or a document cell that is
+  neither one link nor `not documented yet`;
+- a row of the nine combat sections (*Enemy ships*, *Stationary enemies*, *Bosses*, *Hazards*, *Structures*, *Enemy weapons*,
+  *Allies*, *Racers*, *Race track pieces*) that says `not documented yet` or links a page under `docs/architecture/` (the function
+  `_combat_row_messages()` is tested on made-up text only until the real rows all link a page of their own);
+- an element page under `assault/scenes/` that has a `**Status:**` line anywhere and is off the standard shape
+  (`_element_doc_messages()`): the status line is not the first line after the title or its label is unknown; no `**Concepts:**`
+  line before the first `##`; `## Design`, `## Stats`, `## Implementation` missing or out of order (in `RACE_HAZARDS.md` every `##`
+  block but *The hazard contract*, *Tests* and *Files* needs `### Design`, `### Stats`, `### Implementation` in that order); a
+  `docs/plans/`, `docs/epics-done/` or `docs/ideas/` path or `Build state` anywhere; history in a heading (`§`, `IDEAS`,
+  `Phase <n>`, a task key such as `(t7` or `, t12`, `R8.18`) or in the text (`IDEAS §`, `epic §`, `plan §`, `Phase <n> t<n>`).
+  **A page is checked from the moment it has a status line**: a page without one is skipped, so writing the status line switches
+  the check on for that page, and there is no list to edit;
 - an enemy template that no longer has what `test_enemy_docs.gd` requires;
 - a points row in [`docs/game/systems/scoring.md`](../docs/game/systems/scoring.md) that disagrees with an enemy's `*_config.tres`.
 
 **When it fails,** the message names the file and what is wrong. Fix the document: add the row, correct the link or the value. Do
 not loosen the check. A new index section goes into the test's lists. It cannot tell whether a sentence or a status is true. Run it
 alone with `godot --headless --path . -s addons/gut/gut_cmdln.gd -gtest=res://tests/integration/test_docs_integrity.gd -gexit`.
+
+### What a new enemy owes
+
+For a new scene `assault/scenes/enemies/<dir>/<dir>.tscn` with a `BaseEnemy` root. One line per duty.
+
+| Duty | Fails without it | Detail |
+|---|---|---|
+| A `<dir>_config.tres` with a `threat_cost`, listed in the test's table | `test_threat_cost.gd` | [Encounters](../docs/game/systems/encounters.md#threat-costs) |
+| A difficulty map on the config, or an `EXEMPT` reason | `test_difficulty_roster.gd` | [Enemy difficulty](../docs/architecture/modules/global_enemy_ai.md#enemy-difficulty) |
+| A pool rule or `POOL_EXEMPT` reason for a tuned family's scene pools; `MINE_DROPPERS` for a mine layer | `test_difficulty_roster.gd` | [Difficulty in tests](#difficulty-in-tests) |
+| A both-modes entry | `test_mode_compatibility.gd` | [Both modes](#both-modes-phase-17-a-new-enemy-owes-an-entry) |
+| Route actions for a `WaveBuilder` enemy with an `EnemyMover`, or a `ROUTE_EXEMPT` reason | `test_mode_compatibility.gd` | [Cues and route actions](../docs/architecture/modules/assault_routes.md#cues-and-route-actions) |
+| An `ENEMY.md` with a combat verb, the design checklist and a *Known gaps* line, or a *Variants* paragraph in its base's file | `test_enemy_docs.gd` | [Enemy template](../docs/standards/templates/enemy.md) |
+| A row in *Roster at a glance* with the same verb | `test_enemy_docs.gd` | [Roster at a glance](../docs/enemy-roster.md#roster-at-a-glance) |
+| A row in the game reference | `test_docs_integrity.gd` | [The documentation check](#the-documentation-check-a-broken-link-or-a-missing-index-row-fails) |
+| A contact-damage roster row | `test_enemy_contact_damage.gd` | [The exceptions](#the-exceptions-the-integrity-tests-the-boss-tests-the-module-unlock-gate-and-the-enemy-contact-damage-invariant) |
+| A contact hitbox geometry roster row | `test_contact_hitbox_geometry.gd` | [The exceptions](#the-exceptions-the-integrity-tests-the-boss-tests-the-module-unlock-gate-and-the-enemy-contact-damage-invariant) |
+| A hurtbox roster row | `test_enemy_hurtbox_geometry.gd` | [The exceptions](#the-exceptions-the-integrity-tests-the-boss-tests-the-module-unlock-gate-and-the-enemy-contact-damage-invariant) |
+| A readable outline and a size class | `test_sprite_readability.gd` | [Coverage today](#coverage-today) |
+| A scaled `StateLight` or a `NO_LIGHT` reason, and no light covered by art | `test_state_light_sizes.gd` | [StateLight](../docs/architecture/modules/global_enemy_ai.md#statelight) |
 
 ### Both modes (Phase 17): a new enemy owes an entry
 
@@ -1232,7 +1329,10 @@ It also requires every `WaveBuilder` scene with an `EnemyMover` to have its own 
 of Assault; `ROUTE_EXEMPT` takes a reason). The "assault" harness is the *constrained brain*, not a route ship. Hand ticks
 only; behaviour detail stays in the family's own suite.
 
-### Difficulty in tests (Phase 16)
+### Difficulty in tests
+
+How the level is applied, and what each family tags: [Enemy difficulty](../docs/architecture/modules/global_enemy_ai.md#enemy-difficulty);
+the rules of play: [difficulty](../docs/game/systems/difficulty.md).
 
 - **The suite runs at Normal.** `res://.gutconfig.json`'s pre-run hook calls `EnemyDifficulty.set_override(NORMAL)`. A row that
   wants another level uses `enemy.difficulty_override = level` before `add_child()` (one entity) or `EnemyDifficulty.set_override()`
@@ -1242,14 +1342,55 @@ only; behaviour detail stays in the family's own suite.
   field no longer equals the shipped value), **but on one of the four variant scenes** (Hacker Disruptor, Heavy Emplacement, Sector /
   Pulsed Jammer, whose `.tscn` reassigns `config`) make the private copy with `enemy.privatise_config()`, never
   `ShipConfig.privatise(enemy)`: a copy the seam did not make turns the written values into the shipped ones, and a non-Normal level
-  scales them (`test_difficulty_seam.gd::test_privatise_config_keeps_writes_on_a_variant_scene` pins both).
+  scales them (harmless at Normal; `test_difficulty_seam.gd::test_privatise_config_keeps_writes_on_a_variant_scene` pins both;
+  `test_hijack_pulse.gd` and `test_enemy_dual_mode.gd` still use the old call).
 - **Read the value the entity actually uses** (the config field after the spawn, a built pool's child count, a brain var), not the
   map. A route ship (a `RouteFollower` child) is always Normal.
-- **A fairness inequality over a tagged field** goes into `helpers/difficulty_inequalities.gd` as a static check, never a lambda.
-- **`integration/test_difficulty_roster.gd` fails a new enemy that has not answered the difficulty question:** its config needs a
-  difficulty map (or an `EXEMPT` reason), a scene `BulletPool` beside a tuned cooldown / decision field needs a row in
-  `helpers/difficulty_pool_rules.gd` (or a `POOL_EXEMPT` reason), a mine-laying family goes on `MINE_DROPPERS`, and every registry
-  rule must hold at every level in its mask.
+- **Before tagging a field with a difficulty lever,** search `tests/` for an inequality that reads it. Give the field a floor or
+  a ceiling, and add the fairness inequality over a tagged field to `helpers/difficulty_inequalities.gd` as a static check,
+  never a lambda (`rules()`, `evaluate(rule, entity)`; each rule has a mask of levels). A bound that only binds on Assault route
+  ships (always Normal) is registered for Normal only; the reason is in the rule's own `reason` field. A weapon pause a level
+  shortens must stay longer than the weapon's busy time, or the harder level fires less.
+- **`integration/test_difficulty_roster.gd` fails a new enemy that has not answered the difficulty question.** (1) Every `ShipConfig`
+  subclass under `assault/scenes/enemies/`, and every enemy scene's config, has a `levers` or `values` map, or is on the test's
+  `EXEMPT` list with a reason (Bonus Drone, Salvage Drone, Laser Emitter, Power Source, Shield Generator). (2) Every gun mount or
+  rocket export named like a cooldown, charge, telegraph or lead is tagged (beam and ring mounts excepted). (3) Every category reaches
+  a field; `levers` never move the wrong way from Easy to Very Hard (`values` may); `*_min ≤ *_max`; telegraphs keep their floors.
+  (4) Every mine actually dropped passes the mine warning rule at all four levels (a mine-laying family goes on `MINE_DROPPERS`).
+  (5) No `BulletPool` is smaller at Very Hard than at Normal; a scene pool of an enemy whose config tags a `cooldown` / `decision`
+  field needs a row in `helpers/difficulty_pool_rules.gd` (`rules()`, the family's `difficulty_pool_sizes()`) or a `POOL_EXEMPT`
+  reason. (6) Every registry rule returns "" on its built scene at every level in its mask. Each check has a synthetic failing case.
+- **The other gates.** `integration/test_difficulty_seam.gd` (on the two-level fixture `tests/fixtures/difficulty/`: every category,
+  floors, ceilings, ints, values, the merge, resolution including a real `RouteFollower`, the variant capture, the pool hook, the
+  broken-map fixture's `map_issues()` lines and runtime errors); `test_difficulty_identity.gd` (every
+  `assault/scenes/enemies/<dir>/<dir>.tscn` at four levels: `Health`, `EnemyModule`, `ArmorPlate`, `EnemyShield`, `HitBox` and every
+  untagged config field equal Normal's, a `BulletPool` read as its distinct (round scene, damage) set; the `FORBIDDEN_FIELDS` sweep
+  over every production map); one gate per family (`test_difficulty_small_craft.gd`, `_specialists_a.gd`, `_specialists_b.gd`,
+  `_heavies.gd`, `_weapons.gd`); `test_difficulty_director.gd` (the hub) with the difficulty rows of `test_squad_comms.gd`; and
+  `test_difficulty_layouts.gd` (masks, seeds, stamp, turret group, director), whose Level 1 rows list the spawns Level 1 adds in
+  `LEVEL_1_ADDED` and the one it swaps in `LEVEL_1_SWAPPED`: adding, renaming or re-templating one needs that edit, moving a cue mask
+  does not. Its `JammedPair` rows check one tower at every level, two linked turrets only at Hard and Very Hard, the lone tower's point
+  and its last place in the wave; the two Very Hard cues are flown in `test_level1_patterns.gd`.
+
+### Loadout in tests
+
+- **The suite flies one fixed loadout:** Main `[default, "", ""]`, Sub `[missile_barrage, homing_missile, ""]`, the first slot
+  of each active. The pre-run hook (`tests/hooks/pre_run_difficulty.gd`; `.gutconfig.json` allows only one) calls
+  `helpers/loadout_fixture.gd::pin()`, which writes it into the live `LoadoutState` and points `save_path` at
+  `user://loadout_test.cfg`, so nothing saved on this machine is read and no press in a test is saved to the player's file.
+- **A test that changes the loadout** calls `LoadoutFixture.set_loadout(main, sub, main_active, sub_active)` before it spawns
+  the ship or menu, and `LoadoutFixture.pin()` in `after_each`
+  (`const LoadoutFixture := preload("res://tests/helpers/loadout_fixture.gd")`). A test that changes unlocks snapshots and
+  restores `UpgradeState._unlocked`.
+- **A Q or E press, or a confirmed ship menu row, changes the live loadout and outlives the ship**, so a new ship starts on
+  what the last one left active. Such a file calls `pin()` in `after_each`, and also before a second ship in the same test
+  (`integration/test_rocket_state_launch.gd` pins in its `_player()`).
+- **A tree-less `LoadoutState` instance uses the real `user://loadout.cfg`** (`helpers/save_sandbox.gd` puts it back);
+  `unit/test_loadout_state.gd` is the example. The guard is `integration/test_loadout_suite_guard.gd`.
+- **The menu's frames and lists** (`integration/test_player_menu_loadout.gd`): `PlayerMenu` draws the six frames from the live
+  `LoadoutState`, so set the loadout before `_menu()`. `WeaponFrame` keeps every row and hides those outside its window of six,
+  so a test of "what is on screen" reads `option.visible`, not `get_count()`. The module-list tests set `menu.visible = true`
+  and call `_open_module_list()` and `_input()` directly; the menu is not paused by that.
 
 ### Traps the boss tests had to work around
 
@@ -1269,6 +1410,11 @@ only; behaviour detail stays in the family's own suite.
   node and failed with an *Unexpected Error* and no assertion to point at).
 - **`ScoreTracker._process` resets any forced combo to 1.0 on the first frame** when `_combo_decay_remaining` is 0, and
   `start_tracking()` turns `_process` on. Call `tracker.set_process(false)` and assert on `tracker.get("_combo")`.
+- **A heavy hull crushes a wreck inside it** (`HullCrusher`, [global_hazards.md](../docs/architecture/modules/global_hazards.md) → *Hull crushing*):
+  a row that keeps a wreck there across physics frames frees or disables the crusher.
+- **A test wreck drifts unless you stop it after it enters the tree.** Godot switches physics processing back on when a node
+  with `_physics_process()` becomes ready, so call `set_physics_process(false)` after `add_child()`, or an Assault wreck drifts
+  away from where the row put it.
 
 Entities, the death: `BossDeathSequence` (`integration/test_boss_death_sequence.gd`, on a real fortress) — that the wreck stays in the
 tree after the core dies, that `died`/`was_killed` still fire at that instant (the `ScoreTracker` kill-vs-escape contract), the
@@ -1285,9 +1431,7 @@ does not advance while the wreck is present, and that the run finishes well insi
 > **Since Phase 15 t5 delayed spawns are no longer timers.** `WaveManager` keeps a `.delay()` / formation stagger in a pending
 > list counted down on physics ticks (`advance()`, `pending_count()`), so a freed `WaveManager` strands nothing and this trap
 > (and "the third half" below) cannot leak any more. They are kept as history; the zeroing in `test_level_1_sequence.gd`
-> still keeps that run short. The LevelDirector waits ride `physics_frame` now: a test that awaits one resumes inside the
-> director's own `_wait_tick` emission, so let that tick finish (`await get_tree().physics_frame`) before the director is
-> freed, or Godot reports "Attempted to free a locked object" (a `SCRIPT ERROR`, fatal in the gate).
+> still keeps that run short.
 
 `test_level_1_sequence.gd` compresses the real Level 1 sections to run in seconds. Zeroing every
 `WaveResource.trigger_time` and `SpawnEntryResource.spawn_delay` is **not enough**:
@@ -1296,8 +1440,8 @@ does not advance while the wreck is present, and that the run finishes well insi
 ~30 `_spawn_with_delay()` coroutines were left suspended holding `SceneTreeTimer`s after
 `level_complete`.
 
-That prints `ObjectDB instances leaked` at exit, which **does not match the gate's fatal-error
-regex** — so the suite stayed green while leaking, exactly as the trap above describes. The fix is
+That prints `ObjectDB instances leaked` at exit. The line does not match the gate's fatal-error regex, so step 3 of the gate
+greps for it separately and fails on it ([*Checking for leaks*](#checking-for-leaks-scriptscheck-test-leakssh)). The fix is
 `entry.formation.set(&"stagger_delay", 0.0)` alongside the other two. Safe for the same reason:
 `wave_builder.gd:154-192` builds every formation with `.new()` per call, so nothing shipped is
 shared.
@@ -1335,16 +1479,15 @@ the source; (3) loop that test alone until it leaks under `--verbose` to name th
 
 ### Checking for leaks: `scripts/check-test-leaks.sh`
 
-Godot prints the leak lines *after* the main loop is gone, so they arrive after GUT has already
-set the process exit code, and they match none of `/agent/verify.sh`'s `FATAL` patterns. (The gate
-has since gained the same grep in step 3 — `GATE FAIL: the GUT run leaked objects at exit` — so a
-leak now fails the gate even with every test green; an *intermittent* one fails it some of the time.) `scripts/check-test-leaks.sh` runs the suite with the gate's
-exact arguments and additionally greps the output for
-`ObjectDB instances leaked|resources still in use|Resource still in use`, exiting 1 on a hit. Run
-it after touching anything that awaits.
+**A leak fails the gate**, even with every test green: step 3 of `/agent/verify.sh` prints `GATE FAIL: the GUT run leaked
+objects at exit`. An *intermittent* leak fails it some of the time. Godot prints the leak lines *after* the main loop is
+gone, so they arrive after GUT has already set the process exit code, and they match none of the gate's `FATAL` patterns;
+step 3 therefore greps for them on their own.
 
-It was written as a separate script because **`/agent` is mounted read-only** inside the dev
-container — the agent cannot change `verify.sh`. It is still the quicker check while iterating.
+`scripts/check-test-leaks.sh` runs the suite with the gate's exact arguments and the same grep
+(`ObjectDB instances leaked|resources still in use|Resource still in use`), exiting 1 on a hit. It is the quick check
+while iterating: run it after touching anything that awaits. `/agent` is mounted read-only inside the dev container, so
+`verify.sh` cannot be changed from there.
 
 To find out *what* leaked, re-run with `--verbose`:
 
@@ -1459,6 +1602,69 @@ Files: `integration/test_fighter.gd`, `test_fighter_squad.gd`, `test_gatling_int
   at 1/60 s) and restores all three in `after_each`; it also waits three *idle* frames before `load_section()`, or wave 0
   triggers after a catch-up burst. Judge `waves_complete` on `WaveManager`'s own clock, not the summed physics clock.
   Anything that awaits still needs `scripts/check-test-leaks.sh`.
+
+### The hub clearance check
+
+`integration/test_sector_hub_patrol.gd` asserts intent. It reads the real `sector_hub.tscn` and keeps every patrol, site,
+jammer and hazard clear of the spawn, the mission triggers and the pickups; it also keeps patrols clear of the sites and
+the ground hazards, and sweeps the project for any reference to the retired hub drone. It fails on a pickup or a planet
+placed later within a patrol's reach. What a new object in the hub must add to it is in
+[open_space.md](../docs/architecture/modules/open_space.md) → *Adding something to the hub*.
+
+The sweeps, and the margin each one demands:
+
+| Sweep | What it covers | Margin |
+|---|---|---|
+| Patrol | each group in `_patrol_groups()` (anchor, worst idle offset, `perceive_radius`) against every `MissionTrigger`, `PickupBase` and the player spawn | the distance to the nearest of them, minus idle offset, minus `perceive_radius`, must be above 0 |
+| A | every `TurretGroup` / `LaserFence` child of `EnemyContainer`: its fire reach (the largest over slots of the slot offset plus the larger of `perceive_radius` and the longest mount reach; 1360 px, the lance turret) against the spawn, triggers and pickups | more than 300 px (+544 px today) |
+| B | every patrol's idle ring against the site's footprint (largest slot offset plus body radius, plus the barrier's half length, plus 100 px: 416 px) | tightest is the Bomber, +761 px |
+| C | every `JammingStructure` under `EnemyContainer`: its `Field.radius` against the spawn, every `MissionTrigger` and every `PickupBase` | field radius plus 300 px, so the player is never jammed while spawning or waiting at a planet |
+| `TacticalSpace` | every element's position and `_element_radius()` against every patrol's anchor, and against the spawn, triggers and pickups | patrols: idle ring plus `perceive_radius` plus 100 px (tightest: the Bomber against the well, +427 px over it); the rest: radius plus 300 px |
+| `HeavyGround` | the same rules for its two elements, with the Heavy Gunship cleared by its idle ring plus 100 px only | tightest: the well against the Dreadnought (+120 px) and the derelict against the Sniper |
+
+Each sweep has a row that proves it can reject (a pickup, a jammer, a patrol or a well moved into the margin). Further pins:
+
+- The hub's Minefield clears the Mine Layer group by 586 px and the Gatling group by 775 px.
+- The Hacker's anchor is at least `idle_radius` 160 + `preferred_range` 720 + the jammer's field radius away from each jammer (the Hacker's anchor is about 1903 px from the sector jammer against 1520 needed).
+  The EMP zone is at least 500 px edge to edge from both jammer fields. The sector jammer's field covers at least two of the site's
+  turrets.
+- A Dreadnought's reach is `hunt_leash_radius` 1400 + `perceive_radius` 1100 = 2500 px; a row asserts every other anchor lies outside
+  it (the Heavy Gunship's and the Laser Tender's are about 2596 px away).
+- The Twin-Laser pair's worst idle offset is `rig_length / 2`, 210 px: the drones spawn either side of the anchor.
+- The `TacticalSpace` debris has speed 0, and a real Sniper is refused a line through each placed structure.
+- The idle Heavy Gunship circles for 60 s without entering the `HeavyGround` well.
+- An unengaged hub Carrier launches nothing in 30 s; with the player inside its `perceive_radius` it launches escorts into its
+  encounter.
+- A Heavy Gunship at 22.5° does not fit: it would stand about 120 px from the site and the sector jammer.
+
+Measured clearances of the patrols (distance to the nearest interactable minus idle offset minus `perceive_radius`), at the time
+they were last measured; the test computes them again on every run:
+
+| Patrol | Clearance | Nearest |
+|---|---|---|
+| Fighters | +233 px | `LoreLogFortunaManifest` |
+| Gatlings | +89 px | `ShipBoostUpPickup` (the tightest of all) |
+| Sniper | +145 px | `fortuna_station` |
+| Bomber | +253 px | `edelia` |
+| Ram Corvette and Support Ship | +309 px | `voeter_k05m` |
+| Missile Corvette | +417 px | `ShipBoostUpPickup` |
+| Mine Layer | +1036 px | |
+| Laser Tender, Twin-Laser pair | +1104 px, +1109 px | |
+| Hacker | +1081 px | |
+| Carrier (idle offset is its `idle_radius` 220 plus its 900 px leash) | +597.7 px | |
+| Space Fortress (idle offset is its 600 px zone plus the 176 px hull) | +1376.8 px | |
+
+A pickup or planet placed closer than these clearances to a patrol fails the sweep.
+
+### The Strike Group replay
+
+`integration/test_emergent_strike_group.gd` spawns one `strike_group` through `EncounterDirector.spawn_at()` into an Open Space
+harness world, hand-ticks it at 1/60 s with only the player scripted (boost away once the corvette holds at range, turn back at
+300 px/s, hold, wound a fighter, kill the support) and runs it twice on `encounter_seed` 9: as shipped and with
+`comms_enabled = false`. Rows A1-A11 assert the chain (boost post, swarm lead, LEAD pincer, bomber MINE, DUMB salvo, mark
+flanks, Razor rear strike, the support's switch and repair, the regroup, the carrier summoned in the break tick launching at
+3.8 s) and that the control differs on every step but A8. A run prints one summary line, and its first failing check at most 200
+log lines. What each step means for the player is in [squads](../docs/game/systems/squads.md).
 
 ### The enemy-mover single-writer gate
 

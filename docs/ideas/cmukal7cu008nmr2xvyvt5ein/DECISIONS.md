@@ -55,3 +55,10 @@ Plan: `docs/plans/cmukamteg00e9p52xi2fuoxrx/3-plan.md` (revised after its first 
 **Deferred**
 - New weapons, sub-weapon unlocks: the weapon epic. Renaming saved ids (the `version` key is there for it), gamepad bindings,
   duplicates or swapping: not planned.
+
+**As built, t3 (2026-12-28), what later tasks must know**
+- `tests/integration/test_rocket_state_launch.gd` now calls `LoadoutFixture.pin()` in `_player()` and `after_each`: a Q press
+  outlives the ship, so it could not stay unedited. No assertion changed.
+- Its `test_the_ship_menu_lists_the_catalogue_and_picks_by_row` relies on the interim confirm (equip and activate). The task
+  that removes `_equip_and_activate()` (t5) has to rewrite that row; the plan does not name it.
+- `PlayerMenu.connect_states()` keeps its signature but stores neither state: the menu reads and writes `LoadoutState` only.

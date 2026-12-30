@@ -195,15 +195,15 @@ func _wait_enemies_cleared() -> void:
 	while container.get_child_count() > 0 or wave_manager.pending_count() > 0:
 		if timeout - elapsed <= CLOCK_EPSILON:
 			push_warning("[LevelDirector] enemy cleanup timed out with %d remaining" % container.get_child_count())
-			## Free whatever is left rather than carrying it into the next section. A boss has no
-			## EnemyPathMover, so nothing else would ever remove it — it would hang on screen for
+			## Free whatever is left rather than carrying it into the next section. A boss is not on a
+			## route, so nothing else would ever remove it — it would hang on screen for
 			## the rest of the level and, since this method polls the same container, block the
 			## next ENEMIES_CLEARED section forever.
 			##
-			## The container is not enemies-only: bullet_pool.gd:45-47 reparents in-flight bullets
-			## to get_parent().get_parent(), which for an enemy ship is this container. Freeing
-			## them here is safe — bullet_pool.gd:98-100 already frees in-flight bullets when the
-			## owning ship exits, and _recycle guards against re-entry.
+			## The container is not enemies-only: `BulletPool.acquire()` reparents in-flight bullets
+			## to the pool's container, which for an enemy ship is this container. Freeing
+			## them here is safe — `BulletPool._exit_tree()` already frees in-flight bullets when the
+			## owning ship exits (unless the pool persists), and _recycle guards against re-entry.
 			##
 			## Each freed child emits tree_exited without `died`, so ScoreTracker takes its escape
 			## path (score_tracker.gd:197-215): the wave tally is marked escaped and the combo is

@@ -10,8 +10,8 @@ extends BaseEnemy
 ## `_ready()` copies the config onto every node that uses it (the `.tres` wins over the scene). It runs AFTER
 ## its children's `_ready()`, so the brain builds its `EngagementBudget` on its first tick.
 ##
-## `RailPool` is a direct child of this root: `BulletPool` resolves its container as
-## `get_parent().get_parent()`. It does NOT persist after the sniper's death: a round dies with its shooter.
+## `RailPool` is a direct child of this root: `BulletPool` takes its `container` export, else the nearest ancestor in group
+## `projectile_container`, and only then its grandparent (pool -> ship -> container). It does NOT persist after the sniper's death: a round dies with its shooter.
 ##
 ## The art points up (the muzzle is at the nose, local (0, -20)), so `sprite_forward_angle` is -PI / 2 and the
 ## mover's facing rule gives `rotation = heading + PI / 2`, the convention `Vector2.UP.rotated(rotation)` reads.

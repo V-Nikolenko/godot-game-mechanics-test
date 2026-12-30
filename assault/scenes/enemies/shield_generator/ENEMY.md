@@ -40,7 +40,7 @@
 - **Light.** A `StateLight` on the dish lens (`StateLight` child at (0, 0)): SHIELDED (cyan) while it holds a bubble (`PROJECTING`),
   OFF while it shields nothing or is unpowered, and OFF through an EMP window (restored on the first brain tick after it).
 - **Lapse.** No more `sustain()` — the generator died, or `set_powered(false)` (the group's power source died; same call) — and each bubble lapses
-  after its `heartbeat` 0.3 s, then fades 0.3 s and frees. The generator survives a power loss, dark and shooting-gallery-destructible.
+  after its `heartbeat` 0.3 s, then fades 0.3 s and frees (every bubble lapses within heartbeat + fade, 0.6 s). The generator survives a power loss, dark and shooting-gallery-destructible.
 - **Tethers.** One cyan `Line2D` (`top_level`, width 2, the Support Ship's tether colour) to every member it shields, refreshed every tick; a dead
   member loses its line at once; all go when the group goes dark. `tethers()` returns them (refreshed).
 - **Lone generator** (no group) shields nothing. Fence posts are never shielded, so "shoot a post to drop the fence" stays cheap inside a defended site.
@@ -87,7 +87,7 @@ shield_generator/
 
 ---
 
-## Design checklist (IDEAS §43)
+## Design checklist
 
 **Combat verb:** Do you kill the shield before you fight the guns?
 
