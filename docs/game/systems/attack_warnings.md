@@ -103,14 +103,13 @@ lasts long enough to react to. The factors are on [difficulty](difficulty.md).
 | Opacity of every light | at most 0.85, so a projectile stays the most vivid thing on screen | `StateLight.MAX_ALPHA` |
 | Blink when an enemy notices you | 0.15 s of yellow | `StateLight.BLINK_SECONDS` |
 | Light size on a hull up to 40 px / up to 120 px / above | scale 1.0 / 1.5 / 2.0 | set per scene |
-| Swarm Drone lunge: white before red | 0.12 s | `BURST_COMMIT_LIGHT` in `swarm_drone_brain.gd` |
 | Route dash: white before red | 0.15 s | `RouteDash.COMMIT_LIGHT_SECONDS` |
 | Hacker Frigate pulse, white throughout | 1.6 s | `pulse_seconds` in `HackerFrigateConfig` |
 | Explosive wreck fuse blink | every 0.1 s, white and yellow | `Wreck.FUSE_BLINK` |
 | Warning length by difficulty, Easy / Normal / Hard / Very Hard | × 1.3 / 1.0 / 0.85 / 0.8 | `EnemyDifficulty.FACTORS[&"telegraph"]` |
 | Shortest warning | 0.25 s, or the ship's own value when that is shorter | `EnemyDifficulty.GLOBAL_FLOORS[&"telegraph"]` |
 
-Warning times of one weapon (a beam's 0.9 s line, a pulse ring's 0.8 s outline) stay with that weapon's document.
+Warning times of one weapon (a beam's 0.9 s line, a pulse ring's 0.8 s outline) stay with that weapon's document, and so does the white moment before a Swarm Drone's lunge turns red ([Swarm Drone](../../../assault/scenes/enemies/swarm_drone/ENEMY.md#stats)).
 
 ## Implementation
 
