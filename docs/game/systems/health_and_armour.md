@@ -201,15 +201,15 @@ Shared values, on Normal difficulty.
 | Sideways roll | 0.6 s | `DashingTimer` in `player_fighter.tscn` |
 | Self-damage of Overclock at full heat | 3 per shot | `weapon_state.gd` |
 | Smoke on an enemy | at or below 35 % of its hull, if the hull was 40 or more | `SMOKE_HEALTH_RATIO`, `SMOKE_MIN_MAX_HEALTH` |
-| Support Ship repair | 6 % every 1.5 s, 150 in total | `repair_fraction`, `repair_period`, `repair_budget` |
-| Plates of a Ram Corvette | three of 50 | `plate_health` |
+| Support Ship repair | in its own page | [Support Ship Stats](../../../assault/scenes/enemies/support_ship/ENEMY.md#stats) |
+| Plates of a Ram Corvette | in its own page | [Ram Corvette Stats](../../../assault/scenes/enemies/ram_corvette/ENEMY.md#stats) |
 
 The enemy shields compared. Capacity is what a shield absorbs before it breaks; wait is the pause after an absorbed hit
 before it refills; refill is the time from empty to full; reboot is how long a broken shield stays down. A shield that sets nothing of its own waits 3.0 s, refills in 1.5 s and reboots after 4.0 s.
 
 | Shield | Arc | Capacity | Wait / refill / reboot (s) | Setting |
 |---|---|---|---|---|
-| Support Ship ward | 110° (Assault 90°, in an escort 360°) | 40 | 3.0 / 1.5 / 4.0 | `support_ship_config.tres` |
+| Support Ship ward | 110° (Assault 90°, in an escort 360°) | 40 | the default, set in [its page](../../../assault/scenes/enemies/support_ship/ENEMY.md#stats) | `support_ship_config.tres` |
 | Heavy Gunship cannon | 120° | 60 | 2.0 / 4.0 / 5.0 | `heavy_gunship_config.tres` |
 | Shield Generator bubble | 360° | 50 | 3.0 / 2.0 / 5.0 | `shield_generator_config.tres` |
 | Carrier engines and hangars | 360° | 90 | 3.0 / 2.0 / 5.0 | `carrier_config.tres` |
