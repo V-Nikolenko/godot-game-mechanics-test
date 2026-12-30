@@ -62,6 +62,10 @@ From overheat a battery stops firing its aimed four-round burst and fires **a wa
 
 It is fair: leaving the wall takes a short reaction plus the time to cross the wall's reach, and the warning is longer than that at every difficulty, because the warning has a floor (the rule is on [difficulty](../../../../docs/game/systems/difficulty.md)). The wall's arc is wide, not narrow: a route does not turn the hull side-on, and Level 1's gunships hang nose down with you below.
 
+### Death
+
+The hull's bar at zero runs the ship's ordinary death. Half the time it leaves one piece of hull as cover ([wrecks and cover](../../../../docs/game/systems/wrecks_and_cover.md)). Parts you destroyed earlier stay dead, dark and sparking where they sat; the hull is the only bar that ends the fight, because the ship never leaves because it is hurt (in Assault its engagement budget can still send it away). Its hull breaks any wreck that touches it at no cost to itself, and an explosive wreck still blows up ([hazards](../../../../docs/game/systems/hazards.md#big-ships)).
+
 ### Telegraphs
 
 - The hull's light turns yellow while a gun (in emergency also the pod) charges, and red while one fires, or tracks or cools with a shot it may take (not blocked by a wreck, held or unarmed); otherwise it is off. The colours are on [attack warnings](../../../../docs/game/systems/attack_warnings.md).
@@ -166,14 +170,18 @@ The art is nose down: the nose is local +y, so **port (the hull's left) is local
 
 ### Weapons
 
-| Mount | Charge | Shot | Cooldown | Range | Turn |
-|---|---|---|---|---|---|
-| Aimed burst (`Slot0`, controlled) | 0.4 s | 4 rounds 0.12 s apart | 2.2 s | 700 | 2.0 rad/s |
-| Broadside wall (`Slot1`, overheat and emergency) | 0.6 s | 5 rounds 28 apart, flying at 300 px/s; 1 wall in overheat, 2 walls 0.35 s apart in emergency | 2.6 s | 700 | 2.0 rad/s |
-| Heavy cannon | — | Heavy Shell 220 px/s | 3.2 s | — | — |
-| Rocket battery (pod) | 0.5 s | 2 rockets 0.35 s apart | 5.5 s | 900 | — |
+Each mount is built from a mount scene in `defense_turret/mounts/`; the Setting column names the scene and the field.
 
-The pursuit rocket: turn 1.6 rad/s at Normal, lead 0.8 s, life 6.0 s (`max_time`). The warning of the wall by difficulty is 0.78 / 0.6 / 0.51 / 0.5 s (see the second table).
+| Mount | Charge (s) | Shot | Cooldown (s) | Range | Turn (rad/s) | Setting |
+|---|---|---|---|---|---|---|
+| Aimed burst (`Slot0` of a battery, controlled) | 0.4 | 4 Pulse rounds 0.12 s apart at 300 px/s | 2.2 | 700 | 2.0 | `burst_cannon_mount.tscn` → `charge_seconds`, `burst_count`, `burst_gap`, `round_speed`, `cooldown_seconds`, `fire_range`, `turn_rate` |
+| Broadside wall (`Slot1` of a battery, overheat and emergency) | 0.6 | a wall of 5 rounds 28 apart, flying at 300 px/s; 1 wall in overheat, 2 walls 0.35 s apart in emergency | 2.6 | 700 | 2.0 | `broadside_wall_mount.tscn` → `wall_count`, `wall_spacing`, `charge_seconds`, `burst_count`, `burst_gap`, `round_speed`, `cooldown_seconds`, `fire_range`, `turn_rate` |
+| Heavy cannon (nose) | 0.7 | 2 Heavy Shells 0.35 s apart at 220 px/s | 3.2 | 900 | 0.9 | `heavy_cannon_mount.tscn` → `charge_seconds`, `burst_count`, `burst_gap`, `round_speed`, `cooldown_seconds`, `fire_range`, `turn_rate` |
+| Rocket battery (pod, emergency) | 0.5 | a salvo of 2 rockets 0.35 s apart, one rocket in three a pursuit rocket | 5.5 | 900 | 2.0 | `rocket_battery_mount.tscn` → `charge_seconds`, `salvo_count`, `salvo_gap`, `pursuit_chance`, `cooldown_seconds`, `fire_range`, `turn_rate` |
+
+The mounts that fire in bursts all aim within a cone (8° for the burst, wall and rocket mounts, 6° for the cannon), lead the target by 0.6 of the intercept and scan over 90° at 0.4 rad/s when they have no target. The traverse each mount may turn is set on its slot in `heavy_gunship.tscn` (`traverse_deg_override`: 160° for a battery's two slots, 70° for the cannon, 360° for the pod). The wall's scene authors `burst_count` 2; the root writes 1 for overheat and 2 for emergency.
+
+The pursuit rocket: turn 1.6 rad/s at Normal, lead 0.8 s, life 6.0 s (`pursuit_rocket.tscn` → `turn_rate`, `lead_max`, `max_time`); its launch speed is 120 px/s and its cruise speed 440 px/s (`launch_speed`, `cruise_speed`). A Heavy Shell lives 12 s or 1800 px (`heavy_shell.tscn` → `ProjectileLifetime`). The warning of the wall by difficulty is 0.78 / 0.6 / 0.51 / 0.5 s (see the second table).
 
 ### Difficulty
 
