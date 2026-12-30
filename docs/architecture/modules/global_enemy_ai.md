@@ -50,7 +50,7 @@ gate. It is **event-driven**: roles are recomputed only inside `join()`, `leave(
 - Brains read the board through a duck-typed `actor.squad` property; `null` means "a squad of one". `EnemyBrain` itself has nothing
   of it: this is a brain-side convention.
 - **Consumers:** `swarm_drone_brain.gd`, `fighter_brain.gd` and `gatling_interceptor_brain.gd`. Each gives `attack_window_open` its
-  own timing (details beside each ship, for example `assault/scenes/enemies/fighter/ENEMY.md` → *Squad*), and a brain must expect a
+  own timing (details beside each ship, for example `assault/scenes/enemies/fighter/ENEMY.md` → *Brain and phases* (its *Squad* part)), and a brain must expect a
   role, and its station, to change after any join or death.
 
 ## AnchorIdle
