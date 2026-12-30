@@ -6,24 +6,24 @@ Source: `CLAUDE.md` at commit `1142efbe`. `CLAUDE.md` itself is not edited by th
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 127 | **The Heavy Gunship (Phase 10 t4) is the gunship rewritten | merged | heavy_gunship/ENEMY.md → Spawn notes; heavy_gunship/ENEMY.md → Files |
+| 127 | **The Heavy Gunship (Phase 10 t4) is the gunship rewritten | merged | heavy_gunship/ENEMY.md → Placement; heavy_gunship/ENEMY.md → Files |
 | 127 | the old `gunship()` / `GUNSHIP` are gone | history | docs/epics-done/cmug23oo90029m52wae4clve0/REPORT.md (t4) |
-| 127 | one 112 × 144 `RectangleShape2D` | already there | heavy_gunship/ENEMY.md → Stats; heavy_gunship/ENEMY.md → The flush-edge rule |
+| 127 | one 112 × 144 `RectangleShape2D` | already there | heavy_gunship/ENEMY.md → Stats; heavy_gunship/ENEMY.md → A hit on a part is also a hit on the hull |
 | 127 | APPROACH / BROADSIDE (a live battery | already there | heavy_gunship/ENEMY.md → Behaviour; heavy_gunship/ENEMY.md → Assault life |
 | 127 | **Build its exit-probe calls only through | moved | heavy_gunship/ENEMY.md → Tests |
 | 127 | The Bonus Drone is now the legacy | moved | heavy_gunship/ENEMY.md → Tests |
-| 128 | **Its phases (t5; a `PhaseDriver` ladder | already there | heavy_gunship/ENEMY.md → Hull phases |
+| 128 | **Its phases (t5; a `PhaseDriver` ladder | already there | heavy_gunship/ENEMY.md → Phase ladder |
 | 128 | **The broadside wall (t13):** | merged | heavy_gunship/ENEMY.md → The broadside wall |
 | 128 | OVERHEAT: a gun mount entering COOLDOWN | merged | heavy_gunship/ENEMY.md → OVERHEAT and VENT |
 | 128 | EMERGENCY: a `mover.boost` away every 5 s | merged | heavy_gunship/ENEMY.md → EMERGENCY |
 | 128 | **Its emergency boost goes behind a wreck | merged | heavy_gunship/ENEMY.md → The boost behind a wreck |
 | 128 | **On Very Hard a VENT takes the same cover | already there | heavy_gunship/ENEMY.md → The covered vent |
 | 128 | **In Assault the pod fires only while | already there | heavy_gunship/ENEMY.md → Assault life |
-| 128 | The cannon's local `EnemyShield` | already there | heavy_gunship/ENEMY.md → The cannon shield |
-| 128 | Its own rockets pass through it | already there | heavy_gunship/ENEMY.md → Never towed; global_combat.md → Sparing a host; heavy_gunship/ENEMY.md → Difficulty (Phase 16 t7) |
+| 128 | The cannon's local `EnemyShield` | already there | heavy_gunship/ENEMY.md → The cannon's shield |
+| 128 | Its own rockets pass through it | already there | heavy_gunship/ENEMY.md → Never towed; global_combat.md → Sparing a host; heavy_gunship/ENEMY.md → Difficulty |
 | 128 | The wall's warning is floored at 0.5 s | already there | heavy_gunship/ENEMY.md → The broadside wall |
 | 128 | **A hand-ticked row with a boost starts | moved | heavy_gunship/ENEMY.md → Tests |
-| 131 | **Level 1's Heavy Gunships (Phase 10 t11):** | already there | heavy_gunship/ENEMY.md → Spawn notes |
+| 131 | **Level 1's Heavy Gunships (Phase 10 t11):** | already there | heavy_gunship/ENEMY.md → Placement |
 | 131 | their pins, density and deadline rows | history | docs/epics-done/cmug256uq0059m52wv34kmb52/REPORT.md (t1, t20b) |
 | 131 | **The Heavy Gunship's body `collision_mask` is 0** | already there | heavy_gunship/ENEMY.md → Why the body mask is 0; heavy_gunship/ENEMY.md → Stats |
 

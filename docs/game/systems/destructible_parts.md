@@ -145,7 +145,7 @@ What every part shares. The health, place and role of each part are in the docum
 | Role | weapon, engine, hangar, core or weak point | `role` |
 | Colour of a wreck without its own picture | grey-blue tint | `EnemyModule.WRECK_TINT` |
 
-Per-ship health of parts: [Heavy Gunship](../../../assault/scenes/enemies/heavy_gunship/ENEMY.md#parts-modules-enemymodules-modularhull-beside-them),
+Per-ship health of parts: [Heavy Gunship](../../../assault/scenes/enemies/heavy_gunship/ENEMY.md#parts-1),
 [Carrier](../../../assault/scenes/enemies/carrier/ENEMY.md#parts-1),
 [Space Fortress](../../../assault/scenes/enemies/space_fortress/ENEMY.md#parts-1),
 [Dreadnought](../../../assault/scenes/enemies/dreadnought/ENEMY.md#parts-1).
