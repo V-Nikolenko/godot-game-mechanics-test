@@ -1,4 +1,4 @@
-# Enemy rockets — the Missile Corvette's ordnance
+# Enemy rockets — the rockets of enemy ships
 
 **Status:** Implemented
 
@@ -7,8 +7,8 @@ burst, hurt any enemy they touch, and a single shot of yours takes one down.
 
 **Concepts:** [projectiles](../../../../docs/game/systems/projectiles.md) (shoot-down, friendly fire, what outlives the launcher,
 where a rocket ends) · [health and armour](../../../../docs/game/systems/health_and_armour.md) ·
-[jamming and EMP](../../../../docs/game/systems/jamming_and_emp.md) · [difficulty](../../../../docs/game/systems/difficulty.md) · [Missile Corvette](../../enemies/missile_corvette/ENEMY.md) ·
-[BULLET_POOL.md](../../../../docs/BULLET_POOL.md)
+[jamming and EMP](../../../../docs/game/systems/jamming_and_emp.md) · [difficulty](../../../../docs/game/systems/difficulty.md) · [BULLET_POOL.md](../../../../docs/BULLET_POOL.md) ·
+the launchers, under [Who fires them](#who-fires-them)
 
 **On this page:** [Design](#design) · [Stats](#stats) · [Implementation](#implementation)
 
@@ -58,6 +58,16 @@ not a ship: it is never counted as an enemy and never scores. It is drawn nose-u
   trigger radius. On the first hit it stops, blinks for the warning time, and bursts. Its sprite glows dimly in flight and
   blinks while it counts down. The values are under Stats.
 
+### Who fires them
+
+| Launcher | Kinds | What its page holds |
+|---|---|---|
+| [Missile Corvette](../../enemies/missile_corvette/ENEMY.md) | all four launched kinds, from four pools of its own | its salvos, aim points, warning and per-level pace |
+| Rocket battery mounts: [Defense Turret](../../enemies/defense_turret/ENEMY.md), [Heavy Gunship](../../enemies/heavy_gunship/ENEMY.md), [Carrier](../../enemies/carrier/ENEMY.md), [Space Fortress](../../enemies/space_fortress/ENEMY.md) | Dumb and Pursuit | each mount's salvo, cooldown and pools |
+| [Dreadnought](../../enemies/dreadnought/ENEMY.md)'s missile fan | a fan of Dumb rockets | the fan's size, spread and pools |
+
+A launcher takes a rocket from a pool, tunes it to its own difficulty and launches it; it never changes a rocket's damage,
+speeds or blast.
 
 ## Stats
 
@@ -80,8 +90,22 @@ Settings of one kind only:
   12 Hz during the warning. Fairness inequality: (trigger + blast) / warning = 450 ≥ 420 px/s (the slowest crosser).
 - **All kinds:** `arm_clearance` 8 px past the launcher's clear radius and the rocket's own `body_radius` before the
   impact box opens. A launcher's speed along the launch direction is added to the rocket's.
-- A difficulty level moves `turn_rate` up to a ceiling of 1.76 and `lead_max` up to a ceiling of 1.0 (see [difficulty](../../../../docs/game/systems/difficulty.md)). A PURSUIT rocket turns at 1.2 / 1.6 / 1.76 / 1.76 rad/s on Easy / Normal / Hard / Very Hard, with a turn radius of at least 250 px. `guidance_seconds` and `warning_time` are never tagged. `goes_round_cover` and `swaps_blocked_dumb` are off on Easy only.
-- Who fires which: the Missile Corvette fires all four kinds from four pools (Dumb 3, Pursuit 6, Cluster 3, Warhead 4) and its [document](../../enemies/missile_corvette/ENEMY.md) holds its salvos. Rocket battery mounts fire Dumb and Pursuit rockets, and the Dreadnought's missile rack fires a fan of five Dumb rockets; their documents hold the salvos.
+- A difficulty level moves `turn_rate` up to a ceiling of 1.76 and `lead_max` up to a ceiling of 1.0 (see [difficulty](../../../../docs/game/systems/difficulty.md)); the per-level values are in the table below. A PURSUIT rocket keeps a turn radius of at least 250 px. `guidance_seconds` and `warning_time` are never tagged. `goes_round_cover` and `swaps_blocked_dumb` are off on Easy only.
+- Set by the launcher: the pool sizes. The Missile Corvette's are Dumb 3, Pursuit 6, Cluster 3, Warhead 4, and its [document](../../enemies/missile_corvette/ENEMY.md) holds its salvos. Rocket battery mounts fire Dumb and Pursuit rockets, and the Dreadnought's missile rack fires a fan of five Dumb rockets; their documents hold the salvos.
+
+### Per level
+
+The launcher applies its ship's difficulty to the rocket between `acquire()` and `launch()`. The base values are the scenes' exports above; each level multiplies them by the factors of `EnemyDifficulty` (`guidance` 0.75 / 1.0 / 1.15 / 1.2 for `turn_rate`, `lead` 0.6 / 1.0 / 1.2 / 1.2 for `lead_max`), capped by the ceilings. `lead_max` is 0.8 in every steering kind's scene.
+
+| Property | Easy | Normal | Hard | Very Hard | Setting |
+|---|---|---|---|---|---|
+| Pursuit `turn_rate` (rad/s, ceiling 1.76) | 1.2 | 1.6 | 1.76 | 1.76 | `pursuit_rocket.tscn` → `turn_rate`; `EnemyRocket.DIFFICULTY_LEVERS` (`guidance`) and `DIFFICULTY_CEILINGS` |
+| Cluster `turn_rate` (rad/s) | 0.525 | 0.7 | 0.805 | 0.84 | `cluster_rocket.tscn` → `turn_rate`; `DIFFICULTY_LEVERS` (`guidance`) |
+| Delayed Warhead `turn_rate` (rad/s) | 0.45 | 0.6 | 0.69 | 0.72 | `delayed_warhead.tscn` → `turn_rate`; `DIFFICULTY_LEVERS` (`guidance`) |
+| `lead_max` (s, ceiling 1.0) | 0.48 | 0.8 | 0.96 | 0.96 | `lead_max` in each steering scene; `DIFFICULTY_LEVERS` (`lead`) and `DIFFICULTY_CEILINGS` |
+| `goes_round_cover` | off | on | on | on | `EnemyRocket.DIFFICULTY_VALUES` |
+
+The Dumb rocket and the submunition never steer, so none of these moves them. Registry rules `pursuit_turn_radius` and `rocket_launcher_speed`; gate `test_difficulty_weapons.gd`.
 
 ## Implementation
 
