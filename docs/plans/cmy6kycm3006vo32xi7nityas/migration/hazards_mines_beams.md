@@ -16,18 +16,18 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 188-189 | **Mines are one family | merged | MINES.md → Variants; MINES.md → Files |
-| 189-190 | A mine **registers as a | merged | MINES.md → Rules every mine follows; global_hazards.md → The hazard contract |
-| 190-192 | its `Hostility` is `PLAYER` | already there | MINES.md → Rules every mine follows |
+| 188-189 | **Mines are one family | merged | MINES.md → Stats; MINES.md → Owner scripts |
+| 189-190 | A mine **registers as a | merged | MINES.md → The contract with a launcher; global_hazards.md → The hazard contract |
+| 190-192 | its `Hostility` is `PLAYER` | already there | MINES.md → The contract with a launcher |
 | 192-193 | A pulse mine's `PlayerBase.apply_boost_disruption()` | already there | global_hazards.md → Boost disruption |
-| 193-194 | an EMP mine goes through the one | already there | global_hazards.md → EMP; MINES.md → Variants |
+| 193-194 | an EMP mine goes through the one | already there | global_hazards.md → EMP; MINES.md → Stats |
 | 193-194 | whose Ph7 player effect is a stand-in | history | docs/epics-done/cmug23omu000lm52wu7rak0q5/REPORT.md (t7) |
-| 194 | **The Mine Layer's mines persist | already there | mine_layer/ENEMY.md → Gates |
-| 194-196 | Never name | already there | MINES.md → Rules every mine follows; MINES.md → Trap |
-| 196-198 | Phase 7 gates: `tests/integration/test_enemy_mines.gd` | already there | MINES.md → Tests; minefield/HAZARD.md → Tests; mine_layer/ENEMY.md → Gates |
-| 199-200 | `test_player_boost_disruption.gd` (both ships | already there | global_hazards.md → Boost disruption; MINES.md → Tests; mine_layer/ENEMY.md → Gates |
+| 194 | **The Mine Layer's mines persist | already there | mine_layer/ENEMY.md → Tests |
+| 194-196 | Never name | already there | MINES.md → The contract with a launcher; MINES.md → Trap |
+| 196-198 | Phase 7 gates: `tests/integration/test_enemy_mines.gd` | already there | MINES.md → Tests; minefield/HAZARD.md → Tests; mine_layer/ENEMY.md → Tests |
+| 199-200 | `test_player_boost_disruption.gd` (both ships | already there | global_hazards.md → Boost disruption; MINES.md → Tests; mine_layer/ENEMY.md → Tests |
 | 200 | (its level-1 pin and deadline rows | history | docs/epics-done/cmug256uq0059m52wv34kmb52/REPORT.md (t20b) |
-| 201 | (pre-approved levers on `mine.tscn` | merged | MINES.md → Rules every mine follows |
+| 201 | (pre-approved levers on `mine.tscn` | merged | MINES.md → The contract with a launcher |
 
 ## Beams and the pulse ring
 
