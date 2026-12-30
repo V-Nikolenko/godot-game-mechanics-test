@@ -41,7 +41,7 @@ numbers inside a passage are history: the dossier `docs/epics-done/cmug256uq0059
 |---|---|---|---|
 | 480 | **Dashes and charges on a route | already there | assault_routes.md → Cues and route actions; ram_corvette/ENEMY.md → Route actions; swarm_drone/ENEMY.md → Route actions |
 | 481 | **Ordnance on cue (Phase 15 t14):** | merged | assault_routes.md → Cues and route actions; bomber/ENEMY.md → Behaviour |
-| 482 | **Heavy hulls on cue (Phase 15 t15):** | already there | assault_routes.md → Cues and route actions; heavy_gunship/ENEMY.md → Route actions; hacker_frigate/ENEMY.md → On an Assault route |
+| 482 | **Heavy hulls on cue (Phase 15 t15):** | already there | assault_routes.md → Cues and route actions; heavy_gunship/ENEMY.md → Route actions; hacker_frigate/ENEMY.md → Route actions |
 | 483 | **Twin pairs and the tender on cue | already there | assault_routes.md → Cues and route actions; twin_laser_drone/ENEMY.md → On an Assault route; laser_tender/ENEMY.md → On an Assault route |
 | 483 | **`laser_tender.gd` names neither | moved | assault_routes.md → Three script cycles stay open; laser_tender/ENEMY.md → On an Assault route |
 | 483 | Lint L8 sums `RouteActions.cue_tail | already there | assault_routes.md → Cues and route actions |

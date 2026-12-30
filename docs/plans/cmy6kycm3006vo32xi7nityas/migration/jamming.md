@@ -25,15 +25,15 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 230-232 | **A turret group may be linked to a jammer | already there | turret_group/STRUCTURE.md → Jammer link; jamming_structure/ENEMY.md → Turret link |
-| 232-233 | Linked (t3): the hub's | merged | turret_group/STRUCTURE.md → Jammer link; turret_group/STRUCTURE.md → Spawn notes; jamming_structure/ENEMY.md → Turret link; jamming_structure/ENEMY.md → Spawn notes |
+| 230-232 | **A turret group may be linked to a jammer | already there | turret_group/STRUCTURE.md → Jammer link; jamming_structure/ENEMY.md → The turret link |
+| 232-233 | Linked (t3): the hub's | merged | turret_group/STRUCTURE.md → Jammer link; turret_group/STRUCTURE.md → Spawn notes; jamming_structure/ENEMY.md → The turret link; jamming_structure/ENEMY.md → Spawning |
 
 ## Jamming structures
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
 | 234 | **Jamming Structure (t7):** | merged | jamming_structure/ENEMY.md → Stats; jamming_structure/ENEMY.md → Behaviour |
-| 234 | `WaveBuilder.jammer(variant)`, never in | already there | jamming_structure/ENEMY.md → Spawn notes |
+| 234 | `WaveBuilder.jammer(variant)`, never in | already there | jamming_structure/ENEMY.md → Spawning |
 
 ## Hacker Frigate and its Hijack Pulse
 
@@ -60,8 +60,8 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 |---|---|---|---|
 | 240-241 | **Phase 9 gates not named above:** | merged | assault.md → Projectiles |
 | 241-242 | `test_emp_blast_module.gd` (the player's EMP Blast | merged | SHIP_MODULES.md → EMPBlastModule |
-| 242 | `test_emp_zone.gd` (`EmpZone` arm / pulse cycle | already there | emp_zone/HAZARD.md → Behaviour; emp_zone/HAZARD.md → Tests |
-| 242-243 | `test_ph9_sprites.gd` | merged | jamming_structure/ENEMY.md → Build state; hacker_frigate/ENEMY.md → Build state; emp_zone/HAZARD.md → Behaviour |
+| 242 | `test_emp_zone.gd` (`EmpZone` arm / pulse cycle | already there | emp_zone/HAZARD.md → How it works; emp_zone/HAZARD.md → Tests |
+| 242-243 | `test_ph9_sprites.gd` | merged | jamming_structure/ENEMY.md → Scene; hacker_frigate/ENEMY.md → Stats; emp_zone/HAZARD.md → How it works |
 | 243-244 | plus `test_jamming_structure.gd` | already there | jamming_structure/ENEMY.md → Files; hacker_frigate/ENEMY.md → Tests; global_hazards.md → Seeking ordnance |
 | 244-245 | **Scenes:** `jamming_structure/` | already there | assault.md → Jamming Structure, Hacker Frigate and jammer variants |
 | 246 | ([PROJECT.md](docs/architecture/PROJECT.md) | already there | jamming_and_emp.md → Three ways to lose your tools |

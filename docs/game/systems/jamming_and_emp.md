@@ -61,7 +61,7 @@ A jammer is a tower that never moves and never fires. Its field is a circle, dra
 - **An EMP switches a jammer off for its time.** The field goes dark and the tower stays shootable. A pulsed field's
   rhythm keeps running underneath.
 
-Values of each kind are in the [Jamming Structure](../../../assault/scenes/enemies/jamming_structure/ENEMY.md#variants)
+Values of each kind are in the [Jamming Structure](../../../assault/scenes/enemies/jamming_structure/ENEMY.md#stats)
 document.
 
 #### Guided rockets in a jamming field
@@ -177,8 +177,8 @@ Disruptor goes in a mission is the owner's choice: it is placed nowhere today.
 | Boost efficiency below which a boost is refused | 15 % | `PlayerBase.MIN_BOOST_EFFICIENCY` |
 | What a strength of 60 % (the pulse mine) leaves: efficiency 40 % | Shift boost 532 px/s, dash 248 px/s, warp blink 48 px of 120 | `apply_boost_disruption()`, `disrupted_speed()` |
 | Every lock and EMP clock | counts down by `delta`, ends at 1e-6 s or less | `LOCK_CLOCK_EPSILON`, `EMP_CLOCK_EPSILON` |
-| A timed lock: Hacker Disruptor | 1.5 s | `hacker_disruptor_config.tres` `pulse_lock_seconds` |
-| A timed lock: Hacker Frigate | 0 s on Easy, Normal and Hard, 1.0 s on Very Hard | `hacker_frigate_config.gd` `DIFFICULTY_VALUES` |
+| A timed lock: Hacker Disruptor | 1.5 s | [Hacker Frigate](../../../assault/scenes/enemies/hacker_frigate/ENEMY.md#stats) |
+| A timed lock: Hacker Frigate | 0 s on Easy, Normal and Hard, 1.0 s on Very Hard | [Hacker Frigate](../../../assault/scenes/enemies/hacker_frigate/ENEMY.md#stats) |
 | Share of an EMP window the Space Fortress and the Dreadnought take | 40 % | `emp_factor` |
 
 **Where an EMP or a disruption comes from, side by side:**
@@ -189,7 +189,7 @@ Disruptor goes in a mission is the owner's choice: it is placed nowhere today.
 | EMP mine | 2.0 | radius 190 | `emp_mine.tscn` `emp_seconds`, `emp_radius` |
 | EMP zone | 2.0, a pulse every 6 s | radius 260 | `emp_zone.tscn` `emp_seconds`; [EMP Zone](../../../assault/scenes/hazards/emp_zone/HAZARD.md) |
 | Pulse mine (boost disruption only) | 2.5 | strength 60 %, radius 170 | `pulse_mine.tscn` `disrupt_seconds`, `disrupt_strength`, `pulse_radius` |
-| Jammer: stabilising delay | 0.75 s (sector 1.25 s) | radius 240, sector 640, pulsed 300 | [Jamming Structure](../../../assault/scenes/enemies/jamming_structure/ENEMY.md#variants) |
+| Jammer: stabilising delay | 0.75 s (sector 1.25 s) | radius 240, sector 640, pulsed 300 | [Jamming Structure](../../../assault/scenes/enemies/jamming_structure/ENEMY.md#stats) |
 
 **Hijacked rocket** (set on the homing rocket scene `homing_missile.tscn`): flies at 380 px/s after easing from 500 over
 0.5 s, turns at 1.6 rad/s, lasts 2.5 s, arms after 0.25 s and once it is 60 px from you, explodes for 18 damage in a radius
