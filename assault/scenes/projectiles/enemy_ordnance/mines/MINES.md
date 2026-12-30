@@ -56,7 +56,7 @@ It has no blast. It sets off an EMP over a wide area, with a blue-white ring: an
 
 ### Rules every mine follows
 
-A mine is never in group `enemies` and never scored; a shot defuses it except a chain mine; a mine is a hazard from the moment it is launched, not while it idles in its pool. The contract, the hazard rules and the traps are under Implementation.
+A mine is never counted as an enemy and never scored; a shot defuses it except a chain mine; a mine is a hazard from the moment it is launched, not while it idles in its pool. The contract, the hazard rules and the traps are under Implementation.
 
 ## Stats
 
