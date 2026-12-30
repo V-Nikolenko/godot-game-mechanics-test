@@ -11,12 +11,12 @@ to rounds when the shooter dies) · [health and armour](../../../../docs/game/sy
 
 ## Design
 
-There are six rounds. Each is a plain bullet scene with its own speed, damage, look and lifetime. There is no per-round code and no retuning per shooter: what a round does is what its scene says.
+Every round is a plain bullet scene with its own speed, damage, look and lifetime. There is no per-round code and no retuning per shooter: what a round does is what its scene says.
 
 | Round | Look | Fired by |
 |---|---|---|
 | Pulse | red-pink bolt, thin | Fighter (aimed burst), Razor Drone, turret mounts |
-| Scatter | short pink pellet with a tiny hitbox | Fighter (forward burst) |
+| Scatter | short pink pellet with a tiny hitbox | Fighter (forward burst), the turret's spread cannon mount |
 | Gatling Stream | thin red streak | Gatling Interceptor |
 | Rail | white-hot core with a glow, and a fading trail behind it | Sniper (its shot and its route cue) |
 | Heavy Shell | big pale-pink slug with a dark rim | heavy cannon mounts: the Heavy Gunship's nose cannon, the Carrier's bow cannon, the Space Fortress's heavy artillery and the Dreadnought's two broadsides |
@@ -40,16 +40,16 @@ the trail owns itself.
 
 ## Stats
 
-| Round | Speed (`speed`, px/s) | Damage (`damage`) | Lifetime (`max_time` s / `max_distance` px) | Width |
-|---|---|---|---|---|
-| Pulse | 300 | 8 | 8 / 1400 | 3 px |
-| Scatter | 420 | 6 | 2 / 450 | 4 px, hitbox radius 2 |
-| Gatling Stream | 240 | 4 | 8 / 1400 | 2 px |
-| Rail | 2200 | 28 | 4 / 2400 | 3 px core |
-| Heavy Shell | 160 | 20 | 12 / 1800 | 12 px |
-| Ring | 250 | 10 | 18 / 2400 | 4 px |
+| Round | Speed (px/s) | Damage | Lifetime (s / px) | Width | Setting |
+|---|---|---|---|---|---|
+| Pulse | 300 | 8 | 8 / 1400 | 3 px | `pulse_round.tscn` → `speed`, `HitBox.damage`, `ProjectileLifetime`, `Visual.width` |
+| Scatter | 420 | 6 | 2 / 450 | 4 px, hitbox radius 2 | `scatter_round.tscn` → the same, `CollisionShape2D` radius |
+| Gatling Stream | 240 | 4 | 8 / 1400 | 2 px | `gatling_stream_round.tscn` → the same |
+| Rail | 2200 | 28 | 4 / 2400 | 3 px core | `rail_round.tscn` → the same |
+| Heavy Shell | 160 | 20 | 12 / 1800 | 12 px | `heavy_shell.tscn` → the same |
+| Ring | 250 | 10 | 18 / 2400 | 4 px | the base `enemy_bullet.tscn` values (`speed` default, `HitBox.damage`, `ProjectileLifetime`), `ring_round.tscn` → `Visual.width` |
 
-`speed` and `damage` are exports of `EnemyBullet`, set by each round's scene. `max_time` and `max_distance` are those of the
+`speed` is an export of `EnemyBullet`, set by each round's scene; the lifetime is `max_time` and `max_distance` of the
 round's `ProjectileLifetime`, authored in the scene. All rounds also end at the edge of the Assault corridor (see
 [projectiles](../../../../docs/game/systems/projectiles.md#stats)). The values a shooter changes are in its own document.
 

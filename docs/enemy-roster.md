@@ -259,7 +259,7 @@ See `assault/scenes/enemies/sniper/ENEMY.md`.
 **Movement:** AI (`GatlingInterceptorBrain`): holds side-on range on the player's flank, swings to the other flank between windows. In Open Space it has no route; on an Assault route its brain is suspended and it acts only on cues (`GatlingRouteActions`). See `assault/scenes/enemies/gatling_interceptor/ENEMY.md`.  
 **Shoots:** Yes — pressure windows: yellow spin-up, one 8–12-round Gatling Stream **aimed at the player's predicted position**, a pause, a swing. On an Assault route it fires only on a cue, aimed at the player when it fires.  
 **Assault exit:** leaves after `engage_seconds` (7.0 s), never starting a window it cannot finish.  
-**Squads:** two Gatlings in one squad (a `.formation()` or a shared `.squad(&"<id>")`) charge together and cross their streams at the player's likely next position from the same side, leaving the other side open; a solo Gatling never does. See `ENEMY.md` → *Convergence fire*.  
+**Squads:** two Gatlings in one squad (a `.formation()` or a shared `.squad(&"<id>")`) charge together and cross their streams at the player's likely next position from the same side, leaving the other side open; a solo Gatling never does. See `ENEMY.md` → *Brain and phases* (its *Convergence fire* part).  
 **HP:** Low–Medium  
 **Score:** Medium
 
