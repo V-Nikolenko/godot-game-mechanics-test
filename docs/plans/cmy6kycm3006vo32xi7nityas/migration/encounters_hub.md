@@ -35,7 +35,7 @@ arguments), `SquadComms.react_cooldown`
 | 271 | **Open Space encounters share a message channel | already there | global_enemy_ai.md → SquadComms |
 | 271 | Encounter-side sensors (t3: | already there | global_enemy_ai.md → SquadComms |
 | 271 | **the Fighter reacts since t4** | already there | fighter/ENEMY.md → Squad reactions |
-| 271 | the Swarm Drone (leads a boosting player | already there | swarm_drone/ENEMY.md → Encounter use; razor_drone/ENEMY.md → Encounter use; sniper/ENEMY.md → Squad reactions |
+| 271 | the Swarm Drone (leads a boosting player | already there | swarm_drone/ENEMY.md → Encounter use; razor_drone/ENEMY.md → Encounter use; sniper/ENEMY.md → Encounter use |
 | 271 | and the Bomber (a MINE re-choice | already there | assault/scenes/enemies/bomber/ENEMY.md → Encounter use; mine_layer/ENEMY.md → Squad reactions; assault/scenes/enemies/missile_corvette/ENEMY.md → Encounter use |
 | 271 | **The collapse (t7):** | already there | global_enemy_ai.md → AnchorIdle |
 | 271 | The Support Ship (t8: a damaged or retreating | already there | support_ship/ENEMY.md → Encounter use; carrier/ENEMY.md → Encounter use |
