@@ -61,9 +61,9 @@ passage are history: the finished epics' dossiers in `docs/epics-done/` have the
 
 | Lines | Begins with | Fate | Home |
 |---|---|---|---|
-| 216 | **Twin-Laser Drones (t12) are two drones | already there | twin_laser_drone/ENEMY.md → The rig; twin_laser_drone/ENEMY.md → Behaviour (Attack A); twin_laser_drone/ENEMY.md → Assault (R8.18); twin_laser_drone/ENEMY.md → Spawning |
+| 216 | **Twin-Laser Drones (t12) are two drones | already there | twin_laser_drone/ENEMY.md → The rig; twin_laser_drone/ENEMY.md → Brain and phases; twin_laser_drone/ENEMY.md → Assault and Open Space; twin_laser_drone/ENEMY.md → Spawning |
 | 216 | A hand-ticked drone test clears | moved | twin_laser_drone/ENEMY.md → Writing a row |
-| 217 | **A Laser Tender (t13) launches its pair | already there | laser_tender/ENEMY.md → launch_pair(points; laser_tender/ENEMY.md → The launched wall; laser_tender/ENEMY.md → Behaviour; laser_tender/ENEMY.md → Spawning |
+| 217 | **A Laser Tender (t13) launches its pair | already there | laser_tender/ENEMY.md → launch_pair(points; twin_laser_drone/ENEMY.md → The wall launched by a tender; laser_tender/ENEMY.md → Behaviour; laser_tender/ENEMY.md → Spawning |
 | 218 | **Hub idle and measured exits (t14):** | already there | twin_laser_drone/ENEMY.md → Hub idle; laser_tender/ENEMY.md → Hub idle |
 | 218 | **build those probe calls only through | merged | laser_tender/ENEMY.md → The exit probes |
 
